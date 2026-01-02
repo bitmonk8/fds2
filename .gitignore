@@ -20,5 +20,6 @@ mdb_drop
 core
 core.*
 valgrind.*
-man/
-html/
+# Generated documentation (root level only)
+/man/
+/html/

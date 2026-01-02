@@ -33,24 +33,45 @@ please test --list            # List available tests
 ```
 
 **Test locations:**
-- `tests/` - Doctest-based C++ unit tests (test the C API from C++)
-- `mtest*.c` - Legacy C integration tests (root directory)
+- `tests/doctest/` - Doctest-based C++ unit tests (test the C API from C++)
+- `tests/legacy/` - Legacy C integration tests
 
 **Adding new tests:**
-1. Create `tests/test_<name>.cpp`
+1. Create `tests/doctest/test_<name>.cpp`
 2. Add to `doctest_sources` in `meson.build`
 3. Rebuild
 
 ## Project Structure
 
-- `mdb.c`, `midl.c` - Core library source
-- `lmdb.h` - Public API header
-- `mdb_*.c` - Utility programs (mdb_stat, mdb_copy, etc.)
-- `mtest*.c` - Legacy C test programs
-- `tests/` - Doctest C++ unit tests
-- `include/` - Headers (doctest.h)
-- `meson.build` - Build configuration
-- `please.py` - Task runner
+```
+fds2/
+├── src/                 # Core library source
+│   ├── mdb.c            # Main LMDB implementation
+│   ├── midl.c           # ID list management
+│   ├── midl.h           # Internal header
+│   └── lmdb.h           # Public API header
+├── tools/               # Utility programs
+│   ├── mdb_copy.c
+│   ├── mdb_dump.c
+│   ├── mdb_load.c
+│   ├── mdb_drop.c
+│   ├── mdb_stat.c
+│   └── mplay.c
+├── tests/
+│   ├── doctest/         # C++ unit tests
+│   │   ├── test_main.cpp
+│   │   └── test_lmdb_basic.cpp
+│   └── legacy/          # Legacy C tests
+│       └── mtest*.c
+├── include/             # Third-party headers
+│   └── doctest.h
+├── docs/                # Documentation
+│   ├── man/             # Man pages
+│   └── ...
+├── build/               # Build outputs (generated)
+├── meson.build          # Build configuration
+└── please.py            # Task runner
+```
 
 ## Build Outputs
 

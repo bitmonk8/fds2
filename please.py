@@ -68,22 +68,83 @@ def cmd_build(args):
 
 def cmd_test(args):
     """Run tests."""
-    # Ensure build exists
+    import tempfile
+
     if not (BUILD_DIR / "build.ninja").exists():
         print("Build directory not found. Run 'please build' first.")
         return 1
 
-    test_args = ["meson", "test", "-C", str(BUILD_DIR)]
+    # Define available tests
+    tests = {
+        "doctest": {"exe": "doctest_runner", "needs_testdb": False},
+        "mtest": {"exe": "mtest", "needs_testdb": True},
+        "mtest2": {"exe": "mtest2", "needs_testdb": True},
+        "mtest3": {"exe": "mtest3", "needs_testdb": True},
+        "mtest4": {"exe": "mtest4", "needs_testdb": True},
+        "mtest5": {"exe": "mtest5", "needs_testdb": True},
+    }
 
-    if args.verbose:
-        test_args.append("-v")
+    # Handle --list
     if args.list:
-        test_args.append("--list")
-    if args.filter:
-        test_args.append(args.filter)
+        print("Available tests:")
+        for name in tests:
+            print(f"  {name}")
+        return 0
 
-    result = run(test_args)
-    return result.returncode
+    # Filter tests if specified
+    if args.filter:
+        if args.filter not in tests:
+            print(f"Unknown test: {args.filter}")
+            print(f"Available: {', '.join(tests.keys())}")
+            return 1
+        run_tests = {args.filter: tests[args.filter]}
+    else:
+        run_tests = tests
+
+    # Run tests
+    exe_suffix = ".exe" if sys.platform == "win32" else ""
+    failed = []
+    passed = []
+
+    for name, info in run_tests.items():
+        exe_path = BUILD_DIR / (info["exe"] + exe_suffix)
+        if not exe_path.exists():
+            print(f"SKIP {name}: {exe_path} not found")
+            continue
+
+        if info["needs_testdb"]:
+            # Legacy tests need a testdb directory in their working directory
+            with tempfile.TemporaryDirectory(prefix=f"lmdb_{name}_") as temp_dir:
+                testdb_dir = Path(temp_dir) / "testdb"
+                testdb_dir.mkdir()
+                result = subprocess.run(
+                    [str(exe_path)],
+                    cwd=temp_dir,
+                    env=get_env_with_msvc_first(),
+                    capture_output=not args.verbose,
+                )
+        else:
+            result = subprocess.run(
+                [str(exe_path)],
+                cwd=BUILD_DIR,
+                env=get_env_with_msvc_first(),
+                capture_output=not args.verbose,
+            )
+
+        if result.returncode == 0:
+            passed.append(name)
+            print(f"PASS {name}")
+        else:
+            failed.append(name)
+            print(f"FAIL {name} (exit code {result.returncode})")
+            if not args.verbose and result.stdout:
+                print(result.stdout.decode(errors="replace"))
+            if not args.verbose and result.stderr:
+                print(result.stderr.decode(errors="replace"))
+
+    # Summary
+    print(f"\nPassed: {len(passed)}, Failed: {len(failed)}")
+    return 1 if failed else 0
 
 
 def cmd_lint(args):

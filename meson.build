@@ -10,14 +10,19 @@ project('lmdb', 'c', 'cpp',
 
 cc = meson.get_compiler('c')
 
+# Source directories
+src_dir = 'src'
+tools_dir = 'tools'
+tests_dir = 'tests'
+
 # Library source files
 lib_sources = files(
-  'mdb.c',
-  'midl.c',
+  src_dir / 'mdb.c',
+  src_dir / 'midl.c',
 )
 
 lib_headers = files(
-  'lmdb.h',
+  src_dir / 'lmdb.h',
 )
 
 # Compiler arguments
@@ -44,11 +49,15 @@ else
   lib_deps = [threads]
 endif
 
+# Include directories for library consumers
+lib_inc = include_directories(src_dir)
+
 # Build static library
 lmdb_static = static_library('lmdb',
   lib_sources,
   c_args: c_args,
   dependencies: lib_deps,
+  include_directories: lib_inc,
   install: true,
 )
 
@@ -57,6 +66,7 @@ lmdb_shared = shared_library('lmdb',
   lib_sources,
   c_args: c_args,
   dependencies: lib_deps,
+  include_directories: lib_inc,
   install: true,
   version: meson.project_version(),
 )
@@ -67,7 +77,7 @@ install_headers(lib_headers)
 # Dependency for internal use and consumers
 lmdb_dep = declare_dependency(
   link_with: lmdb_static,
-  include_directories: include_directories('.'),
+  include_directories: lib_inc,
 )
 
 # Utility programs
@@ -87,17 +97,19 @@ endif
 
 foreach util : utilities
   executable(util,
-    util + '.c',
+    tools_dir / util + '.c',
     c_args: c_args,
     link_with: lmdb_static,
+    include_directories: lib_inc,
     dependencies: lib_deps,
     install: true,
   )
 endforeach
 
-# Tests (not installed)
+# Legacy tests (not installed)
 # Note: mtest6 uses internal debug function mdb_dkey which is not exported
-tests = [
+# Tests are run via please.py, not meson test
+legacy_tests = [
   'mtest',
   'mtest2',
   'mtest3',
@@ -105,31 +117,29 @@ tests = [
   'mtest5',
 ]
 
-foreach t : tests
-  test_exe = executable(t,
-    t + '.c',
+foreach t : legacy_tests
+  executable(t,
+    tests_dir / 'legacy' / t + '.c',
     c_args: c_args,
     link_with: lmdb_static,
+    include_directories: lib_inc,
     dependencies: lib_deps,
     install: false,
   )
-  test(t, test_exe)
 endforeach
 
 # Doctest-based tests
-doctest_inc = include_directories('include', '.')
+doctest_inc = include_directories('include', src_dir)
 
 doctest_sources = files(
-  'tests/test_main.cpp',
-  'tests/test_lmdb_basic.cpp',
+  tests_dir / 'doctest' / 'test_main.cpp',
+  tests_dir / 'doctest' / 'test_lmdb_basic.cpp',
 )
 
-doctest_exe = executable('doctest_runner',
+executable('doctest_runner',
   doctest_sources,
   include_directories: doctest_inc,
   link_with: lmdb_static,
   dependencies: lib_deps,
   install: false,
 )
-
-test('doctest', doctest_exe)
