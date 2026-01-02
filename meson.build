@@ -1,7 +1,8 @@
-project('lmdb', 'c',
+project('lmdb', 'c', 'cpp',
   version: '0.9.31',
   default_options: [
     'c_std=c11',
+    'cpp_std=c++17',
     'warning_level=2',
   ],
   meson_version: '>=0.56.0',
@@ -112,4 +113,23 @@ foreach t : tests
     dependencies: lib_deps,
     install: false,
   )
+  test(t, test_exe)
 endforeach
+
+# Doctest-based tests
+doctest_inc = include_directories('include', '.')
+
+doctest_sources = files(
+  'tests/test_main.cpp',
+  'tests/test_lmdb_basic.cpp',
+)
+
+doctest_exe = executable('doctest_runner',
+  doctest_sources,
+  include_directories: doctest_inc,
+  link_with: lmdb_static,
+  dependencies: lib_deps,
+  install: false,
+)
+
+test('doctest', doctest_exe)
