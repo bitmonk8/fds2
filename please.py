@@ -66,6 +66,56 @@ def cmd_build(args):
     return result.returncode
 
 
+def cmd_test(args):
+    """Run tests."""
+    # Ensure build exists
+    if not (BUILD_DIR / "build.ninja").exists():
+        print("Build directory not found. Run 'please build' first.")
+        return 1
+
+    test_args = ["meson", "test", "-C", str(BUILD_DIR)]
+
+    if args.verbose:
+        test_args.append("-v")
+    if args.list:
+        test_args.append("--list")
+    if args.filter:
+        test_args.append(args.filter)
+
+    result = run(test_args)
+    return result.returncode
+
+
+def cmd_lint(args):
+    """Run clang-tidy linter."""
+    import json
+
+    compile_commands = BUILD_DIR / "compile_commands.json"
+    if not compile_commands.exists():
+        print("compile_commands.json not found. Run 'please build' first.")
+        return 1
+
+    # Get source files from compile_commands.json (only lint what we build)
+    with open(compile_commands) as f:
+        commands = json.load(f)
+    # Resolve paths relative to build directory
+    sources = sorted(set((BUILD_DIR / cmd["file"]).resolve() for cmd in commands))
+
+    if not sources:
+        print("No source files found in compile_commands.json.")
+        return 1
+
+    lint_args = ["clang-tidy", "-p", str(BUILD_DIR)]
+
+    if args.fix:
+        lint_args.append("--fix")
+
+    lint_args.extend(str(s) for s in sources)
+
+    result = run(lint_args)
+    return result.returncode
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="please",
@@ -79,6 +129,18 @@ def main():
     build_parser.add_argument("--release", action="store_true", help="Build in release mode")
     build_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
     build_parser.set_defaults(func=cmd_build)
+
+    # test command
+    test_parser = subparsers.add_parser("test", help="Run tests")
+    test_parser.add_argument("filter", nargs="?", help="Test name filter (e.g., 'doctest')")
+    test_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
+    test_parser.add_argument("--list", action="store_true", help="List available tests")
+    test_parser.set_defaults(func=cmd_test)
+
+    # lint command
+    lint_parser = subparsers.add_parser("lint", help="Run clang-tidy linter")
+    lint_parser.add_argument("--fix", action="store_true", help="Apply suggested fixes")
+    lint_parser.set_defaults(func=cmd_lint)
 
     args = parser.parse_args()
     sys.exit(args.func(args))

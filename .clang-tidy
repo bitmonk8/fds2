@@ -1,0 +1,10 @@
+Checks: >
+  -*,
+  bugprone-*,
+  misc-unused-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-assignment-in-if-condition
+
+WarningsAsErrors: ''
+HeaderFilterRegex: ''
+FormatStyle: none
