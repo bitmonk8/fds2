@@ -189,8 +189,15 @@ def perform_commit(message: str, project_root: Path) -> str:
         cwd=project_root,
     )
     if result.returncode == 0:
-        # No changes staged
-        raise ExecuteError("No changes to commit")
+        # No changes staged - Claude Code may have already committed
+        # Return the current HEAD as the commit hash
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            cwd=project_root,
+        )
+        return result.stdout.strip()
 
     # Commit
     result = subprocess.run(
