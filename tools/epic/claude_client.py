@@ -106,11 +106,11 @@ class ClaudeClient:
                 capture_output=True,
                 text=True,
                 cwd=self.project_root,
-                timeout=600,  # 10 minute timeout
+                timeout=1800,  # 30 minute timeout
                 env=env,
             )
         except subprocess.TimeoutExpired as e:
-            raise ClaudeInvocationError(f"Claude Code timed out after 600 seconds: {e}")
+            raise ClaudeInvocationError(f"Claude Code timed out after 1800 seconds: {e}")
         except FileNotFoundError:
             raise ClaudeInvocationError(f"Claude Code CLI '{claude_cmd}' not executable.")
 

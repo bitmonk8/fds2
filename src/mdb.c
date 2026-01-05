@@ -66,7 +66,7 @@ typedef enum _SECTION_INHERIT {
 } SECTION_INHERIT;
 
 typedef NTSTATUS (WINAPI NtMapViewOfSectionFunc)
-  (IN PHANDLE sh, IN HANDLE ph,
+  (IN HANDLE sh, IN HANDLE ph,
   IN OUT PVOID *addr, IN ULONG_PTR zbits,
   IN SIZE_T cs, IN OUT PLARGE_INTEGER off OPTIONAL,
   IN OUT PSIZE_T vs, IN SECTION_INHERIT ih,
@@ -361,10 +361,10 @@ typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 #define pthread_key_delete(x)	TlsFree(x)
 #define pthread_getspecific(x)	TlsGetValue(x)
 #define pthread_setspecific(x,y)	(TlsSetValue(x,y) ? 0 : ErrCode())
-#define pthread_mutex_unlock(x)	ReleaseMutex(*x)
-#define pthread_mutex_lock(x)	WaitForSingleObject(*x, INFINITE)
-#define pthread_cond_signal(x)	SetEvent(*x)
-#define pthread_cond_wait(cond,mutex)	do{SignalObjectAndWait(*mutex, *cond, INFINITE, FALSE); WaitForSingleObject(*mutex, INFINITE);}while(0)
+#define pthread_mutex_unlock(x)	ReleaseMutex(*(x))
+#define pthread_mutex_lock(x)	WaitForSingleObject(*(x), INFINITE)
+#define pthread_cond_signal(x)	SetEvent(*(x))
+#define pthread_cond_wait(cond,mutex)	do{SignalObjectAndWait(*(mutex), *(cond), INFINITE, FALSE); WaitForSingleObject(*(mutex), INFINITE);}while(0)
 #define THREAD_CREATE(thr,start,arg) \
 	(((thr) = CreateThread(NULL, 0, start, arg, 0, NULL)) ? 0 : ErrCode())
 #define THREAD_FINISH(thr) \
@@ -681,7 +681,7 @@ static txnid_t mdb_debug_start;
 
 	/**	The maximum size of a key we can write to the environment. */
 #if MDB_MAXKEYSIZE
-#define ENV_MAXKEY(env)	(MDB_MAXKEYSIZE)
+#define ENV_MAXKEY(env)	((void)(env), (MDB_MAXKEYSIZE))
 #else
 #define ENV_MAXKEY(env)	((env)->me_maxkey)
 #endif
@@ -1208,7 +1208,7 @@ typedef struct MDB_node {
 	(keyptr)->mv_size = NODEKSZ(node); (keyptr)->mv_data = NODEKEY(node); } }
 
 	/** Set the \b node's key into \b key. */
-#define MDB_GET_KEY2(node, key)	{ key.mv_size = NODEKSZ(node); key.mv_data = NODEKEY(node); }
+#define MDB_GET_KEY2(node, key)	{ (key).mv_size = NODEKSZ(node); (key).mv_data = NODEKEY(node); }
 
 	/** Information about a single database in the environment. */
 typedef struct MDB_db {
@@ -1670,8 +1670,8 @@ static int	mdb_update_key(MDB_cursor *mc, MDB_val *key);
 static void	mdb_cursor_pop(MDB_cursor *mc);
 static int	mdb_cursor_push(MDB_cursor *mc, MDB_page *mp);
 
-static int	_mdb_cursor_del(MDB_cursor *mc, unsigned int flags);
-static int	_mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data, unsigned int flags);
+static int	mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags);
+static int	mdb_cursor_put_inner(MDB_cursor *mc, MDB_val *key, MDB_val *data, unsigned int flags);
 
 static int	mdb_cursor_del0(MDB_cursor *mc);
 static int	mdb_del0(MDB_txn *txn, MDB_dbi dbi, MDB_val *key, MDB_val *data, unsigned flags);
@@ -3481,13 +3481,13 @@ mdb_txn_reset(MDB_txn *txn)
 }
 
 static void
-_mdb_txn_abort(MDB_txn *txn)
+mdb_txn_abort_inner(MDB_txn *txn)
 {
 	if (txn == NULL)
 		return;
 
 	if (txn->mt_child)
-		_mdb_txn_abort(txn->mt_child);
+		mdb_txn_abort_inner(txn->mt_child);
 
 	mdb_txn_end(txn, MDB_END_ABORT|MDB_END_SLOT|MDB_END_FREE);
 }
@@ -3496,7 +3496,7 @@ void
 mdb_txn_abort(MDB_txn *txn)
 {
 	MDB_TRACE(("%p", txn));
-	_mdb_txn_abort(txn);
+	mdb_txn_abort_inner(txn);
 }
 
 /** Save the freelist as of this transaction to the freeDB.
@@ -3592,7 +3592,7 @@ mdb_freelist_save(MDB_txn *txn)
 			pglast = head_id = *(txnid_t *)key.mv_data;
 			total_room = head_room = 0;
 			mdb_tassert(txn, pglast <= env->me_pglast);
-			rc = _mdb_cursor_del(&mc, 0);
+			rc = mdb_cursor_del_inner(&mc, 0);
 			if (rc)
 				return rc;
 		}
@@ -3612,7 +3612,7 @@ mdb_freelist_save(MDB_txn *txn)
 			do {
 				freecnt = free_pgs[0];
 				data.mv_size = MDB_IDL_SIZEOF(free_pgs);
-				rc = _mdb_cursor_put(&mc, &key, &data, MDB_RESERVE);
+				rc = mdb_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
 				if (rc)
 					return rc;
 				/* Retry if mt_free_pgs[] grew during the Put() */
@@ -3661,7 +3661,7 @@ mdb_freelist_save(MDB_txn *txn)
 		key.mv_size = sizeof(head_id);
 		key.mv_data = &head_id;
 		data.mv_size = (head_room + 1) * sizeof(pgno_t);
-		rc = _mdb_cursor_put(&mc, &key, &data, MDB_RESERVE);
+		rc = mdb_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
 		if (rc)
 			return rc;
 		/* IDL is initially empty, zero out at least the length */
@@ -3716,7 +3716,7 @@ mdb_freelist_save(MDB_txn *txn)
 			data.mv_data = mop -= len;
 			save = mop[0];
 			mop[0] = len;
-			rc = _mdb_cursor_put(&mc, &key, &data, MDB_CURRENT);
+			rc = mdb_cursor_put_inner(&mc, &key, &data, MDB_CURRENT);
 			mop[0] = save;
 			if (rc || !(mop_len -= len))
 				break;
@@ -3964,7 +3964,7 @@ done:
 static int ESECT mdb_env_share_locks(MDB_env *env, int *excl);
 
 static int
-_mdb_txn_commit(MDB_txn *txn)
+mdb_txn_commit_inner(MDB_txn *txn)
 {
 	int		rc;
 	unsigned int i, end_mode;
@@ -3977,7 +3977,7 @@ _mdb_txn_commit(MDB_txn *txn)
 	end_mode = MDB_END_EMPTY_COMMIT|MDB_END_UPDATE|MDB_END_SLOT|MDB_END_FREE;
 
 	if (txn->mt_child) {
-		rc = _mdb_txn_commit(txn->mt_child);
+		rc = mdb_txn_commit_inner(txn->mt_child);
 		if (rc)
 			goto fail;
 	}
@@ -4157,7 +4157,7 @@ _mdb_txn_commit(MDB_txn *txn)
 					goto fail;
 				}
 				data.mv_data = &txn->mt_dbs[i];
-				rc = _mdb_cursor_put(&mc, &txn->mt_dbxs[i].md_name, &data,
+				rc = mdb_cursor_put_inner(&mc, &txn->mt_dbxs[i].md_name, &data,
 					F_SUBDATA);
 				if (rc)
 					goto fail;
@@ -4200,7 +4200,7 @@ done:
 	return MDB_SUCCESS;
 
 fail:
-	_mdb_txn_abort(txn);
+	mdb_txn_abort_inner(txn);
 	return rc;
 }
 
@@ -4208,7 +4208,7 @@ int
 mdb_txn_commit(MDB_txn *txn)
 {
 	MDB_TRACE(("%p", txn));
-	return _mdb_txn_commit(txn);
+	return mdb_txn_commit_inner(txn);
 }
 
 /** Read the environment parameters of a DB environment before
@@ -4307,14 +4307,14 @@ mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
 	OVERLAPPED ov;
 	memset(&ov, 0, sizeof(ov));
 #define DO_PWRITE(rc, fd, ptr, size, len, pos)	do { \
-	ov.Offset = pos;	\
-	rc = WriteFile(fd, ptr, size, &len, &ov);	} while(0)
+	ov.Offset = (pos);	\
+	(rc) = WriteFile((fd), (ptr), (size), &(len), &ov);	} while(0)
 #else
 	int len;
 #define DO_PWRITE(rc, fd, ptr, size, len, pos)	do { \
-	len = pwrite(fd, ptr, size, pos);	\
-	if (len == -1 && ErrCode() == EINTR) continue; \
-	rc = (len >= 0); break; } while(1)
+	(len) = pwrite((fd), (ptr), (size), (pos));	\
+	if ((len) == -1 && ErrCode() == EINTR) continue; \
+	(rc) = ((len) >= 0); break; } while(1)
 #endif
 	DPUTS("writing new meta page");
 
@@ -4833,6 +4833,7 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 	HANDLE fd;
 #ifdef _WIN32
 	DWORD acc, share, disp, attrs;
+	(void)mode;
 #else
 	int flags;
 #endif
@@ -5137,6 +5138,8 @@ static int mdb_tls_nkeys;
 static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
 	int i;
+	(void)module;
+	(void)ptr;
 	switch(reason) {
 	case DLL_PROCESS_ATTACH: break;
 	case DLL_THREAD_ATTACH: break;
@@ -5149,6 +5152,7 @@ static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 		}
 		break;
 	case DLL_PROCESS_DETACH: break;
+	default: break;
 	}
 }
 #ifdef __GNUC__
@@ -7636,7 +7640,7 @@ mdb_cursor_touch(MDB_cursor *mc)
 #define MDB_NOSPILL	0x8000
 
 static int
-_mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
+mdb_cursor_put_inner(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     unsigned int flags)
 {
 	MDB_env		*env;
@@ -8097,7 +8101,7 @@ put_sub:
 			new_dupdata = (int)dkey.mv_size;
 			/* converted, write the original data first */
 			if (dkey.mv_size) {
-				rc = _mdb_cursor_put(&mc->mc_xcursor->mx_cursor, &dkey, &xdata, xflags);
+				rc = mdb_cursor_put_inner(&mc->mc_xcursor->mx_cursor, &dkey, &xdata, xflags);
 				if (rc)
 					goto bad_sub;
 				/* we've done our job */
@@ -8125,7 +8129,7 @@ put_sub:
 			ecount = mc->mc_xcursor->mx_db.md_entries;
 			if (flags & MDB_APPENDDUP)
 				xflags |= MDB_APPEND;
-			rc = _mdb_cursor_put(&mc->mc_xcursor->mx_cursor, data, &xdata, xflags);
+			rc = mdb_cursor_put_inner(&mc->mc_xcursor->mx_cursor, data, &xdata, xflags);
 			if (flags & F_SUBDATA) {
 				void *db = NODEDATA(leaf);
 				memcpy(db, &mc->mc_xcursor->mx_db, sizeof(MDB_db));
@@ -8171,7 +8175,7 @@ mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 {
 	DKBUF;
 	DDBUF;
-	int rc = _mdb_cursor_put(mc, key, data, flags);
+	int rc = mdb_cursor_put_inner(mc, key, data, flags);
 	MDB_TRACE(("%p, %"Z"u[%s], %"Z"u%s, %u",
 		mc, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
 			data ? mdb_dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
@@ -8179,7 +8183,7 @@ mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 }
 
 static int
-_mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
+mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 {
 	MDB_node	*leaf;
 	MDB_page	*mp;
@@ -8217,7 +8221,7 @@ _mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
 			if (!F_ISSET(leaf->mn_flags, F_SUBDATA)) {
 				mc->mc_xcursor->mx_cursor.mc_pg[0] = NODEDATA(leaf);
 			}
-			rc = _mdb_cursor_del(&mc->mc_xcursor->mx_cursor, MDB_NOSPILL);
+			rc = mdb_cursor_del_inner(&mc->mc_xcursor->mx_cursor, MDB_NOSPILL);
 			if (rc)
 				return rc;
 			/* If sub-DB still has entries, we're done */
@@ -8286,7 +8290,7 @@ mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
 {
 	MDB_TRACE(("%p, %u",
 		mc, flags));
-	return _mdb_cursor_del(mc, flags);
+	return mdb_cursor_del_inner(mc, flags);
 }
 
 /** Allocate and initialize new pages for a database.
@@ -8958,7 +8962,7 @@ mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst);
 
 /** Perform \b act while tracking temporary cursor \b mn */
 #define WITH_CURSOR_TRACKING(mn, act) do { \
-	MDB_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[mn.mc_dbi]; \
+	MDB_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
 	if ((mn).mc_flags & C_SUB) { \
 		dummy.mc_flags =  C_INITIALIZED; \
 		dummy.mc_xcursor = (MDB_xcursor *)&(mn);	\
@@ -8968,7 +8972,7 @@ mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst);
 	} \
 	tracked->mc_next = *tp; \
 	*tp = tracked; \
-	{ act; } \
+	{ (act); } \
 	*tp = tracked->mc_next; \
 } while (0)
 
@@ -9211,7 +9215,7 @@ mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
 	MDB_val		 key, data;
 	unsigned	 nkeys;
 	int			 rc;
-	indx_t		 i, j;
+	unsigned	 i, j;
 
 	psrc = csrc->mc_pg[csrc->mc_top];
 	pdst = cdst->mc_pg[cdst->mc_top];
@@ -9718,7 +9722,7 @@ mdb_del0(MDB_txn *txn, MDB_dbi dbi,
 		 */
 		mc.mc_next = txn->mt_cursors[dbi];
 		txn->mt_cursors[dbi] = &mc;
-		rc = _mdb_cursor_del(&mc, flags);
+		rc = mdb_cursor_del_inner(&mc, flags);
 		txn->mt_cursors[dbi] = mc.mc_next;
 	}
 	return rc;
@@ -10179,7 +10183,7 @@ mdb_put(MDB_txn *txn, MDB_dbi dbi,
 	mdb_cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];
 	txn->mt_cursors[dbi] = &mc;
-	rc = _mdb_cursor_put(&mc, key, data, flags);
+	rc = mdb_cursor_put_inner(&mc, key, data, flags);
 	txn->mt_cursors[dbi] = mc.mc_next;
 	return rc;
 }
@@ -10219,10 +10223,10 @@ mdb_env_copythr(void *arg)
 	size_t wsize;
 #ifdef _WIN32
 	DWORD len;
-#define DO_WRITE(rc, fd, ptr, w2, len)	rc = WriteFile(fd, ptr, w2, &len, NULL)
+#define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
 #else
 	int len;
-#define DO_WRITE(rc, fd, ptr, w2, len)	len = write(fd, ptr, w2); rc = (len >= 0)
+#define DO_WRITE(rc, fd, ptr, w2, len)	(len) = write((fd), (ptr), (w2)); (rc) = ((len) >= 0)
 #ifdef SIGPIPE
 	sigset_t set;
 	sigemptyset(&set);
@@ -10584,7 +10588,7 @@ finish:
 		my.mc_error = rc;
 	mdb_env_cthr_toggle(&my, 1 | MDB_EOF);
 	rc = THREAD_FINISH(thr);
-	_mdb_txn_abort(txn);
+	mdb_txn_abort_inner(txn);
 
 done:
 #ifdef _WIN32
@@ -10611,11 +10615,11 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 	char *ptr;
 #ifdef _WIN32
 	DWORD len, w2;
-#define DO_WRITE(rc, fd, ptr, w2, len)	rc = WriteFile(fd, ptr, w2, &len, NULL)
+#define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
 #else
 	ssize_t len;
 	size_t w2;
-#define DO_WRITE(rc, fd, ptr, w2, len)	len = write(fd, ptr, w2); rc = (len >= 0)
+#define DO_WRITE(rc, fd, ptr, w2, len)	(len) = write((fd), (ptr), (w2)); (rc) = ((len) >= 0)
 #endif
 
 	/* Do the lock/unlock of the reader mutex before starting the
@@ -10696,7 +10700,7 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 	}
 
 leave:
-	_mdb_txn_abort(txn);
+	mdb_txn_abort_inner(txn);
 	return rc;
 }
 
@@ -10973,7 +10977,7 @@ int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *db
 		dummy.md_root = P_INVALID;
 		dummy.md_flags = flags & PERSISTENT_FLAGS;
 		WITH_CURSOR_TRACKING(mc,
-			rc = _mdb_cursor_put(&mc, &key, &data, F_SUBDATA));
+			rc = mdb_cursor_put_inner(&mc, &key, &data, F_SUBDATA));
 		dbflag |= DB_DIRTY;
 	}
 
