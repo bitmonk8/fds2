@@ -1,0 +1,241 @@
+"""State management for epic orchestrator."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import dataclass, field, asdict
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Optional
+
+
+class Phase(Enum):
+    SETUP = "SETUP"
+    REQUIREMENTS = "REQUIREMENTS"
+    RESEARCH = "RESEARCH"
+    MAGNITUDE = "MAGNITUDE"
+    DECOMPOSE = "DECOMPOSE"
+    EXECUTE = "EXECUTE"
+
+
+class Status(Enum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class Magnitude(Enum):
+    SMALL = "SMALL"
+    LARGE = "LARGE"
+
+
+@dataclass
+class ProblemState:
+    description: str = ""
+    requirements: list[str] = field(default_factory=list)
+    user_approved: bool = False
+
+
+@dataclass
+class ResearchState:
+    codebase_analysis: str = ""
+    external_research: str = ""
+    solution_approach: str = ""
+
+
+@dataclass
+class SubtaskState:
+    task_id: str = ""
+    description: str = ""
+    status: Status = Status.PENDING
+    state_file: str = ""
+
+    def to_dict(self) -> dict:
+        return {
+            "task_id": self.task_id,
+            "description": self.description,
+            "status": self.status.value,
+            "state_file": self.state_file,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> SubtaskState:
+        return cls(
+            task_id=data.get("task_id", ""),
+            description=data.get("description", ""),
+            status=Status(data.get("status", "PENDING")),
+            state_file=data.get("state_file", ""),
+        )
+
+
+@dataclass
+class ExecutionState:
+    solution_document: str = ""
+    verification_attempts: int = 0
+    max_verification_attempts: int = 3
+    commit_hash: Optional[str] = None
+
+
+@dataclass
+class ErrorState:
+    message: Optional[str] = None
+    phase: Optional[str] = None
+    recoverable: Optional[bool] = None
+
+
+@dataclass
+class EpicState:
+    version: int = 1
+    task_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    parent_task_id: Optional[str] = None
+    created_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    phase: Phase = Phase.SETUP
+    branch: str = ""
+    status: Status = Status.RUNNING
+
+    problem: ProblemState = field(default_factory=ProblemState)
+    research: ResearchState = field(default_factory=ResearchState)
+    magnitude: Optional[Magnitude] = None
+    subtasks: list[SubtaskState] = field(default_factory=list)
+    execution: ExecutionState = field(default_factory=ExecutionState)
+    error: ErrorState = field(default_factory=ErrorState)
+
+    # Inherited context for subtasks
+    parent_problem_description: str = ""
+    parent_research_summary: str = ""
+    sibling_descriptions: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "version": self.version,
+            "task_id": self.task_id,
+            "parent_task_id": self.parent_task_id,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "phase": self.phase.value,
+            "branch": self.branch,
+            "status": self.status.value,
+            "problem": asdict(self.problem),
+            "research": asdict(self.research),
+            "magnitude": self.magnitude.value if self.magnitude else None,
+            "subtasks": [s.to_dict() for s in self.subtasks],
+            "execution": asdict(self.execution),
+            "error": asdict(self.error),
+            "parent_problem_description": self.parent_problem_description,
+            "parent_research_summary": self.parent_research_summary,
+            "sibling_descriptions": self.sibling_descriptions,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> EpicState:
+        state = cls()
+        state.version = data.get("version", 1)
+        state.task_id = data.get("task_id", str(uuid.uuid4()))
+        state.parent_task_id = data.get("parent_task_id")
+        state.created_at = data.get("created_at", datetime.now().isoformat())
+        state.updated_at = data.get("updated_at", datetime.now().isoformat())
+        state.phase = Phase(data.get("phase", "SETUP"))
+        state.branch = data.get("branch", "")
+        state.status = Status(data.get("status", "RUNNING"))
+
+        problem_data = data.get("problem", {})
+        state.problem = ProblemState(
+            description=problem_data.get("description", ""),
+            requirements=problem_data.get("requirements", []),
+            user_approved=problem_data.get("user_approved", False),
+        )
+
+        research_data = data.get("research", {})
+        state.research = ResearchState(
+            codebase_analysis=research_data.get("codebase_analysis", ""),
+            external_research=research_data.get("external_research", ""),
+            solution_approach=research_data.get("solution_approach", ""),
+        )
+
+        magnitude = data.get("magnitude")
+        state.magnitude = Magnitude(magnitude) if magnitude else None
+
+        state.subtasks = [
+            SubtaskState.from_dict(s) for s in data.get("subtasks", [])
+        ]
+
+        execution_data = data.get("execution", {})
+        state.execution = ExecutionState(
+            solution_document=execution_data.get("solution_document", ""),
+            verification_attempts=execution_data.get("verification_attempts", 0),
+            max_verification_attempts=execution_data.get("max_verification_attempts", 3),
+            commit_hash=execution_data.get("commit_hash"),
+        )
+
+        error_data = data.get("error", {})
+        state.error = ErrorState(
+            message=error_data.get("message"),
+            phase=error_data.get("phase"),
+            recoverable=error_data.get("recoverable"),
+        )
+
+        state.parent_problem_description = data.get("parent_problem_description", "")
+        state.parent_research_summary = data.get("parent_research_summary", "")
+        state.sibling_descriptions = data.get("sibling_descriptions", [])
+
+        return state
+
+    def update_timestamp(self) -> None:
+        self.updated_at = datetime.now().isoformat()
+
+    def is_subtask(self) -> bool:
+        return self.parent_task_id is not None
+
+
+def get_state_file_path(project_root: Path, task_id: Optional[str] = None) -> Path:
+    """Get path to state file. Main state is epic_state.json, subtasks use epic_state_<id>.json."""
+    if task_id:
+        return project_root / f"epic_state_{task_id}.json"
+    return project_root / "epic_state.json"
+
+
+def load_state(project_root: Path, task_id: Optional[str] = None) -> Optional[EpicState]:
+    """Load state from file. Returns None if file doesn't exist."""
+    state_file = get_state_file_path(project_root, task_id)
+    if not state_file.exists():
+        return None
+    try:
+        with open(state_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return EpicState.from_dict(data)
+    except (json.JSONDecodeError, KeyError, ValueError) as e:
+        raise StateCorruptionError(f"Failed to load state from {state_file}: {e}")
+
+
+def save_state(state: EpicState, project_root: Path) -> None:
+    """Save state to file."""
+    state.update_timestamp()
+    task_id = state.task_id if state.is_subtask() else None
+    state_file = get_state_file_path(project_root, task_id)
+    with open(state_file, "w", encoding="utf-8") as f:
+        json.dump(state.to_dict(), f, indent=2)
+
+
+def create_subtask_state(
+    parent: EpicState,
+    description: str,
+    sibling_descriptions: list[str],
+) -> EpicState:
+    """Create a new state for a subtask, inheriting context from parent."""
+    state = EpicState()
+    state.parent_task_id = parent.task_id
+    state.branch = parent.branch
+    state.parent_problem_description = parent.problem.description
+    state.parent_research_summary = parent.research.solution_approach
+    state.sibling_descriptions = sibling_descriptions
+    state.problem.description = description
+    return state
+
+
+class StateCorruptionError(Exception):
+    """Raised when state file is corrupted or invalid."""
+    pass

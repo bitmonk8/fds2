@@ -1,0 +1,96 @@
+"""Phase 0: Git setup - verify clean state and create branch."""
+
+from __future__ import annotations
+
+import logging
+import re
+import subprocess
+from pathlib import Path
+
+from ..state import EpicState, Phase
+
+logger = logging.getLogger("epic")
+
+
+def run_setup(state: EpicState, project_root: Path) -> None:
+    """
+    Phase 0: Setup
+
+    - Verify no uncommitted changes
+    - For root tasks: create and switch to epic/<slug> branch
+    - For subtasks: skip branch creation (use parent's branch)
+    """
+    logger.info("Phase 0: Setup")
+
+    # Verify clean working directory
+    logger.info("  → Checking for uncommitted changes...")
+    if has_uncommitted_changes(project_root):
+        raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
+
+    # Subtasks don't create branches
+    if state.is_subtask():
+        logger.info("  → Subtask: using parent branch")
+        state.phase = Phase.REQUIREMENTS
+        return
+
+    # Root task: create branch
+    branch_name = generate_branch_name(state.problem.description)
+    logger.info(f"  → Creating branch: {branch_name}")
+
+    create_branch(branch_name, project_root)
+    state.branch = branch_name
+    state.phase = Phase.REQUIREMENTS
+
+
+def has_uncommitted_changes(project_root: Path) -> bool:
+    """Check if git working directory has uncommitted changes."""
+    result = subprocess.run(
+        ["git", "status", "--porcelain"],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    return bool(result.stdout.strip())
+
+
+def generate_branch_name(description: str) -> str:
+    """Generate branch name from description: epic/<slugified-description>."""
+    # Slugify: lowercase, replace non-alphanumeric with hyphens, collapse multiple hyphens
+    slug = description.lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", slug)
+    slug = re.sub(r"-+", "-", slug)
+    slug = slug.strip("-")
+
+    # Truncate to max 50 chars
+    if len(slug) > 50:
+        slug = slug[:50].rstrip("-")
+
+    return f"epic/{slug}"
+
+
+def create_branch(branch_name: str, project_root: Path) -> None:
+    """Create and switch to a new git branch."""
+    # Check if branch already exists
+    result = subprocess.run(
+        ["git", "branch", "--list", branch_name],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    if result.stdout.strip():
+        raise SetupError(f"Branch '{branch_name}' already exists")
+
+    # Create and checkout branch
+    result = subprocess.run(
+        ["git", "checkout", "-b", branch_name],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    if result.returncode != 0:
+        raise SetupError(f"Failed to create branch: {result.stderr}")
+
+
+class SetupError(Exception):
+    """Raised when setup phase fails."""
+    pass

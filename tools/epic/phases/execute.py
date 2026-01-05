@@ -1,0 +1,216 @@
+"""Phase 5: Execution - implement SMALL tasks."""
+
+from __future__ import annotations
+
+import logging
+import re
+import subprocess
+from pathlib import Path
+
+from ..claude_client import ClaudeClient
+from ..prompts import (
+    EXECUTE_ANALYZE,
+    EXECUTE_IMPLEMENT,
+    EXECUTE_VERIFY_TASK,
+    EXECUTE_FIX,
+    EXECUTE_COMMIT_MESSAGE,
+    format_requirements,
+    build_context_section,
+)
+from ..state import EpicState, Status
+
+logger = logging.getLogger("epic")
+
+
+def run_execute(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+) -> None:
+    """
+    Phase 5: SMALL Problem Execution
+
+    5a: Thorough analysis, document solution
+    5b: Implement solution
+    5c: Verify task requirements
+    5d: Verify project requirements (build, lint, test)
+    5e: Fix if verification fails, re-verify
+    5f: Generate commit message, perform commit
+    """
+    logger.info("Phase 5: Execution")
+
+    requirements_text = format_requirements(state.problem.requirements)
+    context_section = build_context_section(
+        state.parent_problem_description,
+        state.parent_research_summary,
+        state.problem.description,
+        state.sibling_descriptions,
+    )
+
+    # 5a: Analysis and solution documentation
+    logger.info("  → 5a: Analyzing and documenting solution...")
+    prompt = EXECUTE_ANALYZE.format(
+        context_section=context_section,
+        problem_description=state.problem.description,
+        requirements=requirements_text,
+        solution_approach=state.research.solution_approach,
+    )
+    response = claude.invoke(prompt, continue_session=False)
+    state.execution.solution_document = response.result
+    implementation_summary = ""
+
+    while state.execution.verification_attempts < state.execution.max_verification_attempts:
+        state.execution.verification_attempts += 1
+        attempt = state.execution.verification_attempts
+        logger.info(f"  → Attempt {attempt}/{state.execution.max_verification_attempts}")
+
+        # 5b: Implementation
+        logger.info("  → 5b: Implementing solution...")
+        prompt = EXECUTE_IMPLEMENT.format(solution_document=state.execution.solution_document)
+        response = claude.invoke(prompt, continue_session=True)
+        implementation_summary = response.result
+
+        # 5c: Verify task requirements
+        logger.info("  → 5c: Verifying task requirements...")
+        prompt = EXECUTE_VERIFY_TASK.format(
+            requirements=requirements_text,
+            implementation_summary=implementation_summary,
+        )
+        response = claude.invoke(prompt, continue_session=True)
+        task_verification = response.result
+
+        if not task_verification.strip().upper().startswith("VERIFIED"):
+            logger.warning(f"  → Task verification failed: {task_verification[:100]}...")
+            if attempt < state.execution.max_verification_attempts:
+                logger.info("  → 5e: Fixing issues...")
+                prompt = EXECUTE_FIX.format(
+                    failures=task_verification,
+                    implementation_summary=implementation_summary,
+                )
+                response = claude.invoke(prompt, continue_session=True)
+                implementation_summary = response.result
+                continue
+            else:
+                raise ExecuteError(f"Task verification failed after {attempt} attempts: {task_verification}")
+
+        # 5d: Verify project requirements
+        logger.info("  → 5d: Verifying project requirements...")
+        project_failures = verify_project_requirements(project_root)
+
+        if project_failures:
+            logger.warning(f"  → Project verification failed: {project_failures}")
+            if attempt < state.execution.max_verification_attempts:
+                logger.info("  → 5e: Fixing project issues...")
+                prompt = EXECUTE_FIX.format(
+                    failures=project_failures,
+                    implementation_summary=implementation_summary,
+                )
+                response = claude.invoke(prompt, continue_session=True)
+                implementation_summary = response.result
+                continue
+            else:
+                raise ExecuteError(f"Project verification failed after {attempt} attempts: {project_failures}")
+
+        # All verification passed
+        break
+
+    # 5f: Commit
+    logger.info("  → 5f: Generating commit message...")
+    prompt = EXECUTE_COMMIT_MESSAGE.format(
+        problem_description=state.problem.description,
+        implementation_summary=implementation_summary,
+    )
+    response = claude.invoke(prompt, continue_session=True)
+    commit_message = parse_commit_message(response.result)
+
+    logger.info("  → Committing changes...")
+    commit_hash = perform_commit(commit_message, project_root)
+    state.execution.commit_hash = commit_hash
+
+    state.status = Status.COMPLETED
+    logger.info(f"  → Committed: {commit_hash[:8]}")
+
+
+def verify_project_requirements(project_root: Path) -> str | None:
+    """
+    Run project verification: build, lint, test.
+    Returns failure message if any fail, None if all pass.
+    """
+    commands = [
+        ("build", ["python", "please.py", "build"]),
+        ("lint", ["python", "please.py", "lint"]),
+        ("test", ["python", "please.py", "test"]),
+    ]
+
+    failures = []
+    for name, cmd in commands:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            cwd=project_root,
+        )
+        if result.returncode != 0:
+            failures.append(f"{name} failed:\n{result.stdout}\n{result.stderr}")
+
+    if failures:
+        return "\n\n".join(failures)
+    return None
+
+
+def parse_commit_message(response: str) -> str:
+    """Extract commit message from COMMIT_MESSAGE: format."""
+    # Look for COMMIT_MESSAGE: marker
+    match = re.search(r"COMMIT_MESSAGE:\s*\n?(.*)", response, re.DOTALL | re.IGNORECASE)
+    if match:
+        return match.group(1).strip()
+    # Fallback: use entire response
+    return response.strip()
+
+
+def perform_commit(message: str, project_root: Path) -> str:
+    """Stage all changes and commit. Returns commit hash."""
+    # Stage all changes
+    result = subprocess.run(
+        ["git", "add", "-A"],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    if result.returncode != 0:
+        raise ExecuteError(f"git add failed: {result.stderr}")
+
+    # Check if there are changes to commit
+    result = subprocess.run(
+        ["git", "diff", "--cached", "--quiet"],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    if result.returncode == 0:
+        # No changes staged
+        raise ExecuteError("No changes to commit")
+
+    # Commit
+    result = subprocess.run(
+        ["git", "commit", "-m", message],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    if result.returncode != 0:
+        raise ExecuteError(f"git commit failed: {result.stderr}")
+
+    # Get commit hash
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    return result.stdout.strip()
+
+
+class ExecuteError(Exception):
+    """Raised when execution fails."""
+    pass
