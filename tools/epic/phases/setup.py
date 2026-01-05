@@ -16,22 +16,22 @@ def run_setup(state: EpicState, project_root: Path) -> None:
     """
     Phase 0: Setup
 
-    - Verify no uncommitted changes
+    - Verify no uncommitted changes (root tasks only)
     - For root tasks: create and switch to epic/<slug> branch
-    - For subtasks: skip branch creation (use parent's branch)
+    - For subtasks: skip entirely (use parent's branch, no clean check)
     """
     logger.info("Phase 0: Setup")
 
-    # Verify clean working directory
-    logger.info("  → Checking for uncommitted changes...")
-    if has_uncommitted_changes(project_root):
-        raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
-
-    # Subtasks don't create branches
+    # Subtasks skip setup entirely - they run within parent's context
     if state.is_subtask():
         logger.info("  → Subtask: using parent branch")
         state.phase = Phase.REQUIREMENTS
         return
+
+    # Root task: verify clean working directory
+    logger.info("  → Checking for uncommitted changes...")
+    if has_uncommitted_changes(project_root):
+        raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
 
     # Root task: create branch
     branch_name = generate_branch_name(state.problem.description)

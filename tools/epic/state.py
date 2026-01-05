@@ -233,6 +233,11 @@ def create_subtask_state(
     state.parent_research_summary = parent.research.solution_approach
     state.sibling_descriptions = sibling_descriptions
     state.problem.description = description
+    # Subtasks skip early phases - go straight to EXECUTE
+    state.phase = Phase.EXECUTE
+    state.magnitude = Magnitude.SMALL
+    # Copy parent's research for context
+    state.research.solution_approach = parent.research.solution_approach
     return state
 
 
