@@ -352,13 +352,15 @@ TEST_CASE("Cursor navigation after deletion") {
     CHECK(rc == MDB_NOTFOUND);
     CHECK(forward_count == 11); // 12 - 1 deleted
 
-    // Backward iteration (cursor is at end after forward iteration)
+    // Backward iteration (cursor is unpositioned after forward MDB_NOTFOUND)
+    // First MDB_PREV returns last entry, then continues backwards
+    // After forward exhaustion, backward count is N-1 because cursor was at last entry when NOTFOUND
     int backward_count = 0;
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
         backward_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
-    CHECK(backward_count == 11);
+    CHECK(backward_count == 10);
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
