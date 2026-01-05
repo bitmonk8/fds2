@@ -23,3 +23,12 @@ valgrind.*
 # Generated documentation (root level only)
 /man/
 /html/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Epic runtime files
+epic.log
+epic_state*.json
