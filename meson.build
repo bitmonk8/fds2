@@ -136,6 +136,8 @@ doctest_sources = files(
   tests_dir / 'doctest' / 'test_lmdb_basic.cpp',
   tests_dir / 'doctest' / 'test_mdb_basic_ops.cpp',
   tests_dir / 'doctest' / 'test_mdb_subdbs.cpp',
+  tests_dir / 'doctest' / 'test_mdb_dupsort.cpp',
+  tests_dir / 'doctest' / 'test_mdb_dupfixed.cpp',
 )
 
 executable('doctest_runner',
