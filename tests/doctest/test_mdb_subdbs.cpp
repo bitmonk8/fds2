@@ -87,7 +87,7 @@ struct TestEnv {
     MDB_env *env = nullptr;
     MDB_dbi dbi = 0;
 
-    TestEnv() {
+    explicit TestEnv(unsigned int maxdbs = 4) {
         remove_directory_recursive(TEST_DIR);
 #ifdef _WIN32
         _mkdir(TEST_DIR);
@@ -97,7 +97,7 @@ struct TestEnv {
         REQUIRE(mdb_env_create(&env) == MDB_SUCCESS);
         REQUIRE(mdb_env_set_maxreaders(env, 1) == MDB_SUCCESS);
         REQUIRE(mdb_env_set_mapsize(env, 10485760) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_maxdbs(env, 4) == MDB_SUCCESS);
+        REQUIRE(mdb_env_set_maxdbs(env, maxdbs) == MDB_SUCCESS);
         REQUIRE(mdb_env_open(env, TEST_DIR, MDB_FIXEDMAP, 0664) == MDB_SUCCESS);
     }
 
@@ -408,6 +408,29 @@ TEST_CASE("Multiple named sub-databases") {
     mdb_dbi_close(tenv.env, dbi1);
     mdb_dbi_close(tenv.env, dbi2);
     mdb_dbi_close(tenv.env, dbi3);
+    tenv.dbi = 0; // Prevent double-close in destructor
+}
+
+TEST_CASE("MDB_MAXDBS limit enforcement") {
+    TestEnv tenv(2); // Only allow 2 named databases
+    MDB_txn *txn = nullptr;
+    MDB_dbi dbi1 = 0, dbi2 = 0, dbi3 = 0;
+    int rc;
+
+    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+
+    // First two should succeed
+    REQUIRE(mdb_dbi_open(txn, "db1", MDB_CREATE, &dbi1) == MDB_SUCCESS);
+    REQUIRE(mdb_dbi_open(txn, "db2", MDB_CREATE, &dbi2) == MDB_SUCCESS);
+
+    // Third should fail with MDB_DBS_FULL
+    rc = mdb_dbi_open(txn, "db3", MDB_CREATE, &dbi3);
+    CHECK(rc == MDB_DBS_FULL);
+
+    mdb_txn_abort(txn);
+
+    mdb_dbi_close(tenv.env, dbi1);
+    mdb_dbi_close(tenv.env, dbi2);
     tenv.dbi = 0; // Prevent double-close in destructor
 }
 
