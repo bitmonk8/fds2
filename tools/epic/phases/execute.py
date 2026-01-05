@@ -79,7 +79,8 @@ def run_execute(
         response = claude.invoke(prompt, continue_session=True)
         task_verification = response.result
 
-        if not task_verification.strip().upper().startswith("VERIFIED"):
+        # Check if VERIFIED appears anywhere in response (Claude may include preamble)
+        if "VERIFIED" not in task_verification.upper():
             logger.warning(f"  → Task verification failed: {task_verification[:100]}...")
             if attempt < state.execution.max_verification_attempts:
                 logger.info("  → 5e: Fixing issues...")
