@@ -127,7 +127,7 @@ TEST_CASE("MDB_DUPFIXED database creation") {
     char dbuf[8];
     memset(dbuf, 0, sizeof(dbuf));
 
-    strcpy(kbuf, "001");
+    memcpy(kbuf, "001", 4);
     key.mv_size = sizeof(kbuf);
     key.mv_data = kbuf;
     data.mv_size = sizeof(dbuf);
@@ -161,7 +161,7 @@ TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
     char dbuf[8];
     memset(dbuf, 0, sizeof(dbuf));
 
-    strcpy(kbuf, "001");
+    memcpy(kbuf, "001", 4);
     key.mv_size = sizeof(kbuf);
     key.mv_data = kbuf;
     data.mv_size = sizeof(dbuf);
@@ -195,7 +195,7 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     char dbuf[8];
     memset(dbuf, 0, sizeof(dbuf));
 
-    strcpy(kbuf, "001");
+    memcpy(kbuf, "001", 4);
     key.mv_size = sizeof(kbuf);
     key.mv_data = kbuf;
     data.mv_size = sizeof(dbuf);
@@ -257,7 +257,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     data.mv_size = sizeof(sval);
     data.mv_data = sval;
 
-    strcpy(kval, "001");
+    memcpy(kval, "001", 4);
     int j = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
@@ -327,7 +327,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     data.mv_size = sizeof(sval);
     data.mv_data = sval;
 
-    strcpy(kval, "001");
+    memcpy(kval, "001", 4);
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
         rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
@@ -416,7 +416,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     data.mv_size = sizeof(sval);
     data.mv_data = sval;
 
-    strcpy(kval, "001");
+    memcpy(kval, "001", 4);
     j = 0;
     for (i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
