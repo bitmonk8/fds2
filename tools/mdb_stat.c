@@ -179,7 +179,7 @@ int main(int argc, char *argv[])
 				char *bad = "";
 				mdb_size_t pg, prev;
 				ssize_t i, j, span = 0;
-				j = *iptr++;
+				j = (ssize_t)*iptr++;
 				for (i = j, prev = 1; --i >= 0; ) {
 					pg = iptr[i];
 					if (pg <= prev)
@@ -193,7 +193,11 @@ int main(int argc, char *argv[])
 				if (freinfo > 2) {
 					for (--j; j >= 0; ) {
 						pg = iptr[j];
-						for (span=1; --j >= 0 && iptr[j] == pg+span; span++) ;
+						for (span=1; ; span++) {
+							--j;
+							if (j < 0 || iptr[j] != pg+span)
+								break;
+						}
 						printf(span>1 ? "     %9"Yu"[%"Z"d]\n" : "     %9"Yu"\n",
 							pg, span);
 					}
