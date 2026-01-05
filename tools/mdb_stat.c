@@ -14,7 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include "getopt_compat.h"
 #include "lmdb.h"
 
 #define Z	MDB_FMT_Z

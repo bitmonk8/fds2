@@ -81,19 +81,13 @@ lmdb_dep = declare_dependency(
 )
 
 # Utility programs
-# Note: mdb_stat, mdb_dump, mdb_load, mdb_drop require getopt() which is not
-# available in MSVC. Only mdb_copy works on Windows without modifications.
-if host_machine.system() == 'windows' and cc.get_id() == 'msvc'
-  utilities = ['mdb_copy']
-else
-  utilities = [
-    'mdb_stat',
-    'mdb_copy',
-    'mdb_dump',
-    'mdb_load',
-    'mdb_drop',
-  ]
-endif
+utilities = [
+  'mdb_stat',
+  'mdb_copy',
+  'mdb_dump',
+  'mdb_load',
+  'mdb_drop',
+]
 
 foreach util : utilities
   executable(util,
