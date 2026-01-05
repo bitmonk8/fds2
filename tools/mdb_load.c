@@ -66,37 +66,37 @@ static void readhdr(void)
 	char *ptr;
 
 	flags = 0;
-	while (fgets(dbuf.mv_data, dbuf.mv_size, stdin) != NULL) {
+	while (fgets(dbuf.mv_data, (int)dbuf.mv_size, stdin) != NULL) {
 		lineno++;
-		if (!strncmp(dbuf.mv_data, "VERSION=", STRLENOF("VERSION="))) {
+		if (strncmp(dbuf.mv_data, "VERSION=", STRLENOF("VERSION=")) == 0) {
 			version=atoi((char *)dbuf.mv_data+STRLENOF("VERSION="));
 			if (version > 3) {
 				fprintf(stderr, "%s: line %"Yu": unsupported VERSION %d\n",
 					prog, lineno, version);
 				exit(EXIT_FAILURE);
 			}
-		} else if (!strncmp(dbuf.mv_data, "HEADER=END", STRLENOF("HEADER=END"))) {
+		} else if (strncmp(dbuf.mv_data, "HEADER=END", STRLENOF("HEADER=END")) == 0) {
 			break;
-		} else if (!strncmp(dbuf.mv_data, "format=", STRLENOF("format="))) {
-			if (!strncmp((char *)dbuf.mv_data+STRLENOF("FORMAT="), "print", STRLENOF("print")))
+		} else if (strncmp(dbuf.mv_data, "format=", STRLENOF("format=")) == 0) {
+			if (strncmp((char *)dbuf.mv_data+STRLENOF("FORMAT="), "print", STRLENOF("print")) == 0)
 				mode |= PRINT;
-			else if (strncmp((char *)dbuf.mv_data+STRLENOF("FORMAT="), "bytevalue", STRLENOF("bytevalue"))) {
+			else if (strncmp((char *)dbuf.mv_data+STRLENOF("FORMAT="), "bytevalue", STRLENOF("bytevalue")) != 0) {
 				fprintf(stderr, "%s: line %"Yu": unsupported FORMAT %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("FORMAT="));
 				exit(EXIT_FAILURE);
 			}
-		} else if (!strncmp(dbuf.mv_data, "database=", STRLENOF("database="))) {
+		} else if (strncmp(dbuf.mv_data, "database=", STRLENOF("database=")) == 0) {
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
 			if (subname) free(subname);
 			subname = strdup((char *)dbuf.mv_data+STRLENOF("database="));
-		} else if (!strncmp(dbuf.mv_data, "type=", STRLENOF("type="))) {
-			if (strncmp((char *)dbuf.mv_data+STRLENOF("type="), "btree", STRLENOF("btree")))  {
+		} else if (strncmp(dbuf.mv_data, "type=", STRLENOF("type=")) == 0) {
+			if (strncmp((char *)dbuf.mv_data+STRLENOF("type="), "btree", STRLENOF("btree")) != 0)  {
 				fprintf(stderr, "%s: line %"Yu": unsupported type %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("type="));
 				exit(EXIT_FAILURE);
 			}
-		} else if (!strncmp(dbuf.mv_data, "mapaddr=", STRLENOF("mapaddr="))) {
+		} else if (strncmp(dbuf.mv_data, "mapaddr=", STRLENOF("mapaddr=")) == 0) {
 			int i;
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
@@ -106,7 +106,7 @@ static void readhdr(void)
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapaddr="));
 				exit(EXIT_FAILURE);
 			}
-		} else if (!strncmp(dbuf.mv_data, "mapsize=", STRLENOF("mapsize="))) {
+		} else if (strncmp(dbuf.mv_data, "mapsize=", STRLENOF("mapsize=")) == 0) {
 			int i;
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
@@ -117,7 +117,7 @@ static void readhdr(void)
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapsize="));
 				exit(EXIT_FAILURE);
 			}
-		} else if (!strncmp(dbuf.mv_data, "maxreaders=", STRLENOF("maxreaders="))) {
+		} else if (strncmp(dbuf.mv_data, "maxreaders=", STRLENOF("maxreaders=")) == 0) {
 			int i;
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
@@ -130,7 +130,7 @@ static void readhdr(void)
 		} else {
 			int i;
 			for (i=0; dbflags[i].bit; i++) {
-				if (!strncmp(dbuf.mv_data, dbflags[i].name, dbflags[i].len) &&
+				if (strncmp(dbuf.mv_data, dbflags[i].name, dbflags[i].len) == 0 &&
 					((char *)dbuf.mv_data)[dbflags[i].len] == '=') {
 					flags |= dbflags[i].bit;
 					break;
@@ -186,18 +186,18 @@ static int readline(MDB_val *out, MDB_val *buf)
 		}
 		if (c != ' ') {
 			lineno++;
-			if (fgets(buf->mv_data, buf->mv_size, stdin) == NULL) {
+			if (fgets(buf->mv_data, (int)buf->mv_size, stdin) == NULL) {
 badend:
 				Eof = 1;
 				badend();
 				return EOF;
 			}
-			if (c == 'D' && !strncmp(buf->mv_data, "ATA=END", STRLENOF("ATA=END")))
+			if (c == 'D' && strncmp(buf->mv_data, "ATA=END", STRLENOF("ATA=END")) == 0)
 				return EOF;
 			goto badend;
 		}
 	}
-	if (fgets(buf->mv_data, buf->mv_size, stdin) == NULL) {
+	if (fgets(buf->mv_data, (int)buf->mv_size, stdin) == NULL) {
 		Eof = 1;
 		return EOF;
 	}
@@ -209,16 +209,19 @@ badend:
 
 	/* Is buffer too short? */
 	while (c1[len-1] != '\n') {
-		buf->mv_data = realloc(buf->mv_data, buf->mv_size*2);
-		if (!buf->mv_data) {
+		void *new_data = realloc(buf->mv_data, buf->mv_size*2);
+		if (!new_data) {
+			free(buf->mv_data);
+			buf->mv_data = NULL;
 			Eof = 1;
 			fprintf(stderr, "%s: line %"Yu": out of memory, line too long\n",
 				prog, lineno);
 			return EOF;
 		}
+		buf->mv_data = new_data;
 		c1 = buf->mv_data;
 		c1 += l2;
-		if (fgets((char *)c1, buf->mv_size+1, stdin) == NULL) {
+		if (fgets((char *)c1, (int)(buf->mv_size+1), stdin) == NULL) {
 			Eof = 1;
 			badend();
 			return EOF;
@@ -282,6 +285,8 @@ static void usage(void)
 
 static int greater(const MDB_val *a, const MDB_val *b)
 {
+	(void)a;
+	(void)b;
 	return 1;
 }
 
