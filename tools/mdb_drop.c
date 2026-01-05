@@ -24,6 +24,7 @@ static volatile sig_atomic_t gotsig;
 
 static void dumpsig( int sig )
 {
+	(void)sig;
 	gotsig=1;
 }
 
