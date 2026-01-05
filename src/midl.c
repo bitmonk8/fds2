@@ -41,7 +41,7 @@ unsigned mdb_midl_search( MDB_IDL ids, MDB_ID id )
 	unsigned base = 0;
 	unsigned cursor = 1;
 	int val = 0;
-	unsigned n = ids[0];
+	unsigned n = (unsigned)ids[0];
 
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
@@ -120,30 +120,33 @@ void mdb_midl_free(MDB_IDL ids)
 void mdb_midl_shrink( MDB_IDL *idp )
 {
 	MDB_IDL ids = *idp;
-	if (*(--ids) > MDB_IDL_UM_MAX &&
-		(ids = realloc(ids, (MDB_IDL_UM_MAX+2) * sizeof(MDB_ID))))
-	{
-		*ids++ = MDB_IDL_UM_MAX;
-		*idp = ids;
+	MDB_IDL idsm1 = ids - 1;
+	if (*idsm1 > MDB_IDL_UM_MAX) {
+		MDB_IDL newids = realloc(idsm1, (MDB_IDL_UM_MAX+2) * sizeof(MDB_ID));
+		if (newids) {
+			*newids++ = MDB_IDL_UM_MAX;
+			*idp = newids;
+		}
 	}
 }
 
 static int mdb_midl_grow( MDB_IDL *idp, int num )
 {
 	MDB_IDL idn = *idp-1;
+	MDB_IDL newidn;
 	/* grow it */
-	idn = realloc(idn, (*idn + num + 2) * sizeof(MDB_ID));
-	if (!idn)
+	newidn = realloc(idn, (*idn + num + 2) * sizeof(MDB_ID));
+	if (!newidn)
 		return ENOMEM;
-	*idn++ += num;
-	*idp = idn;
+	*newidn++ += num;
+	*idp = newidn;
 	return 0;
 }
 
 int mdb_midl_need( MDB_IDL *idp, unsigned num )
 {
 	MDB_IDL ids = *idp;
-	num += ids[0];
+	num += (unsigned)ids[0];
 	if (num > ids[-1]) {
 		num = (num + num/4 + (256 + 2)) & -256;
 		if (!(ids = realloc(ids-1, num * sizeof(MDB_ID))))
@@ -173,7 +176,7 @@ int mdb_midl_append_list( MDB_IDL *idp, MDB_IDL app )
 	MDB_IDL ids = *idp;
 	/* Too big? */
 	if (ids[0] + app[0] >= ids[-1]) {
-		if (mdb_midl_grow(idp, app[0]))
+		if (mdb_midl_grow(idp, (int)app[0]))
 			return ENOMEM;
 		ids = *idp;
 	}
@@ -187,7 +190,7 @@ int mdb_midl_append_range( MDB_IDL *idp, MDB_ID id, unsigned n )
 	MDB_ID *ids = *idp, len = ids[0];
 	/* Too big? */
 	if (len + n > ids[-1]) {
-		if (mdb_midl_grow(idp, n | MDB_IDL_UM_MAX))
+		if (mdb_midl_grow(idp, (int)(n | MDB_IDL_UM_MAX)))
 			return ENOMEM;
 		ids = *idp;
 	}
