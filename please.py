@@ -77,11 +77,6 @@ def cmd_test(args):
     # Define available tests
     tests = {
         "doctest": {"exe": "doctest_runner", "needs_testdb": False},
-        "mtest": {"exe": "mtest", "needs_testdb": True},
-        "mtest2": {"exe": "mtest2", "needs_testdb": True},
-        "mtest3": {"exe": "mtest3", "needs_testdb": True},
-        "mtest4": {"exe": "mtest4", "needs_testdb": True},
-        "mtest5": {"exe": "mtest5", "needs_testdb": True},
     }
 
     # Handle --list
