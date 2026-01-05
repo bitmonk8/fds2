@@ -55,6 +55,13 @@ class Orchestrator:
         if state is None:
             raise OrchestratorError("No state file found. Start a new task instead.")
 
+        # Reset status if resuming from recoverable failure
+        if state.status == Status.FAILED and state.error.recoverable:
+            state.status = Status.RUNNING
+            state.error.message = None
+            state.error.phase = None
+            state.error.recoverable = None
+
         logger.info(f"Resuming from phase: {state.phase.value}")
         self._run_from_state(state)
 
