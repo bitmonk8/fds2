@@ -1393,6 +1393,128 @@ typedef struct MDB_dbx {
 	void		*md_relctx;		/**< user-provided context for md_rel */
 } MDB_dbx;
 
+/** @defgroup mt_dbflag	Transaction DB Flags
+ *	@ingroup internal
+ * @{
+ */
+enum class DbStateFlags : unsigned char {
+	None     = 0x00,		/**< no flags */
+	Dirty    = 0x01,		/**< DB was written in this txn */
+	Stale    = 0x02,		/**< Named-DB record is older than txnID */
+	New      = 0x04,		/**< Named-DB handle opened in this txn */
+	Valid    = 0x08,		/**< DB handle is valid, see also #MDB_VALID */
+	UsrValid = 0x10,		/**< As #DB_VALID, but not set for #FREE_DBI */
+	DupData  = 0x20			/**< DB is #MDB_DUPSORT data */
+};
+
+/** Bitwise OR for DbStateFlags */
+constexpr DbStateFlags operator|(DbStateFlags a, DbStateFlags b) noexcept {
+	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) | static_cast<unsigned char>(b));
+}
+/** Bitwise AND for DbStateFlags */
+constexpr DbStateFlags operator&(DbStateFlags a, DbStateFlags b) noexcept {
+	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) & static_cast<unsigned char>(b));
+}
+/** Bitwise XOR for DbStateFlags */
+constexpr DbStateFlags operator^(DbStateFlags a, DbStateFlags b) noexcept {
+	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) ^ static_cast<unsigned char>(b));
+}
+/** Bitwise NOT for DbStateFlags */
+constexpr DbStateFlags operator~(DbStateFlags a) noexcept {
+	return static_cast<DbStateFlags>(~static_cast<unsigned char>(a));
+}
+/** Bitwise OR-assign for DbStateFlags */
+constexpr DbStateFlags& operator|=(DbStateFlags& a, DbStateFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for DbStateFlags */
+constexpr DbStateFlags& operator&=(DbStateFlags& a, DbStateFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for DbStateFlags */
+constexpr DbStateFlags& operator^=(DbStateFlags& a, DbStateFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if DbStateFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(DbStateFlags a) noexcept {
+	return static_cast<unsigned char>(a) == 0;
+}
+/** Backward compatibility macros */
+#define DB_DIRTY	static_cast<unsigned char>(DbStateFlags::Dirty)
+#define DB_STALE	static_cast<unsigned char>(DbStateFlags::Stale)
+#define DB_NEW		static_cast<unsigned char>(DbStateFlags::New)
+#define DB_VALID	static_cast<unsigned char>(DbStateFlags::Valid)
+#define DB_USRVALID	static_cast<unsigned char>(DbStateFlags::UsrValid)
+#define DB_DUPDATA	static_cast<unsigned char>(DbStateFlags::DupData)
+/** @} */
+
+/** @defgroup mdb_txn	Transaction Flags
+ *	@ingroup internal
+ *	@{
+ */
+enum class TxnFlags : unsigned {
+	None       = 0,
+	/** #mdb_txn_begin() flags - combined mask */
+	BeginFlags = MDB_NOMETASYNC|MDB_NOSYNC|MDB_RDONLY,
+	NoMetaSync = MDB_NOMETASYNC,	/**< don't sync meta for this txn on commit */
+	NoSync     = MDB_NOSYNC,		/**< don't sync this txn on commit */
+	RdOnly     = MDB_RDONLY,		/**< read-only transaction */
+	WriteMap   = MDB_WRITEMAP,		/**< copy of #MDB_env flag in writers */
+	Finished   = 0x01,				/**< txn is finished or never began */
+	Error      = 0x02,				/**< txn is unusable after an error */
+	Dirty      = 0x04,				/**< must write, even if dirty list is empty */
+	Spills     = 0x08,				/**< txn or a parent has spilled pages */
+	HasChild   = 0x10,				/**< txn has an #MDB_txn.%mt_child */
+	/** most operations on the txn are currently illegal */
+	Blocked    = 0x01|0x02|0x10		/**< Finished|Error|HasChild */
+};
+
+/** Bitwise OR for TxnFlags */
+constexpr TxnFlags operator|(TxnFlags a, TxnFlags b) noexcept {
+	return static_cast<TxnFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+/** Bitwise AND for TxnFlags */
+constexpr TxnFlags operator&(TxnFlags a, TxnFlags b) noexcept {
+	return static_cast<TxnFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+/** Bitwise XOR for TxnFlags */
+constexpr TxnFlags operator^(TxnFlags a, TxnFlags b) noexcept {
+	return static_cast<TxnFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+/** Bitwise NOT for TxnFlags */
+constexpr TxnFlags operator~(TxnFlags a) noexcept {
+	return static_cast<TxnFlags>(~static_cast<unsigned>(a));
+}
+/** Bitwise OR-assign for TxnFlags */
+constexpr TxnFlags& operator|=(TxnFlags& a, TxnFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for TxnFlags */
+constexpr TxnFlags& operator&=(TxnFlags& a, TxnFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for TxnFlags */
+constexpr TxnFlags& operator^=(TxnFlags& a, TxnFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if TxnFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(TxnFlags a) noexcept {
+	return static_cast<unsigned>(a) == 0;
+}
+/** Backward compatibility macros */
+#define MDB_TXN_BEGIN_FLAGS	static_cast<unsigned>(TxnFlags::BeginFlags)
+#define MDB_TXN_NOMETASYNC	static_cast<unsigned>(TxnFlags::NoMetaSync)
+#define MDB_TXN_NOSYNC		static_cast<unsigned>(TxnFlags::NoSync)
+#define MDB_TXN_RDONLY		static_cast<unsigned>(TxnFlags::RdOnly)
+#define MDB_TXN_WRITEMAP	static_cast<unsigned>(TxnFlags::WriteMap)
+#define MDB_TXN_FINISHED	static_cast<unsigned>(TxnFlags::Finished)
+#define MDB_TXN_ERROR		static_cast<unsigned>(TxnFlags::Error)
+#define MDB_TXN_DIRTY		static_cast<unsigned>(TxnFlags::Dirty)
+#define MDB_TXN_SPILLS		static_cast<unsigned>(TxnFlags::Spills)
+#define MDB_TXN_HAS_CHILD	static_cast<unsigned>(TxnFlags::HasChild)
+#define MDB_TXN_BLOCKED		static_cast<unsigned>(TxnFlags::Blocked)
+/** @} */
+
 	/** A database transaction.
 	 *	Every operation requires a transaction handle.
 	 */
@@ -1436,17 +1558,6 @@ struct MDB_txn {
 	MDB_db		*mt_dbs;
 	/** Array of sequence numbers for each DB handle */
 	unsigned int	*mt_dbiseqs;
-/** @defgroup mt_dbflag	Transaction DB Flags
- *	@ingroup internal
- * @{
- */
-#define DB_DIRTY	0x01		/**< DB was written in this txn */
-#define DB_STALE	0x02		/**< Named-DB record is older than txnID */
-#define DB_NEW		0x04		/**< Named-DB handle opened in this txn */
-#define DB_VALID	0x08		/**< DB handle is valid, see also #MDB_VALID */
-#define DB_USRVALID	0x10		/**< As #DB_VALID, but not set for #FREE_DBI */
-#define DB_DUPDATA	0x20		/**< DB is #MDB_DUPSORT data */
-/** @} */
 	/** In write txns, array of cursors for each DB */
 	MDB_cursor	**mt_cursors;
 	/** Array of flags for each DB */
@@ -1470,25 +1581,6 @@ struct MDB_txn {
 	 */
 	MDB_dbi		mt_numdbs;
 
-/** @defgroup mdb_txn	Transaction Flags
- *	@ingroup internal
- *	@{
- */
-	/** #mdb_txn_begin() flags */
-#define MDB_TXN_BEGIN_FLAGS	(MDB_NOMETASYNC|MDB_NOSYNC|MDB_RDONLY)
-#define MDB_TXN_NOMETASYNC	MDB_NOMETASYNC	/**< don't sync meta for this txn on commit */
-#define MDB_TXN_NOSYNC		MDB_NOSYNC	/**< don't sync this txn on commit */
-#define MDB_TXN_RDONLY		MDB_RDONLY	/**< read-only transaction */
-	/* internal txn flags */
-#define MDB_TXN_WRITEMAP	MDB_WRITEMAP	/**< copy of #MDB_env flag in writers */
-#define MDB_TXN_FINISHED	0x01		/**< txn is finished or never began */
-#define MDB_TXN_ERROR		0x02		/**< txn is unusable after an error */
-#define MDB_TXN_DIRTY		0x04		/**< must write, even if dirty list is empty */
-#define MDB_TXN_SPILLS		0x08		/**< txn or a parent has spilled pages */
-#define MDB_TXN_HAS_CHILD	0x10		/**< txn has an #MDB_txn.%mt_child */
-	/** most operations on the txn are currently illegal */
-#define MDB_TXN_BLOCKED		(MDB_TXN_FINISHED|MDB_TXN_ERROR|MDB_TXN_HAS_CHILD)
-/** @} */
 	unsigned int	mt_flags;		/**< @ref mdb_txn */
 	/** #dirty_list room: Array size - \#dirty pages visible to this txn.
 	 *	Includes ancestor txns' dirty pages not hidden by other txns'
@@ -1505,6 +1597,68 @@ struct MDB_txn {
 constexpr int CURSOR_STACK = 32;
 
 struct MDB_xcursor;
+
+/** @defgroup mdb_cursor	Cursor Flags
+ *	@ingroup internal
+ *	Cursor state flags.
+ *	@{
+ */
+enum class CursorFlags : unsigned {
+	None        = 0,
+	Initialized = 0x01,						/**< cursor has been initialized and is valid */
+	Eof         = 0x02,						/**< No more data */
+	Sub         = 0x04,						/**< Cursor is a sub-cursor */
+	Del         = 0x08,						/**< last op was a cursor_del */
+	Untrack     = 0x40,						/**< Un-track cursor when closing */
+	WriteMap    = static_cast<unsigned>(TxnFlags::WriteMap),	/**< Copy of txn flag */
+	/** Read-only cursor into the txn's original snapshot in the map.
+	 *	Set for read-only txns, and in #mdb_page_alloc() for #FREE_DBI when
+	 *	#MDB_DEVEL & 2. Only implements code which is necessary for this.
+	 */
+	OrigRdOnly  = static_cast<unsigned>(TxnFlags::RdOnly)
+};
+
+/** Bitwise OR for CursorFlags */
+constexpr CursorFlags operator|(CursorFlags a, CursorFlags b) noexcept {
+	return static_cast<CursorFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+/** Bitwise AND for CursorFlags */
+constexpr CursorFlags operator&(CursorFlags a, CursorFlags b) noexcept {
+	return static_cast<CursorFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+/** Bitwise XOR for CursorFlags */
+constexpr CursorFlags operator^(CursorFlags a, CursorFlags b) noexcept {
+	return static_cast<CursorFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+/** Bitwise NOT for CursorFlags */
+constexpr CursorFlags operator~(CursorFlags a) noexcept {
+	return static_cast<CursorFlags>(~static_cast<unsigned>(a));
+}
+/** Bitwise OR-assign for CursorFlags */
+constexpr CursorFlags& operator|=(CursorFlags& a, CursorFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for CursorFlags */
+constexpr CursorFlags& operator&=(CursorFlags& a, CursorFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for CursorFlags */
+constexpr CursorFlags& operator^=(CursorFlags& a, CursorFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if CursorFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(CursorFlags a) noexcept {
+	return static_cast<unsigned>(a) == 0;
+}
+/** Backward compatibility macros */
+#define C_INITIALIZED	static_cast<unsigned>(CursorFlags::Initialized)
+#define C_EOF			static_cast<unsigned>(CursorFlags::Eof)
+#define C_SUB			static_cast<unsigned>(CursorFlags::Sub)
+#define C_DEL			static_cast<unsigned>(CursorFlags::Del)
+#define C_UNTRACK		static_cast<unsigned>(CursorFlags::Untrack)
+#define C_WRITEMAP		static_cast<unsigned>(CursorFlags::WriteMap)
+#define C_ORIG_RDONLY	static_cast<unsigned>(CursorFlags::OrigRdOnly)
+/** @} */
 
 	/** Cursors are used for all DB operations.
 	 *	A cursor holds a path of (page pointer, key index) from the DB
@@ -1533,23 +1687,6 @@ struct MDB_cursor {
 	unsigned char	*mc_dbflag;
 	unsigned short 	mc_snum;	/**< number of pushed pages */
 	unsigned short	mc_top;		/**< index of top page, normally mc_snum-1 */
-/** @defgroup mdb_cursor	Cursor Flags
- *	@ingroup internal
- *	Cursor state flags.
- *	@{
- */
-#define C_INITIALIZED	0x01	/**< cursor has been initialized and is valid */
-#define C_EOF	0x02			/**< No more data */
-#define C_SUB	0x04			/**< Cursor is a sub-cursor */
-#define C_DEL	0x08			/**< last op was a cursor_del */
-#define C_UNTRACK	0x40		/**< Un-track cursor when closing */
-#define C_WRITEMAP	MDB_TXN_WRITEMAP /**< Copy of txn flag */
-/** Read-only cursor into the txn's original snapshot in the map.
- *	Set for read-only txns, and in #mdb_page_alloc() for #FREE_DBI when
- *	#MDB_DEVEL & 2. Only implements code which is necessary for this.
- */
-#define C_ORIG_RDONLY	MDB_TXN_RDONLY
-/** @} */
 	unsigned int	mc_flags;	/**< @ref mdb_cursor */
 	MDB_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
 	indx_t		mc_ki[CURSOR_STACK];	/**< stack of page indices */

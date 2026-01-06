@@ -262,15 +262,15 @@ These macros handle platform differences or configuration and should remain:
 | Write flags | 7 | 0 | 7 |
 | Page flags | 9 | 9 | 0 |
 | Node flags | 3 | 3 | 0 |
-| Cursor flags | 6 | 0 | 6 |
-| DB state flags | 6 | 0 | 6 |
-| Transaction flags | 7 | 0 | 7 |
+| Cursor flags | 6 | 6 | 0 |
+| DB state flags | 6 | 6 | 0 |
+| Transaction flags | 7 | 7 | 0 |
 | Version constants | 4 | 4 | 0 |
 | Size/limit constants | 15 | 15 | 0 |
 | IDL constants | 5 | 5 | 0 |
 | Function-like (mdb.cpp) | 21 | 0 | 21 |
 | Function-like (midl) | 9 | 9 | 0 |
-| **TOTAL** | **134** | **45** | **89** |
+| **TOTAL** | **134** | **64** | **70** |
 
 ---
 
