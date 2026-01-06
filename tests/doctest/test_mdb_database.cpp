@@ -101,11 +101,11 @@ TEST_CASE("mdb_drop with del=1 deletes database") {
 
     // Database handle is now invalid - trying to open again should create new
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    MDB_dbi new_dbi;
+    MDB_dbi new_dbi{};
     REQUIRE(mdb_dbi_open(txn, "test_db", MDB_CREATE, &new_dbi) == MDB_SUCCESS);
 
     // New database should be empty
-    MDB_stat stat;
+    MDB_stat stat{};
     REQUIRE(mdb_stat(txn, new_dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
 
@@ -408,7 +408,7 @@ TEST_CASE("mdb_set_compare must be set on each database open") {
         MDB_txn *txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) ==
                 MDB_SUCCESS);
-        MDB_dbi dbi;
+        MDB_dbi dbi{};
         REQUIRE(mdb_dbi_open(txn, "custom_db", 0, &dbi) == MDB_SUCCESS);
         // Must set compare before accessing
         REQUIRE(mdb_set_compare(txn, dbi, reverse_compare) == MDB_SUCCESS);
@@ -416,7 +416,7 @@ TEST_CASE("mdb_set_compare must be set on each database open") {
         MDB_cursor *cursor = nullptr;
         REQUIRE(mdb_cursor_open(txn, dbi, &cursor) == MDB_SUCCESS);
 
-        MDB_val key, data;
+        MDB_val key{}, data{};
         REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
         CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) ==
               "ccc");

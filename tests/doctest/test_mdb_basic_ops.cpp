@@ -135,6 +135,8 @@ TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Go to last
+    key = {};
+    data = {};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_LAST) == MDB_SUCCESS);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key049", 6) == 0);
 
@@ -178,6 +180,8 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
+    key = {};
+    data = {};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key000", 6) == 0);
 

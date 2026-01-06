@@ -76,10 +76,10 @@ void verify_copy(const char *copy_path, int expected_count) {
     MDB_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(copy_env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_dbi dbi;
+    MDB_dbi dbi{};
     REQUIRE(mdb_dbi_open(txn, nullptr, 0, &dbi) == MDB_SUCCESS);
 
-    MDB_stat stat;
+    MDB_stat stat{};
     REQUIRE(mdb_stat(txn, dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == static_cast<size_t>(expected_count));
 

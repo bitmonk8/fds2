@@ -105,7 +105,7 @@ TEST_CASE("mdb_txn_reset and mdb_txn_renew for read-only transactions") {
     MDB_txn *read_txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) == MDB_SUCCESS);
 
-    MDB_val retrieved;
+    MDB_val retrieved{};
     REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
@@ -140,7 +140,7 @@ TEST_CASE("mdb_txn_renew sees updates made after reset") {
     MDB_txn *read_txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) == MDB_SUCCESS);
 
-    MDB_val retrieved;
+    MDB_val retrieved{};
     REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
@@ -229,7 +229,7 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
     REQUIRE(mdb_put(child, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(child) == MDB_SUCCESS);
 
-    MDB_val retrieved;
+    MDB_val retrieved{};
     REQUIRE(mdb_get(parent, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
@@ -267,7 +267,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
     REQUIRE(mdb_put(child, tenv.dbi, &key2, &data2, 0) == MDB_SUCCESS);
     mdb_txn_abort(child);
 
-    MDB_val retrieved;
+    MDB_val retrieved{};
     REQUIRE(mdb_get(parent, tenv.dbi, &key1, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 

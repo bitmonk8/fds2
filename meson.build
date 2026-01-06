@@ -3,7 +3,7 @@ project('lmdb', 'c', 'cpp',
   default_options: [
     'c_std=c11',
     'cpp_std=c++17',
-    'warning_level=2',
+    'warning_level=3',
     'werror=true',
   ],
   meson_version: '>=0.56.0',
@@ -30,9 +30,25 @@ lib_headers = files(
 c_args = []
 cpp_args = []
 
-# MSVC-specific: suppress C4200 warning for zero-sized arrays (flexible array members)
+# Library-specific args (core library has many C-isms from conversion)
+lib_cpp_args = []
+
+# MSVC-specific warnings
 if meson.get_compiler('cpp').get_id() == 'msvc'
+  # Suppress C4200 for zero-sized arrays (flexible array members) - affects all code
   cpp_args += '/wd4200'
+
+  # Library-specific suppressions for converted C code
+  # These are W4-level warnings that are expected in the LMDB codebase
+  lib_cpp_args += [
+    '/wd4127',  # C4127: conditional expression is constant (common in macros)
+    '/wd4244',  # C4244: narrowing conversion (ubiquitous in LMDB)
+    '/wd4389',  # C4389: signed/unsigned mismatch
+    '/wd4456',  # C4456: declaration hides previous local
+    '/wd4457',  # C4457: declaration hides function parameter
+    '/wd4701',  # C4701: potentially uninitialized local variable
+    '/wd4703',  # C4703: potentially uninitialized local pointer variable
+  ]
 endif
 
 # Windows dependencies
@@ -51,7 +67,7 @@ lib_inc = include_directories(src_dir)
 lmdb_static = static_library('lmdb',
   lib_sources,
   c_args: c_args,
-  cpp_args: cpp_args,
+  cpp_args: cpp_args + lib_cpp_args,
   dependencies: lib_deps,
   include_directories: lib_inc,
   install: true,
@@ -61,7 +77,7 @@ lmdb_static = static_library('lmdb',
 lmdb_shared = shared_library('lmdb',
   lib_sources,
   c_args: c_args,
-  cpp_args: cpp_args,
+  cpp_args: cpp_args + lib_cpp_args,
   dependencies: lib_deps,
   include_directories: lib_inc,
   install: true,

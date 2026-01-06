@@ -161,7 +161,7 @@ TEST_CASE("mdb_env_set_userctx and mdb_env_get_userctx roundtrip") {
 TEST_CASE("mdb_env_info tracks reader count") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 4);
 
-    MDB_envinfo info;
+    MDB_envinfo info{};
     REQUIRE(mdb_env_info(tenv.env, &info) == MDB_SUCCESS);
     unsigned int readers_before = info.me_numreaders;
 

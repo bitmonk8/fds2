@@ -36,7 +36,7 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
 
     // Verify data persists
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_val rdata;
+    MDB_val rdata{};
     REQUIRE(mdb_get(txn, tenv.dbi, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "testdata") == 0);
     mdb_txn_abort(txn);
@@ -298,7 +298,7 @@ TEST_CASE("Multiple named sub-databases") {
     // Verify each database has its own data
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_val rdata;
+    MDB_val rdata{};
     REQUIRE(mdb_get(txn, dbi1, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db1") == 0);
 

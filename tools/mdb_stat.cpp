@@ -178,15 +178,15 @@ int main(int argc, char *argv[])
 			if (freinfo > 1) {
 				const char *bad = "";
 				mdb_size_t pg, prev;
-				ssize_t i, j, span = 0;
+				ssize_t ii, j, span = 0;
 				j = (ssize_t)*iptr++;
-				for (i = j, prev = 1; --i >= 0; ) {
-					pg = iptr[i];
+				for (ii = j, prev = 1; --ii >= 0; ) {
+					pg = iptr[ii];
 					if (pg <= prev)
 						bad = (const char *)" [bad sequence]";
 					prev = pg;
 					pg += span;
-					for (; i >= span && iptr[i-span] == pg; span++, pg++) ;
+					for (; ii >= span && iptr[ii-span] == pg; span++, pg++) ;
 				}
 				printf("    Transaction %" Yu ", %" Z "d pages, maxspan %" Z "d%s\n",
 					*(mdb_size_t *)key.mv_data, j, span, bad);

@@ -88,7 +88,7 @@ TEST_CASE("mdb_cursor_renew reuses cursor in new read-only transaction") {
     REQUIRE(mdb_cursor_open(txn1, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Read data with first transaction
-    MDB_val key, data;
+    MDB_val key{}, data{};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
 
@@ -379,7 +379,7 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Find exact key
-    MDB_val key, data;
+    MDB_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -451,7 +451,7 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Use MDB_SET_KEY - key is input and output
-    MDB_val key, data;
+    MDB_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -495,7 +495,7 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Search for "bbb" - should find "ccc"
-    MDB_val key, data;
+    MDB_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -533,7 +533,7 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Search for exact key
-    MDB_val key, data;
+    MDB_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -610,11 +610,11 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Position cursor
-    MDB_val key, data;
+    MDB_val key{}, data{};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
 
     // Get current should return same position
-    MDB_val key2, data2;
+    MDB_val key2{}, data2{};
     REQUIRE(mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT) ==
             MDB_SUCCESS);
 
@@ -692,13 +692,13 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Position on first record and delete it
-    MDB_val key, data;
+    MDB_val key{}, data{};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
     REQUIRE(mdb_cursor_del(cursor, 0) == MDB_SUCCESS);
 
     // GET_CURRENT now returns the next record (key2)
-    MDB_val key2, data2;
+    MDB_val key2{}, data2{};
     int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
     CHECK(rc == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==

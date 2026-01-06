@@ -179,7 +179,7 @@ static void badend(void)
 		prog, lineno);
 }
 
-static int unhex(unsigned char *c2)
+static unsigned char unhex(unsigned char *c2)
 {
 	int x, c;
 	x = *c2++ & 0x4f;
@@ -190,7 +190,7 @@ static int unhex(unsigned char *c2)
 	if (x & 0x40)
 		x -= 55;
 	c |= x;
-	return c;
+	return static_cast<unsigned char>(c);
 }
 
 static int readline(MDB_val *out, MDB_val *buf)
@@ -315,7 +315,7 @@ int main(int argc, char *argv[])
 {
 	int i, rc;
 	MDB_env *env;
-	MDB_txn *txn;
+	MDB_txn *txn = nullptr;
 	MDB_cursor *mc;
 	MDB_dbi dbi;
 	char *envname;
