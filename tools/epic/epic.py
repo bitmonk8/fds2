@@ -3,9 +3,10 @@
 epic - Python orchestration tool for large tasks using Claude Code.
 
 Usage:
-    epic                    Start a new task (prompts for problem description)
-    epic --resume           Resume an interrupted task
-    epic "problem desc"     Start a new task with inline problem description
+    epic                    Start in TUI mode (prompts for problem description)
+    epic "problem desc"     Start in TUI mode with inline problem description
+    epic --resume           Resume an interrupted task in TUI mode
+    epic --no-tui           Run in CLI mode instead of TUI
 """
 
 from __future__ import annotations
@@ -66,17 +67,17 @@ def main() -> int:
         help="Resume an interrupted task from state file",
     )
     parser.add_argument(
-        "--tui",
+        "--no-tui",
         action="store_true",
-        help="Run with Terminal UI (alternate screen mode)",
+        help="Run in CLI mode instead of Terminal UI",
     )
 
     args = parser.parse_args()
 
-    if args.tui:
-        return run_tui_mode(args)
+    if args.no_tui:
+        return run_cli_mode(args)
 
-    return run_cli_mode(args)
+    return run_tui_mode(args)
 
 
 def run_tui_mode(args) -> int:
@@ -93,10 +94,16 @@ def run_tui_mode(args) -> int:
         if args.problem:
             problem_description = args.problem
         else:
-            print("TUI mode requires --resume or inline problem description")
-            print("Usage: epic --tui 'problem description'")
-            print("       epic --tui --resume")
-            return 1
+            # Prompt for problem description before launching TUI
+            print("Enter problem description:")
+            try:
+                problem_description = input("> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 130
+            if not problem_description:
+                print("No problem description provided")
+                return 1
 
     # Setup logging before TUI (file logging only)
     task_id = str(uuid.uuid4())
