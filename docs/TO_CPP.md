@@ -114,13 +114,16 @@ Convert the main implementation file.
 - [x] Fix any C/C++ incompatibilities (none needed)
 - [x] Verify: build, test, lint
 
-### Step 10: Remove `extern "C"` Guards
+### Step 10: Remove `extern "C"` Guards — SKIPPED
 
-Switch to C++ linkage now that all source files are C++.
+**Decision**: Keep `extern "C"` guards permanently.
 
-- [ ] Remove `extern "C"` guards from `src/lmdb.h`
-- [ ] Remove `extern "C"` guards from `src/midl.h`
-- [ ] Verify: build, test, lint
+The guards are required to maintain C ABI compatibility. Removing them causes C++ name mangling,
+which breaks linkage between separately compiled translation units expecting C symbols.
+This is standard practice for C++ libraries exposing a C API.
+
+- [x] Evaluated removal — causes linker errors due to name mangling
+- [x] Decision: guards must remain for C ABI compatibility
 
 ## Known C/C++ Incompatibilities to Address
 
@@ -146,4 +149,4 @@ Switch to C++ linkage now that all source files are C++.
 | 7. Convert mdb_load.c | Complete | No C++ fixes needed |
 | 8. Convert mdb_stat.c | Complete | No C++ fixes needed |
 | 9. Convert mplay.c | Complete | No C++ fixes needed |
-| 10. Remove extern "C" | Pending | Requires all tools converted first |
+| 10. Remove extern "C" | Skipped | Guards required for C ABI compatibility |
