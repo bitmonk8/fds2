@@ -647,13 +647,13 @@ static txnid_t mdb_debug_start;
 	 *	value, items larger than 2KB will go into overflow pages, and on
 	 *	average only 1KB will be wasted.
 	 */
-#define MDB_MINKEYS	 2
+constexpr int MDB_MINKEYS = 2;
 
 	/**	A stamp that identifies a file as an LMDB file.
 	 *	There's nothing special about this value other than that it is easily
 	 *	recognizable, and it will reflect any byte order mismatches.
 	 */
-#define MDB_MAGIC	 0xBEEFC0DE
+constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 
 	/**	The version number for a database's datafile format. */
 #define MDB_DATA_VERSION	 ((MDB_DEVEL) ? 999 : 1)
@@ -695,7 +695,7 @@ static txnid_t mdb_debug_start;
 	 *
 	 *	We only store a 32 bit value for node sizes.
 	 */
-#define MAXDATASIZE	0xffffffffUL
+constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 
 #if MDB_DEBUG
 	/**	Key size which fits in a #DKBUF.
@@ -726,7 +726,7 @@ static txnid_t mdb_debug_start;
 	/** An invalid page number.
 	 *	Mainly used to denote an empty tree.
 	 */
-#define P_INVALID	 (~(pgno_t)0)
+constexpr pgno_t P_INVALID = ~static_cast<pgno_t>(0);
 
 	/** Test if the flags \b f are set in a flag word \b w. */
 #define F_ISSET(w, f)	 (((w) & (f)) == (f))
@@ -763,7 +763,7 @@ typedef unsigned long long	mdb_hash_t;
 	 *	This is certainly too small for any actual applications. Apps should always set
 	 *	the size explicitly using #mdb_env_set_mapsize().
 	 */
-#define DEFAULT_MAPSIZE	1048576
+constexpr size_t DEFAULT_MAPSIZE = 1048576;
 
 /**	@defgroup readers	Reader Lock Table
  *	Readers don't acquire any locks for their data access. Instead, they
@@ -809,7 +809,7 @@ typedef unsigned long long	mdb_hash_t;
 	 *	couple mutexes fit exactly into 8KB on my development machine.
 	 *	Applications should set the table size using #mdb_env_set_maxreaders().
 	 */
-#define DEFAULT_READERS	126
+constexpr unsigned DEFAULT_READERS = 126;
 
 	/**	The size of a CPU cache line in bytes. We want our lock structures
 	 *	aligned to this size to avoid false cache line sharing in the
@@ -817,7 +817,7 @@ typedef unsigned long long	mdb_hash_t;
 	 *	This value works for most CPUs. For Itanium this should be 128.
 	 */
 #ifndef CACHELINE
-#define CACHELINE	64
+constexpr int CACHELINE = 64;
 #endif
 
 	/**	The information we store in a single slot of the reader table.
@@ -1076,7 +1076,7 @@ typedef struct MDB_page2 {
 	/** The minimum page fill factor, in tenths of a percent.
 	 *	Pages emptier than this are candidates for merging.
 	 */
-#define FILL_THRESHOLD	 250
+constexpr int FILL_THRESHOLD = 250;
 
 	/** Test if a page is a leaf page */
 #define IS_LEAF(p)	 F_ISSET(MP_FLAGS(p), P_LEAF)
@@ -1238,14 +1238,14 @@ typedef struct MDB_db {
 	MDB_INTEGERDUP|MDB_REVERSEDUP|MDB_CREATE)
 
 	/** Handle for the DB used to track free pages. */
-#define	FREE_DBI	0
+constexpr MDB_dbi FREE_DBI = 0;
 	/** Handle for the default DB. */
-#define	MAIN_DBI	1
+constexpr MDB_dbi MAIN_DBI = 1;
 	/** Number of DBs in metapage (free and main) - also hardcoded elsewhere */
-#define CORE_DBS	2
+constexpr int CORE_DBS = 2;
 
 	/** Number of meta pages - also hardcoded elsewhere */
-#define NUM_METAS	2
+constexpr int NUM_METAS = 2;
 
 	/** Meta page content.
 	 *	A meta page is the start point for accessing a database snapshot.
@@ -1413,7 +1413,7 @@ struct MDB_txn {
  * At 4 keys per node, enough for 2^64 nodes, so there's probably no need to
  * raise this on a 64 bit machine.
  */
-#define CURSOR_STACK		 32
+constexpr int CURSOR_STACK = 32;
 
 struct MDB_xcursor;
 
@@ -4775,7 +4775,7 @@ static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 	{ MDB_NAME("/lock.mdb"), MDB_NAME("-lock") }
 };
 
-#define MDB_SUFFLEN 9	/**< Max string length in #mdb_suffixes[] */
+constexpr int MDB_SUFFLEN = 9;	/**< Max string length in #mdb_suffixes[] */
 
 /** Set up filename + scratch area for filename suffix, for opening files.
  * It should be freed with #mdb_fname_destroy().
@@ -10205,7 +10205,7 @@ mdb_put(MDB_txn *txn, MDB_dbi dbi,
 }
 
 #ifndef MDB_WBUF
-#define MDB_WBUF	(1024*1024)
+constexpr size_t MDB_WBUF = (1024*1024);
 #endif
 #define MDB_EOF		0x10	/**< #mdb_env_copyfd1() is done reading */
 

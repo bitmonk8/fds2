@@ -168,7 +168,6 @@ Platform detection, feature flags, include guards - these remain as preprocessor
 | `CACHELINE` | 64 | mdb.cpp:820 | `constexpr int` |
 | `MDB_MINKEYS` | 2 | mdb.cpp:650 | `constexpr int` |
 | `MDB_MAGIC` | 0xBEEFC0DE | mdb.cpp:656 | `constexpr uint32_t` |
-| `MDB_MAXKEYSIZE` | 511 | mdb.cpp:684 | `constexpr int` |
 | `MAXDATASIZE` | 0xffffffffUL | mdb.cpp:698 | `constexpr size_t` |
 | `P_INVALID` | ~(pgno_t)0 | mdb.cpp:729 | `constexpr pgno_t` |
 | `FILL_THRESHOLD` | 250 | mdb.cpp:1079 | `constexpr int` |
@@ -249,6 +248,7 @@ These macros handle platform differences or configuration and should remain:
 - Thread compatibility (Windows): `pthread_*` wrappers
 - Debug macros: `DPRINTF`, `DPUTS` (consider replacing with logging later)
 - Type aliases for platform portability: `MDB_PID_T`, `MDB_THR_T`, `MDB_OFF_T`
+- Preprocessor-conditional macros: `MDB_MAXKEYSIZE` (used in `#if MDB_MAXKEYSIZE`)
 
 ---
 
@@ -266,11 +266,11 @@ These macros handle platform differences or configuration and should remain:
 | DB state flags | 6 | 0 | 6 |
 | Transaction flags | 7 | 0 | 7 |
 | Version constants | 4 | 4 | 0 |
-| Size/limit constants | 16 | 0 | 16 |
+| Size/limit constants | 15 | 15 | 0 |
 | IDL constants | 5 | 0 | 5 |
 | Function-like (mdb.cpp) | 21 | 0 | 21 |
 | Function-like (midl) | 9 | 0 | 9 |
-| **TOTAL** | **135** | **4** | **131** |
+| **TOTAL** | **134** | **19** | **115** |
 
 ---
 
