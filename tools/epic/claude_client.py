@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
+
+from .logging_setup import log_claude_invocation, log_exception
+
+if TYPE_CHECKING:
+    from .event_emitter import EventEmitter
+
+logger = logging.getLogger("epic")
 
 
 def find_claude_command() -> str | None:
@@ -50,9 +58,12 @@ class ClaudeResponse:
 class ClaudeClient:
     """Wrapper for invoking Claude Code CLI."""
 
-    def __init__(self, project_root: Path):
+    def __init__(
+        self, project_root: Path, emitter: Optional["EventEmitter"] = None
+    ):
         self.project_root = project_root
         self._claude_cmd: str | None = None
+        self._emitter = emitter
 
     def _get_claude_command(self) -> str:
         """Get the claude command, caching the result."""
@@ -94,6 +105,13 @@ class ClaudeClient:
             "--dangerously-skip-permissions",
         ])
 
+        logger.debug(f"Invoking Claude Code (continue={continue_session})")
+
+        # Emit event for TUI
+        if self._emitter:
+            preview = prompt[:100] + "..." if len(prompt) > 100 else prompt
+            self._emitter.claude_started(preview)
+
         # Clear CLAUDECODE env var to avoid nested session detection
         env = os.environ.copy()
         env.pop("CLAUDECODE", None)
@@ -110,24 +128,50 @@ class ClaudeClient:
                 env=env,
             )
         except subprocess.TimeoutExpired as e:
-            raise ClaudeInvocationError(f"Claude Code timed out after 1800 seconds: {e}")
+            err = ClaudeInvocationError(f"Claude Code timed out after 1800 seconds: {e}")
+            log_exception(err, "Claude Code invocation timeout")
+            raise err
         except FileNotFoundError:
-            raise ClaudeInvocationError(f"Claude Code CLI '{claude_cmd}' not executable.")
+            err = ClaudeInvocationError(f"Claude Code CLI '{claude_cmd}' not executable.")
+            log_exception(err, "Claude Code CLI not found")
+            raise err
 
         if result.returncode != 0 and not result.stdout:
-            raise ClaudeInvocationError(
+            err = ClaudeInvocationError(
                 f"Claude Code failed with exit code {result.returncode}: {result.stderr}"
             )
+            log_exception(err, f"Claude Code exit code {result.returncode}")
+            raise err
 
         try:
             data = json.loads(result.stdout)
         except json.JSONDecodeError as e:
-            raise ClaudeInvocationError(f"Invalid JSON from Claude Code: {e}\nOutput: {result.stdout[:500]}")
+            err = ClaudeInvocationError(f"Invalid JSON from Claude Code: {e}\nOutput: {result.stdout[:500]}")
+            log_exception(err, "JSON parse error from Claude Code")
+            raise err
 
         response = ClaudeResponse.from_json(data)
 
+        # Log the full invocation details
+        log_claude_invocation(
+            prompt=prompt,
+            response_result=response.result,
+            cost_usd=response.cost_usd,
+            duration_ms=response.duration_ms,
+            session_id=response.session_id,
+            continue_session=continue_session,
+        )
+
+        logger.debug(f"Claude response: ${response.cost_usd:.4f}, {response.duration_ms}ms")
+
+        # Emit completion event for TUI
+        if self._emitter:
+            self._emitter.claude_completed(response.cost_usd, response.duration_ms)
+
         if response.is_error:
-            raise ClaudeInvocationError(f"Claude Code returned error: {response.result}")
+            err = ClaudeInvocationError(f"Claude Code returned error: {response.result}")
+            log_exception(err, "Claude Code returned error flag")
+            raise err
 
         return response
 

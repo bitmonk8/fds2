@@ -52,6 +52,8 @@ class SubtaskState:
     description: str = ""
     status: Status = Status.PENDING
     state_file: str = ""
+    verification_criteria: str = ""  # Explicit criteria that must be met
+    failure_reason: str = ""  # Why the task failed (for re-planning)
 
     def to_dict(self) -> dict:
         return {
@@ -59,6 +61,8 @@ class SubtaskState:
             "description": self.description,
             "status": self.status.value,
             "state_file": self.state_file,
+            "verification_criteria": self.verification_criteria,
+            "failure_reason": self.failure_reason,
         }
 
     @classmethod
@@ -68,6 +72,8 @@ class SubtaskState:
             description=data.get("description", ""),
             status=Status(data.get("status", "PENDING")),
             state_file=data.get("state_file", ""),
+            verification_criteria=data.get("verification_criteria", ""),
+            failure_reason=data.get("failure_reason", ""),
         )
 
 
@@ -108,6 +114,7 @@ class EpicState:
     parent_problem_description: str = ""
     parent_research_summary: str = ""
     sibling_descriptions: list[str] = field(default_factory=list)
+    verification_criteria: str = ""  # Explicit criteria for verifying task completion
 
     def to_dict(self) -> dict:
         return {
@@ -128,6 +135,7 @@ class EpicState:
             "parent_problem_description": self.parent_problem_description,
             "parent_research_summary": self.parent_research_summary,
             "sibling_descriptions": self.sibling_descriptions,
+            "verification_criteria": self.verification_criteria,
         }
 
     @classmethod
@@ -181,6 +189,7 @@ class EpicState:
         state.parent_problem_description = data.get("parent_problem_description", "")
         state.parent_research_summary = data.get("parent_research_summary", "")
         state.sibling_descriptions = data.get("sibling_descriptions", [])
+        state.verification_criteria = data.get("verification_criteria", "")
 
         return state
 
@@ -224,6 +233,7 @@ def create_subtask_state(
     parent: EpicState,
     description: str,
     sibling_descriptions: list[str],
+    verification_criteria: str = "",
 ) -> EpicState:
     """Create a new state for a subtask, inheriting context from parent."""
     state = EpicState()
@@ -233,6 +243,7 @@ def create_subtask_state(
     state.parent_research_summary = parent.research.solution_approach
     state.sibling_descriptions = sibling_descriptions
     state.problem.description = description
+    state.verification_criteria = verification_criteria
     # Subtasks skip early phases - go straight to EXECUTE
     state.phase = Phase.EXECUTE
     state.magnitude = Magnitude.SMALL

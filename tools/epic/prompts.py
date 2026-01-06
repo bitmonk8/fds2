@@ -161,14 +161,24 @@ Create {subtask_count} subtasks that:
 2. Together fully satisfy all requirements
 3. Have clear boundaries and minimal overlap
 4. Can each be completed in a single commit
+5. Have EXPLICIT verification criteria that can be checked programmatically
+
+IMPORTANT: Order subtasks so that earlier subtasks do NOT depend on later subtasks being completed.
+For example, if task A enables strict error checking and task B fixes errors, task B must come BEFORE task A.
 
 RESPONSE FORMAT:
 SUBTASKS:
-1. <concise description of subtask 1>
-2. <concise description of subtask 2>
+1. <description> | VERIFY: <how to verify this is complete - must be checkable by running a command or inspecting output>
+2. <description> | VERIFY: <verification criteria>
 ...
 
-Each subtask description should be self-contained enough to implement without referring back to other subtasks."""
+Verification criteria examples:
+- "Build passes with zero warnings"
+- "All tests pass"
+- "grep 'TODO' returns no results in src/"
+- "lint returns exit code 0"
+
+Each subtask must have verification criteria that does NOT depend on later subtasks."""
 
 # Phase 5: Execution (SMALL tasks)
 
@@ -212,20 +222,35 @@ EXECUTE_VERIFY_TASK = """Verify the implementation satisfies all task requiremen
 REQUIREMENTS:
 {requirements}
 
+VERIFICATION CRITERIA:
+{verification_criteria}
+
 IMPLEMENTATION SUMMARY:
 {implementation_summary}
 
+STRICT VERIFICATION PROCESS:
+1. For each requirement, provide SPECIFIC EVIDENCE it is satisfied
+2. If verification criteria exist, run the specified commands and check the output
+3. Do NOT assume work is complete - VERIFY by reading files, running commands, or checking outputs
+4. If you cannot verify a requirement with evidence, it is NOT satisfied
+
 Check each requirement:
-1. Is it fully implemented?
-2. Does the implementation match the requirement?
+1. Is it fully implemented? (cite specific code or command output)
+2. Does the implementation match the requirement exactly?
 3. Are there any edge cases not handled?
 
 RESPONSE FORMAT:
-If all requirements are satisfied:
+If all requirements are verified WITH EVIDENCE:
 VERIFIED: All requirements satisfied
+EVIDENCE:
+- Requirement 1: <specific evidence>
+- Requirement 2: <specific evidence>
+...
 
-If any requirements are not satisfied:
-FAILED: <list of unsatisfied requirements and what's missing>"""
+If any requirements are not satisfied OR cannot be verified:
+FAILED: <list of unsatisfied/unverified requirements and what's missing>
+
+IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
 EXECUTE_FIX = """Fix the verification failures.
 
@@ -258,6 +283,43 @@ Generate a commit message following conventional commit format:
 RESPONSE FORMAT:
 COMMIT_MESSAGE:
 <the commit message>"""
+
+# Re-planning prompt for when subtask verification fails
+REPLAN_SUBTASKS = """A subtask has failed verification and cannot be completed as specified.
+
+ORIGINAL PROBLEM:
+{problem_description}
+
+ORIGINAL SOLUTION APPROACH:
+{solution_approach}
+
+FAILED SUBTASK:
+{failed_subtask_description}
+
+FAILURE REASON:
+{failure_reason}
+
+COMPLETED SUBTASKS (keep these):
+{completed_subtasks}
+
+REMAINING SUBTASKS (may need adjustment):
+{remaining_subtasks}
+
+Analyze what went wrong and create a revised plan:
+1. Why did the subtask fail?
+2. What needs to change in the approach?
+3. Should the failed subtask be split, modified, or replaced?
+4. Do remaining subtasks need adjustment?
+
+RESPONSE FORMAT:
+ANALYSIS: <why the failure occurred>
+
+REVISED_SUBTASKS:
+1. <description> | VERIFY: <verification criteria>
+2. <description> | VERIFY: <verification criteria>
+...
+
+Only include subtasks that still need to be done. Do NOT include already-completed subtasks."""
 
 # Subtask context template
 

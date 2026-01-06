@@ -5,12 +5,16 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import Tuple, List
 
 from ..claude_client import ClaudeClient
-from ..prompts import DECOMPOSE_TASK, format_requirements
+from ..logging_setup import log_exception
+from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, format_requirements
 from ..state import EpicState, SubtaskState, Status, create_subtask_state, save_state
 
 logger = logging.getLogger("epic")
+
+MAX_REPLAN_ATTEMPTS = 2  # How many times to try re-planning after failures
 
 
 def run_decompose(
@@ -23,96 +27,216 @@ def run_decompose(
     Phase 4: LARGE Problem Decomposition
 
     Break down into 2-10 subtasks and recursively execute each.
+    Includes re-planning capability if subtasks fail.
     """
     logger.info("Phase 4: Decomposing task")
 
+    replan_attempts = 0
+
     # If subtasks already exist (resuming), skip decomposition
     if not state.subtasks:
-        # Get subtask count hint (stored in max_verification_attempts during magnitude phase)
-        subtask_count = state.execution.max_verification_attempts
-        if subtask_count < 2 or subtask_count > 10:
-            subtask_count = 5
-        # Reset the field to its proper default
-        state.execution.max_verification_attempts = 3
-
-        prompt = DECOMPOSE_TASK.format(
-            problem_description=state.problem.description,
-            requirements=format_requirements(state.problem.requirements),
-            solution_approach=state.research.solution_approach,
-            subtask_count=subtask_count,
-        )
-
-        logger.info(f"  → Breaking into {subtask_count} subtasks...")
-        response = claude.invoke(prompt, continue_session=True)
-
-        subtask_descriptions = parse_subtasks(response.result)
-        if not subtask_descriptions:
-            raise DecomposeError("Failed to parse subtasks from Claude response")
-
-        logger.info(f"  → Created {len(subtask_descriptions)} subtasks")
-
-        # Create subtask states
-        for i, description in enumerate(subtask_descriptions):
-            siblings = [d for j, d in enumerate(subtask_descriptions) if j != i]
-            subtask_state = create_subtask_state(state, description, siblings)
-
-            subtask_entry = SubtaskState(
-                task_id=subtask_state.task_id,
-                description=description,
-                status=Status.PENDING,
-                state_file=f"epic_state_{subtask_state.task_id}.json",
-            )
-            state.subtasks.append(subtask_entry)
-
-            # Save subtask state
-            save_state(subtask_state, project_root)
+        _create_initial_subtasks(state, project_root, claude)
     else:
         logger.info(f"  → Resuming with {len(state.subtasks)} existing subtasks")
 
     # Execute subtasks sequentially (skip already completed ones)
-    for i, subtask_entry in enumerate(state.subtasks):
-        if subtask_entry.status == Status.COMPLETED:
-            logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description[:50]}...\" → SKIPPED (completed)")
-            continue
-        if subtask_entry.status == Status.FAILED:
-            # Reset failed subtask to retry
-            subtask_entry.status = Status.PENDING
-        logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → RUNNING")
-        subtask_entry.status = Status.RUNNING
-        save_state(state, project_root)
+    while True:
+        all_done = True
+        failed_subtask = None
 
-        try:
-            run_subtask_fn(subtask_entry.task_id, project_root)
-            subtask_entry.status = Status.COMPLETED
-            logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
-        except Exception as e:
-            subtask_entry.status = Status.FAILED
-            logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → FAILED: {e}")
+        for i, subtask_entry in enumerate(state.subtasks):
+            if subtask_entry.status == Status.COMPLETED:
+                logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description[:50]}...\" → SKIPPED (completed)")
+                continue
+
+            all_done = False
+
+            if subtask_entry.status == Status.FAILED:
+                # Don't auto-retry failed subtasks - trigger re-planning
+                failed_subtask = subtask_entry
+                break
+
+            logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → RUNNING")
+            logger.debug(f"Subtask ID: {subtask_entry.task_id}")
+            subtask_entry.status = Status.RUNNING
             save_state(state, project_root)
-            raise DecomposeError(f"Subtask failed: {subtask_entry.description}") from e
 
-        save_state(state, project_root)
+            try:
+                run_subtask_fn(subtask_entry.task_id, project_root)
+                subtask_entry.status = Status.COMPLETED
+                subtask_entry.failure_reason = ""
+                logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
+            except Exception as e:
+                log_exception(e, f"Subtask failed: {subtask_entry.description}")
+                subtask_entry.status = Status.FAILED
+                subtask_entry.failure_reason = str(e)
+                logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → FAILED: {e}")
+                save_state(state, project_root)
+                failed_subtask = subtask_entry
+                break
+
+            save_state(state, project_root)
+
+        if all_done:
+            break
+
+        if failed_subtask:
+            replan_attempts += 1
+            if replan_attempts > MAX_REPLAN_ATTEMPTS:
+                raise DecomposeError(
+                    f"Subtask failed after {MAX_REPLAN_ATTEMPTS} re-planning attempts: "
+                    f"{failed_subtask.description}\nReason: {failed_subtask.failure_reason}"
+                )
+
+            logger.info(f"  → Re-planning attempt {replan_attempts}/{MAX_REPLAN_ATTEMPTS}...")
+            _replan_subtasks(state, project_root, claude, failed_subtask)
 
     state.status = Status.COMPLETED
 
 
-def parse_subtasks(response: str) -> list[str]:
-    """Parse subtask list from SUBTASKS: format."""
+def _create_initial_subtasks(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+) -> None:
+    """Create initial subtask decomposition."""
+    # Get subtask count hint (stored in max_verification_attempts during magnitude phase)
+    subtask_count = state.execution.max_verification_attempts
+    if subtask_count < 2 or subtask_count > 10:
+        subtask_count = 5
+    # Reset the field to its proper default
+    state.execution.max_verification_attempts = 3
+
+    prompt = DECOMPOSE_TASK.format(
+        problem_description=state.problem.description,
+        requirements=format_requirements(state.problem.requirements),
+        solution_approach=state.research.solution_approach,
+        subtask_count=subtask_count,
+    )
+
+    logger.info(f"  → Breaking into {subtask_count} subtasks...")
+    response = claude.invoke(prompt, continue_session=True)
+
+    subtask_data = parse_subtasks(response.result)
+    if not subtask_data:
+        raise DecomposeError("Failed to parse subtasks from Claude response")
+
+    logger.info(f"  → Created {len(subtask_data)} subtasks")
+
+    # Create subtask states
+    descriptions = [d for d, _ in subtask_data]
+    for i, (description, verification) in enumerate(subtask_data):
+        siblings = [d for j, d in enumerate(descriptions) if j != i]
+        subtask_state = create_subtask_state(state, description, siblings, verification)
+
+        subtask_entry = SubtaskState(
+            task_id=subtask_state.task_id,
+            description=description,
+            status=Status.PENDING,
+            state_file=f"epic_state_{subtask_state.task_id}.json",
+            verification_criteria=verification,
+        )
+        state.subtasks.append(subtask_entry)
+
+        # Save subtask state
+        save_state(subtask_state, project_root)
+
+
+def _replan_subtasks(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+    failed_subtask: SubtaskState,
+) -> None:
+    """Re-plan subtasks after a failure."""
+    completed = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
+    remaining = [s.description for s in state.subtasks
+                 if s.status not in (Status.COMPLETED, Status.FAILED)]
+
+    prompt = REPLAN_SUBTASKS.format(
+        problem_description=state.problem.description,
+        solution_approach=state.research.solution_approach,
+        failed_subtask_description=failed_subtask.description,
+        failure_reason=failed_subtask.failure_reason,
+        completed_subtasks="\n".join(f"- {d}" for d in completed) if completed else "(none)",
+        remaining_subtasks="\n".join(f"- {d}" for d in remaining) if remaining else "(none)",
+    )
+
+    response = claude.invoke(prompt, continue_session=True)
+
+    new_subtask_data = parse_subtasks(response.result, section_marker="REVISED_SUBTASKS:")
+    if not new_subtask_data:
+        raise DecomposeError("Failed to parse revised subtasks from Claude response")
+
+    logger.info(f"  → Re-planned: {len(new_subtask_data)} new subtasks")
+
+    # Remove failed and pending subtasks, keep completed ones
+    state.subtasks = [s for s in state.subtasks if s.status == Status.COMPLETED]
+
+    # Add new subtasks
+    descriptions = [d for d, _ in new_subtask_data]
+    for i, (description, verification) in enumerate(new_subtask_data):
+        siblings = [d for j, d in enumerate(descriptions) if j != i]
+        subtask_state = create_subtask_state(state, description, siblings, verification)
+
+        subtask_entry = SubtaskState(
+            task_id=subtask_state.task_id,
+            description=description,
+            status=Status.PENDING,
+            state_file=f"epic_state_{subtask_state.task_id}.json",
+            verification_criteria=verification,
+        )
+        state.subtasks.append(subtask_entry)
+
+        # Save subtask state
+        save_state(subtask_state, project_root)
+
+    save_state(state, project_root)
+
+
+def parse_subtasks(
+    response: str,
+    section_marker: str = "SUBTASKS:",
+) -> List[Tuple[str, str]]:
+    """
+    Parse subtask list from SUBTASKS: format.
+
+    Returns list of (description, verification_criteria) tuples.
+    Format: "1. description | VERIFY: criteria" or just "1. description"
+    """
     subtasks = []
     in_subtasks = False
 
     for line in response.split("\n"):
         line = line.strip()
-        if line.upper().startswith("SUBTASKS:"):
+        if line.upper().startswith(section_marker.upper()):
             in_subtasks = True
             continue
         if in_subtasks:
             # Match numbered items: "1. description" or "- description"
             match = re.match(r"^\d+\.\s*(.+)$", line)
-            if match:
-                subtasks.append(match.group(1).strip())
-            elif line.startswith("-"):
-                subtasks.append(line[1:].strip())
+            if not match and line.startswith("-"):
+                content = line[1:].strip()
+            elif match:
+                content = match.group(1).strip()
+            else:
+                continue
+
+            # Parse verification criteria if present
+            if " | VERIFY:" in content.upper():
+                # Case-insensitive split
+                idx = content.upper().find(" | VERIFY:")
+                description = content[:idx].strip()
+                verification = content[idx + len(" | VERIFY:"):].strip()
+            elif "|VERIFY:" in content.upper():
+                idx = content.upper().find("|VERIFY:")
+                description = content[:idx].strip()
+                verification = content[idx + len("|VERIFY:"):].strip()
+            else:
+                description = content
+                verification = ""
+
+            subtasks.append((description, verification))
 
     return subtasks
 

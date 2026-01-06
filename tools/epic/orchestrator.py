@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Optional
 
 from .claude_client import ClaudeClient
+from .event_emitter import EventEmitter, NullEmitter
+from .logging_setup import log_section, log_subsection, log_exception
 from .state import (
     EpicState,
     Phase,
@@ -26,6 +29,15 @@ from .phases import (
 
 logger = logging.getLogger("epic")
 
+PHASE_ORDER = [
+    Phase.SETUP,
+    Phase.REQUIREMENTS,
+    Phase.RESEARCH,
+    Phase.MAGNITUDE,
+    Phase.DECOMPOSE,
+    Phase.EXECUTE,
+]
+
 
 class Orchestrator:
     """Main orchestration loop for epic tasks."""
@@ -35,11 +47,13 @@ class Orchestrator:
         project_root: Path,
         user_input_fn: Callable[[str], str],
         user_output_fn: Callable[[str], None],
+        emitter: Optional[EventEmitter] = None,
     ):
         self.project_root = project_root
         self.user_input_fn = user_input_fn
         self.user_output_fn = user_output_fn
-        self.claude = ClaudeClient(project_root)
+        self.emitter = emitter or NullEmitter()
+        self.claude = ClaudeClient(project_root, self.emitter)
 
     def run(self, problem_description: str) -> None:
         """Run a new task from scratch."""
@@ -78,11 +92,23 @@ class Orchestrator:
         try:
             while state.status == Status.RUNNING:
                 save_state(state, self.project_root)
+                logger.debug(f"Entering phase: {state.phase.value}")
+
+                phase_index = (
+                    PHASE_ORDER.index(state.phase)
+                    if state.phase in PHASE_ORDER
+                    else 0
+                )
+                phase_start = datetime.now()
+                self.emitter.phase_started(state.phase.value, phase_index)
+                self._emit_state_update(state)
 
                 if state.phase == Phase.SETUP:
+                    log_subsection("Phase 0: Setup")
                     run_setup(state, self.project_root)
 
                 elif state.phase == Phase.REQUIREMENTS:
+                    log_subsection("Phase 1: Requirements")
                     run_requirements(
                         state,
                         self.project_root,
@@ -92,12 +118,15 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.RESEARCH:
+                    log_subsection("Phase 2: Research")
                     run_research(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.MAGNITUDE:
+                    log_subsection("Phase 3: Magnitude")
                     run_magnitude(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.DECOMPOSE:
+                    log_subsection("Phase 4: Decompose")
                     run_decompose(
                         state,
                         self.project_root,
@@ -106,23 +135,44 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.EXECUTE:
+                    log_subsection("Phase 5: Execute")
                     run_execute(state, self.project_root, self.claude)
 
+                duration_ms = int(
+                    (datetime.now() - phase_start).total_seconds() * 1000
+                )
+                self.emitter.phase_completed(state.phase.value, duration_ms)
+                logger.debug(f"Completed phase: {state.phase.value}, status: {state.status.value}")
                 save_state(state, self.project_root)
 
             # Task completed
             if state.status == Status.COMPLETED:
                 logger.info("Task completed successfully")
+                logger.debug(f"Final state: branch={state.branch}, commit={state.execution.commit_hash}")
+                self._emit_state_update(state)
                 if not state.is_subtask():
                     self.user_output_fn(f"\nTask completed. Branch: {state.branch}\n")
 
         except Exception as e:
+            log_exception(e, f"Error in phase {state.phase.value}")
             state.status = Status.FAILED
             state.error.message = str(e)
             state.error.phase = state.phase.value
             state.error.recoverable = True
             save_state(state, self.project_root)
+            self._emit_state_update(state)
             raise
+
+    def _emit_state_update(self, state: EpicState) -> None:
+        """Emit current state to TUI."""
+        magnitude = state.magnitude.value if state.magnitude else None
+        self.emitter.state_updated(
+            branch=state.branch,
+            problem=state.problem.description,
+            phase=state.phase.value,
+            magnitude=magnitude,
+            status=state.status.value,
+        )
 
     def _run_subtask_wrapper(self, task_id: str, project_root: Path) -> None:
         """Wrapper to run subtask with a fresh orchestrator."""
@@ -130,6 +180,7 @@ class Orchestrator:
             project_root,
             self.user_input_fn,
             self.user_output_fn,
+            emitter=self.emitter,
         )
         sub_orchestrator.run_subtask(task_id)
 

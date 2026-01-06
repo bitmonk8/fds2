@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 from ..claude_client import ClaudeClient
+from ..logging_setup import log_subprocess, log_code_block, log_exception
 from ..prompts import (
     EXECUTE_ANALYZE,
     EXECUTE_IMPLEMENT,
@@ -72,8 +73,10 @@ def run_execute(
 
         # 5c: Verify task requirements
         logger.info("  → 5c: Verifying task requirements...")
+        verification_criteria = state.verification_criteria or "(none specified)"
         prompt = EXECUTE_VERIFY_TASK.format(
             requirements=requirements_text,
+            verification_criteria=verification_criteria,
             implementation_summary=implementation_summary,
         )
         response = claude.invoke(prompt, continue_session=True)
@@ -145,14 +148,19 @@ def verify_project_requirements(project_root: Path) -> str | None:
 
     failures = []
     for name, cmd in commands:
+        logger.debug(f"Running {name} verification...")
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
             cwd=project_root,
         )
+        log_subprocess(cmd, result.returncode, result.stdout, result.stderr)
         if result.returncode != 0:
+            logger.debug(f"{name} verification failed")
             failures.append(f"{name} failed:\n{result.stdout}\n{result.stderr}")
+        else:
+            logger.debug(f"{name} verification passed")
 
     if failures:
         return "\n\n".join(failures)
@@ -171,6 +179,7 @@ def parse_commit_message(response: str) -> str:
 
 def perform_commit(message: str, project_root: Path) -> str:
     """Stage all changes and commit. Returns commit hash."""
+    logger.debug("Staging all changes...")
     # Stage all changes
     result = subprocess.run(
         ["git", "add", "-A"],
@@ -178,8 +187,11 @@ def perform_commit(message: str, project_root: Path) -> str:
         text=True,
         cwd=project_root,
     )
+    log_subprocess(["git", "add", "-A"], result.returncode, result.stdout, result.stderr)
     if result.returncode != 0:
-        raise ExecuteError(f"git add failed: {result.stderr}")
+        err = ExecuteError(f"git add failed: {result.stderr}")
+        log_exception(err, "git add failed")
+        raise err
 
     # Check if there are changes to commit
     result = subprocess.run(
@@ -190,6 +202,7 @@ def perform_commit(message: str, project_root: Path) -> str:
     )
     if result.returncode == 0:
         # No changes staged - Claude Code may have already committed
+        logger.debug("No staged changes, getting current HEAD")
         # Return the current HEAD as the commit hash
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -200,14 +213,19 @@ def perform_commit(message: str, project_root: Path) -> str:
         return result.stdout.strip()
 
     # Commit
+    logger.debug("Committing changes...")
+    log_code_block(message, "")
     result = subprocess.run(
         ["git", "commit", "-m", message],
         capture_output=True,
         text=True,
         cwd=project_root,
     )
+    log_subprocess(["git", "commit", "-m", "..."], result.returncode, result.stdout, result.stderr)
     if result.returncode != 0:
-        raise ExecuteError(f"git commit failed: {result.stderr}")
+        err = ExecuteError(f"git commit failed: {result.stderr}")
+        log_exception(err, "git commit failed")
+        raise err
 
     # Get commit hash
     result = subprocess.run(
@@ -216,7 +234,9 @@ def perform_commit(message: str, project_root: Path) -> str:
         text=True,
         cwd=project_root,
     )
-    return result.stdout.strip()
+    commit_hash = result.stdout.strip()
+    logger.debug(f"Commit created: {commit_hash}")
+    return commit_hash
 
 
 class ExecuteError(Exception):

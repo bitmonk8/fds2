@@ -7,6 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from ..logging_setup import log_subprocess, log_exception
 from ..state import EpicState, Phase
 
 logger = logging.getLogger("epic")
@@ -50,7 +51,10 @@ def has_uncommitted_changes(project_root: Path) -> bool:
         text=True,
         cwd=project_root,
     )
-    return bool(result.stdout.strip())
+    log_subprocess(["git", "status", "--porcelain"], result.returncode, result.stdout, result.stderr)
+    has_changes = bool(result.stdout.strip())
+    logger.debug(f"Has uncommitted changes: {has_changes}")
+    return has_changes
 
 
 def generate_branch_name(description: str) -> str:
@@ -71,24 +75,33 @@ def generate_branch_name(description: str) -> str:
 def create_branch(branch_name: str, project_root: Path) -> None:
     """Create and switch to a new git branch."""
     # Check if branch already exists
+    logger.debug(f"Checking if branch exists: {branch_name}")
     result = subprocess.run(
         ["git", "branch", "--list", branch_name],
         capture_output=True,
         text=True,
         cwd=project_root,
     )
+    log_subprocess(["git", "branch", "--list", branch_name], result.returncode, result.stdout, result.stderr)
     if result.stdout.strip():
-        raise SetupError(f"Branch '{branch_name}' already exists")
+        err = SetupError(f"Branch '{branch_name}' already exists")
+        log_exception(err, "Branch already exists")
+        raise err
 
     # Create and checkout branch
+    logger.debug(f"Creating branch: {branch_name}")
     result = subprocess.run(
         ["git", "checkout", "-b", branch_name],
         capture_output=True,
         text=True,
         cwd=project_root,
     )
+    log_subprocess(["git", "checkout", "-b", branch_name], result.returncode, result.stdout, result.stderr)
     if result.returncode != 0:
-        raise SetupError(f"Failed to create branch: {result.stderr}")
+        err = SetupError(f"Failed to create branch: {result.stderr}")
+        log_exception(err, "Branch creation failed")
+        raise err
+    logger.debug(f"Branch created successfully: {branch_name}")
 
 
 class SetupError(Exception):

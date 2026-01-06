@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import uuid
 from pathlib import Path
 
 # Project root is fds2 directory
@@ -25,27 +26,13 @@ if __name__ == "__main__":
 
 from epic.orchestrator import Orchestrator, OrchestratorError
 from epic.state import load_state
-
-
-def setup_logging() -> None:
-    """Configure logging to both console and file."""
-    logger = logging.getLogger("epic")
-    logger.setLevel(logging.INFO)
-
-    # Console handler with [epic] prefix
-    console = logging.StreamHandler()
-    console.setLevel(logging.INFO)
-    console_fmt = logging.Formatter("[epic] %(message)s")
-    console.setFormatter(console_fmt)
-    logger.addHandler(console)
-
-    # File handler with timestamps
-    log_file = PROJECT_ROOT / "epic.log"
-    file_handler = logging.FileHandler(log_file, mode="a", encoding="utf-8")
-    file_handler.setLevel(logging.DEBUG)
-    file_fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
-    file_handler.setFormatter(file_fmt)
-    logger.addHandler(file_handler)
+from epic.logging_setup import (
+    setup_logging,
+    get_current_log_path,
+    log_exception,
+    finalize_log,
+    log_section,
+)
 
 
 def user_input(prompt: str) -> str:
@@ -78,11 +65,74 @@ def main() -> int:
         action="store_true",
         help="Resume an interrupted task from state file",
     )
+    parser.add_argument(
+        "--tui",
+        action="store_true",
+        help="Run with Terminal UI (alternate screen mode)",
+    )
 
     args = parser.parse_args()
 
-    setup_logging()
+    if args.tui:
+        return run_tui_mode(args)
+
+    return run_cli_mode(args)
+
+
+def run_tui_mode(args) -> int:
+    """Run in TUI mode with Textual."""
+    try:
+        from epic.tui import EpicApp
+    except ImportError as e:
+        print(f"TUI mode requires textual: pip install textual")
+        print(f"Import error: {e}")
+        return 1
+
+    problem_description = None
+    if not args.resume:
+        if args.problem:
+            problem_description = args.problem
+        else:
+            print("TUI mode requires --resume or inline problem description")
+            print("Usage: epic --tui 'problem description'")
+            print("       epic --tui --resume")
+            return 1
+
+    # Setup logging before TUI (file logging only)
+    task_id = str(uuid.uuid4())
+    if args.resume:
+        state = load_state(PROJECT_ROOT)
+        if state is not None:
+            task_id = state.task_id
+
+    setup_logging(task_id)
+
+    app = EpicApp(
+        project_root=PROJECT_ROOT,
+        problem_description=problem_description,
+        resume=args.resume,
+    )
+    app.run()
+    return 0
+
+
+def run_cli_mode(args) -> int:
+    """Run in CLI mode (original behavior)."""
+
+    # Generate task_id early for logging (will be replaced if resuming)
+    task_id = str(uuid.uuid4())
+
+    # If resuming, try to get task_id from existing state
+    if args.resume:
+        state = load_state(PROJECT_ROOT)
+        if state is not None:
+            task_id = state.task_id
+
+    log_path = setup_logging(task_id)
     logger = logging.getLogger("epic")
+
+    logger.debug(f"Project root: {PROJECT_ROOT}")
+    logger.debug(f"Arguments: resume={args.resume}, problem={args.problem}")
 
     orchestrator = Orchestrator(PROJECT_ROOT, user_input, user_output)
 
@@ -92,7 +142,10 @@ def main() -> int:
             state = load_state(PROJECT_ROOT)
             if state is None:
                 logger.error("No state file found. Start a new task instead.")
+                finalize_log("FAILED", "No state file found")
                 return 1
+            log_section(f"Resuming Task: {state.task_id}")
+            logger.info(f"Resuming task from phase {state.phase.value}")
             orchestrator.resume()
         else:
             # Start new task
@@ -103,20 +156,30 @@ def main() -> int:
                 problem_description = user_input("")
                 if not problem_description.strip():
                     logger.error("No problem description provided")
+                    finalize_log("FAILED", "No problem description provided")
                     return 1
 
+            log_section(f"New Task: {task_id}")
+            logger.debug(f"Problem description: {problem_description}")
             orchestrator.run(problem_description.strip())
 
+        finalize_log("COMPLETED")
         return 0
 
     except KeyboardInterrupt:
         logger.info("Interrupted by user")
+        finalize_log("INTERRUPTED", "User cancelled with Ctrl+C")
         return 130
     except OrchestratorError as e:
-        logger.error(str(e))
+        log_exception(e, "Orchestrator error")
+        logger.error(f"{e} (details: {log_path})")
+        finalize_log("FAILED", str(e))
         return 1
     except Exception as e:
-        logger.exception(f"Unexpected error: {e}")
+        log_exception(e, "Unexpected error")
+        logger.error(f"Unexpected error: {type(e).__name__}: {e}")
+        user_output(f"\nFull error details: {log_path}\n")
+        finalize_log("FAILED", f"{type(e).__name__}: {e}")
         return 1
 
 
