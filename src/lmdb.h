@@ -230,6 +230,19 @@ typedef int mdb_filehandle_t;
 #define MDB_VERSION_MINOR	9
 /** Library patch version */
 #define MDB_VERSION_PATCH	70
+/** The release date of this library version */
+#define MDB_VERSION_DATE	"December 19, 2015"
+
+#ifdef __cplusplus
+/** Library major version (constexpr) */
+constexpr int MDB_VERSION_MAJOR_VAL = MDB_VERSION_MAJOR;
+/** Library minor version (constexpr) */
+constexpr int MDB_VERSION_MINOR_VAL = MDB_VERSION_MINOR;
+/** Library patch version (constexpr) */
+constexpr int MDB_VERSION_PATCH_VAL = MDB_VERSION_PATCH;
+/** The release date of this library version (constexpr) */
+constexpr const char* MDB_VERSION_DATE_VAL = MDB_VERSION_DATE;
+#endif
 
 /** Combine args a,b,c into a single integer for easy version comparisons */
 #define MDB_VERINT(a,b,c)	(((a) << 24) | ((b) << 16) | (c))
@@ -237,9 +250,6 @@ typedef int mdb_filehandle_t;
 /** The full library version as a single integer */
 #define MDB_VERSION_FULL	\
 	MDB_VERINT(MDB_VERSION_MAJOR,MDB_VERSION_MINOR,MDB_VERSION_PATCH)
-
-/** The release date of this library version */
-#define MDB_VERSION_DATE	"December 19, 2015"
 
 /** A stringifier for the version info */
 #define MDB_VERSTR(a,b,c,d)	"LMDB " #a "." #b "." #c ": (" d ")"
