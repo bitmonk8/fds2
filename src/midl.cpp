@@ -20,6 +20,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <cerrno>
+#include <utility>
 #include <sys/types.h>
 #include "midl.h"
 
@@ -29,7 +30,12 @@
 /** @defgroup idls	ID List Management
  *	@{
  */
-#define CMP(x,y)	 ( (x) < (y) ? -1 : (x) > (y) )
+
+/** Compare two values, return -1 if x < y, 1 if x > y, 0 if equal */
+template<typename T>
+constexpr int mdb_cmp(T x, T y) {
+	return (x < y) ? -1 : (x > y);
+}
 
 unsigned mdb_midl_search( MDB_IDL ids, MDB_ID id )
 {
@@ -46,7 +52,7 @@ unsigned mdb_midl_search( MDB_IDL ids, MDB_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = CMP( ids[cursor], id );
+		val = mdb_cmp(ids[cursor], id);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -217,8 +223,7 @@ void mdb_midl_xmerge( MDB_IDL idl, MDB_IDL merge )
 
 /* Quicksort + Insertion sort for small arrays */
 
-#define SMALL	8
-#define	MIDL_SWAP(a,b)	{ itmp=(a); (a)=(b); (b)=itmp; }
+constexpr int SMALL = 8;
 
 void
 mdb_midl_sort( MDB_IDL ids )
@@ -226,7 +231,7 @@ mdb_midl_sort( MDB_IDL ids )
 	/* Max possible depth of int-indexed tree * 2 items/level */
 	int istack[sizeof(int)*CHAR_BIT * 2];
 	int i,j,k,l,ir,jstack;
-	MDB_ID a, itmp;
+	MDB_ID a;
 
 	ir = (int)ids[0];
 	l = 1;
@@ -246,15 +251,15 @@ mdb_midl_sort( MDB_IDL ids )
 			l = istack[jstack--];
 		} else {
 			k = (l + ir) >> 1;	/* Choose median of left, center, right */
-			MIDL_SWAP(ids[k], ids[l+1]);
+			std::swap(ids[k], ids[l+1]);
 			if (ids[l] < ids[ir]) {
-				MIDL_SWAP(ids[l], ids[ir]);
+				std::swap(ids[l], ids[ir]);
 			}
 			if (ids[l+1] < ids[ir]) {
-				MIDL_SWAP(ids[l+1], ids[ir]);
+				std::swap(ids[l+1], ids[ir]);
 			}
 			if (ids[l] < ids[l+1]) {
-				MIDL_SWAP(ids[l], ids[l+1]);
+				std::swap(ids[l], ids[l+1]);
 			}
 			i = l+1;
 			j = ir;
@@ -263,7 +268,7 @@ mdb_midl_sort( MDB_IDL ids )
 				do i++; while(ids[i] > a);
 				do j--; while(ids[j] < a);
 				if (j < i) break;
-				MIDL_SWAP(ids[i],ids[j]);
+				std::swap(ids[i], ids[j]);
 			}
 			ids[l+1] = ids[j];
 			ids[j] = a;
@@ -296,7 +301,7 @@ unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = CMP( id, ids[cursor].mid );
+		val = mdb_cmp(id, ids[cursor].mid);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -374,7 +379,7 @@ unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = CMP( id, ids[cursor].mid );
+		val = mdb_cmp(id, ids[cursor].mid);
 
 		if( val < 0 ) {
 			n = pivot;

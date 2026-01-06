@@ -267,10 +267,10 @@ These macros handle platform differences or configuration and should remain:
 | Transaction flags | 7 | 0 | 7 |
 | Version constants | 4 | 4 | 0 |
 | Size/limit constants | 15 | 15 | 0 |
-| IDL constants | 5 | 0 | 5 |
+| IDL constants | 5 | 5 | 0 |
 | Function-like (mdb.cpp) | 21 | 0 | 21 |
-| Function-like (midl) | 9 | 0 | 9 |
-| **TOTAL** | **134** | **19** | **115** |
+| Function-like (midl) | 9 | 9 | 0 |
+| **TOTAL** | **134** | **33** | **101** |
 
 ---
 

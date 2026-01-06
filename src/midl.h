@@ -29,6 +29,8 @@
 
 #include "lmdb.h"
 
+#include <cstring>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -57,28 +59,57 @@ typedef MDB_ID *MDB_IDL;
  *   limiting factors: sizeof(ID), thread stack size
  */
 #ifndef MDB_IDL_LOGN
-#define	MDB_IDL_LOGN	16	/* DB_SIZE is 2^16, UM_SIZE is 2^17 */
+constexpr int MDB_IDL_LOGN = 16;  // DB_SIZE is 2^16, UM_SIZE is 2^17
 #endif
-#define MDB_IDL_DB_SIZE		(1<<MDB_IDL_LOGN)
-#define MDB_IDL_UM_SIZE		(1<<(MDB_IDL_LOGN+1))
+constexpr int MDB_IDL_DB_SIZE = 1 << MDB_IDL_LOGN;
+constexpr int MDB_IDL_UM_SIZE = 1 << (MDB_IDL_LOGN + 1);
 
-#define MDB_IDL_DB_MAX		(MDB_IDL_DB_SIZE-1)
-#define MDB_IDL_UM_MAX		(MDB_IDL_UM_SIZE-1)
+constexpr int MDB_IDL_DB_MAX = MDB_IDL_DB_SIZE - 1;
+constexpr int MDB_IDL_UM_MAX = MDB_IDL_UM_SIZE - 1;
 
-#define MDB_IDL_SIZEOF(ids)		(((ids)[0]+1) * sizeof(MDB_ID))
-#define MDB_IDL_IS_ZERO(ids) ( (ids)[0] == 0 )
-#define MDB_IDL_CPY( dst, src ) (memcpy( dst, src, MDB_IDL_SIZEOF( src ) ))
-#define MDB_IDL_FIRST( ids )	( (ids)[1] )
-#define MDB_IDL_LAST( ids )		( (ids)[(ids)[0]] )
+/** Size in bytes of an IDL including the count element */
+inline size_t mdb_idl_sizeof(MDB_IDL ids) {
+	return (static_cast<size_t>(ids[0]) + 1) * sizeof(MDB_ID);
+}
 
-	/** Current max length of an #mdb_midl_alloc()ed IDL */
-#define MDB_IDL_ALLOCLEN( ids )	( (ids)[-1] )
+/** Check if IDL is empty */
+inline bool mdb_idl_is_zero(MDB_IDL ids) {
+	return ids[0] == 0;
+}
 
-	/** Append ID to IDL. The IDL must be big enough. */
-#define mdb_midl_xappend(idl, id) do { \
-		MDB_ID *xidl = (idl), xlen = ++(xidl[0]); \
-		xidl[xlen] = (id); \
-	} while (0)
+/** Copy an IDL */
+inline void mdb_idl_cpy(MDB_IDL dst, MDB_IDL src) {
+	memcpy(dst, src, mdb_idl_sizeof(src));
+}
+
+/** Get first ID in IDL */
+inline MDB_ID mdb_idl_first(MDB_IDL ids) {
+	return ids[1];
+}
+
+/** Get last ID in IDL */
+inline MDB_ID mdb_idl_last(MDB_IDL ids) {
+	return ids[ids[0]];
+}
+
+/** Current max length of an #mdb_midl_alloc()ed IDL */
+inline MDB_ID mdb_idl_alloclen(MDB_IDL ids) {
+	return ids[-1];
+}
+
+/** Append ID to IDL. The IDL must be big enough. */
+inline void mdb_midl_xappend(MDB_IDL idl, MDB_ID id) {
+	MDB_ID len = ++idl[0];
+	idl[len] = id;
+}
+
+// Backward compatibility macros
+#define MDB_IDL_SIZEOF(ids)      mdb_idl_sizeof(ids)
+#define MDB_IDL_IS_ZERO(ids)     mdb_idl_is_zero(ids)
+#define MDB_IDL_CPY(dst, src)    mdb_idl_cpy(dst, src)
+#define MDB_IDL_FIRST(ids)       mdb_idl_first(ids)
+#define MDB_IDL_LAST(ids)        mdb_idl_last(ids)
+#define MDB_IDL_ALLOCLEN(ids)    mdb_idl_alloclen(ids)
 
 	/** Search for an ID in an IDL.
 	 * @param[in] ids	The IDL to search.
