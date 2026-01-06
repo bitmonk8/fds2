@@ -441,6 +441,60 @@ typedef enum MDB_cursor_op {
  *	BerkeleyDB uses -30800 to -30999, we'll go under them
  *	@{
  */
+#ifdef __cplusplus
+/** @brief Strongly-typed error codes for LMDB operations */
+enum class MdbError : int {
+	/** Successful result */
+	Success = 0,
+	/** key/data pair already exists */
+	KeyExist = -30799,
+	/** key/data pair not found (EOF) */
+	NotFound = -30798,
+	/** Requested page not found - this usually indicates corruption */
+	PageNotFound = -30797,
+	/** Located page was wrong type */
+	Corrupted = -30796,
+	/** Update of meta page failed or environment had fatal error */
+	Panic = -30795,
+	/** Environment version mismatch */
+	VersionMismatch = -30794,
+	/** File is not a valid LMDB file */
+	Invalid = -30793,
+	/** Environment mapsize reached */
+	MapFull = -30792,
+	/** Environment maxdbs reached */
+	DbsFull = -30791,
+	/** Environment maxreaders reached */
+	ReadersFull = -30790,
+	/** Too many TLS keys in use - Windows only */
+	TlsFull = -30789,
+	/** Txn has too many dirty pages */
+	TxnFull = -30788,
+	/** Cursor stack too deep - internal error */
+	CursorFull = -30787,
+	/** Page has not enough space - internal error */
+	PageFull = -30786,
+	/** Database contents grew beyond environment mapsize */
+	MapResized = -30785,
+	/** Operation and DB incompatible, or DB type changed */
+	Incompatible = -30784,
+	/** Invalid reuse of reader locktable slot */
+	BadRslot = -30783,
+	/** Transaction must abort, has a child, or is invalid */
+	BadTxn = -30782,
+	/** Unsupported size of key/DB name/data, or wrong DUPFIXED size */
+	BadValsize = -30781,
+	/** The specified DBI was changed unexpectedly */
+	BadDbi = -30780,
+	/** Unexpected problem - txn should abort */
+	Problem = -30779,
+};
+
+/** The last defined error code (enum value) */
+constexpr MdbError MDB_LAST_ERRCODE_VAL = MdbError::Problem;
+#endif /* __cplusplus */
+
+/* Backward-compatible macro aliases */
 	/**	Successful result */
 #define MDB_SUCCESS	 0
 	/** key/data pair already exists */
