@@ -25,8 +25,8 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/mdb.c` | 11,489 | Core implementation |
-| `src/midl.c` | 424 | ID list utilities |
+| `src/mdb.cpp` | ~11,500 | Core implementation (converted from mdb.c) |
+| `src/midl.cpp` | ~430 | ID list utilities (converted from midl.c) |
 | `src/lmdb.h` | 1,653 | Public API |
 | `src/midl.h` | 202 | Internal IDL interface |
 
@@ -43,35 +43,35 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 
 Add guards to headers to preserve C calling conventions while files are being converted.
 
-- [ ] Add `extern "C"` guards to `src/lmdb.h`
-- [ ] Add `extern "C"` guards to `src/midl.h`
-- [ ] Verify: build, test, lint
+- [x] Add `extern "C"` guards to `src/lmdb.h`
+- [x] Add `extern "C"` guards to `src/midl.h`
+- [x] Verify: build, test, lint
 
 ### Step 2: Convert `midl.c` → `midl.cpp`
 
 Convert the smaller, self-contained file first.
 
-- [ ] Rename `src/midl.c` → `src/midl.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `src/midl.c` → `src/midl.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities
+- [x] Verify: build, test, lint
 
 ### Step 3: Convert `mdb.c` → `mdb.cpp`
 
 Convert the main implementation file.
 
-- [ ] Rename `src/mdb.c` → `src/mdb.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `src/mdb.c` → `src/mdb.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities
+- [x] Verify: build, test, lint
 
 ### Step 4: Remove `extern "C"` Guards
 
 Switch to C++ linkage now that all source files are C++.
 
-- [ ] Remove `extern "C"` guards from `src/lmdb.h`
-- [ ] Remove `extern "C"` guards from `src/midl.h`
-- [ ] Verify: build, test, lint
+- [x] Remove `extern "C"` guards from `src/lmdb.h`
+- [x] Remove `extern "C"` guards from `src/midl.h`
+- [x] Verify: build, test, lint
 
 ### Done
 
@@ -92,7 +92,7 @@ All source files compiled as C++ with C++ linkage.
 
 | Step | Status | Notes |
 |------|--------|-------|
-| 1. Add extern "C" guards | Not started | |
-| 2. Convert midl.c | Not started | |
-| 3. Convert mdb.c | Not started | |
-| 4. Remove extern "C" | Not started | |
+| 1. Add extern "C" guards | Complete | Guards added to lmdb.h and midl.h |
+| 2. Convert midl.c | Complete | Renamed to midl.cpp, added explicit casts for malloc/realloc |
+| 3. Convert mdb.c | Complete | Renamed to mdb.cpp, added explicit casts for malloc/calloc/realloc |
+| 4. Remove extern "C" | Complete | Guards removed, all consumers now C++ |
