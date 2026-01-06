@@ -18,7 +18,7 @@ tests_dir = 'tests'
 
 # Library source files
 lib_sources = files(
-  src_dir / 'mdb.c',
+  src_dir / 'mdb.cpp',
   src_dir / 'midl.cpp',
 )
 
@@ -28,6 +28,12 @@ lib_headers = files(
 
 # Compiler arguments
 c_args = []
+cpp_args = []
+
+# MSVC-specific: suppress C4200 warning for zero-sized arrays (flexible array members)
+if meson.get_compiler('cpp').get_id() == 'msvc'
+  cpp_args += '/wd4200'
+endif
 
 # Windows dependencies
 if host_machine.system() == 'windows'
@@ -45,6 +51,7 @@ lib_inc = include_directories(src_dir)
 lmdb_static = static_library('lmdb',
   lib_sources,
   c_args: c_args,
+  cpp_args: cpp_args,
   dependencies: lib_deps,
   include_directories: lib_inc,
   install: true,
@@ -54,6 +61,7 @@ lmdb_static = static_library('lmdb',
 lmdb_shared = shared_library('lmdb',
   lib_sources,
   c_args: c_args,
+  cpp_args: cpp_args,
   dependencies: lib_deps,
   include_directories: lib_inc,
   install: true,
