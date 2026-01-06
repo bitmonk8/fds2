@@ -11,6 +11,7 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 - Rename `.c` → `.cpp` one file at a time
 - Update build system for C++ compilation
 - Fix C/C++ incompatibilities (implicit casts, missing includes, etc.)
+- Convert all tools from C to C++
 - Remove `extern "C"` guards once all files converted (switch to C++ linkage)
 - Verify build, tests, and lint after each step
 
@@ -29,6 +30,12 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 | `src/midl.cpp` | ~430 | ID list utilities (converted from midl.c) |
 | `src/lmdb.h` | 1,653 | Public API |
 | `src/midl.h` | 202 | Internal IDL interface |
+| `tools/mdb_copy.c` | | Database copy utility (pending conversion) |
+| `tools/mdb_drop.c` | | Database drop utility (pending conversion) |
+| `tools/mdb_dump.c` | | Database dump utility (pending conversion) |
+| `tools/mdb_load.c` | | Database load utility (pending conversion) |
+| `tools/mdb_stat.c` | | Database statistics utility (pending conversion) |
+| `tools/mplay.c` | | Playback utility (pending conversion) |
 
 ## Constraints
 
@@ -39,7 +46,7 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 
 ## Approach
 
-### Step 1: Add `extern "C"` Guards
+### Step 1: Add `extern "C"` Guards ✓
 
 Add guards to headers to preserve C calling conventions while files are being converted.
 
@@ -47,7 +54,7 @@ Add guards to headers to preserve C calling conventions while files are being co
 - [x] Add `extern "C"` guards to `src/midl.h`
 - [x] Verify: build, test, lint
 
-### Step 2: Convert `midl.c` → `midl.cpp`
+### Step 2: Convert `midl.c` → `midl.cpp` ✓
 
 Convert the smaller, self-contained file first.
 
@@ -56,7 +63,7 @@ Convert the smaller, self-contained file first.
 - [x] Fix any C/C++ incompatibilities
 - [x] Verify: build, test, lint
 
-### Step 3: Convert `mdb.c` → `mdb.cpp`
+### Step 3: Convert `mdb.c` → `mdb.cpp` ✓
 
 Convert the main implementation file.
 
@@ -65,17 +72,55 @@ Convert the main implementation file.
 - [x] Fix any C/C++ incompatibilities
 - [x] Verify: build, test, lint
 
-### Step 4: Remove `extern "C"` Guards
+### Step 4: Convert `mdb_copy.c` → `mdb_copy.cpp`
+
+- [ ] Rename `tools/mdb_copy.c` → `tools/mdb_copy.cpp`
+- [ ] Update `meson.build`
+- [ ] Fix any C/C++ incompatibilities
+- [ ] Verify: build, test, lint
+
+### Step 5: Convert `mdb_drop.c` → `mdb_drop.cpp`
+
+- [ ] Rename `tools/mdb_drop.c` → `tools/mdb_drop.cpp`
+- [ ] Update `meson.build`
+- [ ] Fix any C/C++ incompatibilities
+- [ ] Verify: build, test, lint
+
+### Step 6: Convert `mdb_dump.c` → `mdb_dump.cpp`
+
+- [ ] Rename `tools/mdb_dump.c` → `tools/mdb_dump.cpp`
+- [ ] Update `meson.build`
+- [ ] Fix any C/C++ incompatibilities
+- [ ] Verify: build, test, lint
+
+### Step 7: Convert `mdb_load.c` → `mdb_load.cpp`
+
+- [ ] Rename `tools/mdb_load.c` → `tools/mdb_load.cpp`
+- [ ] Update `meson.build`
+- [ ] Fix any C/C++ incompatibilities
+- [ ] Verify: build, test, lint
+
+### Step 8: Convert `mdb_stat.c` → `mdb_stat.cpp`
+
+- [ ] Rename `tools/mdb_stat.c` → `tools/mdb_stat.cpp`
+- [ ] Update `meson.build`
+- [ ] Fix any C/C++ incompatibilities
+- [ ] Verify: build, test, lint
+
+### Step 9: Convert `mplay.c` → `mplay.cpp`
+
+- [ ] Rename `tools/mplay.c` → `tools/mplay.cpp`
+- [ ] Update `meson.build`
+- [ ] Fix any C/C++ incompatibilities
+- [ ] Verify: build, test, lint
+
+### Step 10: Remove `extern "C"` Guards
 
 Switch to C++ linkage now that all source files are C++.
 
-- [x] Remove `extern "C"` guards from `src/lmdb.h`
-- [x] Remove `extern "C"` guards from `src/midl.h`
-- [x] Verify: build, test, lint
-
-### Done
-
-All source files compiled as C++ with C++ linkage.
+- [ ] Remove `extern "C"` guards from `src/lmdb.h`
+- [ ] Remove `extern "C"` guards from `src/midl.h`
+- [ ] Verify: build, test, lint
 
 ## Known C/C++ Incompatibilities to Address
 
@@ -95,4 +140,10 @@ All source files compiled as C++ with C++ linkage.
 | 1. Add extern "C" guards | Complete | Guards added to lmdb.h and midl.h |
 | 2. Convert midl.c | Complete | Renamed to midl.cpp, added explicit casts for malloc/realloc |
 | 3. Convert mdb.c | Complete | Renamed to mdb.cpp, added explicit casts for malloc/calloc/realloc |
-| 4. Remove extern "C" | Complete | Guards removed, all consumers now C++ |
+| 4. Convert mdb_copy.c | Pending | |
+| 5. Convert mdb_drop.c | Pending | |
+| 6. Convert mdb_dump.c | Pending | |
+| 7. Convert mdb_load.c | Pending | |
+| 8. Convert mdb_stat.c | Pending | |
+| 9. Convert mplay.c | Pending | |
+| 10. Remove extern "C" | Pending | Requires all tools converted first |
