@@ -49,6 +49,14 @@ if meson.get_compiler('cpp').get_id() == 'msvc'
     '/wd4701',  # C4701: potentially uninitialized local variable
     '/wd4703',  # C4703: potentially uninitialized local pointer variable
   ]
+else
+  # GCC/Clang-specific warnings
+  common_warnings = ['-Wshadow', '-Wformat=2']
+  add_project_arguments(common_warnings, language: ['c', 'cpp'])
+
+  # C++ only warnings (-Wold-style-cast is not valid for C)
+  cpp_only_warnings = ['-Wold-style-cast']
+  add_project_arguments(cpp_only_warnings, language: 'cpp')
 endif
 
 # Windows dependencies
