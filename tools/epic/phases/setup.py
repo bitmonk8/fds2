@@ -7,13 +7,15 @@ import re
 import subprocess
 from pathlib import Path
 
+from ..claude_client import ClaudeClient
 from ..logging_setup import log_subprocess, log_exception
+from ..prompts import BRANCH_NAME
 from ..state import EpicState, Phase
 
 logger = logging.getLogger("epic")
 
 
-def run_setup(state: EpicState, project_root: Path) -> None:
+def run_setup(state: EpicState, project_root: Path, claude: ClaudeClient) -> None:
     """
     Phase 0: Setup
 
@@ -34,8 +36,9 @@ def run_setup(state: EpicState, project_root: Path) -> None:
     if has_uncommitted_changes(project_root):
         raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
 
-    # Root task: create branch
-    branch_name = generate_branch_name(state.problem.description)
+    # Root task: create branch using Claude-suggested name
+    logger.info("  → Asking Claude for branch name...")
+    branch_name = suggest_branch_name(state.problem.description, claude)
     logger.info(f"  → Creating branch: {branch_name}")
 
     create_branch(branch_name, project_root)
@@ -57,15 +60,35 @@ def has_uncommitted_changes(project_root: Path) -> bool:
     return has_changes
 
 
-def generate_branch_name(description: str) -> str:
+def suggest_branch_name(description: str, claude: ClaudeClient) -> str:
+    """Ask Claude to suggest a concise branch name."""
+    prompt = BRANCH_NAME.format(problem_description=description)
+    response = claude.invoke(prompt, continue_session=False)
+
+    branch_name = parse_branch_name(response.result)
+    if branch_name:
+        return branch_name
+
+    # Fallback to simple slugification if Claude response parsing fails
+    logger.warning("  → Claude response parsing failed, using fallback")
+    return fallback_branch_name(description)
+
+
+def parse_branch_name(response: str) -> str | None:
+    """Extract branch name from BRANCH: format."""
+    match = re.search(r"BRANCH:\s*(epic/[a-z0-9-]+)", response, re.IGNORECASE)
+    if match:
+        return match.group(1).lower()
+    return None
+
+
+def fallback_branch_name(description: str) -> str:
     """Generate branch name from description: epic/<slugified-description>."""
-    # Slugify: lowercase, replace non-alphanumeric with hyphens, collapse multiple hyphens
     slug = description.lower()
     slug = re.sub(r"[^a-z0-9]+", "-", slug)
     slug = re.sub(r"-+", "-", slug)
     slug = slug.strip("-")
 
-    # Truncate to max 50 chars
     if len(slug) > 50:
         slug = slug[:50].rstrip("-")
 

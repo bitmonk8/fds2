@@ -105,7 +105,7 @@ class Orchestrator:
 
                 if state.phase == Phase.SETUP:
                     log_subsection("Phase 0: Setup")
-                    run_setup(state, self.project_root)
+                    run_setup(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.REQUIREMENTS:
                     log_subsection("Phase 1: Requirements")

@@ -1,5 +1,33 @@
 """Prompt templates for each phase of epic orchestration."""
 
+# Phase 0: Setup - Branch Name Generation
+
+BRANCH_NAME = """Suggest a git branch name for this task.
+
+PROBLEM DESCRIPTION:
+{problem_description}
+
+Requirements for the branch name:
+1. Format: epic/<short-slug>
+2. The slug should be 2-5 words, hyphen-separated
+3. Capture the essence of the task, not every detail
+4. Use lowercase letters, numbers, and hyphens only
+5. Maximum 30 characters for the slug portion
+
+Good examples:
+- epic/add-dark-mode
+- epic/fix-login-timeout
+- epic/refactor-db-layer
+- epic/update-api-auth
+
+Bad examples (too long/verbose):
+- epic/implement-new-feature-that-allows-users-to-export-data
+- epic/fix-the-bug-where-login-fails-after-timeout
+
+RESPONSE FORMAT:
+Respond with EXACTLY this format (nothing else):
+BRANCH: epic/<your-slug>"""
+
 # Phase 1: Requirements Gathering
 
 REQUIREMENTS_INITIAL = """You are helping gather requirements for a software task.
