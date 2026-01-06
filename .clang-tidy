@@ -13,5 +13,5 @@ Checks: >
   -clang-diagnostic-*
 
 WarningsAsErrors: 'bugprone-*,misc-unused-*'
-HeaderFilterRegex: '.*\\(src|tools|tests)\\.*'
+HeaderFilterRegex: '.*(src|tools|tests)[/\\].*'
 FormatStyle: none
