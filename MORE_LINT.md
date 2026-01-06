@@ -295,35 +295,35 @@ Before adding new checks, fix the broken HeaderFilterRegex so headers are linted
 
 ### Phase 3: Performance Checks
 
-- [ ] **3.1** Enable `performance-unnecessary-copy-initialization`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **3.1** Enable `performance-unnecessary-copy-initialization`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **3.2** Enable `performance-for-range-copy`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **3.2** Enable `performance-for-range-copy`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **3.3** Enable `performance-inefficient-string-concatenation`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **3.3** Enable `performance-inefficient-string-concatenation`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: no (manual)
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **3.4** Enable `performance-inefficient-vector-operation`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **3.4** Enable `performance-inefficient-vector-operation`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: no (manual)
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **3.5** Enable `performance-noexcept-move-constructor`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **3.5** Enable `performance-noexcept-move-constructor`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **3.6** Enable `performance-noexcept-swap`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **3.6** Enable `performance-noexcept-swap`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: no (manual)
-  - Issues: ___
+  - Issues: 0
 
 ---
 
@@ -410,12 +410,12 @@ Review currently disabled bugprone checks to see if any should be re-enabled:
 | 2.3 | modernize-deprecated-headers | 14 | +0 | 32 |
 | 2.4 | modernize-redundant-void-arg | 14 | +0 | 9 |
 | 2.5 | modernize-use-emplace | 14 | +0 | 0 |
-| 3.1 | perf-unnecessary-copy-init | | | |
-| 3.2 | perf-for-range-copy | | | |
-| 3.3 | perf-inefficient-string-concat | | | |
-| 3.4 | perf-inefficient-vector-op | | | |
-| 3.5 | perf-noexcept-move-ctor | | | |
-| 3.6 | perf-noexcept-swap | | | |
+| 3.1 | perf-unnecessary-copy-init | 14 | +0 | 0 |
+| 3.2 | perf-for-range-copy | 14 | +0 | 0 |
+| 3.3 | perf-inefficient-string-concat | 14 | +0 | 0 |
+| 3.4 | perf-inefficient-vector-op | 14 | +0 | 0 |
+| 3.5 | perf-noexcept-move-ctor | 14 | +0 | 0 |
+| 3.6 | perf-noexcept-swap | 14 | +0 | 0 |
 | 4.1 | read-container-size-empty | | | |
 | 4.2 | read-redundant-string-cstr | | | |
 | 4.3 | read-redundant-smartptr-get | | | |

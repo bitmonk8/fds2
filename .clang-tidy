@@ -7,6 +7,12 @@ Checks: >
   modernize-deprecated-headers,
   modernize-redundant-void-arg,
   modernize-use-emplace,
+  performance-unnecessary-copy-initialization,
+  performance-for-range-copy,
+  performance-inefficient-string-concatenation,
+  performance-inefficient-vector-operation,
+  performance-noexcept-move-constructor,
+  performance-noexcept-swap,
   -bugprone-easily-swappable-parameters,
   -bugprone-assignment-in-if-condition,
   -bugprone-casting-through-void,
@@ -17,6 +23,6 @@ Checks: >
   -bugprone-tagged-union-member-count,
   -clang-diagnostic-*
 
-WarningsAsErrors: 'bugprone-*,misc-unused-*,modernize-*'
+WarningsAsErrors: 'bugprone-*,misc-unused-*,modernize-*,performance-*'
 HeaderFilterRegex: '.*(src|tools|tests)[/\\].*'
 FormatStyle: none
