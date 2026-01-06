@@ -108,6 +108,8 @@ doctest_sources = files(
   tests_dir / 'doctest' / 'test_mdb_backup.cpp',
   tests_dir / 'doctest' / 'test_mdb_comparison.cpp',
   tests_dir / 'doctest' / 'test_mdb_readers.cpp',
+  tests_dir / 'doctest' / 'test_mdb_errors.cpp',
+  tests_dir / 'doctest' / 'test_mdb_write_flags.cpp',
 )
 
 executable('doctest_runner',
