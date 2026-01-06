@@ -103,7 +103,7 @@ int mdb_midl_insert( MDB_IDL ids, MDB_ID id )
 
 MDB_IDL mdb_midl_alloc(int num)
 {
-	MDB_IDL ids = malloc((num+2) * sizeof(MDB_ID));
+	MDB_IDL ids = (MDB_IDL)malloc((num+2) * sizeof(MDB_ID));
 	if (ids) {
 		*ids++ = num;
 		*ids = 0;
@@ -122,7 +122,7 @@ void mdb_midl_shrink( MDB_IDL *idp )
 	MDB_IDL ids = *idp;
 	MDB_IDL idsm1 = ids - 1;
 	if (*idsm1 > MDB_IDL_UM_MAX) {
-		MDB_IDL newids = realloc(idsm1, (MDB_IDL_UM_MAX+2) * sizeof(MDB_ID));
+		MDB_IDL newids = (MDB_IDL)realloc(idsm1, (MDB_IDL_UM_MAX+2) * sizeof(MDB_ID));
 		if (newids) {
 			*newids++ = MDB_IDL_UM_MAX;
 			*idp = newids;
@@ -135,7 +135,7 @@ static int mdb_midl_grow( MDB_IDL *idp, int num )
 	MDB_IDL idn = *idp-1;
 	MDB_IDL newidn;
 	/* grow it */
-	newidn = realloc(idn, (*idn + num + 2) * sizeof(MDB_ID));
+	newidn = (MDB_IDL)realloc(idn, (*idn + num + 2) * sizeof(MDB_ID));
 	if (!newidn)
 		return ENOMEM;
 	*newidn++ += num;
@@ -149,7 +149,7 @@ int mdb_midl_need( MDB_IDL *idp, unsigned num )
 	num += (unsigned)ids[0];
 	if (num > ids[-1]) {
 		num = (num + num/4 + (256 + 2)) & -256;
-		if (!(ids = realloc(ids-1, num * sizeof(MDB_ID))))
+		if (!(ids = (MDB_IDL)realloc(ids-1, num * sizeof(MDB_ID))))
 			return ENOMEM;
 		*ids++ = num - 2;
 		*idp = ids;

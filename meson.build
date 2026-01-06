@@ -19,7 +19,7 @@ tests_dir = 'tests'
 # Library source files
 lib_sources = files(
   src_dir / 'mdb.c',
-  src_dir / 'midl.c',
+  src_dir / 'midl.cpp',
 )
 
 lib_headers = files(
