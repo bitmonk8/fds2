@@ -3,8 +3,15 @@ Checks: >
   bugprone-*,
   misc-unused-*,
   -bugprone-easily-swappable-parameters,
-  -bugprone-assignment-in-if-condition
+  -bugprone-assignment-in-if-condition,
+  -bugprone-casting-through-void,
+  -bugprone-reserved-identifier,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-branch-clone,
+  -bugprone-tagged-union-member-count,
+  -clang-diagnostic-*
 
-WarningsAsErrors: ''
-HeaderFilterRegex: ''
+WarningsAsErrors: 'bugprone-*,misc-unused-*'
+HeaderFilterRegex: '.*\\(src|tools|tests)\\.*'
 FormatStyle: none

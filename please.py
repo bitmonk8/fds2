@@ -162,6 +162,8 @@ def cmd_lint(args):
         return 1
 
     lint_args = ["clang-tidy", "-p", str(BUILD_DIR)]
+    # Suppress MSVC-specific command line args that clang doesn't understand
+    lint_args.append("--extra-arg=-Wno-unused-command-line-argument")
 
     if args.fix:
         lint_args.append("--fix")

@@ -4,6 +4,7 @@ project('lmdb', 'c', 'cpp',
     'c_std=c11',
     'cpp_std=c++17',
     'warning_level=2',
+    'werror=true',
   ],
   meson_version: '>=0.56.0',
 )
@@ -27,18 +28,6 @@ lib_headers = files(
 
 # Compiler arguments
 c_args = []
-
-if cc.get_id() == 'msvc'
-  c_args += [
-    '/wd4996',  # Disable deprecation warnings
-    '/wd4100',  # Unreferenced formal parameter
-  ]
-else
-  # GCC/Clang
-  c_args += [
-    '-Wno-unused-parameter',
-  ]
-endif
 
 # Windows dependencies
 if host_machine.system() == 'windows'

@@ -327,6 +327,7 @@ TEST_CASE("Deletion in named sub-database") {
             REQUIRE(rc == MDB_SUCCESS);
         }
     }
+    (void)j;
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Random deletion pattern (matching mtest2.c)

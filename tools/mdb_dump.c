@@ -20,6 +20,23 @@
 #include <signal.h>
 #include "lmdb.h"
 
+#ifdef _WIN32
+static char *mdb_c_strerror(int errnum) {
+	static char buf[256];
+	strerror_s(buf, sizeof(buf), errnum);
+	return buf;
+}
+static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
+	FILE *result = NULL;
+	if (freopen_s(&result, filename, mode, stream) != 0)
+		return NULL;
+	return result;
+}
+#else
+#define mdb_c_strerror strerror
+#define mdb_freopen freopen
+#endif
+
 #define Yu	MDB_PRIy(u)
 
 #define PRINT	1
@@ -197,9 +214,9 @@ int main(int argc, char *argv[])
 			alldbs++;
 			break;
 		case 'f':
-			if (freopen(optarg, "w", stdout) == NULL) {
+			if (mdb_freopen(optarg, "w", stdout) == NULL) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
-					prog, optarg, strerror(errno));
+					prog, optarg, mdb_c_strerror(errno));
 				exit(EXIT_FAILURE);
 			}
 			break;

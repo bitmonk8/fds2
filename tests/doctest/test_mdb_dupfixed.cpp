@@ -268,6 +268,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
             REQUIRE(rc == MDB_SUCCESS);
         }
     }
+    (void)j;
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify page is full

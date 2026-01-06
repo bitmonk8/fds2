@@ -19,6 +19,27 @@
 #include "getopt_compat.h"
 #include "lmdb.h"
 
+#ifdef _WIN32
+#define mdb_strdup _strdup
+#define mdb_sscanf sscanf_s
+static char *mdb_c_strerror(int errnum) {
+	static char buf[256];
+	strerror_s(buf, sizeof(buf), errnum);
+	return buf;
+}
+static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
+	FILE *result = NULL;
+	if (freopen_s(&result, filename, mode, stream) != 0)
+		return NULL;
+	return result;
+}
+#else
+#define mdb_strdup strdup
+#define mdb_sscanf sscanf
+#define mdb_c_strerror strerror
+#define mdb_freopen freopen
+#endif
+
 #define PRINT	1
 #define NOHDR	2
 static int mode;
@@ -89,7 +110,7 @@ static void readhdr(void)
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
 			if (subname) free(subname);
-			subname = strdup((char *)dbuf.mv_data+STRLENOF("database="));
+			subname = mdb_strdup((char *)dbuf.mv_data+STRLENOF("database="));
 		} else if (strncmp(dbuf.mv_data, "type=", STRLENOF("type=")) == 0) {
 			if (strncmp((char *)dbuf.mv_data+STRLENOF("type="), "btree", STRLENOF("btree")) != 0)  {
 				fprintf(stderr, "%s: line %"Yu": unsupported type %s\n",
@@ -100,7 +121,7 @@ static void readhdr(void)
 			int i;
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			i = sscanf((char *)dbuf.mv_data+STRLENOF("mapaddr="), "%p", &info.me_mapaddr);
+			i = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapaddr="), "%p", &info.me_mapaddr);
 			if (i != 1) {
 				fprintf(stderr, "%s: line %"Yu": invalid mapaddr %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapaddr="));
@@ -110,7 +131,7 @@ static void readhdr(void)
 			int i;
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			i = sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
+			i = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
 				"%" MDB_SCNy(u), &info.me_mapsize);
 			if (i != 1) {
 				fprintf(stderr, "%s: line %"Yu": invalid mapsize %s\n",
@@ -121,7 +142,7 @@ static void readhdr(void)
 			int i;
 			ptr = memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			i = sscanf((char *)dbuf.mv_data+STRLENOF("maxreaders="), "%u", &info.me_maxreaders);
+			i = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("maxreaders="), "%u", &info.me_maxreaders);
 			if (i != 1) {
 				fprintf(stderr, "%s: line %"Yu": invalid maxreaders %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("maxreaders="));
@@ -327,9 +348,9 @@ int main(int argc, char *argv[])
 			append = 1;
 			break;
 		case 'f':
-			if (freopen(optarg, "r", stdin) == NULL) {
+			if (mdb_freopen(optarg, "r", stdin) == NULL) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
-					prog, optarg, strerror(errno));
+					prog, optarg, mdb_c_strerror(errno));
 				exit(EXIT_FAILURE);
 			}
 			break;
@@ -337,7 +358,7 @@ int main(int argc, char *argv[])
 			envflags |= MDB_NOSUBDIR;
 			break;
 		case 's':
-			subname = strdup(optarg);
+			subname = mdb_strdup(optarg);
 			break;
 		case 'N':
 			putflags = MDB_NOOVERWRITE|MDB_NODUPDATA;

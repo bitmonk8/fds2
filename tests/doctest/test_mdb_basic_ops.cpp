@@ -668,6 +668,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         restart_count++;
         op = MDB_NEXT;
     }
+    (void)restart_count;
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
