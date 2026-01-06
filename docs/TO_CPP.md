@@ -31,11 +31,11 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 | `src/lmdb.h` | 1,653 | Public API |
 | `src/midl.h` | 202 | Internal IDL interface |
 | `tools/mdb_copy.cpp` | 85 | Database copy utility (converted) |
-| `tools/mdb_drop.c` | | Database drop utility (pending conversion) |
-| `tools/mdb_dump.c` | | Database dump utility (pending conversion) |
-| `tools/mdb_load.c` | | Database load utility (pending conversion) |
-| `tools/mdb_stat.c` | | Database statistics utility (pending conversion) |
-| `tools/mplay.c` | | Playback utility (pending conversion) |
+| `tools/mdb_drop.cpp` | | Database drop utility (converted) |
+| `tools/mdb_dump.cpp` | | Database dump utility (converted) |
+| `tools/mdb_load.cpp` | | Database load utility (converted) |
+| `tools/mdb_stat.cpp` | | Database statistics utility (converted) |
+| `tools/mplay.cpp` | | Playback utility (converted) |
 
 ## Constraints
 
@@ -79,40 +79,40 @@ Convert the main implementation file.
 - [x] Fix any C/C++ incompatibilities (none needed)
 - [x] Verify: build, test, lint
 
-### Step 5: Convert `mdb_drop.c` → `mdb_drop.cpp`
+### Step 5: Convert `mdb_drop.c` → `mdb_drop.cpp` ✓
 
-- [ ] Rename `tools/mdb_drop.c` → `tools/mdb_drop.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `tools/mdb_drop.c` → `tools/mdb_drop.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities (none needed)
+- [x] Verify: build, test, lint
 
-### Step 6: Convert `mdb_dump.c` → `mdb_dump.cpp`
+### Step 6: Convert `mdb_dump.c` → `mdb_dump.cpp` ✓
 
-- [ ] Rename `tools/mdb_dump.c` → `tools/mdb_dump.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `tools/mdb_dump.c` → `tools/mdb_dump.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities (none needed)
+- [x] Verify: build, test, lint
 
-### Step 7: Convert `mdb_load.c` → `mdb_load.cpp`
+### Step 7: Convert `mdb_load.c` → `mdb_load.cpp` ✓
 
-- [ ] Rename `tools/mdb_load.c` → `tools/mdb_load.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `tools/mdb_load.c` → `tools/mdb_load.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities (none needed)
+- [x] Verify: build, test, lint
 
-### Step 8: Convert `mdb_stat.c` → `mdb_stat.cpp`
+### Step 8: Convert `mdb_stat.c` → `mdb_stat.cpp` ✓
 
-- [ ] Rename `tools/mdb_stat.c` → `tools/mdb_stat.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `tools/mdb_stat.c` → `tools/mdb_stat.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities (none needed)
+- [x] Verify: build, test, lint
 
-### Step 9: Convert `mplay.c` → `mplay.cpp`
+### Step 9: Convert `mplay.c` → `mplay.cpp` ✓
 
-- [ ] Rename `tools/mplay.c` → `tools/mplay.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `tools/mplay.c` → `tools/mplay.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities (none needed)
+- [x] Verify: build, test, lint
 
 ### Step 10: Remove `extern "C"` Guards
 
@@ -141,9 +141,9 @@ Switch to C++ linkage now that all source files are C++.
 | 2. Convert midl.c | Complete | Renamed to midl.cpp, added explicit casts for malloc/realloc |
 | 3. Convert mdb.c | Complete | Renamed to mdb.cpp, added explicit casts for malloc/calloc/realloc |
 | 4. Convert mdb_copy.c | Complete | No C++ fixes needed |
-| 5. Convert mdb_drop.c | Pending | |
-| 6. Convert mdb_dump.c | Pending | |
-| 7. Convert mdb_load.c | Pending | |
-| 8. Convert mdb_stat.c | Pending | |
-| 9. Convert mplay.c | Pending | |
+| 5. Convert mdb_drop.c | Complete | No C++ fixes needed |
+| 6. Convert mdb_dump.c | Complete | No C++ fixes needed |
+| 7. Convert mdb_load.c | Complete | No C++ fixes needed |
+| 8. Convert mdb_stat.c | Complete | No C++ fixes needed |
+| 9. Convert mplay.c | Complete | No C++ fixes needed |
 | 10. Remove extern "C" | Pending | Requires all tools converted first |
