@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
+from rich.markup import escape
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.reactive import reactive
@@ -233,4 +234,4 @@ class LogPanel(VerticalScroll):
         }
         color = level_colors.get(level, "white")
 
-        log_widget.write(f"[dim]{timestamp}[/dim] [{color}]{level:7}[/{color}] {message}")
+        log_widget.write(f"[dim]{timestamp}[/dim] [{color}]{level:7}[/{color}] {escape(message)}")
