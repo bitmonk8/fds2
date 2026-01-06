@@ -101,6 +101,15 @@ doctest_sources = files(
   tests_dir / 'doctest' / 'test_mdb_dupfixed.cpp',
   tests_dir / 'doctest' / 'test_mdb_cursor_put.cpp',
   tests_dir / 'doctest' / 'test_mdb_integerkey.cpp',
+  tests_dir / 'doctest' / 'test_mdb_env_config.cpp',
+  tests_dir / 'doctest' / 'test_mdb_txn.cpp',
+  tests_dir / 'doctest' / 'test_mdb_cursor_ops.cpp',
+  tests_dir / 'doctest' / 'test_mdb_database.cpp',
+  tests_dir / 'doctest' / 'test_mdb_backup.cpp',
+  tests_dir / 'doctest' / 'test_mdb_comparison.cpp',
+  tests_dir / 'doctest' / 'test_mdb_readers.cpp',
+  tests_dir / 'doctest' / 'test_mdb_errors.cpp',
+  tests_dir / 'doctest' / 'test_mdb_write_flags.cpp',
 )
 
 executable('doctest_runner',

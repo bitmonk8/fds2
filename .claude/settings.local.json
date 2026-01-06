@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git checkout:*)",
+      "Bash(echo $env:USERPROFILE)",
+      "Bash(powershell -Command \"$env:USERPROFILE\")",
+      "mcp__desktop-commander__list_directory"
+    ]
+  }
+}

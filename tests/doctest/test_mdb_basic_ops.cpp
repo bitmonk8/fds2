@@ -2,128 +2,28 @@
  * Tests: environment/database operations, MDB_NOOVERWRITE, cursor navigation,
  * deletion, cursor restart within/outside transactions.
  */
-#include "doctest.h"
-
-extern "C" {
-#include "lmdb.h"
-}
-
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-
-#ifdef _WIN32
-#include <windows.h>
-#include <direct.h>
-#define rmdir _rmdir
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
+#include "test_utils.h"
 
 namespace {
 
-// Recursive directory removal (Windows and Unix compatible)
-void remove_directory_recursive(const char *path) {
-#ifdef _WIN32
-    WIN32_FIND_DATAA ffd;
-    char search_path[MAX_PATH];
-    snprintf(search_path, sizeof(search_path), "%s\\*", path);
+// Unique test directory for this file
+constexpr char TEST_DIR[] = "./testdb_basic_ops";
 
-    HANDLE hFind = FindFirstFileA(search_path, &ffd);
-    if (hFind == INVALID_HANDLE_VALUE) {
-        rmdir(path);
-        return;
-    }
+// TestEnv instantiation for this test file
+using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
-    do {
-        if (strcmp(ffd.cFileName, ".") == 0 || strcmp(ffd.cFileName, "..") == 0)
-            continue;
-
-        char full_path[MAX_PATH];
-        snprintf(full_path, sizeof(full_path), "%s\\%s", path, ffd.cFileName);
-
-        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            remove_directory_recursive(full_path);
-        } else {
-            DeleteFileA(full_path);
-        }
-    } while (FindNextFileA(hFind, &ffd) != 0);
-
-    FindClose(hFind);
-    RemoveDirectoryA(path);
-#else
-    DIR *dir = opendir(path);
-    if (!dir) {
-        rmdir(path);
-        return;
-    }
-
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != nullptr) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-            continue;
-
-        char full_path[1024];
-        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
-
-        struct stat st;
-        if (stat(full_path, &st) == 0 && S_ISDIR(st.st_mode)) {
-            remove_directory_recursive(full_path);
-        } else {
-            unlink(full_path);
-        }
-    }
-    closedir(dir);
-    rmdir(path);
-#endif
-}
-
-const char *TEST_DIR = "./testdb_basic_ops";
-const int FIXED_SEED = 12345;
-
-struct TestEnv {
-    MDB_env *env = nullptr;
-    MDB_dbi dbi = 0;
-
-    TestEnv() {
-        remove_directory_recursive(TEST_DIR);
-#ifdef _WIN32
-        _mkdir(TEST_DIR);
-#else
-        mkdir(TEST_DIR, 0755);
-#endif
-        REQUIRE(mdb_env_create(&env) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_maxreaders(env, 1) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_mapsize(env, 10485760) == MDB_SUCCESS);
-        REQUIRE(mdb_env_open(env, TEST_DIR, MDB_FIXEDMAP, 0664) == MDB_SUCCESS);
-    }
-
-    ~TestEnv() {
-        if (dbi)
-            mdb_dbi_close(env, dbi);
-        if (env)
-            mdb_env_close(env);
-        remove_directory_recursive(TEST_DIR);
-    }
-
-    void open_dbi(MDB_txn *txn, unsigned int flags = 0) {
-        REQUIRE(mdb_dbi_open(txn, nullptr, flags, &dbi) == MDB_SUCCESS);
-    }
-};
-
-} // namespace
+}  // namespace
 
 TEST_CASE("Basic put with MDB_NOOVERWRITE") {
-    TestEnv tenv;
+    // Use MDB_FIXEDMAP only (no MDB_NOSYNC) and maxreaders=1 to match original
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
     int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
@@ -166,7 +66,7 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
 }
 
 TEST_CASE("Cursor forward navigation (MDB_NEXT)") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
@@ -206,7 +106,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT)") {
 }
 
 TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
@@ -239,7 +139,7 @@ TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key049", 6) == 0);
 
     // Walk backwards
-    int entry_count = 1; // Already at last
+    int entry_count = 1;  // Already at last
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
         entry_count++;
     }
@@ -251,7 +151,7 @@ TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
 }
 
 TEST_CASE("Cursor MDB_FIRST navigation") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
 
     // Setup
@@ -286,7 +186,7 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
 }
 
 TEST_CASE("Deletion with mdb_del") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
@@ -341,7 +241,7 @@ TEST_CASE("Deletion with mdb_del") {
 }
 
 TEST_CASE("Cursor deletion") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
@@ -392,7 +292,7 @@ TEST_CASE("Cursor deletion") {
 }
 
 TEST_CASE("Cursor restart within transaction") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
     MDB_cursor_op op;
@@ -450,7 +350,7 @@ TEST_CASE("Cursor restart within transaction") {
 }
 
 TEST_CASE("Cursor restart outside transaction") {
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
     MDB_cursor_op op;
@@ -515,14 +415,14 @@ TEST_CASE("Cursor restart outside transaction") {
 
 TEST_CASE("Full mtest.c workflow replication") {
     // Replicate exact sequence from mtest.c for compatibility verification
-    TestEnv tenv;
+    TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     MDB_cursor *cursor = nullptr;
     MDB_cursor *cur2 = nullptr;
     MDB_cursor_op op;
     int rc;
 
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
     int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
@@ -576,7 +476,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     mdb_txn_abort(txn);
 
     // Phase 3: Random deletion
-    srand(FIXED_SEED + 1); // Different seed for deletion pattern
+    srand(test_utils::FIXED_SEED + 1);  // Different seed for deletion pattern
     j = 0;
     key.mv_data = sval;
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {

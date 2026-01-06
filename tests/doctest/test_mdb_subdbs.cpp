@@ -2,122 +2,21 @@
  * Tests: named sub-databases with MDB_CREATE flag, MDB_MAXDBS environment option,
  * cursor navigation in sub-databases.
  */
-#include "doctest.h"
-
-extern "C" {
-#include "lmdb.h"
-}
-
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-
-#ifdef _WIN32
-#include <windows.h>
-#include <direct.h>
-#define rmdir _rmdir
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
+#include "test_utils.h"
 
 namespace {
 
-// Recursive directory removal (Windows and Unix compatible)
-void remove_directory_recursive(const char *path) {
-#ifdef _WIN32
-    WIN32_FIND_DATAA ffd;
-    char search_path[MAX_PATH];
-    snprintf(search_path, sizeof(search_path), "%s\\*", path);
+// Unique test directory for this file
+constexpr char TEST_DIR[] = "./testdb_subdbs";
 
-    HANDLE hFind = FindFirstFileA(search_path, &ffd);
-    if (hFind == INVALID_HANDLE_VALUE) {
-        rmdir(path);
-        return;
-    }
+// TestEnv instantiation for this test file
+using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
-    do {
-        if (strcmp(ffd.cFileName, ".") == 0 || strcmp(ffd.cFileName, "..") == 0)
-            continue;
-
-        char full_path[MAX_PATH];
-        snprintf(full_path, sizeof(full_path), "%s\\%s", path, ffd.cFileName);
-
-        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            remove_directory_recursive(full_path);
-        } else {
-            DeleteFileA(full_path);
-        }
-    } while (FindNextFileA(hFind, &ffd) != 0);
-
-    FindClose(hFind);
-    RemoveDirectoryA(path);
-#else
-    DIR *dir = opendir(path);
-    if (!dir) {
-        rmdir(path);
-        return;
-    }
-
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != nullptr) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-            continue;
-
-        char full_path[1024];
-        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
-
-        struct stat st;
-        if (stat(full_path, &st) == 0 && S_ISDIR(st.st_mode)) {
-            remove_directory_recursive(full_path);
-        } else {
-            unlink(full_path);
-        }
-    }
-    closedir(dir);
-    rmdir(path);
-#endif
-}
-
-const char *TEST_DIR = "./testdb_subdbs";
-const int FIXED_SEED = 12345;
-
-struct TestEnv {
-    MDB_env *env = nullptr;
-    MDB_dbi dbi = 0;
-
-    explicit TestEnv(unsigned int maxdbs = 4) {
-        remove_directory_recursive(TEST_DIR);
-#ifdef _WIN32
-        _mkdir(TEST_DIR);
-#else
-        mkdir(TEST_DIR, 0755);
-#endif
-        REQUIRE(mdb_env_create(&env) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_maxreaders(env, 1) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_mapsize(env, 10485760) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_maxdbs(env, maxdbs) == MDB_SUCCESS);
-        REQUIRE(mdb_env_open(env, TEST_DIR, MDB_FIXEDMAP, 0664) == MDB_SUCCESS);
-    }
-
-    ~TestEnv() {
-        if (dbi)
-            mdb_dbi_close(env, dbi);
-        if (env)
-            mdb_env_close(env);
-        remove_directory_recursive(TEST_DIR);
-    }
-
-    void open_dbi(MDB_txn *txn, const char *name = nullptr, unsigned int flags = 0) {
-        REQUIRE(mdb_dbi_open(txn, name, flags, &dbi) == MDB_SUCCESS);
-    }
-};
-
-} // namespace
+}  // namespace
 
 TEST_CASE("Named sub-database creation with MDB_CREATE") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -144,7 +43,8 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
 }
 
 TEST_CASE("Opening sub-database without MDB_CREATE fails") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     MDB_dbi dbi = 0;
 
@@ -158,14 +58,15 @@ TEST_CASE("Opening sub-database without MDB_CREATE fails") {
 }
 
 TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
     int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
@@ -209,7 +110,8 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
 }
 
 TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
@@ -247,7 +149,8 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
 }
 
 TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
@@ -277,7 +180,7 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
     rc = mdb_cursor_get(cursor, &key, &data, MDB_LAST);
     REQUIRE(rc == MDB_SUCCESS);
 
-    int entry_count = 1; // Count the LAST entry
+    int entry_count = 1;  // Count the LAST entry
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
         entry_count++;
     }
@@ -289,14 +192,15 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
 }
 
 TEST_CASE("Deletion in named sub-database") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
     int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
@@ -331,7 +235,7 @@ TEST_CASE("Deletion in named sub-database") {
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Random deletion pattern (matching mtest2.c)
-    srand(FIXED_SEED + 1);
+    srand(test_utils::FIXED_SEED + 1);
     int deleted = 0;
     key.mv_data = sval;
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
@@ -356,7 +260,8 @@ TEST_CASE("Deletion in named sub-database") {
 }
 
 TEST_CASE("Multiple named sub-databases") {
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     MDB_dbi dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
@@ -409,11 +314,12 @@ TEST_CASE("Multiple named sub-databases") {
     mdb_dbi_close(tenv.env, dbi1);
     mdb_dbi_close(tenv.env, dbi2);
     mdb_dbi_close(tenv.env, dbi3);
-    tenv.dbi = 0; // Prevent double-close in destructor
+    tenv.dbi = 0;  // Prevent double-close in destructor
 }
 
 TEST_CASE("MDB_MAXDBS limit enforcement") {
-    TestEnv tenv(2); // Only allow 2 named databases
+    TestEnv tenv(2, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
+                 1);  // Only allow 2 named databases
     MDB_txn *txn = nullptr;
     MDB_dbi dbi1 = 0, dbi2 = 0, dbi3 = 0;
     int rc;
@@ -432,17 +338,18 @@ TEST_CASE("MDB_MAXDBS limit enforcement") {
 
     mdb_dbi_close(tenv.env, dbi1);
     mdb_dbi_close(tenv.env, dbi2);
-    tenv.dbi = 0; // Prevent double-close in destructor
+    tenv.dbi = 0;  // Prevent double-close in destructor
 }
 
 TEST_CASE("Full mtest2.c workflow replication") {
     // Replicate exact sequence from mtest2.c for compatibility verification
-    TestEnv tenv;
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+                 test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     MDB_cursor *cursor = nullptr;
     int rc;
 
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
     int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
@@ -496,7 +403,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     mdb_txn_abort(txn);
 
     // Phase 3: Random deletion
-    srand(FIXED_SEED + 1);
+    srand(test_utils::FIXED_SEED + 1);
     j = 0;
     key.mv_data = sval;
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
@@ -530,7 +437,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     // Backward (MDB_PREV) - start from last entry
     rc = mdb_cursor_get(cursor, &key, &data, MDB_LAST);
     REQUIRE(rc == MDB_SUCCESS);
-    int backward_count = 1; // Count the LAST entry
+    int backward_count = 1;  // Count the LAST entry
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
         backward_count++;
     }
