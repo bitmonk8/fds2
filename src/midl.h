@@ -196,7 +196,9 @@ int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id );
 #endif /* MDB_VL32 */
 /** @} */
 /** @} */
+
 #ifdef __cplusplus
 }
 #endif
+
 #endif	/* _MDB_MIDL_H_ */
