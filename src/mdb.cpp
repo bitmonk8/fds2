@@ -983,6 +983,69 @@ enum {
 };
 /** @} */
 
+/**	@defgroup mdb_page	Page Flags
+ *	@ingroup internal
+ *	Flags for the page headers.
+ *	@{
+ */
+enum class PageFlags : uint16_t {
+	None     = 0x00,		/**< no flags */
+	Branch   = 0x01,		/**< branch page */
+	Leaf     = 0x02,		/**< leaf page */
+	Overflow = 0x04,		/**< overflow page */
+	Meta     = 0x08,		/**< meta page */
+	Dirty    = 0x10,		/**< dirty page, also set for subpage pages */
+	Leaf2    = 0x20,		/**< for #MDB_DUPFIXED records */
+	Subp     = 0x40,		/**< for #MDB_DUPSORT sub-pages */
+	Loose    = 0x4000,		/**< page was dirtied then freed, can be reused */
+	Keep     = 0x8000		/**< leave this page alone during spill */
+};
+
+/** Bitwise OR for PageFlags */
+constexpr PageFlags operator|(PageFlags a, PageFlags b) noexcept {
+	return static_cast<PageFlags>(static_cast<uint16_t>(a) | static_cast<uint16_t>(b));
+}
+/** Bitwise AND for PageFlags */
+constexpr PageFlags operator&(PageFlags a, PageFlags b) noexcept {
+	return static_cast<PageFlags>(static_cast<uint16_t>(a) & static_cast<uint16_t>(b));
+}
+/** Bitwise XOR for PageFlags */
+constexpr PageFlags operator^(PageFlags a, PageFlags b) noexcept {
+	return static_cast<PageFlags>(static_cast<uint16_t>(a) ^ static_cast<uint16_t>(b));
+}
+/** Bitwise NOT for PageFlags */
+constexpr PageFlags operator~(PageFlags a) noexcept {
+	return static_cast<PageFlags>(~static_cast<uint16_t>(a));
+}
+/** Bitwise OR-assign for PageFlags */
+constexpr PageFlags& operator|=(PageFlags& a, PageFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for PageFlags */
+constexpr PageFlags& operator&=(PageFlags& a, PageFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for PageFlags */
+constexpr PageFlags& operator^=(PageFlags& a, PageFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if PageFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(PageFlags a) noexcept {
+	return static_cast<uint16_t>(a) == 0;
+}
+
+// Backward compatibility macros
+#define P_BRANCH   static_cast<uint16_t>(PageFlags::Branch)
+#define P_LEAF     static_cast<uint16_t>(PageFlags::Leaf)
+#define P_OVERFLOW static_cast<uint16_t>(PageFlags::Overflow)
+#define P_META     static_cast<uint16_t>(PageFlags::Meta)
+#define P_DIRTY    static_cast<uint16_t>(PageFlags::Dirty)
+#define P_LEAF2    static_cast<uint16_t>(PageFlags::Leaf2)
+#define P_SUBP     static_cast<uint16_t>(PageFlags::Subp)
+#define P_LOOSE    static_cast<uint16_t>(PageFlags::Loose)
+#define P_KEEP     static_cast<uint16_t>(PageFlags::Keep)
+/** @} */
+
 /** Common header for all page types. The page type depends on #mp_flags.
  *
  * #P_BRANCH and #P_LEAF pages have unsorted '#MDB_node's at the end, with
@@ -1009,22 +1072,7 @@ typedef struct MDB_page {
 		struct MDB_page *p_next; /**< for in-memory list of freed pages */
 	} mp_p;
 	uint16_t	mp_pad;			/**< key size if this is a LEAF2 page */
-/**	@defgroup mdb_page	Page Flags
- *	@ingroup internal
- *	Flags for the page headers.
- *	@{
- */
-#define	P_BRANCH	 0x01		/**< branch page */
-#define	P_LEAF		 0x02		/**< leaf page */
-#define	P_OVERFLOW	 0x04		/**< overflow page */
-#define	P_META		 0x08		/**< meta page */
-#define	P_DIRTY		 0x10		/**< dirty page, also set for #P_SUBP pages */
-#define	P_LEAF2		 0x20		/**< for #MDB_DUPFIXED records */
-#define	P_SUBP		 0x40		/**< for #MDB_DUPSORT sub-pages */
-#define	P_LOOSE		 0x4000		/**< page was dirtied then freed, can be reused */
-#define	P_KEEP		 0x8000		/**< leave this page alone during spill */
-/** @} */
-	uint16_t	mp_flags;		/**< @ref mdb_page */
+	uint16_t	mp_flags;		/**< @ref mdb_page (PageFlags) */
 #define mp_lower	mp_pb.pb.pb_lower
 #define mp_upper	mp_pb.pb.pb_upper
 #define mp_pages	mp_pb.pb_pages
@@ -1097,6 +1145,60 @@ constexpr int FILL_THRESHOLD = 250;
 	 */
 #define NEXT_LOOSE_PAGE(p)		(*(MDB_page **)((p) + 2))
 
+/** @defgroup mdb_node Node Flags
+ *	@ingroup internal
+ *	Flags for node headers.
+ *	@{
+ */
+enum class NodeFlags : uint16_t {
+	None    = 0x00,			/**< no flags */
+	BigData = 0x01,			/**< data put on overflow page */
+	SubData = 0x02,			/**< data is a sub-database */
+	DupData = 0x04			/**< data has duplicates */
+};
+
+/** Bitwise OR for NodeFlags */
+constexpr NodeFlags operator|(NodeFlags a, NodeFlags b) noexcept {
+	return static_cast<NodeFlags>(static_cast<uint16_t>(a) | static_cast<uint16_t>(b));
+}
+/** Bitwise AND for NodeFlags */
+constexpr NodeFlags operator&(NodeFlags a, NodeFlags b) noexcept {
+	return static_cast<NodeFlags>(static_cast<uint16_t>(a) & static_cast<uint16_t>(b));
+}
+/** Bitwise XOR for NodeFlags */
+constexpr NodeFlags operator^(NodeFlags a, NodeFlags b) noexcept {
+	return static_cast<NodeFlags>(static_cast<uint16_t>(a) ^ static_cast<uint16_t>(b));
+}
+/** Bitwise NOT for NodeFlags */
+constexpr NodeFlags operator~(NodeFlags a) noexcept {
+	return static_cast<NodeFlags>(~static_cast<uint16_t>(a));
+}
+/** Bitwise OR-assign for NodeFlags */
+constexpr NodeFlags& operator|=(NodeFlags& a, NodeFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for NodeFlags */
+constexpr NodeFlags& operator&=(NodeFlags& a, NodeFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for NodeFlags */
+constexpr NodeFlags& operator^=(NodeFlags& a, NodeFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if NodeFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(NodeFlags a) noexcept {
+	return static_cast<uint16_t>(a) == 0;
+}
+
+// Backward compatibility macros
+#define F_BIGDATA  static_cast<uint16_t>(NodeFlags::BigData)
+#define F_SUBDATA  static_cast<uint16_t>(NodeFlags::SubData)
+#define F_DUPDATA  static_cast<uint16_t>(NodeFlags::DupData)
+
+/** valid flags for #mdb_node_add() */
+#define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|MDB_RESERVE|MDB_APPEND)
+/** @} */
+
 	/** Header for a single key/data pair within a page.
 	 * Used in pages of type #P_BRANCH and #P_LEAF without #P_LEAF2.
 	 * We guarantee 2-byte alignment for 'MDB_node's.
@@ -1120,20 +1222,7 @@ typedef struct MDB_node {
 	unsigned short	mn_hi, mn_lo;
 #endif
 	/** @} */
-/** @defgroup mdb_node Node Flags
- *	@ingroup internal
- *	Flags for node headers.
- *	@{
- */
-#define F_BIGDATA	 0x01			/**< data put on overflow page */
-#define F_SUBDATA	 0x02			/**< data is a sub-database */
-#define F_DUPDATA	 0x04			/**< data has duplicates */
-
-/** valid flags for #mdb_node_add() */
-#define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|MDB_RESERVE|MDB_APPEND)
-
-/** @} */
-	unsigned short	mn_flags;		/**< @ref mdb_node */
+	unsigned short	mn_flags;		/**< @ref mdb_node (NodeFlags) */
 	unsigned short	mn_ksize;		/**< key size */
 	char		mn_data[1];			/**< key and data are appended here */
 } MDB_node;

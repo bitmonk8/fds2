@@ -260,8 +260,8 @@ These macros handle platform differences or configuration and should remain:
 | Environment flags | 12 | 0 | 12 |
 | Database flags | 7 | 0 | 7 |
 | Write flags | 7 | 0 | 7 |
-| Page flags | 9 | 0 | 9 |
-| Node flags | 3 | 0 | 3 |
+| Page flags | 9 | 9 | 0 |
+| Node flags | 3 | 3 | 0 |
 | Cursor flags | 6 | 0 | 6 |
 | DB state flags | 6 | 0 | 6 |
 | Transaction flags | 7 | 0 | 7 |
@@ -270,7 +270,7 @@ These macros handle platform differences or configuration and should remain:
 | IDL constants | 5 | 5 | 0 |
 | Function-like (mdb.cpp) | 21 | 0 | 21 |
 | Function-like (midl) | 9 | 9 | 0 |
-| **TOTAL** | **134** | **33** | **101** |
+| **TOTAL** | **134** | **45** | **89** |
 
 ---
 
