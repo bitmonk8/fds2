@@ -30,7 +30,7 @@ Rename LMDB source files from `.c` to `.cpp` and compile as C++. Maintain **func
 | `src/midl.cpp` | ~430 | ID list utilities (converted from midl.c) |
 | `src/lmdb.h` | 1,653 | Public API |
 | `src/midl.h` | 202 | Internal IDL interface |
-| `tools/mdb_copy.c` | | Database copy utility (pending conversion) |
+| `tools/mdb_copy.cpp` | 85 | Database copy utility (converted) |
 | `tools/mdb_drop.c` | | Database drop utility (pending conversion) |
 | `tools/mdb_dump.c` | | Database dump utility (pending conversion) |
 | `tools/mdb_load.c` | | Database load utility (pending conversion) |
@@ -72,12 +72,12 @@ Convert the main implementation file.
 - [x] Fix any C/C++ incompatibilities
 - [x] Verify: build, test, lint
 
-### Step 4: Convert `mdb_copy.c` → `mdb_copy.cpp`
+### Step 4: Convert `mdb_copy.c` → `mdb_copy.cpp` ✓
 
-- [ ] Rename `tools/mdb_copy.c` → `tools/mdb_copy.cpp`
-- [ ] Update `meson.build`
-- [ ] Fix any C/C++ incompatibilities
-- [ ] Verify: build, test, lint
+- [x] Rename `tools/mdb_copy.c` → `tools/mdb_copy.cpp`
+- [x] Update `meson.build`
+- [x] Fix any C/C++ incompatibilities (none needed)
+- [x] Verify: build, test, lint
 
 ### Step 5: Convert `mdb_drop.c` → `mdb_drop.cpp`
 
@@ -140,7 +140,7 @@ Switch to C++ linkage now that all source files are C++.
 | 1. Add extern "C" guards | Complete | Guards added to lmdb.h and midl.h |
 | 2. Convert midl.c | Complete | Renamed to midl.cpp, added explicit casts for malloc/realloc |
 | 3. Convert mdb.c | Complete | Renamed to mdb.cpp, added explicit casts for malloc/calloc/realloc |
-| 4. Convert mdb_copy.c | Pending | |
+| 4. Convert mdb_copy.c | Complete | No C++ fixes needed |
 | 5. Convert mdb_drop.c | Pending | |
 | 6. Convert mdb_dump.c | Pending | |
 | 7. Convert mdb_load.c | Pending | |

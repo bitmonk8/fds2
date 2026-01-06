@@ -26,10 +26,10 @@ static void prstat(MDB_stat *ms)
 	printf("  Page size: %u\n", ms->ms_psize);
 #endif
 	printf("  Tree depth: %u\n", ms->ms_depth);
-	printf("  Branch pages: %"Yu"\n",   ms->ms_branch_pages);
-	printf("  Leaf pages: %"Yu"\n",     ms->ms_leaf_pages);
-	printf("  Overflow pages: %"Yu"\n", ms->ms_overflow_pages);
-	printf("  Entries: %"Yu"\n",        ms->ms_entries);
+	printf("  Branch pages: %" Yu "\n",   ms->ms_branch_pages);
+	printf("  Leaf pages: %" Yu "\n",     ms->ms_leaf_pages);
+	printf("  Overflow pages: %" Yu "\n", ms->ms_overflow_pages);
+	printf("  Entries: %" Yu "\n",        ms->ms_entries);
 }
 
 static void usage(char *prog)
@@ -126,11 +126,11 @@ int main(int argc, char *argv[])
 		(void)mdb_env_info(env, &mei);
 		printf("Environment Info\n");
 		printf("  Map address: %p\n", mei.me_mapaddr);
-		printf("  Map size: %"Yu"\n", mei.me_mapsize);
+		printf("  Map size: %" Yu "\n", mei.me_mapsize);
 		printf("  Page size: %u\n", mst.ms_psize);
-		printf("  Max pages: %"Yu"\n", mei.me_mapsize / mst.ms_psize);
-		printf("  Number of pages used: %"Yu"\n", mei.me_last_pgno+1);
-		printf("  Last transaction ID: %"Yu"\n", mei.me_last_txnid);
+		printf("  Max pages: %" Yu "\n", mei.me_mapsize / mst.ms_psize);
+		printf("  Number of pages used: %" Yu "\n", mei.me_last_pgno+1);
+		printf("  Last transaction ID: %" Yu "\n", mei.me_last_txnid);
 		printf("  Max readers: %u\n", mei.me_maxreaders);
 		printf("  Number of readers used: %u\n", mei.me_numreaders);
 	}
@@ -173,22 +173,22 @@ int main(int argc, char *argv[])
 		}
 		prstat(&mst);
 		while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == 0) {
-			iptr = data.mv_data;
+			iptr = (mdb_size_t *)data.mv_data;
 			pages += *iptr;
 			if (freinfo > 1) {
-				char *bad = "";
+				const char *bad = "";
 				mdb_size_t pg, prev;
 				ssize_t i, j, span = 0;
 				j = (ssize_t)*iptr++;
 				for (i = j, prev = 1; --i >= 0; ) {
 					pg = iptr[i];
 					if (pg <= prev)
-						bad = " [bad sequence]";
+						bad = (const char *)" [bad sequence]";
 					prev = pg;
 					pg += span;
 					for (; i >= span && iptr[i-span] == pg; span++, pg++) ;
 				}
-				printf("    Transaction %"Yu", %"Z"d pages, maxspan %"Z"d%s\n",
+				printf("    Transaction %" Yu ", %" Z "d pages, maxspan %" Z "d%s\n",
 					*(mdb_size_t *)key.mv_data, j, span, bad);
 				if (freinfo > 2) {
 					for (--j; j >= 0; ) {
@@ -198,14 +198,14 @@ int main(int argc, char *argv[])
 							if (j < 0 || iptr[j] != pg+span)
 								break;
 						}
-						printf(span>1 ? "     %9"Yu"[%"Z"d]\n" : "     %9"Yu"\n",
+						printf(span>1 ? "     %9" Yu "[%" Z "d]\n" : "     %9" Yu "\n",
 							pg, span);
 					}
 				}
 			}
 		}
 		mdb_cursor_close(cursor);
-		printf("  Free pages: %"Yu"\n", pages);
+		printf("  Free pages: %" Yu "\n", pages);
 	}
 
 	rc = mdb_open(txn, subname, 0, &dbi);
@@ -236,7 +236,7 @@ int main(int argc, char *argv[])
 			MDB_dbi db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
-			str = malloc(key.mv_size+1);
+			str = (char *)malloc(key.mv_size+1);
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			rc = mdb_open(txn, str, 0, &db2);

@@ -44,16 +44,16 @@ static int mode;
 
 typedef struct flagbit {
 	int bit;
-	char *name;
+	const char *name;
 } flagbit;
 
 flagbit dbflags[] = {
-	{ MDB_REVERSEKEY, "reversekey" },
-	{ MDB_DUPSORT, "dupsort" },
-	{ MDB_INTEGERKEY, "integerkey" },
-	{ MDB_DUPFIXED, "dupfixed" },
-	{ MDB_INTEGERDUP, "integerdup" },
-	{ MDB_REVERSEDUP, "reversedup" },
+	{ MDB_REVERSEKEY, (const char *)"reversekey" },
+	{ MDB_DUPSORT, (const char *)"dupsort" },
+	{ MDB_INTEGERKEY, (const char *)"integerkey" },
+	{ MDB_DUPFIXED, (const char *)"dupfixed" },
+	{ MDB_INTEGERDUP, (const char *)"integerdup" },
+	{ MDB_REVERSEDUP, (const char *)"reversedup" },
 	{ 0, NULL }
 };
 
@@ -78,7 +78,7 @@ static void text(MDB_val *v)
 	unsigned char *c, *end;
 
 	putchar(' ');
-	c = v->mv_data;
+	c = (unsigned char *)v->mv_data;
 	end = c + v->mv_size;
 	while (c < end) {
 		if (isprint(*c)) {
@@ -99,7 +99,7 @@ static void byte(MDB_val *v)
 	unsigned char *c, *end;
 
 	putchar(' ');
-	c = v->mv_data;
+	c = (unsigned char *)v->mv_data;
 	end = c + v->mv_size;
 	while (c < end) {
 		hex(*c++);
@@ -131,7 +131,7 @@ static int dumpit(MDB_txn *txn, MDB_dbi dbi, char *name)
 	if (name)
 		printf("database=%s\n", name);
 	printf("type=btree\n");
-	printf("mapsize=%"Yu"\n", info.me_mapsize);
+	printf("mapsize=%" Yu "\n", info.me_mapsize);
 	if (info.me_mapaddr)
 		printf("mapaddr=%p\n", info.me_mapaddr);
 	printf("maxreaders=%u\n", info.me_maxreaders);
@@ -296,7 +296,7 @@ int main(int argc, char *argv[])
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			count++;
-			str = malloc(key.mv_size+1);
+			str = (char *)malloc(key.mv_size+1);
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			rc = mdb_open(txn, str, 0, &db2);

@@ -88,8 +88,8 @@ utilities = [
 
 foreach util : utilities
   executable(util,
-    tools_dir / util + '.c',
-    c_args: c_args,
+    tools_dir / util + '.cpp',
+    cpp_args: cpp_args,
     link_with: lmdb_static,
     include_directories: lib_inc,
     dependencies: lib_deps,

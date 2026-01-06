@@ -43,7 +43,7 @@ int main(int argc, char *argv[])
 	char *prog = argv[0];
 	char *envname;
 	char *subname = NULL;
-	int envflags = 0, delete = 0;
+	int envflags = 0, do_delete = 0;
 
 	if (argc < 2) {
 		usage(prog);
@@ -62,7 +62,7 @@ int main(int argc, char *argv[])
 			exit(0);
 			break;
 		case 'd':
-			delete = 1;
+			do_delete = 1;
 			break;
 		case 'n':
 			envflags |= MDB_NOSUBDIR;
@@ -114,7 +114,7 @@ int main(int argc, char *argv[])
 		goto txn_abort;
 	}
 
-	rc = mdb_drop(txn, dbi, delete);
+	rc = mdb_drop(txn, dbi, do_delete);
 	if (rc) {
 		fprintf(stderr, "mdb_drop failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto txn_abort;
