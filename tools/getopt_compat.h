@@ -44,7 +44,7 @@ static int getopt(int argc, char * const argv[], const char *optstring)
 		return -1;
 	}
 
-	optopt = arg[optpos];
+	optopt = static_cast<unsigned char>(arg[optpos]);
 	opt = strchr(optstring, optopt);
 
 	if (!opt) {

@@ -23,7 +23,7 @@
 #include "lmdb.h"
 
 static void
-sighandle(int sig)
+sighandle(int /*sig*/)
 {
 }
 

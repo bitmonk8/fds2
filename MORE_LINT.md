@@ -219,26 +219,26 @@ powershell -Command "Measure-Command { please lint 2>&1 } | Select-Object TotalS
 
 Before adding new checks, fix the broken HeaderFilterRegex so headers are linted.
 
-- [ ] **P.1** Fix `HeaderFilterRegex` in `.clang-tidy`
-  - Change: `'.*\\(src|tools|tests)\\.*'` → `'.*(src|tools|tests)[/\\\\].*'`
+- [x] **P.1** Fix `HeaderFilterRegex` in `.clang-tidy`
+  - Change: `'.*\\(src|tools|tests)\\.*'` → `'.*(src|tools|tests)[/\\].*'`
   - This enables linting of:
     - `src/lmdb.h`, `src/midl.h`
     - `tools/getopt_compat.h`
     - `tests/doctest/test_utils.h`
   - Excludes: `include/doctest.h` (third-party)
-  - Issues fixed: ___
+  - Issues fixed: 1 (bugprone-signed-char-misuse in getopt_compat.h)
 
-- [ ] **P.2** Verify headers are now being checked
+- [x] **P.2** Verify headers are now being checked
   - Run `please lint` and confirm header warnings appear
-  - Lint time after fix: ___ seconds
+  - Lint time after fix: 13 seconds
 
 ---
 
 ### Phase 0: Baseline
 
-- [ ] **0.1** Measure current lint time with existing checks (after P.1/P.2)
-  - Time: ___ seconds
-  - Issues: ___
+- [x] **0.1** Measure current lint time with existing checks (after P.1/P.2)
+  - Time: 13 seconds
+  - Issues: 0 (header issue fixed)
 
 ---
 
@@ -398,9 +398,9 @@ Review currently disabled bugprone checks to see if any should be re-enabled:
 
 | Phase | Check/Warning | Time (s) | Delta (s) | Issues |
 |-------|---------------|----------|-----------|--------|
-| P.1 | Fix HeaderFilterRegex | | | |
-| P.2 | Verify headers linted | | | |
-| 0.1 | Baseline | | | |
+| P.1 | Fix HeaderFilterRegex | - | - | bugprone-signed-char-misuse in getopt_compat.h |
+| P.2 | Verify headers linted | - | - | Headers now linted (lmdb.h, midl.h, test_utils.h, getopt_compat.h) |
+| 0.1 | Baseline | 13 | - | 0 (header issue fixed) |
 | 1.1 | warning_level=3 | | | |
 | 1.2 | -Wshadow | | | |
 | 1.3 | -Wold-style-cast | | | |
