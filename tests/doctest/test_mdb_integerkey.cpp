@@ -1,118 +1,18 @@
 /* test_mdb_integerkey.cpp - doctest conversion of mtest6.c
- * Tests: MDB_INTEGERKEY flag, B-tree page splits with large values (page_size/4),
- * variable-sized data, integer key ordering.
+ * Tests: MDB_INTEGERKEY flag, B-tree page splits with large values
+ * (page_size/4), variable-sized data, integer key ordering.
  */
-#include "doctest.h"
-
-extern "C" {
-#include "lmdb.h"
-}
-
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-
-#ifdef _WIN32
-#include <windows.h>
-#include <direct.h>
-#define rmdir _rmdir
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
+#include "test_utils.h"
 
 namespace {
 
-void remove_directory_recursive(const char *path) {
-#ifdef _WIN32
-    WIN32_FIND_DATAA ffd;
-    char search_path[MAX_PATH];
-    snprintf(search_path, sizeof(search_path), "%s\\*", path);
+// Unique test directory for this file
+constexpr char TEST_DIR[] = "./testdb_integerkey";
 
-    HANDLE hFind = FindFirstFileA(search_path, &ffd);
-    if (hFind == INVALID_HANDLE_VALUE) {
-        rmdir(path);
-        return;
-    }
+// TestEnv instantiation for this test file
+using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
-    do {
-        if (strcmp(ffd.cFileName, ".") == 0 || strcmp(ffd.cFileName, "..") == 0)
-            continue;
-
-        char full_path[MAX_PATH];
-        snprintf(full_path, sizeof(full_path), "%s\\%s", path, ffd.cFileName);
-
-        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            remove_directory_recursive(full_path);
-        } else {
-            DeleteFileA(full_path);
-        }
-    } while (FindNextFileA(hFind, &ffd) != 0);
-
-    FindClose(hFind);
-    RemoveDirectoryA(path);
-#else
-    DIR *dir = opendir(path);
-    if (!dir) {
-        rmdir(path);
-        return;
-    }
-
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != nullptr) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-            continue;
-
-        char full_path[1024];
-        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
-
-        struct stat st;
-        if (stat(full_path, &st) == 0 && S_ISDIR(st.st_mode)) {
-            remove_directory_recursive(full_path);
-        } else {
-            unlink(full_path);
-        }
-    }
-    closedir(dir);
-    rmdir(path);
-#endif
-}
-
-const char *TEST_DIR = "./testdb_integerkey";
-
-struct TestEnv {
-    MDB_env *env = nullptr;
-    MDB_dbi dbi = 0;
-
-    TestEnv() {
-        remove_directory_recursive(TEST_DIR);
-#ifdef _WIN32
-        _mkdir(TEST_DIR);
-#else
-        mkdir(TEST_DIR, 0755);
-#endif
-        REQUIRE(mdb_env_create(&env) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_mapsize(env, 10485760) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_maxdbs(env, 4) == MDB_SUCCESS);
-        REQUIRE(mdb_env_open(env, TEST_DIR, MDB_FIXEDMAP | MDB_NOSYNC, 0664) ==
-                MDB_SUCCESS);
-    }
-
-    ~TestEnv() {
-        if (dbi)
-            mdb_dbi_close(env, dbi);
-        if (env)
-            mdb_env_close(env);
-        remove_directory_recursive(TEST_DIR);
-    }
-
-    void open_dbi(MDB_txn *txn, const char *name, unsigned int flags) {
-        REQUIRE(mdb_dbi_open(txn, name, flags, &dbi) == MDB_SUCCESS);
-    }
-};
-
-} // namespace
+}  // namespace
 
 TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     TestEnv tenv;
@@ -172,7 +72,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
 
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
         long curr_key = *static_cast<long *>(key.mv_data);
-        CHECK(curr_key > prev_key); // Keys must be in ascending order
+        CHECK(curr_key > prev_key);  // Keys must be in ascending order
         prev_key = curr_key;
         count++;
     }

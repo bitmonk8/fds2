@@ -2,117 +2,17 @@
  * Tests: fixed-size duplicates (MDB_DUPSORT | MDB_DUPFIXED),
  * MDB_NEXT_MULTIPLE cursor operation, B-tree splits/merges with duplicates.
  */
-#include "doctest.h"
-
-extern "C" {
-#include "lmdb.h"
-}
-
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-
-#ifdef _WIN32
-#include <windows.h>
-#include <direct.h>
-#define rmdir _rmdir
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
+#include "test_utils.h"
 
 namespace {
 
-void remove_directory_recursive(const char *path) {
-#ifdef _WIN32
-    WIN32_FIND_DATAA ffd;
-    char search_path[MAX_PATH];
-    snprintf(search_path, sizeof(search_path), "%s\\*", path);
+// Unique test directory for this file
+constexpr char TEST_DIR[] = "./testdb_dupfixed";
 
-    HANDLE hFind = FindFirstFileA(search_path, &ffd);
-    if (hFind == INVALID_HANDLE_VALUE) {
-        rmdir(path);
-        return;
-    }
+// TestEnv instantiation for this test file
+using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
-    do {
-        if (strcmp(ffd.cFileName, ".") == 0 || strcmp(ffd.cFileName, "..") == 0)
-            continue;
-
-        char full_path[MAX_PATH];
-        snprintf(full_path, sizeof(full_path), "%s\\%s", path, ffd.cFileName);
-
-        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            remove_directory_recursive(full_path);
-        } else {
-            DeleteFileA(full_path);
-        }
-    } while (FindNextFileA(hFind, &ffd) != 0);
-
-    FindClose(hFind);
-    RemoveDirectoryA(path);
-#else
-    DIR *dir = opendir(path);
-    if (!dir) {
-        rmdir(path);
-        return;
-    }
-
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != nullptr) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-            continue;
-
-        char full_path[1024];
-        snprintf(full_path, sizeof(full_path), "%s/%s", path, entry->d_name);
-
-        struct stat st;
-        if (stat(full_path, &st) == 0 && S_ISDIR(st.st_mode)) {
-            remove_directory_recursive(full_path);
-        } else {
-            unlink(full_path);
-        }
-    }
-    closedir(dir);
-    rmdir(path);
-#endif
-}
-
-const char *TEST_DIR = "./testdb_dupfixed";
-const int FIXED_SEED = 12345;
-
-struct TestEnv {
-    MDB_env *env = nullptr;
-    MDB_dbi dbi = 0;
-
-    explicit TestEnv(unsigned int maxdbs = 4) {
-        remove_directory_recursive(TEST_DIR);
-#ifdef _WIN32
-        _mkdir(TEST_DIR);
-#else
-        mkdir(TEST_DIR, 0755);
-#endif
-        REQUIRE(mdb_env_create(&env) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_mapsize(env, 10485760) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_maxdbs(env, maxdbs) == MDB_SUCCESS);
-        REQUIRE(mdb_env_open(env, TEST_DIR, MDB_FIXEDMAP | MDB_NOSYNC, 0664) == MDB_SUCCESS);
-    }
-
-    ~TestEnv() {
-        if (dbi)
-            mdb_dbi_close(env, dbi);
-        if (env)
-            mdb_env_close(env);
-        remove_directory_recursive(TEST_DIR);
-    }
-
-    void open_dbi(MDB_txn *txn, const char *name = nullptr, unsigned int flags = 0) {
-        REQUIRE(mdb_dbi_open(txn, name, flags, &dbi) == MDB_SUCCESS);
-    }
-};
-
-} // namespace
+}  // namespace
 
 TEST_CASE("MDB_DUPFIXED database creation") {
     TestEnv tenv;
@@ -214,7 +114,8 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     size_t total_retrieved = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) == MDB_SUCCESS) {
+    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
+           MDB_SUCCESS) {
         // data.mv_size is total size of all values returned
         // Each value is sizeof(dbuf) = 8 bytes
         size_t num_values = data.mv_size / sizeof(dbuf);
@@ -304,7 +205,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     MDB_txn *txn = nullptr;
     int rc;
 
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
 
     const int count = 510;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
@@ -379,7 +280,8 @@ TEST_CASE("Random deletion causes B-tree merges") {
     }
     CHECK(rc == MDB_NOTFOUND);
     CHECK(backward_count > 0);
-    // Note: forward/backward counts may differ by 1 due to cursor positioning after NOTFOUND
+    // Note: forward/backward counts may differ by 1 due to cursor positioning
+    // after NOTFOUND
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
@@ -476,7 +378,8 @@ TEST_CASE("Full mtest4.c workflow replication") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     size_t multiple_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) == MDB_SUCCESS) {
+    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
+           MDB_SUCCESS) {
         // data.mv_size contains total size of all values returned
         multiple_count += data.mv_size / sizeof(sval);
     }
@@ -487,7 +390,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     mdb_txn_abort(txn);
 
     // Phase 5: Random deletion
-    srand(FIXED_SEED);
+    srand(test_utils::FIXED_SEED);
     j = 0;
     for (i = count - 1; i > -1; i -= (rand() % 3 + 1)) {
         j++;
@@ -531,7 +434,8 @@ TEST_CASE("Full mtest4.c workflow replication") {
     }
     CHECK(rc == MDB_NOTFOUND);
     CHECK(backward_count > 0);
-    // Note: forward/backward counts may differ by 1 due to cursor positioning after NOTFOUND
+    // Note: forward/backward counts may differ by 1 due to cursor positioning
+    // after NOTFOUND
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
