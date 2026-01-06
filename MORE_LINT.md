@@ -329,58 +329,68 @@ Before adding new checks, fix the broken HeaderFilterRegex so headers are linted
 
 ### Phase 4: Readability Checks
 
-- [ ] **4.1** Enable `readability-container-size-empty`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **4.1** Enable `readability-container-size-empty`
+  - Lint time: 15 seconds (delta: +1)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **4.2** Enable `readability-redundant-string-cstr`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **4.2** Enable `readability-redundant-string-cstr`
+  - Lint time: 15 seconds (delta: +0)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **4.3** Enable `readability-redundant-smartptr-get`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **4.3** Enable `readability-redundant-smartptr-get`
+  - Lint time: 15 seconds (delta: +0)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **4.4** Enable `readability-simplify-boolean-expr`
-  - Lint time: ___ seconds (delta: ___)
-  - Auto-fix: yes
-  - Issues: ___
+- [x] **4.4** Enable `readability-simplify-boolean-expr`
+  - **DISABLED** - False positives with TXN_DBI_EXIST macro (12 issues)
+  - The check applies DeMorgan's theorem to `!TXN_DBI_EXIST(...)` which expands to
+    `!((txn) && (dbi)<(txn)->mt_numdbs && ...)`. The suggested transformation makes
+    code less readable, not more.
+  - Issues: 12 (all false positives from macro expansion)
 
-- [ ] **4.5** Enable `readability-string-compare`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **4.5** Enable `readability-string-compare`
+  - Lint time: 15 seconds (delta: +0)
   - Auto-fix: yes
-  - Issues: ___
+  - Issues: 0
 
 ---
 
 ### Phase 5: Additional Modernize Checks
 
-- [ ] **5.1** Enable `modernize-use-using`
-  - Lint time: ___ seconds (delta: ___)
-  - Issues: ___
+- [x] **5.1** Enable `modernize-use-using`
+  - **DISABLED** - Auto-fix breaks function pointer typedefs
+  - The check incorrectly transforms `typedef int (MDB_cmp_func)(...)` to
+    `using MDB_cmp_func = int ()(...);` which is invalid C++ syntax.
+  - This codebase has many C-style function pointer typedefs inherited from LMDB.
+  - Issues: 77 (cannot use auto-fix safely)
 
-- [ ] **5.2** Enable `modernize-make-unique`
-  - Lint time: ___ seconds (delta: ___)
-  - Issues: ___
+- [x] **5.2** Enable `modernize-make-unique`
+  - Lint time: 15 seconds (delta: +0)
+  - Auto-fix: yes
+  - Issues: 0
 
-- [ ] **5.3** Enable `modernize-make-shared`
-  - Lint time: ___ seconds (delta: ___)
-  - Issues: ___
+- [x] **5.3** Enable `modernize-make-shared`
+  - Lint time: 15 seconds (delta: +0)
+  - Auto-fix: yes
+  - Issues: 0
 
-- [ ] **5.4** Enable `modernize-use-equals-default`
-  - Lint time: ___ seconds (delta: ___)
-  - Issues: ___
+- [x] **5.4** Enable `modernize-use-equals-default`
+  - Lint time: 15 seconds (delta: +0)
+  - Auto-fix: yes
+  - Issues: 0
 
-- [ ] **5.5** Enable `modernize-use-noexcept`
-  - Lint time: ___ seconds (delta: ___)
-  - Issues: ___
+- [x] **5.5** Enable `modernize-use-noexcept`
+  - Lint time: 15 seconds (delta: +0)
+  - Auto-fix: yes
+  - Issues: 0
 
-- [ ] **5.6** Enable `modernize-use-nodiscard`
-  - Lint time: ___ seconds (delta: ___)
-  - Issues: ___
+- [x] **5.6** Enable `modernize-use-nodiscard`
+  - Lint time: 15 seconds (delta: +0)
+  - Auto-fix: yes
+  - Issues: 0
 
 ---
 
@@ -416,14 +426,14 @@ Review currently disabled bugprone checks to see if any should be re-enabled:
 | 3.4 | perf-inefficient-vector-op | 14 | +0 | 0 |
 | 3.5 | perf-noexcept-move-ctor | 14 | +0 | 0 |
 | 3.6 | perf-noexcept-swap | 14 | +0 | 0 |
-| 4.1 | read-container-size-empty | | | |
-| 4.2 | read-redundant-string-cstr | | | |
-| 4.3 | read-redundant-smartptr-get | | | |
-| 4.4 | read-simplify-boolean-expr | | | |
-| 4.5 | read-string-compare | | | |
-| 5.1 | modernize-use-using | | | |
-| 5.2 | modernize-make-unique | | | |
-| 5.3 | modernize-make-shared | | | |
-| 5.4 | modernize-use-equals-default | | | |
-| 5.5 | modernize-use-noexcept | | | |
-| 5.6 | modernize-use-nodiscard | | | |
+| 4.1 | read-container-size-empty | 15 | +1 | 0 |
+| 4.2 | read-redundant-string-cstr | 15 | +0 | 0 |
+| 4.3 | read-redundant-smartptr-get | 15 | +0 | 0 |
+| 4.4 | read-simplify-boolean-expr | - | - | DISABLED (12 false positives from TXN_DBI_EXIST macro) |
+| 4.5 | read-string-compare | 15 | +0 | 0 |
+| 5.1 | modernize-use-using | - | - | DISABLED (77 issues, auto-fix breaks function pointer typedefs) |
+| 5.2 | modernize-make-unique | 15 | +0 | 0 |
+| 5.3 | modernize-make-shared | 15 | +0 | 0 |
+| 5.4 | modernize-use-equals-default | 15 | +0 | 0 |
+| 5.5 | modernize-use-noexcept | 15 | +0 | 0 |
+| 5.6 | modernize-use-nodiscard | 15 | +0 | 0 |

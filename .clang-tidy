@@ -7,12 +7,21 @@ Checks: >
   modernize-deprecated-headers,
   modernize-redundant-void-arg,
   modernize-use-emplace,
+  modernize-make-unique,
+  modernize-make-shared,
+  modernize-use-equals-default,
+  modernize-use-noexcept,
+  modernize-use-nodiscard,
   performance-unnecessary-copy-initialization,
   performance-for-range-copy,
   performance-inefficient-string-concatenation,
   performance-inefficient-vector-operation,
   performance-noexcept-move-constructor,
   performance-noexcept-swap,
+  readability-container-size-empty,
+  readability-redundant-string-cstr,
+  readability-redundant-smartptr-get,
+  readability-string-compare,
   -bugprone-easily-swappable-parameters,
   -bugprone-assignment-in-if-condition,
   -bugprone-casting-through-void,
@@ -23,6 +32,6 @@ Checks: >
   -bugprone-tagged-union-member-count,
   -clang-diagnostic-*
 
-WarningsAsErrors: 'bugprone-*,misc-unused-*,modernize-*,performance-*'
+WarningsAsErrors: 'bugprone-*,misc-unused-*,modernize-*,performance-*,readability-*'
 HeaderFilterRegex: '.*(src|tools|tests)[/\\].*'
 FormatStyle: none
