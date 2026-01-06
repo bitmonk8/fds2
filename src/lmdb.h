@@ -1661,4 +1661,129 @@ int	mdb_reader_check(MDB_env *env, int *dead);
 	\li \ref mdb_stat_1
 */
 
+#ifdef __cplusplus
+/** @defgroup mdb_cpp C++ Type-Safe Flag Enums
+ *  @{
+ *  Type-safe enum classes for LMDB flags with bitwise operator support.
+ *  These are only available in C++ compilation units.
+ *  Note: These are defined after extern "C" to support being included within
+ *  extern "C" blocks.
+ */
+
+/** @brief Environment flags as type-safe enum class.
+ *  Use bitwise operators to combine flags.
+ */
+enum class MdbEnvFlags : unsigned int {
+	None         = 0,
+	FixedMap     = 0x01,       /**< mmap at a fixed address (experimental) */
+	NoSubDir     = 0x4000,     /**< no environment directory */
+	NoSync       = 0x10000,    /**< don't fsync after commit */
+	RdOnly       = 0x20000,    /**< read only */
+	NoMetaSync   = 0x40000,    /**< don't fsync metapage after commit */
+	WriteMap     = 0x80000,    /**< use writable mmap */
+	MapAsync     = 0x100000,   /**< use asynchronous msync when WriteMap is used */
+	NoTls        = 0x200000,   /**< tie reader locktable slots to MDB_txn objects instead of threads */
+	NoLock       = 0x400000,   /**< don't do any locking, caller must manage their own locks */
+	NoRdAhead    = 0x800000,   /**< don't do readahead (no effect on Windows) */
+	NoMemInit    = 0x1000000,  /**< don't initialize malloc'd memory before writing to datafile */
+	PrevSnapshot = 0x2000000   /**< use the previous snapshot rather than the latest one */
+};
+
+constexpr MdbEnvFlags operator|(MdbEnvFlags a, MdbEnvFlags b) noexcept {
+	return static_cast<MdbEnvFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+constexpr MdbEnvFlags operator&(MdbEnvFlags a, MdbEnvFlags b) noexcept {
+	return static_cast<MdbEnvFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+constexpr MdbEnvFlags operator^(MdbEnvFlags a, MdbEnvFlags b) noexcept {
+	return static_cast<MdbEnvFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+constexpr MdbEnvFlags operator~(MdbEnvFlags a) noexcept {
+	return static_cast<MdbEnvFlags>(~static_cast<unsigned>(a));
+}
+constexpr MdbEnvFlags& operator|=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
+	return a = a | b;
+}
+constexpr MdbEnvFlags& operator&=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
+	return a = a & b;
+}
+constexpr MdbEnvFlags& operator^=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
+	return a = a ^ b;
+}
+
+/** @brief Database flags as type-safe enum class.
+ *  Use bitwise operators to combine flags.
+ */
+enum class MdbDbFlags : unsigned int {
+	None       = 0,
+	ReverseKey = 0x02,    /**< use reverse string keys */
+	DupSort    = 0x04,    /**< use sorted duplicates */
+	IntegerKey = 0x08,    /**< numeric keys in native byte order */
+	DupFixed   = 0x10,    /**< with DupSort, sorted dup items have fixed size */
+	IntegerDup = 0x20,    /**< with DupSort, dups are IntegerKey-style integers */
+	ReverseDup = 0x40,    /**< with DupSort, use reverse string dups */
+	Create     = 0x40000  /**< create DB if not already existing */
+};
+
+constexpr MdbDbFlags operator|(MdbDbFlags a, MdbDbFlags b) noexcept {
+	return static_cast<MdbDbFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+constexpr MdbDbFlags operator&(MdbDbFlags a, MdbDbFlags b) noexcept {
+	return static_cast<MdbDbFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+constexpr MdbDbFlags operator^(MdbDbFlags a, MdbDbFlags b) noexcept {
+	return static_cast<MdbDbFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+constexpr MdbDbFlags operator~(MdbDbFlags a) noexcept {
+	return static_cast<MdbDbFlags>(~static_cast<unsigned>(a));
+}
+constexpr MdbDbFlags& operator|=(MdbDbFlags& a, MdbDbFlags b) noexcept {
+	return a = a | b;
+}
+constexpr MdbDbFlags& operator&=(MdbDbFlags& a, MdbDbFlags b) noexcept {
+	return a = a & b;
+}
+constexpr MdbDbFlags& operator^=(MdbDbFlags& a, MdbDbFlags b) noexcept {
+	return a = a ^ b;
+}
+
+/** @brief Write flags as type-safe enum class.
+ *  Use bitwise operators to combine flags.
+ */
+enum class MdbWriteFlags : unsigned int {
+	None        = 0,
+	NoOverwrite = 0x10,    /**< For put: Don't write if the key already exists */
+	NoDupData   = 0x20,    /**< For put: don't write if key/data pair exists; For del: remove all dups */
+	Current     = 0x40,    /**< For cursor_put: overwrite the current key/data pair */
+	Reserve     = 0x10000, /**< For put: Just reserve space for data, don't copy it */
+	Append      = 0x20000, /**< Data is being appended, don't split full pages */
+	AppendDup   = 0x40000, /**< Duplicate data is being appended, don't split full pages */
+	Multiple    = 0x80000  /**< Store multiple data items in one call. Only for DupFixed */
+};
+
+constexpr MdbWriteFlags operator|(MdbWriteFlags a, MdbWriteFlags b) noexcept {
+	return static_cast<MdbWriteFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+constexpr MdbWriteFlags operator&(MdbWriteFlags a, MdbWriteFlags b) noexcept {
+	return static_cast<MdbWriteFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+constexpr MdbWriteFlags operator^(MdbWriteFlags a, MdbWriteFlags b) noexcept {
+	return static_cast<MdbWriteFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+constexpr MdbWriteFlags operator~(MdbWriteFlags a) noexcept {
+	return static_cast<MdbWriteFlags>(~static_cast<unsigned>(a));
+}
+constexpr MdbWriteFlags& operator|=(MdbWriteFlags& a, MdbWriteFlags b) noexcept {
+	return a = a | b;
+}
+constexpr MdbWriteFlags& operator&=(MdbWriteFlags& a, MdbWriteFlags b) noexcept {
+	return a = a & b;
+}
+constexpr MdbWriteFlags& operator^=(MdbWriteFlags& a, MdbWriteFlags b) noexcept {
+	return a = a ^ b;
+}
+
+/** @} */
+#endif /* __cplusplus */
+
 #endif /* _LMDB_H_ */

@@ -1,8 +1,5 @@
 #include "doctest.h"
-
-extern "C" {
 #include "lmdb.h"
-}
 
 #include <cstdio>
 #include <cstring>

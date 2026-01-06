@@ -266,9 +266,9 @@ These macros handle platform differences or configuration and should remain:
 | Category | Total | Converted | Remaining |
 |----------|-------|-----------|-----------|
 | Error codes | 23 | 0 | 23 |
-| Environment flags | 12 | 0 | 12 |
-| Database flags | 7 | 0 | 7 |
-| Write flags | 7 | 0 | 7 |
+| Environment flags | 12 | 12 | 0 |
+| Database flags | 7 | 7 | 0 |
+| Write flags | 7 | 7 | 0 |
 | Page flags | 9 | 9 | 0 |
 | Node flags | 3 | 3 | 0 |
 | Cursor flags | 6 | 6 | 0 |
@@ -279,7 +279,7 @@ These macros handle platform differences or configuration and should remain:
 | IDL constants | 5 | 5 | 0 |
 | Function-like (mdb.cpp) | 21 | 17 | 4 |
 | Function-like (midl) | 9 | 9 | 0 |
-| **TOTAL** | **134** | **81** | **53** |
+| **TOTAL** | **134** | **107** | **27** |
 
 ---
 
