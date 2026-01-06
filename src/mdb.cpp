@@ -2430,11 +2430,11 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 	mdb_midl_sort(txn->mt_spill_pgs);
 
 	/* Flush the spilled part of dirty list */
-	if ((rc = mdb_page_flush(txn, i)) != MDB_SUCCESS)
+	if ((rc = mdb_page_flush(txn, static_cast<int>(i))) != MDB_SUCCESS)
 		goto done;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
-	rc = mdb_pages_xkeep(m0, P_DIRTY|P_KEEP, i);
+	rc = mdb_pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
 
 done:
 	txn->mt_flags |= rc ? MDB_TXN_ERROR : MDB_TXN_SPILLS;
@@ -2445,11 +2445,10 @@ done:
 static txnid_t
 mdb_find_oldest(MDB_txn *txn)
 {
-	int i;
 	txnid_t mr, oldest = txn->mt_txnid - 1;
 	if (txn->mt_env->me_txns) {
 		MDB_reader *r = txn->mt_env->me_txns->mti_readers;
-		for (i = txn->mt_env->me_txns->mti_numreaders; --i >= 0; ) {
+		for (unsigned i = txn->mt_env->me_txns->mti_numreaders; i-- > 0; ) {
 			if (r[i].mr_pid) {
 				mr = r[i].mr_txnid;
 				if (oldest > mr)
@@ -2621,7 +2620,7 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 		idl = (MDB_ID *) data.mv_data;
 		i = (unsigned)idl[0];
 		if (!mop) {
-			if (!(env->me_pghead = mop = mdb_midl_alloc(i))) {
+			if (!(env->me_pghead = mop = mdb_midl_alloc(static_cast<int>(i)))) {
 				rc = ENOMEM;
 				goto fail;
 			}
@@ -2743,7 +2742,7 @@ mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret)
 			if (txn->mt_dirty_room == 0)
 				return MDB_TXN_FULL;
 			if (IS_OVERFLOW(mp))
-				num = mp->mp_pages;
+				num = static_cast<int>(mp->mp_pages);
 			else
 				num = 1;
 			if (env->me_flags & MDB_WRITEMAP) {
@@ -2930,9 +2929,8 @@ mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst)
 	MDB_cursor *mc, *bk;
 	MDB_xcursor *mx;
 	size_t size;
-	int i;
 
-	for (i = src->mt_numdbs; --i >= 0; ) {
+	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
 		if ((mc = src->mt_cursors[i]) != nullptr) {
 			size = sizeof(MDB_cursor);
 			if (mc->mc_xcursor)
@@ -2972,9 +2970,8 @@ mdb_cursors_close(MDB_txn *txn, unsigned merge)
 {
 	MDB_cursor **cursors = txn->mt_cursors, *mc, *next, *bk;
 	MDB_xcursor *mx;
-	int i;
 
-	for (i = txn->mt_numdbs; --i >= 0; ) {
+	for (unsigned i = txn->mt_numdbs; i-- > 0; ) {
 		for (mc = cursors[i]; mc; mc = next) {
 			next = mc->mc_next;
 			if ((bk = mc->mc_backup) != nullptr) {
@@ -3115,11 +3112,11 @@ mdb_txn_renew0(MDB_txn *txn)
 				r->mr_tid = tid;
 				if (i == nr)
 					ti->mti_numreaders = ++nr;
-				env->me_close_readers = nr;
+				env->me_close_readers = static_cast<int>(nr);
 				r->mr_pid = pid;
 				UNLOCK_MUTEX(rmutex);
 
-				new_notls = (env->me_flags & MDB_NOTLS);
+				new_notls = static_cast<int>(env->me_flags & MDB_NOTLS);
 				if (!new_notls && (rc=pthread_setspecific(env->me_txkey, r))) {
 					r->mr_pid = 0;
 					return rc;
@@ -3237,10 +3234,10 @@ mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **ret)
 			return (parent->mt_flags & MDB_TXN_RDONLY) ? EINVAL : MDB_BAD_TXN;
 		}
 		/* Child txns save MDB_pgstate and use own copy of cursors */
-		size = env->me_maxdbs * (sizeof(MDB_db)+sizeof(MDB_cursor *)+1);
+		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(MDB_cursor *)+1));
 		size += tsize = sizeof(MDB_ntxn);
 	} else if (flags & MDB_RDONLY) {
-		size = env->me_maxdbs * (sizeof(MDB_db)+1);
+		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+1));
 		size += tsize = sizeof(MDB_txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
@@ -3354,12 +3351,11 @@ mdb_txn_id(MDB_txn *txn)
 static void
 mdb_dbis_update(MDB_txn *txn, int keep)
 {
-	int i;
 	MDB_dbi n = txn->mt_numdbs;
 	MDB_env *env = txn->mt_env;
 	unsigned char *tdbflags = txn->mt_dbflags;
 
-	for (i = n; --i >= CORE_DBS;) {
+	for (int i = static_cast<int>(n); --i >= CORE_DBS;) {
 		if (tdbflags[i] & DB_NEW) {
 			if (keep) {
 				env->me_dbflags[i] = txn->mt_dbs[i].md_flags | MDB_VALID;
@@ -3393,7 +3389,7 @@ mdb_txn_end(MDB_txn *txn, unsigned mode)
 #endif
 
 	/* Export or close DBI handles opened in this txn */
-	mdb_dbis_update(txn, mode & MDB_END_UPDATE);
+	mdb_dbis_update(txn, static_cast<int>(mode & MDB_END_UPDATE));
 
 	DPRINTF(("%s txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 		names[mode & MDB_END_OPMASK],
@@ -3644,7 +3640,7 @@ mdb_freelist_save(MDB_txn *txn)
 		}
 
 		mop = env->me_pghead;
-		mop_len = (mop ? mop[0] : 0) + txn->mt_loose_count;
+		mop_len = static_cast<ssize_t>(mop ? mop[0] : 0) + txn->mt_loose_count;
 
 		/* Reserve records for me_pghead[]. Split it if multi-page,
 		 * to avoid searching freeDB for a page range. Use keys in
@@ -3663,7 +3659,7 @@ mdb_freelist_save(MDB_txn *txn)
 		head_room = mop_len - total_room;
 		if (head_room > maxfree_1pg && head_id > 1) {
 			/* Overflow multi-page for part of me_pghead */
-			head_room /= head_id; /* amortize page sizes */
+			head_room /= static_cast<ssize_t>(head_id); /* amortize page sizes */
 			head_room += maxfree_1pg - head_room % (maxfree_1pg + 1);
 		} else if (head_room < 0) {
 			/* Rare case, not bothering to delete this record */
@@ -3703,7 +3699,7 @@ mdb_freelist_save(MDB_txn *txn)
 		mdb_midl_xmerge(mop, loose);
 		txn->mt_loose_pgs = nullptr;
 		txn->mt_loose_count = 0;
-		mop_len = mop[0];
+		mop_len = static_cast<ssize_t>(mop[0]);
 	}
 
 	/* Fill in the reserved me_pghead records */
@@ -3794,11 +3790,11 @@ mdb_page_flush(MDB_txn *txn, int keep)
 	if (pagecount - keep >= env->ovs) {
 		/* ran out of room in ov array, and re-malloc, copy handles and free previous */
 		int ovs = (int)((pagecount - keep) * 1.5); /* provide extra padding to reduce number of re-allocations */
-		int new_size = ovs * sizeof(OVERLAPPED);
+		int new_size = static_cast<int>(ovs * sizeof(OVERLAPPED));
 		ov = (OVERLAPPED *)malloc(new_size);
 		if (ov == nullptr)
 			return ENOMEM;
-		int previous_size = env->ovs * sizeof(OVERLAPPED);
+		int previous_size = static_cast<int>(env->ovs * sizeof(OVERLAPPED));
 		memcpy(ov, env->ov, previous_size); /* Copy previous OVERLAPPED data to retain event handles */
 		/* And clear rest of memory */
 		memset(&ov[env->ovs], 0, new_size - previous_size);
@@ -3824,7 +3820,7 @@ mdb_page_flush(MDB_txn *txn, int keep)
 			pgno = dl[i].mid;
 			/* clear dirty flag */
 			dp->mp_flags &= ~P_DIRTY;
-			pos = pgno * psize;
+			pos = static_cast<MDB_OFF_T>(pgno * psize);
 			size = psize;
 			if (IS_OVERFLOW(dp)) size *= dp->mp_pages;
 		}
@@ -3919,8 +3915,8 @@ retry_seek:
 		iov[n].iov_base = (char *)dp;
 #endif	/* _WIN32 */
 		DPRINTF(("committing page %" Yu, pgno));
-		next_pos = pos + size;
-		wsize += size;
+		next_pos = pos + static_cast<MDB_OFF_T>(size);
+		wsize += static_cast<ssize_t>(size);
 		n++;
 	}
 #ifdef MDB_VL32
@@ -4247,7 +4243,7 @@ mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 	 * Read both meta pages so we can use the latest one.
 	 */
 
-	for (i=off=0; i<NUM_METAS; i++, off += meta->mm_psize) {
+	for (i=off=0; i<NUM_METAS; i++, off += static_cast<int>(meta->mm_psize)) {
 #ifdef _WIN32
 		DWORD len;
 		OVERLAPPED ov;
@@ -4380,7 +4376,7 @@ mdb_env_write_meta(MDB_txn *txn)
 	int r2;
 #endif
 
-	toggle = txn->mt_txnid & 1;
+	toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
 		toggle, txn->mt_dbs[MAIN_DBI].md_root));
 
@@ -4451,7 +4447,7 @@ retry_write:
 	rc = pwrite(mfd, ptr, len, off);
 #endif
 	if (rc != len) {
-		rc = rc < 0 ? ErrCode() : EIO;
+		rc = rc < 0 ? static_cast<int>(ErrCode()) : EIO;
 #ifndef _WIN32
 		if (rc == EINTR)
 			goto retry_write;
@@ -4589,7 +4585,7 @@ mdb_env_map(MDB_env *env, void *addr)
 	rc = NtCreateSection(&mh, access, nullptr, nullptr, secprot, SEC_RESERVE, env->me_fd);
 #endif
 	if (rc)
-		return mdb_nt2win32(rc);
+		return static_cast<int>(mdb_nt2win32(rc));
 	map = addr;
 #ifdef MDB_VL32
 	msize = NUM_METAS * env->me_psize;
@@ -4601,7 +4597,7 @@ mdb_env_map(MDB_env *env, void *addr)
 	NtClose(mh);
 #endif
 	if (rc)
-		return mdb_nt2win32(rc);
+		return static_cast<int>(mdb_nt2win32(rc));
 	env->me_map = (char *)map;
 #else
 	int mmap_flags = MAP_SHARED;
@@ -5094,7 +5090,7 @@ mdb_env_open2(MDB_env *env, int prev)
 		}
 	}
 
-	env->me_maxfree_1pg = (env->me_psize - PAGEHDRSZ) / sizeof(pgno_t) - 1;
+	env->me_maxfree_1pg = static_cast<int>((env->me_psize - PAGEHDRSZ) / sizeof(pgno_t) - 1);
 	env->me_nodemax = (((env->me_psize - PAGEHDRSZ) / MDB_MINKEYS) & -2)
 		- sizeof(indx_t);
 #if !(MDB_MAXKEYSIZE)
@@ -5434,7 +5430,7 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 	size = lseek(env->me_lfd, 0, SEEK_END);
 	if (size == -1) goto fail_errno;
 #endif
-	rsize = (env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(MDB_txninfo);
+	rsize = static_cast<MDB_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(MDB_txninfo));
 	if (size < rsize && *excl > 0) {
 #ifdef _WIN32
 		if (SetFilePointer(env->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
@@ -5445,7 +5441,7 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 #endif
 	} else {
 		rsize = size;
-		size = rsize - sizeof(MDB_txninfo);
+		size = rsize - static_cast<MDB_OFF_T>(sizeof(MDB_txninfo));
 		env->me_maxreaders = (unsigned)(size/sizeof(MDB_reader) + 1);
 	}
 	{
@@ -5740,7 +5736,7 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 			goto leave;
 	}
 
-	if ((rc = mdb_env_open2(env, flags & MDB_PREVSNAPSHOT)) == MDB_SUCCESS) {
+	if ((rc = mdb_env_open2(env, static_cast<int>(flags & MDB_PREVSNAPSHOT))) == MDB_SUCCESS) {
 		/* Synchronous fd for meta writes. Needed even with
 		 * MDB_NOSYNC/MDB_NOMETASYNC, in case these get reset.
 		 */
@@ -5757,8 +5753,8 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 		}
 		if (!(flags & MDB_RDONLY)) {
 			MDB_txn *txn;
-			int tsize = sizeof(MDB_txn), size = tsize + env->me_maxdbs *
-				(sizeof(MDB_db)+sizeof(MDB_cursor *)+sizeof(unsigned int)+1);
+			int tsize = static_cast<int>(sizeof(MDB_txn)), size = tsize + static_cast<int>(env->me_maxdbs *
+				(sizeof(MDB_db)+sizeof(MDB_cursor *)+sizeof(unsigned int)+1));
 			if ((env->me_pbuf = calloc(1, env->me_psize)) &&
 				(txn = (MDB_txn *)calloc(1, size)))
 			{
@@ -5799,14 +5795,12 @@ leave:
 static void ESECT
 mdb_env_close0(MDB_env *env, int excl)
 {
-	int i;
-
 	if (!(env->me_flags & MDB_ENV_ACTIVE))
 		return;
 
 	/* Doing this here since me_dbxs may not exist during mdb_env_close */
 	if (env->me_dbxs) {
-		for (i = env->me_maxdbs; --i >= CORE_DBS; )
+		for (unsigned i = env->me_maxdbs; i-- > CORE_DBS; )
 			free(env->me_dbxs[i].md_name.mv_data);
 		free(env->me_dbxs);
 	}
@@ -5834,7 +5828,7 @@ mdb_env_close0(MDB_env *env, int excl)
 		pthread_key_delete(env->me_txkey);
 #ifdef _WIN32
 		/* Delete our key from the global list */
-		for (i=0; i<mdb_tls_nkeys; i++)
+		for (int i=0; i<mdb_tls_nkeys; i++)
 			if (mdb_tls_keys[i] == env->me_txkey) {
 				mdb_tls_keys[i] = mdb_tls_keys[mdb_tls_nkeys-1];
 				mdb_tls_nkeys--;
@@ -5854,7 +5848,7 @@ mdb_env_close0(MDB_env *env, int excl)
 		(void) close(env->me_mfd);
 #ifdef _WIN32
 	if (env->ovs > 0) {
-		for (i = 0; i < env->ovs; i++) {
+		for (int i = 0; i < env->ovs; i++) {
 			CloseHandle(env->ov[i].hEvent);
 		}
 		free(env->ov);
@@ -5873,7 +5867,7 @@ mdb_env_close0(MDB_env *env, int excl)
 		 * data owned by this process (me_close_readers and
 		 * our readers), and clear each reader atomically.
 		 */
-		for (i = env->me_close_readers; --i >= 0; )
+		for (int i = env->me_close_readers; --i >= 0; )
 			if (env->me_txns->mti_readers[i].mr_pid == pid)
 				env->me_txns->mti_readers[i].mr_pid = 0;
 #ifdef _WIN32
@@ -6076,7 +6070,7 @@ mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 	    mdb_dbg_pgno(mp)));
 
 	low = IS_LEAF(mp) ? 0 : 1;
-	high = nkeys - 1;
+	high = static_cast<int>(nkeys) - 1;
 	cmp = mc->mc_dbx->md_cmp;
 
 	/* Branch pages have no data, so if using integer keys,
@@ -6101,9 +6095,9 @@ mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 			if (rc == 0)
 				break;
 			if (rc > 0)
-				low = i + 1;
+				low = static_cast<int>(i) + 1;
 			else
-				high = i - 1;
+				high = static_cast<int>(i) - 1;
 		}
 	} else {
 		while (low <= high) {
@@ -6125,9 +6119,9 @@ mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 			if (rc == 0)
 				break;
 			if (rc > 0)
-				low = i + 1;
+				low = static_cast<int>(i) + 1;
 			else
-				high = i - 1;
+				high = static_cast<int>(i) - 1;
 		}
 	}
 
@@ -7985,7 +7979,7 @@ current:
 			memcpy(&pg, olddata.mv_data, sizeof(pg));
 			if ((rc2 = mdb_page_get(mc, pg, &omp, &level)) != 0)
 				return rc2;
-			ovpages = omp->mp_pages;
+			ovpages = static_cast<int>(omp->mp_pages);
 
 			/* Is the ov page large enough? */
 			if (ovpages >= dpages) {
@@ -8441,7 +8435,7 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 
 	if (IS_LEAF2(mp)) {
 		/* Move higher keys up one slot. */
-		int ksize = mc->mc_db->md_pad, dif;
+		int ksize = static_cast<int>(mc->mc_db->md_pad), dif;
 		char *ptr = LEAF2KEY(mp, indx, ksize);
 		dif = NUMKEYS(mp) - indx;
 		if (dif > 0)
@@ -9592,7 +9586,7 @@ mdb_cursor_del0(MDB_cursor *mc)
 
 	ki = mc->mc_ki[mc->mc_top];
 	mp = mc->mc_pg[mc->mc_top];
-	mdb_node_del(mc, mc->mc_db->md_pad);
+	mdb_node_del(mc, static_cast<int>(mc->mc_db->md_pad));
 	mc->mc_db->md_entries--;
 	{
 		/* Adjust other cursors pointing to mp */
@@ -9885,9 +9879,9 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 			int psize, nsize, k, keythresh;
 
 			/* Maximum free space in an empty page */
-			pmax = env->me_psize - PAGEHDRSZ;
+			pmax = static_cast<int>(env->me_psize - PAGEHDRSZ);
 			/* Threshold number of keys considered "small" */
-			keythresh = env->me_psize >> 7;
+			keythresh = static_cast<int>(env->me_psize >> 7);
 
 			if (IS_LEAF(mp))
 				nsize = (int)mdb_leaf_size(env, newkey, newdata);
@@ -9950,7 +9944,7 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 							if (F_ISSET(node->mn_flags, F_BIGDATA))
 								psize += sizeof(pgno_t);
 							else
-								psize += NODEDSZ(node);
+								psize += static_cast<int>(NODEDSZ(node));
 						}
 						psize = EVEN(psize);
 					}
