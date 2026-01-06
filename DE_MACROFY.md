@@ -191,30 +191,39 @@ Platform detection, feature flags, include guards - these remain as preprocessor
 
 ### 13. Function-like Macros → `inline` Functions
 
-| Macro | Location | Suggested Signature |
-|-------|----------|---------------------|
-| `F_ISSET(w, f)` | mdb.cpp:732 | `inline bool f_isset(unsigned w, unsigned f)` |
-| `EVEN(n)` | mdb.cpp:735 | `inline size_t even(size_t n)` |
-| `NUMKEYS(p)` | mdb.cpp:1068 | `inline unsigned numkeys(MDB_page2* p)` |
-| `SIZELEFT(p)` | mdb.cpp:1071 | `inline indx_t sizeleft(MDB_page2* p)` |
-| `PAGEFILL(env, p)` | mdb.cpp:1074 | `inline unsigned pagefill(MDB_env* env, MDB_page2* p)` |
-| `IS_LEAF(p)` | mdb.cpp:1082 | `inline bool is_leaf(MDB_page2* p)` |
-| `IS_BRANCH(p)` | mdb.cpp:1084 | `inline bool is_branch(MDB_page2* p)` |
-| `IS_OVERFLOW(p)` | mdb.cpp:1086 | `inline bool is_overflow(MDB_page2* p)` |
-| `IS_SUBP(p)` | mdb.cpp:1088 | `inline bool is_subp(MDB_page2* p)` |
-| `OVPAGES(size, psize)` | mdb.cpp:1093 | `inline unsigned ovpages(size_t size, size_t psize)` |
-| `NODEPTR(p, i)` | mdb.cpp:1158 | `inline MDB_node* nodeptr(MDB_page2* p, unsigned i)` |
-| `NODEKEY(node)` | mdb.cpp:1161 | `inline void* nodekey(MDB_node* node)` |
-| `NODEDATA(node)` | mdb.cpp:1164 | `inline void* nodedata(MDB_node* node)` |
-| `NODEPGNO(node)` | mdb.cpp:1167 | `inline pgno_t nodepgno(MDB_node* node)` |
-| `NODEDSZ(node)` | mdb.cpp:1176 | `inline unsigned nodedsz(MDB_node* node)` |
-| `NODEKSZ(node)` | mdb.cpp:1181 | `inline unsigned nodeksz(MDB_node* node)` |
-| `LEAF2KEY(p, i, ks)` | mdb.cpp:1213 | `inline char* leaf2key(MDB_page* p, unsigned i, size_t ks)` |
-| `MDB_GET_KEY(node, keyptr)` | mdb.cpp:1216 | `inline void mdb_get_key(MDB_node* node, MDB_val* keyptr)` |
-| `METADATA(p)` | mdb.cpp:1062 | `inline void* metadata(MDB_page* p)` |
-| `INDXSIZE(k)` | mdb.cpp:1150 | `inline size_t indxsize(const MDB_val* k)` |
-| `LEAFSIZE(k, d)` | mdb.cpp:1155 | `inline size_t leafsize(const MDB_val* k, const MDB_val* d)` |
-| `ENV_MAXKEY(env)` | mdb.cpp:689 | `inline size_t env_maxkey(MDB_env* env)` |
+| Macro | Status | Implementation |
+|-------|--------|----------------|
+| `F_ISSET(w, f)` | ✅ Done | `inline constexpr bool F_ISSET(unsigned w, unsigned f)` |
+| `EVEN(n)` | ⏸️ Macro | Kept as macro (used with mixed types, would expose narrowing conversions) |
+| `NUMKEYS(p)` | ⏸️ Macro | Kept as macro (used with mixed types, would expose narrowing conversions) |
+| `SIZELEFT(p)` | ✅ Done | `inline indx_t SIZELEFT(const MDB_page* p)` |
+| `PAGEFILL(env, p)` | ⏸️ Macro | Kept as macro (MDB_env incomplete at definition point) |
+| `IS_LEAF(p)` | ✅ Done | `inline bool IS_LEAF(const MDB_page* p)` |
+| `IS_BRANCH(p)` | ✅ Done | `inline bool IS_BRANCH(const MDB_page* p)` |
+| `IS_OVERFLOW(p)` | ✅ Done | `inline bool IS_OVERFLOW(const MDB_page* p)` |
+| `IS_SUBP(p)` | ✅ Done | `inline bool IS_SUBP(const MDB_page* p)` |
+| `OVPAGES(size, psize)` | ✅ Done | `inline pgno_t OVPAGES(size_t size, unsigned psize)` |
+| `NODEPTR(p, i)` | ✅ Done | `inline MDB_node* NODEPTR(const MDB_page* p, unsigned i)` |
+| `NODEKEY(node)` | ✅ Done | `inline void* NODEKEY(const MDB_node* node)` |
+| `NODEDATA(node)` | ✅ Done | `inline void* NODEDATA(const MDB_node* node)` |
+| `NODEPGNO(node)` | ✅ Done | `inline pgno_t NODEPGNO(const MDB_node* node)` |
+| `NODEDSZ(node)` | ✅ Done | `inline unsigned NODEDSZ(const MDB_node* node)` |
+| `NODEKSZ(node)` | ✅ Done | `inline unsigned short NODEKSZ(const MDB_node* node)` |
+| `LEAF2KEY(p, i, ks)` | ✅ Done | `inline char* LEAF2KEY(const MDB_page* p, size_t i, size_t ks)` |
+| `MDB_GET_KEY(node, keyptr)` | ✅ Done | `inline void MDB_GET_KEY(const MDB_node* node, MDB_val* keyptr)` |
+| `METADATA(p)` | ✅ Done | `inline void* METADATA(const MDB_page* p)` |
+| `INDXSIZE(k)` | ✅ Done | `inline size_t INDXSIZE(const MDB_val* k)` |
+| `LEAFSIZE(k, d)` | ✅ Done | `inline size_t LEAFSIZE(const MDB_val* k, const MDB_val* d)` |
+
+**Also converted (bonus):**
+| `IS_LEAF2(p)` | ✅ Done | `inline bool IS_LEAF2(const MDB_page* p)` |
+| `MDB_GET_KEY2(node, key)` | ✅ Done | `inline void MDB_GET_KEY2(const MDB_node* node, MDB_val& key)` |
+
+**Also converted to constexpr:**
+| `PAGEHDRSZ` | ✅ Done | `constexpr unsigned PAGEHDRSZ` |
+| `PAGEBASE` | ✅ Done | `constexpr unsigned PAGEBASE` |
+| `NODESIZE` | ⏸️ Macro | Kept as macro (used with mixed types, would expose narrowing conversions) |
+| `PGNO_TOPWORD` | ✅ Done | `constexpr int PGNO_TOPWORD` |
 
 ### 14. IDL Function Macros (midl.h) → `inline` Functions
 
@@ -268,9 +277,9 @@ These macros handle platform differences or configuration and should remain:
 | Version constants | 4 | 4 | 0 |
 | Size/limit constants | 15 | 15 | 0 |
 | IDL constants | 5 | 5 | 0 |
-| Function-like (mdb.cpp) | 21 | 0 | 21 |
+| Function-like (mdb.cpp) | 21 | 17 | 4 |
 | Function-like (midl) | 9 | 9 | 0 |
-| **TOTAL** | **134** | **64** | **70** |
+| **TOTAL** | **134** | **81** | **53** |
 
 ---
 

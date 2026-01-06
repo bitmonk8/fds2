@@ -729,7 +729,9 @@ constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 constexpr pgno_t P_INVALID = ~static_cast<pgno_t>(0);
 
 	/** Test if the flags \b f are set in a flag word \b w. */
-#define F_ISSET(w, f)	 (((w) & (f)) == (f))
+inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
+	return (w & f) == f;
+}
 
 	/** Round \b n up to an even number. */
 #define EVEN(n)		(((n) + 1U) & -2) /* sign-extending -2 to match n+1U */
@@ -1104,19 +1106,23 @@ typedef struct MDB_page2 {
 #define MP_PTRS(p)	(((MDB_page2 *)(void *)(p))->mp2_ptrs)
 
 	/** Size of the page header, excluding dynamic data at the end */
-#define PAGEHDRSZ	 ((unsigned) offsetof(MDB_page, mp_ptrs))
+constexpr unsigned PAGEHDRSZ = offsetof(MDB_page, mp_ptrs);
 
 	/** Address of first usable data byte in a page, after the header */
-#define METADATA(p)	 ((void *)((char *)(p) + PAGEHDRSZ))
+inline void* METADATA(const MDB_page* p) noexcept {
+	return (void*)((char*)(p) + PAGEHDRSZ);
+}
 
 	/** ITS#7713, change PAGEBASE to handle 65536 byte pages */
-#define	PAGEBASE	((MDB_DEVEL) ? PAGEHDRSZ : 0)
+constexpr unsigned PAGEBASE = (MDB_DEVEL) ? PAGEHDRSZ : 0;
 
 	/** Number of nodes on a page */
 #define NUMKEYS(p)	 ((MP_LOWER(p) - (PAGEHDRSZ-PAGEBASE)) >> 1)
 
 	/** The amount of space remaining in the page */
-#define SIZELEFT(p)	 (indx_t)(MP_UPPER(p) - MP_LOWER(p))
+inline indx_t SIZELEFT(const MDB_page* p) noexcept {
+	return static_cast<indx_t>(MP_UPPER(p) - MP_LOWER(p));
+}
 
 	/** The percentage of space used in the page, in tenths of a percent. */
 #define PAGEFILL(env, p) (1000L * ((env)->me_psize - PAGEHDRSZ - SIZELEFT(p)) / \
@@ -1127,18 +1133,30 @@ typedef struct MDB_page2 {
 constexpr int FILL_THRESHOLD = 250;
 
 	/** Test if a page is a leaf page */
-#define IS_LEAF(p)	 F_ISSET(MP_FLAGS(p), P_LEAF)
+inline bool IS_LEAF(const MDB_page* p) noexcept {
+	return F_ISSET(MP_FLAGS(p), P_LEAF);
+}
 	/** Test if a page is a LEAF2 page */
-#define IS_LEAF2(p)	 F_ISSET(MP_FLAGS(p), P_LEAF2)
+inline bool IS_LEAF2(const MDB_page* p) noexcept {
+	return F_ISSET(MP_FLAGS(p), P_LEAF2);
+}
 	/** Test if a page is a branch page */
-#define IS_BRANCH(p)	 F_ISSET(MP_FLAGS(p), P_BRANCH)
+inline bool IS_BRANCH(const MDB_page* p) noexcept {
+	return F_ISSET(MP_FLAGS(p), P_BRANCH);
+}
 	/** Test if a page is an overflow page */
-#define IS_OVERFLOW(p)	 F_ISSET(MP_FLAGS(p), P_OVERFLOW)
+inline bool IS_OVERFLOW(const MDB_page* p) noexcept {
+	return F_ISSET(MP_FLAGS(p), P_OVERFLOW);
+}
 	/** Test if a page is a sub page */
-#define IS_SUBP(p)	 F_ISSET(MP_FLAGS(p), P_SUBP)
+inline bool IS_SUBP(const MDB_page* p) noexcept {
+	return F_ISSET(MP_FLAGS(p), P_SUBP);
+}
 
 	/** The number of overflow pages needed to store the given size. */
-#define OVPAGES(size, psize)	((PAGEHDRSZ-1 + (size)) / (psize) + 1)
+inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
+	return static_cast<pgno_t>((PAGEHDRSZ - 1 + size) / psize + 1);
+}
 
 	/** Link in #MDB_txn.%mt_loose_pgs list.
 	 *  Kept outside the page header, which is needed when reusing the page.
@@ -1231,43 +1249,58 @@ typedef struct MDB_node {
 #define NODESIZE	 offsetof(MDB_node, mn_data)
 
 	/** Bit position of top word in page number, for shifting mn_flags */
-#define PGNO_TOPWORD ((pgno_t)-1 > 0xffffffffu ? 32 : 0)
+constexpr int PGNO_TOPWORD = (static_cast<pgno_t>(-1) > 0xffffffffu) ? 32 : 0;
 
 	/** Size of a node in a branch page with a given key.
 	 *	This is just the node header plus the key, there is no data.
 	 */
-#define INDXSIZE(k)	 (NODESIZE + ((k) == NULL ? 0 : (k)->mv_size))
+inline size_t INDXSIZE(const MDB_val* k) noexcept {
+	return NODESIZE + (k == nullptr ? 0 : k->mv_size);
+}
 
 	/** Size of a node in a leaf page with a given key and data.
 	 *	This is node header plus key plus data size.
 	 */
-#define LEAFSIZE(k, d)	 (NODESIZE + (k)->mv_size + (d)->mv_size)
+inline size_t LEAFSIZE(const MDB_val* k, const MDB_val* d) noexcept {
+	return NODESIZE + k->mv_size + d->mv_size;
+}
 
 	/** Address of node \b i in page \b p */
-#define NODEPTR(p, i)	 ((MDB_node *)((char *)(p) + MP_PTRS(p)[i] + PAGEBASE))
+inline MDB_node* NODEPTR(const MDB_page* p, unsigned i) noexcept {
+	return (MDB_node*)((char*)(p) + MP_PTRS(p)[i] + PAGEBASE);
+}
 
 	/** Address of the key for the node */
-#define NODEKEY(node)	 (void *)((node)->mn_data)
+inline void* NODEKEY(const MDB_node* node) noexcept {
+	return (void*)(node->mn_data);
+}
 
 	/** Address of the data for a node */
-#define NODEDATA(node)	 (void *)((char *)(node)->mn_data + (node)->mn_ksize)
+inline void* NODEDATA(const MDB_node* node) noexcept {
+	return (void*)((char*)(node->mn_data) + node->mn_ksize);
+}
 
 	/** Get the page number pointed to by a branch node */
-#define NODEPGNO(node) \
-	((node)->mn_lo | ((pgno_t) (node)->mn_hi << 16) | \
-	 (PGNO_TOPWORD ? ((pgno_t) (node)->mn_flags << PGNO_TOPWORD) : 0))
+inline pgno_t NODEPGNO(const MDB_node* node) noexcept {
+	return node->mn_lo | (static_cast<pgno_t>(node->mn_hi) << 16) |
+	       (PGNO_TOPWORD ? (static_cast<pgno_t>(node->mn_flags) << PGNO_TOPWORD) : 0);
+}
 	/** Set the page number in a branch node */
 #define SETPGNO(node,pgno)	do { \
 	(node)->mn_lo = (unsigned short)((pgno) & 0xffff); (node)->mn_hi = (unsigned short)((pgno) >> 16); \
 	if (PGNO_TOPWORD) (node)->mn_flags = (unsigned short)((pgno) >> PGNO_TOPWORD); } while(0)
 
 	/** Get the size of the data in a leaf node */
-#define NODEDSZ(node)	 ((node)->mn_lo | ((unsigned)(node)->mn_hi << 16))
+inline unsigned NODEDSZ(const MDB_node* node) noexcept {
+	return node->mn_lo | (static_cast<unsigned>(node->mn_hi) << 16);
+}
 	/** Set the size of the data for a leaf node */
 #define SETDSZ(node,size)	do { \
 	(node)->mn_lo = (unsigned)(size) & 0xffff; (node)->mn_hi = (unsigned)(size) >> 16;} while(0)
 	/** The size of a key in a node */
-#define NODEKSZ(node)	 ((node)->mn_ksize)
+inline unsigned short NODEKSZ(const MDB_node* node) noexcept {
+	return node->mn_ksize;
+}
 
 	/** Copy a page number from src to dst */
 #ifdef MISALIGNED_OK
@@ -1299,14 +1332,23 @@ typedef struct MDB_node {
 	 *	LEAF2 pages are used for #MDB_DUPFIXED sorted-duplicate sub-DBs.
 	 *	There are no node headers, keys are stored contiguously.
 	 */
-#define LEAF2KEY(p, i, ks)	((char *)(p) + PAGEHDRSZ + ((i)*(ks)))
+inline char* LEAF2KEY(const MDB_page* p, size_t i, size_t ks) noexcept {
+	return (char*)(p) + PAGEHDRSZ + (i * ks);
+}
 
 	/** Set the \b node's key into \b keyptr, if requested. */
-#define MDB_GET_KEY(node, keyptr)	{ if ((keyptr) != NULL) { \
-	(keyptr)->mv_size = NODEKSZ(node); (keyptr)->mv_data = NODEKEY(node); } }
+inline void MDB_GET_KEY(const MDB_node* node, MDB_val* keyptr) noexcept {
+	if (keyptr != nullptr) {
+		keyptr->mv_size = NODEKSZ(node);
+		keyptr->mv_data = NODEKEY(node);
+	}
+}
 
 	/** Set the \b node's key into \b key. */
-#define MDB_GET_KEY2(node, key)	{ (key).mv_size = NODEKSZ(node); (key).mv_data = NODEKEY(node); }
+inline void MDB_GET_KEY2(const MDB_node* node, MDB_val& key) noexcept {
+	key.mv_size = NODEKSZ(node);
+	key.mv_data = NODEKEY(node);
+}
 
 	/** Information about a single database in the environment. */
 typedef struct MDB_db {
