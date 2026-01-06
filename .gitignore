@@ -32,3 +32,6 @@ __pycache__/
 # Epic runtime files
 epic.log
 epic_state*.json
+
+# Claude Code local settings
+.claude/settings.local.json
