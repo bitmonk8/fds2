@@ -44,14 +44,14 @@ def run_setup(state: EpicState, project_root: Path) -> None:
 
 
 def has_uncommitted_changes(project_root: Path) -> bool:
-    """Check if git working directory has uncommitted changes."""
+    """Check if git working directory has uncommitted changes (ignores untracked files)."""
     result = subprocess.run(
-        ["git", "status", "--porcelain"],
+        ["git", "status", "--porcelain", "-uno"],
         capture_output=True,
         text=True,
         cwd=project_root,
     )
-    log_subprocess(["git", "status", "--porcelain"], result.returncode, result.stdout, result.stderr)
+    log_subprocess(["git", "status", "--porcelain", "-uno"], result.returncode, result.stdout, result.stderr)
     has_changes = bool(result.stdout.strip())
     logger.debug(f"Has uncommitted changes: {has_changes}")
     return has_changes
