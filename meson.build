@@ -97,6 +97,18 @@ foreach util : utilities
   )
 endforeach
 
+# mplay utility - Unix only (uses fork/pipe/signal)
+if host_machine.system() != 'windows'
+  executable('mplay',
+    tools_dir / 'mplay.cpp',
+    cpp_args: cpp_args,
+    link_with: lmdb_static,
+    include_directories: lib_inc,
+    dependencies: lib_deps,
+    install: true,
+  )
+endif
+
 # Doctest-based tests
 doctest_inc = include_directories('include', src_dir)
 
