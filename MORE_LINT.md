@@ -266,30 +266,30 @@ Before adding new checks, fix the broken HeaderFilterRegex so headers are linted
 
 ### Phase 2: High-Value Modernize Checks
 
-- [ ] **2.1** Enable `modernize-use-nullptr`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **2.1** Enable `modernize-use-nullptr`
+  - Lint time: 14 seconds (delta: +1)
   - Auto-fix: `please lint --fix`
-  - Issues: ___
+  - Issues: 217 (all auto-fixed)
 
-- [ ] **2.2** Enable `modernize-use-override`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **2.2** Enable `modernize-use-override`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: `please lint --fix`
-  - Issues: ___
+  - Issues: 0
 
-- [ ] **2.3** Enable `modernize-deprecated-headers`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **2.3** Enable `modernize-deprecated-headers`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: `please lint --fix`
-  - Issues: ___
+  - Issues: 32 (all auto-fixed)
 
-- [ ] **2.4** Enable `modernize-redundant-void-arg`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **2.4** Enable `modernize-redundant-void-arg`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: `please lint --fix`
-  - Issues: ___
+  - Issues: 9 (all auto-fixed)
 
-- [ ] **2.5** Enable `modernize-use-emplace`
-  - Lint time: ___ seconds (delta: ___)
+- [x] **2.5** Enable `modernize-use-emplace`
+  - Lint time: 14 seconds (delta: +0)
   - Auto-fix: `please lint --fix`
-  - Issues: ___
+  - Issues: 0
 
 ---
 
@@ -405,11 +405,11 @@ Review currently disabled bugprone checks to see if any should be re-enabled:
 | 1.2 | -Wshadow | | | |
 | 1.3 | -Wold-style-cast | | | |
 | 1.4 | -Wformat=2 | | | |
-| 2.1 | modernize-use-nullptr | | | |
-| 2.2 | modernize-use-override | | | |
-| 2.3 | modernize-deprecated-headers | | | |
-| 2.4 | modernize-redundant-void-arg | | | |
-| 2.5 | modernize-use-emplace | | | |
+| 2.1 | modernize-use-nullptr | 14 | +1 | 217 |
+| 2.2 | modernize-use-override | 14 | +0 | 0 |
+| 2.3 | modernize-deprecated-headers | 14 | +0 | 32 |
+| 2.4 | modernize-redundant-void-arg | 14 | +0 | 9 |
+| 2.5 | modernize-use-emplace | 14 | +0 | 0 |
 | 3.1 | perf-unnecessary-copy-init | | | |
 | 3.2 | perf-for-range-copy | | | |
 | 3.3 | perf-inefficient-string-concat | | | |

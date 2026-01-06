@@ -11,13 +11,13 @@
  * top-level directory of the distribution or, alternatively, at
  * <http://www.OpenLDAP.org/license.html>.
  */
-#include <stdio.h>
-#include <errno.h>
-#include <stdlib.h>
-#include <string.h>
-#include <ctype.h>
+#include <cstdio>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <cctype>
 #include "getopt_compat.h"
-#include <signal.h>
+#include <csignal>
 #include "lmdb.h"
 
 #ifdef _WIN32
@@ -27,9 +27,9 @@ static char *mdb_c_strerror(int errnum) {
 	return buf;
 }
 static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
-	FILE *result = NULL;
+	FILE *result = nullptr;
 	if (freopen_s(&result, filename, mode, stream) != 0)
-		return NULL;
+		return nullptr;
 	return result;
 }
 #else
@@ -54,7 +54,7 @@ flagbit dbflags[] = {
 	{ MDB_DUPFIXED, (const char *)"dupfixed" },
 	{ MDB_INTEGERDUP, (const char *)"integerdup" },
 	{ MDB_REVERSEDUP, (const char *)"reversedup" },
-	{ 0, NULL }
+	{ 0, nullptr }
 };
 
 static volatile sig_atomic_t gotsig;
@@ -183,7 +183,7 @@ int main(int argc, char *argv[])
 	MDB_dbi dbi;
 	char *prog = argv[0];
 	char *envname;
-	char *subname = NULL;
+	char *subname = nullptr;
 	int alldbs = 0, envflags = 0, list = 0;
 
 	if (argc < 2) {
@@ -214,7 +214,7 @@ int main(int argc, char *argv[])
 			alldbs++;
 			break;
 		case 'f':
-			if (mdb_freopen(optarg, "w", stdout) == NULL) {
+			if (mdb_freopen(optarg, "w", stdout) == nullptr) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
 					prog, optarg, mdb_c_strerror(errno));
 				exit(EXIT_FAILURE);
@@ -268,7 +268,7 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
+	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
 		fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
@@ -290,7 +290,7 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
-		while ((rc = mdb_cursor_get(cursor, &key, NULL, MDB_NEXT_NODUP)) == 0) {
+		while ((rc = mdb_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
 			char *str;
 			MDB_dbi db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))

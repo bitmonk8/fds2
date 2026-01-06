@@ -16,10 +16,10 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include <limits.h>
-#include <string.h>
-#include <stdlib.h>
-#include <errno.h>
+#include <climits>
+#include <cstring>
+#include <cstdlib>
+#include <cerrno>
 #include <sys/types.h>
 #include "midl.h"
 

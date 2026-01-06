@@ -11,11 +11,11 @@
  * top-level directory of the distribution or, alternatively, at
  * <http://www.OpenLDAP.org/license.html>.
  */
-#include <stdio.h>
-#include <stdlib.h>
-#include <errno.h>
-#include <string.h>
-#include <ctype.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cerrno>
+#include <cstring>
+#include <cctype>
 #include "getopt_compat.h"
 #include "lmdb.h"
 
@@ -28,9 +28,9 @@ static char *mdb_c_strerror(int errnum) {
 	return buf;
 }
 static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
-	FILE *result = NULL;
+	FILE *result = nullptr;
 	if (freopen_s(&result, filename, mode, stream) != 0)
-		return NULL;
+		return nullptr;
 	return result;
 }
 #else
@@ -44,7 +44,7 @@ static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
 #define NOHDR	2
 static int mode;
 
-static char *subname = NULL;
+static char *subname = nullptr;
 
 static mdb_size_t lineno;
 static int version;
@@ -79,15 +79,15 @@ flagbit dbflags[] = {
 	{ MDB_DUPFIXED, S("dupfixed") },
 	{ MDB_INTEGERDUP, S("integerdup") },
 	{ MDB_REVERSEDUP, S("reversedup") },
-	{ 0, NULL, 0 }
+	{ 0, nullptr, 0 }
 };
 
-static void readhdr(void)
+static void readhdr()
 {
 	char *ptr;
 
 	flags = 0;
-	while (fgets((char *)dbuf.mv_data, (int)dbuf.mv_size, stdin) != NULL) {
+	while (fgets((char *)dbuf.mv_data, (int)dbuf.mv_size, stdin) != nullptr) {
 		lineno++;
 		if (strncmp((char *)dbuf.mv_data, "VERSION=", STRLENOF("VERSION=")) == 0) {
 			version=atoi((char *)dbuf.mv_data+STRLENOF("VERSION="));
@@ -173,7 +173,7 @@ static void readhdr(void)
 	}
 }
 
-static void badend(void)
+static void badend()
 {
 	fprintf(stderr, "%s: line %" Yu ": unexpected end of input\n",
 		prog, lineno);
@@ -207,7 +207,7 @@ static int readline(MDB_val *out, MDB_val *buf)
 		}
 		if (c != ' ') {
 			lineno++;
-			if (fgets((char *)buf->mv_data, (int)buf->mv_size, stdin) == NULL) {
+			if (fgets((char *)buf->mv_data, (int)buf->mv_size, stdin) == nullptr) {
 badend:
 				Eof = 1;
 				badend();
@@ -218,7 +218,7 @@ badend:
 			goto badend;
 		}
 	}
-	if (fgets((char *)buf->mv_data, (int)buf->mv_size, stdin) == NULL) {
+	if (fgets((char *)buf->mv_data, (int)buf->mv_size, stdin) == nullptr) {
 		Eof = 1;
 		return EOF;
 	}
@@ -233,7 +233,7 @@ badend:
 		void *new_data = realloc(buf->mv_data, buf->mv_size*2);
 		if (!new_data) {
 			free(buf->mv_data);
-			buf->mv_data = NULL;
+			buf->mv_data = nullptr;
 			Eof = 1;
 			fprintf(stderr, "%s: line %" Yu ": out of memory, line too long\n",
 				prog, lineno);
@@ -242,7 +242,7 @@ badend:
 		buf->mv_data = new_data;
 		c1 = (unsigned char *)buf->mv_data;
 		c1 += l2;
-		if (fgets((char *)c1, (int)(buf->mv_size+1), stdin) == NULL) {
+		if (fgets((char *)c1, (int)(buf->mv_size+1), stdin) == nullptr) {
 			Eof = 1;
 			badend();
 			return EOF;
@@ -298,7 +298,7 @@ badend:
 	return 0;
 }
 
-static void usage(void)
+static void usage()
 {
 	fprintf(stderr, "usage: %s [-V] [-a] [-f input] [-n] [-s name] [-N] [-T] dbpath\n", prog);
 	exit(EXIT_FAILURE);
@@ -348,7 +348,7 @@ int main(int argc, char *argv[])
 			append = 1;
 			break;
 		case 'f':
-			if (mdb_freopen(optarg, "r", stdin) == NULL) {
+			if (mdb_freopen(optarg, "r", stdin) == nullptr) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
 					prog, optarg, mdb_c_strerror(errno));
 				exit(EXIT_FAILURE);
@@ -423,7 +423,7 @@ int main(int argc, char *argv[])
 		} else if (!(mode & NOHDR))
 			readhdr();
 		
-		rc = mdb_txn_begin(env, NULL, 0, &txn);
+		rc = mdb_txn_begin(env, nullptr, 0, &txn);
 		if (rc) {
 			fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto env_close;
@@ -486,7 +486,7 @@ int main(int argc, char *argv[])
 						prog, lineno, mdb_strerror(rc));
 					goto env_close;
 				}
-				rc = mdb_txn_begin(env, NULL, 0, &txn);
+				rc = mdb_txn_begin(env, nullptr, 0, &txn);
 				if (rc) {
 					fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 					goto env_close;
@@ -506,7 +506,7 @@ int main(int argc, char *argv[])
 			}
 		}
 		rc = mdb_txn_commit(txn);
-		txn = NULL;
+		txn = nullptr;
 		if (rc) {
 			fprintf(stderr, "%s: line %" Yu ": txn_commit: %s\n",
 				prog, lineno, mdb_strerror(rc));

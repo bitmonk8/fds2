@@ -38,7 +38,7 @@ struct ReaderListContext {
 int reader_list_callback(const char *msg, void *ctx) {
     auto *context = static_cast<ReaderListContext *>(ctx);
     if (msg) {
-        context->messages.push_back(msg);
+        context->messages.emplace_back(msg);
     }
     context->call_count++;
     return 0;  // Continue enumeration
@@ -50,7 +50,7 @@ int reader_list_stop_callback(const char *msg, void *ctx) {
     auto *context = static_cast<ReaderListContext *>(ctx);
     context->call_count++;
     if (msg) {
-        context->messages.push_back(msg);
+        context->messages.emplace_back(msg);
     }
     if (context->call_count >= 2) {
         return -1;  // Stop enumeration (must be negative)

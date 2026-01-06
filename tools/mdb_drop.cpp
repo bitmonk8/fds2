@@ -11,13 +11,13 @@
  * top-level directory of the distribution or, alternatively, at
  * <http://www.OpenLDAP.org/license.html>.
  */
-#include <stdio.h>
-#include <errno.h>
-#include <stdlib.h>
-#include <string.h>
-#include <ctype.h>
+#include <cstdio>
+#include <cerrno>
+#include <cstdlib>
+#include <cstring>
+#include <cctype>
 #include "getopt_compat.h"
-#include <signal.h>
+#include <csignal>
 #include "lmdb.h"
 
 static volatile sig_atomic_t gotsig;
@@ -42,7 +42,7 @@ int main(int argc, char *argv[])
 	MDB_dbi dbi;
 	char *prog = argv[0];
 	char *envname;
-	char *subname = NULL;
+	char *subname = nullptr;
 	int envflags = 0, do_delete = 0;
 
 	if (argc < 2) {
@@ -102,7 +102,7 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = mdb_txn_begin(env, NULL, 0, &txn);
+	rc = mdb_txn_begin(env, nullptr, 0, &txn);
 	if (rc) {
 		fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
@@ -124,7 +124,7 @@ int main(int argc, char *argv[])
 		fprintf(stderr, "mdb_txn_commit failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto txn_abort;
 	}
-	txn = NULL;
+	txn = nullptr;
 
 txn_abort:
 	if (txn)

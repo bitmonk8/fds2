@@ -2,6 +2,11 @@ Checks: >
   -*,
   bugprone-*,
   misc-unused-*,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-deprecated-headers,
+  modernize-redundant-void-arg,
+  modernize-use-emplace,
   -bugprone-easily-swappable-parameters,
   -bugprone-assignment-in-if-condition,
   -bugprone-casting-through-void,
@@ -12,6 +17,6 @@ Checks: >
   -bugprone-tagged-union-member-count,
   -clang-diagnostic-*
 
-WarningsAsErrors: 'bugprone-*,misc-unused-*'
+WarningsAsErrors: 'bugprone-*,misc-unused-*,modernize-*'
 HeaderFilterRegex: '.*(src|tools|tests)[/\\].*'
 FormatStyle: none

@@ -17,9 +17,9 @@
 #else
 #define	MDB_STDOUT	1
 #endif
-#include <stdio.h>
-#include <stdlib.h>
-#include <signal.h>
+#include <cstdio>
+#include <cstdlib>
+#include <csignal>
 #include "lmdb.h"
 
 static void

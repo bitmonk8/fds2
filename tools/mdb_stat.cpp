@@ -11,9 +11,9 @@
  * top-level directory of the distribution or, alternatively, at
  * <http://www.OpenLDAP.org/license.html>.
  */
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "getopt_compat.h"
 #include "lmdb.h"
 
@@ -48,7 +48,7 @@ int main(int argc, char *argv[])
 	MDB_envinfo mei;
 	char *prog = argv[0];
 	char *envname;
-	char *subname = NULL;
+	char *subname = nullptr;
 	int alldbs = 0, envinfo = 0, envflags = 0, freinfo = 0, rdrinfo = 0;
 
 	if (argc < 2) {
@@ -148,7 +148,7 @@ int main(int argc, char *argv[])
 			goto env_close;
 	}
 
-	rc = mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
+	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
 		fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
@@ -231,7 +231,7 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
-		while ((rc = mdb_cursor_get(cursor, &key, NULL, MDB_NEXT_NODUP)) == 0) {
+		while ((rc = mdb_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
 			char *str;
 			MDB_dbi db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))

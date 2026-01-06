@@ -18,7 +18,7 @@
 #include <BaseTsd.h>
 typedef SSIZE_T ssize_t;
 
-static char *optarg = NULL;
+static char *optarg = nullptr;
 static int optind = 1;
 static int opterr = 1;
 static int optopt = 0;
@@ -29,7 +29,7 @@ static int getopt(int argc, char * const argv[], const char *optstring)
 	const char *arg;
 	const char *opt;
 
-	optarg = NULL;
+	optarg = nullptr;
 
 	if (optind >= argc)
 		return -1;

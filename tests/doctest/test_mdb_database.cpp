@@ -302,8 +302,7 @@ TEST_CASE("mdb_set_compare sets custom key comparison") {
     std::vector<std::string> result;
     int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
-        result.push_back(
-            std::string(static_cast<char *>(key.mv_data), key.mv_size));
+        result.emplace_back(static_cast<char *>(key.mv_data), key.mv_size);
         rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);
     }
 
@@ -366,8 +365,7 @@ TEST_CASE("mdb_set_compare with case-insensitive comparison") {
     std::vector<std::string> result;
     int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
-        result.push_back(
-            std::string(static_cast<char *>(key.mv_data), key.mv_size));
+        result.emplace_back(static_cast<char *>(key.mv_data), key.mv_size);
         rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);
     }
 
@@ -479,8 +477,7 @@ TEST_CASE("mdb_set_dupsort sets custom duplicate value comparison") {
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
-        result.push_back(
-            std::string(static_cast<char *>(data.mv_data), data.mv_size));
+        result.emplace_back(static_cast<char *>(data.mv_data), data.mv_size);
         rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_DUP);
     } while (rc == MDB_SUCCESS);
 
