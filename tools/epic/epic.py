@@ -37,7 +37,7 @@ def main() -> int:
     parser.add_argument(
         "problem",
         nargs="?",
-        help="Problem description (optional, will prompt if not provided)",
+        help="Problem description (optional, will be gathered interactively)",
     )
     parser.add_argument(
         "--resume",
@@ -54,21 +54,8 @@ def main() -> int:
         print(f"Import error: {e}")
         return 1
 
-    problem_description = None
-    if not args.resume:
-        if args.problem:
-            problem_description = args.problem
-        else:
-            # Prompt for problem description before launching TUI
-            print("Enter problem description:")
-            try:
-                problem_description = input("> ").strip()
-            except (EOFError, KeyboardInterrupt):
-                print()
-                return 130
-            if not problem_description:
-                print("No problem description provided")
-                return 1
+    # Problem description is optional - will be gathered during requirements capture
+    problem_description = args.problem if not args.resume else None
 
     # Setup logging before TUI (file logging only)
     task_id = str(uuid.uuid4())

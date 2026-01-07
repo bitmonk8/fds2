@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..claude_client import ClaudeClient
-from ..prompts import CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE
+from ..prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE
 from ..state import EpicState, Phase
 
 logger = logging.getLogger("epic")
@@ -25,13 +25,19 @@ def run_requirements_capture(
     Phase 0: Requirements Capture
 
     Interactive multi-turn conversation to create a requirements document.
+    Gathers problem description (if not provided) and requirements.
     Produces a markdown file with WHY, WHAT, and success criteria.
     """
     logger.info("Phase 0: Requirements Capture")
 
-    # First invocation with initial problem
-    prompt = CAPTURE_INITIAL.format(problem_description=state.problem.description)
+    # Choose initial prompt based on whether we have a problem description
+    if state.problem.description:
+        prompt = CAPTURE_INITIAL.format(problem_description=state.problem.description)
+    else:
+        prompt = CAPTURE_GREETING
+
     continue_session = False
+    conversation_history: list[str] = []  # Track for extracting problem description
 
     while True:
         logger.info("  → Invoking Claude Code...")
@@ -49,22 +55,25 @@ def run_requirements_capture(
         message = parse_agent_message(result)
         if message:
             user_output_fn(f"\n{message}\n")
+            conversation_history.append(f"Agent: {message}")
             user_response = user_input_fn("> ")
             if not user_response:
                 # Empty input in TUI means abort or use default
                 user_response = "Please proceed with what you have."
+            conversation_history.append(f"User: {user_response}")
             prompt = CAPTURE_FOLLOWUP.format(user_response=user_response)
         else:
             # Unexpected format, show raw and continue
             logger.warning("  → Unexpected response format")
             user_output_fn(f"\n{result}\n")
+            conversation_history.append(f"Agent: {result}")
             user_response = user_input_fn("> ")
+            conversation_history.append(f"User: {user_response or 'Continue.'}")
             prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
 
     # Finalization: generate document and get approval
     logger.info("  → Generating requirements document")
-    prompt = CAPTURE_FINALIZE.format(problem_description=state.problem.description)
-    response = claude.invoke(prompt, continue_session=True)
+    response = claude.invoke(CAPTURE_FINALIZE, continue_session=True)
     result = response.result.strip()
 
     # Parse document content and filename
@@ -124,6 +133,19 @@ def run_requirements_capture(
         else:
             user_output_fn("Please answer yes, no, or edit:\n")
 
+    # Extract problem description from document title if not already set
+    if not state.problem.description:
+        title = extract_title(doc_content)
+        if title:
+            state.problem.description = title
+            logger.info(f"  → Problem description set from document: {title}")
+        elif conversation_history:
+            # Fallback: use first substantive user response
+            for entry in conversation_history:
+                if entry.startswith("User: ") and len(entry) > 10:
+                    state.problem.description = entry[6:].strip()[:200]
+                    break
+
     # Write document to file
     doc_path = project_root / filename
     doc_path.write_text(doc_content, encoding="utf-8")
@@ -179,3 +201,13 @@ def generate_filename(problem_description: str) -> str:
     words = [w for w in words if w not in stop_words][:4]
     slug = "-".join(words) if words else "requirements"
     return f"epic_{slug}_requirements.md"
+
+
+def extract_title(doc_content: str) -> str | None:
+    """Extract title from markdown document (first # heading)."""
+    if not doc_content:
+        return None
+    match = re.search(r"^#\s+(.+)$", doc_content, re.MULTILINE)
+    if match:
+        return match.group(1).strip()
+    return None

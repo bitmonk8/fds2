@@ -57,10 +57,10 @@ class Orchestrator:
         self.emitter = emitter or NullEmitter()
         self.claude = ClaudeClient(project_root, self.emitter)
 
-    def run(self, problem_description: str) -> None:
+    def run(self, problem_description: str | None = None) -> None:
         """Run a new task from scratch."""
         state = EpicState()
-        state.problem.description = problem_description
+        state.problem.description = problem_description or ""
         save_state(state, self.project_root)
 
         self._run_from_state(state)

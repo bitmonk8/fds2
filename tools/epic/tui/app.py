@@ -98,6 +98,8 @@ class EpicApp(App):
         self._input_event = threading.Event()
         self._input_response: str = ""
         self._input_lock = threading.Lock()
+        # Multiline input accumulator (backslash continuation)
+        self._input_lines: list[str] = []
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -292,14 +294,39 @@ class EpicApp(App):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         """Handle user input submission."""
         if event.input.id == "conversation-input":
-            user_text = event.value.strip()
+            line = event.value
+            conversation = self.query_one("#conversation", ConversationPanel)
+
+            # Check for backslash continuation
+            if line.endswith("\\"):
+                # Accumulate line (strip trailing backslash)
+                self._input_lines.append(line[:-1])
+                conversation.clear_input()
+                # Update placeholder to show continuation mode
+                try:
+                    inp = conversation.query_one("#conversation-input", Input)
+                    inp.placeholder = "... (continue, or press Enter to submit)"
+                except Exception:
+                    pass
+                return
+
+            # Final line - combine with accumulated lines
+            self._input_lines.append(line)
+            user_text = "\n".join(self._input_lines).strip()
+            self._input_lines.clear()
 
             # Show user's response in conversation
-            conversation = self.query_one("#conversation", ConversationPanel)
             if user_text:
                 conversation.add_message("user", user_text)
             conversation.clear_input()
             conversation.input_enabled = False
+
+            # Reset placeholder
+            try:
+                inp = conversation.query_one("#conversation-input", Input)
+                inp.placeholder = "Type your response..."
+            except Exception:
+                pass
 
             # Signal the worker thread
             with self._input_lock:

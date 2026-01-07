@@ -104,8 +104,8 @@ PHASE_DISPLAY = {
 class TaskTreePanel(Widget):
     """Tree view of phases and subtasks with status icons."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
         self._task_nodes: dict[str, "TreeNode"] = {}
 
     def compose(self) -> ComposeResult:
