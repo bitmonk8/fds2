@@ -1,13 +1,9 @@
-"""Claude Code subprocess wrapper."""
+"""Claude Code SDK wrapper with real-time streaming."""
 
 from __future__ import annotations
 
-import asyncio
-import json
 import logging
-import os
-import shutil
-import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, TYPE_CHECKING
@@ -20,22 +16,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger("epic")
 
 
-def find_claude_command() -> str | None:
-    """Find the claude CLI command, trying multiple variants on Windows."""
-    candidates = ["claude"]
-    if sys.platform == "win32":
-        candidates.extend(["claude.exe", "claude.cmd", "claude.bat"])
-
-    for candidate in candidates:
-        path = shutil.which(candidate)
-        if path:
-            return path
-    return None
-
-
 @dataclass
 class ClaudeResponse:
-    """Parsed response from Claude Code CLI."""
+    """Parsed response from Claude Code SDK."""
     result: str
     is_error: bool
     cost_usd: float
@@ -63,27 +46,14 @@ class ClaudeResponse:
 
 
 class ClaudeClient:
-    """Wrapper for invoking Claude Code CLI."""
+    """Wrapper for invoking Claude Code via SDK with real-time streaming."""
 
     def __init__(
         self, project_root: Path, emitter: Optional["EventEmitter"] = None
     ):
         self.project_root = project_root
-        self._claude_cmd: str | None = None
         self._emitter = emitter
         self._session_id: str | None = None
-
-    def _get_claude_command(self) -> str:
-        """Get the claude command, caching the result."""
-        if self._claude_cmd is None:
-            self._claude_cmd = find_claude_command()
-            if self._claude_cmd is None:
-                raise ClaudeInvocationError(
-                    "Claude Code CLI not found.\n"
-                    "Install: npm install -g @anthropic-ai/claude-code\n"
-                    "Then ensure 'claude' is in your PATH."
-                )
-        return self._claude_cmd
 
     async def invoke(
         self,
@@ -91,88 +61,100 @@ class ClaudeClient:
         continue_session: bool = False,
     ) -> ClaudeResponse:
         """
-        Invoke Claude Code with a prompt.
+        Invoke Claude Code with a prompt using SDK streaming.
 
         Args:
             prompt: The prompt to send to Claude Code
-            continue_session: If True, continues the most recent session (-c flag)
+            continue_session: If True, continues the most recent session
 
         Returns:
             ClaudeResponse with parsed output
 
         Raises:
-            ClaudeInvocationError: If Claude Code fails to execute or returns invalid JSON
+            ClaudeInvocationError: If Claude Code fails to execute
         """
-        claude_cmd = self._get_claude_command()
-        cmd = [claude_cmd]
-        if continue_session:
-            cmd.append("-c")
-        cmd.extend([
-            "-p", "-",  # Read prompt from stdin
-            "--output-format", "json",
-            "--dangerously-skip-permissions",
-        ])
+        from claude_agent_sdk import query, ClaudeAgentOptions
 
-        logger.debug(f"Invoking Claude Code (continue={continue_session})")
+        logger.debug(f"Invoking Claude Code SDK (continue={continue_session})")
 
-        # Emit event for TUI
+        # Clear stream panel and emit start event
         if self._emitter:
+            self._emitter.stream_clear()
             preview = prompt[:100] + "..." if len(prompt) > 100 else prompt
             self._emitter.claude_started(preview)
 
-        # Clear CLAUDECODE env var to avoid nested session detection
-        env = os.environ.copy()
-        env.pop("CLAUDECODE", None)
-        env.pop("CLAUDE_CODE_ENTRYPOINT", None)
+        start_time = time.time()
+
+        # Configure SDK options
+        options = ClaudeAgentOptions(
+            cwd=str(self.project_root),
+            dangerously_skip_permissions=True,
+        )
+
+        if continue_session and self._session_id:
+            options.resume = self._session_id
+
+        full_result = ""
+        input_tokens = 0
+        output_tokens = 0
+        cached_tokens = 0
+        is_error = False
+        cost_usd = 0.0
 
         try:
-            logger.debug("Creating subprocess...")
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=self.project_root,
-                env=env,
-            )
-            logger.debug(f"Subprocess created, PID={process.pid}, waiting for response...")
+            # Stream responses in real-time
+            async for message in query(prompt=prompt, options=options):
+                # Capture session ID
+                if hasattr(message, 'session_id') and message.session_id:
+                    self._session_id = message.session_id
 
-            stdout, stderr = await asyncio.wait_for(
-                process.communicate(input=prompt.encode()),
-                timeout=1800,  # 30 minute timeout
-            )
-            logger.debug(f"Subprocess completed, stdout={len(stdout)} bytes")
+                # Stream text blocks in real-time
+                if hasattr(message, 'content'):
+                    for block in message.content:
+                        if hasattr(block, 'text'):
+                            full_result += block.text
+                            if self._emitter:
+                                self._emitter.stream_text(block.text)
+                        elif hasattr(block, 'name'):
+                            # Tool use block
+                            tool_name = block.name
+                            tool_input = getattr(block, 'input', {})
+                            if self._emitter:
+                                self._emitter.stream_tool_use(tool_name, tool_input, "running")
 
-            stdout_text = stdout.decode()
-            stderr_text = stderr.decode()
-            returncode = process.returncode
+                # Capture usage on completion message
+                if hasattr(message, 'usage') and message.usage:
+                    input_tokens = getattr(message.usage, 'input_tokens', 0)
+                    output_tokens = getattr(message.usage, 'output_tokens', 0)
+                    cached_tokens = getattr(message.usage, 'cache_read_input_tokens', 0)
 
-        except asyncio.TimeoutError:
-            process.kill()
-            await process.wait()
-            err = ClaudeInvocationError("Claude Code timed out after 1800 seconds")
-            log_exception(err, "Claude Code invocation timeout")
-            raise err
-        except FileNotFoundError:
-            err = ClaudeInvocationError(f"Claude Code CLI '{claude_cmd}' not executable.")
-            log_exception(err, "Claude Code CLI not found")
-            raise err
+                # Check for error flag
+                if hasattr(message, 'is_error') and message.is_error:
+                    is_error = True
 
-        if returncode != 0 and not stdout_text:
-            err = ClaudeInvocationError(
-                f"Claude Code failed with exit code {returncode}: {stderr_text}"
-            )
-            log_exception(err, f"Claude Code exit code {returncode}")
-            raise err
+                # Capture cost if available
+                if hasattr(message, 'cost_usd') and message.cost_usd:
+                    cost_usd = message.cost_usd
 
-        try:
-            data = json.loads(stdout_text)
-        except json.JSONDecodeError as e:
-            err = ClaudeInvocationError(f"Invalid JSON from Claude Code: {e}\nOutput: {stdout_text[:500]}")
-            log_exception(err, "JSON parse error from Claude Code")
+        except Exception as e:
+            err = ClaudeInvocationError(f"Claude SDK error: {e}")
+            log_exception(err, "Claude SDK invocation failed")
             raise err
 
-        response = ClaudeResponse.from_json(data)
+        duration_ms = int((time.time() - start_time) * 1000)
+
+        # Build response object
+        response = ClaudeResponse(
+            result=full_result,
+            is_error=is_error,
+            cost_usd=cost_usd,
+            duration_ms=duration_ms,
+            session_id=self._session_id or "",
+            raw={},
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cached_tokens=cached_tokens,
+        )
 
         # Log the full invocation details
         log_claude_invocation(
@@ -195,11 +177,6 @@ class ClaudeClient:
                 response.output_tokens,
                 response.cached_tokens,
             )
-
-        # Emit result text to stream panel for visibility
-        if self._emitter and response.result:
-            self._emitter.stream_clear()
-            self._emitter.stream_text(response.result)
 
         if response.is_error:
             err = ClaudeInvocationError(f"Claude Code returned error: {response.result}")
