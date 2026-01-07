@@ -29,9 +29,15 @@ class SubtaskStarted(Message):
     """Emitted when a subtask begins."""
 
     def __init__(
-        self, task_id: str, description: str, index: int, total: int
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
     ) -> None:
         self.task_id = task_id
+        self.parent_task_id = parent_task_id
         self.description = description
         self.index = index
         self.total = total
@@ -58,9 +64,19 @@ class ClaudeInvocationStarted(Message):
 class ClaudeInvocationCompleted(Message):
     """Emitted when a Claude invocation completes."""
 
-    def __init__(self, cost_usd: float, duration_ms: int) -> None:
+    def __init__(
+        self,
+        cost_usd: float,
+        duration_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+    ) -> None:
         self.cost_usd = cost_usd
         self.duration_ms = duration_ms
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+        self.cached_tokens = cached_tokens
         super().__init__()
 
 
@@ -107,4 +123,29 @@ class OrchestratorComplete(Message):
     def __init__(self, success: bool, error: Optional[str] = None) -> None:
         self.success = success
         self.error = error
+        super().__init__()
+
+
+class ClaudeStreamText(Message):
+    """Streamed text chunk from Claude."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        super().__init__()
+
+
+class ClaudeStreamToolUse(Message):
+    """Tool invocation from Claude."""
+
+    def __init__(self, tool_name: str, tool_input: dict, status: str = "running") -> None:
+        self.tool_name = tool_name
+        self.tool_input = tool_input
+        self.status = status  # "running", "completed", "failed"
+        super().__init__()
+
+
+class ClaudeStreamClear(Message):
+    """Clear the stream panel."""
+
+    def __init__(self) -> None:
         super().__init__()

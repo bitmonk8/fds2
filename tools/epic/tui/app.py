@@ -16,6 +16,9 @@ from .events import (
     ActivityUpdate,
     ClaudeInvocationCompleted,
     ClaudeInvocationStarted,
+    ClaudeStreamClear,
+    ClaudeStreamText,
+    ClaudeStreamToolUse,
     LogMessage,
     OrchestratorComplete,
     PhaseCompleted,
@@ -25,7 +28,7 @@ from .events import (
     SubtaskStarted,
 )
 from .log_handler import TUILogHandler
-from .widgets import ActivityPanel, LogPanel, SummaryPanel, TaskTreePanel
+from .widgets import ActivityPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
 
 
 class EpicApp(App):
@@ -95,6 +98,7 @@ class EpicApp(App):
             TaskTreePanel(id="task-tree"),
             Vertical(
                 ActivityPanel(id="activity"),
+                StreamPanel(id="stream"),
                 LogPanel(id="logs"),
                 id="right-panels",
             ),
@@ -188,12 +192,15 @@ class EpicApp(App):
 
     def on_subtask_started(self, event: SubtaskStarted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
-        tree.add_subtask(event.task_id, event.description, "running")
+        tree.add_subtask(
+            event.task_id,
+            event.parent_task_id,
+            event.description,
+            "running",
+        )
 
         activity = self.query_one("#activity", ActivityPanel)
-        desc_short = event.description[:50]
-        if len(event.description) > 50:
-            desc_short += "..."
+        desc_short = event.description[:50] + "..." if len(event.description) > 50 else event.description
         activity.activity = f"Subtask [{event.index}/{event.total}]: {desc_short}"
 
     def on_subtask_completed(self, event: SubtaskCompleted) -> None:
@@ -205,6 +212,12 @@ class EpicApp(App):
         activity.activity = f"Claude: {event.prompt_preview}"
 
     def on_claude_invocation_completed(self, event: ClaudeInvocationCompleted) -> None:
+        """Handle Claude invocation completion with token metrics."""
+        summary = self.query_one("#summary", SummaryPanel)
+        summary.input_tokens += event.input_tokens
+        summary.output_tokens += event.output_tokens
+        summary.cached_tokens += event.cached_tokens
+
         logs = self.query_one("#logs", LogPanel)
         logs.add_log(
             "INFO",
@@ -243,3 +256,18 @@ class EpicApp(App):
         else:
             activity.activity = f"Task failed: {event.error}"
             summary.status = "FAILED"
+
+    def on_claude_stream_text(self, event: ClaudeStreamText) -> None:
+        """Handle streamed text from Claude."""
+        stream = self.query_one("#stream", StreamPanel)
+        stream.append_text(event.text)
+
+    def on_claude_stream_tool_use(self, event: ClaudeStreamToolUse) -> None:
+        """Handle tool use from Claude."""
+        stream = self.query_one("#stream", StreamPanel)
+        stream.append_tool_use(event.tool_name, event.tool_input, event.status)
+
+    def on_claude_stream_clear(self, event: ClaudeStreamClear) -> None:
+        """Clear the stream panel."""
+        stream = self.query_one("#stream", StreamPanel)
+        stream.clear()

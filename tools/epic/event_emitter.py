@@ -23,7 +23,12 @@ class EventEmitter(ABC):
 
     @abstractmethod
     def subtask_started(
-        self, task_id: str, description: str, index: int, total: int
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
     ) -> None:
         """Emit when a subtask begins."""
 
@@ -36,7 +41,14 @@ class EventEmitter(ABC):
         """Emit when a Claude invocation begins."""
 
     @abstractmethod
-    def claude_completed(self, cost_usd: float, duration_ms: int) -> None:
+    def claude_completed(
+        self,
+        cost_usd: float,
+        duration_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+    ) -> None:
         """Emit when a Claude invocation completes."""
 
     @abstractmethod
@@ -54,6 +66,18 @@ class EventEmitter(ABC):
     ) -> None:
         """Emit when state is updated."""
 
+    @abstractmethod
+    def stream_text(self, text: str) -> None:
+        """Emit streamed text chunk."""
+
+    @abstractmethod
+    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        """Emit tool use event."""
+
+    @abstractmethod
+    def stream_clear(self) -> None:
+        """Clear stream panel."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -65,7 +89,12 @@ class NullEmitter(EventEmitter):
         pass
 
     def subtask_started(
-        self, task_id: str, description: str, index: int, total: int
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
     ) -> None:
         pass
 
@@ -75,7 +104,14 @@ class NullEmitter(EventEmitter):
     def claude_started(self, prompt_preview: str) -> None:
         pass
 
-    def claude_completed(self, cost_usd: float, duration_ms: int) -> None:
+    def claude_completed(
+        self,
+        cost_usd: float,
+        duration_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+    ) -> None:
         pass
 
     def activity_update(self, message: str) -> None:
@@ -89,6 +125,15 @@ class NullEmitter(EventEmitter):
         magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
+        pass
+
+    def stream_text(self, text: str) -> None:
+        pass
+
+    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        pass
+
+    def stream_clear(self) -> None:
         pass
 
 
@@ -109,11 +154,18 @@ class TUIEmitter(EventEmitter):
         self.app.post_message(PhaseCompleted(phase, duration_ms))
 
     def subtask_started(
-        self, task_id: str, description: str, index: int, total: int
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
     ) -> None:
         from .tui.events import SubtaskStarted
 
-        self.app.post_message(SubtaskStarted(task_id, description, index, total))
+        self.app.post_message(SubtaskStarted(
+            task_id, parent_task_id, description, index, total
+        ))
 
     def subtask_completed(self, task_id: str, status: str) -> None:
         from .tui.events import SubtaskCompleted
@@ -125,10 +177,19 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(ClaudeInvocationStarted(prompt_preview))
 
-    def claude_completed(self, cost_usd: float, duration_ms: int) -> None:
+    def claude_completed(
+        self,
+        cost_usd: float,
+        duration_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+    ) -> None:
         from .tui.events import ClaudeInvocationCompleted
 
-        self.app.post_message(ClaudeInvocationCompleted(cost_usd, duration_ms))
+        self.app.post_message(ClaudeInvocationCompleted(
+            cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
+        ))
 
     def activity_update(self, message: str) -> None:
         from .tui.events import ActivityUpdate
@@ -146,3 +207,15 @@ class TUIEmitter(EventEmitter):
         from .tui.events import StateUpdated
 
         self.app.post_message(StateUpdated(branch, problem, phase, magnitude, status))
+
+    def stream_text(self, text: str) -> None:
+        from .tui.events import ClaudeStreamText
+        self.app.post_message(ClaudeStreamText(text))
+
+    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        from .tui.events import ClaudeStreamToolUse
+        self.app.post_message(ClaudeStreamToolUse(tool_name, tool_input, status))
+
+    def stream_clear(self) -> None:
+        from .tui.events import ClaudeStreamClear
+        self.app.post_message(ClaudeStreamClear())

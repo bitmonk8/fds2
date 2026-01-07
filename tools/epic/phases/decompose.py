@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Tuple, List
+from typing import TYPE_CHECKING, Tuple, List
+
+if TYPE_CHECKING:
+    from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
@@ -22,6 +25,7 @@ def run_decompose(
     project_root: Path,
     claude: ClaudeClient,
     run_subtask_fn,
+    emitter: "EventEmitter",
 ) -> None:
     """
     Phase 4: LARGE Problem Decomposition
@@ -60,17 +64,26 @@ def run_decompose(
             logger.debug(f"Subtask ID: {subtask_entry.task_id}")
             subtask_entry.status = Status.RUNNING
             save_state(state, project_root)
+            emitter.subtask_started(
+                subtask_entry.task_id,
+                state.parent_task_id,  # None for root, task_id for nested
+                subtask_entry.description,
+                i,
+                len(state.subtasks),
+            )
 
             try:
                 run_subtask_fn(subtask_entry.task_id, project_root)
                 subtask_entry.status = Status.COMPLETED
                 subtask_entry.failure_reason = ""
                 logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
+                emitter.subtask_completed(subtask_entry.task_id, "COMPLETED")
             except Exception as e:
                 log_exception(e, f"Subtask failed: {subtask_entry.description}")
                 subtask_entry.status = Status.FAILED
                 subtask_entry.failure_reason = str(e)
                 logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → FAILED: {e}")
+                emitter.subtask_completed(subtask_entry.task_id, "FAILED")
                 save_state(state, project_root)
                 failed_subtask = subtask_entry
                 break

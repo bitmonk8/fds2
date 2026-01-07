@@ -33,6 +33,18 @@ class Magnitude(Enum):
 
 
 @dataclass
+class TokenMetrics:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
+
+    def add(self, input_t: int, output_t: int, cached_t: int) -> None:
+        self.input_tokens += input_t
+        self.output_tokens += output_t
+        self.cached_tokens += cached_t
+
+
+@dataclass
 class ProblemState:
     description: str = ""
     requirements: list[str] = field(default_factory=list)
@@ -109,6 +121,7 @@ class EpicState:
     subtasks: list[SubtaskState] = field(default_factory=list)
     execution: ExecutionState = field(default_factory=ExecutionState)
     error: ErrorState = field(default_factory=ErrorState)
+    token_metrics: TokenMetrics = field(default_factory=TokenMetrics)
 
     # Inherited context for subtasks
     parent_problem_description: str = ""

@@ -10,7 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, TYPE_CHECKING
+from typing import AsyncIterator, Optional, TYPE_CHECKING
 
 from .logging_setup import log_claude_invocation, log_exception
 
@@ -42,9 +42,13 @@ class ClaudeResponse:
     duration_ms: int
     session_id: str
     raw: dict
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int
 
     @classmethod
     def from_json(cls, data: dict) -> ClaudeResponse:
+        usage = data.get("usage", {})
         return cls(
             result=data.get("result", ""),
             is_error=data.get("is_error", False),
@@ -52,18 +56,59 @@ class ClaudeResponse:
             duration_ms=data.get("duration_ms", 0),
             session_id=data.get("session_id", ""),
             raw=data,
+            input_tokens=usage.get("input_tokens", 0),
+            output_tokens=usage.get("output_tokens", 0),
+            cached_tokens=usage.get("cache_read_input_tokens", 0),
         )
+
+
+@dataclass
+class StreamText:
+    """Streamed text chunk."""
+    text: str
+
+
+@dataclass
+class StreamToolUse:
+    """Tool use event."""
+    tool_name: str
+    tool_input: dict
+    status: str = "running"
+
+
+@dataclass
+class StreamUsage:
+    """Token usage from streaming."""
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int
+
+
+@dataclass
+class StreamComplete:
+    """Streaming complete with full response."""
+    response: ClaudeResponse
 
 
 class ClaudeClient:
     """Wrapper for invoking Claude Code CLI."""
 
     def __init__(
-        self, project_root: Path, emitter: Optional["EventEmitter"] = None
+        self, project_root: Path, emitter: Optional["EventEmitter"] = None, use_sdk: bool = True
     ):
         self.project_root = project_root
         self._claude_cmd: str | None = None
         self._emitter = emitter
+        self._session_id: str | None = None
+        self._use_sdk = use_sdk and self._sdk_available()
+
+    def _sdk_available(self) -> bool:
+        """Check if claude-agent-sdk is installed."""
+        try:
+            import claude_agent_sdk
+            return True
+        except ImportError:
+            return False
 
     def _get_claude_command(self) -> str:
         """Get the claude command, caching the result."""
@@ -166,7 +211,13 @@ class ClaudeClient:
 
         # Emit completion event for TUI
         if self._emitter:
-            self._emitter.claude_completed(response.cost_usd, response.duration_ms)
+            self._emitter.claude_completed(
+                response.cost_usd,
+                response.duration_ms,
+                response.input_tokens,
+                response.output_tokens,
+                response.cached_tokens,
+            )
 
         if response.is_error:
             err = ClaudeInvocationError(f"Claude Code returned error: {response.result}")
@@ -174,6 +225,64 @@ class ClaudeClient:
             raise err
 
         return response
+
+
+    async def stream(
+        self,
+        prompt: str,
+        continue_session: bool = False,
+    ) -> AsyncIterator:
+        """Stream Claude response with text and tool events.
+
+        Falls back to blocking invoke if SDK unavailable.
+        """
+        if self._use_sdk:
+            async for event in self._stream_sdk(prompt, continue_session):
+                yield event
+        else:
+            # Fallback: blocking call, yield single complete response
+            response = self.invoke(prompt, continue_session)
+            yield StreamComplete(response)
+
+    async def _stream_sdk(
+        self,
+        prompt: str,
+        continue_session: bool,
+    ) -> AsyncIterator:
+        """Stream using claude-agent-sdk."""
+        from claude_agent_sdk import query, ClaudeAgentOptions
+
+        options = ClaudeAgentOptions(
+            allowed_tools=["Read", "Edit", "Write", "Glob", "Grep", "Bash"],
+            cwd=str(self.project_root),
+        )
+
+        if continue_session and self._session_id:
+            options.resume = self._session_id
+
+        async for message in query(prompt=prompt, options=options):
+            # Extract session ID if available
+            if hasattr(message, 'session_id'):
+                self._session_id = message.session_id
+
+            # Yield text blocks
+            if hasattr(message, 'content'):
+                for block in message.content:
+                    if hasattr(block, 'text'):
+                        yield StreamText(block.text)
+                    elif hasattr(block, 'name'):  # Tool use
+                        yield StreamToolUse(
+                            block.name,
+                            getattr(block, 'input', {}),
+                        )
+
+            # Yield usage stats on completion
+            if hasattr(message, 'usage'):
+                yield StreamUsage(
+                    message.usage.input_tokens,
+                    message.usage.output_tokens,
+                    getattr(message.usage, 'cache_read_input_tokens', 0),
+                )
 
 
 class ClaudeInvocationError(Exception):

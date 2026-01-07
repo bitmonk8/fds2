@@ -132,6 +132,7 @@ class Orchestrator:
                         self.project_root,
                         self.claude,
                         self._run_subtask_wrapper,
+                        self.emitter,
                     )
 
                 elif state.phase == Phase.EXECUTE:
