@@ -19,6 +19,7 @@ tests_dir = 'tests'
 # Library source files
 lib_sources = files(
   src_dir / 'mdb_platform.cpp',
+  src_dir / 'mdb_util.cpp',
   src_dir / 'mdb.cpp',
   src_dir / 'midl.cpp',
 )
