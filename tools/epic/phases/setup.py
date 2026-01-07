@@ -15,7 +15,7 @@ from ..state import EpicState, Phase
 logger = logging.getLogger("epic")
 
 
-def run_setup(state: EpicState, project_root: Path, claude: ClaudeClient) -> None:
+async def run_setup(state: EpicState, project_root: Path, claude: ClaudeClient) -> None:
     """
     Phase 0: Setup
 
@@ -38,7 +38,7 @@ def run_setup(state: EpicState, project_root: Path, claude: ClaudeClient) -> Non
 
     # Root task: create branch using Claude-suggested name
     logger.info("  → Asking Claude for branch name...")
-    branch_name = suggest_branch_name(state.problem.description, claude)
+    branch_name = await suggest_branch_name(state.problem.description, claude)
     logger.info(f"  → Creating branch: {branch_name}")
 
     create_branch(branch_name, project_root)
@@ -60,10 +60,10 @@ def has_uncommitted_changes(project_root: Path) -> bool:
     return has_changes
 
 
-def suggest_branch_name(description: str, claude: ClaudeClient) -> str:
+async def suggest_branch_name(description: str, claude: ClaudeClient) -> str:
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
-    response = claude.invoke(prompt, continue_session=False)
+    response = await claude.invoke(prompt, continue_session=False)
 
     branch_name = parse_branch_name(response.result)
     if branch_name:

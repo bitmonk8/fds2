@@ -57,7 +57,7 @@ class Orchestrator:
         self.emitter = emitter or NullEmitter()
         self.claude = ClaudeClient(project_root, self.emitter)
 
-    def run(
+    async def run(
         self,
         problem_description: str | None = None,
         requirements_doc_path: str | None = None,
@@ -77,9 +77,9 @@ class Orchestrator:
             logger.info(f"Requirements pre-captured: {requirements_doc_path}")
 
         save_state(state, self.project_root)
-        self._run_from_state(state)
+        await self._run_from_state(state)
 
-    def resume(self) -> None:
+    async def resume(self) -> None:
         """Resume an existing task from state file."""
         state = load_state(self.project_root)
         if state is None:
@@ -93,17 +93,17 @@ class Orchestrator:
             state.error.recoverable = None
 
         logger.info(f"Resuming from phase: {state.phase.value}")
-        self._run_from_state(state)
+        await self._run_from_state(state)
 
-    def run_subtask(self, task_id: str) -> None:
+    async def run_subtask(self, task_id: str) -> None:
         """Run a subtask by its task ID."""
         state = load_state(self.project_root, task_id)
         if state is None:
             raise OrchestratorError(f"Subtask state not found: {task_id}")
 
-        self._run_from_state(state)
+        await self._run_from_state(state)
 
-    def _run_from_state(self, state: EpicState) -> None:
+    async def _run_from_state(self, state: EpicState) -> None:
         """Execute phases starting from current state."""
         try:
             while state.status == Status.RUNNING:
@@ -121,7 +121,7 @@ class Orchestrator:
 
                 if state.phase == Phase.REQUIREMENTS_CAPTURE:
                     log_subsection("Phase 0: Requirements Capture")
-                    run_requirements_capture(
+                    await run_requirements_capture(
                         state,
                         self.project_root,
                         self.claude,
@@ -131,11 +131,11 @@ class Orchestrator:
 
                 elif state.phase == Phase.SETUP:
                     log_subsection("Phase 1: Setup")
-                    run_setup(state, self.project_root, self.claude)
+                    await run_setup(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.REQUIREMENTS:
                     log_subsection("Phase 2: Requirements")
-                    run_requirements(
+                    await run_requirements(
                         state,
                         self.project_root,
                         self.claude,
@@ -145,15 +145,15 @@ class Orchestrator:
 
                 elif state.phase == Phase.RESEARCH:
                     log_subsection("Phase 3: Research")
-                    run_research(state, self.project_root, self.claude)
+                    await run_research(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.MAGNITUDE:
                     log_subsection("Phase 4: Magnitude")
-                    run_magnitude(state, self.project_root, self.claude)
+                    await run_magnitude(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.DECOMPOSE:
                     log_subsection("Phase 5: Decompose")
-                    run_decompose(
+                    await run_decompose(
                         state,
                         self.project_root,
                         self.claude,
@@ -163,7 +163,7 @@ class Orchestrator:
 
                 elif state.phase == Phase.EXECUTE:
                     log_subsection("Phase 6: Execute")
-                    run_execute(state, self.project_root, self.claude)
+                    await run_execute(state, self.project_root, self.claude)
 
                 duration_ms = int(
                     (datetime.now() - phase_start).total_seconds() * 1000
@@ -201,7 +201,7 @@ class Orchestrator:
             status=state.status.value,
         )
 
-    def _run_subtask_wrapper(self, task_id: str, project_root: Path) -> None:
+    async def _run_subtask_wrapper(self, task_id: str, project_root: Path) -> None:
         """Wrapper to run subtask with a fresh orchestrator."""
         sub_orchestrator = Orchestrator(
             project_root,
@@ -209,7 +209,7 @@ class Orchestrator:
             self.user_output_fn,
             emitter=self.emitter,
         )
-        sub_orchestrator.run_subtask(task_id)
+        await sub_orchestrator.run_subtask(task_id)
 
 
 class OrchestratorError(Exception):

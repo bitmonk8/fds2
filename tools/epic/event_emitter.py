@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
@@ -209,29 +208,16 @@ class TUIEmitter(EventEmitter):
         self.app.post_message(StateUpdated(branch, problem, phase, magnitude, status))
 
     def stream_text(self, text: str) -> None:
-        import logging
-        logger = logging.getLogger("epic")
-        logger.info(f"Emitter.stream_text called, text length={len(text)}")
         from .tui.events import ClaudeStreamText
-        try:
-            # Use call_from_thread to ensure message is processed on main thread
-            self.app.call_from_thread(self.app.post_message, ClaudeStreamText(text))
-            logger.info("Emitter.stream_text: message posted successfully")
-        except Exception as e:
-            logger.error(f"Emitter.stream_text failed: {e}")
+
+        self.app.post_message(ClaudeStreamText(text))
 
     def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
         from .tui.events import ClaudeStreamToolUse
+
         self.app.post_message(ClaudeStreamToolUse(tool_name, tool_input, status))
 
     def stream_clear(self) -> None:
-        import logging
-        logger = logging.getLogger("epic")
-        logger.info("Emitter.stream_clear called")
         from .tui.events import ClaudeStreamClear
-        try:
-            # Use call_from_thread to ensure message is processed on main thread
-            self.app.call_from_thread(self.app.post_message, ClaudeStreamClear())
-            logger.info("Emitter.stream_clear: message posted successfully")
-        except Exception as e:
-            logger.error(f"Emitter.stream_clear failed: {e}")
+
+        self.app.post_message(ClaudeStreamClear())

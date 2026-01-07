@@ -17,7 +17,7 @@ from ..state import EpicState, Phase
 logger = logging.getLogger("epic")
 
 
-def run_research(
+async def run_research(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -39,7 +39,7 @@ def run_research(
         problem_description=state.problem.description,
         requirements=requirements_text,
     )
-    response = claude.invoke(prompt, continue_session=False)
+    response = await claude.invoke(prompt, continue_session=False)
     state.research.codebase_analysis = response.result
 
     # Step 2: External research
@@ -49,7 +49,7 @@ def run_research(
         requirements=requirements_text,
         codebase_analysis=state.research.codebase_analysis,
     )
-    response = claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=True)
     state.research.external_research = response.result
 
     # Step 3: Solution approach
@@ -60,7 +60,7 @@ def run_research(
         codebase_analysis=state.research.codebase_analysis,
         external_research=state.research.external_research,
     )
-    response = claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=True)
     state.research.solution_approach = response.result
 
     state.phase = Phase.MAGNITUDE

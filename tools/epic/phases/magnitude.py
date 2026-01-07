@@ -13,7 +13,7 @@ from ..state import EpicState, Phase, Magnitude
 logger = logging.getLogger("epic")
 
 
-def run_magnitude(
+async def run_magnitude(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -32,7 +32,7 @@ def run_magnitude(
     )
 
     logger.info("  → Analyzing magnitude...")
-    response = claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=True)
 
     magnitude, subtask_count = parse_magnitude_response(response.result)
 

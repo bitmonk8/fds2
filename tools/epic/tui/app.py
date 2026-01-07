@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -108,12 +108,13 @@ class EpicApp(App):
         self._initial_input_tokens = initial_input_tokens
         self._initial_output_tokens = initial_output_tokens
         self._initial_cached_tokens = initial_cached_tokens
-        # Input synchronization
-        self._input_event = threading.Event()
+        # Async input synchronization
+        self._input_event: asyncio.Event = asyncio.Event()
         self._input_response: str = ""
-        self._input_lock = threading.Lock()
         # Multiline input accumulator (backslash continuation)
         self._input_lines: list[str] = []
+        # Track orchestrator task
+        self._orchestrator_task: Optional[asyncio.Task] = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -167,34 +168,31 @@ class EpicApp(App):
         logger.addHandler(self._tui_log_handler)
 
     def _start_orchestrator(self) -> None:
-        """Start orchestrator in worker thread."""
-        self.run_worker(
-            self._run_orchestrator,
-            thread=True,
-            exclusive=True,
-        )
+        """Start orchestrator as async task."""
+        self._orchestrator_task = asyncio.create_task(self._run_orchestrator())
 
-    def _run_orchestrator(self) -> None:
-        """Run orchestrator in worker thread."""
+    async def _run_orchestrator(self) -> None:
+        """Run orchestrator asynchronously."""
         from ..event_emitter import TUIEmitter
         from ..orchestrator import Orchestrator
 
         emitter = TUIEmitter(self)
 
-        def user_input(prompt: str) -> str:
-            """Block until user provides input via TUI."""
-            with self._input_lock:
-                self._input_event.clear()
-                self._input_response = ""
+        async def user_input(prompt: str) -> str:
+            """Await user input via TUI."""
+            self._input_event.clear()
+            self._input_response = ""
 
             # Request input from TUI
             self.post_message(UserInputRequested(prompt))
 
-            # Wait for user to provide input (with timeout)
-            self._input_event.wait(timeout=3600)  # 1 hour timeout
+            # Wait for user to provide input
+            try:
+                await asyncio.wait_for(self._input_event.wait(), timeout=3600)  # 1 hour timeout
+            except asyncio.TimeoutError:
+                return ""
 
-            with self._input_lock:
-                return self._input_response
+            return self._input_response
 
         def user_output(message: str) -> None:
             self.post_message(ActivityUpdate(message.strip()))
@@ -208,9 +206,9 @@ class EpicApp(App):
 
         try:
             if self.resume:
-                orchestrator.resume()
+                await orchestrator.resume()
             else:
-                orchestrator.run(
+                await orchestrator.run(
                     self.problem_description or "",
                     requirements_doc_path=self.requirements_doc_path,
                 )
@@ -353,9 +351,8 @@ class EpicApp(App):
             except Exception:
                 pass
 
-            # Signal the worker thread
-            with self._input_lock:
-                self._input_response = user_text
+            # Signal the async orchestrator
+            self._input_response = user_text
             self._input_event.set()
 
     def on_phase_started(self, event: PhaseStarted) -> None:

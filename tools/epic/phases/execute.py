@@ -23,7 +23,7 @@ from ..state import EpicState, Status
 logger = logging.getLogger("epic")
 
 
-def run_execute(
+async def run_execute(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -56,7 +56,7 @@ def run_execute(
         requirements=requirements_text,
         solution_approach=state.research.solution_approach,
     )
-    response = claude.invoke(prompt, continue_session=False)
+    response = await claude.invoke(prompt, continue_session=False)
     state.execution.solution_document = response.result
     implementation_summary = ""
 
@@ -68,7 +68,7 @@ def run_execute(
         # 5b: Implementation
         logger.info("  → 5b: Implementing solution...")
         prompt = EXECUTE_IMPLEMENT.format(solution_document=state.execution.solution_document)
-        response = claude.invoke(prompt, continue_session=True)
+        response = await claude.invoke(prompt, continue_session=True)
         implementation_summary = response.result
 
         # 5c: Verify task requirements
@@ -79,7 +79,7 @@ def run_execute(
             verification_criteria=verification_criteria,
             implementation_summary=implementation_summary,
         )
-        response = claude.invoke(prompt, continue_session=True)
+        response = await claude.invoke(prompt, continue_session=True)
         task_verification = response.result
 
         # Check if VERIFIED appears anywhere in response (Claude may include preamble)
@@ -91,7 +91,7 @@ def run_execute(
                     failures=task_verification,
                     implementation_summary=implementation_summary,
                 )
-                response = claude.invoke(prompt, continue_session=True)
+                response = await claude.invoke(prompt, continue_session=True)
                 implementation_summary = response.result
                 continue
             else:
@@ -109,7 +109,7 @@ def run_execute(
                     failures=project_failures,
                     implementation_summary=implementation_summary,
                 )
-                response = claude.invoke(prompt, continue_session=True)
+                response = await claude.invoke(prompt, continue_session=True)
                 implementation_summary = response.result
                 continue
             else:
@@ -124,7 +124,7 @@ def run_execute(
         problem_description=state.problem.description,
         implementation_summary=implementation_summary,
     )
-    response = claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=True)
     commit_message = parse_commit_message(response.result)
 
     logger.info("  → Committing changes...")

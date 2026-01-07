@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Tuple, List
+from typing import TYPE_CHECKING, Tuple, List, Callable, Coroutine, Any
 
 if TYPE_CHECKING:
     from ..event_emitter import EventEmitter
@@ -20,7 +20,7 @@ logger = logging.getLogger("epic")
 MAX_REPLAN_ATTEMPTS = 2  # How many times to try re-planning after failures
 
 
-def run_decompose(
+async def run_decompose(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -39,7 +39,7 @@ def run_decompose(
 
     # If subtasks already exist (resuming), skip decomposition
     if not state.subtasks:
-        _create_initial_subtasks(state, project_root, claude)
+        await _create_initial_subtasks(state, project_root, claude)
     else:
         logger.info(f"  → Resuming with {len(state.subtasks)} existing subtasks")
 
@@ -73,7 +73,7 @@ def run_decompose(
             )
 
             try:
-                run_subtask_fn(subtask_entry.task_id, project_root)
+                await run_subtask_fn(subtask_entry.task_id, project_root)
                 subtask_entry.status = Status.COMPLETED
                 subtask_entry.failure_reason = ""
                 logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
@@ -102,12 +102,12 @@ def run_decompose(
                 )
 
             logger.info(f"  → Re-planning attempt {replan_attempts}/{MAX_REPLAN_ATTEMPTS}...")
-            _replan_subtasks(state, project_root, claude, failed_subtask)
+            await _replan_subtasks(state, project_root, claude, failed_subtask)
 
     state.status = Status.COMPLETED
 
 
-def _create_initial_subtasks(
+async def _create_initial_subtasks(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -128,7 +128,7 @@ def _create_initial_subtasks(
     )
 
     logger.info(f"  → Breaking into {subtask_count} subtasks...")
-    response = claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=True)
 
     subtask_data = parse_subtasks(response.result)
     if not subtask_data:
@@ -155,7 +155,7 @@ def _create_initial_subtasks(
     save_state(state, project_root)
 
 
-def _replan_subtasks(
+async def _replan_subtasks(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -175,7 +175,7 @@ def _replan_subtasks(
         remaining_subtasks="\n".join(f"- {d}" for d in remaining) if remaining else "(none)",
     )
 
-    response = claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=True)
 
     new_subtask_data = parse_subtasks(response.result, section_marker="REVISED_SUBTASKS:")
     if not new_subtask_data:

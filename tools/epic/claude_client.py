@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import shutil
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import AsyncIterator, Optional, TYPE_CHECKING
+from typing import Optional, TYPE_CHECKING
 
 from .logging_setup import log_claude_invocation, log_exception
 
@@ -62,53 +62,16 @@ class ClaudeResponse:
         )
 
 
-@dataclass
-class StreamText:
-    """Streamed text chunk."""
-    text: str
-
-
-@dataclass
-class StreamToolUse:
-    """Tool use event."""
-    tool_name: str
-    tool_input: dict
-    status: str = "running"
-
-
-@dataclass
-class StreamUsage:
-    """Token usage from streaming."""
-    input_tokens: int
-    output_tokens: int
-    cached_tokens: int
-
-
-@dataclass
-class StreamComplete:
-    """Streaming complete with full response."""
-    response: ClaudeResponse
-
-
 class ClaudeClient:
     """Wrapper for invoking Claude Code CLI."""
 
     def __init__(
-        self, project_root: Path, emitter: Optional["EventEmitter"] = None, use_sdk: bool = True
+        self, project_root: Path, emitter: Optional["EventEmitter"] = None
     ):
         self.project_root = project_root
         self._claude_cmd: str | None = None
         self._emitter = emitter
         self._session_id: str | None = None
-        self._use_sdk = use_sdk and self._sdk_available()
-
-    def _sdk_available(self) -> bool:
-        """Check if claude-agent-sdk is installed."""
-        try:
-            import claude_agent_sdk
-            return True
-        except ImportError:
-            return False
 
     def _get_claude_command(self) -> str:
         """Get the claude command, caching the result."""
@@ -122,7 +85,7 @@ class ClaudeClient:
                 )
         return self._claude_cmd
 
-    def invoke(
+    async def invoke(
         self,
         prompt: str,
         continue_session: bool = False,
@@ -163,17 +126,28 @@ class ClaudeClient:
         env.pop("CLAUDE_CODE_ENTRYPOINT", None)
 
         try:
-            result = subprocess.run(
-                cmd,
-                input=prompt,
-                capture_output=True,
-                text=True,
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
                 cwd=self.project_root,
-                timeout=1800,  # 30 minute timeout
                 env=env,
             )
-        except subprocess.TimeoutExpired as e:
-            err = ClaudeInvocationError(f"Claude Code timed out after 1800 seconds: {e}")
+
+            stdout, stderr = await asyncio.wait_for(
+                process.communicate(input=prompt.encode()),
+                timeout=1800,  # 30 minute timeout
+            )
+
+            stdout_text = stdout.decode()
+            stderr_text = stderr.decode()
+            returncode = process.returncode
+
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+            err = ClaudeInvocationError("Claude Code timed out after 1800 seconds")
             log_exception(err, "Claude Code invocation timeout")
             raise err
         except FileNotFoundError:
@@ -181,17 +155,17 @@ class ClaudeClient:
             log_exception(err, "Claude Code CLI not found")
             raise err
 
-        if result.returncode != 0 and not result.stdout:
+        if returncode != 0 and not stdout_text:
             err = ClaudeInvocationError(
-                f"Claude Code failed with exit code {result.returncode}: {result.stderr}"
+                f"Claude Code failed with exit code {returncode}: {stderr_text}"
             )
-            log_exception(err, f"Claude Code exit code {result.returncode}")
+            log_exception(err, f"Claude Code exit code {returncode}")
             raise err
 
         try:
-            data = json.loads(result.stdout)
+            data = json.loads(stdout_text)
         except json.JSONDecodeError as e:
-            err = ClaudeInvocationError(f"Invalid JSON from Claude Code: {e}\nOutput: {result.stdout[:500]}")
+            err = ClaudeInvocationError(f"Invalid JSON from Claude Code: {e}\nOutput: {stdout_text[:500]}")
             log_exception(err, "JSON parse error from Claude Code")
             raise err
 
@@ -230,64 +204,6 @@ class ClaudeClient:
             raise err
 
         return response
-
-
-    async def stream(
-        self,
-        prompt: str,
-        continue_session: bool = False,
-    ) -> AsyncIterator:
-        """Stream Claude response with text and tool events.
-
-        Falls back to blocking invoke if SDK unavailable.
-        """
-        if self._use_sdk:
-            async for event in self._stream_sdk(prompt, continue_session):
-                yield event
-        else:
-            # Fallback: blocking call, yield single complete response
-            response = self.invoke(prompt, continue_session)
-            yield StreamComplete(response)
-
-    async def _stream_sdk(
-        self,
-        prompt: str,
-        continue_session: bool,
-    ) -> AsyncIterator:
-        """Stream using claude-agent-sdk."""
-        from claude_agent_sdk import query, ClaudeAgentOptions
-
-        options = ClaudeAgentOptions(
-            allowed_tools=["Read", "Edit", "Write", "Glob", "Grep", "Bash"],
-            cwd=str(self.project_root),
-        )
-
-        if continue_session and self._session_id:
-            options.resume = self._session_id
-
-        async for message in query(prompt=prompt, options=options):
-            # Extract session ID if available
-            if hasattr(message, 'session_id'):
-                self._session_id = message.session_id
-
-            # Yield text blocks
-            if hasattr(message, 'content'):
-                for block in message.content:
-                    if hasattr(block, 'text'):
-                        yield StreamText(block.text)
-                    elif hasattr(block, 'name'):  # Tool use
-                        yield StreamToolUse(
-                            block.name,
-                            getattr(block, 'input', {}),
-                        )
-
-            # Yield usage stats on completion
-            if hasattr(message, 'usage'):
-                yield StreamUsage(
-                    message.usage.input_tokens,
-                    message.usage.output_tokens,
-                    getattr(message.usage, 'cache_read_input_tokens', 0),
-                )
 
 
 class ClaudeInvocationError(Exception):

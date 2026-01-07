@@ -14,7 +14,7 @@ from ..state import EpicState, Phase
 logger = logging.getLogger("epic")
 
 
-def run_requirements_capture(
+async def run_requirements_capture(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -41,7 +41,7 @@ def run_requirements_capture(
 
     while True:
         logger.info("  → Invoking Claude Code...")
-        response = claude.invoke(prompt, continue_session=continue_session)
+        response = await claude.invoke(prompt, continue_session=continue_session)
         continue_session = True
 
         result = response.result.strip()
@@ -73,7 +73,7 @@ def run_requirements_capture(
 
     # Finalization: generate document and get approval
     logger.info("  → Generating requirements document")
-    response = claude.invoke(CAPTURE_FINALIZE, continue_session=True)
+    response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True)
     result = response.result.strip()
 
     # Parse document content and filename
@@ -105,7 +105,7 @@ def run_requirements_capture(
             feedback = user_input_fn("> ")
             if feedback:
                 prompt = f"The user wants changes to the document:\n\n{feedback}\n\nPlease regenerate the document with these changes."
-                response = claude.invoke(prompt, continue_session=True)
+                response = await claude.invoke(prompt, continue_session=True)
                 doc_content, new_filename = parse_document(response.result.strip())
                 if new_filename:
                     filename = new_filename
@@ -120,7 +120,7 @@ def run_requirements_capture(
             edits = user_input_fn("> ")
             if edits:
                 prompt = f"User edits:\n\n{edits}\n\nIncorporate these into the document."
-                response = claude.invoke(prompt, continue_session=True)
+                response = await claude.invoke(prompt, continue_session=True)
                 doc_content, new_filename = parse_document(response.result.strip())
                 if new_filename:
                     filename = new_filename

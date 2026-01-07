@@ -13,7 +13,7 @@ from ..state import EpicState, Phase
 logger = logging.getLogger("epic")
 
 
-def run_requirements(
+async def run_requirements(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
@@ -39,7 +39,7 @@ def run_requirements(
                 document_content=doc_content,
                 problem_description=state.problem.description,
             )
-            response = claude.invoke(prompt, continue_session=False)
+            response = await claude.invoke(prompt, continue_session=False)
             result = response.result.strip()
 
             requirements = parse_requirements(result)
