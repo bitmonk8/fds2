@@ -214,7 +214,8 @@ class TUIEmitter(EventEmitter):
         logger.info(f"Emitter.stream_text called, text length={len(text)}")
         from .tui.events import ClaudeStreamText
         try:
-            self.app.post_message(ClaudeStreamText(text))
+            # Use call_from_thread to ensure message is processed on main thread
+            self.app.call_from_thread(self.app.post_message, ClaudeStreamText(text))
             logger.info("Emitter.stream_text: message posted successfully")
         except Exception as e:
             logger.error(f"Emitter.stream_text failed: {e}")
@@ -229,7 +230,8 @@ class TUIEmitter(EventEmitter):
         logger.info("Emitter.stream_clear called")
         from .tui.events import ClaudeStreamClear
         try:
-            self.app.post_message(ClaudeStreamClear())
+            # Use call_from_thread to ensure message is processed on main thread
+            self.app.call_from_thread(self.app.post_message, ClaudeStreamClear())
             logger.info("Emitter.stream_clear: message posted successfully")
         except Exception as e:
             logger.error(f"Emitter.stream_clear failed: {e}")
