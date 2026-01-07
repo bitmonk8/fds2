@@ -473,3 +473,34 @@ void mdb_cursor_unref(MDB_cursor *mc);
  * @return 0 on success, non-zero on failure.
  */
 int mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all);
+
+/*----------------------------------------------------------------------------
+ * Debug Helper Functions
+ *----------------------------------------------------------------------------*/
+
+#if MDB_DEBUG
+/** Return the page number of mp which may be sub-page, for debug output.
+ * @param[in] mp the page
+ * @return the page number
+ */
+pgno_t mdb_dbg_pgno(MDB_page *mp);
+
+/** Return a string describing the type of a leaf node.
+ * @param[in] n the node
+ * @return descriptive string
+ */
+const char *mdb_leafnode_type(MDB_node *n);
+
+/** Display a key in hexadecimal and return the address of the result.
+ * @param[in] key the key to display
+ * @param[in] buf the buffer to write into. Should always be #DKBUF.
+ * @return The key in hexadecimal form.
+ */
+char *mdb_dkey(MDB_val *key, char *buf);
+
+/** Display all the keys in the page.
+ * Debug function to dump page contents to stderr.
+ * @param[in] mp the page to display
+ */
+void mdb_page_list(MDB_page *mp);
+#endif /* MDB_DEBUG */
