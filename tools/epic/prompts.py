@@ -1,6 +1,100 @@
 """Prompt templates for each phase of epic orchestration."""
 
-# Phase 0: Setup - Branch Name Generation
+# Phase 0: Requirements Capture - Interactive Document Creation
+
+CAPTURE_INITIAL = """You are helping create a requirements document for a software task.
+
+USER'S INITIAL DESCRIPTION:
+{problem_description}
+
+Your job is to have a conversation with the user to understand:
+1. WHY - The motivation, business value, or problem being solved
+2. WHAT - The concrete deliverables and scope
+3. SUCCESS CRITERIA - Specific, verifiable conditions that define completion
+
+Ask focused questions one at a time. Be conversational but efficient.
+Don't ask about implementation details - focus on requirements and outcomes.
+
+RESPONSE FORMAT:
+If you need more information, respond with:
+MESSAGE: <your question or comment to the user>
+
+When you have gathered enough information to write a complete requirements document, respond with:
+READY_TO_FINALIZE
+
+Start by asking about the WHY - what problem is being solved or what value will this provide?"""
+
+CAPTURE_FOLLOWUP = """The user responded:
+
+{user_response}
+
+Continue the conversation. Ask follow-up questions to clarify:
+- WHY (motivation/business value) - if not yet clear
+- WHAT (concrete deliverables) - if not yet clear
+- SUCCESS CRITERIA (how to verify completion) - if not yet clear
+
+RESPONSE FORMAT:
+If you need more information, respond with:
+MESSAGE: <your question or comment to the user>
+
+When you have gathered enough information to write a complete requirements document, respond with:
+READY_TO_FINALIZE"""
+
+CAPTURE_FINALIZE = """Based on the conversation, create a requirements document.
+
+ORIGINAL PROBLEM DESCRIPTION:
+{problem_description}
+
+Create a markdown document with this structure:
+1. A descriptive title based on the task
+2. WHY section - motivation and value
+3. WHAT section - concrete deliverables
+4. SUCCESS CRITERIA section - checkboxes with verifiable conditions
+
+Also generate a filename in the format: epic_<short-slug>_requirements.md
+The slug should be 2-4 words capturing the essence of the task.
+
+RESPONSE FORMAT:
+FILENAME: <filename.md>
+
+```markdown
+# <Title>
+
+## Why
+<motivation and business value>
+
+## What
+<concrete deliverables and scope>
+
+## Success Criteria
+- [ ] <specific verifiable criterion 1>
+- [ ] <specific verifiable criterion 2>
+- [ ] <specific verifiable criterion 3>
+```"""
+
+# Phase 2: Requirements Extraction
+
+REQUIREMENTS_EXTRACT = """Extract requirements from this requirements document.
+
+DOCUMENT CONTENT:
+{document_content}
+
+ORIGINAL PROBLEM DESCRIPTION:
+{problem_description}
+
+Extract the key requirements and success criteria from the document.
+Focus on actionable, verifiable items.
+
+RESPONSE FORMAT:
+REQUIREMENTS:
+- <requirement 1>
+- <requirement 2>
+- <requirement 3>
+...
+
+Each requirement should be a single, clear statement that can be verified."""
+
+# Phase 1: Setup - Branch Name Generation
 
 BRANCH_NAME = """Suggest a git branch name for this task.
 
@@ -28,50 +122,7 @@ RESPONSE FORMAT:
 Respond with EXACTLY this format (nothing else):
 BRANCH: epic/<your-slug>"""
 
-# Phase 1: Requirements Gathering
-
-REQUIREMENTS_INITIAL = """You are helping gather requirements for a software task.
-
-USER'S PROBLEM DESCRIPTION:
-{problem_description}
-
-Your job is to:
-1. Understand what the user wants to accomplish
-2. Identify any ambiguities or missing information
-3. Either ask a clarifying question OR confirm the requirements
-
-RESPONSE FORMAT:
-If you need clarification, respond with EXACTLY this format:
-QUESTION: <your single clarifying question>
-
-If requirements are clear and complete, respond with EXACTLY this format:
-APPROVED
-REQUIREMENTS:
-- <requirement 1>
-- <requirement 2>
-...
-
-Be thorough but concise. Focus on functional requirements that can be verified."""
-
-REQUIREMENTS_FOLLOWUP = """The user responded to your question:
-
-USER'S RESPONSE:
-{user_response}
-
-Continue gathering requirements. Either ask another clarifying question or approve the requirements.
-
-RESPONSE FORMAT:
-If you need more clarification, respond with EXACTLY this format:
-QUESTION: <your single clarifying question>
-
-If requirements are now clear and complete, respond with EXACTLY this format:
-APPROVED
-REQUIREMENTS:
-- <requirement 1>
-- <requirement 2>
-..."""
-
-# Phase 2: Research
+# Phase 3: Research
 
 RESEARCH_CODEBASE = """Analyze the codebase to understand how to implement this task.
 

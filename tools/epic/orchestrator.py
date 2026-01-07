@@ -19,6 +19,7 @@ from .state import (
     save_state,
 )
 from .phases import (
+    run_requirements_capture,
     run_setup,
     run_requirements,
     run_research,
@@ -30,6 +31,7 @@ from .phases import (
 logger = logging.getLogger("epic")
 
 PHASE_ORDER = [
+    Phase.REQUIREMENTS_CAPTURE,
     Phase.SETUP,
     Phase.REQUIREMENTS,
     Phase.RESEARCH,
@@ -103,12 +105,22 @@ class Orchestrator:
                 self.emitter.phase_started(state.phase.value, phase_index)
                 self._emit_state_update(state)
 
-                if state.phase == Phase.SETUP:
-                    log_subsection("Phase 0: Setup")
+                if state.phase == Phase.REQUIREMENTS_CAPTURE:
+                    log_subsection("Phase 0: Requirements Capture")
+                    run_requirements_capture(
+                        state,
+                        self.project_root,
+                        self.claude,
+                        self.user_input_fn,
+                        self.user_output_fn,
+                    )
+
+                elif state.phase == Phase.SETUP:
+                    log_subsection("Phase 1: Setup")
                     run_setup(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.REQUIREMENTS:
-                    log_subsection("Phase 1: Requirements")
+                    log_subsection("Phase 2: Requirements")
                     run_requirements(
                         state,
                         self.project_root,
@@ -118,15 +130,15 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.RESEARCH:
-                    log_subsection("Phase 2: Research")
+                    log_subsection("Phase 3: Research")
                     run_research(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.MAGNITUDE:
-                    log_subsection("Phase 3: Magnitude")
+                    log_subsection("Phase 4: Magnitude")
                     run_magnitude(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.DECOMPOSE:
-                    log_subsection("Phase 4: Decompose")
+                    log_subsection("Phase 5: Decompose")
                     run_decompose(
                         state,
                         self.project_root,
@@ -136,7 +148,7 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.EXECUTE:
-                    log_subsection("Phase 5: Execute")
+                    log_subsection("Phase 6: Execute")
                     run_execute(state, self.project_root, self.claude)
 
                 duration_ms = int(

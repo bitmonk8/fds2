@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -10,7 +11,7 @@ from typing import Optional
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
-from textual.widgets import Footer, Header
+from textual.widgets import Footer, Header, Input
 
 from .events import (
     ActivityUpdate,
@@ -26,9 +27,11 @@ from .events import (
     StateUpdated,
     SubtaskCompleted,
     SubtaskStarted,
+    UserInputRequested,
+    UserInputProvided,
 )
 from .log_handler import TUILogHandler
-from .widgets import ActivityPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
+from .widgets import ActivityPanel, ConversationPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
 from ..state import cleanup_state_file
 
 
@@ -91,6 +94,10 @@ class EpicApp(App):
         self.resume = resume
         self.started_at = datetime.now()
         self._tui_log_handler: Optional[TUILogHandler] = None
+        # Input synchronization
+        self._input_event = threading.Event()
+        self._input_response: str = ""
+        self._input_lock = threading.Lock()
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -99,6 +106,7 @@ class EpicApp(App):
             TaskTreePanel(id="task-tree"),
             Vertical(
                 ActivityPanel(id="activity"),
+                ConversationPanel(id="conversation"),
                 StreamPanel(id="stream"),
                 LogPanel(id="logs"),
                 id="right-panels",
@@ -154,8 +162,19 @@ class EpicApp(App):
         emitter = TUIEmitter(self)
 
         def user_input(prompt: str) -> str:
-            # TUI mode doesn't support interactive input
-            return ""
+            """Block until user provides input via TUI."""
+            with self._input_lock:
+                self._input_event.clear()
+                self._input_response = ""
+
+            # Request input from TUI
+            self.post_message(UserInputRequested(prompt))
+
+            # Wait for user to provide input (with timeout)
+            self._input_event.wait(timeout=3600)  # 1 hour timeout
+
+            with self._input_lock:
+                return self._input_response
 
         def user_output(message: str) -> None:
             self.post_message(ActivityUpdate(message.strip()))
@@ -177,16 +196,6 @@ class EpicApp(App):
             self.post_message(OrchestratorComplete(success=False, error=str(e)))
 
     # Event handlers
-    def on_phase_started(self, event: PhaseStarted) -> None:
-        summary = self.query_one("#summary", SummaryPanel)
-        summary.current_phase = event.phase
-
-        tree = self.query_one("#task-tree", TaskTreePanel)
-        tree.update_phase_status(event.phase, "running")
-
-        activity = self.query_one("#activity", ActivityPanel)
-        activity.activity = f"Phase: {event.phase}"
-
     def on_phase_completed(self, event: PhaseCompleted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
         tree.update_phase_status(event.phase, "completed", event.duration_ms)
@@ -273,3 +282,44 @@ class EpicApp(App):
         """Clear the stream panel."""
         stream = self.query_one("#stream", StreamPanel)
         stream.clear()
+
+    def on_user_input_requested(self, event: UserInputRequested) -> None:
+        """Handle request for user input from orchestrator."""
+        conversation = self.query_one("#conversation", ConversationPanel)
+        conversation.add_class("active")
+        conversation.show_prompt(event.prompt)
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        """Handle user input submission."""
+        if event.input.id == "conversation-input":
+            user_text = event.value.strip()
+
+            # Show user's response in conversation
+            conversation = self.query_one("#conversation", ConversationPanel)
+            if user_text:
+                conversation.add_message("user", user_text)
+            conversation.clear_input()
+            conversation.input_enabled = False
+
+            # Signal the worker thread
+            with self._input_lock:
+                self._input_response = user_text
+            self._input_event.set()
+
+    def on_phase_started(self, event: PhaseStarted) -> None:
+        """Handle phase start - show/hide conversation panel."""
+        summary = self.query_one("#summary", SummaryPanel)
+        summary.current_phase = event.phase
+
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree.update_phase_status(event.phase, "running")
+
+        activity = self.query_one("#activity", ActivityPanel)
+        activity.activity = f"Phase: {event.phase}"
+
+        # Show conversation panel only during REQUIREMENTS_CAPTURE
+        conversation = self.query_one("#conversation", ConversationPanel)
+        if event.phase == "REQUIREMENTS_CAPTURE":
+            conversation.add_class("active")
+        else:
+            conversation.remove_class("active")

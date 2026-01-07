@@ -149,3 +149,19 @@ class ClaudeStreamClear(Message):
 
     def __init__(self) -> None:
         super().__init__()
+
+
+class UserInputRequested(Message):
+    """Emitted when the orchestrator needs user input."""
+
+    def __init__(self, prompt: str) -> None:
+        self.prompt = prompt
+        super().__init__()
+
+
+class UserInputProvided(Message):
+    """Emitted when the user provides input."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        super().__init__()

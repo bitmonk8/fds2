@@ -1,4 +1,4 @@
-"""Phase 1: Requirements gathering - iterative problem documentation."""
+"""Phase 2: Requirements extraction from document."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from ..claude_client import ClaudeClient
-from ..prompts import REQUIREMENTS_INITIAL, REQUIREMENTS_FOLLOWUP
+from ..prompts import REQUIREMENTS_EXTRACT
 from ..state import EpicState, Phase
 
 logger = logging.getLogger("epic")
@@ -21,65 +21,48 @@ def run_requirements(
     user_output_fn,
 ) -> None:
     """
-    Phase 1: Requirements Gathering
+    Phase 2: Requirements Extraction
 
-    Iteratively document problem and requirements until user approves.
+    Extract requirements from the requirements document created in Phase 0.
     """
-    logger.info("Phase 1: Requirements Gathering")
+    logger.info("Phase 2: Requirements Extraction")
 
-    # First invocation with initial problem
-    prompt = REQUIREMENTS_INITIAL.format(problem_description=state.problem.description)
-    continue_session = False
+    # Check if we have a requirements document
+    if state.problem.requirements_document_path:
+        doc_path = project_root / state.problem.requirements_document_path
+        if doc_path.exists():
+            logger.info(f"  → Reading requirements from {state.problem.requirements_document_path}")
+            doc_content = doc_path.read_text(encoding="utf-8")
 
-    while True:
-        logger.info("  → Invoking Claude Code...")
-        response = claude.invoke(prompt, continue_session=continue_session)
-        continue_session = True
+            # Use Claude to extract structured requirements
+            prompt = REQUIREMENTS_EXTRACT.format(
+                document_content=doc_content,
+                problem_description=state.problem.description,
+            )
+            response = claude.invoke(prompt, continue_session=False)
+            result = response.result.strip()
 
-        result = response.result.strip()
-
-        # Check if approved
-        if result.startswith("APPROVED"):
             requirements = parse_requirements(result)
             if requirements:
                 state.problem.requirements = requirements
                 state.problem.user_approved = True
                 state.phase = Phase.RESEARCH
-                logger.info("  → Requirements approved")
+                logger.info(f"  → Extracted {len(requirements)} requirements")
                 return
             else:
-                logger.warning("  → APPROVED but no requirements parsed, continuing...")
-
-        # Extract question
-        question = parse_question(result)
-        if question:
-            logger.info("  → Awaiting user confirmation")
-            user_output_fn(f"\n{question}\n")
-            user_response = user_input_fn("> ")
-            prompt = REQUIREMENTS_FOLLOWUP.format(user_response=user_response)
-        else:
-            # Unexpected response format, treat as needing user input
-            logger.warning("  → Unexpected response format")
-            user_output_fn(f"\nClaude's response:\n{result}\n")
-            user_output_fn("\nPlease provide additional input or type 'approve' to accept:\n")
-            user_response = user_input_fn("> ")
-
-            if user_response.lower().strip() == "approve":
-                # User forcing approval
+                logger.warning("  → Failed to extract requirements, using document as single requirement")
+                state.problem.requirements = [f"Implement as specified in {state.problem.requirements_document_path}"]
                 state.problem.user_approved = True
                 state.phase = Phase.RESEARCH
-                logger.info("  → Requirements approved (user override)")
                 return
+        else:
+            logger.warning(f"  → Requirements document not found: {doc_path}")
 
-            prompt = REQUIREMENTS_FOLLOWUP.format(user_response=user_response)
-
-
-def parse_question(response: str) -> str | None:
-    """Extract question from QUESTION: format."""
-    match = re.search(r"QUESTION:\s*(.+?)(?:\n|$)", response, re.IGNORECASE)
-    if match:
-        return match.group(1).strip()
-    return None
+    # Fallback: no document, use problem description directly
+    logger.info("  → No requirements document, using problem description")
+    state.problem.requirements = [state.problem.description]
+    state.problem.user_approved = True
+    state.phase = Phase.RESEARCH
 
 
 def parse_requirements(response: str) -> list[str]:

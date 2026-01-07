@@ -10,7 +10,7 @@ from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.reactive import reactive
 from textual.widget import Widget
-from textual.widgets import Static, Tree, RichLog
+from textual.widgets import Static, Tree, RichLog, Input
 
 
 class SummaryPanel(Static):
@@ -89,8 +89,9 @@ class SummaryPanel(Static):
             pass
 
 
-PHASE_NAMES = ["SETUP", "REQUIREMENTS", "RESEARCH", "MAGNITUDE", "DECOMPOSE", "EXECUTE"]
+PHASE_NAMES = ["REQUIREMENTS_CAPTURE", "SETUP", "REQUIREMENTS", "RESEARCH", "MAGNITUDE", "DECOMPOSE", "EXECUTE"]
 PHASE_DISPLAY = {
+    "REQUIREMENTS_CAPTURE": "Capture",
     "SETUP": "Setup",
     "REQUIREMENTS": "Requirements",
     "RESEARCH": "Research",
@@ -313,3 +314,88 @@ class StreamPanel(Widget):
         """Clear the stream panel."""
         log = self.query_one("#stream-log", RichLog)
         log.clear()
+
+
+class ConversationPanel(Widget):
+    """Panel for conversation with user during requirements capture."""
+
+    DEFAULT_CSS = """
+    ConversationPanel {
+        height: 1fr;
+        border: solid magenta;
+        padding: 0 1;
+        display: none;
+    }
+
+    ConversationPanel.active {
+        display: block;
+    }
+
+    ConversationPanel #conversation-log {
+        height: 1fr;
+        margin-bottom: 1;
+    }
+
+    ConversationPanel #conversation-input {
+        dock: bottom;
+        height: 3;
+    }
+    """
+
+    input_enabled: reactive[bool] = reactive(False)
+
+    def compose(self) -> ComposeResult:
+        yield RichLog(id="conversation-log", highlight=True, markup=True, auto_scroll=True)
+        yield Input(id="conversation-input", placeholder="Type your response...")
+
+    def on_mount(self) -> None:
+        self._update_input_state()
+
+    def watch_input_enabled(self) -> None:
+        self._update_input_state()
+
+    def _update_input_state(self) -> None:
+        try:
+            inp = self.query_one("#conversation-input", Input)
+            inp.disabled = not self.input_enabled
+            if self.input_enabled:
+                inp.focus()
+        except Exception:
+            pass
+
+    def add_message(self, role: str, text: str) -> None:
+        """Add a message to the conversation."""
+        try:
+            log = self.query_one("#conversation-log", RichLog)
+        except Exception:
+            return
+
+        if role == "assistant":
+            log.write(f"\n[cyan bold]Agent:[/cyan bold]")
+            log.write(escape(text))
+        elif role == "user":
+            log.write(f"\n[green bold]You:[/green bold] {escape(text)}")
+        else:
+            log.write(escape(text))
+
+    def show_prompt(self, prompt: str) -> None:
+        """Show a prompt and enable input."""
+        if prompt:
+            self.add_message("assistant", prompt)
+        self.input_enabled = True
+
+    def clear_input(self) -> None:
+        """Clear the input field."""
+        try:
+            inp = self.query_one("#conversation-input", Input)
+            inp.value = ""
+        except Exception:
+            pass
+
+    def get_input_value(self) -> str:
+        """Get current input value."""
+        try:
+            inp = self.query_one("#conversation-input", Input)
+            return inp.value
+        except Exception:
+            return ""

@@ -12,6 +12,7 @@ from typing import Optional
 
 
 class Phase(Enum):
+    REQUIREMENTS_CAPTURE = "REQUIREMENTS_CAPTURE"
     SETUP = "SETUP"
     REQUIREMENTS = "REQUIREMENTS"
     RESEARCH = "RESEARCH"
@@ -49,6 +50,7 @@ class ProblemState:
     description: str = ""
     requirements: list[str] = field(default_factory=list)
     user_approved: bool = False
+    requirements_document_path: str = ""
 
 
 @dataclass
@@ -112,7 +114,7 @@ class EpicState:
     parent_task_id: Optional[str] = None
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
-    phase: Phase = Phase.SETUP
+    phase: Phase = Phase.REQUIREMENTS_CAPTURE
     branch: str = ""
     status: Status = Status.RUNNING
 
@@ -160,7 +162,7 @@ class EpicState:
         state.parent_task_id = data.get("parent_task_id")
         state.created_at = data.get("created_at", datetime.now().isoformat())
         state.updated_at = data.get("updated_at", datetime.now().isoformat())
-        state.phase = Phase(data.get("phase", "SETUP"))
+        state.phase = Phase(data.get("phase", "REQUIREMENTS_CAPTURE"))
         state.branch = data.get("branch", "")
         state.status = Status(data.get("status", "RUNNING"))
 
@@ -169,6 +171,7 @@ class EpicState:
             description=problem_data.get("description", ""),
             requirements=problem_data.get("requirements", []),
             user_approved=problem_data.get("user_approved", False),
+            requirements_document_path=problem_data.get("requirements_document_path", ""),
         )
 
         research_data = data.get("research", {})
