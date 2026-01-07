@@ -1,0 +1,464 @@
+/** @file mdb_txn.h
+ *	@brief LMDB Transaction Structures and Operations
+ *
+ *	This header contains the transaction structures (MDB_txn, MDB_ntxn),
+ *	transaction state flags (DbStateFlags, TxnFlags), the auxiliary
+ *	database info structure (MDB_dbx), transaction end constants,
+ *	and declarations for all transaction-related functions.
+ */
+/*
+ * Copyright 2011-2021 Howard Chu, Symas Corp.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted only as authorized by the OpenLDAP
+ * Public License.
+ *
+ * A copy of this license is available in the file LICENSE in the
+ * top-level directory of the distribution or, alternatively, at
+ * <http://www.OpenLDAP.org/license.html>.
+ */
+#pragma once
+
+#include "mdb_internal.h"
+#include "mdb_lock.h"
+#include "mdb_meta.h"
+
+/*============================================================================
+ * Forward Declarations
+ *============================================================================*/
+
+struct MDB_cursor;
+struct MDB_xcursor;
+struct MDB_page;
+struct MDB_env;
+
+/*============================================================================
+ * Auxiliary Database Info Structure
+ *============================================================================*/
+
+	/** Auxiliary DB info.
+	 *	The information here is mostly static/read-only. There is
+	 *	only a single copy of this record in the environment.
+	 */
+typedef struct MDB_dbx {
+	MDB_val		md_name;		/**< name of the database */
+	MDB_cmp_func	*md_cmp;	/**< function for comparing keys */
+	MDB_cmp_func	*md_dcmp;	/**< function for comparing data items */
+	MDB_rel_func	*md_rel;	/**< user relocate function */
+	void		*md_relctx;		/**< user-provided context for md_rel */
+} MDB_dbx;
+
+/*============================================================================
+ * Database State Flags
+ *============================================================================*/
+
+/** @defgroup mt_dbflag	Transaction DB Flags
+ *	@ingroup internal
+ * @{
+ */
+enum class DbStateFlags : unsigned char {
+	None     = 0x00,		/**< no flags */
+	Dirty    = 0x01,		/**< DB was written in this txn */
+	Stale    = 0x02,		/**< Named-DB record is older than txnID */
+	New      = 0x04,		/**< Named-DB handle opened in this txn */
+	Valid    = 0x08,		/**< DB handle is valid, see also #MDB_VALID */
+	UsrValid = 0x10,		/**< As #DB_VALID, but not set for #FREE_DBI */
+	DupData  = 0x20			/**< DB is #MDB_DUPSORT data */
+};
+
+/** Bitwise OR for DbStateFlags */
+constexpr DbStateFlags operator|(DbStateFlags a, DbStateFlags b) noexcept {
+	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) | static_cast<unsigned char>(b));
+}
+/** Bitwise AND for DbStateFlags */
+constexpr DbStateFlags operator&(DbStateFlags a, DbStateFlags b) noexcept {
+	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) & static_cast<unsigned char>(b));
+}
+/** Bitwise XOR for DbStateFlags */
+constexpr DbStateFlags operator^(DbStateFlags a, DbStateFlags b) noexcept {
+	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) ^ static_cast<unsigned char>(b));
+}
+/** Bitwise NOT for DbStateFlags */
+constexpr DbStateFlags operator~(DbStateFlags a) noexcept {
+	return static_cast<DbStateFlags>(~static_cast<unsigned char>(a));
+}
+/** Bitwise OR-assign for DbStateFlags */
+constexpr DbStateFlags& operator|=(DbStateFlags& a, DbStateFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for DbStateFlags */
+constexpr DbStateFlags& operator&=(DbStateFlags& a, DbStateFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for DbStateFlags */
+constexpr DbStateFlags& operator^=(DbStateFlags& a, DbStateFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if DbStateFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(DbStateFlags a) noexcept {
+	return static_cast<unsigned char>(a) == 0;
+}
+/** Backward compatibility macros */
+#define DB_DIRTY	static_cast<unsigned char>(DbStateFlags::Dirty)
+#define DB_STALE	static_cast<unsigned char>(DbStateFlags::Stale)
+#define DB_NEW		static_cast<unsigned char>(DbStateFlags::New)
+#define DB_VALID	static_cast<unsigned char>(DbStateFlags::Valid)
+#define DB_USRVALID	static_cast<unsigned char>(DbStateFlags::UsrValid)
+#define DB_DUPDATA	static_cast<unsigned char>(DbStateFlags::DupData)
+/** @} */
+
+/*============================================================================
+ * Transaction Flags
+ *============================================================================*/
+
+/** @defgroup mdb_txn	Transaction Flags
+ *	@ingroup internal
+ *	@{
+ */
+enum class TxnFlags : unsigned {
+	None       = 0,
+	/** #mdb_txn_begin() flags - combined mask */
+	BeginFlags = MDB_NOMETASYNC|MDB_NOSYNC|MDB_RDONLY,
+	NoMetaSync = MDB_NOMETASYNC,	/**< don't sync meta for this txn on commit */
+	NoSync     = MDB_NOSYNC,		/**< don't sync this txn on commit */
+	RdOnly     = MDB_RDONLY,		/**< read-only transaction */
+	WriteMap   = MDB_WRITEMAP,		/**< copy of #MDB_env flag in writers */
+	Finished   = 0x01,				/**< txn is finished or never began */
+	Error      = 0x02,				/**< txn is unusable after an error */
+	Dirty      = 0x04,				/**< must write, even if dirty list is empty */
+	Spills     = 0x08,				/**< txn or a parent has spilled pages */
+	HasChild   = 0x10,				/**< txn has an #MDB_txn.%mt_child */
+	/** most operations on the txn are currently illegal */
+	Blocked    = 0x01|0x02|0x10		/**< Finished|Error|HasChild */
+};
+
+/** Bitwise OR for TxnFlags */
+constexpr TxnFlags operator|(TxnFlags a, TxnFlags b) noexcept {
+	return static_cast<TxnFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+/** Bitwise AND for TxnFlags */
+constexpr TxnFlags operator&(TxnFlags a, TxnFlags b) noexcept {
+	return static_cast<TxnFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+/** Bitwise XOR for TxnFlags */
+constexpr TxnFlags operator^(TxnFlags a, TxnFlags b) noexcept {
+	return static_cast<TxnFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+/** Bitwise NOT for TxnFlags */
+constexpr TxnFlags operator~(TxnFlags a) noexcept {
+	return static_cast<TxnFlags>(~static_cast<unsigned>(a));
+}
+/** Bitwise OR-assign for TxnFlags */
+constexpr TxnFlags& operator|=(TxnFlags& a, TxnFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for TxnFlags */
+constexpr TxnFlags& operator&=(TxnFlags& a, TxnFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for TxnFlags */
+constexpr TxnFlags& operator^=(TxnFlags& a, TxnFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if TxnFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(TxnFlags a) noexcept {
+	return static_cast<unsigned>(a) == 0;
+}
+/** Backward compatibility macros */
+#define MDB_TXN_BEGIN_FLAGS	static_cast<unsigned>(TxnFlags::BeginFlags)
+#define MDB_TXN_NOMETASYNC	static_cast<unsigned>(TxnFlags::NoMetaSync)
+#define MDB_TXN_NOSYNC		static_cast<unsigned>(TxnFlags::NoSync)
+#define MDB_TXN_RDONLY		static_cast<unsigned>(TxnFlags::RdOnly)
+#define MDB_TXN_WRITEMAP	static_cast<unsigned>(TxnFlags::WriteMap)
+#define MDB_TXN_FINISHED	static_cast<unsigned>(TxnFlags::Finished)
+#define MDB_TXN_ERROR		static_cast<unsigned>(TxnFlags::Error)
+#define MDB_TXN_DIRTY		static_cast<unsigned>(TxnFlags::Dirty)
+#define MDB_TXN_SPILLS		static_cast<unsigned>(TxnFlags::Spills)
+#define MDB_TXN_HAS_CHILD	static_cast<unsigned>(TxnFlags::HasChild)
+#define MDB_TXN_BLOCKED		static_cast<unsigned>(TxnFlags::Blocked)
+/** @} */
+
+/*============================================================================
+ * Transaction Structure
+ *============================================================================*/
+
+	/** A database transaction.
+	 *	Every operation requires a transaction handle.
+	 */
+struct MDB_txn {
+	MDB_txn		*mt_parent;		/**< parent of a nested txn */
+	/** Nested txn under this txn, set together with flag #MDB_TXN_HAS_CHILD */
+	MDB_txn		*mt_child;
+	pgno_t		mt_next_pgno;	/**< next unallocated page */
+#ifdef MDB_VL32
+	pgno_t		mt_last_pgno;	/**< last written page */
+#endif
+	/** The ID of this transaction. IDs are integers incrementing from 1.
+	 *	Only committed write transactions increment the ID. If a transaction
+	 *	aborts, the ID may be re-used by the next writer.
+	 */
+	txnid_t		mt_txnid;
+	MDB_env		*mt_env;		/**< the DB environment */
+	/** The list of pages that became unused during this transaction.
+	 */
+	MDB_IDL		mt_free_pgs;
+	/** The list of loose pages that became unused and may be reused
+	 *	in this transaction, linked through #NEXT_LOOSE_PAGE(page).
+	 */
+	MDB_page	*mt_loose_pgs;
+	/** Number of loose pages (#mt_loose_pgs) */
+	int			mt_loose_count;
+	/** The sorted list of dirty pages we temporarily wrote to disk
+	 *	because the dirty list was full. page numbers in here are
+	 *	shifted left by 1, deleted slots have the LSB set.
+	 */
+	MDB_IDL		mt_spill_pgs;
+	union {
+		/** For write txns: Modified pages. Sorted when not MDB_WRITEMAP. */
+		MDB_ID2L	dirty_list;
+		/** For read txns: This thread/txn's reader table slot, or NULL. */
+		MDB_reader	*reader;
+	} mt_u;
+	/** Array of records for each DB known in the environment. */
+	MDB_dbx		*mt_dbxs;
+	/** Array of MDB_db records for each known DB */
+	MDB_db		*mt_dbs;
+	/** Array of sequence numbers for each DB handle */
+	unsigned int	*mt_dbiseqs;
+	/** In write txns, array of cursors for each DB */
+	MDB_cursor	**mt_cursors;
+	/** Array of flags for each DB */
+	unsigned char	*mt_dbflags;
+#ifdef MDB_VL32
+	/** List of read-only pages (actually chunks) */
+	MDB_ID3L	mt_rpages;
+	/** We map chunks of 16 pages. Even though Windows uses 4KB pages, all
+	 * mappings must begin on 64KB boundaries. So we round off all pgnos to
+	 * a chunk boundary. We do the same on Linux for symmetry, and also to
+	 * reduce the frequency of mmap/munmap calls.
+	 */
+#define MDB_RPAGE_CHUNK	16
+#define MDB_TRPAGE_SIZE	4096	/**< size of #mt_rpages array of chunks */
+#define MDB_TRPAGE_MAX	(MDB_TRPAGE_SIZE-1)	/**< maximum chunk index */
+	unsigned int mt_rpcheck;	/**< threshold for reclaiming unref'd chunks */
+#endif
+	/**	Number of DB records in use, or 0 when the txn is finished.
+	 *	This number only ever increments until the txn finishes; we
+	 *	don't decrement it when individual DB handles are closed.
+	 */
+	MDB_dbi		mt_numdbs;
+
+	unsigned int	mt_flags;		/**< @ref mdb_txn */
+	/** #dirty_list room: Array size - \#dirty pages visible to this txn.
+	 *	Includes ancestor txns' dirty pages not hidden by other txns'
+	 *	dirty/spilled pages. Thus commit(nested txn) has room to merge
+	 *	dirty_list into mt_parent after freeing hidden mt_parent pages.
+	 */
+	unsigned int	mt_dirty_room;
+};
+
+/*============================================================================
+ * Cursor Stack Constant
+ *============================================================================*/
+
+/** Enough space for 2^32 nodes with minimum of 2 keys per node. I.e., plenty.
+ * At 4 keys per node, enough for 2^64 nodes, so there's probably no need to
+ * raise this on a 64 bit machine.
+ */
+constexpr int CURSOR_STACK = 32;
+
+/*============================================================================
+ * Page State Structure (for nested transactions)
+ *============================================================================*/
+
+	/** State of FreeDB old pages, stored in the MDB_env */
+typedef struct MDB_pgstate {
+	pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
+	txnid_t		mf_pglast;	/**< ID of last used record, or 0 if !mf_pghead */
+} MDB_pgstate;
+
+/*============================================================================
+ * Nested Transaction Structure
+ *============================================================================*/
+
+	/** Nested transaction */
+typedef struct MDB_ntxn {
+	MDB_txn		mnt_txn;		/**< the transaction */
+	MDB_pgstate	mnt_pgstate;	/**< parent transaction's saved freestate */
+} MDB_ntxn;
+
+/*============================================================================
+ * Transaction End Constants
+ *============================================================================*/
+
+/** Names for mdb_txn_end() modes (for debug logging) */
+#define MDB_END_NAMES {"committed", "empty-commit", "abort", "reset", \
+	"reset-tmp", "fail-begin", "fail-beginchild"}
+
+/** mdb_txn_end() operation codes */
+enum {
+	/* mdb_txn_end operation number, for logging */
+	MDB_END_COMMITTED, MDB_END_EMPTY_COMMIT, MDB_END_ABORT, MDB_END_RESET,
+	MDB_END_RESET_TMP, MDB_END_FAIL_BEGIN, MDB_END_FAIL_BEGINCHILD
+};
+
+#define MDB_END_OPMASK	0x0F	/**< mask for #mdb_txn_end() operation number */
+#define MDB_END_UPDATE	0x10	/**< update env state (DBIs) */
+#define MDB_END_FREE	0x20	/**< free txn unless it is #MDB_env.%me_txn0 */
+#define MDB_END_SLOT MDB_NOTLS	/**< release any reader slot if #MDB_NOTLS */
+
+/*============================================================================
+ * Transaction DBI Macros
+ *============================================================================*/
+
+	/** Check \b txn and \b dbi arguments to a function */
+#define TXN_DBI_EXIST(txn, dbi, validity) \
+	((txn) && (dbi)<(txn)->mt_numdbs && ((txn)->mt_dbflags[dbi] & (validity)))
+
+	/** Check for misused \b dbi handles */
+#define TXN_DBI_CHANGED(txn, dbi) \
+	((txn)->mt_dbiseqs[dbi] != (txn)->mt_env->me_dbiseqs[dbi])
+
+/*============================================================================
+ * Transaction Function Declarations
+ *============================================================================*/
+
+/*----------------------------------------------------------------------------
+ * Public Transaction Functions (declared in lmdb.h, defined here for linking)
+ *----------------------------------------------------------------------------*/
+
+/** @brief Create a transaction for use with the environment.
+ *
+ * The transaction handle may be discarded using #mdb_txn_abort() or #mdb_txn_commit().
+ * @note A transaction and its cursors must only be used by a single
+ * thread, and a thread may only have a single transaction at a time.
+ * @note If you want to use a cursor in a nested transaction, make sure
+ * you start a transaction in the parent before starting a transaction
+ * in a child.
+ * @note Cursors may not span transactions.
+ * @param[in] env An environment handle returned by #mdb_env_create()
+ * @param[in] parent If this parameter is non-NULL, the new transaction
+ * will be a nested transaction, with the transaction indicated by \b parent
+ * as its parent. Transactions may be nested to any level. A parent
+ * transaction and its cursors may not issue any other operations than
+ * mdb_txn_commit and mdb_txn_abort while it has active child transactions.
+ * @param[in] flags Special options for this transaction. This parameter
+ * must be set to 0 or by bitwise OR'ing together one or more of the
+ * values described here.
+ * @param[out] txn Address where the new #MDB_txn handle will be stored
+ * @return A non-zero error value on failure and 0 on success.
+ */
+int mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **txn);
+
+/** @brief Commit all the operations of a transaction into the database.
+ *
+ * The transaction handle is freed. It and its cursors must not be used
+ * again after this call, except with #mdb_cursor_renew().
+ * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @return A non-zero error value on failure and 0 on success.
+ */
+int mdb_txn_commit(MDB_txn *txn);
+
+/** @brief Abandon all the operations of the transaction instead of saving them.
+ *
+ * The transaction handle is freed. It and its cursors must not be used
+ * again after this call, except with #mdb_cursor_renew().
+ * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ */
+void mdb_txn_abort(MDB_txn *txn);
+
+/** @brief Reset a read-only transaction.
+ *
+ * Abort the transaction like #mdb_txn_abort(), but keep the transaction
+ * handle. #mdb_txn_renew() may reuse the handle. This saves allocation
+ * overhead if the process will start a new read-only transaction soon,
+ * and also locking overhead if #MDB_NOTLS is in use. The reader table
+ * lock is released, but the table slot stays tied to its thread or
+ * #MDB_txn. Use #mdb_txn_abort() to discard a reset handle, and to free
+ * its lock table slot if MDB_NOTLS is in use.
+ * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ */
+void mdb_txn_reset(MDB_txn *txn);
+
+/** @brief Renew a read-only transaction.
+ *
+ * This acquires a new reader lock for a transaction handle that had been
+ * released by #mdb_txn_reset(). It must be called before a reset transaction
+ * may be used again.
+ * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @return A non-zero error value on failure and 0 on success.
+ */
+int mdb_txn_renew(MDB_txn *txn);
+
+/** @brief Return the transaction's #MDB_env
+ *
+ * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @return The environment handle.
+ */
+MDB_env *mdb_txn_env(MDB_txn *txn);
+
+/** @brief Return the transaction's ID.
+ *
+ * This returns the identifier associated with this transaction. For a
+ * read-only transaction, this corresponds to the snapshot being read;
+ * concurrent readers will frequently have the same transaction ID.
+ * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @return A transaction ID, valid if input is an active transaction.
+ */
+mdb_size_t mdb_txn_id(MDB_txn *txn);
+
+/*----------------------------------------------------------------------------
+ * Internal Transaction Functions
+ *----------------------------------------------------------------------------*/
+
+/** End a transaction, except successful commit of a nested transaction.
+ * May be called twice for readonly txns: First reset it, then abort.
+ * @param[in] txn the transaction handle to end
+ * @param[in] mode mode flags (#MDB_END_OPMASK with #MDB_END_UPDATE, etc.)
+ */
+void mdb_txn_end(MDB_txn *txn, unsigned mode);
+
+/** Common code for mdb_txn_begin() and mdb_txn_renew().
+ * @param[in] txn the transaction handle
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_txn_renew0(MDB_txn *txn);
+
+/** Internal implementation of mdb_txn_commit().
+ * @param[in] txn the transaction handle
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_txn_commit_inner(MDB_txn *txn);
+
+/** Internal implementation of mdb_txn_abort().
+ * @param[in] txn the transaction handle
+ */
+void mdb_txn_abort_inner(MDB_txn *txn);
+
+/*----------------------------------------------------------------------------
+ * Database Handle Update Functions
+ *----------------------------------------------------------------------------*/
+
+/** Export or close DBI handles opened in this txn.
+ * @param[in] txn the transaction handle
+ * @param[in] keep if non-zero, export handles; if zero, close them
+ */
+void mdb_dbis_update(MDB_txn *txn, int keep);
+
+/*----------------------------------------------------------------------------
+ * Cursor Management Functions (for transactions)
+ *----------------------------------------------------------------------------*/
+
+/** Back up parent txn's cursors, then grab the originals for tracking.
+ * @param[in] src parent transaction (source)
+ * @param[in] dst child transaction (destination)
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst);
+
+/** Close this write txn's cursors, give parent txn's cursors back to parent.
+ * @param[in] txn the transaction handle
+ * @param[in] merge if non-zero, merge cursor state back to parent
+ */
+void mdb_cursors_close(MDB_txn *txn, unsigned merge);
