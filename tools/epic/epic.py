@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
 import uuid
 from pathlib import Path
@@ -77,7 +78,7 @@ def main() -> int:
         # New task: run interactive requirements capture before TUI
         from epic.interactive import run_interactive_capture
 
-        captured = run_interactive_capture(PROJECT_ROOT, args.problem)
+        captured = asyncio.run(run_interactive_capture(PROJECT_ROOT, args.problem))
         if captured is None:
             # User aborted
             return 1

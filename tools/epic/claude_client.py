@@ -126,6 +126,7 @@ class ClaudeClient:
         env.pop("CLAUDE_CODE_ENTRYPOINT", None)
 
         try:
+            logger.debug("Creating subprocess...")
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdin=asyncio.subprocess.PIPE,
@@ -134,11 +135,13 @@ class ClaudeClient:
                 cwd=self.project_root,
                 env=env,
             )
+            logger.debug(f"Subprocess created, PID={process.pid}, waiting for response...")
 
             stdout, stderr = await asyncio.wait_for(
                 process.communicate(input=prompt.encode()),
                 timeout=1800,  # 30 minute timeout
             )
+            logger.debug(f"Subprocess completed, stdout={len(stdout)} bytes")
 
             stdout_text = stdout.decode()
             stderr_text = stderr.decode()
