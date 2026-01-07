@@ -3,14 +3,38 @@
 from __future__ import annotations
 
 import logging
-import re
 from pathlib import Path
+from typing import Any
 
 from ..claude_client import ClaudeClient
 from ..prompts import MAGNITUDE_ANALYSIS, format_requirements
 from ..state import EpicState, Phase, Magnitude
 
 logger = logging.getLogger("epic")
+
+# JSON schema for magnitude classification response
+MAGNITUDE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "magnitude": {
+            "type": "string",
+            "enum": ["SMALL", "LARGE"],
+            "description": "Task magnitude classification",
+        },
+        "reason": {
+            "type": "string",
+            "description": "Brief explanation for the classification",
+        },
+        "subtask_count": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10,
+            "description": "Suggested number of subtasks (only for LARGE tasks)",
+        },
+    },
+    "required": ["magnitude", "reason"],
+    "additionalProperties": False,
+}
 
 
 async def run_magnitude(
@@ -32,9 +56,13 @@ async def run_magnitude(
     )
 
     logger.info("  → Analyzing magnitude...")
-    response = await claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(
+        prompt,
+        continue_session=True,
+        output_schema=MAGNITUDE_SCHEMA,
+    )
 
-    magnitude, subtask_count = parse_magnitude_response(response.result)
+    magnitude, subtask_count = parse_magnitude_response(response.structured_output)
 
     state.magnitude = magnitude
     logger.info(f"  → Magnitude: {magnitude.value}")
@@ -47,25 +75,15 @@ async def run_magnitude(
         state.phase = Phase.EXECUTE
 
 
-def parse_magnitude_response(response: str) -> tuple[Magnitude, int]:
-    """Parse magnitude classification from response."""
-    # Try multiple patterns for robustness
-    patterns = [
-        r"MAGNITUDE:\s*(SMALL|LARGE)",  # Standard format
-        r"^(SMALL|LARGE)\b",  # Just the word at start
-        r"\b(LARGE|SMALL)\s+task\b",  # "LARGE task" or "SMALL task"
-    ]
+def parse_magnitude_response(data: dict[str, Any] | None) -> tuple[Magnitude, int]:
+    """Parse magnitude classification from structured JSON response."""
+    if data is None:
+        logger.warning("  → No structured output received, defaulting to LARGE (safe fallback)")
+        return Magnitude.LARGE, 5
 
-    magnitude_str = None
-    for pattern in patterns:
-        match = re.search(pattern, response, re.IGNORECASE | re.MULTILINE)
-        if match:
-            magnitude_str = match.group(1).upper()
-            break
-
-    if not magnitude_str:
-        # Default to LARGE if parsing fails - safer to over-estimate than under-estimate
-        logger.warning("  → Could not parse magnitude, defaulting to LARGE (safe fallback)")
+    magnitude_str = data.get("magnitude", "").upper()
+    if magnitude_str not in ("SMALL", "LARGE"):
+        logger.warning(f"  → Invalid magnitude '{magnitude_str}', defaulting to LARGE (safe fallback)")
         return Magnitude.LARGE, 5
 
     magnitude = Magnitude(magnitude_str)
@@ -73,10 +91,13 @@ def parse_magnitude_response(response: str) -> tuple[Magnitude, int]:
     # For LARGE tasks, extract subtask count
     subtask_count = 5  # Default
     if magnitude == Magnitude.LARGE:
-        count_match = re.search(r"SUBTASK_COUNT:\s*(\d+)", response)
-        if count_match:
-            subtask_count = int(count_match.group(1))
+        count = data.get("subtask_count")
+        if count is not None:
             # Clamp to 2-10 range
-            subtask_count = max(2, min(10, subtask_count))
+            subtask_count = max(2, min(10, int(count)))
+
+    reason = data.get("reason", "")
+    if reason:
+        logger.info(f"  → Reason: {reason}")
 
     return magnitude, subtask_count

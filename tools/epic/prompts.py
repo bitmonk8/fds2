@@ -201,7 +201,7 @@ Be concise but thorough."""
 
 # Phase 3: Magnitude Analysis
 
-MAGNITUDE_ANALYSIS = """Classify this task's magnitude.
+MAGNITUDE_ANALYSIS = """Classify this task's magnitude as SMALL or LARGE.
 
 PROBLEM:
 {problem_description}
@@ -226,18 +226,7 @@ LARGE (any is true):
 - Complex coordination required
 - High risk or uncertainty
 
-CRITICAL: Your response MUST start with one of these exact lines:
-
-MAGNITUDE: SMALL
-REASON: <one sentence>
-
-OR
-
-MAGNITUDE: LARGE
-REASON: <one sentence>
-SUBTASK_COUNT: <2-10>
-
-Do NOT add analysis before the MAGNITUDE line. Start your response with "MAGNITUDE:" immediately."""
+For LARGE tasks, suggest a subtask_count between 2-10 based on complexity."""
 
 # Phase 4: Decomposition (LARGE tasks)
 

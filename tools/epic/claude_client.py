@@ -1,12 +1,12 @@
-"""Claude Code SDK wrapper with real-time streaming."""
+"""Claude Agent SDK wrapper with real-time streaming."""
 
 from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 from .logging_setup import log_claude_invocation, log_exception
 
@@ -18,7 +18,7 @@ logger = logging.getLogger("epic")
 
 @dataclass
 class ClaudeResponse:
-    """Parsed response from Claude Code SDK."""
+    """Parsed response from Claude Agent SDK."""
     result: str
     is_error: bool
     cost_usd: float
@@ -28,6 +28,7 @@ class ClaudeResponse:
     input_tokens: int
     output_tokens: int
     cached_tokens: int
+    structured_output: dict[str, Any] | None = None
 
     @classmethod
     def from_json(cls, data: dict) -> ClaudeResponse:
@@ -46,7 +47,7 @@ class ClaudeResponse:
 
 
 class ClaudeClient:
-    """Wrapper for invoking Claude Code via SDK with real-time streaming."""
+    """Wrapper for invoking Claude Agent SDK with real-time streaming."""
 
     def __init__(
         self, project_root: Path, emitter: Optional["EventEmitter"] = None
@@ -59,23 +60,25 @@ class ClaudeClient:
         self,
         prompt: str,
         continue_session: bool = False,
+        output_schema: dict[str, Any] | None = None,
     ) -> ClaudeResponse:
         """
-        Invoke Claude Code with a prompt using SDK streaming.
+        Invoke Claude with a prompt using SDK streaming.
 
         Args:
-            prompt: The prompt to send to Claude Code
+            prompt: The prompt to send to Claude
             continue_session: If True, continues the most recent session
+            output_schema: Optional JSON schema for structured output
 
         Returns:
-            ClaudeResponse with parsed output
+            ClaudeResponse with parsed output (includes structured_output if schema provided)
 
         Raises:
-            ClaudeInvocationError: If Claude Code fails to execute
+            ClaudeInvocationError: If Claude fails to execute
         """
-        from claude_code_sdk import query, ClaudeCodeOptions
+        from claude_agent_sdk import query, ClaudeAgentOptions
 
-        logger.debug(f"Invoking Claude Code SDK (continue={continue_session})")
+        logger.debug(f"Invoking Claude Agent SDK (continue={continue_session}, structured={output_schema is not None})")
 
         # Clear stream panel and emit start event
         if self._emitter:
@@ -86,13 +89,21 @@ class ClaudeClient:
         start_time = time.time()
 
         # Configure SDK options
-        options = ClaudeCodeOptions(
+        options = ClaudeAgentOptions(
             cwd=str(self.project_root),
             permission_mode='bypassPermissions',
             resume=self._session_id if continue_session and self._session_id else None,
         )
 
+        # Add structured output format if schema provided
+        if output_schema is not None:
+            options.output_format = {
+                "type": "json_schema",
+                "schema": output_schema,
+            }
+
         full_result = ""
+        structured_output: dict[str, Any] | None = None
         input_tokens = 0
         output_tokens = 0
         cached_tokens = 0
@@ -134,6 +145,10 @@ class ClaudeClient:
                 if hasattr(message, 'cost_usd') and message.cost_usd:
                     cost_usd = message.cost_usd
 
+                # Capture structured output if available
+                if hasattr(message, 'structured_output') and message.structured_output:
+                    structured_output = message.structured_output
+
         except Exception as e:
             err = ClaudeInvocationError(f"Claude SDK error: {e}")
             log_exception(err, "Claude SDK invocation failed")
@@ -152,6 +167,7 @@ class ClaudeClient:
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cached_tokens=cached_tokens,
+            structured_output=structured_output,
         )
 
         # Log the full invocation details
