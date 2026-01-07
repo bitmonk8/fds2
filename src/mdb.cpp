@@ -37,6 +37,7 @@
 #include "mdb_util.h"
 #include "mdb_lock.h"
 #include "mdb_meta.h"
+#include "mdb_freelist.h"
 
 /**	@defgroup mdb_page	Page Flags
  *	@ingroup internal
@@ -883,7 +884,7 @@ typedef struct MDB_ntxn {
 #define TXN_DBI_CHANGED(txn, dbi) \
 	((txn)->mt_dbiseqs[dbi] != (txn)->mt_env->me_dbiseqs[dbi])
 
-static int  mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp);
+/* mdb_page_alloc declared in mdb_freelist.h */
 static int  mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp);
 static int  mdb_page_touch(MDB_cursor *mc);
 
@@ -1601,7 +1602,7 @@ done:
 }
 
 /** Find oldest txnid still referenced. Expects txn->mt_txnid > 0. */
-static txnid_t
+txnid_t
 mdb_find_oldest(MDB_txn *txn)
 {
 	txnid_t mr, oldest = txn->mt_txnid - 1;
@@ -1658,7 +1659,7 @@ mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
  *  will always be satisfied by a single contiguous chunk of memory.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 {
 #ifdef MDB_PARANOID	/* Seems like we can ignore this now */
@@ -2671,7 +2672,7 @@ mdb_txn_abort(MDB_txn *txn)
  * When (MDB_DEVEL) & 2, the changes do not affect #mdb_page_alloc(),
  * it then uses the transaction's original snapshot of the freeDB.
  */
-static int
+int
 mdb_freelist_save(MDB_txn *txn)
 {
 	/* env->me_pghead[] can grow and shrink during this call.
@@ -5825,7 +5826,7 @@ mdb_page_search(MDB_cursor *mc, MDB_val *key, int flags)
 	return mdb_page_search_root(mc, key, flags);
 }
 
-static int
+int
 mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
 {
 	MDB_txn *txn = mc->mc_txn;

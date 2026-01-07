@@ -22,6 +22,7 @@ lib_sources = files(
   src_dir / 'mdb_util.cpp',
   src_dir / 'mdb_lock.cpp',
   src_dir / 'mdb_meta.cpp',
+  src_dir / 'mdb_freelist.cpp',
   src_dir / 'mdb.cpp',
   src_dir / 'midl.cpp',
 )
