@@ -87,11 +87,13 @@ class EpicApp(App):
         project_root: Path,
         problem_description: Optional[str] = None,
         resume: bool = False,
+        requirements_doc_path: Optional[str] = None,
     ):
         super().__init__()
         self.project_root = project_root
         self.problem_description = problem_description
         self.resume = resume
+        self.requirements_doc_path = requirements_doc_path
         self.started_at = datetime.now()
         self._tui_log_handler: Optional[TUILogHandler] = None
         # Input synchronization
@@ -192,7 +194,10 @@ class EpicApp(App):
             if self.resume:
                 orchestrator.resume()
             else:
-                orchestrator.run(self.problem_description or "")
+                orchestrator.run(
+                    self.problem_description or "",
+                    requirements_doc_path=self.requirements_doc_path,
+                )
             self.post_message(OrchestratorComplete(success=True))
         except Exception as e:
             self.post_message(OrchestratorComplete(success=False, error=str(e)))

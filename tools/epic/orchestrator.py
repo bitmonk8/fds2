@@ -57,12 +57,26 @@ class Orchestrator:
         self.emitter = emitter or NullEmitter()
         self.claude = ClaudeClient(project_root, self.emitter)
 
-    def run(self, problem_description: str | None = None) -> None:
-        """Run a new task from scratch."""
+    def run(
+        self,
+        problem_description: str | None = None,
+        requirements_doc_path: str | None = None,
+    ) -> None:
+        """Run a new task from scratch.
+
+        If requirements_doc_path is provided, the requirements capture phase
+        was already completed in the pre-TUI interactive session.
+        """
         state = EpicState()
         state.problem.description = problem_description or ""
-        save_state(state, self.project_root)
 
+        # If requirements were already captured in pre-TUI session, skip phase 0
+        if requirements_doc_path:
+            state.problem.requirements_document_path = requirements_doc_path
+            state.phase = Phase.SETUP  # Skip REQUIREMENTS_CAPTURE
+            logger.info(f"Requirements pre-captured: {requirements_doc_path}")
+
+        save_state(state, self.project_root)
         self._run_from_state(state)
 
     def resume(self) -> None:

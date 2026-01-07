@@ -54,10 +54,7 @@ def main() -> int:
         print(f"Import error: {e}")
         return 1
 
-    # Problem description is optional - will be gathered during requirements capture
-    problem_description = args.problem if not args.resume else None
-
-    # Setup logging before TUI (file logging only)
+    # Setup logging early (file logging only)
     task_id = str(uuid.uuid4())
     if args.resume:
         state = load_state(PROJECT_ROOT)
@@ -66,10 +63,30 @@ def main() -> int:
 
     setup_logging(task_id)
 
+    # Handle requirements capture based on mode
+    problem_description = None
+    requirements_doc_path = None
+
+    if args.resume:
+        # Resume mode: skip interactive capture, load from state
+        pass
+    else:
+        # New task: run interactive requirements capture before TUI
+        from epic.interactive import run_interactive_capture
+
+        captured = run_interactive_capture(PROJECT_ROOT, args.problem)
+        if captured is None:
+            # User aborted
+            return 1
+
+        problem_description = captured.problem_description
+        requirements_doc_path = captured.requirements_doc_path
+
     app = EpicApp(
         project_root=PROJECT_ROOT,
         problem_description=problem_description,
         resume=args.resume,
+        requirements_doc_path=requirements_doc_path,
     )
     app.run()
     return 0
