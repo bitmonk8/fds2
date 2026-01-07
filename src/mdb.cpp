@@ -38,184 +38,9 @@
 #include "mdb_lock.h"
 #include "mdb_meta.h"
 #include "mdb_freelist.h"
+#include "mdb_page.h"
 
-/**	@defgroup mdb_page	Page Flags
- *	@ingroup internal
- *	Flags for the page headers.
- *	@{
- */
-enum class PageFlags : uint16_t {
-	None     = 0x00,		/**< no flags */
-	Branch   = 0x01,		/**< branch page */
-	Leaf     = 0x02,		/**< leaf page */
-	Overflow = 0x04,		/**< overflow page */
-	Meta     = 0x08,		/**< meta page */
-	Dirty    = 0x10,		/**< dirty page, also set for subpage pages */
-	Leaf2    = 0x20,		/**< for #MDB_DUPFIXED records */
-	Subp     = 0x40,		/**< for #MDB_DUPSORT sub-pages */
-	Loose    = 0x4000,		/**< page was dirtied then freed, can be reused */
-	Keep     = 0x8000		/**< leave this page alone during spill */
-};
-
-/** Bitwise OR for PageFlags */
-constexpr PageFlags operator|(PageFlags a, PageFlags b) noexcept {
-	return static_cast<PageFlags>(static_cast<uint16_t>(a) | static_cast<uint16_t>(b));
-}
-/** Bitwise AND for PageFlags */
-constexpr PageFlags operator&(PageFlags a, PageFlags b) noexcept {
-	return static_cast<PageFlags>(static_cast<uint16_t>(a) & static_cast<uint16_t>(b));
-}
-/** Bitwise XOR for PageFlags */
-constexpr PageFlags operator^(PageFlags a, PageFlags b) noexcept {
-	return static_cast<PageFlags>(static_cast<uint16_t>(a) ^ static_cast<uint16_t>(b));
-}
-/** Bitwise NOT for PageFlags */
-constexpr PageFlags operator~(PageFlags a) noexcept {
-	return static_cast<PageFlags>(~static_cast<uint16_t>(a));
-}
-/** Bitwise OR-assign for PageFlags */
-constexpr PageFlags& operator|=(PageFlags& a, PageFlags b) noexcept {
-	return a = a | b;
-}
-/** Bitwise AND-assign for PageFlags */
-constexpr PageFlags& operator&=(PageFlags& a, PageFlags b) noexcept {
-	return a = a & b;
-}
-/** Bitwise XOR-assign for PageFlags */
-constexpr PageFlags& operator^=(PageFlags& a, PageFlags b) noexcept {
-	return a = a ^ b;
-}
-/** Test if PageFlags is non-zero (for use in boolean contexts) */
-constexpr bool operator!(PageFlags a) noexcept {
-	return static_cast<uint16_t>(a) == 0;
-}
-
-// Backward compatibility macros
-#define P_BRANCH   static_cast<uint16_t>(PageFlags::Branch)
-#define P_LEAF     static_cast<uint16_t>(PageFlags::Leaf)
-#define P_OVERFLOW static_cast<uint16_t>(PageFlags::Overflow)
-#define P_META     static_cast<uint16_t>(PageFlags::Meta)
-#define P_DIRTY    static_cast<uint16_t>(PageFlags::Dirty)
-#define P_LEAF2    static_cast<uint16_t>(PageFlags::Leaf2)
-#define P_SUBP     static_cast<uint16_t>(PageFlags::Subp)
-#define P_LOOSE    static_cast<uint16_t>(PageFlags::Loose)
-#define P_KEEP     static_cast<uint16_t>(PageFlags::Keep)
-/** @} */
-
-/** Common header for all page types. The page type depends on #mp_flags.
- *
- * #P_BRANCH and #P_LEAF pages have unsorted '#MDB_node's at the end, with
- * sorted #mp_ptrs[] entries referring to them. Exception: #P_LEAF2 pages
- * omit mp_ptrs and pack sorted #MDB_DUPFIXED values after the page header.
- *
- * #P_OVERFLOW records occupy one or more contiguous pages where only the
- * first has a page header. They hold the real data of #F_BIGDATA nodes.
- *
- * #P_SUBP sub-pages are small leaf "pages" with duplicate data.
- * A node with flag #F_DUPDATA but not #F_SUBDATA contains a sub-page.
- * (Duplicate data can also go in sub-databases, which use normal pages.)
- *
- * #P_META pages contain #MDB_meta, the start point of an LMDB snapshot.
- *
- * Each non-metapage up to #MDB_meta.%mm_last_pg is reachable exactly once
- * in the snapshot: Either used by a database or listed in a freeDB record.
- */
-typedef struct MDB_page {
-#define	mp_pgno	mp_p.p_pgno
-#define	mp_next	mp_p.p_next
-	union {
-		pgno_t		p_pgno;	/**< page number */
-		struct MDB_page *p_next; /**< for in-memory list of freed pages */
-	} mp_p;
-	uint16_t	mp_pad;			/**< key size if this is a LEAF2 page */
-	uint16_t	mp_flags;		/**< @ref mdb_page (PageFlags) */
-#define mp_lower	mp_pb.pb.pb_lower
-#define mp_upper	mp_pb.pb.pb_upper
-#define mp_pages	mp_pb.pb_pages
-	union {
-		struct {
-			indx_t		pb_lower;		/**< lower bound of free space */
-			indx_t		pb_upper;		/**< upper bound of free space */
-		} pb;
-		uint32_t	pb_pages;	/**< number of overflow pages */
-	} mp_pb;
-	indx_t		mp_ptrs[0];		/**< dynamic size */
-} MDB_page;
-
-/** Alternate page header, for 2-byte aligned access */
-typedef struct MDB_page2 {
-	uint16_t	mp2_p[sizeof(pgno_t)/2];
-	uint16_t	mp2_pad;
-	uint16_t	mp2_flags;
-	indx_t		mp2_lower;
-	indx_t		mp2_upper;
-	indx_t		mp2_ptrs[0];
-} MDB_page2;
-
-#define MP_PGNO(p)	(((MDB_page2 *)(void *)(p))->mp2_p)
-#define MP_PAD(p)	(((MDB_page2 *)(void *)(p))->mp2_pad)
-#define MP_FLAGS(p)	(((MDB_page2 *)(void *)(p))->mp2_flags)
-#define MP_LOWER(p)	(((MDB_page2 *)(void *)(p))->mp2_lower)
-#define MP_UPPER(p)	(((MDB_page2 *)(void *)(p))->mp2_upper)
-#define MP_PTRS(p)	(((MDB_page2 *)(void *)(p))->mp2_ptrs)
-
-	/** Size of the page header, excluding dynamic data at the end */
-constexpr unsigned PAGEHDRSZ = offsetof(MDB_page, mp_ptrs);
-
-	/** Address of first usable data byte in a page, after the header */
-inline void* METADATA(const MDB_page* p) noexcept {
-	return (void*)((char*)(p) + PAGEHDRSZ);
-}
-
-	/** ITS#7713, change PAGEBASE to handle 65536 byte pages */
-constexpr unsigned PAGEBASE = (MDB_DEVEL) ? PAGEHDRSZ : 0;
-
-	/** Number of nodes on a page */
-#define NUMKEYS(p)	 ((MP_LOWER(p) - (PAGEHDRSZ-PAGEBASE)) >> 1)
-
-	/** The amount of space remaining in the page */
-inline indx_t SIZELEFT(const MDB_page* p) noexcept {
-	return static_cast<indx_t>(MP_UPPER(p) - MP_LOWER(p));
-}
-
-	/** The percentage of space used in the page, in tenths of a percent. */
-#define PAGEFILL(env, p) (1000L * ((env)->me_psize - PAGEHDRSZ - SIZELEFT(p)) / \
-				((env)->me_psize - PAGEHDRSZ))
-	/** The minimum page fill factor, in tenths of a percent.
-	 *	Pages emptier than this are candidates for merging.
-	 */
-constexpr int FILL_THRESHOLD = 250;
-
-	/** Test if a page is a leaf page */
-inline bool IS_LEAF(const MDB_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_LEAF);
-}
-	/** Test if a page is a LEAF2 page */
-inline bool IS_LEAF2(const MDB_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_LEAF2);
-}
-	/** Test if a page is a branch page */
-inline bool IS_BRANCH(const MDB_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_BRANCH);
-}
-	/** Test if a page is an overflow page */
-inline bool IS_OVERFLOW(const MDB_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_OVERFLOW);
-}
-	/** Test if a page is a sub page */
-inline bool IS_SUBP(const MDB_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_SUBP);
-}
-
-	/** The number of overflow pages needed to store the given size. */
-inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
-	return static_cast<pgno_t>((PAGEHDRSZ - 1 + size) / psize + 1);
-}
-
-	/** Link in #MDB_txn.%mt_loose_pgs list.
-	 *  Kept outside the page header, which is needed when reusing the page.
-	 */
-#define NEXT_LOOSE_PAGE(p)		(*(MDB_page **)((p) + 2))
+/* Page-related definitions (PageFlags, MDB_page, etc.) now in mdb_page.h */
 
 /** @defgroup mdb_node Node Flags
  *	@ingroup internal
@@ -885,8 +710,8 @@ typedef struct MDB_ntxn {
 	((txn)->mt_dbiseqs[dbi] != (txn)->mt_env->me_dbiseqs[dbi])
 
 /* mdb_page_alloc declared in mdb_freelist.h */
-static int  mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp);
-static int  mdb_page_touch(MDB_cursor *mc);
+/* mdb_page_new now declared in mdb_page.h */
+/* mdb_page_touch now declared in mdb_page.h */
 
 #define MDB_END_NAMES {"committed", "empty-commit", "abort", "reset", \
 	"reset-tmp", "fail-begin", "fail-beginchild"}
@@ -901,20 +726,13 @@ enum {
 #define MDB_END_SLOT MDB_NOTLS	/**< release any reader slot if #MDB_NOTLS */
 static void mdb_txn_end(MDB_txn *txn, unsigned mode);
 
-static int  mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **mp, int *lvl);
-static int  mdb_page_search_root(MDB_cursor *mc,
-			    MDB_val *key, int modify);
-#define MDB_PS_MODIFY	1
-#define MDB_PS_ROOTONLY	2
-#define MDB_PS_FIRST	4
-#define MDB_PS_LAST		8
-static int  mdb_page_search(MDB_cursor *mc,
-			    MDB_val *key, int flags);
-static int	mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst);
-
-#define MDB_SPLIT_REPLACE	MDB_APPENDDUP	/**< newkey is not new */
-static int	mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
-				pgno_t newpgno, unsigned int nflags);
+/* mdb_page_get now declared in mdb_page.h */
+/* mdb_page_search_root now declared in mdb_page.h */
+/* MDB_PS_* macros now in mdb_page.h */
+/* mdb_page_search now declared in mdb_page.h */
+/* mdb_page_merge now declared in mdb_page.h */
+/* MDB_SPLIT_REPLACE now in mdb_page.h */
+/* mdb_page_split now declared in mdb_page.h */
 
 static int  mdb_env_write_meta(MDB_txn *txn);
 #if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED) /* Drop unused excl arg */
@@ -922,13 +740,13 @@ static int  mdb_env_write_meta(MDB_txn *txn);
 #endif
 static void mdb_env_close0(MDB_env *env, int excl);
 
-static MDB_node *mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp);
+/* mdb_node_search now declared in mdb_page.h */
 static int  mdb_node_add(MDB_cursor *mc, indx_t indx,
 			    MDB_val *key, MDB_val *data, pgno_t pgno, unsigned int flags);
 static void mdb_node_del(MDB_cursor *mc, int ksize);
 static void mdb_node_shrink(MDB_page *mp, indx_t indx);
 static int	mdb_node_move(MDB_cursor *csrc, MDB_cursor *cdst, int fromleft);
-static int  mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data);
+/* mdb_node_read now declared in mdb_page.h */
 static size_t	mdb_leaf_size(MDB_env *env, MDB_val *key, MDB_val *data);
 static size_t	mdb_branch_size(MDB_env *env, MDB_val *key);
 
@@ -936,7 +754,7 @@ static int	mdb_rebalance(MDB_cursor *mc);
 static int	mdb_update_key(MDB_cursor *mc, MDB_val *key);
 
 static void	mdb_cursor_pop(MDB_cursor *mc);
-static int	mdb_cursor_push(MDB_cursor *mc, MDB_page *mp);
+/* mdb_cursor_push now declared in mdb_page.h */
 
 static int	mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags);
 static int	mdb_cursor_put_inner(MDB_cursor *mc, MDB_val *key, MDB_val *data, unsigned int flags);
@@ -951,7 +769,7 @@ static int	mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_curso
 static int	mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data);
 static int	mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data);
 
-static void	mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx);
+/* mdb_cursor_init now declared in mdb_page.h */
 static void	mdb_xcursor_init0(MDB_cursor *mc);
 static void	mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node);
 static void	mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int force);
@@ -1229,7 +1047,7 @@ mdb_dcmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
  * Re-use old malloc'd pages first for singletons, otherwise just malloc.
  * Set #MDB_TXN_ERROR on failure.
  */
-static MDB_page *
+MDB_page *
 mdb_page_malloc(MDB_txn *txn, unsigned num)
 {
 	MDB_env *env = txn->mt_env;
@@ -1267,7 +1085,7 @@ mdb_page_malloc(MDB_txn *txn, unsigned num)
  * Saves single pages to a list, for future reuse.
  * (This is not used for multi-page overflow pages.)
  */
-static void
+void
 mdb_page_free(MDB_env *env, MDB_page *mp)
 {
 	mp->mp_next = env->me_dpages;
@@ -1276,7 +1094,7 @@ mdb_page_free(MDB_env *env, MDB_page *mp)
 }
 
 /** Free a dirty page */
-static void
+void
 mdb_dpage_free(MDB_env *env, MDB_page *dp)
 {
 	if (!IS_OVERFLOW(dp) || dp->mp_pages == 1) {
@@ -1289,7 +1107,7 @@ mdb_dpage_free(MDB_env *env, MDB_page *dp)
 }
 
 /**	Return all dirty pages to dpage list */
-static void
+void
 mdb_dlist_free(MDB_txn *txn)
 {
 	MDB_env *env = txn->mt_env;
@@ -1303,7 +1121,7 @@ mdb_dlist_free(MDB_txn *txn)
 }
 
 #ifdef MDB_VL32
-static void
+void
 mdb_page_unref(MDB_txn *txn, MDB_page *mp)
 {
 	pgno_t pgno;
@@ -1321,7 +1139,7 @@ mdb_page_unref(MDB_txn *txn, MDB_page *mp)
 }
 #define MDB_PAGE_UNREF(txn, mp)	mdb_page_unref(txn, mp)
 
-static void
+void
 mdb_cursor_unref(MDB_cursor *mc)
 {
 	int i;
@@ -1345,7 +1163,7 @@ mdb_cursor_unref(MDB_cursor *mc)
 	 : (void)0)
 
 #else
-#define MDB_PAGE_UNREF(txn, mp)
+/* MDB_PAGE_UNREF now in mdb_page.h */
 #define MDB_CURSOR_UNREF(mc, force) ((void)0)
 #endif /* MDB_VL32 */
 
@@ -1359,7 +1177,7 @@ mdb_cursor_unref(MDB_cursor *mc)
  * If the page wasn't dirtied in this txn, just add it
  * to this txn's free list.
  */
-static int
+int
 mdb_page_loose(MDB_cursor *mc, MDB_page *mp)
 {
 	int loose = 0;
@@ -1411,7 +1229,7 @@ mdb_page_loose(MDB_cursor *mc, MDB_page *mp)
  * @param[in] all No shortcuts. Needed except after a full #mdb_page_flush().
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all)
 {
 	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
@@ -1469,7 +1287,7 @@ mark_done:
 	return rc;
 }
 
-static int mdb_page_flush(MDB_txn *txn, int keep);
+/* mdb_page_flush forward declaration now in mdb_page.h */
 
 /**	Spill pages from the dirty list back to disk.
  * This is intended to prevent running into #MDB_TXN_FULL situations,
@@ -1503,7 +1321,7 @@ static int mdb_page_flush(MDB_txn *txn, int keep);
  * @param[in] data For a put operation, the data being stored.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 {
 	MDB_txn *txn = m0->mc_txn;
@@ -1620,7 +1438,7 @@ mdb_find_oldest(MDB_txn *txn)
 }
 
 /** Add a page to the txn's dirty list */
-static void
+void
 mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
 {
 	MDB_ID2 mid;
@@ -1857,7 +1675,7 @@ fail:
  * @param[in] src page to copy from
  * @param[in] psize size of a page
  */
-static void
+void
 mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize)
 {
 	enum { Align = sizeof(pgno_t) };
@@ -1884,7 +1702,7 @@ mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize)
  * @param[out] ret the writable page, if any. ret is unchanged if
  * mp wasn't spilled.
  */
-static int
+int
 mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret)
 {
 	MDB_env *env = txn->mt_env;
@@ -1943,7 +1761,7 @@ mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret)
  * @param[in] mc cursor pointing to the page to be touched
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_touch(MDB_cursor *mc)
 {
 	MDB_page *mp = mc->mc_pg[mc->mc_top], *np;
@@ -2897,7 +2715,7 @@ mdb_freelist_save(MDB_txn *txn)
  * @param[in] keep number of initial pages in dirty_list to keep dirty.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_flush(MDB_txn *txn, int keep)
 {
 	MDB_env		*env = txn->mt_env;
@@ -5118,7 +4936,7 @@ mdb_env_close(MDB_env *env)
  * Updates the cursor index with the index of the found entry.
  * If no entry larger or equal to the key is found, returns NULL.
  */
-static MDB_node *
+MDB_node *
 mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 {
 	unsigned int	 i = 0, nkeys;
@@ -5243,7 +5061,7 @@ mdb_cursor_pop(MDB_cursor *mc)
 /** Push a page onto the top of the cursor's stack.
  * Set #MDB_TXN_ERROR on failure.
  */
-static int
+int
 mdb_cursor_push(MDB_cursor *mc, MDB_page *mp)
 {
 	DPRINTF(("pushing page %" Yu" on db %d cursor %p", mp->mp_pgno,
@@ -5557,7 +5375,7 @@ ok:
  * @param[out] lvl dirty_list inheritance level of found page. 1=current txn, 0=mapped page.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 {
 	MDB_txn *txn = mc->mc_txn;
@@ -5622,209 +5440,8 @@ done:
 	return MDB_SUCCESS;
 }
 
-/** Finish #mdb_page_search() / #mdb_page_search_lowest().
- *	The cursor is at the root page, set up the rest of it.
- */
-static int
-mdb_page_search_root(MDB_cursor *mc, MDB_val *key, int flags)
-{
-	MDB_page	*mp = mc->mc_pg[mc->mc_top];
-	int rc;
-	DKBUF;
-
-	while (IS_BRANCH(mp)) {
-		MDB_node	*node;
-		indx_t		i;
-
-		DPRINTF(("branch page %" Yu" has %u keys", mp->mp_pgno, NUMKEYS(mp)));
-		/* Don't assert on branch pages in the FreeDB. We can get here
-		 * while in the process of rebalancing a FreeDB branch page; we must
-		 * let that proceed. ITS#8336
-		 */
-		mdb_cassert(mc, !mc->mc_dbi || NUMKEYS(mp) > 1);
-		DPRINTF(("found index 0 to page %" Yu, NODEPGNO(NODEPTR(mp, 0))));
-
-		if (flags & (MDB_PS_FIRST|MDB_PS_LAST)) {
-			i = 0;
-			if (flags & MDB_PS_LAST) {
-				i = NUMKEYS(mp) - 1;
-				/* if already init'd, see if we're already in right place */
-				if (mc->mc_flags & C_INITIALIZED) {
-					if (mc->mc_ki[mc->mc_top] == i) {
-						mc->mc_top = mc->mc_snum++;
-						mp = mc->mc_pg[mc->mc_top];
-						goto ready;
-					}
-				}
-			}
-		} else {
-			int	 exact;
-			node = mdb_node_search(mc, key, &exact);
-			if (node == nullptr)
-				i = NUMKEYS(mp) - 1;
-			else {
-				i = mc->mc_ki[mc->mc_top];
-				if (!exact) {
-					mdb_cassert(mc, i > 0);
-					i--;
-				}
-			}
-			DPRINTF(("following index %u for key [%s]", i, DKEY(key)));
-		}
-
-		mdb_cassert(mc, i < NUMKEYS(mp));
-		node = NODEPTR(mp, i);
-
-		if ((rc = mdb_page_get(mc, NODEPGNO(node), &mp, nullptr)) != 0)
-			return rc;
-
-		mc->mc_ki[mc->mc_top] = i;
-		if ((rc = mdb_cursor_push(mc, mp)))
-			return rc;
-
-ready:
-		if (flags & MDB_PS_MODIFY) {
-			if ((rc = mdb_page_touch(mc)) != 0)
-				return rc;
-			mp = mc->mc_pg[mc->mc_top];
-		}
-	}
-
-	if (!IS_LEAF(mp)) {
-		DPRINTF(("internal error, index points to a %02X page!?",
-		    mp->mp_flags));
-		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
-		return MDB_CORRUPTED;
-	}
-
-	DPRINTF(("found leaf page %" Yu" for key [%s]", mp->mp_pgno,
-	    key ? DKEY(key) : "null"));
-	mc->mc_flags |= C_INITIALIZED;
-	mc->mc_flags &= ~C_EOF;
-
-	return MDB_SUCCESS;
-}
-
-/** Search for the lowest key under the current branch page.
- * This just bypasses a NUMKEYS check in the current page
- * before calling mdb_page_search_root(), because the callers
- * are all in situations where the current page is known to
- * be underfilled.
- */
-static int
-mdb_page_search_lowest(MDB_cursor *mc)
-{
-	MDB_page	*mp = mc->mc_pg[mc->mc_top];
-	MDB_node	*node = NODEPTR(mp, 0);
-	int rc;
-
-	if ((rc = mdb_page_get(mc, NODEPGNO(node), &mp, nullptr)) != 0)
-		return rc;
-
-	mc->mc_ki[mc->mc_top] = 0;
-	if ((rc = mdb_cursor_push(mc, mp)))
-		return rc;
-	return mdb_page_search_root(mc, nullptr, MDB_PS_FIRST);
-}
-
-/** Search for the page a given key should be in.
- * Push it and its parent pages on the cursor stack.
- * @param[in,out] mc the cursor for this operation.
- * @param[in] key the key to search for, or NULL for first/last page.
- * @param[in] flags If MDB_PS_MODIFY is set, visited pages in the DB
- *   are touched (updated with new page numbers).
- *   If MDB_PS_FIRST or MDB_PS_LAST is set, find first or last leaf.
- *   This is used by #mdb_cursor_first() and #mdb_cursor_last().
- *   If MDB_PS_ROOTONLY set, just fetch root node, no further lookups.
- * @return 0 on success, non-zero on failure.
- */
-static int
-mdb_page_search(MDB_cursor *mc, MDB_val *key, int flags)
-{
-	int		 rc;
-	pgno_t		 root;
-
-	/* Make sure the txn is still viable, then find the root from
-	 * the txn's db table and set it as the root of the cursor's stack.
-	 */
-	if (mc->mc_txn->mt_flags & MDB_TXN_BLOCKED) {
-		DPUTS("transaction may not be used now");
-		return MDB_BAD_TXN;
-	} else {
-		/* Make sure we're using an up-to-date root */
-		if (*mc->mc_dbflag & DB_STALE) {
-				MDB_cursor mc2;
-				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
-					return MDB_BAD_DBI;
-				mdb_cursor_init(&mc2, mc->mc_txn, MAIN_DBI, nullptr);
-				rc = mdb_page_search(&mc2, &mc->mc_dbx->md_name, 0);
-				if (rc)
-					return rc;
-				{
-					MDB_val data;
-					int exact = 0;
-					uint16_t flags;
-					MDB_node *leaf = mdb_node_search(&mc2,
-						&mc->mc_dbx->md_name, &exact);
-					if (!exact)
-						return MDB_BAD_DBI;
-					if ((leaf->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
-						return MDB_INCOMPATIBLE; /* not a named DB */
-					rc = mdb_node_read(&mc2, leaf, &data);
-					if (rc)
-						return rc;
-					memcpy(&flags, ((char *) data.mv_data + offsetof(MDB_db, md_flags)),
-						sizeof(uint16_t));
-					/* The txn may not know this DBI, or another process may
-					 * have dropped and recreated the DB with other flags.
-					 */
-					if ((mc->mc_db->md_flags & PERSISTENT_FLAGS) != flags)
-						return MDB_INCOMPATIBLE;
-					memcpy(mc->mc_db, data.mv_data, sizeof(MDB_db));
-				}
-				*mc->mc_dbflag &= ~DB_STALE;
-		}
-		root = mc->mc_db->md_root;
-
-		if (root == P_INVALID) {		/* Tree is empty. */
-			DPUTS("tree is empty");
-			return MDB_NOTFOUND;
-		}
-	}
-
-	mdb_cassert(mc, root > 1);
-	if (!mc->mc_pg[0] || mc->mc_pg[0]->mp_pgno != root) {
-#ifdef MDB_VL32
-		if (mc->mc_pg[0])
-			MDB_PAGE_UNREF(mc->mc_txn, mc->mc_pg[0]);
-#endif
-		if ((rc = mdb_page_get(mc, root, &mc->mc_pg[0], nullptr)) != 0)
-			return rc;
-	}
-
-#ifdef MDB_VL32
-	{
-		int i;
-		for (i=1; i<mc->mc_snum; i++)
-			MDB_PAGE_UNREF(mc->mc_txn, mc->mc_pg[i]);
-	}
-#endif
-	mc->mc_snum = 1;
-	mc->mc_top = 0;
-
-	DPRINTF(("db %d root page %" Yu" has flags 0x%X",
-		DDBI(mc), root, mc->mc_pg[0]->mp_flags));
-
-	if (flags & MDB_PS_MODIFY) {
-		if ((rc = mdb_page_touch(mc)))
-			return rc;
-	}
-
-	if (flags & MDB_PS_ROOTONLY)
-		return MDB_SUCCESS;
-
-	return mdb_page_search_root(mc, key, flags);
-}
+/* Page search functions - implementations in mdb_page_search.inc */
+#include "mdb_page_search.inc"
 
 int
 mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
@@ -5912,7 +5529,7 @@ release:
  * @param[out] data Updated to point to the node's data.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data)
 {
 	MDB_page	*omp;		/* overflow page */
@@ -7385,7 +7002,7 @@ mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
  * @param[out] mp Address of a page, or NULL on failure.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp)
 {
 	MDB_page	*np;
@@ -7812,7 +7429,7 @@ mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
 }
 
 /** Initialize a cursor for a given transaction and database. */
-static void
+void
 mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx)
 {
 	mc->mc_next = nullptr;
@@ -8290,7 +7907,7 @@ mdb_node_move(MDB_cursor *csrc, MDB_cursor *cdst, int fromleft)
  * @param[in] cdst Cursor pointing to the destination page.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
 {
 	MDB_page	*psrc, *pdst;
@@ -8822,7 +8439,7 @@ mdb_del0(MDB_txn *txn, MDB_dbi dbi,
  * @param[in] nflags The #NODE_ADD_FLAGS for the new node.
  * @return 0 on success, non-zero on failure.
  */
-static int
+int
 mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {

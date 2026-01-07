@@ -281,6 +281,14 @@ struct MDB_txn;
 struct MDB_cursor;
 struct MDB_env;
 struct MDB_val;
+struct MDB_xcursor;
+struct MDB_node;
+
+/* Forward declarations for cursor/node functions used by page search */
+int mdb_cursor_push(MDB_cursor *mc, MDB_page *mp);
+void mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx);
+MDB_node *mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp);
+int mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data);
 
 /*----------------------------------------------------------------------------
  * Page Allocation Functions
