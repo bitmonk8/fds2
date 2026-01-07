@@ -73,7 +73,7 @@ class ClaudeClient:
         Raises:
             ClaudeInvocationError: If Claude Code fails to execute
         """
-        from claude_agent_sdk import query, ClaudeAgentOptions
+        from claude_code_sdk import query, ClaudeCodeOptions
 
         logger.debug(f"Invoking Claude Code SDK (continue={continue_session})")
 
@@ -86,13 +86,11 @@ class ClaudeClient:
         start_time = time.time()
 
         # Configure SDK options
-        options = ClaudeAgentOptions(
+        options = ClaudeCodeOptions(
             cwd=str(self.project_root),
-            dangerously_skip_permissions=True,
+            permission_mode='bypassPermissions',
+            resume=self._session_id if continue_session and self._session_id else None,
         )
-
-        if continue_session and self._session_id:
-            options.resume = self._session_id
 
         full_result = ""
         input_tokens = 0

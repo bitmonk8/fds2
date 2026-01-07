@@ -201,7 +201,7 @@ Be concise but thorough."""
 
 # Phase 3: Magnitude Analysis
 
-MAGNITUDE_ANALYSIS = """Analyze the magnitude of this task.
+MAGNITUDE_ANALYSIS = """Classify this task's magnitude.
 
 PROBLEM:
 {problem_description}
@@ -212,31 +212,32 @@ REQUIREMENTS:
 SOLUTION APPROACH:
 {solution_approach}
 
-Classify this task as SMALL or LARGE:
+CLASSIFICATION CRITERIA:
 
-SMALL criteria (all must be true):
-- Can be completed in a single, focused commit
-- Changes are localized (few files affected)
-- No complex coordination between components
-- Straightforward implementation with low risk
+SMALL (all must be true):
+- Single, focused commit
+- Localized changes (few files)
+- No complex coordination
+- Low implementation risk
 
-LARGE criteria (any is true):
-- Requires multiple logical commits
+LARGE (any is true):
+- Multiple logical commits needed
 - Changes span multiple subsystems
-- Complex coordination needed
-- High implementation risk or uncertainty
+- Complex coordination required
+- High risk or uncertainty
 
-RESPONSE FORMAT:
-Respond with EXACTLY one of these two formats:
+CRITICAL: Your response MUST start with one of these exact lines:
 
 MAGNITUDE: SMALL
-REASON: <brief explanation>
+REASON: <one sentence>
 
 OR
 
 MAGNITUDE: LARGE
-REASON: <brief explanation>
-SUBTASK_COUNT: <number between 2-10>"""
+REASON: <one sentence>
+SUBTASK_COUNT: <2-10>
+
+Do NOT add analysis before the MAGNITUDE line. Start your response with "MAGNITUDE:" immediately."""
 
 # Phase 4: Decomposition (LARGE tasks)
 

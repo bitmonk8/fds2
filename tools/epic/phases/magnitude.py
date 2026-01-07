@@ -49,14 +49,25 @@ async def run_magnitude(
 
 def parse_magnitude_response(response: str) -> tuple[Magnitude, int]:
     """Parse magnitude classification from response."""
-    # Look for MAGNITUDE: SMALL or MAGNITUDE: LARGE
-    match = re.search(r"MAGNITUDE:\s*(SMALL|LARGE)", response, re.IGNORECASE)
-    if not match:
-        # Default to SMALL if parsing fails
-        logger.warning("  → Could not parse magnitude, defaulting to SMALL")
-        return Magnitude.SMALL, 0
+    # Try multiple patterns for robustness
+    patterns = [
+        r"MAGNITUDE:\s*(SMALL|LARGE)",  # Standard format
+        r"^(SMALL|LARGE)\b",  # Just the word at start
+        r"\b(LARGE|SMALL)\s+task\b",  # "LARGE task" or "SMALL task"
+    ]
 
-    magnitude_str = match.group(1).upper()
+    magnitude_str = None
+    for pattern in patterns:
+        match = re.search(pattern, response, re.IGNORECASE | re.MULTILINE)
+        if match:
+            magnitude_str = match.group(1).upper()
+            break
+
+    if not magnitude_str:
+        # Default to LARGE if parsing fails - safer to over-estimate than under-estimate
+        logger.warning("  → Could not parse magnitude, defaulting to LARGE (safe fallback)")
+        return Magnitude.LARGE, 5
+
     magnitude = Magnitude(magnitude_str)
 
     # For LARGE tasks, extract subtask count
