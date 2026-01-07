@@ -65,6 +65,11 @@ class EpicApp(App):
         padding: 0 1;
     }
 
+    #stream {
+        height: 1fr;
+        border: solid cyan;
+    }
+
     #logs {
         height: 1fr;
         border: solid white;
@@ -290,6 +295,10 @@ class EpicApp(App):
         """Handle streamed text from Claude."""
         stream = self.query_one("#stream", StreamPanel)
         stream.append_text(event.text)
+        # Debug: log that we received stream text
+        logs = self.query_one("#logs", LogPanel)
+        preview = event.text[:50].replace('\n', ' ') + "..." if len(event.text) > 50 else event.text.replace('\n', ' ')
+        logs.add_log("DEBUG", f"Stream: {preview}", datetime.now().strftime("%H:%M:%S"))
 
     def on_claude_stream_tool_use(self, event: ClaudeStreamToolUse) -> None:
         """Handle tool use from Claude."""
