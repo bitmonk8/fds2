@@ -24,6 +24,10 @@ class CapturedRequirements:
     problem_description: str
     requirements_doc_path: str
     doc_content: str
+    # Token metrics from capture session
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
 
 
 def run_interactive_capture(
@@ -69,6 +73,11 @@ def run_interactive_capture(
     continue_session = False
     conversation_history: list[str] = []
 
+    # Token tracking
+    total_input_tokens = 0
+    total_output_tokens = 0
+    total_cached_tokens = 0
+
     # Main conversation loop
     while True:
         # Show thinking indicator
@@ -81,6 +90,11 @@ def run_interactive_capture(
             except KeyboardInterrupt:
                 console.print("\n[yellow]Aborted by user.[/yellow]")
                 return None
+
+        # Track tokens
+        total_input_tokens += response.input_tokens
+        total_output_tokens += response.output_tokens
+        total_cached_tokens += response.cached_tokens
 
         continue_session = True
         result = response.result.strip()
@@ -123,6 +137,11 @@ def run_interactive_capture(
             console.print(f"[red]Claude error: {e}[/red]")
             return None
 
+    # Track tokens from finalization
+    total_input_tokens += response.input_tokens
+    total_output_tokens += response.output_tokens
+    total_cached_tokens += response.cached_tokens
+
     result = response.result.strip()
     doc_content, filename = _parse_document(result)
 
@@ -155,6 +174,9 @@ def run_interactive_capture(
                 with console.status("[cyan]Regenerating document...[/cyan]", spinner="dots"):
                     regen_prompt = f"The user wants changes to the document:\n\n{feedback}\n\nPlease regenerate the document with these changes."
                     response = claude.invoke(regen_prompt, continue_session=True)
+                total_input_tokens += response.input_tokens
+                total_output_tokens += response.output_tokens
+                total_cached_tokens += response.cached_tokens
                 doc_content, new_filename = _parse_document(response.result.strip())
                 if not doc_content:
                     doc_content = response.result.strip()
@@ -169,6 +191,9 @@ def run_interactive_capture(
                 with console.status("[cyan]Incorporating edits...[/cyan]", spinner="dots"):
                     edit_prompt = f"User edits:\n\n{edits}\n\nIncorporate these into the document."
                     response = claude.invoke(edit_prompt, continue_session=True)
+                total_input_tokens += response.input_tokens
+                total_output_tokens += response.output_tokens
+                total_cached_tokens += response.cached_tokens
                 doc_content, new_filename = _parse_document(response.result.strip())
                 if not doc_content:
                     doc_content = response.result.strip()
@@ -204,6 +229,9 @@ def run_interactive_capture(
         problem_description=problem_description,
         requirements_doc_path=filename,
         doc_content=doc_content,
+        input_tokens=total_input_tokens,
+        output_tokens=total_output_tokens,
+        cached_tokens=total_cached_tokens,
     )
 
 

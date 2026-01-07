@@ -88,6 +88,9 @@ class EpicApp(App):
         problem_description: Optional[str] = None,
         resume: bool = False,
         requirements_doc_path: Optional[str] = None,
+        initial_input_tokens: int = 0,
+        initial_output_tokens: int = 0,
+        initial_cached_tokens: int = 0,
     ):
         super().__init__()
         self.project_root = project_root
@@ -96,6 +99,10 @@ class EpicApp(App):
         self.requirements_doc_path = requirements_doc_path
         self.started_at = datetime.now()
         self._tui_log_handler: Optional[TUILogHandler] = None
+        # Initial token counts from interactive capture
+        self._initial_input_tokens = initial_input_tokens
+        self._initial_output_tokens = initial_output_tokens
+        self._initial_cached_tokens = initial_cached_tokens
         # Input synchronization
         self._input_event = threading.Event()
         self._input_response: str = ""
@@ -126,6 +133,10 @@ class EpicApp(App):
         summary.started_at = self.started_at
         if self.problem_description:
             summary.problem = self.problem_description
+        # Initialize with tokens from interactive capture
+        summary.input_tokens = self._initial_input_tokens
+        summary.output_tokens = self._initial_output_tokens
+        summary.cached_tokens = self._initial_cached_tokens
 
         self._start_orchestrator()
 

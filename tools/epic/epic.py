@@ -66,6 +66,9 @@ def main() -> int:
     # Handle requirements capture based on mode
     problem_description = None
     requirements_doc_path = None
+    initial_input_tokens = 0
+    initial_output_tokens = 0
+    initial_cached_tokens = 0
 
     if args.resume:
         # Resume mode: skip interactive capture, load from state
@@ -81,12 +84,18 @@ def main() -> int:
 
         problem_description = captured.problem_description
         requirements_doc_path = captured.requirements_doc_path
+        initial_input_tokens = captured.input_tokens
+        initial_output_tokens = captured.output_tokens
+        initial_cached_tokens = captured.cached_tokens
 
     app = EpicApp(
         project_root=PROJECT_ROOT,
         problem_description=problem_description,
         resume=args.resume,
         requirements_doc_path=requirements_doc_path,
+        initial_input_tokens=initial_input_tokens,
+        initial_output_tokens=initial_output_tokens,
+        initial_cached_tokens=initial_cached_tokens,
     )
     app.run()
     return 0

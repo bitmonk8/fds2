@@ -219,6 +219,11 @@ class ClaudeClient:
                 response.cached_tokens,
             )
 
+        # Emit result text to stream panel for visibility
+        if self._emitter and response.result:
+            self._emitter.stream_clear()
+            self._emitter.stream_text(response.result)
+
         if response.is_error:
             err = ClaudeInvocationError(f"Claude Code returned error: {response.result}")
             log_exception(err, "Claude Code returned error flag")
