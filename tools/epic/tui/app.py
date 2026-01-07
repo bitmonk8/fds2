@@ -29,6 +29,7 @@ from .events import (
 )
 from .log_handler import TUILogHandler
 from .widgets import ActivityPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
+from ..state import cleanup_state_file
 
 
 class EpicApp(App):
@@ -253,6 +254,7 @@ class EpicApp(App):
         if event.success:
             activity.activity = "Task completed successfully"
             summary.status = "COMPLETED"
+            cleanup_state_file(self.project_root)
         else:
             activity.activity = f"Task failed: {event.error}"
             summary.status = "FAILED"

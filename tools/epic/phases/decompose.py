@@ -136,7 +136,7 @@ def _create_initial_subtasks(
 
     logger.info(f"  → Created {len(subtask_data)} subtasks")
 
-    # Create subtask states
+    # Create subtask states (embedded in parent)
     descriptions = [d for d, _ in subtask_data]
     for i, (description, verification) in enumerate(subtask_data):
         siblings = [d for j, d in enumerate(descriptions) if j != i]
@@ -146,13 +146,13 @@ def _create_initial_subtasks(
             task_id=subtask_state.task_id,
             description=description,
             status=Status.PENDING,
-            state_file=f"epic_state_{subtask_state.task_id}.json",
+            embedded_state=subtask_state,
             verification_criteria=verification,
         )
         state.subtasks.append(subtask_entry)
 
-        # Save subtask state
-        save_state(subtask_state, project_root)
+    # Save parent state (includes all embedded subtasks)
+    save_state(state, project_root)
 
 
 def _replan_subtasks(
@@ -186,7 +186,7 @@ def _replan_subtasks(
     # Remove failed and pending subtasks, keep completed ones
     state.subtasks = [s for s in state.subtasks if s.status == Status.COMPLETED]
 
-    # Add new subtasks
+    # Add new subtasks (embedded in parent)
     descriptions = [d for d, _ in new_subtask_data]
     for i, (description, verification) in enumerate(new_subtask_data):
         siblings = [d for j, d in enumerate(descriptions) if j != i]
@@ -196,14 +196,12 @@ def _replan_subtasks(
             task_id=subtask_state.task_id,
             description=description,
             status=Status.PENDING,
-            state_file=f"epic_state_{subtask_state.task_id}.json",
+            embedded_state=subtask_state,
             verification_criteria=verification,
         )
         state.subtasks.append(subtask_entry)
 
-        # Save subtask state
-        save_state(subtask_state, project_root)
-
+    # Save parent state (includes all embedded subtasks)
     save_state(state, project_root)
 
 

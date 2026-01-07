@@ -63,7 +63,7 @@ class SubtaskState:
     task_id: str = ""
     description: str = ""
     status: Status = Status.PENDING
-    state_file: str = ""
+    embedded_state: Optional[EpicState] = None
     verification_criteria: str = ""  # Explicit criteria that must be met
     failure_reason: str = ""  # Why the task failed (for re-planning)
 
@@ -72,18 +72,19 @@ class SubtaskState:
             "task_id": self.task_id,
             "description": self.description,
             "status": self.status.value,
-            "state_file": self.state_file,
+            "embedded_state": self.embedded_state.to_dict() if self.embedded_state else None,
             "verification_criteria": self.verification_criteria,
             "failure_reason": self.failure_reason,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> SubtaskState:
+        embedded_data = data.get("embedded_state")
         return cls(
             task_id=data.get("task_id", ""),
             description=data.get("description", ""),
             status=Status(data.get("status", "PENDING")),
-            state_file=data.get("state_file", ""),
+            embedded_state=EpicState.from_dict(embedded_data) if embedded_data else None,
             verification_criteria=data.get("verification_criteria", ""),
             failure_reason=data.get("failure_reason", ""),
         )
@@ -213,33 +214,81 @@ class EpicState:
         return self.parent_task_id is not None
 
 
-def get_state_file_path(project_root: Path, task_id: Optional[str] = None) -> Path:
-    """Get path to state file. Main state is epic_state.json, subtasks use epic_state_<id>.json."""
-    if task_id:
-        return project_root / f"epic_state_{task_id}.json"
+def get_state_file_path(project_root: Path) -> Path:
+    """Get path to the single state file."""
     return project_root / "epic_state.json"
 
 
 def load_state(project_root: Path, task_id: Optional[str] = None) -> Optional[EpicState]:
-    """Load state from file. Returns None if file doesn't exist."""
-    state_file = get_state_file_path(project_root, task_id)
+    """
+    Load state from single file.
+    If task_id is None, returns root state.
+    If task_id is provided, searches for embedded subtask state.
+    """
+    state_file = get_state_file_path(project_root)
     if not state_file.exists():
         return None
     try:
         with open(state_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return EpicState.from_dict(data)
+        root_state = EpicState.from_dict(data)
+
+        if task_id is None:
+            return root_state
+
+        return _find_subtask_state(root_state, task_id)
     except (json.JSONDecodeError, KeyError, ValueError) as e:
         raise StateCorruptionError(f"Failed to load state from {state_file}: {e}")
 
 
+def _find_subtask_state(parent: EpicState, task_id: str) -> Optional[EpicState]:
+    """Recursively search embedded subtask states by task_id."""
+    for subtask in parent.subtasks:
+        if subtask.task_id == task_id:
+            return subtask.embedded_state
+        if subtask.embedded_state:
+            found = _find_subtask_state(subtask.embedded_state, task_id)
+            if found:
+                return found
+    return None
+
+
 def save_state(state: EpicState, project_root: Path) -> None:
-    """Save state to file."""
+    """
+    Save state to single file.
+    If state is a subtask, updates the embedded state in root file.
+    """
     state.update_timestamp()
-    task_id = state.task_id if state.is_subtask() else None
-    state_file = get_state_file_path(project_root, task_id)
-    with open(state_file, "w", encoding="utf-8") as f:
-        json.dump(state.to_dict(), f, indent=2)
+    state_file = get_state_file_path(project_root)
+
+    if not state.is_subtask():
+        # Root state: save directly
+        with open(state_file, "w", encoding="utf-8") as f:
+            json.dump(state.to_dict(), f, indent=2)
+    else:
+        # Subtask: load root, update embedded state, save root
+        root_state = load_state(project_root)
+        if root_state is None:
+            raise StateCorruptionError("Cannot save subtask: root state not found")
+
+        if not _update_embedded_state(root_state, state.task_id, state):
+            raise StateCorruptionError(f"Cannot save subtask: task_id {state.task_id} not found in tree")
+
+        root_state.update_timestamp()
+        with open(state_file, "w", encoding="utf-8") as f:
+            json.dump(root_state.to_dict(), f, indent=2)
+
+
+def _update_embedded_state(parent: EpicState, task_id: str, new_state: EpicState) -> bool:
+    """Recursively find and update embedded subtask state. Returns True if found."""
+    for subtask in parent.subtasks:
+        if subtask.task_id == task_id:
+            subtask.embedded_state = new_state
+            return True
+        if subtask.embedded_state:
+            if _update_embedded_state(subtask.embedded_state, task_id, new_state):
+                return True
+    return False
 
 
 def create_subtask_state(
@@ -263,6 +312,15 @@ def create_subtask_state(
     # Copy parent's research for context
     state.research.solution_approach = parent.research.solution_approach
     return state
+
+
+def cleanup_state_file(project_root: Path) -> bool:
+    """Delete state file on successful completion. Returns True if deleted."""
+    state_file = get_state_file_path(project_root)
+    if state_file.exists():
+        state_file.unlink()
+        return True
+    return False
 
 
 class StateCorruptionError(Exception):

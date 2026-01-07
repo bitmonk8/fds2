@@ -26,7 +26,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from epic.orchestrator import Orchestrator, OrchestratorError
-from epic.state import load_state
+from epic.state import load_state, cleanup_state_file
 from epic.logging_setup import (
     setup_logging,
     get_current_log_path,
@@ -171,6 +171,7 @@ def run_cli_mode(args) -> int:
             orchestrator.run(problem_description.strip())
 
         finalize_log("COMPLETED")
+        cleanup_state_file(PROJECT_ROOT)
         return 0
 
     except KeyboardInterrupt:
