@@ -259,7 +259,8 @@ def _display_document(console: Console, content: str, filename: str) -> None:
 
 def _parse_agent_message(response: str) -> Optional[str]:
     """Extract message from agent response."""
-    match = re.search(r"MESSAGE:\s*(.+?)(?:\n\n|READY_TO_FINALIZE|$)", response, re.DOTALL)
+    # Don't stop at \n\n - agent messages can have multiple paragraphs
+    match = re.search(r"MESSAGE:\s*(.+?)(?=READY_TO_FINALIZE|$)", response, re.DOTALL)
     if match:
         return match.group(1).strip()
     if "READY_TO_FINALIZE" not in response:
