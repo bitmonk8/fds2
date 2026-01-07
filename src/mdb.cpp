@@ -36,6 +36,7 @@
 #include "mdb_platform.h"
 #include "mdb_util.h"
 #include "mdb_lock.h"
+#include "mdb_meta.h"
 
 /**	@defgroup mdb_page	Page Flags
  *	@ingroup internal
@@ -401,67 +402,6 @@ inline void MDB_GET_KEY2(const MDB_node* node, MDB_val& key) noexcept {
 	key.mv_size = NODEKSZ(node);
 	key.mv_data = NODEKEY(node);
 }
-
-	/** Information about a single database in the environment. */
-typedef struct MDB_db {
-	uint32_t	md_pad;		/**< also ksize for LEAF2 pages */
-	uint16_t	md_flags;	/**< @ref mdb_dbi_open */
-	uint16_t	md_depth;	/**< depth of this tree */
-	pgno_t		md_branch_pages;	/**< number of internal pages */
-	pgno_t		md_leaf_pages;		/**< number of leaf pages */
-	pgno_t		md_overflow_pages;	/**< number of overflow pages */
-	mdb_size_t	md_entries;		/**< number of data items */
-	pgno_t		md_root;		/**< the root page of this tree */
-} MDB_db;
-
-#define MDB_VALID	0x8000		/**< DB handle is valid, for me_dbflags */
-#define PERSISTENT_FLAGS	(0xffff & ~(MDB_VALID))
-	/** #mdb_dbi_open() flags */
-#define VALID_FLAGS	(MDB_REVERSEKEY|MDB_DUPSORT|MDB_INTEGERKEY|MDB_DUPFIXED|\
-	MDB_INTEGERDUP|MDB_REVERSEDUP|MDB_CREATE)
-
-	/** Handle for the DB used to track free pages. */
-constexpr MDB_dbi FREE_DBI = 0;
-	/** Handle for the default DB. */
-constexpr MDB_dbi MAIN_DBI = 1;
-	/** Number of DBs in metapage (free and main) - also hardcoded elsewhere */
-constexpr int CORE_DBS = 2;
-
-	/** Number of meta pages - also hardcoded elsewhere */
-constexpr int NUM_METAS = 2;
-
-	/** Meta page content.
-	 *	A meta page is the start point for accessing a database snapshot.
-	 *	Pages 0-1 are meta pages. Transaction N writes meta page #(N % 2).
-	 */
-typedef struct MDB_meta {
-		/** Stamp identifying this as an LMDB file. It must be set
-		 *	to #MDB_MAGIC. */
-	uint32_t	mm_magic;
-		/** Version number of this file. Must be set to #MDB_DATA_VERSION. */
-	uint32_t	mm_version;
-#ifdef MDB_VL32
-	union {		/* always zero since we don't support fixed mapping in MDB_VL32 */
-		MDB_ID	mmun_ull;
-		void *mmun_address;
-	} mm_un;
-#define	mm_address mm_un.mmun_address
-#else
-	void		*mm_address;		/**< address for fixed mapping */
-#endif
-	mdb_size_t	mm_mapsize;			/**< size of mmap region */
-	MDB_db		mm_dbs[CORE_DBS];	/**< first is free space, 2nd is main db */
-	/** The size of pages used in this DB */
-#define	mm_psize	mm_dbs[FREE_DBI].md_pad
-	/** Any persistent environment flags. @ref mdb_env */
-#define	mm_flags	mm_dbs[FREE_DBI].md_flags
-	/** Last used page in the datafile.
-	 *	Actually the file may be shorter if the freeDB lists the final pages.
-	 */
-	pgno_t		mm_last_pg;
-	volatile txnid_t	mm_txnid;	/**< txnid that committed this page */
-} MDB_meta;
-
 	/** Buffer for a stack-allocated meta page.
 	 *	The members define size and alignment, and silence type
 	 *	aliasing warnings.  They are not used directly; that could
@@ -975,8 +915,6 @@ static int	mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst);
 static int	mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
 				pgno_t newpgno, unsigned int nflags);
 
-static int  mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta);
-static MDB_meta *mdb_env_pick_meta(const MDB_env *env);
 static int  mdb_env_write_meta(MDB_txn *txn);
 #if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED) /* Drop unused excl arg */
 # define mdb_env_close0(env, excl) mdb_env_close1(env)
@@ -3451,7 +3389,7 @@ mdb_txn_commit(MDB_txn *txn)
  * @param[out] meta address of where to store the meta information
  * @return 0 on success, non-zero on failure.
  */
-static int ESECT
+int ESECT
 mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 {
 	MDB_metabuf	pbuf;
@@ -3510,7 +3448,7 @@ mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 }
 
 /** Fill in most of the zeroed #MDB_meta for an empty database environment */
-static void ESECT
+void ESECT
 mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
 {
 	meta->mm_magic = MDB_MAGIC;
@@ -3529,7 +3467,7 @@ mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
  * @param[in] meta the #MDB_meta to write
  * @return 0 on success, non-zero on failure.
  */
-static int ESECT
+int ESECT
 mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
 {
 	MDB_page *p, *q;
@@ -3715,7 +3653,7 @@ done:
  * @param[in] env the environment handle
  * @return newest #MDB_meta.
  */
-static MDB_meta *
+MDB_meta *
 mdb_env_pick_meta(const MDB_env *env)
 {
 	MDB_meta *const *metas = env->me_metas;
@@ -3765,7 +3703,7 @@ mdb_nt2win32(NTSTATUS st)
 }
 #endif
 
-static int ESECT
+int ESECT
 mdb_env_map(MDB_env *env, void *addr)
 {
 	MDB_page *p;
@@ -3947,7 +3885,7 @@ mdb_env_get_maxreaders(MDB_env *env, unsigned int *readers)
 	return MDB_SUCCESS;
 }
 
-static int ESECT
+int ESECT
 mdb_fsize(HANDLE fd, mdb_size_t *size)
 {
 #ifdef _WIN32
@@ -4006,7 +3944,7 @@ constexpr int MDB_SUFFLEN = 9;	/**< Max string length in #mdb_suffixes[] */
  * @param[in] envflags Whether a subdir and/or lockfile will be used.
  * @param[out] fname Resulting filename, with room for a suffix if necessary.
  */
-static int ESECT
+int ESECT
 mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
 {
 	int no_suffix = F_ISSET(envflags, MDB_NOSUBDIR|MDB_NOLOCK);
@@ -4064,7 +4002,7 @@ enum mdb_fopen_type {
  * @param[out] res	Resulting file handle.
  * @return 0 on success, non-zero on failure.
  */
-static int ESECT
+int ESECT
 mdb_fopen(const MDB_env *env, MDB_name *fname,
 	enum mdb_fopen_type which, mdb_mode_t mode,
 	HANDLE *res)
@@ -4167,7 +4105,7 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 
 /** Further setup required for opening an LMDB environment
  */
-static int ESECT
+int ESECT
 mdb_env_open2(MDB_env *env, int prev)
 {
 	unsigned int flags = env->me_flags;
@@ -4420,7 +4358,7 @@ extern "C" PIMAGE_TLS_CALLBACK mdb_tls_cbp = mdb_tls_callback;
 #endif
 
 /** Downgrade the exclusive lock on the region back to shared */
-static int ESECT
+int ESECT
 mdb_env_share_locks(MDB_env *env, int *excl)
 {
 	int rc = 0;
@@ -4463,7 +4401,7 @@ mdb_env_share_locks(MDB_env *env, int *excl)
 /** Try to get exclusive lock, otherwise shared.
  *	Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
  */
-static int ESECT
+int ESECT
 mdb_env_excl_lock(MDB_env *env, int *excl)
 {
 	int rc = 0;
@@ -4601,7 +4539,7 @@ mdb_env_mname_init(MDB_env *env)
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
  */
-static int ESECT
+int ESECT
 mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 {
 #ifdef _WIN32
@@ -9440,7 +9378,7 @@ again:
 	 * @param[in] my control structure.
 	 * @param[in] adjust (1 to hand off 1 buffer) | (MDB_EOF when ending).
 	 */
-static int ESECT
+int ESECT
 mdb_env_cthr_toggle(mdb_copy *my, int adjust)
 {
 	pthread_mutex_lock(&my->mc_mutex);
@@ -9461,7 +9399,7 @@ mdb_env_cthr_toggle(mdb_copy *my, int adjust)
 	 * @param[in,out] pg database root.
 	 * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
 	 */
-static int ESECT
+int ESECT
 mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 {
 	MDB_cursor mc = {};
@@ -9618,7 +9556,7 @@ done:
 }
 
 	/** Copy environment with compaction. */
-static int ESECT
+int ESECT
 mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 {
 	MDB_meta *mm;
@@ -9749,7 +9687,7 @@ done2:
 }
 
 	/** Copy environment as-is. */
-static int ESECT
+int ESECT
 mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 {
 	MDB_txn *txn = nullptr;
@@ -9963,7 +9901,7 @@ mdb_env_get_fd(MDB_env *env, mdb_filehandle_t *arg)
  * @param[out] arg the address of an #MDB_stat structure to receive the stats.
  * @return 0, this function always succeeds.
  */
-static int ESECT
+int ESECT
 mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
 {
 	arg->ms_psize = env->me_psize;
@@ -10437,7 +10375,7 @@ mdb_reader_list(MDB_env *env, MDB_msg_func *func, void *ctx)
 /** Insert pid into list if not already present.
  * return -1 if already present.
  */
-static int ESECT
+int ESECT
 mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
 {
 	/* binary search of pid in list */
@@ -10485,7 +10423,7 @@ mdb_reader_check(MDB_env *env, int *dead)
 }
 
 /** As #mdb_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
-static int ESECT
+int ESECT
 mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
 {
 	mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
@@ -10590,7 +10528,7 @@ mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc)
 
 #if defined(_WIN32)
 /** Convert \b src to new wchar_t[] string with room for \b xtra extra chars */
-static int ESECT
+int ESECT
 utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
 {
 	int rc, need = 0;
