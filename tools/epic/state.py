@@ -300,7 +300,11 @@ def create_subtask_state(
     sibling_descriptions: list[str],
     verification_criteria: str = "",
 ) -> EpicState:
-    """Create a new state for a subtask, inheriting context from parent."""
+    """Create a new state for a subtask, inheriting context from parent.
+
+    Subtasks start at MAGNITUDE phase to determine if they need further
+    decomposition. This allows recursive breakdown of complex subtasks.
+    """
     state = EpicState()
     state.parent_task_id = parent.task_id
     state.branch = parent.branch
@@ -309,9 +313,11 @@ def create_subtask_state(
     state.sibling_descriptions = sibling_descriptions
     state.problem.description = description
     state.verification_criteria = verification_criteria
-    # Subtasks skip early phases - go straight to EXECUTE
-    state.phase = Phase.EXECUTE
-    state.magnitude = Magnitude.SMALL
+    # Subtasks skip requirements capture, setup, requirements, research phases
+    # but still go through MAGNITUDE to allow recursive decomposition
+    state.phase = Phase.MAGNITUDE
+    # Do NOT preset magnitude - let MAGNITUDE phase determine it
+    state.magnitude = None
     # Copy parent's research for context
     state.research.solution_approach = parent.research.solution_approach
     return state

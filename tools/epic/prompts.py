@@ -226,6 +226,13 @@ LARGE (any is true):
 - Complex coordination required
 - High risk or uncertainty
 
+IMPORTANT FOR SUBTASKS:
+If this is a subtask of a larger task (indicated by being part of a decomposed problem),
+consider whether it STILL needs further breakdown:
+- A subtask can be LARGE if it involves multiple files/subsystems
+- A subtask should be SMALL if it's truly a single focused change
+- Do NOT assume subtasks are automatically SMALL - evaluate objectively
+
 For LARGE tasks, suggest a subtask_count between 2-10 based on complexity."""
 
 # Phase 4: Decomposition (LARGE tasks)

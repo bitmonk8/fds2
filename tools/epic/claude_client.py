@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING
 
@@ -14,6 +16,75 @@ if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
 logger = logging.getLogger("epic")
+
+# Retry configuration
+MAX_RETRIES = 3
+RETRY_BASE_DELAY_S = 2.0
+RETRY_MAX_DELAY_S = 30.0
+
+
+class ErrorCategory(Enum):
+    """Categories for error handling and recovery."""
+    ENVIRONMENT = "environment"  # Missing executable, bad config
+    TRANSIENT = "transient"      # Network, timeout, temp file lock
+    LOGIC = "logic"              # Bad state, code issue
+    FATAL = "fatal"              # Cannot recover
+
+
+def categorize_error(error: Exception) -> tuple[ErrorCategory, bool, str]:
+    """
+    Analyze exception and return (category, is_retryable, recovery_hint).
+    """
+    msg = str(error).lower()
+
+    # Environment errors - not retryable
+    if "not found" in msg and ("exe" in msg or "executable" in msg or "claude" in msg):
+        return (
+            ErrorCategory.ENVIRONMENT,
+            False,
+            "Claude SDK executable not found. Reinstall with: pip install --force-reinstall claude-agent-sdk",
+        )
+    if "permission denied" in msg:
+        return (
+            ErrorCategory.ENVIRONMENT,
+            False,
+            "Permission denied. Check file/directory permissions.",
+        )
+
+    # Transient errors - retryable
+    if any(x in msg for x in ["timeout", "timed out", "connection", "network"]):
+        return (
+            ErrorCategory.TRANSIENT,
+            True,
+            "Network or timeout error. Will retry.",
+        )
+    if "rate limit" in msg or "429" in msg:
+        return (
+            ErrorCategory.TRANSIENT,
+            True,
+            "Rate limited. Will retry with backoff.",
+        )
+    if "temporary" in msg or "try again" in msg:
+        return (
+            ErrorCategory.TRANSIENT,
+            True,
+            "Temporary error. Will retry.",
+        )
+
+    # Default: assume transient and retryable for SDK errors
+    if "sdk error" in msg:
+        return (
+            ErrorCategory.TRANSIENT,
+            True,
+            "SDK error. Will retry.",
+        )
+
+    # Unknown errors - not retryable by default
+    return (
+        ErrorCategory.LOGIC,
+        False,
+        "Unexpected error. Manual investigation required.",
+    )
 
 
 @dataclass
@@ -74,11 +145,60 @@ class ClaudeClient:
             ClaudeResponse with parsed output (includes structured_output if schema provided)
 
         Raises:
-            ClaudeInvocationError: If Claude fails to execute
+            ClaudeInvocationError: If Claude fails to execute after all retries
         """
+        last_error: Exception | None = None
+        last_category: ErrorCategory = ErrorCategory.LOGIC
+
+        for attempt in range(MAX_RETRIES):
+            try:
+                return await self._invoke_once(
+                    prompt=prompt,
+                    continue_session=continue_session,
+                    output_schema=output_schema,
+                    attempt=attempt,
+                )
+            except ClaudeInvocationError as e:
+                last_error = e
+                category, is_retryable, hint = categorize_error(e)
+                last_category = category
+
+                if not is_retryable or attempt >= MAX_RETRIES - 1:
+                    # No more retries - add context and re-raise
+                    e.category = category
+                    e.recovery_hint = hint
+                    raise
+
+                # Calculate backoff delay
+                delay = min(
+                    RETRY_BASE_DELAY_S * (2 ** attempt),
+                    RETRY_MAX_DELAY_S,
+                )
+                logger.warning(
+                    f"Attempt {attempt + 1}/{MAX_RETRIES} failed ({category.value}): {e}. "
+                    f"Retrying in {delay:.1f}s..."
+                )
+                await asyncio.sleep(delay)
+
+        # Should not reach here, but just in case
+        err = ClaudeInvocationError(f"Failed after {MAX_RETRIES} attempts: {last_error}")
+        err.category = last_category
+        raise err
+
+    async def _invoke_once(
+        self,
+        prompt: str,
+        continue_session: bool,
+        output_schema: dict[str, Any] | None,
+        attempt: int,
+    ) -> ClaudeResponse:
+        """Single invocation attempt (no retry logic)."""
         from claude_agent_sdk import query, ClaudeAgentOptions
 
-        logger.debug(f"Invoking Claude Agent SDK (continue={continue_session}, structured={output_schema is not None})")
+        logger.debug(
+            f"Invoking Claude Agent SDK (attempt={attempt + 1}, "
+            f"continue={continue_session}, structured={output_schema is not None})"
+        )
 
         # Clear stream panel and emit start event
         if self._emitter:
@@ -202,4 +322,8 @@ class ClaudeClient:
 
 class ClaudeInvocationError(Exception):
     """Raised when Claude Code invocation fails."""
-    pass
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.category: ErrorCategory = ErrorCategory.LOGIC
+        self.recovery_hint: str = ""

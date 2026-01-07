@@ -49,11 +49,26 @@ async def run_magnitude(
     """
     logger.info("Phase 3: Magnitude Analysis")
 
+    # Build context section for subtasks
+    subtask_context = ""
+    if state.is_subtask():
+        subtask_context = f"""
+NOTE: This is a SUBTASK of a larger task.
+Parent task: {state.parent_problem_description}
+Sibling tasks: {', '.join(state.sibling_descriptions) if state.sibling_descriptions else '(none)'}
+
+Evaluate whether THIS subtask still needs further decomposition.
+"""
+
     prompt = MAGNITUDE_ANALYSIS.format(
         problem_description=state.problem.description,
         requirements=format_requirements(state.problem.requirements),
         solution_approach=state.research.solution_approach,
     )
+
+    # Prepend subtask context if applicable
+    if subtask_context:
+        prompt = subtask_context + "\n" + prompt
 
     logger.info("  → Analyzing magnitude...")
     response = await claude.invoke(

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import shutil
+import subprocess
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from .claude_client import ClaudeClient
+from .claude_client import ClaudeClient, ClaudeInvocationError, ErrorCategory
 from .event_emitter import EventEmitter, NullEmitter
 from .logging_setup import log_section, log_subsection, log_exception
 from .state import (
@@ -56,6 +58,44 @@ class Orchestrator:
         self.user_output_fn = user_output_fn
         self.emitter = emitter or NullEmitter()
         self.claude = ClaudeClient(project_root, self.emitter)
+        self._environment_verified = False
+
+    def _verify_environment(self) -> None:
+        """Verify required dependencies are available before execution."""
+        if self._environment_verified:
+            return
+
+        errors = []
+
+        # Check git
+        if not shutil.which("git"):
+            errors.append("git: not found in PATH")
+        else:
+            try:
+                result = subprocess.run(
+                    ["git", "rev-parse", "--git-dir"],
+                    cwd=self.project_root,
+                    capture_output=True,
+                    text=True,
+                )
+                if result.returncode != 0:
+                    errors.append(f"git: not a git repository at {self.project_root}")
+            except subprocess.SubprocessError as e:
+                errors.append(f"git: failed to check repository: {e}")
+
+        # Check Claude SDK is importable
+        try:
+            from claude_agent_sdk import query, ClaudeAgentOptions
+        except ImportError as e:
+            errors.append(f"Claude Agent SDK: not installed ({e})")
+
+        if errors:
+            raise EnvironmentError(
+                "Pre-flight check failed:\n" + "\n".join(f"  - {e}" for e in errors)
+            )
+
+        self._environment_verified = True
+        logger.debug("Pre-flight environment check passed")
 
     async def run(
         self,
@@ -105,6 +145,9 @@ class Orchestrator:
 
     async def _run_from_state(self, state: EpicState) -> None:
         """Execute phases starting from current state."""
+        # Verify environment before starting (cached after first check)
+        self._verify_environment()
+
         try:
             while state.status == Status.RUNNING:
                 save_state(state, self.project_root)
@@ -183,9 +226,26 @@ class Orchestrator:
         except Exception as e:
             log_exception(e, f"Error in phase {state.phase.value}")
             state.status = Status.FAILED
-            state.error.message = str(e)
             state.error.phase = state.phase.value
-            state.error.recoverable = True
+
+            # Categorize error and determine recoverability
+            if isinstance(e, ClaudeInvocationError):
+                category = getattr(e, 'category', ErrorCategory.LOGIC)
+                hint = getattr(e, 'recovery_hint', '')
+                # Environment errors are not recoverable without manual intervention
+                state.error.recoverable = category not in (
+                    ErrorCategory.ENVIRONMENT,
+                    ErrorCategory.FATAL,
+                )
+                state.error.message = f"{e}\n\nRecovery hint: {hint}" if hint else str(e)
+            elif isinstance(e, EnvironmentError):
+                state.error.recoverable = False
+                state.error.message = str(e)
+            else:
+                # Default: assume recoverable for unknown errors
+                state.error.recoverable = True
+                state.error.message = str(e)
+
             save_state(state, self.project_root)
             self._emit_state_update(state)
             raise
