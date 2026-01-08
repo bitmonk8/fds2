@@ -114,3 +114,57 @@ struct MDB_env {
 	void		*me_userctx;	 /**< User-settable context */
 	MDB_assert_func *me_assert_func; /**< Callback for assertion failures */
 };
+
+/*============================================================================
+ * MDB_metabuf Union
+ *============================================================================*/
+
+/** Buffer for a stack-allocated meta page.
+ *	The members define size and alignment, and silence type
+ *	aliasing warnings.  They are not used directly; that could
+ *	mean incorrectly using several union members in parallel.
+ */
+union MDB_metabuf {
+	MDB_page	mb_page;
+	struct {
+		char		mm_pad[PAGEHDRSZ];
+		MDB_meta	mm_meta;
+	} mb_metabuf;
+};
+
+/*============================================================================
+ * Windows Security Globals
+ *============================================================================*/
+
+#ifdef _WIN32
+extern SECURITY_DESCRIPTOR mdb_null_sd;
+extern SECURITY_ATTRIBUTES mdb_all_sa;
+extern int mdb_sec_inited;
+#endif
+
+/*============================================================================
+ * PID Lock Operations
+ *============================================================================*/
+
+/** Operations for mdb_reader_pid() */
+#if !(MDB_PIDLOCK)		/* Currently the same as defined(_WIN32) */
+enum Pidlock_op {
+	Pidset, Pidcheck
+};
+#else
+enum Pidlock_op {
+	Pidset = F_SETLK, Pidcheck = F_GETLK
+};
+#endif
+
+/** Set or check a pid lock.
+ * Set returns 0 on success.
+ * Check returns 0 if the process is certainly dead, nonzero if it may
+ * be alive (the lock exists or an error happened so we do not know).
+ *
+ * @param[in] env The environment handle.
+ * @param[in] op The operation (Pidset or Pidcheck).
+ * @param[in] pid The process ID to set/check.
+ * @return 0 on success/process dead, non-zero on error/process alive.
+ */
+int mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid);
