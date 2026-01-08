@@ -10,18 +10,20 @@ from textual.message import Message
 class PhaseStarted(Message):
     """Emitted when a phase begins."""
 
-    def __init__(self, phase: str, phase_index: int) -> None:
+    def __init__(self, phase: str, phase_index: int, task_id: str | None = None) -> None:
         self.phase = phase
         self.phase_index = phase_index
+        self.task_id = task_id  # None for root task
         super().__init__()
 
 
 class PhaseCompleted(Message):
     """Emitted when a phase completes."""
 
-    def __init__(self, phase: str, duration_ms: int) -> None:
+    def __init__(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
         self.phase = phase
         self.duration_ms = duration_ms
+        self.task_id = task_id  # None for root task
         super().__init__()
 
 

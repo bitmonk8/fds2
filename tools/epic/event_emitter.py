@@ -13,11 +13,11 @@ class EventEmitter(ABC):
     """Abstract base for emitting orchestrator events to TUI."""
 
     @abstractmethod
-    def phase_started(self, phase: str, index: int) -> None:
+    def phase_started(self, phase: str, index: int, task_id: str | None = None) -> None:
         """Emit when a phase begins."""
 
     @abstractmethod
-    def phase_completed(self, phase: str, duration_ms: int) -> None:
+    def phase_completed(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
         """Emit when a phase completes."""
 
     @abstractmethod
@@ -81,10 +81,10 @@ class EventEmitter(ABC):
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
 
-    def phase_started(self, phase: str, index: int) -> None:
+    def phase_started(self, phase: str, index: int, task_id: str | None = None) -> None:
         pass
 
-    def phase_completed(self, phase: str, duration_ms: int) -> None:
+    def phase_completed(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
         pass
 
     def subtask_started(
@@ -142,15 +142,15 @@ class TUIEmitter(EventEmitter):
     def __init__(self, app: "App"):
         self.app = app
 
-    def phase_started(self, phase: str, index: int) -> None:
+    def phase_started(self, phase: str, index: int, task_id: str | None = None) -> None:
         from .tui.events import PhaseStarted
 
-        self.app.post_message(PhaseStarted(phase, index))
+        self.app.post_message(PhaseStarted(phase, index, task_id))
 
-    def phase_completed(self, phase: str, duration_ms: int) -> None:
+    def phase_completed(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
         from .tui.events import PhaseCompleted
 
-        self.app.post_message(PhaseCompleted(phase, duration_ms))
+        self.app.post_message(PhaseCompleted(phase, duration_ms, task_id))
 
     def subtask_started(
         self,

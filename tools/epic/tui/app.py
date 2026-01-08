@@ -75,8 +75,9 @@ class EpicApp(App):
         border: solid white;
     }
 
-    Tree {
+    #task-tree-inner {
         background: $surface;
+        border: none;
     }
     """
 
@@ -96,6 +97,7 @@ class EpicApp(App):
         initial_input_tokens: int = 0,
         initial_output_tokens: int = 0,
         initial_cached_tokens: int = 0,
+        initial_session_count: int = 0,
     ):
         super().__init__()
         self.project_root = project_root
@@ -108,6 +110,7 @@ class EpicApp(App):
         self._initial_input_tokens = initial_input_tokens
         self._initial_output_tokens = initial_output_tokens
         self._initial_cached_tokens = initial_cached_tokens
+        self._initial_session_count = initial_session_count
         # Async input synchronization
         self._input_event: asyncio.Event = asyncio.Event()
         self._input_response: str = ""
@@ -143,6 +146,7 @@ class EpicApp(App):
         summary.input_tokens = self._initial_input_tokens
         summary.output_tokens = self._initial_output_tokens
         summary.cached_tokens = self._initial_cached_tokens
+        summary.session_count = self._initial_session_count
 
         self._start_orchestrator()
 
@@ -219,7 +223,12 @@ class EpicApp(App):
     # Event handlers
     def on_phase_completed(self, event: PhaseCompleted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
-        tree.update_phase_status(event.phase, "completed", event.duration_ms)
+        if event.task_id:
+            # Subtask phase completed
+            tree.update_subtask_phase(event.task_id, event.phase, "completed", event.duration_ms)
+        else:
+            # Root task phase completed
+            tree.update_phase_status(event.phase, "completed", event.duration_ms)
 
     def on_subtask_started(self, event: SubtaskStarted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
@@ -248,6 +257,7 @@ class EpicApp(App):
         summary.input_tokens += event.input_tokens
         summary.output_tokens += event.output_tokens
         summary.cached_tokens += event.cached_tokens
+        summary.session_count += 1
 
         logs = self.query_one("#logs", LogPanel)
         logs.add_log(
@@ -357,18 +367,23 @@ class EpicApp(App):
 
     def on_phase_started(self, event: PhaseStarted) -> None:
         """Handle phase start - show/hide conversation panel."""
-        summary = self.query_one("#summary", SummaryPanel)
-        summary.current_phase = event.phase
-
         tree = self.query_one("#task-tree", TaskTreePanel)
-        tree.update_phase_status(event.phase, "running")
-
         activity = self.query_one("#activity", ActivityPanel)
-        activity.activity = f"Phase: {event.phase}"
 
-        # Show conversation panel only during REQUIREMENTS_CAPTURE
-        conversation = self.query_one("#conversation", ConversationPanel)
-        if event.phase == "REQUIREMENTS_CAPTURE":
-            conversation.add_class("active")
+        if event.task_id:
+            # Subtask phase - update subtask's phase node
+            tree.update_subtask_phase(event.task_id, event.phase, "running")
+            activity.activity = f"Subtask Phase: {event.phase}"
         else:
-            conversation.remove_class("active")
+            # Root task phase
+            summary = self.query_one("#summary", SummaryPanel)
+            summary.current_phase = event.phase
+            tree.update_phase_status(event.phase, "running")
+            activity.activity = f"Phase: {event.phase}"
+
+            # Show conversation panel only during REQUIREMENTS_CAPTURE
+            conversation = self.query_one("#conversation", ConversationPanel)
+            if event.phase == "REQUIREMENTS_CAPTURE":
+                conversation.add_class("active")
+            else:
+                conversation.remove_class("active")

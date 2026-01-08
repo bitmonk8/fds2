@@ -66,7 +66,7 @@ async def run_decompose(
             save_state(state, project_root)
             emitter.subtask_started(
                 subtask_entry.task_id,
-                state.parent_task_id,  # None for root, task_id for nested
+                state.task_id,  # Current task is parent of its subtasks
                 subtask_entry.description,
                 i,
                 len(state.subtasks),

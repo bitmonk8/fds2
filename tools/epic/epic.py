@@ -70,6 +70,7 @@ def main() -> int:
     initial_input_tokens = 0
     initial_output_tokens = 0
     initial_cached_tokens = 0
+    initial_session_count = 0
 
     if args.resume:
         # Resume mode: skip interactive capture, load from state
@@ -88,6 +89,7 @@ def main() -> int:
         initial_input_tokens = captured.input_tokens
         initial_output_tokens = captured.output_tokens
         initial_cached_tokens = captured.cached_tokens
+        initial_session_count = captured.session_count
 
     app = EpicApp(
         project_root=PROJECT_ROOT,
@@ -97,6 +99,7 @@ def main() -> int:
         initial_input_tokens=initial_input_tokens,
         initial_output_tokens=initial_output_tokens,
         initial_cached_tokens=initial_cached_tokens,
+        initial_session_count=initial_session_count,
     )
     app.run()
     return 0

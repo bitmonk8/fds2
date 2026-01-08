@@ -159,7 +159,9 @@ class Orchestrator:
                     else 0
                 )
                 phase_start = datetime.now()
-                self.emitter.phase_started(state.phase.value, phase_index)
+                # Pass task_id only for subtasks (when parent_task_id exists)
+                task_id = state.task_id if state.is_subtask() else None
+                self.emitter.phase_started(state.phase.value, phase_index, task_id)
                 self._emit_state_update(state)
 
                 if state.phase == Phase.REQUIREMENTS_CAPTURE:
@@ -211,7 +213,7 @@ class Orchestrator:
                 duration_ms = int(
                     (datetime.now() - phase_start).total_seconds() * 1000
                 )
-                self.emitter.phase_completed(state.phase.value, duration_ms)
+                self.emitter.phase_completed(state.phase.value, duration_ms, task_id)
                 logger.debug(f"Completed phase: {state.phase.value}, status: {state.status.value}")
                 save_state(state, self.project_root)
 

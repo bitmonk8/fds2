@@ -28,6 +28,7 @@ class CapturedRequirements:
     input_tokens: int = 0
     output_tokens: int = 0
     cached_tokens: int = 0
+    session_count: int = 0
 
 
 async def run_interactive_capture(
@@ -73,10 +74,11 @@ async def run_interactive_capture(
     continue_session = False
     conversation_history: list[str] = []
 
-    # Token tracking
+    # Token and session tracking
     total_input_tokens = 0
     total_output_tokens = 0
     total_cached_tokens = 0
+    session_count = 0
 
     # Main conversation loop
     while True:
@@ -84,6 +86,7 @@ async def run_interactive_capture(
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
                 response = await claude.invoke(prompt, continue_session=continue_session)
+                session_count += 1
             except ClaudeInvocationError as e:
                 console.print(f"[red]Claude error: {e}[/red]")
                 return None
@@ -133,6 +136,7 @@ async def run_interactive_capture(
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
             response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True)
+            session_count += 1
         except ClaudeInvocationError as e:
             console.print(f"[red]Claude error: {e}[/red]")
             return None
@@ -174,6 +178,7 @@ async def run_interactive_capture(
                 with console.status("[cyan]Regenerating document...[/cyan]", spinner="dots"):
                     regen_prompt = f"The user wants changes to the document:\n\n{feedback}\n\nPlease regenerate the document with these changes."
                     response = await claude.invoke(regen_prompt, continue_session=True)
+                    session_count += 1
                 total_input_tokens += response.input_tokens
                 total_output_tokens += response.output_tokens
                 total_cached_tokens += response.cached_tokens
@@ -191,6 +196,7 @@ async def run_interactive_capture(
                 with console.status("[cyan]Incorporating edits...[/cyan]", spinner="dots"):
                     edit_prompt = f"User edits:\n\n{edits}\n\nIncorporate these into the document."
                     response = await claude.invoke(edit_prompt, continue_session=True)
+                    session_count += 1
                 total_input_tokens += response.input_tokens
                 total_output_tokens += response.output_tokens
                 total_cached_tokens += response.cached_tokens
@@ -232,6 +238,7 @@ async def run_interactive_capture(
         input_tokens=total_input_tokens,
         output_tokens=total_output_tokens,
         cached_tokens=total_cached_tokens,
+        session_count=session_count,
     )
 
 

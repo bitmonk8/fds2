@@ -25,6 +25,7 @@ class SummaryPanel(Static):
     input_tokens: reactive[int] = reactive(0)
     output_tokens: reactive[int] = reactive(0)
     cached_tokens: reactive[int] = reactive(0)
+    session_count: reactive[int] = reactive(0)
 
     def compose(self) -> ComposeResult:
         yield Static(id="summary-content")
@@ -78,6 +79,7 @@ class SummaryPanel(Static):
             f"[b]Phase:[/b] {self.current_phase}  "
             f"[b]Magnitude:[/b] {self.magnitude}  "
             f"[b]Elapsed:[/b] {elapsed} | "
+            f"[b]Sessions:[/b] {self.session_count} | "
             f"[b]In:[/b] {self._format_tokens(self.input_tokens)} | "
             f"[b]Out:[/b] {self._format_tokens(self.output_tokens)} | "
             f"[b]Cache:[/b] {self._format_tokens(self.cached_tokens)}"
@@ -109,25 +111,30 @@ class TaskTreePanel(Widget):
         self._task_nodes: dict[str, "TreeNode"] = {}
 
     def compose(self) -> ComposeResult:
-        tree: Tree[dict] = Tree("Task Progress", id="task-tree")
+        tree: Tree[dict] = Tree("Task Progress", id="task-tree-inner")
         tree.root.expand()
         for phase in PHASE_NAMES:
             display_name = PHASE_DISPLAY.get(phase, phase)
-            tree.root.add(f"○ {display_name}", data={"phase": phase, "status": "pending"})
+            label = f"[dim]{display_name}[/dim]"
+            tree.root.add(label, data={"phase": phase, "status": "pending"})
         yield tree
+
+    def _format_status_label(self, name: str, status: str, duration_str: str = "") -> str:
+        """Format a label with color based on status."""
+        colors = {
+            "pending": "dim",
+            "running": "yellow",
+            "completed": "green",
+            "failed": "red",
+        }
+        color = colors.get(status.lower(), "white")
+        return f"[{color}]{name}{duration_str}[/{color}]"
 
     def update_phase_status(
         self, phase: str, status: str, duration_ms: Optional[int] = None
     ) -> None:
-        """Update a phase node's status icon and optional duration."""
-        tree = self.query_one("#task-tree", Tree)
-        icons = {
-            "pending": "○",
-            "running": "▶",
-            "completed": "✓",
-            "failed": "✗",
-        }
-        icon = icons.get(status, "○")
+        """Update a phase node's status with color coding."""
+        tree = self.query_one("#task-tree-inner", Tree)
 
         for node in tree.root.children:
             node_data = node.data or {}
@@ -139,7 +146,7 @@ class TaskTreePanel(Widget):
                     minutes = seconds // 60
                     secs = seconds % 60
                     duration_str = f" [{minutes:02d}:{secs:02d}]"
-                node.set_label(f"{icon} {display_name}{duration_str}")
+                node.set_label(self._format_status_label(display_name, status, duration_str))
                 node_data["status"] = status
                 if duration_ms is not None:
                     node_data["duration_ms"] = duration_ms
@@ -153,7 +160,7 @@ class TaskTreePanel(Widget):
         status: str = "pending",
     ) -> None:
         """Add a subtask, nesting under parent if provided."""
-        tree = self.query_one("#task-tree", Tree)
+        tree = self.query_one("#task-tree-inner", Tree)
 
         # Find parent node
         if parent_task_id and parent_task_id in self._task_nodes:
@@ -169,9 +176,9 @@ class TaskTreePanel(Widget):
             if parent_node is None:
                 parent_node = tree.root
 
-        icon = {"pending": "○", "running": "▶", "completed": "✓", "failed": "✗"}.get(status, "○")
         desc_short = description[:40] + "..." if len(description) > 40 else description
-        node = parent_node.add(f"{icon} {desc_short}", data={
+        label = self._format_status_label(desc_short, status)
+        node = parent_node.add(label, data={
             "task_id": task_id,
             "status": status,
             "description": description,
@@ -185,19 +192,62 @@ class TaskTreePanel(Widget):
         tree.scroll_to_node(node)
 
     def update_subtask_status(self, task_id: str, status: str) -> None:
-        """Update a subtask's status icon."""
+        """Update a subtask's status with color coding."""
         if task_id not in self._task_nodes:
             return
 
         node = self._task_nodes[task_id]
         data = node.data or {}
-        icon = {"pending": "○", "running": "▶", "completed": "✓", "failed": "✗", "COMPLETED": "✓", "FAILED": "✗"}.get(status, "○")
         desc = data.get("description", "")
         desc_short = desc[:40] + "..." if len(desc) > 40 else desc
 
-        node.set_label(f"{icon} {desc_short}")
+        node.set_label(self._format_status_label(desc_short, status))
         if node.data:
             node.data["status"] = status
+
+    def update_subtask_phase(
+        self,
+        task_id: str,
+        phase: str,
+        status: str,
+        duration_ms: Optional[int] = None,
+    ) -> None:
+        """Update or create a phase node under a subtask."""
+        if task_id not in self._task_nodes:
+            return
+
+        subtask_node = self._task_nodes[task_id]
+        phase_key = f"{task_id}:{phase}"
+        display_name = PHASE_DISPLAY.get(phase, phase)
+
+        duration_str = ""
+        if duration_ms is not None:
+            seconds = duration_ms // 1000
+            minutes = seconds // 60
+            secs = seconds % 60
+            duration_str = f" [{minutes:02d}:{secs:02d}]"
+
+        label = self._format_status_label(display_name, status, duration_str)
+
+        if phase_key in self._task_nodes:
+            # Update existing phase node
+            phase_node = self._task_nodes[phase_key]
+            phase_node.set_label(label)
+            if phase_node.data:
+                phase_node.data["status"] = status
+        else:
+            # Create new phase node under subtask
+            phase_node = subtask_node.add(label, data={
+                "phase": phase,
+                "task_id": task_id,
+                "status": status,
+            })
+            subtask_node.expand()
+            self._task_nodes[phase_key] = phase_node
+
+            # Auto-scroll to new node
+            tree = self.query_one("#task-tree-inner", Tree)
+            tree.scroll_to_node(phase_node)
 
 
 class ActivityPanel(Static):
