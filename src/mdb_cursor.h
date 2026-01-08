@@ -1,0 +1,282 @@
+/** @file mdb_cursor.h
+ *	@brief LMDB Cursor Structures and Operations
+ *
+ *	This header contains the MDB_cursor struct definition, CursorFlags
+ *	enum class with bitwise operators, cursor macros (C_INITIALIZED, C_EOF,
+ *	C_SUB, C_DEL, C_UNTRACK, C_WRITEMAP, C_ORIG_RDONLY, MC_OVPG, MC_SET_OVPG,
+ *	MDB_CURSOR_UNREF), and declarations for cursor-related functions.
+ *
+ *	IMPORTANT: mdb_xcursor.h must be included AFTER this header because
+ *	MDB_xcursor contains MDB_cursor as a full member (not a pointer).
+ *	This header only forward-declares MDB_xcursor.
+ */
+/*
+ * Copyright 2011-2021 Howard Chu, Symas Corp.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted only as authorized by the OpenLDAP
+ * Public License.
+ *
+ * A copy of this license is available in the file LICENSE in the
+ * top-level directory of the distribution or, alternatively, at
+ * <http://www.OpenLDAP.org/license.html>.
+ */
+#pragma once
+
+#include "mdb_txn.h"       /* For MDB_txn, MDB_dbx, MDB_db, TxnFlags, CURSOR_STACK */
+
+/*============================================================================
+ * Forward Declarations
+ *============================================================================*/
+
+struct MDB_xcursor;
+struct MDB_page;
+
+/*============================================================================
+ * Cursor State Flags
+ *============================================================================*/
+
+/** @defgroup mdb_cursor	Cursor Flags
+ *	@ingroup internal
+ *	Cursor state flags.
+ *	@{
+ */
+enum class CursorFlags : unsigned {
+	None        = 0,
+	Initialized = 0x01,						/**< cursor has been initialized and is valid */
+	Eof         = 0x02,						/**< No more data */
+	Sub         = 0x04,						/**< Cursor is a sub-cursor */
+	Del         = 0x08,						/**< last op was a cursor_del */
+	Untrack     = 0x40,						/**< Un-track cursor when closing */
+	WriteMap    = static_cast<unsigned>(TxnFlags::WriteMap),	/**< Copy of txn flag */
+	/** Read-only cursor into the txn's original snapshot in the map.
+	 *	Set for read-only txns, and in #mdb_page_alloc() for #FREE_DBI when
+	 *	#MDB_DEVEL & 2. Only implements code which is necessary for this.
+	 */
+	OrigRdOnly  = static_cast<unsigned>(TxnFlags::RdOnly)
+};
+
+/** Bitwise OR for CursorFlags */
+constexpr CursorFlags operator|(CursorFlags a, CursorFlags b) noexcept {
+	return static_cast<CursorFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+/** Bitwise AND for CursorFlags */
+constexpr CursorFlags operator&(CursorFlags a, CursorFlags b) noexcept {
+	return static_cast<CursorFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+/** Bitwise XOR for CursorFlags */
+constexpr CursorFlags operator^(CursorFlags a, CursorFlags b) noexcept {
+	return static_cast<CursorFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+/** Bitwise NOT for CursorFlags */
+constexpr CursorFlags operator~(CursorFlags a) noexcept {
+	return static_cast<CursorFlags>(~static_cast<unsigned>(a));
+}
+/** Bitwise OR-assign for CursorFlags */
+constexpr CursorFlags& operator|=(CursorFlags& a, CursorFlags b) noexcept {
+	return a = a | b;
+}
+/** Bitwise AND-assign for CursorFlags */
+constexpr CursorFlags& operator&=(CursorFlags& a, CursorFlags b) noexcept {
+	return a = a & b;
+}
+/** Bitwise XOR-assign for CursorFlags */
+constexpr CursorFlags& operator^=(CursorFlags& a, CursorFlags b) noexcept {
+	return a = a ^ b;
+}
+/** Test if CursorFlags is non-zero (for use in boolean contexts) */
+constexpr bool operator!(CursorFlags a) noexcept {
+	return static_cast<unsigned>(a) == 0;
+}
+
+/** Backward compatibility macros */
+#define C_INITIALIZED	static_cast<unsigned>(CursorFlags::Initialized)
+#define C_EOF			static_cast<unsigned>(CursorFlags::Eof)
+#define C_SUB			static_cast<unsigned>(CursorFlags::Sub)
+#define C_DEL			static_cast<unsigned>(CursorFlags::Del)
+#define C_UNTRACK		static_cast<unsigned>(CursorFlags::Untrack)
+#define C_WRITEMAP		static_cast<unsigned>(CursorFlags::WriteMap)
+#define C_ORIG_RDONLY	static_cast<unsigned>(CursorFlags::OrigRdOnly)
+/** @} */
+
+/*============================================================================
+ * Cursor Structure
+ *============================================================================*/
+
+	/** Cursors are used for all DB operations.
+	 *	A cursor holds a path of (page pointer, key index) from the DB
+	 *	root to a position in the DB, plus other state. #MDB_DUPSORT
+	 *	cursors include an xcursor to the current data item. Write txns
+	 *	track their cursors and keep them up to date when data moves.
+	 *	Exception: An xcursor's pointer to a #P_SUBP page can be stale.
+	 *	(A node with #F_DUPDATA but no #F_SUBDATA contains a subpage).
+	 */
+struct MDB_cursor {
+	/** Next cursor on this DB in this txn */
+	MDB_cursor	*mc_next;
+	/** Backup of the original cursor if this cursor is a shadow */
+	MDB_cursor	*mc_backup;
+	/** Context used for databases with #MDB_DUPSORT, otherwise NULL */
+	struct MDB_xcursor	*mc_xcursor;
+	/** The transaction that owns this cursor */
+	MDB_txn		*mc_txn;
+	/** The database handle this cursor operates on */
+	MDB_dbi		mc_dbi;
+	/** The database record for this cursor */
+	MDB_db		*mc_db;
+	/** The database auxiliary record for this cursor */
+	MDB_dbx		*mc_dbx;
+	/** The @ref mt_dbflag for this database */
+	unsigned char	*mc_dbflag;
+	unsigned short 	mc_snum;	/**< number of pushed pages */
+	unsigned short	mc_top;		/**< index of top page, normally mc_snum-1 */
+	unsigned int	mc_flags;	/**< @ref mdb_cursor */
+	MDB_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
+	indx_t		mc_ki[CURSOR_STACK];	/**< stack of page indices */
+#ifdef MDB_VL32
+	MDB_page	*mc_ovpg;		/**< a referenced overflow page */
+#endif
+};
+
+/*============================================================================
+ * Overflow Page Macros
+ *============================================================================*/
+
+/** Get the overflow page from cursor (VL32 only) */
+#ifdef MDB_VL32
+#	define MC_OVPG(mc)			((mc)->mc_ovpg)
+#	define MC_SET_OVPG(mc, pg)	((mc)->mc_ovpg = (pg))
+#else
+#	define MC_OVPG(mc)			((MDB_page *)0)
+#	define MC_SET_OVPG(mc, pg)	((void)0)
+#endif
+
+/*============================================================================
+ * Cursor Unref Macro
+ *============================================================================*/
+
+/** Unref all pages in cursor's stack and reset cursor state.
+ * Only has effect when MDB_VL32 is defined.
+ * @param mc cursor to unref
+ * @param force if true, always unref; if false, only if cursor is initialized
+ */
+#ifdef MDB_VL32
+#define MDB_CURSOR_UNREF(mc, force) \
+	(((force) || ((mc)->mc_flags & C_INITIALIZED)) \
+	 ? mdb_cursor_unref(mc) \
+	 : (void)0)
+#else
+#define MDB_CURSOR_UNREF(mc, force) ((void)0)
+#endif /* MDB_VL32 */
+
+/*============================================================================
+ * Internal Cursor Function Declarations
+ *
+ * These functions are used internally by LMDB but need to be accessible
+ * across multiple compilation units. Public API functions are declared
+ * in lmdb.h.
+ *============================================================================*/
+
+/** Pop a page from the cursor's stack.
+ * @param[in] mc cursor to pop from
+ */
+void mdb_cursor_pop(MDB_cursor *mc);
+
+/* mdb_cursor_push is declared in mdb_page.h */
+/* mdb_cursor_init is declared in mdb_page.h */
+/* mdb_cursor_unref is declared in mdb_page.h */
+
+/** Move to a sibling node.
+ * @param[in] mc cursor to move
+ * @param[in] move_right if non-zero, move to right sibling; otherwise left
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_sibling(MDB_cursor *mc, int move_right);
+
+/** Move to next item in the database.
+ * @param[in] mc cursor to move
+ * @param[out] key the next key
+ * @param[out] data the next data
+ * @param[in] op cursor operation type
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op);
+
+/** Move to previous item in the database.
+ * @param[in] mc cursor to move
+ * @param[out] key the previous key
+ * @param[out] data the previous data
+ * @param[in] op cursor operation type
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op);
+
+/** Set cursor to a specified key.
+ * @param[in] mc cursor to position
+ * @param[in,out] key the key to search for
+ * @param[in,out] data the data for the key
+ * @param[in] op cursor operation type
+ * @param[out] exactp if non-NULL, set to 1 if exact match, 0 otherwise
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op,
+		int *exactp);
+
+/** Move cursor to first item in the database.
+ * @param[in] mc cursor to move
+ * @param[out] key the first key
+ * @param[out] data the first data
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data);
+
+/** Move cursor to last item in the database.
+ * @param[in] mc cursor to move
+ * @param[out] key the last key
+ * @param[out] data the last data
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data);
+
+/** Internal implementation of cursor put.
+ * @param[in] mc cursor to use
+ * @param[in] key the key to store
+ * @param[in] data the data to store
+ * @param[in] flags put operation flags
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_put_inner(MDB_cursor *mc, MDB_val *key, MDB_val *data, unsigned int flags);
+
+/** Internal implementation of cursor delete.
+ * @param[in] mc cursor to use
+ * @param[in] flags delete operation flags
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags);
+
+/** Delete a key/data pair with cursor positioned at that pair.
+ * Handles actual node deletion after all checks are done.
+ * @param[in] mc cursor positioned at the item to delete
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_del0(MDB_cursor *mc);
+
+/** Touch all the pages in the cursor stack.
+ * Makes all pages in the cursor's stack writable (copies from parent txn if needed).
+ * @param[in] mc cursor whose pages to touch
+ * @return 0 on success, non-zero on failure
+ */
+int mdb_cursor_touch(MDB_cursor *mc);
+
+/*============================================================================
+ * Debug Functions
+ *============================================================================*/
+
+#if MDB_DEBUG
+/** Check cursor consistency.
+ * Debug function to verify cursor stack integrity.
+ * @param[in] mc cursor to check
+ */
+void mdb_cursor_chk(MDB_cursor *mc);
+#endif
