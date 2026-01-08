@@ -55,6 +55,9 @@ int mdb_sec_inited;
  *============================================================================*/
 
 /** Return the library version info. */
+// Purpose: Return the LMDB library version information and version string.
+// Public: Output params may be NULL if not needed. Returns pointer to static version string.
+//         Thread-safe, can be called at any time without an environment.
 char * ESECT
 mdb_version(int *major, int *minor, int *patch)
 {
@@ -70,6 +73,9 @@ mdb_version(int *major, int *minor, int *patch)
 
 #ifndef NDEBUG
 
+// Purpose: Handle assertion failures by formatting message, calling user callback, and aborting.
+// Internal: Called via mdb_assert/mdb_tassert macros when assertions are enabled (!NDEBUG).
+//           User callback me_assert_func is invoked first if set, then aborts regardless.
 void ESECT
 mdb_assert_fail(MDB_env *env, const char *expr_txt,
 	const char *func, const char *file, int line)
@@ -90,6 +96,9 @@ mdb_assert_fail(MDB_env *env, const char *expr_txt,
 
 #if MDB_DEBUG
 /** Return the page number of \b mp which may be sub-page, for debug output */
+// Purpose: Extract page number from a page structure for debug output.
+// Internal: Handles both regular pages and sub-pages (which store pgno differently).
+//           Only compiled when MDB_DEBUG is enabled.
 pgno_t
 mdb_dbg_pgno(MDB_page *mp)
 {
@@ -103,6 +112,9 @@ mdb_dbg_pgno(MDB_page *mp)
  * @param[in] buf the buffer to write into. Should always be #DKBUF.
  * @return The key in hexadecimal form.
  */
+// Purpose: Convert a key to hexadecimal string representation for debug output.
+// Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
+//           "MDB_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
 char *
 mdb_dkey(MDB_val *key, char *buf)
 {
@@ -128,6 +140,9 @@ mdb_dkey(MDB_val *key, char *buf)
 	return buf;
 }
 
+// Purpose: Format a data value for debug output, showing dupsort values in brackets.
+// Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
+//           Buffer must be large enough for hex-encoded data plus brackets.
 static char *
 mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf)
 {
@@ -140,6 +155,9 @@ mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf)
 	return buf;
 }
 
+// Purpose: Return a string describing the type of a leaf node for debug output.
+// Internal: Returns ": overflow page", ": DB", ": sub-page", ": sub-DB", or empty string
+//           based on node flags (F_BIGDATA, F_DUPDATA, F_SUBDATA combinations).
 const char *
 mdb_leafnode_type(MDB_node *n)
 {
@@ -149,6 +167,9 @@ mdb_leafnode_type(MDB_node *n)
 }
 
 /** Display all the keys in the page. */
+// Purpose: Print detailed page contents to stderr for debugging.
+// Internal: Handles all page types: branch, leaf, LEAF2, overflow, meta, sub-pages.
+//           Shows page number, type, state (dirty), key count, and individual key details.
 void
 mdb_page_list(MDB_page *mp)
 {
@@ -220,6 +241,10 @@ mdb_page_list(MDB_page *mp)
  *  being used.
  *  All named DBs must be open for a correct count.
  */
+// Purpose: Verify database integrity by counting all pages and comparing to next_pgno.
+// Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
+//           Only compiled when MDB_DEBUG > 2. All named DBs must be open for accurate count.
+//           Prints mismatch to stderr if counts don't add up.
 static void mdb_audit(MDB_txn *txn)
 {
 	MDB_cursor mc;
@@ -284,6 +309,11 @@ static void mdb_audit(MDB_txn *txn)
  * of the process with the given pid. On POSIX we use a single byte
  * lock on the lockfile, set at an offset equal to the pid.
  */
+// Purpose: Set or check a per-process lock to detect stale reader slots.
+// Public: op=Pidset acquires lock (returns 0 on success). op=Pidcheck tests if process alive
+//         (returns 0 if dead, nonzero if alive or unknown).
+// Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
+//           at offset=pid in lockfile. Used by reader slot cleanup (mdb_reader_check).
 int
 mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid)
 {
@@ -326,6 +356,9 @@ mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid)
 
 #ifdef _WIN32
 /** @brief Map a result from an NTAPI call to WIN32. */
+// Purpose: Convert NTSTATUS error code from NT Native API to Win32 error code.
+// Internal: Uses GetOverlappedResult trick to leverage OS's internal conversion.
+//           Called after NtCreateSection/NtMapViewOfSection failures.
 DWORD
 mdb_nt2win32(NTSTATUS st)
 {
@@ -342,6 +375,8 @@ mdb_nt2win32(NTSTATUS st)
  *============================================================================*/
 
 #ifdef _WIN32
+// Purpose: Copy a wide-character filename string (Windows-only).
+// Internal: Wrapper around wmemcpy that includes null terminator. POSIX uses strcpy directly.
 static void mdb_name_cpy(mdb_nchar_t *dst, const mdb_nchar_t *src) {
 	size_t len = wcslen(src) + 1;
 	wmemcpy(dst, src, len);
@@ -356,6 +391,10 @@ static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 	{ MDB_NAME("/lock.mdb"), MDB_NAME("-lock") }
 };
 
+// Purpose: Initialize filename structure from user-provided path, optionally allocating space for suffix.
+// Public: Returns MDB_SUCCESS or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
+// Internal: With MDB_NOSUBDIR|MDB_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
+//           with space for suffix ("/data.mdb", "/lock.mdb", "-lock"). Windows version converts UTF-8 to UTF-16.
 int ESECT
 mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
 {
@@ -381,6 +420,9 @@ mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
  * File Operations
  *============================================================================*/
 
+// Purpose: Get the size of an open file in bytes.
+// Public: Returns MDB_SUCCESS or system error code. Size returned via output parameter.
+// Internal: Uses GetFileSizeEx on Windows, fstat on POSIX.
 int ESECT
 mdb_fsize(HANDLE fd, mdb_size_t *size)
 {
@@ -402,6 +444,11 @@ mdb_fsize(HANDLE fd, mdb_size_t *size)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Open a database or lock file with appropriate flags for the requested operation type.
+// Public: Returns MDB_SUCCESS or system error code. File handle returned via res parameter.
+// Internal: Appends appropriate suffix to fname (data.mdb or lock.mdb based on MDB_NOSUBDIR).
+//           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
+//           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
 mdb_fopen(const MDB_env *env, MDB_name *fname,
 	enum mdb_fopen_type which, mdb_mode_t mode,
@@ -501,6 +548,11 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
  * Environment Creation
  *============================================================================*/
 
+// Purpose: Allocate and initialize a new environment handle with default settings.
+// Public: Returns MDB_SUCCESS or ENOMEM. Must call mdb_env_open() before use, mdb_env_close() to free.
+//         Default settings: 126 readers, 0 named DBs, invalid file handles.
+// Internal: Zero-initializes struct, sets me_maxreaders=DEFAULT_READERS, me_maxdbs=CORE_DBS,
+//           file handles to INVALID_HANDLE_VALUE, captures current PID and OS page size.
 int ESECT
 mdb_env_create(MDB_env **env)
 {
@@ -534,6 +586,11 @@ mdb_env_create(MDB_env **env)
  * Memory Mapping
  *============================================================================*/
 
+// Purpose: Create memory mapping of the database file into process address space.
+// Public: Returns MDB_SUCCESS or error (EBUSY if addr hint not honored). Called internally by mdb_env_open.
+// Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
+//           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
+//           Sets up env->me_map and env->me_metas[0..1] pointers. MDB_VL32 mode maps only meta pages.
 int ESECT
 mdb_env_map(MDB_env *env, void *addr)
 {
@@ -649,6 +706,11 @@ mdb_env_map(MDB_env *env, void *addr)
  * Environment Configuration
  *============================================================================*/
 
+// Purpose: Set the memory map size (maximum database size) for the environment.
+// Public: Returns MDB_SUCCESS or EINVAL (if active txn exists). Can be called before or after open.
+//         If called after open with size=0, uses current DB size. Size is silently rounded up to fit existing data.
+// Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for MDB_VL32).
+//           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
 int ESECT
 mdb_env_set_mapsize(MDB_env *env, mdb_size_t size)
 {
@@ -691,6 +753,10 @@ mdb_env_set_mapsize(MDB_env *env, mdb_size_t size)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Set the maximum number of named databases allowed in the environment.
+// Public: Returns MDB_SUCCESS or EINVAL (if env already open). Must be called before mdb_env_open().
+//         Value of 0 means only the main unnamed database is available.
+// Internal: Adds CORE_DBS (2) to requested count for internal FREE_DBI and MAIN_DBI.
 int ESECT
 mdb_env_set_maxdbs(MDB_env *env, MDB_dbi dbs)
 {
@@ -701,6 +767,10 @@ mdb_env_set_maxdbs(MDB_env *env, MDB_dbi dbs)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Set the maximum number of concurrent reader slots in the lock table.
+// Public: Returns MDB_SUCCESS or EINVAL (if env open or readers < 1). Must be called before mdb_env_open().
+//         Default is 126. First process to open env determines actual value stored in lock file.
+// Internal: Affects size of reader table in shared lock file. Larger values use more shared memory.
 int ESECT
 mdb_env_set_maxreaders(MDB_env *env, unsigned int readers)
 {
@@ -711,6 +781,9 @@ mdb_env_set_maxreaders(MDB_env *env, unsigned int readers)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Get the maximum number of reader slots configured for the environment.
+// Public: Returns MDB_SUCCESS or EINVAL (if env or readers is NULL). Can be called at any time.
+// Internal: Simply returns me_maxreaders field. Value reflects lock file setting after open.
 int ESECT
 mdb_env_get_maxreaders(MDB_env *env, unsigned int *readers)
 {
@@ -720,6 +793,10 @@ mdb_env_get_maxreaders(MDB_env *env, unsigned int *readers)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Set or clear runtime-changeable environment flags.
+// Public: Returns MDB_SUCCESS or EINVAL (if flag not in CHANGEABLE set). Can be called after open.
+//         Changeable flags: MDB_NOSYNC, MDB_NOMETASYNC, MDB_MAPASYNC, MDB_NOMEMINIT.
+// Internal: Directly modifies me_flags. Thread safety: changes are not atomic with transactions.
 int ESECT
 mdb_env_set_flags(MDB_env *env, unsigned int flag, int onoff)
 {
@@ -732,6 +809,10 @@ mdb_env_set_flags(MDB_env *env, unsigned int flag, int onoff)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Get the current environment flags.
+// Public: Returns MDB_SUCCESS or EINVAL (if env or arg is NULL). Can be called at any time.
+//         Returns only user-visible flags (CHANGEABLE|CHANGELESS), not internal flags.
+// Internal: Masks me_flags to exclude internal-only flag bits.
 int ESECT
 mdb_env_get_flags(MDB_env *env, unsigned int *arg)
 {
@@ -742,6 +823,10 @@ mdb_env_get_flags(MDB_env *env, unsigned int *arg)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Store an arbitrary user-provided pointer in the environment for later retrieval.
+// Public: Returns MDB_SUCCESS or EINVAL (if env is NULL). Can be called at any time.
+//         Useful for passing application context to comparison functions or callbacks.
+// Internal: Simply stores pointer in me_userctx field. LMDB does not dereference or free this pointer.
 int ESECT
 mdb_env_set_userctx(MDB_env *env, void *ctx)
 {
@@ -751,12 +836,19 @@ mdb_env_set_userctx(MDB_env *env, void *ctx)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Retrieve the user-provided context pointer previously stored via mdb_env_set_userctx.
+// Public: Returns the stored pointer, or NULL if env is NULL or no context was set.
+// Internal: Simply returns me_userctx field. No memory management is performed.
 void * ESECT
 mdb_env_get_userctx(MDB_env *env)
 {
 	return env ? env->me_userctx : nullptr;
 }
 
+// Purpose: Set a custom assertion failure callback for debugging.
+// Public: Returns MDB_SUCCESS or EINVAL (if env is NULL). Callback receives env and message string.
+//         Only effective in debug builds (!NDEBUG). Callback is invoked before abort().
+// Internal: Stores function pointer in me_assert_func. If NDEBUG defined, this is a no-op.
 int ESECT
 mdb_env_set_assert(MDB_env *env, MDB_assert_func *func)
 {
@@ -768,6 +860,10 @@ mdb_env_set_assert(MDB_env *env, MDB_assert_func *func)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Get the path that was used to open the environment.
+// Public: Returns MDB_SUCCESS or EINVAL (if env or arg is NULL). Only valid after mdb_env_open().
+//         Returned pointer is valid until mdb_env_close(). Do not modify or free it.
+// Internal: Returns me_path which is a strdup'd copy of the path passed to mdb_env_open.
 int ESECT
 mdb_env_get_path(MDB_env *env, const char **arg)
 {
@@ -778,6 +874,10 @@ mdb_env_get_path(MDB_env *env, const char **arg)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Get the file descriptor/handle for the database file.
+// Public: Returns MDB_SUCCESS or EINVAL (if env or arg is NULL). Only valid after mdb_env_open().
+//         Caller must not close this handle. Useful for flock() or other file operations.
+// Internal: Returns me_fd, the main data file handle opened during mdb_env_open.
 int ESECT
 mdb_env_get_fd(MDB_env *env, mdb_filehandle_t *arg)
 {
@@ -788,6 +888,10 @@ mdb_env_get_fd(MDB_env *env, mdb_filehandle_t *arg)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Get the maximum key size supported by this environment.
+// Public: Returns max key size in bytes. Can be called after mdb_env_create() (uses page size).
+//         Default page size (4096) gives max key of 511 bytes. Formula: (pagesize/2) - 42 - sizeof(indx_t).
+// Internal: Uses ENV_MAXKEY macro which depends on me_psize. If env is NULL, uses default page size.
 int ESECT
 mdb_env_get_maxkeysize(MDB_env *env)
 {
