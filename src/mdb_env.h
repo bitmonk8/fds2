@@ -29,6 +29,9 @@
  * Environment Structure
  *============================================================================*/
 
+// Central coordinator for an LMDB database instance, holding file handles,
+// memory maps, configuration, and shared state. One MDB_env per open database
+// directory; shared across threads but not processes.
 	/** The database environment. */
 struct MDB_env {
 	HANDLE		me_fd;		/**< The main data file */
@@ -119,6 +122,8 @@ struct MDB_env {
  * MDB_metabuf Union
  *============================================================================*/
 
+// Stack-allocated buffer for building meta pages before writing to disk.
+// Union layout ensures proper alignment for both page header and meta content.
 /** Buffer for a stack-allocated meta page.
  *	The members define size and alignment, and silence type
  *	aliasing warnings.  They are not used directly; that could
@@ -146,6 +151,9 @@ extern int mdb_sec_inited;
  * PID Lock Operations
  *============================================================================*/
 
+// Operations for reader liveness checking: Pidset acquires a lock for the
+// current process, Pidcheck tests if another process still holds its lock.
+// On POSIX, maps to F_SETLK/F_GETLK fcntl operations; on Windows, uses handles.
 /** Operations for mdb_reader_pid() */
 #if !(MDB_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 enum Pidlock_op {
@@ -184,6 +192,8 @@ int mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid);
  * Filename Types and Functions (for file operations)
  *============================================================================*/
 
+// Native filename character type: wchar_t on Windows (UTF-16), char on Unix.
+// Used by MDB_name and mdb_fopen for cross-platform file operations.
 #ifdef _WIN32
 typedef wchar_t	mdb_nchar_t;
 # define MDB_NAME(str)	L##str
@@ -193,6 +203,9 @@ typedef char	mdb_nchar_t;
 # define MDB_NAME(str)	str		/**< #mdb_nchar_t[] string literal */
 #endif
 
+// Filename wrapper for cross-platform path handling. Stores the base path
+// with room for suffix appending (e.g., "-lock"). On Windows, converts
+// UTF-8 to UTF-16; on Unix, stores char* directly. Free with mdb_fname_destroy().
 /** Filename - string of #mdb_nchar_t[] */
 typedef struct MDB_name {
 	int mn_len;					/**< Length  */
@@ -213,6 +226,9 @@ constexpr int MDB_SUFFLEN = 9;
 # define MDB_CLOEXEC		0
 #endif
 
+// File open modes for LMDB's different file handles: data file (RDONLY/RDWR),
+// meta file (META with sync flags), lock file (LOCKS), and backup (COPY).
+// On POSIX, values encode actual O_* flags; on Windows, they're symbolic.
 /** File type, access mode etc. for #mdb_fopen() */
 enum mdb_fopen_type {
 #ifdef _WIN32
