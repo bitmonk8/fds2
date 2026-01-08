@@ -295,3 +295,68 @@ int mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs);
  * @return 0 on success, non-zero on failure.
  */
 int mdb_env_write_meta(MDB_txn *txn);
+
+/*============================================================================
+ * Locking and Setup Function Declarations
+ *============================================================================*/
+
+/** Release a reader thread's slot in the reader lock table.
+ * This function is called automatically when a thread exits.
+ * @param[in] ptr This points to the slot in the reader lock table.
+ */
+void mdb_env_reader_dest(void *ptr);
+
+/** Downgrade the exclusive lock on the region back to shared.
+ * @param[in] env The environment handle.
+ * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_env_share_locks(MDB_env *env, int *excl);
+
+/** Try to get exclusive lock, otherwise shared.
+ * Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
+ * @param[in] env The environment handle.
+ * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_env_excl_lock(MDB_env *env, int *excl);
+
+/** Open and/or initialize the lock region for the environment.
+ * @param[in] env The LMDB environment.
+ * @param[in] fname Filename + scratch area, from #mdb_fname_init().
+ * @param[in] mode The Unix permissions for the file, if we create it.
+ * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl);
+
+/*============================================================================
+ * MUTEXNAME Macro - used by locking functions and mdb_env_close
+ *============================================================================*/
+
+#ifdef MDB_USE_HASH
+/** Return env->me_mutexname after filling in ch ('r'/'w') for convenience */
+#define MUTEXNAME(env, ch) ( \
+		(void) ((env)->me_mutexname[sizeof(MUTEXNAME_PREFIX)-1] = (ch)), \
+		(env)->me_mutexname)
+#endif
+
+/*============================================================================
+ * Windows TLS Callback Infrastructure Declarations
+ *============================================================================*/
+
+#ifdef _WIN32
+/** Maximum number of TLS keys for environments.
+ * Windows supports up to 1088 keys. Let's assume nobody opens more than 64
+ * environments in a single process, for now. They can override this if needed.
+ */
+#ifndef MAX_TLS_KEYS
+#define MAX_TLS_KEYS	64
+#endif
+
+/** Array of TLS keys for thread cleanup callback. */
+extern pthread_key_t mdb_tls_keys[MAX_TLS_KEYS];
+
+/** Number of active TLS keys. */
+extern int mdb_tls_nkeys;
+#endif /* _WIN32 */
