@@ -124,12 +124,20 @@
 /* Debug functions (mdb_dbg_pgno, mdb_dkey, mdb_dval, mdb_leafnode_type, mdb_page_list) now in mdb_env.cpp */
 /* mdb_audit() now in mdb_env.cpp */
 
+// Purpose: Compare two key values using the database's configured key comparison function.
+// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via mdb_set_compare() or default.
+// Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
 int
 mdb_cmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
 {
 	return txn->mt_dbxs[dbi].md_cmp(a, b);
 }
 
+// Purpose: Compare two data values using the database's configured data comparison function.
+// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have MDB_DUPSORT flag. Uses custom comparator
+//   set via mdb_set_dupsort() or default lexicographic.
+// Internal: Special handling for MDB_INTEGERDUP: switches to mdb_cmp_clong when data size equals mdb_size_t
+//   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 mdb_dcmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
 {
@@ -2063,6 +2071,12 @@ mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Retrieve the data associated with a key from a database.
+// Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key absent, EINVAL for invalid params,
+//   MDB_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
+//   Returned data pointer is owned by database - valid until next update or txn end.
+// Internal: Uses temporary cursor with mdb_cursor_set(MDB_SET). Cursor is stack-allocated with xcursor
+//   for dupsort support. MDB_CURSOR_UNREF releases page references for MDB_VL32 mode.
 int
 mdb_get(MDB_txn *txn, MDB_dbi dbi,
     MDB_val *key, MDB_val *data)
@@ -2865,6 +2879,12 @@ mdb_node_move(MDB_cursor *csrc, MDB_cursor *cdst, int fromleft)
 
 
 
+// Purpose: Delete a key/data pair from a database.
+// Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key/data not found, EINVAL for invalid params,
+//   EACCES for read-only txn, MDB_BAD_TXN if txn blocked. For non-DUPSORT databases, data param is ignored.
+//   For DUPSORT: if data is NULL, deletes all duplicates for key; if non-NULL, deletes specific data item.
+// Internal: Validates params and txn state, then delegates to mdb_del0. For non-DUPSORT, forces data=nullptr
+//   to ensure data param is ignored regardless of what caller passed.
 int
 mdb_del(MDB_txn *txn, MDB_dbi dbi,
     MDB_val *key, MDB_val *data)
@@ -2890,6 +2910,14 @@ mdb_del(MDB_txn *txn, MDB_dbi dbi,
 
 /* mdb_del0 now in mdb_dbi.cpp */
 
+// Purpose: Store a key/data pair in a database.
+// Public: Returns MDB_SUCCESS on success, MDB_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
+//   MDB_MAP_FULL if database full, MDB_TXN_FULL if too many dirty pages, EACCES for read-only txn,
+//   EINVAL for invalid params. Flags: MDB_NOOVERWRITE (don't overwrite existing key),
+//   MDB_NODUPDATA (don't add duplicate data in DUPSORT db), MDB_RESERVE (allocate space, return pointer),
+//   MDB_APPEND/MDB_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
+// Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
+//   delegates to mdb_cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
 mdb_put(MDB_txn *txn, MDB_dbi dbi,
     MDB_val *key, MDB_val *data, unsigned int flags)
