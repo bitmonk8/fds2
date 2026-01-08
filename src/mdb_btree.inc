@@ -15,10 +15,9 @@
  * Cursor Helper Functions
  *============================================================================*/
 
-/** Copy the contents of a cursor.
- * @param[in] csrc The cursor to copy from.
- * @param[out] cdst The cursor to copy to.
- */
+// Purpose: Copy cursor state for temporary operations during tree modifications
+// Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
+// Internal: Does NOT copy xcursor; xcursor set to nullptr by caller after copy
 void
 mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst)
 {
@@ -43,14 +42,9 @@ mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst)
  * B-tree Page Merge
  *============================================================================*/
 
-/** Merge one page into another.
- *  The nodes from the page pointed to by \b csrc will
- *	be copied to the page pointed to by \b cdst and then
- *	the \b csrc page will be freed.
- * @param[in] csrc Cursor pointing to the source page.
- * @param[in] cdst Cursor pointing to the destination page.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Merge source page into destination page during tree rebalancing
+// Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
+// Internal: For branch pages, finds lowest key in subtree for node 0; adjusts all cursors in txn
 int
 mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
 {
@@ -193,11 +187,9 @@ mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
  * B-tree Rebalance
  *============================================================================*/
 
-/** Rebalance the tree after a delete operation.
- * @param[in] mc Cursor pointing to the page where rebalancing
- * should begin.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Rebalance B-tree after deletion when page fill drops below threshold
+// Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
+// Internal: Empty root clears tree; single-child branch root collapses; underfilled pages merge/borrow
 int
 mdb_rebalance(MDB_cursor *mc)
 {
@@ -385,17 +377,9 @@ mdb_rebalance(MDB_cursor *mc)
  * B-tree Page Split
  *============================================================================*/
 
-/** Split a page and insert a new node.
- * Set #MDB_TXN_ERROR on failure.
- * @param[in,out] mc Cursor pointing to the page and desired insertion index.
- * The cursor will be updated to point to the actual page and index where
- * the node got inserted after the split.
- * @param[in] newkey The key for the newly inserted node.
- * @param[in] newdata The data for the newly inserted node.
- * @param[in] newpgno The page number, if the new node is a branch node.
- * @param[in] nflags The #NODE_ADD_FLAGS for the new node.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Split a full page and insert a new node, creating right sibling page
+// Public: Updates cursor to new location after split; sets MDB_TXN_ERROR on failure
+// Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
 mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno,
 	unsigned int nflags)

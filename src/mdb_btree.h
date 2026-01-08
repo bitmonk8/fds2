@@ -26,32 +26,19 @@
  * B-tree Operation Declarations
  *============================================================================*/
 
-/** Merge one page into another.
- * The nodes from the page pointed to by \b csrc will be copied to the page
- * pointed to by \b cdst and then the \b csrc page will be freed.
- * @param[in] csrc Cursor pointing to the source page.
- * @param[in] cdst Cursor pointing to the destination page.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Merge source page into destination page during tree rebalancing after deletion
+// Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
+// Internal: Handles LEAF2 specially; finds lowest key for branch node 0; recursively rebalances parent
 int mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst);
 
-/** Rebalance the tree after a delete operation.
- * @param[in] mc Cursor pointing to the page where rebalancing should begin.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Rebalance B-tree after deletion when page fill drops below threshold
+// Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
+// Internal: Branch pages need min 2 keys; leaf pages need min 1 key; prefers key movement over merge
 int mdb_rebalance(MDB_cursor *mc);
 
-/** Split a page and insert a new node.
- * Set #MDB_TXN_ERROR on failure.
- * @param[in,out] mc Cursor pointing to the page and desired insertion index.
- * The cursor will be updated to point to the actual page and index where
- * the node got inserted after the split.
- * @param[in] newkey The key for the newly inserted node.
- * @param[in] newdata The data for the newly inserted node.
- * @param[in] newpgno The page number, if the new node is a branch node.
- * @param[in] nflags The #NODE_ADD_FLAGS for the new node.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Split a full page and insert a new node, creating right sibling
+// Public: Updates cursor to new location; sets MDB_TXN_ERROR on failure; returns 0 on success
+// Internal: May create new root (increasing depth); split point biased for sequential inserts (MDB_APPEND)
 int mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
 				pgno_t newpgno, unsigned int nflags);
 
@@ -59,8 +46,7 @@ int mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
  * Supporting Function Declarations (used by btree operations)
  *============================================================================*/
 
-/** Copy the contents of a cursor.
- * @param[in] csrc The cursor to copy from.
- * @param[out] cdst The cursor to copy to.
- */
+// Purpose: Copy cursor state for temporary operations during tree modifications
+// Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
+// Internal: Does NOT copy xcursor; used by merge/rebalance/split to work with temporary cursor
 void mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst);

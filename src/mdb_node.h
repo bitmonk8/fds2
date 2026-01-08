@@ -31,6 +31,9 @@
  *	Flags for node headers.
  *	@{
  */
+// Purpose: Categorizes node content type for leaf nodes in B-tree pages
+// Public: Use NodeFlags::BigData for overflow data, SubData for sub-databases, DupData for duplicate keys
+// Internal: Branch nodes do not use flags; mn_flags field stores upper bits of pgno on 64-bit systems
 enum class NodeFlags : uint16_t {
 	None    = 0x00,			/**< no flags */
 	BigData = 0x01,			/**< data put on overflow page */
@@ -101,6 +104,9 @@ constexpr bool operator!(NodeFlags a) noexcept {
 	 * #F_DUPDATA and #F_SUBDATA can be combined giving duplicate data in
 	 * a sub-page/sub-database, and named databases (just #F_SUBDATA).
 	 */
+// Purpose: Header for a single key/data pair within a B-tree page (8 bytes)
+// Public: Access via NODEKEY(), NODEDATA(), NODEKSZ(), NODEDSZ(), NODEPGNO() macros
+// Internal: mn_lo/mn_hi store data size (leaf) or child pgno (branch); layout is endian-dependent
 typedef struct MDB_node {
 	/** part of data size or pgno
 	 *	@{ */
@@ -119,72 +125,65 @@ typedef struct MDB_node {
  * Node Accessor Macros and Inline Functions
  *============================================================================*/
 
-	/** Size of the node header, excluding dynamic data at the end */
+// Purpose: Size of node header in bytes (8), excludes key and data
 #define NODESIZE	 offsetof(MDB_node, mn_data)
 
-	/** Bit position of top word in page number, for shifting mn_flags */
+// Purpose: Bit position for upper 32 bits of 64-bit page numbers (0 on 32-bit systems)
 constexpr int PGNO_TOPWORD = (static_cast<pgno_t>(-1) > 0xffffffffu) ? 32 : 0;
 
-	/** Size of a node in a branch page with a given key.
-	 *	This is just the node header plus the key, there is no data.
-	 */
+// Purpose: Calculate bytes needed for a branch node (header + key, no data)
 inline size_t INDXSIZE(const MDB_val* k) noexcept {
 	return NODESIZE + (k == nullptr ? 0 : k->mv_size);
 }
 
-	/** Size of a node in a leaf page with a given key and data.
-	 *	This is node header plus key plus data size.
-	 */
+// Purpose: Calculate bytes needed for a leaf node (header + key + data)
 inline size_t LEAFSIZE(const MDB_val* k, const MDB_val* d) noexcept {
 	return NODESIZE + k->mv_size + d->mv_size;
 }
 
-	/** Address of node \b i in page \b p */
+// Purpose: Get pointer to node at index i within page p
 inline MDB_node* NODEPTR(const MDB_page* p, unsigned i) noexcept {
 	return (MDB_node*)((char*)(p) + MP_PTRS(p)[i] + PAGEBASE);
 }
 
-	/** Address of the key for the node */
+// Purpose: Get pointer to the key data stored in node (starts at mn_data)
 inline void* NODEKEY(const MDB_node* node) noexcept {
 	return (void*)(node->mn_data);
 }
 
-	/** Address of the data for a node */
+// Purpose: Get pointer to the value data in a leaf node (follows key)
 inline void* NODEDATA(const MDB_node* node) noexcept {
 	return (void*)((char*)(node->mn_data) + node->mn_ksize);
 }
 
-	/** Get the page number pointed to by a branch node */
+// Purpose: Extract child page number from a branch node (mn_lo, mn_hi, and mn_flags on 64-bit)
 inline pgno_t NODEPGNO(const MDB_node* node) noexcept {
 	return node->mn_lo | (static_cast<pgno_t>(node->mn_hi) << 16) |
 	       (PGNO_TOPWORD ? (static_cast<pgno_t>(node->mn_flags) << PGNO_TOPWORD) : 0);
 }
-	/** Set the page number in a branch node */
+// Purpose: Store child page number into branch node fields
 #define SETPGNO(node,pgno)	do { \
 	(node)->mn_lo = (unsigned short)((pgno) & 0xffff); (node)->mn_hi = (unsigned short)((pgno) >> 16); \
 	if (PGNO_TOPWORD) (node)->mn_flags = (unsigned short)((pgno) >> PGNO_TOPWORD); } while(0)
 
-	/** Get the size of the data in a leaf node */
+// Purpose: Get data size from a leaf node (stored in mn_lo and mn_hi)
 inline unsigned NODEDSZ(const MDB_node* node) noexcept {
 	return node->mn_lo | (static_cast<unsigned>(node->mn_hi) << 16);
 }
-	/** Set the size of the data for a leaf node */
+// Purpose: Store data size into leaf node fields (mn_lo and mn_hi)
 #define SETDSZ(node,size)	do { \
 	(node)->mn_lo = (unsigned)(size) & 0xffff; (node)->mn_hi = (unsigned)(size) >> 16;} while(0)
-	/** The size of a key in a node */
+// Purpose: Get key size from node header (mn_ksize field)
 inline unsigned short NODEKSZ(const MDB_node* node) noexcept {
 	return node->mn_ksize;
 }
 
-	/** The address of a key in a LEAF2 page.
-	 *	LEAF2 pages are used for #MDB_DUPFIXED sorted-duplicate sub-DBs.
-	 *	There are no node headers, keys are stored contiguously.
-	 */
+// Purpose: Get key pointer in LEAF2 page (MDB_DUPFIXED, no node headers, contiguous fixed-size keys)
 inline char* LEAF2KEY(const MDB_page* p, size_t i, size_t ks) noexcept {
 	return (char*)(p) + PAGEHDRSZ + (i * ks);
 }
 
-	/** Set the \b node's key into \b keyptr, if requested. */
+// Purpose: Copy node's key size and pointer into MDB_val if keyptr is not null
 inline void MDB_GET_KEY(const MDB_node* node, MDB_val* keyptr) noexcept {
 	if (keyptr != nullptr) {
 		keyptr->mv_size = NODEKSZ(node);
@@ -192,7 +191,7 @@ inline void MDB_GET_KEY(const MDB_node* node, MDB_val* keyptr) noexcept {
 	}
 }
 
-	/** Set the \b node's key into \b key. */
+// Purpose: Copy node's key size and pointer into MDB_val reference (always sets)
 inline void MDB_GET_KEY2(const MDB_node* node, MDB_val& key) noexcept {
 	key.mv_size = NODEKSZ(node);
 	key.mv_data = NODEKEY(node);

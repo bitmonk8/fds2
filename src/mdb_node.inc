@@ -16,11 +16,9 @@
  * Node Search Functions
  *============================================================================*/
 
-/** Search for key within a page, using binary search.
- * Returns a pointer to the node in *exactp (1 or 0).
- * Updates the cursor index with the index of the found entry.
- * If no entry larger or equal to the key is found, returns NULL.
- */
+// Purpose: Binary search for key within a B-tree page, finding position or exact match
+// Public: Sets exactp=1 if exact match, 0 otherwise; updates mc_ki[mc_top] to found/insertion index
+// Internal: Uses optimized mdb_cmp_int for aligned integer keys on branch pages; LEAF2 pages use LEAF2KEY
 MDB_node *
 mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 {
@@ -112,12 +110,9 @@ mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 	return node;
 }
 
-/** Return the data associated with a given node.
- * @param[in] mc The cursor for this operation.
- * @param[in] leaf The node being read.
- * @param[out] data Updated to point to the node's data.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Read data from a leaf node, handling inline data or overflow pages
+// Public: Sets data to point to node's data; returns MDB_SUCCESS or error code
+// Internal: Unrefs previous overflow page; F_BIGDATA nodes store pgno in first 8 bytes of data area
 int
 mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data)
 {
