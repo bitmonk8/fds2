@@ -18,7 +18,7 @@
  */
 #pragma once
 
-/* Feature test macros - must come before any includes */
+// Feature test macros - must come before any includes to enable GNU extensions and large file support
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE 1
 #endif
@@ -33,13 +33,16 @@
 #include <malloc.h>
 #include <windows.h>
 #include <cwchar>				/* get wcscpy() */
+// Platform wrapper for string duplication - maps to _strdup on Windows
 #define mdb_strdup _strdup
 
 /** getpid() returns int; MinGW defines pid_t but MinGW64 typedefs it
  *  as int64 which is wrong. MSVC doesn't define it at all, so just
  *  don't use it.
  */
+// Platform-specific process ID type - avoids MinGW64's incorrect int64 typedef
 #define MDB_PID_T	int
+// Platform-specific thread ID type - DWORD on Windows, pthread_t on POSIX
 #define MDB_THR_T	DWORD
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -53,11 +56,14 @@
 #  define SSIZE_MAX	INT_MAX
 # endif
 #endif
+// Platform-specific file offset type for large file support (64-bit on Windows)
 #define MDB_OFF_T	int64_t
 #else
 #include <sys/types.h>
 #include <sys/stat.h>
+// POSIX process ID type
 #define MDB_PID_T	pid_t
+// POSIX thread ID type
 #define MDB_THR_T	pthread_t
 #include <sys/param.h>
 #include <sys/uio.h>
@@ -66,17 +72,21 @@
 #include <sys/file.h>
 #endif
 #include <fcntl.h>
+// POSIX file offset type (64-bit on most modern systems)
 #define MDB_OFF_T	off_t
 #endif
 
+// MIPS cache coherency workaround - explicitly flushes CPU cache on MIPS/Linux
 #if defined(__mips) && defined(__linux)
 /* MIPS has cache coherency issues, requires explicit cache control */
 #include <sys/cachectl.h>
 #define CACHEFLUSH(addr, bytes, cache)	cacheflush(addr, bytes, cache)
 #else
+// No-op on architectures with hardware cache coherency
 #define CACHEFLUSH(addr, bytes, cache)
 #endif
 
+// Linux ext3/ext4 fdatasync bug workaround - kernels < 3.6 may lose data
 #if defined(__linux) && !defined(MDB_FDATASYNC_WORKS)
 /** fdatasync is broken on ext3/ext4fs on older kernels, see
  *	description in #mdb_env_open2 comments. You can safely
@@ -121,19 +131,24 @@ typedef SSIZE_T	ssize_t;
 #include <resolv.h>	/* defines BYTE_ORDER on HPUX and Solaris */
 #endif
 
+// Synchronization primitive and fdatasync selection based on platform capabilities
 #if defined(__FreeBSD__) && defined(__FreeBSD_version) && __FreeBSD_version >= 1100110
+// FreeBSD 11+ has robust POSIX mutexes
 # define MDB_USE_POSIX_MUTEX	1
 # define MDB_USE_ROBUST	1
 #elif defined(__APPLE__) || defined (BSD) || defined(__FreeBSD_kernel__)
+// macOS/BSD: System V semaphores (POSIX semaphores unreliable on these platforms)
 # if !(defined(MDB_USE_POSIX_MUTEX) || defined(MDB_USE_POSIX_SEM))
 # define MDB_USE_SYSV_SEM	1
 # endif
 # if defined(__APPLE__)
+// macOS: F_FULLFSYNC required for true durability (fsync doesn't flush disk cache)
 # define MDB_FDATASYNC(fd)		fcntl(fd, F_FULLFSYNC)
 # else
 # define MDB_FDATASYNC		fsync
 # endif
 #elif defined(__ANDROID__)
+// Android lacks robust mutexes; fdatasync works correctly
 # define MDB_FDATASYNC		fsync
 #endif
 
@@ -163,6 +178,7 @@ union semun {
 # error "Ambiguous shared-lock implementation"
 #endif
 
+// Valgrind memory pool instrumentation - enables memory tracking when USE_VALGRIND defined
 #ifdef USE_VALGRIND
 #include <valgrind/memcheck.h>
 #define VGMEMP_CREATE(h,r,z)    VALGRIND_CREATE_MEMPOOL(h,r,z)
@@ -171,6 +187,7 @@ union semun {
 #define VGMEMP_DESTROY(h)	VALGRIND_DESTROY_MEMPOOL(h)
 #define VGMEMP_DEFINED(a,s)	VALGRIND_MAKE_MEM_DEFINED(a,s)
 #else
+// No-op when not running under Valgrind
 #define VGMEMP_CREATE(h,r,z)
 #define VGMEMP_ALLOC(h,a,s)
 #define VGMEMP_FREE(h,a)
@@ -200,6 +217,7 @@ union semun {
 #define BIG_ENDIAN	__BIG_ENDIAN
 #endif
 
+// Unaligned memory access is safe on x86/x86_64 - enables optimized code paths
 #if defined(__i386) || defined(__x86_64) || defined(_M_IX86)
 #define MISALIGNED_OK	1
 #endif
@@ -213,6 +231,7 @@ union semun {
 # error "Two's complement, reasonably sized integer types, please"
 #endif
 
+// Marks infrequently-used functions as "cold" for size optimization and section grouping
 /** Mark infrequently used env functions as cold. This puts them in a separate
  *  section, and optimizes them for size */
 #if (((__clang_major__ << 8) | __clang_minor__) >= 0x0302) || (((__GNUC__ << 8) | __GNUC_MINOR__) >= 0x0403)
@@ -226,10 +245,12 @@ union semun {
 #   define      ESECT   __attribute__ ((section("text_env")))
 #  endif
 # else
+// No special handling on non-GCC compilers
 #  define ESECT
 # endif
 #endif
 
+// Platform calling convention - WINAPI on Windows, default elsewhere
 #ifdef _WIN32
 #define CALL_CONV WINAPI
 #else
@@ -247,11 +268,13 @@ union semun {
  *	@{
  */
 
+	// Development/debug build flag - non-zero enables experimental features and version 999
 	/** Features under development */
 #ifndef MDB_DEVEL
 #define MDB_DEVEL 0
 #endif
 
+	// Portable function name macro for debug messages - uses __func__ (C99) or __FUNCTION__
 	/** Wrapper around __func__, which is a C99 feature */
 #if __STDC_VERSION__ >= 199901L
 # define mdb_func_	__func__
@@ -262,8 +285,11 @@ union semun {
 # define mdb_func_	"<mdb_unknown>"
 #endif
 
+// Internal error codes not exposed in public API
 /* Internal error codes, not exposed outside liblmdb */
+// MDB_NO_ROOT: Database has no root page (empty B-tree)
 #define	MDB_NO_ROOT		(MDB_LAST_ERRCODE + 10)
+// MDB_OWNERDEAD: Lock owner died while holding lock (robust mutex support)
 #ifdef _WIN32
 #define MDB_OWNERDEAD	((int) WAIT_ABANDONED)
 #elif defined MDB_USE_SYSV_SEM
@@ -272,9 +298,11 @@ union semun {
 #define MDB_OWNERDEAD	EOWNERDEAD	/**< #LOCK_MUTEX0() result if dead owner */
 #endif
 
+// glibc version encoding for feature detection (major << 16 | minor)
 #ifdef __GLIBC__
 #define	GLIBC_VER	((__GLIBC__ << 16 )| __GLIBC_MINOR__)
 #endif
+// Robust mutex support detection - disabled on platforms lacking kernel support
 /** Some platforms define the EOWNERDEAD error code
  * even though they don't support Robust Mutexes.
  * Compile with -DMDB_USE_ROBUST=0, or use some other
@@ -293,6 +321,7 @@ union semun {
 # endif
 #endif /* !MDB_USE_ROBUST */
 
+// Compatibility shims for older glibc robust mutex API (glibc < 2.12 used _np suffix)
 #if defined(MDB_USE_POSIX_MUTEX) && (MDB_USE_ROBUST)
 /* glibc < 2.12 only provided _np API */
 #  if (defined(__GLIBC__) && GLIBC_VER < 0x02000c) || \
@@ -303,22 +332,26 @@ union semun {
 #  endif
 #endif /* MDB_USE_POSIX_MUTEX && MDB_USE_ROBUST */
 
+// Master flag indicating full robust mutex support is available
 #if defined(MDB_OWNERDEAD) && (MDB_USE_ROBUST)
 #define MDB_ROBUST_SUPPORTED	1
 #endif
 
 /** @} */
 
+// Printf format macros for portable size_t/mdb_size_t formatting
 #define	Z	MDB_FMT_Z	/**< printf/scanf format modifier for size_t */
 #define	Yu	MDB_PRIy(u)	/**< printf format for #mdb_size_t */
 #define	Yd	MDB_PRIy(d)	/**< printf format for 'signed #mdb_size_t' */
 
+// Size of mutex name storage - varies by synchronization primitive type
 #ifdef MDB_USE_SYSV_SEM
 #define MNAME_LEN	(sizeof(int))
 #else
 #define MNAME_LEN	(sizeof(pthread_mutex_t))
 #endif
 
+// Named mutex prefix for process-shared synchronization objects
 /** Initial part of #MDB_env.me_mutexname[].
  *	Changes to this code must be reflected in #MDB_LOCK_FORMAT.
  */
@@ -328,6 +361,7 @@ union semun {
 #define MUTEXNAME_PREFIX		"/MDB"
 #endif
 
+	// Page number type - indexes pages within the memory-mapped database file
 	/** A page number in the database.
 	 *	Note that 64 bit page numbers are overkill, since pages themselves
 	 *	already represent 12-13 bits of addressable memory, and the OS will
@@ -338,6 +372,7 @@ union semun {
 	 */
 typedef MDB_ID	pgno_t;
 
+	// Transaction ID type - monotonically increasing, used for MVCC versioning
 	/** A transaction ID.
 	 *	See struct MDB_txn.mt_txnid for details.
 	 */
@@ -346,6 +381,7 @@ typedef MDB_ID	txnid_t;
 /** @defgroup debug	Debug Macros
  *	@{
  */
+// Debug verbosity: 0=off (production), 1=info messages, 2=full trace with IDL dumps
 #ifndef MDB_DEBUG
 	/**	Enable debug output.  Needs variable argument macros (a C99 feature).
 	 *	Set this to 1 for copious tracing. Set to 2 to add dumps of all IDLs
@@ -354,36 +390,46 @@ typedef MDB_ID	txnid_t;
 #define MDB_DEBUG 0
 #endif
 
+// Debug output level flags for selective message filtering
 #define MDB_DBG_INFO	1
 #define MDB_DBG_TRACE	2
 
+// Debug control globals - only defined when MDB_DEBUG > 0
 #if MDB_DEBUG
+// Bitmask selecting active debug levels (MDB_DBG_INFO, MDB_DBG_TRACE)
 inline int mdb_debug = MDB_DBG_TRACE;
+// Filter debug output to transactions >= this ID (0 = no filter)
 inline txnid_t mdb_debug_start;
 
+	// Debug printf with function name and line number context
 	/**	Print a debug message with printf formatting.
 	 *	Requires double parenthesis around 2 or more args.
 	 */
 # define DPRINTF(args) ((void) ((mdb_debug & MDB_DBG_INFO) && DPRINTF0 args))
 # define DPRINTF0(fmt, ...) \
 	fprintf(stderr, "%s:%d " fmt "\n", mdb_func_, __LINE__, __VA_ARGS__)
+	// Trace output for replay debugging - includes PID for multi-process scenarios
 	/** Trace info for replaying */
 # define MDB_TRACE(args)	((void) ((mdb_debug & MDB_DBG_TRACE) && DPRINTF1 args))
 # define DPRINTF1(fmt, ...) \
 	fprintf(stderr, ">%d:%s: " fmt "\n", getpid(), mdb_func_, __VA_ARGS__)
 #else
+// No-op when debugging disabled - compiles to nothing in production
 # define DPRINTF(args)	((void) 0)
 # define MDB_TRACE(args)	((void) 0)
 #endif
+	// Debug print literal string (no format arguments)
 	/**	Print a debug string.
 	 *	The string is printed literally, with no format processing.
 	 */
 #define DPUTS(arg)	DPRINTF(("%s", arg))
+	// Format cursor DBI for debug output - negative value indicates sub-cursor
 	/** Debugging output value of a cursor DBI: Negative in a sub-cursor. */
 #define DDBI(mc) \
 	(((mc)->mc_flags & C_SUB) ? -(int)(mc)->mc_dbi : (int)(mc)->mc_dbi)
 /** @} */
 
+	// Maximum page size limit - 64KB if PAGEBASE, else 32KB (constrained by mp_upper field)
 	/**	@brief The maximum size of a database page.
 	 *
 	 *	It is 32k or 64k, since value-PAGEBASE must fit in
@@ -402,6 +448,7 @@ inline txnid_t mdb_debug_start;
 	 */
 #define MAX_PAGESIZE	 (PAGEBASE ? 0x10000 : 0x8000)
 
+	// Minimum keys per B-tree page - must be >= 2 to maintain tree structure
 	/** The minimum number of keys required in a database page.
 	 *	Setting this to a larger value will place a smaller bound on the
 	 *	maximum size of a data item. Data items larger than this size will
@@ -416,21 +463,25 @@ inline txnid_t mdb_debug_start;
 	 */
 constexpr int MDB_MINKEYS = 2;
 
+	// Database file magic number - detects file format and byte order mismatches
 	/**	A stamp that identifies a file as an LMDB file.
 	 *	There's nothing special about this value other than that it is easily
 	 *	recognizable, and it will reflect any byte order mismatches.
 	 */
 constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 
+	// File format versions - 999 in development builds, stable values in production
 	/**	The version number for a database's datafile format. */
 #define MDB_DATA_VERSION	 ((MDB_DEVEL) ? 999 : 1)
 	/**	The version number for a database's lockfile format. */
 #define MDB_LOCK_VERSION	 ((MDB_DEVEL) ? 999 : 2)
+	// Bits reserved for lock version in MDB_LOCK_FORMAT - remaining bits for lock descriptor
 	/** Number of bits representing #MDB_LOCK_VERSION in #MDB_LOCK_FORMAT.
 	 *	The remaining bits must leave room for #MDB_lock_desc.
 	 */
 #define MDB_LOCK_VERSION_BITS 12
 
+	// Maximum key size - 0 means computed from page size, 511 for backwards compatibility
 	/**	@brief The max size of a key we can write, or 0 for computed max.
 	 *
 	 *	This macro should normally be left alone or set to 0.
@@ -451,6 +502,7 @@ constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 #define MDB_MAXKEYSIZE	 ((MDB_DEVEL) ? 0 : 511)
 #endif
 
+	// Get maximum key size for environment - compile-time constant or per-env value
 	/**	The maximum size of a key we can write to the environment. */
 #if MDB_MAXKEYSIZE
 #define ENV_MAXKEY(env)	((void)(env), (MDB_MAXKEYSIZE))
@@ -458,60 +510,72 @@ constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 #define ENV_MAXKEY(env)	((env)->me_maxkey)
 #endif
 
+	// Maximum data value size - limited by 32-bit node size field
 	/**	@brief The maximum size of a data item.
 	 *
 	 *	We only store a 32 bit value for node sizes.
 	 */
 constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 
+// Debug key/data buffer macros for hex dump output
 #if MDB_DEBUG
 	/**	Key size which fits in a #DKBUF.
 	 *	@ingroup debug
 	 */
 #define DKBUF_MAXKEYSIZE ((MDB_MAXKEYSIZE) > 0 ? (MDB_MAXKEYSIZE) : 511)
+	// Buffer for hex-formatted key output (2 hex chars per byte + null)
 	/**	A key buffer.
 	 *	@ingroup debug
 	 *	This is used for printing a hex dump of a key's contents.
 	 */
 #define DKBUF	char kbuf[DKBUF_MAXKEYSIZE*2+1]
+	// Buffer for hex-formatted DUPSORT data output
 	/**	A data value buffer.
 	 *	@ingroup debug
 	 *	This is used for printing a hex dump of a #MDB_DUPSORT value's contents.
 	 */
 #define DDBUF	char dbuf[DKBUF_MAXKEYSIZE*2+1+2]
+	// Convert key to hex string using DKBUF buffer
 	/**	Display a key in hex.
 	 *	@ingroup debug
 	 *	Invoke a function to display a key in hex.
 	 */
 #define	DKEY(x)	mdb_dkey(x, kbuf)
 #else
+// No-op debug buffer macros in production
 #define	DKBUF
 #define	DDBUF
 #define DKEY(x)	0
 #endif
 
+	// Invalid page number sentinel - indicates empty tree or null page reference
 	/** An invalid page number.
 	 *	Mainly used to denote an empty tree.
 	 */
 constexpr pgno_t P_INVALID = ~static_cast<pgno_t>(0);
 
+	// Bitwise flag test - returns true if ALL flags in f are set in word w
 	/** Test if the flags \b f are set in a flag word \b w. */
 inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
 	return (w & f) == f;
 }
 
+	// Round up to even number - used for alignment calculations
 	/** Round \b n up to an even number. */
 #define EVEN(n)		(((n) + 1U) & -2) /* sign-extending -2 to match n+1U */
 
+	// Extract least significant 1-bit - for power-of-2 detection and alignment
 	/** Least significant 1-bit of \b n.  n must be of an unsigned type. */
 #define LOW_BIT(n)		((n) & (size_t)(-(ssize_t)(n)))
 
+	// Compute (log2(p2) % n) efficiently for power-of-2 p2 - used in page calculations
 	/** (log2(\b p2) % \b n), for p2 = power of 2 and 0 < n < 8. */
 #define LOG2_MOD(p2, n)	(7 - 86 / ((p2) % ((1U<<(n))-1) + 11))
 	/* Explanation: Let p2 = 2**(n*y + x), x<n and M = (1U<<n)-1. Now p2 =
 	 * (M+1)**y * 2**x = 2**x (mod M). Finally "/" "happens" to return 7-x.
 	 */
 
+	// Portable alignment-of operator - uses alignof in C++, offsetof trick in C
 	/** Should be alignment of \b type. Ensure it is a power of 2. */
 #ifdef __cplusplus
 #define ALIGNOF2(type)	alignof(type)
@@ -520,14 +584,17 @@ inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
 	LOW_BIT(offsetof(struct { char ch_; type align_; }, align_))
 #endif
 
+	// 16-bit page offset type - sufficient for offsets within 4-64KB pages
 	/**	Used for offsets within a single page.
 	 *	Since memory pages are typically 4 or 8KB in size, 12-13 bits,
 	 *	this is plenty.
 	 */
 typedef uint16_t	 indx_t;
 
+// Hash type for environment/file identification
 typedef unsigned long long	mdb_hash_t;
 
+	// Default memory map size (1MB) - applications should set explicitly via mdb_env_set_mapsize()
 	/**	Default size of memory map.
 	 *	This is certainly too small for any actual applications. Apps should always set
 	 *	the size explicitly using #mdb_env_set_mapsize().
@@ -573,6 +640,7 @@ constexpr size_t DEFAULT_MAPSIZE = 1048576;
  *	many old transactions together.
  *	@{
  */
+	// Default reader table slots (126) - fits in 8KB with two mutexes on typical systems
 	/**	Number of slots in the reader table.
 	 *	This value was chosen somewhat arbitrarily. 126 readers plus a
 	 *	couple mutexes fit exactly into 8KB on my development machine.
@@ -580,6 +648,7 @@ constexpr size_t DEFAULT_MAPSIZE = 1048576;
 	 */
 constexpr unsigned DEFAULT_READERS = 126;
 
+	// CPU cache line size (64 bytes) - for avoiding false sharing in lock structures
 	/**	The size of a CPU cache line in bytes. We want our lock structures
 	 *	aligned to this size to avoid false cache line sharing in the
 	 *	lock table.
@@ -591,23 +660,24 @@ constexpr int CACHELINE = 64;
 
 /** @} */
 
+// Forward declarations for all major internal structures - minimizes header dependencies
 /*
  * Forward declarations for major structures
  */
-struct MDB_env;
-struct MDB_txn;
-struct MDB_cursor;
-struct MDB_xcursor;
-struct MDB_page;
-struct MDB_page2;
-struct MDB_node;
-struct MDB_db;
-struct MDB_meta;
-struct MDB_reader;
-struct MDB_rxbody;
-struct MDB_txbody;
-struct MDB_txninfo;
-struct MDB_dbx;
-struct MDB_ntxn;
-struct MDB_pgstate;
-union MDB_metabuf;
+struct MDB_env;      // Database environment - file handles, map address, config
+struct MDB_txn;      // Transaction state - read-only or read-write
+struct MDB_cursor;   // Database iterator for key/value traversal
+struct MDB_xcursor;  // Nested cursor for DUPSORT sub-databases
+struct MDB_page;     // Memory-mapped page structure
+struct MDB_page2;    // Alternative page layout
+struct MDB_node;     // B-tree node within a page
+struct MDB_db;       // Database statistics and B-tree root
+struct MDB_meta;     // Metadata page structure
+struct MDB_reader;   // Reader table entry for MVCC
+struct MDB_rxbody;   // Reader slot body (cache-aligned)
+struct MDB_txbody;   // Transaction info body
+struct MDB_txninfo;  // Shared lock file header
+struct MDB_dbx;      // Auxiliary DB info (name, comparators)
+struct MDB_ntxn;     // Nested transaction tracking
+struct MDB_pgstate;  // Page allocation state
+union MDB_metabuf;   // Meta page buffer union
