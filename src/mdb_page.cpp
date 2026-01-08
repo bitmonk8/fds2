@@ -36,4 +36,6 @@
  *
  * These are included from mdb.cpp because they need access to internal
  * struct definitions (MDB_cursor, MDB_txn, etc.) that are only in mdb.cpp.
+ *
+ * mdb_page_copy is implemented in mdb.cpp (used by copy operations).
  */

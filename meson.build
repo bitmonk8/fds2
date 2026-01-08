@@ -17,8 +17,6 @@ tools_dir = 'tools'
 tests_dir = 'tests'
 
 # Library source files
-# Note: mdb_page_search.inc is included from mdb.cpp rather than compiled separately
-# because it needs access to internal struct definitions
 lib_sources = files(
   src_dir / 'mdb_platform.cpp',
   src_dir / 'mdb_util.cpp',
@@ -33,7 +31,8 @@ lib_sources = files(
   src_dir / 'mdb_xcursor.cpp',
   src_dir / 'mdb_env.cpp',
   src_dir / 'mdb_dbi.cpp',
-  src_dir / 'mdb.cpp',
+  src_dir / 'mdb_copy.cpp',
+  src_dir / 'mdb_core.cpp',
   src_dir / 'midl.cpp',
 )
 
