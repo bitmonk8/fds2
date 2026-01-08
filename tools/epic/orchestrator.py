@@ -159,9 +159,11 @@ class Orchestrator:
                     else 0
                 )
                 phase_start = datetime.now()
+                # Capture current phase BEFORE running (phase may change during execution)
+                current_phase = state.phase
                 # Pass task_id only for subtasks (when parent_task_id exists)
                 task_id = state.task_id if state.is_subtask() else None
-                self.emitter.phase_started(state.phase.value, phase_index, task_id)
+                self.emitter.phase_started(current_phase.value, phase_index, task_id)
                 self._emit_state_update(state)
 
                 if state.phase == Phase.REQUIREMENTS_CAPTURE:
@@ -208,13 +210,14 @@ class Orchestrator:
 
                 elif state.phase == Phase.EXECUTE:
                     log_subsection("Phase 6: Execute")
-                    await run_execute(state, self.project_root, self.claude)
+                    await run_execute(state, self.project_root, self.claude, self.emitter)
 
                 duration_ms = int(
                     (datetime.now() - phase_start).total_seconds() * 1000
                 )
-                self.emitter.phase_completed(state.phase.value, duration_ms, task_id)
-                logger.debug(f"Completed phase: {state.phase.value}, status: {state.status.value}")
+                # Use current_phase (captured before execution) not state.phase (may have changed)
+                self.emitter.phase_completed(current_phase.value, duration_ms, task_id)
+                logger.debug(f"Completed phase: {current_phase.value}, status: {state.status.value}")
                 save_state(state, self.project_root)
 
             # Task completed

@@ -87,6 +87,8 @@ class SummaryPanel(Static):
             "PENDING": "yellow",
         }.get(self.status, "white")
 
+        # Total input = new input + cached input (for accurate context size)
+        total_input = self.input_tokens + self.cached_tokens
         content = (
             f"[b]EPIC:[/b] {self.branch or '--'} "
             f"[{status_color}][{self.status}][/{status_color}]\n"
@@ -95,9 +97,9 @@ class SummaryPanel(Static):
             f"[b]Magnitude:[/b] {self.magnitude}  "
             f"[b]Elapsed:[/b] {elapsed} | "
             f"[b]Sessions:[/b] {self.session_count} | "
-            f"[b]In:[/b] {self._format_tokens(self.input_tokens)} | "
+            f"[b]In:[/b] {self._format_tokens(total_input)} | "
             f"[b]Out:[/b] {self._format_tokens(self.output_tokens)} | "
-            f"[b]Cache:[/b] {self._format_tokens(self.cached_tokens)}"
+            f"[b]Cache hits:[/b] {self._format_tokens(self.cached_tokens)}"
         )
 
         try:
@@ -131,7 +133,9 @@ class TaskTreePanel(Widget):
         for phase in PHASE_NAMES:
             display_name = PHASE_DISPLAY.get(phase, phase)
             label = f"[dim]{display_name}[/dim]"
-            tree.root.add(label, data={"phase": phase, "status": "pending"})
+            # Only EXECUTE and DECOMPOSE can have children (subtasks)
+            allow_expand = phase in ("EXECUTE", "DECOMPOSE")
+            tree.root.add(label, data={"phase": phase, "status": "pending"}, allow_expand=allow_expand)
         yield tree
 
     def _format_status_label(self, name: str, status: str, duration_str: str = "") -> str:
@@ -251,18 +255,67 @@ class TaskTreePanel(Widget):
             if phase_node.data:
                 phase_node.data["status"] = status
         else:
-            # Create new phase node under subtask
+            # Create new phase node under subtask (leaf node, no expand arrow)
             phase_node = subtask_node.add(label, data={
                 "phase": phase,
                 "task_id": task_id,
                 "status": status,
-            })
+            }, allow_expand=False)
             subtask_node.expand()
             self._task_nodes[phase_key] = phase_node
 
             # Auto-scroll to new node
             tree = self.query_one("#task-tree-inner", Tree)
             tree.scroll_to_node(phase_node)
+
+    def update_execute_sub_phase(
+        self,
+        task_id: str,
+        sub_phase: str,
+        status: str,
+        duration_ms: Optional[int] = None,
+    ) -> None:
+        """Update or create an execute sub-phase node (Analyze, Implement, Verify, Commit)."""
+        # Find the EXECUTE phase node for this task
+        execute_key = f"{task_id}:EXECUTE"
+        if execute_key not in self._task_nodes:
+            # If no EXECUTE phase node, add under subtask directly
+            if task_id not in self._task_nodes:
+                return
+            parent_node = self._task_nodes[task_id]
+        else:
+            parent_node = self._task_nodes[execute_key]
+
+        sub_phase_key = f"{task_id}:EXECUTE:{sub_phase}"
+
+        duration_str = ""
+        if duration_ms is not None:
+            seconds = duration_ms // 1000
+            minutes = seconds // 60
+            secs = seconds % 60
+            duration_str = f" [{minutes:02d}:{secs:02d}]"
+
+        label = self._format_status_label(sub_phase, status, duration_str)
+
+        if sub_phase_key in self._task_nodes:
+            # Update existing sub-phase node
+            sub_phase_node = self._task_nodes[sub_phase_key]
+            sub_phase_node.set_label(label)
+            if sub_phase_node.data:
+                sub_phase_node.data["status"] = status
+        else:
+            # Create new sub-phase node (leaf node, no expand arrow)
+            sub_phase_node = parent_node.add(label, data={
+                "sub_phase": sub_phase,
+                "task_id": task_id,
+                "status": status,
+            }, allow_expand=False)
+            parent_node.expand()
+            self._task_nodes[sub_phase_key] = sub_phase_node
+
+            # Auto-scroll to new node
+            tree = self.query_one("#task-tree-inner", Tree)
+            tree.scroll_to_node(sub_phase_node)
 
 
 class ActivityPanel(Static):

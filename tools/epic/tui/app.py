@@ -21,6 +21,8 @@ from .events import (
     ClaudeStreamClear,
     ClaudeStreamText,
     ClaudeStreamToolUse,
+    ExecuteSubPhaseCompleted,
+    ExecuteSubPhaseStarted,
     LogMessage,
     OrchestratorComplete,
     PhaseCompleted,
@@ -121,6 +123,8 @@ class EpicApp(App):
         self._orchestrator_task: Optional[asyncio.Task] = None
         # Screenshot counter for chronological numbering
         self._screenshot_counter: int = 0
+        # Track if first meaningful content has appeared
+        self._first_content_shown: bool = False
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -152,9 +156,8 @@ class EpicApp(App):
         summary.session_count = self._initial_session_count
 
         self._start_orchestrator()
-
-        # Take initial screenshot
-        self.call_later(self._take_screenshot)
+        # Note: Initial screenshot is delayed until first PhaseStarted event
+        # to ensure UI has meaningful content (fixes empty screenshots)
 
     def _setup_logging(self) -> None:
         logger = logging.getLogger("epic")
@@ -398,6 +401,11 @@ class EpicApp(App):
         tree = self.query_one("#task-tree", TaskTreePanel)
         activity = self.query_one("#activity", ActivityPanel)
 
+        # Take first screenshot when meaningful content appears
+        if not self._first_content_shown:
+            self._first_content_shown = True
+            self.call_later(self._take_screenshot)
+
         if event.task_id:
             # Subtask phase - update subtask's phase node
             tree.update_subtask_phase(event.task_id, event.phase, "running")
@@ -415,3 +423,17 @@ class EpicApp(App):
                 conversation.add_class("active")
             else:
                 conversation.remove_class("active")
+
+    def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
+        """Handle execute sub-phase start (Analyze, Implement, Verify, Commit)."""
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree.update_execute_sub_phase(event.task_id, event.sub_phase, "running")
+
+        activity = self.query_one("#activity", ActivityPanel)
+        activity.activity = f"Execute: {event.sub_phase}"
+
+    def on_execute_sub_phase_completed(self, event: ExecuteSubPhaseCompleted) -> None:
+        """Handle execute sub-phase completion."""
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree.update_execute_sub_phase(event.task_id, event.sub_phase, "completed", event.duration_ms)
+        self.call_later(self._take_screenshot)

@@ -7,7 +7,12 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
 from ..logging_setup import log_subprocess, log_code_block, log_exception
@@ -29,6 +34,7 @@ async def run_execute(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
+    emitter: "EventEmitter | None" = None,
 ) -> None:
     """
     Phase 5: SMALL Problem Execution
@@ -41,6 +47,7 @@ async def run_execute(
     5f: Generate commit message, perform commit
     """
     logger.info("Phase 5: Execution")
+    task_id = state.task_id
 
     requirements_text = format_requirements(state.problem.requirements)
     context_section = build_context_section(
@@ -52,6 +59,9 @@ async def run_execute(
 
     # 5a: Analysis and solution documentation
     logger.info("  → 5a: Analyzing and documenting solution...")
+    sub_phase_start = datetime.now()
+    if emitter:
+        emitter.execute_sub_phase_started(task_id, "Analyze")
     prompt = EXECUTE_ANALYZE.format(
         context_section=context_section,
         problem_description=state.problem.description,
@@ -60,6 +70,9 @@ async def run_execute(
     )
     response = await claude.invoke(prompt, continue_session=False)
     state.execution.solution_document = response.result
+    if emitter:
+        duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
+        emitter.execute_sub_phase_completed(task_id, "Analyze", duration_ms)
     implementation_summary = ""
 
     while state.execution.verification_attempts < state.execution.max_verification_attempts:
@@ -69,12 +82,21 @@ async def run_execute(
 
         # 5b: Implementation
         logger.info("  → 5b: Implementing solution...")
+        sub_phase_start = datetime.now()
+        if emitter:
+            emitter.execute_sub_phase_started(task_id, "Implement")
         prompt = EXECUTE_IMPLEMENT.format(solution_document=state.execution.solution_document)
         response = await claude.invoke(prompt, continue_session=True)
         implementation_summary = response.result
+        if emitter:
+            duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
+            emitter.execute_sub_phase_completed(task_id, "Implement", duration_ms)
 
         # 5c: Verify task requirements
         logger.info("  → 5c: Verifying task requirements...")
+        sub_phase_start = datetime.now()
+        if emitter:
+            emitter.execute_sub_phase_started(task_id, "Verify")
         verification_criteria = state.verification_criteria or "(none specified)"
         prompt = EXECUTE_VERIFY_TASK.format(
             requirements=requirements_text,
@@ -118,10 +140,16 @@ async def run_execute(
                 raise ExecuteError(f"Project verification failed after {attempt} attempts: {project_failures}")
 
         # All verification passed
+        if emitter:
+            duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
+            emitter.execute_sub_phase_completed(task_id, "Verify", duration_ms)
         break
 
     # 5f: Commit
     logger.info("  → 5f: Generating commit message...")
+    sub_phase_start = datetime.now()
+    if emitter:
+        emitter.execute_sub_phase_started(task_id, "Commit")
     prompt = EXECUTE_COMMIT_MESSAGE.format(
         problem_description=state.problem.description,
         implementation_summary=implementation_summary,
@@ -132,6 +160,9 @@ async def run_execute(
     logger.info("  → Committing changes...")
     commit_hash = perform_commit(commit_message, project_root)
     state.execution.commit_hash = commit_hash
+    if emitter:
+        duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
+        emitter.execute_sub_phase_completed(task_id, "Commit", duration_ms)
 
     state.status = Status.COMPLETED
     logger.info(f"  → Committed: {commit_hash[:8]}")

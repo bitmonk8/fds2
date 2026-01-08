@@ -167,3 +167,22 @@ class UserInputProvided(Message):
     def __init__(self, text: str) -> None:
         self.text = text
         super().__init__()
+
+
+class ExecuteSubPhaseStarted(Message):
+    """Emitted when an execute sub-phase begins (analyze, implement, verify, commit)."""
+
+    def __init__(self, task_id: str, sub_phase: str) -> None:
+        self.task_id = task_id
+        self.sub_phase = sub_phase  # "analyze", "implement", "verify", "commit"
+        super().__init__()
+
+
+class ExecuteSubPhaseCompleted(Message):
+    """Emitted when an execute sub-phase completes."""
+
+    def __init__(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+        self.task_id = task_id
+        self.sub_phase = sub_phase
+        self.duration_ms = duration_ms
+        super().__init__()

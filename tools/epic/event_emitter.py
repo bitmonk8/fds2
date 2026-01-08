@@ -77,6 +77,14 @@ class EventEmitter(ABC):
     def stream_clear(self) -> None:
         """Clear stream panel."""
 
+    @abstractmethod
+    def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
+        """Emit when an execute sub-phase begins."""
+
+    @abstractmethod
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+        """Emit when an execute sub-phase completes."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -133,6 +141,12 @@ class NullEmitter(EventEmitter):
         pass
 
     def stream_clear(self) -> None:
+        pass
+
+    def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
+        pass
+
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
         pass
 
 
@@ -221,3 +235,13 @@ class TUIEmitter(EventEmitter):
         from .tui.events import ClaudeStreamClear
 
         self.app.post_message(ClaudeStreamClear())
+
+    def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
+        from .tui.events import ExecuteSubPhaseStarted
+
+        self.app.post_message(ExecuteSubPhaseStarted(task_id, sub_phase))
+
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+        from .tui.events import ExecuteSubPhaseCompleted
+
+        self.app.post_message(ExecuteSubPhaseCompleted(task_id, sub_phase, duration_ms))
