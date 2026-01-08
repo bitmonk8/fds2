@@ -10,18 +10,6 @@ from typing import Optional
 
 from textual.app import App, ComposeResult
 
-try:
-    from svglib.svglib import svg2rlg
-    from reportlab.graphics import renderPM
-    SVG_CONVERT_AVAILABLE = True
-except ImportError:
-    SVG_CONVERT_AVAILABLE = False
-    import warnings
-    warnings.warn(
-        "svglib/reportlab not available - screenshots will be disabled. "
-        "Install with: pip install svglib reportlab",
-        stacklevel=2,
-    )
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input
@@ -200,27 +188,13 @@ class EpicApp(App):
         return screenshots_dir
 
     def _take_screenshot(self) -> None:
-        """Take a screenshot, save as PNG to .epic/screenshots/."""
-        if not SVG_CONVERT_AVAILABLE:
-            return
+        """Take a screenshot, save as SVG to .epic/screenshots/."""
         try:
             self._screenshot_counter += 1
             screenshots_dir = self._get_screenshots_dir()
             svg_path = screenshots_dir / f"screenshot_{self._screenshot_counter:04d}.svg"
-            png_path = screenshots_dir / f"screenshot_{self._screenshot_counter:04d}.png"
-
-            # Save as SVG using Textual's save_screenshot
             self.save_screenshot(str(svg_path))
-
-            # Convert SVG to PNG using svglib/reportlab
-            drawing = svg2rlg(str(svg_path))
-            if drawing:
-                renderPM.drawToFile(drawing, str(png_path), fmt="PNG")
-
-            # Remove the SVG file after conversion
-            svg_path.unlink()
         except Exception as e:
-            # Log but don't fail the app if screenshot fails
             logger = logging.getLogger("epic")
             logger.debug(f"Screenshot failed: {e}")
 
