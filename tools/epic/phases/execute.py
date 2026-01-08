@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from ..claude_client import ClaudeClient
@@ -177,8 +179,45 @@ def parse_commit_message(response: str) -> str:
     return response.strip()
 
 
+def cleanup_windows_reserved_files(project_root: Path) -> None:
+    """Delete Windows reserved filenames that Claude Code may create.
+
+    On Windows, names like NUL, CON, PRN, AUX, COM1-9, LPT1-9 are reserved
+    device names. Git cannot stage these files, so we delete them before commit.
+    """
+    if sys.platform != "win32":
+        return
+
+    reserved_names = {
+        "con", "prn", "aux", "nul",
+        "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+        "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    }
+
+    for root, dirs, files in os.walk(project_root):
+        # Skip .git directory
+        if ".git" in dirs:
+            dirs.remove(".git")
+
+        for filename in files:
+            # Check base name without extension
+            base_name = filename.split(".")[0].lower()
+            if base_name in reserved_names:
+                filepath = Path(root) / filename
+                try:
+                    # Use UNC path to delete Windows reserved files
+                    unc_path = rf"\\?\{filepath.resolve()}"
+                    os.remove(unc_path)
+                    logger.debug(f"Deleted Windows reserved file: {filepath}")
+                except OSError as e:
+                    logger.warning(f"Failed to delete reserved file {filepath}: {e}")
+
+
 def perform_commit(message: str, project_root: Path) -> str:
     """Stage all changes and commit. Returns commit hash."""
+    # Clean up Windows reserved files before staging
+    cleanup_windows_reserved_files(project_root)
+
     logger.debug("Staging all changes...")
     # Stage all changes
     result = subprocess.run(
