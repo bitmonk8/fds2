@@ -1382,6 +1382,12 @@ extern "C" PIMAGE_TLS_CALLBACK mdb_tls_cbp = mdb_tls_callback;
  * Lock Region Management
  *============================================================================*/
 
+// Purpose: Downgrade the exclusive lock on the lock region to a shared lock.
+// Public: Called after initializing a new lock region to allow other processes access.
+//         Sets *excl to 0 on success, -1 on error (Unix only). Returns 0 or error code.
+// Internal: On Windows, acquires shared then releases exclusive (atomic downgrade not supported).
+//   On Unix, uses F_RDLCK to atomically replace write lock with read lock. Also publishes
+//   the current transaction ID to the shared lock region for other readers.
 /** Downgrade the exclusive lock on the region back to shared */
 int ESECT
 mdb_env_share_locks(MDB_env *env, int *excl)
@@ -1423,6 +1429,13 @@ mdb_env_share_locks(MDB_env *env, int *excl)
 	return rc;
 }
 
+// Purpose: Acquire file lock on the lock region, preferring exclusive but accepting shared.
+// Public: Called during mdb_env_setup_locks to determine if we're the first/only opener.
+//         Sets *excl: -1=no/unknown lock, 0=shared (another process has it), 1=exclusive (we're first).
+//         Returns 0 on success, error code on failure.
+// Internal: Tries exclusive (F_WRLCK/LockFile) first; if EAGAIN/fails, falls back to shared
+//   (F_RDLCK/LockFileEx). Exclusive means we must initialize the lock region; shared means
+//   we validate existing region. On Unix with POSIX mutex, only tries exclusive once.
 /** Try to get exclusive lock, otherwise shared.
  *	Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
  */
@@ -1502,6 +1515,12 @@ mdb_env_excl_lock(MDB_env *env, int *excl)
  * Share and Enjoy!	:-)
  */
 
+// Purpose: Compute a 64-bit FNV-1a hash of an arbitrary byte buffer.
+// Public: Called internally to generate unique mutex/semaphore identifiers from file identity.
+//         Takes buffer pointer and length; returns 64-bit hash value.
+// Internal: Uses FNV-1a algorithm with standard FNV offset basis (0xcbf29ce484222325) and
+//   prime (0x100000001b3). Hash is XOR-then-multiply for each byte. Public domain code from
+//   Landon Curt Noll. Used to derive short, unique names for named synchronization objects.
 /** perform a 64 bit Fowler/Noll/Vo FNV-1a hash on a buffer
  * @param[in] val	value to hash
  * @param[in] len	length of value
@@ -1522,6 +1541,12 @@ mdb_hash(const void *val, size_t len)
 	return hval;
 }
 
+// Purpose: Encode a 64-bit hash value as a compact printable string using base85.
+// Public: Called by mdb_env_mname_init to convert hash to mutex name suffix.
+//         Output buffer must be at least 11 chars. Produces NUL-terminated string.
+// Internal: Uses modified RFC1924 ASCII85 alphabet (85 safe printable chars). Repeatedly
+//   divides by 85 and maps remainder to alphabet. Max 10 chars for 64-bit value.
+//   Not reversible - only needs to be unique, not decodable.
 /** Hash the string and output the encoded hash.
  * This uses modified RFC1924 Ascii85 encoding to accommodate systems with
  * very short name limits. We do not care about the encoding being reversible,
@@ -1544,6 +1569,12 @@ mdb_pack85(unsigned long long l, char *out)
 	*out = '\0';
 }
 
+// Purpose: Initialize the mutex name buffer with prefix and hashed file identity.
+// Public: Called after computing mti_mutexid to prepare for mutex creation/opening.
+//         Sets up me_mutexname with prefix + base85-encoded hash; MUTEXNAME() macro adds suffix.
+// Internal: Copies MUTEXNAME_PREFIX then appends base85 encoding of mti_mutexid.
+//   Final character slot reserved for 'r' or 'w' suffix set by MUTEXNAME() macro.
+//   Changes here must update MDB_LOCK_FORMAT to invalidate old lock files.
 /** Init #MDB_env.me_mutexname[] except the char which #MUTEXNAME() will set.
  *	Changes to this code must be reflected in #MDB_LOCK_FORMAT.
  */
@@ -1562,6 +1593,20 @@ mdb_env_mname_init(MDB_env *env)
  * Lock Region Setup
  *============================================================================*/
 
+// Purpose: Open/create the lock file and initialize or validate the shared lock region.
+// Public: Called from mdb_env_open before opening the data file. Requires MDB_name from
+//         mdb_fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
+//         Returns 0 on success, MDB_INVALID if magic mismatch, MDB_VERSION_MISMATCH if format differs.
+// Internal: Complex platform-specific logic:
+//   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
+//   2. Creates TLS key for reader slot cleanup (unless MDB_NOTLS)
+//   3. Acquires exclusive lock (first opener) or shared lock (joining existing)
+//   4. Sizes lock file for reader table: sizeof(MDB_txninfo) + (maxreaders-1)*sizeof(MDB_reader)
+//   5. Memory-maps lock region to me_txns
+//   6. If exclusive: initializes mutexes (platform-specific: Windows named mutex, POSIX sem,
+//      SysV sem, or pshared pthread mutex), sets magic/format/txnid
+//   7. If shared: validates magic/format, opens existing mutexes
+//   Reader table allows up to me_maxreaders concurrent read transactions.
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
  * @param[in] fname Filename + scratch area, from #mdb_fname_init().
@@ -1814,6 +1859,19 @@ fail:
  * Environment Open/Close Operations
  *============================================================================*/
 
+// Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
+// Public: Called from mdb_env_open after mdb_env_setup_locks. prev=1 for MDB_PREVSNAPSHOT recovery mode.
+//         Returns 0 on success, or error code (ENOENT for new env if read-only, MDB_PROBLEM on Windows).
+// Internal: Sequence:
+//   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
+//   2. Linux ext3/4: checks kernel version for broken fdatasync, sets MDB_FSYNCONLY if needed
+//   3. Reads meta page header (mdb_env_read_header); if ENOENT, initializes new environment
+//   4. Validates/sets me_mapsize: config value, meta value, or minimum for committed data
+//   5. For new env without FIXEDMAP: writes initial meta pages before mapping (crash safety)
+//   6. Memory-maps data file (mdb_env_map), sets up me_metas pointers
+//   7. For new env with FIXEDMAP: writes meta after mapping to capture actual address
+//   8. Computes derived limits: me_maxfree_1pg, me_nodemax, me_maxkey, me_maxpg
+//   9. If prev mode and lock region exists: publishes meta txnid to lock region
 /** Further setup required for opening an LMDB environment
  */
 int ESECT
