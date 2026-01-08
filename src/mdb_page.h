@@ -30,6 +30,8 @@
  *	Flags for the page headers.
  *	@{
  */
+// Purpose: Identifies page type (Branch/Leaf/Overflow/Meta) and state (Dirty/Loose/Keep)
+// for the B-tree storage layer. Combined via bitwise OR in mp_flags field.
 enum class PageFlags : uint16_t {
 	None     = 0x00,		/**< no flags */
 	Branch   = 0x01,		/**< branch page */
@@ -95,6 +97,10 @@ constexpr bool operator!(PageFlags a) noexcept {
  * Page Structures
  *============================================================================*/
 
+// Purpose: Common header for all page types in the memory-mapped B-tree storage.
+// Public: Access fields via MP_* macros for alignment safety. Check mp_flags for type.
+// Internal: Union mp_p holds pgno for disk pages, next pointer for in-memory free list.
+//   mp_lower/mp_upper track free space; mp_pages used only for overflow page count.
 /** Common header for all page types. The page type depends on #mp_flags.
  *
  * #P_BRANCH and #P_LEAF pages have unsorted '#MDB_node's at the end, with
@@ -135,6 +141,8 @@ typedef struct MDB_page {
 	indx_t		mp_ptrs[0];		/**< dynamic size */
 } MDB_page;
 
+// Purpose: Alternate page header for safe 2-byte aligned field access on strict-alignment architectures.
+// Internal: Use MP_* macros which cast through MDB_page2 to avoid unaligned access faults.
 /** Alternate page header, for 2-byte aligned access */
 typedef struct MDB_page2 {
 	uint16_t	mp2_p[sizeof(pgno_t)/2];
@@ -261,15 +269,17 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  * Page Search Flags
  *============================================================================*/
 
-#define MDB_PS_MODIFY	1
-#define MDB_PS_ROOTONLY	2
-#define MDB_PS_FIRST	4
-#define MDB_PS_LAST		8
+// Purpose: Flags for mdb_page_search() controlling traversal behavior
+#define MDB_PS_MODIFY	1	// Touch pages for modification (CoW)
+#define MDB_PS_ROOTONLY	2	// Only fetch root page, don't descend
+#define MDB_PS_FIRST	4	// Navigate to first (leftmost) leaf
+#define MDB_PS_LAST		8	// Navigate to last (rightmost) leaf
 
 /*============================================================================
  * Page Split Flag
  *============================================================================*/
 
+// Purpose: Flag for mdb_page_split() indicating key replacement rather than insertion
 #define MDB_SPLIT_REPLACE	MDB_APPENDDUP	/**< newkey is not new */
 
 /*============================================================================

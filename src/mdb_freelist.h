@@ -37,12 +37,15 @@ struct MDB_page;
 /*============================================================================
  * Freelist Functions
  *
- * Note: Function implementations remain in mdb.cpp for now as they require
+ * Note: Function implementations remain in mdb_core.cpp for now as they require
  * access to MDB_cursor, MDB_txn, MDB_page, and MDB_env internals which are
  * not yet extracted. They will be moved to mdb_freelist.cpp when the page
  * and cursor modules are extracted.
  *============================================================================*/
 
+// Purpose: Persist freed page list to freeDB during transaction commit.
+// Public: Called internally by mdb_txn_commit(). Not for external use.
+// Internal: Iterates until freelist stabilizes (writing may require new pages).
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
@@ -54,6 +57,9 @@ struct MDB_page;
  */
 int mdb_freelist_save(MDB_txn *txn);
 
+// Purpose: Return multi-page overflow record to the free page pool.
+// Public: Called when deleting large data nodes. mp must be overflow page header.
+// Internal: Adds all pages in overflow chain to mt_free_pgs or mt_loose_pgs depending on origin.
 /** Free an overflow page.
  * Return overflow pages to the freelist or add to mt_free_pgs.
  *
@@ -63,6 +69,10 @@ int mdb_freelist_save(MDB_txn *txn);
  */
 int mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp);
 
+// Purpose: Allocate page(s) for writing; reuses free pages or extends file.
+// Public: Returns zeroed page(s) ready for use. num > 1 for overflow pages (contiguous).
+// Internal: Priority: loose pages > me_pghead > freeDB records > extend mt_next_pgno.
+//   Maintains me_pglast cursor into freeDB. Sets MDB_TXN_ERROR on failure.
 /** Allocate page numbers and memory for writing.
  * Maintain me_pglast, me_pghead and mt_next_pgno.
  *
@@ -76,6 +86,9 @@ int mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp);
  */
 int mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp);
 
+// Purpose: Determine which freeDB records can be safely recycled.
+// Public: Returns minimum txnid from reader table. Pages freed before this are reusable.
+// Internal: Scans mti_readers[] array. Result cached in me_pgoldest for efficiency.
 /** Find oldest txnid still referenced.
  * Expects txn->mt_txnid > 0.
  *

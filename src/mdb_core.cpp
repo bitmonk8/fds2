@@ -139,6 +139,9 @@ mdb_dcmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
 	return dcmp(a, b);
 }
 
+// Purpose: Allocate memory buffer for page(s); reuses cached single pages from me_dpages.
+// Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
+// Internal: Initializes memory unless MDB_NOMEMINIT. Sets MDB_TXN_ERROR on malloc failure.
 /** Allocate memory for a page.
  * Re-use old malloc'd pages first for singletons, otherwise just malloc.
  * Set #MDB_TXN_ERROR on failure.
@@ -177,6 +180,9 @@ mdb_page_malloc(MDB_txn *txn, unsigned num)
 	}
 	return ret;
 }
+// Purpose: Return single-page memory to the cached page pool for reuse.
+// Public: Only for single pages; overflow pages use mdb_dpage_free() instead.
+// Internal: Links page into me_dpages list via mp_next pointer.
 /** Free a single page.
  * Saves single pages to a list, for future reuse.
  * (This is not used for multi-page overflow pages.)
@@ -189,6 +195,9 @@ mdb_page_free(MDB_env *env, MDB_page *mp)
 	env->me_dpages = mp;
 }
 
+// Purpose: Free a dirty page's memory; handles both single and overflow pages.
+// Public: Called during transaction cleanup. Single pages go to cache, overflow freed directly.
+// Internal: Checks IS_OVERFLOW and mp_pages to determine handling.
 /** Free a dirty page */
 void
 mdb_dpage_free(MDB_env *env, MDB_page *dp)
@@ -202,6 +211,9 @@ mdb_dpage_free(MDB_env *env, MDB_page *dp)
 	}
 }
 
+// Purpose: Free all pages in transaction's dirty list during abort or cleanup.
+// Public: Called by mdb_txn_abort() and after commit. Resets dirty list to empty.
+// Internal: Iterates dirty_list, calling mdb_dpage_free() for each entry.
 /**	Return all dirty pages to dpage list */
 void
 mdb_dlist_free(MDB_txn *txn)
@@ -236,6 +248,10 @@ mdb_page_unref(MDB_txn *txn, MDB_page *mp)
 #endif /* MDB_VL32 */
 /* MDB_CURSOR_UNREF macro now in mdb_cursor.h */
 
+// Purpose: Mark a freed page as "loose" for immediate reuse within same transaction.
+// Public: Called when deleting nodes. Loose pages bypass freeDB for faster reallocation.
+// Internal: If page was dirtied in this txn, add to mt_loose_pgs. Otherwise add to mt_free_pgs.
+//   Nested txns check dirty_list ownership. Returns MDB_PROBLEM on cursor/page mismatch.
 /** Loosen or free a single page.
  * Saves single pages to a list for future reuse
  * in this same txn. It has been pulled from the freeDB
@@ -488,6 +504,9 @@ done:
 	return rc;
 }
 
+// Purpose: Scan reader table to find minimum active transaction ID for page recycling.
+// Public: Returns oldest txnid still in use. Pages freed before this can be reused.
+// Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
 /** Find oldest txnid still referenced. Expects txn->mt_txnid > 0. */
 txnid_t
 mdb_find_oldest(MDB_txn *txn)
@@ -506,6 +525,9 @@ mdb_find_oldest(MDB_txn *txn)
 	return oldest;
 }
 
+// Purpose: Register a page in the transaction's dirty list for commit-time write.
+// Public: Called after CoW copy or new allocation. Page must not already be in list.
+// Internal: Uses sorted insert on Windows, append with writemap. Decrements dirty_room.
 /** Add a page to the txn's dirty list */
 void
 mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
@@ -529,6 +551,10 @@ mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
 	txn->mt_dirty_room--;
 }
 
+// Purpose: Allocate page(s) from freelist or extend database file. Core page allocation.
+// Public: Cursor identifies txn. Returns contiguous pages in *mp. num > 1 for overflow.
+// Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
+//   Maintains me_pglast cursor. MDB_TXN_FULL if dirty_room exhausted. MDB_MAP_FULL if file at limit.
 /** Allocate page numbers and memory for writing.  Maintain me_pglast,
  * me_pghead and mt_next_pgno.  Set #MDB_TXN_ERROR on failure.
  *
@@ -825,6 +851,10 @@ mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Implement copy-on-write for a page; makes it writable for modification.
+// Public: Call before modifying any page. Returns with cursor pointing to dirty copy.
+// Internal: If clean: allocates new page, copies content, adds old pgno to mt_free_pgs.
+//   If already dirty in parent txn: copies to child's dirty list. Updates all cursors on page.
 /** Touch a page: make it dirty and re-insert into tree with updated pgno.
  * Set #MDB_TXN_ERROR on failure.
  * @param[in] mc cursor pointing to the page to be touched
@@ -947,6 +977,10 @@ fail:
 /* mdb_txn_abort_inner now in mdb_txn.inc */
 /* mdb_txn_abort now in mdb_txn.inc */
 
+// Purpose: Persist transaction's freed pages to the freeDB during commit.
+// Public: Called by mdb_txn_commit(). Must complete before meta page update.
+// Internal: Iterates until stable (writing may require page allocation which changes freelist).
+//   Handles loose pages, mt_free_pgs, and me_pghead. Deletes consumed freeDB records.
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
@@ -1827,6 +1861,10 @@ ok:
 }
 #endif
 
+// Purpose: Retrieve page address by page number; resolves dirty, spilled, or mapped pages.
+// Public: Primary page lookup for cursor operations. Returns pointer in *ret.
+// Internal: Search order: current txn dirty list > parent txn dirty lists > spill lists > mmap.
+//   lvl output indicates where found (0=mmap, >0=dirty list level). Validates pgno bounds.
 /** Find the address of the page corresponding to a given page number.
  * Set #MDB_TXN_ERROR on failure.
  * @param[in] mc the cursor accessing the page.
@@ -1904,6 +1942,10 @@ done:
 #include "mdb_page_search.inc"
 
 
+// Purpose: Return overflow page(s) to the free page pool when deleting large data.
+// Public: mp must be an overflow page header. All pages in chain are freed together.
+// Internal: If dirty/spilled in current txn: return to me_pghead for immediate reuse.
+//   Otherwise: add range to mt_free_pgs for commit-time persistence to freeDB.
 int
 mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
 {
@@ -2050,6 +2092,10 @@ mdb_get(MDB_txn *txn, MDB_dbi dbi,
 
 
 
+// Purpose: Allocate and initialize a new page for B-tree operations.
+// Public: Wrapper around mdb_page_alloc() that sets page type flags and initializes header.
+// Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
+//   For overflow pages, sets mp_pages count. Updates database page counts.
 /** Allocate and initialize new pages for a database.
  * Set #MDB_TXN_ERROR on failure.
  * @param[in] mc a cursor on the database being added to.

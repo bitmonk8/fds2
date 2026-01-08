@@ -28,6 +28,9 @@
  * Database Info Structure
  *============================================================================*/
 
+// Purpose: Stores B-tree statistics and root pointer for a single database (sub-tree).
+// Public: Read md_entries for record count, md_root for root page (P_INVALID if empty).
+// Internal: Embedded in MDB_meta for FREE_DBI and MAIN_DBI; stored as node data for named DBs.
 	/** Information about a single database in the environment. */
 typedef struct MDB_db {
 	uint32_t	md_pad;		/**< also ksize for LEAF2 pages */
@@ -50,6 +53,7 @@ typedef struct MDB_db {
  * Database Index Constants
  *============================================================================*/
 
+// Purpose: Built-in database indices in mm_dbs[] array
 	/** Handle for the DB used to track free pages. */
 constexpr MDB_dbi FREE_DBI = 0;
 	/** Handle for the default DB. */
@@ -64,6 +68,10 @@ constexpr int NUM_METAS = 2;
  * Meta Page Structure
  *============================================================================*/
 
+// Purpose: Root of database snapshot stored in pages 0 and 1 (ping-pong commit).
+// Public: mm_txnid identifies snapshot version; mm_dbs[] contains FREE_DBI and MAIN_DBI roots.
+// Internal: Transaction N commits to page N%2. mm_last_pg bounds valid page range.
+//   mm_psize/mm_flags are aliased through mm_dbs[FREE_DBI].md_pad/md_flags.
 	/** Meta page content.
 	 *	A meta page is the start point for accessing a database snapshot.
 	 *	Pages 0-1 are meta pages. Transaction N writes meta page #(N % 2).

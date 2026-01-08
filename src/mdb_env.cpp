@@ -830,6 +830,10 @@ utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
  * Meta Page Read/Write Operations
  *============================================================================*/
 
+// Purpose: Read and validate meta page(s) from database file during environment open.
+// Public: Called by mdb_env_open(). Returns ENOENT for new file, MDB_INVALID for corrupt file.
+// Internal: Reads both meta pages, validates magic/version, selects newest (or oldest if prev=1).
+//   Does not require file to be mapped yet; uses pread() at fixed offsets.
 /** Read the environment parameters of a DB environment before mapping it.
  * @param[in] env the environment handle
  * @param[in] prev whether to read the backup meta page
@@ -894,6 +898,9 @@ mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 	return 0;
 }
 
+// Purpose: Initialize meta page structure with default values for a new database.
+// Public: Called when creating new database file. Sets magic, version, page size, empty roots.
+// Internal: Sets FREE_DBI flags to MDB_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
 /** Fill in most of the zeroed #MDB_meta for an empty database environment */
 void ESECT
 mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
@@ -909,6 +916,10 @@ mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
 	meta->mm_dbs[MAIN_DBI].md_root = P_INVALID;
 }
 
+// Purpose: Write initial meta pages to a newly created database file.
+// Public: Called once when creating database. Writes pages 0 and 1 with mm_txnid 0 and 1.
+// Internal: Allocates page-aligned buffer, formats both meta pages, writes with pwrite/WriteFile.
+//   Page 1 gets mm_txnid=1 so it becomes the "current" meta page.
 /** Write the environment parameters of a freshly created DB environment.
  * @param[in] env the environment handle
  * @param[in] meta the #MDB_meta to write
@@ -1096,6 +1107,10 @@ done:
 	return MDB_SUCCESS;
 }
 
+// Purpose: Select the active meta page (newest transaction) for read operations.
+// Public: Called at transaction start to get current database snapshot.
+// Internal: Compares mm_txnid of both meta pages. MDB_PREVSNAPSHOT flag inverts selection
+//   for recovery tools that need to access the previous snapshot.
 /** Check both meta pages to see which one is newer.
  * @param[in] env the environment handle
  * @return newest #MDB_meta.

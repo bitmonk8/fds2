@@ -23,6 +23,10 @@
  * All necessary definitions and includes come from mdb.cpp.
  */
 
+// Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
+// Public: Called by mdb_page_search() after root is loaded. Cursor stack built on success.
+// Internal: Binary searches each branch page, descends to child. Touches pages if MDB_PS_MODIFY.
+//   MDB_PS_FIRST/LAST optimize for min/max key access. Returns MDB_CORRUPTED if leaf not found.
 /** Finish #mdb_page_search() / #mdb_page_search_lowest().
  *	The cursor is at the root page, set up the rest of it.
  */
@@ -106,6 +110,9 @@ ready:
 	return MDB_SUCCESS;
 }
 
+// Purpose: Navigate to leftmost leaf under current branch page (for rebalancing operations).
+// Public: Cursor must be on a branch page. Updates cursor to point to leftmost leaf.
+// Internal: Bypasses NUMKEYS validation since callers know page is underfilled during rebalance.
 /** Search for the lowest key under the current branch page.
  * This just bypasses a NUMKEYS check in the current page
  * before calling mdb_page_search_root(), because the callers
@@ -128,6 +135,10 @@ mdb_page_search_lowest(MDB_cursor *mc)
 	return mdb_page_search_root(mc, nullptr, MDB_PS_FIRST);
 }
 
+// Purpose: Main entry point for B-tree page search; initializes cursor and finds target leaf.
+// Public: Call with cursor, key (or NULL for first/last), and MDB_PS_* flags. Builds cursor stack.
+// Internal: Validates txn, refreshes stale DB root from MAIN_DBI, loads root page, then calls
+//   mdb_page_search_root() for traversal. Returns MDB_NOTFOUND for empty tree, MDB_BAD_TXN if blocked.
 /** Search for the page a given key should be in.
  * Push it and its parent pages on the cursor stack.
  * @param[in,out] mc the cursor for this operation.
