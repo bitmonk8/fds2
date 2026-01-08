@@ -251,19 +251,19 @@ class ClaudeClient:
                             if self._emitter:
                                 self._emitter.stream_tool_use(tool_name, tool_input, "running")
 
-                # Capture usage on completion message
+                # Capture usage on completion message (usage is dict, not object)
                 if hasattr(message, 'usage') and message.usage:
-                    input_tokens = getattr(message.usage, 'input_tokens', 0)
-                    output_tokens = getattr(message.usage, 'output_tokens', 0)
-                    cached_tokens = getattr(message.usage, 'cache_read_input_tokens', 0)
+                    input_tokens = message.usage.get('input_tokens', 0)
+                    output_tokens = message.usage.get('output_tokens', 0)
+                    cached_tokens = message.usage.get('cache_read_input_tokens', 0)
 
                 # Check for error flag
                 if hasattr(message, 'is_error') and message.is_error:
                     is_error = True
 
-                # Capture cost if available
-                if hasattr(message, 'cost_usd') and message.cost_usd:
-                    cost_usd = message.cost_usd
+                # Capture cost if available (field is total_cost_usd in ResultMessage)
+                if hasattr(message, 'total_cost_usd') and message.total_cost_usd:
+                    cost_usd = message.total_cost_usd
 
                 # Capture structured output if available
                 if hasattr(message, 'structured_output') and message.structured_output:

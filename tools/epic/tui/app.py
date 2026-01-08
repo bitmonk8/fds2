@@ -15,6 +15,12 @@ try:
     CAIROSVG_AVAILABLE = True
 except (ImportError, OSError):
     CAIROSVG_AVAILABLE = False
+    import warnings
+    warnings.warn(
+        "cairosvg not available - screenshots will be disabled. "
+        "Install with: pip install cairosvg",
+        stacklevel=2,
+    )
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input
