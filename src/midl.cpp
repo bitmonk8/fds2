@@ -31,19 +31,18 @@
  *	@{
  */
 
-/** Compare two values, return -1 if x < y, 1 if x > y, 0 if equal */
+// Purpose: Compare two values for ordering (internal template helper)
+// Internal: Returns -1 if x < y, 1 if x > y, 0 if equal; used by search functions
 template<typename T>
 constexpr int mdb_cmp(T x, T y) {
 	return (x < y) ? -1 : (x > y);
 }
 
+// Purpose: Binary search for an ID in a descending-sorted ID list
+// Public: Returns 1-based index; if not found, returns insertion point for sorted order
+// Internal: Descending order means "greater than" = numerically smaller; O(log n)
 unsigned mdb_midl_search( MDB_IDL ids, MDB_ID id )
 {
-	/*
-	 * binary search of id in ids
-	 * if found, returns position of id
-	 * if not found, returns first position greater than id
-	 */
 	unsigned base = 0;
 	unsigned cursor = 1;
 	int val = 0;
@@ -107,6 +106,9 @@ int mdb_midl_insert( MDB_IDL ids, MDB_ID id )
 }
 #endif
 
+// Purpose: Allocate a new ID list with specified capacity
+// Public: Returns IDL pointer (ids[0] position) or NULL on failure; capacity stored at ids[-1]
+// Internal: Allocates num+2 elements: [capacity][count][data...]; returns pointer to count slot
 MDB_IDL mdb_midl_alloc(int num)
 {
 	MDB_IDL ids = (MDB_IDL)malloc((num+2) * sizeof(MDB_ID));
@@ -117,12 +119,18 @@ MDB_IDL mdb_midl_alloc(int num)
 	return ids;
 }
 
+// Purpose: Free an ID list allocated by mdb_midl_alloc
+// Public: Safe to pass NULL; frees the underlying allocation
+// Internal: Adjusts pointer back by 1 to reach actual malloc'd address
 void mdb_midl_free(MDB_IDL ids)
 {
 	if (ids)
 		free(ids-1);
 }
 
+// Purpose: Shrink an oversized ID list back to default maximum capacity
+// Public: Call after large transactions to reclaim excess memory; no-op if already small
+// Internal: Only shrinks if capacity > MDB_IDL_UM_MAX; realloc may fail silently
 void mdb_midl_shrink( MDB_IDL *idp )
 {
 	MDB_IDL ids = *idp;
@@ -136,6 +144,8 @@ void mdb_midl_shrink( MDB_IDL *idp )
 	}
 }
 
+// Purpose: Grow ID list capacity by specified amount (internal helper)
+// Internal: Adds exactly 'num' to capacity; returns ENOMEM on failure
 static int mdb_midl_grow( MDB_IDL *idp, int num )
 {
 	MDB_IDL idn = *idp-1;
@@ -149,6 +159,9 @@ static int mdb_midl_grow( MDB_IDL *idp, int num )
 	return 0;
 }
 
+// Purpose: Ensure ID list has room for 'num' additional elements
+// Public: Returns 0 on success, ENOMEM on failure; may reallocate with 25% headroom
+// Internal: Rounds up to 256-element boundaries: (needed + needed/4 + 258) & -256
 int mdb_midl_need( MDB_IDL *idp, unsigned num )
 {
 	MDB_IDL ids = *idp;
@@ -163,6 +176,9 @@ int mdb_midl_need( MDB_IDL *idp, unsigned num )
 	return 0;
 }
 
+// Purpose: Append a single ID to the list, growing if necessary
+// Public: Returns 0 on success, ENOMEM if growth fails; does NOT maintain sort order
+// Internal: Grows by MDB_IDL_UM_MAX when capacity exhausted
 int mdb_midl_append( MDB_IDL *idp, MDB_ID id )
 {
 	MDB_IDL ids = *idp;
@@ -177,6 +193,9 @@ int mdb_midl_append( MDB_IDL *idp, MDB_ID id )
 	return 0;
 }
 
+// Purpose: Append all IDs from another list, growing if necessary
+// Public: Returns 0 on success, ENOMEM if growth fails; does NOT maintain sort order
+// Internal: Uses memcpy for bulk append; grows by exact amount needed
 int mdb_midl_append_list( MDB_IDL *idp, MDB_IDL app )
 {
 	MDB_IDL ids = *idp;
@@ -191,6 +210,9 @@ int mdb_midl_append_list( MDB_IDL *idp, MDB_IDL app )
 	return 0;
 }
 
+// Purpose: Append a contiguous range of IDs (id, id+1, ..., id+n-1)
+// Public: Returns 0 on success, ENOMEM if growth fails; used for overflow page ranges
+// Internal: Fills in reverse order (ids[len+n]=id, ids[len+n-1]=id+1, etc.)
 int mdb_midl_append_range( MDB_IDL *idp, MDB_ID id, unsigned n )
 {
 	MDB_ID *ids = *idp, len = ids[0];
@@ -207,6 +229,9 @@ int mdb_midl_append_range( MDB_IDL *idp, MDB_ID id, unsigned n )
 	return 0;
 }
 
+// Purpose: Merge a sorted list into another sorted list in-place
+// Public: Caller must ensure idl has capacity for idl[0] + merge[0] elements
+// Internal: Both lists must be descending-sorted; merges from end to avoid overwrites
 void mdb_midl_xmerge( MDB_IDL idl, MDB_IDL merge )
 {
 	MDB_ID old_id, merge_id, i = merge[0], j = idl[0], k = i+j, total = k;
@@ -225,6 +250,9 @@ void mdb_midl_xmerge( MDB_IDL idl, MDB_IDL merge )
 
 constexpr int SMALL = 8;
 
+// Purpose: Sort ID list in descending order (largest first)
+// Public: In-place sort; required before mdb_midl_xmerge or binary search
+// Internal: Hybrid quicksort with median-of-3 pivot; insertion sort for n < 8
 void
 mdb_midl_sort( MDB_IDL ids )
 {
@@ -286,13 +314,11 @@ mdb_midl_sort( MDB_IDL ids )
 	}
 }
 
+// Purpose: Binary search for an ID in an ascending-sorted ID2 list
+// Public: Returns 1-based index; if not found, returns insertion point for sorted order
+// Internal: Ascending order (opposite of MDB_IDL); O(log n) complexity
 unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id )
 {
-	/*
-	 * binary search of id in ids
-	 * if found, returns position of id
-	 * if not found, returns first position greater than id
-	 */
 	unsigned base = 0;
 	unsigned cursor = 1;
 	int val = 0;
@@ -321,6 +347,9 @@ unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id )
 	return cursor;
 }
 
+// Purpose: Insert an ID2 pair into sorted position in an ID2 list
+// Public: Returns 0 on success, -1 if duplicate mid exists, -2 if list full or error
+// Internal: O(n) due to element shifting; maintains ascending order by mid field
 int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id )
 {
 	unsigned x, i;
@@ -352,6 +381,9 @@ int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id )
 	return 0;
 }
 
+// Purpose: Append an ID2 pair to end of list without maintaining sort order
+// Public: Returns 0 on success, -2 if list full; O(1) but breaks sorted invariant
+// Internal: Caller responsible for sort order; used when building list incrementally
 int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id )
 {
 	/* Too big? */
@@ -364,13 +396,11 @@ int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id )
 }
 
 #ifdef MDB_VL32
+// Purpose: Binary search for an ID in an ID3 list (VL32 mode only)
+// Public: Returns 1-based index; if not found, returns insertion point
+// Internal: Same algorithm as mdb_mid2l_search; for 32-bit large database support
 unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id )
 {
-	/*
-	 * binary search of id in ids
-	 * if found, returns position of id
-	 * if not found, returns first position greater than id
-	 */
 	unsigned base = 0;
 	unsigned cursor = 1;
 	int val = 0;
@@ -399,6 +429,9 @@ unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id )
 	return cursor;
 }
 
+// Purpose: Insert an ID3 record into sorted position in an ID3 list (VL32 mode only)
+// Public: Returns 0 on success, -1 if duplicate, -2 on error
+// Internal: Same algorithm as mdb_mid2l_insert; for 32-bit large database support
 int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id )
 {
 	unsigned x, i;
