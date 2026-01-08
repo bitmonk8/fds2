@@ -61,6 +61,22 @@ MESSAGE: <your question or comment to the user>
 When you have gathered enough information to write a complete requirements document, respond with:
 READY_TO_FINALIZE"""
 
+# Used when user rejects the generated document and provides feedback
+CAPTURE_REFINE = """The user reviewed the requirements document you generated but it doesn't match their intentions.
+
+USER'S FEEDBACK:
+{user_feedback}
+
+Continue the conversation to understand what needs to change. Ask clarifying questions if needed.
+The goal is to refine the requirements until the user is satisfied.
+
+RESPONSE FORMAT:
+If you need more information or want to confirm understanding, respond with:
+MESSAGE: <your question or comment to the user>
+
+When you have enough information to regenerate the document with the requested changes, respond with:
+READY_TO_FINALIZE"""
+
 CAPTURE_FINALIZE = """Based on the conversation, create a requirements document.
 
 Create a markdown document with this structure:

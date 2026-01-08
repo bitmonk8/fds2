@@ -15,7 +15,7 @@ from rich.prompt import Prompt
 from rich.text import Text
 
 from .claude_client import ClaudeClient, ClaudeInvocationError
-from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE
+from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE, CAPTURE_REFINE
 
 
 @dataclass
@@ -150,8 +150,23 @@ async def run_interactive_capture(
     doc_content, filename = _parse_document(result)
 
     if not doc_content:
-        doc_content = result
-        filename = _generate_filename(initial_problem or "requirements")
+        # Parsing failed - retry with explicit format reminder
+        console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
+        retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
+        try:
+            response = await claude.invoke(retry_prompt, continue_session=True)
+            session_count += 1
+            total_input_tokens += response.input_tokens
+            total_output_tokens += response.output_tokens
+            total_cached_tokens += response.cached_tokens
+            doc_content, filename = _parse_document(response.result.strip())
+        except (ClaudeInvocationError, KeyboardInterrupt):
+            pass  # Fall through to generate default filename
+
+        if not doc_content:
+            # Still failed - use raw result but warn user
+            console.print("[yellow]Warning: Using raw response as document content.[/yellow]")
+            doc_content = result
 
     if not filename:
         filename = _generate_filename(initial_problem or "requirements")
@@ -163,48 +178,108 @@ async def run_interactive_capture(
         console.print("[yellow]Does this document match your intentions?[/yellow]")
         approval = Prompt.ask(
             "[green bold]You[/green bold]",
-            choices=["yes", "no", "edit", "y", "n"],
+            choices=["yes", "no", "y", "n"],
             default="yes",
         )
 
         if approval in ("yes", "y"):
             break
-        elif approval in ("no", "n"):
-            console.print("[yellow]Please describe what needs to change:[/yellow]")
-            feedback = _get_user_input(console)
-            if feedback is None:
-                return None
-            if feedback:
-                with console.status("[cyan]Regenerating document...[/cyan]", spinner="dots"):
-                    regen_prompt = f"The user wants changes to the document:\n\n{feedback}\n\nPlease regenerate the document with these changes."
-                    response = await claude.invoke(regen_prompt, continue_session=True)
+
+        # User rejected - enter refinement conversation loop
+        console.print("[yellow]Please describe what needs to change:[/yellow]")
+        feedback = _get_user_input(console)
+        if feedback is None:
+            return None
+        if not feedback:
+            continue  # No feedback given, show document again
+
+        # Start refinement conversation with CAPTURE_REFINE
+        prompt = CAPTURE_REFINE.format(user_feedback=feedback)
+
+        # Refinement conversation loop (same structure as main conversation)
+        while True:
+            with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
+                try:
+                    response = await claude.invoke(prompt, continue_session=True)
                     session_count += 1
+                except ClaudeInvocationError as e:
+                    console.print(f"[red]Claude error: {e}[/red]")
+                    return None
+                except KeyboardInterrupt:
+                    console.print("\n[yellow]Aborted by user.[/yellow]")
+                    return None
+
+            total_input_tokens += response.input_tokens
+            total_output_tokens += response.output_tokens
+            total_cached_tokens += response.cached_tokens
+
+            result = response.result.strip()
+
+            # Check for finalization signal
+            if "READY_TO_FINALIZE" in result:
+                break
+
+            # Extract and display agent message
+            message = _parse_agent_message(result)
+            if message:
+                _display_agent_message(console, message)
+
+                user_response = _get_user_input(console)
+                if user_response is None:
+                    return None
+
+                prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
+            else:
+                _display_agent_message(console, result)
+
+                user_response = _get_user_input(console)
+                if user_response is None:
+                    return None
+
+                prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
+
+        # Generate new document after refinement conversation
+        console.print()
+        with console.status("[cyan]Regenerating requirements document...[/cyan]", spinner="dots"):
+            try:
+                response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True)
+                session_count += 1
+            except ClaudeInvocationError as e:
+                console.print(f"[red]Claude error: {e}[/red]")
+                return None
+
+        total_input_tokens += response.input_tokens
+        total_output_tokens += response.output_tokens
+        total_cached_tokens += response.cached_tokens
+
+        result = response.result.strip()
+        new_doc_content, new_filename = _parse_document(result)
+
+        if new_doc_content:
+            doc_content = new_doc_content
+            if new_filename:
+                filename = new_filename
+        else:
+            # Parsing failed - log warning but don't save garbage
+            console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
+            # Retry once with explicit format reminder
+            retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
+            try:
+                response = await claude.invoke(retry_prompt, continue_session=True)
+                session_count += 1
                 total_input_tokens += response.input_tokens
                 total_output_tokens += response.output_tokens
                 total_cached_tokens += response.cached_tokens
-                doc_content, new_filename = _parse_document(response.result.strip())
-                if not doc_content:
-                    doc_content = response.result.strip()
-                if new_filename:
-                    filename = new_filename
-        elif approval == "edit":
-            console.print("[yellow]Please provide your edits or additional requirements:[/yellow]")
-            edits = _get_user_input(console)
-            if edits is None:
-                return None
-            if edits:
-                with console.status("[cyan]Incorporating edits...[/cyan]", spinner="dots"):
-                    edit_prompt = f"User edits:\n\n{edits}\n\nIncorporate these into the document."
-                    response = await claude.invoke(edit_prompt, continue_session=True)
-                    session_count += 1
-                total_input_tokens += response.input_tokens
-                total_output_tokens += response.output_tokens
-                total_cached_tokens += response.cached_tokens
-                doc_content, new_filename = _parse_document(response.result.strip())
-                if not doc_content:
-                    doc_content = response.result.strip()
-                if new_filename:
-                    filename = new_filename
+                new_doc_content, new_filename = _parse_document(response.result.strip())
+                if new_doc_content:
+                    doc_content = new_doc_content
+                    if new_filename:
+                        filename = new_filename
+                else:
+                    console.print("[red]Failed to parse document after retry. Please try again.[/red]")
+            except (ClaudeInvocationError, KeyboardInterrupt):
+                console.print("[red]Failed to regenerate document.[/red]")
+        # Loop back to show new document for approval
 
     # Extract problem description from document or conversation
     problem_description = initial_problem or _extract_title(doc_content)
