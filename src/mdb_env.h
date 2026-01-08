@@ -384,3 +384,33 @@ extern int mdb_tls_nkeys;
  * @return 0, this function always succeeds.
  */
 int mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg);
+
+/*============================================================================
+ * Reader Management Function Declarations
+ *============================================================================*/
+
+/** Insert pid into list if not already present.
+ * @param[in,out] ids Array of PIDs with count at index 0.
+ * @param[in] pid The PID to insert.
+ * @return 0 on success, -1 if already present.
+ */
+int mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid);
+
+/** As #mdb_reader_check(). \b rlocked is set if caller locked #me_rmutex.
+ * @param[in] env The environment handle.
+ * @param[in] rlocked Whether caller already holds the reader mutex.
+ * @param[out] dead Number of stale readers cleared.
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_reader_check0(MDB_env *env, int rlocked, int *dead);
+
+#ifdef MDB_ROBUST_SUPPORTED
+/** Handle #LOCK_MUTEX0() failure.
+ * Try to repair the lock file if the mutex owner died.
+ * @param[in] env The environment handle.
+ * @param[in] mutex LOCK_MUTEX0() mutex.
+ * @param[in] rc LOCK_MUTEX0() error (nonzero).
+ * @return 0 on success with the mutex locked, or an error code on failure.
+ */
+int mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc);
+#endif
