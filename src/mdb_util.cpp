@@ -47,6 +47,9 @@ static const char *const mdb_errstr[] = {
 	"MDB_PROBLEM: Unexpected problem - txn should abort",
 };
 
+// Purpose: Convert LMDB or system error code to human-readable string
+// Public: Thread-safe on POSIX; Windows uses static buffer (4KB stack padding hack)
+// Internal: LMDB errors from mdb_errstr table; system errors via strerror/FormatMessageA
 char *
 mdb_strerror(int err)
 {
@@ -105,6 +108,9 @@ mdb_strerror(int err)
  *============================================================================*/
 
 /** Compare two items pointing at aligned #mdb_size_t's */
+// Purpose: Compare two aligned mdb_size_t values for B-tree ordering
+// Public: Used for MDB_INTEGERKEY databases with sizeof(mdb_size_t) keys
+// Internal: Direct pointer dereference; assumes proper alignment
 int
 mdb_cmp_long(const MDB_val *a, const MDB_val *b)
 {
@@ -117,6 +123,9 @@ mdb_cmp_long(const MDB_val *a, const MDB_val *b)
  *	This is also set as #MDB_INTEGERDUP|#MDB_DUPFIXED's #MDB_dbx.%md_dcmp,
  *	but #mdb_cmp_clong() is called instead if the data type is #mdb_size_t.
  */
+// Purpose: Compare two aligned unsigned int values for B-tree ordering
+// Public: Used for MDB_INTEGERKEY (int-sized) and MDB_INTEGERDUP|MDB_DUPFIXED databases
+// Internal: Direct pointer dereference; assumes proper alignment
 int
 mdb_cmp_int(const MDB_val *a, const MDB_val *b)
 {
@@ -127,6 +136,9 @@ mdb_cmp_int(const MDB_val *a, const MDB_val *b)
 /** Compare two items pointing at unsigned ints of unknown alignment.
  *	Nodes and keys are guaranteed to be 2-byte aligned.
  */
+// Purpose: Compare integers with potentially unknown alignment, safe for 2-byte aligned data
+// Public: Used via mdb_cmp_clong macro for MDB_INTEGERKEY when alignment not guaranteed
+// Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
 int
 mdb_cmp_cint(const MDB_val *a, const MDB_val *b)
 {
@@ -155,6 +167,9 @@ mdb_cmp_cint(const MDB_val *a, const MDB_val *b)
 }
 
 /** Compare two items lexically */
+// Purpose: Lexicographic byte-by-byte comparison for arbitrary data
+// Public: Default comparison for non-integer keys; shorter prefix < longer string
+// Internal: Uses memcmp on common prefix, then length comparison for tie-breaking
 int
 mdb_cmp_memn(const MDB_val *a, const MDB_val *b)
 {
@@ -174,6 +189,9 @@ mdb_cmp_memn(const MDB_val *a, const MDB_val *b)
 }
 
 /** Compare two items in reverse byte order */
+// Purpose: Reverse-order lexicographic comparison, comparing from end of buffers
+// Public: Used with MDB_REVERSEKEY and MDB_REVERSEDUP database flags
+// Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches
 int
 mdb_cmp_memnr(const MDB_val *a, const MDB_val *b)
 {
