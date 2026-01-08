@@ -8,8 +8,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-import cairosvg
 from textual.app import App, ComposeResult
+
+try:
+    import cairosvg
+    CAIROSVG_AVAILABLE = True
+except (ImportError, OSError):
+    CAIROSVG_AVAILABLE = False
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input
@@ -189,6 +194,8 @@ class EpicApp(App):
 
     def _take_screenshot(self) -> None:
         """Take a screenshot, save as PNG to .epic/screenshots/."""
+        if not CAIROSVG_AVAILABLE:
+            return
         try:
             self._screenshot_counter += 1
             screenshots_dir = self._get_screenshots_dir()

@@ -1,6 +1,8 @@
 #!/bin/bash
 # This script forwards all arguments to the Python epic.py script
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Try to find the best available Python interpreter
 if command -v python3 >/dev/null 2>&1; then
     PYTHON_CMD="python3"
@@ -10,6 +12,9 @@ else
     echo "Error: No Python interpreter found. Please install Python 3.10 or later."
     exit 1
 fi
+
+# Ensure dependencies are installed (fast when already satisfied)
+pip install -r "$SCRIPT_DIR/tools/epic/requirements.txt" --quiet --disable-pip-version-check 2>/dev/null
 
 # Execute the epic.py script with all arguments
 exec "$PYTHON_CMD" tools/epic/epic.py "$@"

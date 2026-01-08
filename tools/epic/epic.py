@@ -28,8 +28,33 @@ from epic.state import load_state
 from epic.logging_setup import setup_logging
 
 
+def check_dependencies() -> list[str]:
+    """Check for missing required dependencies. Returns list of missing packages."""
+    required = {
+        "textual": "textual",
+        "rich": "rich",
+        "claude_agent_sdk": "claude-agent-sdk",
+        # cairosvg is optional - screenshots silently disabled if unavailable
+    }
+    missing = []
+    for module, package in required.items():
+        try:
+            __import__(module)
+        except ImportError:
+            missing.append(package)
+    return missing
+
+
 def main() -> int:
     """Main entry point."""
+    # Check dependencies before anything else
+    missing = check_dependencies()
+    if missing:
+        req_file = Path(__file__).parent / "requirements.txt"
+        print("epic: missing dependencies:", ", ".join(missing))
+        print(f"Install with: pip install -r {req_file}")
+        return 1
+
     parser = argparse.ArgumentParser(
         description="Orchestrate large tasks using Claude Code",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -48,12 +73,7 @@ def main() -> int:
 
     args = parser.parse_args()
 
-    try:
-        from epic.tui import EpicApp
-    except ImportError as e:
-        print(f"epic requires textual: pip install textual")
-        print(f"Import error: {e}")
-        return 1
+    from epic.tui import EpicApp
 
     # Setup logging early (file logging only)
     task_id = str(uuid.uuid4())
