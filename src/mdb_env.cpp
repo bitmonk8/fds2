@@ -2060,6 +2060,23 @@ static void ESECT mdb_env_close0(MDB_env *env, int excl);
 static void ESECT mdb_env_close1(MDB_env *env);
 #endif
 
+// Purpose: Open an LMDB environment at the given path with specified flags and permissions.
+// Public: Primary entry point for opening a database. Call mdb_env_create() first to allocate env.
+//         path is either a directory (will contain data.mdb/lock.mdb) or the datafile path itself.
+//         flags: MDB_RDONLY, MDB_NOLOCK, MDB_NOSYNC, MDB_WRITEMAP, MDB_PREVSNAPSHOT, etc.
+//         mode: Unix file permissions (ignored on Windows). Returns 0 on success, or errno/MDB_ error.
+// Internal: Sequence:
+//   1. Validate env not already open and flags valid; merge with existing env->me_flags
+//   2. Initialize filename structures (mdb_fname_init)
+//   3. For read-write: allocate free page list and dirty page list
+//   4. Allocate path copy, db arrays (me_dbxs, me_dbflags, me_dbiseqs)
+//   5. Set up lock region (mdb_env_setup_locks) - order differs for RDONLY vs read-write
+//   6. Open data file (mdb_fopen); Windows also opens overlapped I/O handle
+//   7. Call mdb_env_open2 for meta/map setup
+//   8. Open meta file handle for synchronous meta writes (unless RDONLY or WRITEMAP)
+//   9. Downgrade exclusive lock to shared (mdb_env_share_locks)
+//   10. Allocate write transaction structure (me_txn0) for read-write mode
+//   On error: calls mdb_env_close0 for cleanup before returning
 int ESECT
 mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode)
 {
@@ -2218,6 +2235,21 @@ leave:
 	return rc;
 }
 
+// Purpose: Internal cleanup of environment resources allocated by mdb_env_open().
+// Public: Not public API. Called by mdb_env_close() and on mdb_env_open() error paths.
+//         excl indicates if caller holds exclusive lock: -1=unknown, 0=shared, >0=exclusive.
+// Internal: Cleanup sequence (only if MDB_ENV_ACTIVE set):
+//   1. Free DB metadata arrays (me_dbxs with db names, me_dbflags, me_dbiseqs)
+//   2. Free page buffer, dirty list, path string
+//   3. VL32 mode: unmap remote pages, free page tracking arrays
+//   4. Free write transaction structure (me_txn0) and free page list
+//   5. Delete TLS key if allocated (me_txkey); Windows removes from global list
+//   6. Unmap data file memory region
+//   7. Close file handles: me_mfd (meta), me_ovfd (Windows overlapped), me_fd (data)
+//   8. Clear reader slots owned by this process (atomically, without mutex)
+//   9. Close/cleanup mutexes: Windows CloseHandle, POSIX sem_close + optional sem_unlink
+//   10. Unmap lock region (me_txns), close lock file (me_lfd)
+//   11. Clear MDB_ENV_ACTIVE and MDB_ENV_TXKEY flags
 /** Destroy resources from mdb_env_open(), clear our readers & DBIs */
 static void ESECT
 #if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED)
@@ -2360,6 +2392,12 @@ mdb_env_close0(MDB_env *env, int excl)
 	env->me_flags &= ~(MDB_ENV_ACTIVE|MDB_ENV_TXKEY);
 }
 
+// Purpose: Close the environment and release all associated resources.
+// Public: Call after all transactions and cursors are closed. Safe to call with nullptr.
+//         After return, the env handle is invalid and must not be reused.
+//         Does NOT sync data - call mdb_env_sync() first if durability needed.
+// Internal: First frees the dirty page cache (me_dpages linked list), then calls
+//           mdb_env_close0() for full cleanup, finally frees the env structure itself.
 void ESECT
 mdb_env_close(MDB_env *env)
 {
@@ -2384,6 +2422,11 @@ mdb_env_close(MDB_env *env)
  * Environment Statistics Functions
  *============================================================================*/
 
+// Purpose: Populate MDB_stat structure from environment and database metadata.
+// Public: Not public API. Used internally by mdb_stat() and mdb_env_stat().
+//         Always returns MDB_SUCCESS; caller must ensure valid pointers.
+// Internal: Copies page size from env, depth/pages/entries from db structure.
+//           No locking - caller responsible for consistent db snapshot.
 /** Common code for #mdb_stat() and #mdb_env_stat().
  * @param[in] env the environment to operate in.
  * @param[in] db the #MDB_db record containing the stats to return.
@@ -2403,6 +2446,11 @@ mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Return statistics about the main database in the environment.
+// Public: Fills MDB_stat with page size, B-tree depth, page counts, and entry count.
+//         Returns EINVAL if env or arg is nullptr. Stats reflect latest committed txn.
+// Internal: Reads from current meta page (mdb_env_pick_meta). No locking - provides
+//           snapshot view. For stats on named databases, use mdb_stat() instead.
 int ESECT
 mdb_env_stat(MDB_env *env, MDB_stat *arg)
 {
@@ -2416,6 +2464,12 @@ mdb_env_stat(MDB_env *env, MDB_stat *arg)
 	return mdb_stat0(env, &meta->mm_dbs[MAIN_DBI], arg);
 }
 
+// Purpose: Return information about the environment configuration and state.
+// Public: Fills MDB_envinfo with map address, map size, max readers, current readers,
+//         last page number, and last transaction ID. Returns EINVAL if nullptr args.
+// Internal: Reads map size and max readers from env struct. Last page/txnid from
+//           current meta page. Reader count from lock region (0 if no lock region).
+//           No locking - provides snapshot view of environment state.
 int ESECT
 mdb_env_info(MDB_env *env, MDB_envinfo *arg)
 {
@@ -2439,6 +2493,13 @@ mdb_env_info(MDB_env *env, MDB_envinfo *arg)
  * Reader Management Functions
  *============================================================================*/
 
+// Purpose: Enumerate all active reader slots and report them via callback function.
+// Public: Calls func for each line of output. Returns -1 if env or func is nullptr.
+//         Output format: header line "pid thread txnid" then one line per active reader.
+//         Returns last callback return value, or negative on callback error/nullptr args.
+// Internal: Iterates mti_readers array up to mti_numreaders. Skips slots with mr_pid=0.
+//           Shows "(no reader locks)" if no lock region, "(no active readers)" if all empty.
+//           txnid=-1 displayed as "-" (reader between begin/end, hasn't read meta yet).
 int ESECT
 mdb_reader_list(MDB_env *env, MDB_msg_func *func, void *ctx)
 {
@@ -2477,6 +2538,11 @@ mdb_reader_list(MDB_env *env, MDB_msg_func *func, void *ctx)
 	return rc;
 }
 
+// Purpose: Insert a PID into a sorted array if not already present.
+// Public: Not public API. Used by mdb_reader_check0 to track already-checked PIDs.
+//         Returns 0 on success (inserted), -1 if pid already in list (duplicate).
+// Internal: Binary search for insertion point. ids[0] holds count, ids[1..n] are sorted PIDs.
+//           Shifts elements right to make room for new pid. O(n) insertion, O(log n) search.
 /** Insert pid into list if not already present.
  * return -1 if already present.
  */
@@ -2517,6 +2583,12 @@ mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
 	return 0;
 }
 
+// Purpose: Check for and clear stale reader slots left by crashed processes.
+// Public: Call periodically to reclaim reader slots from dead processes.
+//         *dead receives count of cleared slots (if non-null). Returns EINVAL if env null.
+//         Safe to call concurrently; acquires reader mutex internally.
+// Internal: Delegates to mdb_reader_check0 with rlocked=0. Returns success immediately
+//           if no lock region (MDB_NOLOCK mode). Uses mdb_reader_pid for liveness check.
 int ESECT
 mdb_reader_check(MDB_env *env, int *dead)
 {
@@ -2527,6 +2599,17 @@ mdb_reader_check(MDB_env *env, int *dead)
 	return env->me_txns ? mdb_reader_check0(env, 0, dead) : MDB_SUCCESS;
 }
 
+// Purpose: Internal worker for mdb_reader_check() with optional pre-acquired lock.
+// Public: Not public API. Called by mdb_reader_check() and mdb_mutex_failed().
+//         rlocked=1 if caller already holds reader mutex, 0 otherwise.
+// Internal: Algorithm:
+//   1. Allocate array to track unique PIDs already checked (avoids redundant OS calls)
+//   2. Iterate reader slots, for each non-zero PID from another process:
+//      a. If PID not yet checked, call mdb_reader_pid(Pidcheck) to test if alive
+//      b. If dead: acquire mutex (unless rlocked), recheck PID (process may have recycled),
+//         then clear all slots with that PID (mr_pid=0)
+//   3. On mutex failure, calls mdb_mutex_failed() for robust mutex recovery
+//   Returns count of cleared slots in *dead if non-null.
 /** As #mdb_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
 int ESECT
 mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
@@ -2581,6 +2664,16 @@ mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
 }
 
 #ifdef MDB_ROBUST_SUPPORTED
+// Purpose: Handle mutex lock failure, particularly EOWNERDEAD from robust mutexes.
+// Public: Not public API. Called when LOCK_MUTEX0() fails (returns non-zero).
+//         On success: returns 0 with mutex still held. On failure: returns error, mutex released.
+// Internal: For MDB_OWNERDEAD (previous owner died holding mutex):
+//   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
+//      with MDB_FATAL_ERROR if our own txn was active (it's now invalid)
+//   2. Call mdb_reader_check0 to clear dead readers (with rlocked set appropriately)
+//   3. Call mdb_mutex_consistent to mark mutex recovered
+//   4. On any recovery failure, unlock mutex and return error
+//   For other errors: just log and return the error code.
 /** Handle #LOCK_MUTEX0() failure.
  * Try to repair the lock file if the mutex owner died.
  * @param[in] env	the environment handle
