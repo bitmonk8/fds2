@@ -275,3 +275,23 @@ DWORD mdb_nt2win32(NTSTATUS st);
 /** Convert UTF-8 to UTF-16 (Windows only) */
 int utf8_to_utf16(const char *src, MDB_name *dst, int xtra);
 #endif
+
+/*============================================================================
+ * Meta Page and Sync Function Declarations
+ *============================================================================*/
+
+/** Synchronize data buffers to disk.
+ * This is a lower-level function that takes an explicit page count.
+ * @param[in] env The environment handle.
+ * @param[in] force Force a synchronous flush even if MDB_NOSYNC is set.
+ * @param[in] numpgs Number of pages to sync.
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs);
+
+/** Write transaction meta data to commit the transaction.
+ * Called by mdb_txn_commit (in mdb_txn.inc).
+ * @param[in] txn The transaction handle.
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_env_write_meta(MDB_txn *txn);
