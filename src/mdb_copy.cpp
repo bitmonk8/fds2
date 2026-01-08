@@ -29,6 +29,10 @@
 /** Limit of write size per call for copy operations */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
+// Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
+// Public: Internal only; spawned by mdb_env_copyfd1, terminates on MDB_EOF signal
+// Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
+//   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
 	/** Dedicated writer thread for compacting copy. */
 static THREAD_RET ESECT CALL_CONV
 mdb_env_copythr(void *arg)
@@ -107,6 +111,9 @@ again:
 #undef DO_WRITE
 }
 
+// Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
+// Public: Called by mdb_env_cwalk when buffer full; adjust=1 for buffer handoff, |MDB_EOF to terminate
+// Internal: Increments mc_new, signals mc_cond, waits while both buffers in use, returns mc_error
 	/** Give buffer and/or #MDB_EOF to writer thread, await unused buffer.
 	 *
 	 * @param[in] my control structure.
@@ -128,6 +135,10 @@ mdb_env_cthr_toggle(mdb_copy *my, int adjust)
 	return my->mc_error;
 }
 
+// Purpose: Traverse B-tree depth-first, copying pages with new sequential page numbers
+// Public: Called by mdb_env_copyfd1 to walk and compact the main database tree
+// Internal: Post-order traversal; handles overflow pages, sub-DBs, updates parent pointers;
+//   uses writable cursor stack copy for in-place pointer updates during compaction
 	/** Depth-first tree traversal for compacting copy.
 	 * @param[in] my control structure.
 	 * @param[in,out] pg database root.
@@ -289,6 +300,10 @@ done:
 	return rc;
 }
 
+// Purpose: Copy environment with compaction, removing free pages and defragmenting data
+// Public: Called via mdb_env_copyfd2 with MDB_CP_COMPACT flag; produces minimal-size copy
+// Internal: Spawns writer thread, traverses B-tree via mdb_env_cwalk, reassigns page numbers
+//   sequentially, verifies final page count matches expected (detects corruption/leaks)
 	/** Copy environment with compaction. */
 int ESECT
 mdb_env_copyfd1(MDB_env *env, HANDLE fd)
@@ -420,6 +435,10 @@ done2:
 	return rc ? rc : my.mc_error;
 }
 
+// Purpose: Copy environment as-is without compaction, preserving free pages and layout
+// Public: Called via mdb_env_copyfd2 without MDB_CP_COMPACT; fast but preserves fragmentation
+// Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
+//   uses MAX_WRITE chunks to handle platform write size limits
 	/** Copy environment as-is. */
 int ESECT
 mdb_env_copyfd0(MDB_env *env, HANDLE fd)
@@ -520,6 +539,9 @@ leave:
 	return rc;
 }
 
+// Purpose: Copy environment to file descriptor with optional compaction
+// Public: Entry point for fd-based copy; MDB_CP_COMPACT flag selects compacting vs direct copy
+// Internal: Dispatches to mdb_env_copyfd1 (compact) or mdb_env_copyfd0 (direct) based on flags
 int ESECT
 mdb_env_copyfd2(MDB_env *env, HANDLE fd, unsigned int flags)
 {
@@ -529,12 +551,18 @@ mdb_env_copyfd2(MDB_env *env, HANDLE fd, unsigned int flags)
 		return mdb_env_copyfd0(env, fd);
 }
 
+// Purpose: Copy environment to file descriptor without compaction
+// Public: Convenience wrapper for mdb_env_copyfd2(env, fd, 0)
+// Internal: Delegates to mdb_env_copyfd2 with flags=0
 int ESECT
 mdb_env_copyfd(MDB_env *env, HANDLE fd)
 {
 	return mdb_env_copyfd2(env, fd, 0);
 }
 
+// Purpose: Copy environment to filesystem path with optional compaction
+// Public: Primary path-based copy API; creates file at path, MDB_CP_COMPACT for compaction
+// Internal: Opens destination file (mode 0666), delegates to mdb_env_copyfd2, closes fd
 int ESECT
 mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags)
 {
@@ -555,6 +583,9 @@ mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags)
 	return rc;
 }
 
+// Purpose: Copy environment to filesystem path without compaction
+// Public: Convenience wrapper for mdb_env_copy2(env, path, 0)
+// Internal: Delegates to mdb_env_copy2 with flags=0
 int ESECT
 mdb_env_copy(MDB_env *env, const char *path)
 {
