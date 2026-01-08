@@ -387,7 +387,9 @@ def _parse_document(response: str) -> tuple[Optional[str], Optional[str]]:
     if filename_match:
         filename = filename_match.group(1)
 
-    doc_match = re.search(r"```markdown\n(.+?)```", response, re.DOTALL)
+    # Use greedy match anchored to end of string to handle nested code blocks.
+    # The closing ``` should be the last thing in the response (after the markdown block).
+    doc_match = re.search(r"```markdown\n(.+)```\s*$", response, re.DOTALL)
     if doc_match:
         content = doc_match.group(1).strip()
     else:
