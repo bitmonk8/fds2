@@ -903,6 +903,10 @@ mdb_env_get_maxkeysize(MDB_env *env)
  *============================================================================*/
 
 #if defined(_WIN32)
+// Purpose: Convert UTF-8 string to UTF-16 wide string for Windows API calls.
+// Public: Windows-only. Returns MDB_SUCCESS, ENOMEM, or Windows error code.
+//         Allocates dst->mn_val which caller must free. xtra reserves extra wchar_t slots.
+// Internal: Two-pass: first call gets required length, second fills allocated buffer.
 /** Convert \b src to new wchar_t[] string with room for \b xtra extra chars */
 int ESECT
 utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
@@ -1076,6 +1080,10 @@ mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
 	return rc;
 }
 
+// Purpose: Persist transaction commit by writing updated meta page to disk.
+// Public: Called internally at end of mdb_txn_commit(). Returns 0 on success, sets MDB_FATAL_ERROR on failure.
+// Internal: Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
+//   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 /** Update the environment info to commit a transaction.
  * @param[in] txn the transaction that's being committed
  * @return 0 on success, non-zero on failure.
@@ -1231,6 +1239,10 @@ mdb_env_pick_meta(const MDB_env *env)
  * Environment Sync Operations
  *============================================================================*/
 
+// Purpose: Flush dirty pages to disk, syncing up to specified page count.
+// Public: Internal helper for mdb_env_sync(). Returns 0 on success, EACCES if read-only, or ErrCode().
+// Internal: WRITEMAP uses msync (MS_ASYNC if MDB_MAPASYNC and !force, else MS_SYNC).
+//   Non-WRITEMAP uses fdatasync. On macOS/Windows, WRITEMAP also needs fdatasync after msync.
 int
 mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs)
 {
@@ -1265,6 +1277,10 @@ mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs)
 	return rc;
 }
 
+// Purpose: Flush all committed data to disk for durability.
+// Public: API function. force=1 always syncs; force=0 syncs only if MDB_NOSYNC not set.
+//         Returns 0 on success, EACCES if read-only. Call after commits if using MDB_NOSYNC.
+// Internal: Delegates to mdb_env_sync0 with page count from current meta page.
 int
 mdb_env_sync(MDB_env *env, int force)
 {
@@ -1276,6 +1292,11 @@ mdb_env_sync(MDB_env *env, int force)
  * Reader Thread Cleanup
  *============================================================================*/
 
+// Purpose: Release a reader thread's slot when the thread exits.
+// Public: Called automatically via TLS destructor (pthread_key_create callback or Windows TLS).
+//         Not called directly by application code.
+// Internal: Clears mr_pid atomically to mark slot available. On Unix, guards against child process
+//   calling pthread_exit() after fork() (pid would mismatch). Skips mr_txnid to avoid partial update.
 /** Release a reader thread's slot in the reader lock table.
  *	This function is called automatically when a thread exits.
  * @param[in] ptr This points to the slot in the reader lock table.
@@ -1305,6 +1326,10 @@ mdb_env_reader_dest(void *ptr)
 pthread_key_t mdb_tls_keys[MAX_TLS_KEYS];
 int mdb_tls_nkeys;
 
+// Purpose: Windows TLS callback to clean up reader slots when threads exit.
+// Public: Not called directly; registered in PE TLS directory via .CRT$XLB section.
+// Internal: On DLL_THREAD_DETACH, iterates all registered TLS keys and calls mdb_env_reader_dest
+//   for each reader slot. Mimics pthread_key_create destructor behavior missing on Windows.
 static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
 	int i;
