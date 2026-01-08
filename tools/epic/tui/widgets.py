@@ -52,14 +52,29 @@ class SummaryPanel(Static):
             return f"{count / 1000:.1f}K"
         return str(count)
 
+    def _format_duration(self, total_seconds: int) -> str:
+        """Format duration as 'Xd Xh Xm Xs' showing only relevant units."""
+        days, remainder = divmod(total_seconds, 86400)
+        hours, remainder = divmod(remainder, 3600)
+        minutes, seconds = divmod(remainder, 60)
+
+        parts = []
+        if days > 0:
+            parts.append(f"{days}d")
+        if hours > 0 or days > 0:
+            parts.append(f"{hours}h")
+        if minutes > 0 or hours > 0 or days > 0:
+            parts.append(f"{minutes}m")
+        parts.append(f"{seconds}s")
+
+        return " ".join(parts)
+
     def _update_display(self) -> None:
         elapsed = "--:--"
         if self.started_at:
             delta = datetime.now() - self.started_at
             total_seconds = int(delta.total_seconds())
-            minutes = total_seconds // 60
-            seconds = total_seconds % 60
-            elapsed = f"{minutes:02d}:{seconds:02d}"
+            elapsed = self._format_duration(total_seconds)
 
         problem_display = self.problem[:60]
         if len(self.problem) > 60:
