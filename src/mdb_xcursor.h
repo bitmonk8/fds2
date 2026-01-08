@@ -5,15 +5,9 @@
  *	record handling, xcursor macros (XCURSOR_INITED, XCURSOR_REFRESH),
  *	and declarations for xcursor initialization functions.
  *
- *	IMPORTANT: This header requires MDB_cursor to be fully defined before
- *	inclusion. MDB_xcursor contains MDB_cursor as a full member (not a pointer),
- *	so the complete MDB_cursor struct definition must be visible.
- *
- *	The xcursor initialization functions are implemented in mdb.cpp (not
- *	mdb_xcursor.cpp) because they require access to the MDB_cursor struct
- *	and cursor flags which are defined there. Once MDB_cursor is extracted
- *	to mdb_cursor.h by the sibling extraction task, the implementations
- *	can be moved to mdb_xcursor.cpp.
+ *	MDB_cursor is included via mdb_cursor.h, which provides the full
+ *	struct definition needed since MDB_xcursor contains MDB_cursor as
+ *	a full member (not a pointer).
  */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -30,17 +24,14 @@
 #pragma once
 
 #include "mdb_internal.h"
+#include "mdb_cursor.h"    /* For MDB_cursor, CursorFlags, C_INITIALIZED */
 #include "mdb_meta.h"      /* For MDB_db */
-#include "mdb_txn.h"       /* For MDB_dbx, DB_VALID, DB_USRVALID, DB_DUPDATA */
+/* mdb_txn.h is included by mdb_cursor.h */
 #include "mdb_page.h"      /* For MDB_page, NUMKEYS, COPY_PGNO, MP_PGNO */
 #include "mdb_node.h"      /* For MDB_node, F_DUPDATA, F_SUBDATA, NODEDATA, NODEPTR */
 
 /*============================================================================
  * XCursor Structure
- *
- * NOTE: MDB_cursor must be fully defined before this struct.
- * The MDB_cursor struct is currently defined in mdb.cpp and will be
- * moved to mdb_cursor.h by a sibling extraction task.
  *============================================================================*/
 
 	/** Context for sorted-dup records.
@@ -82,11 +73,6 @@ typedef struct MDB_xcursor {
 
 /*============================================================================
  * XCursor Function Declarations
- *
- * NOTE: These functions are currently implemented in mdb.cpp because they
- * require access to MDB_cursor struct members and cursor flags (C_SUB,
- * C_INITIALIZED, etc.) which are defined there. Once MDB_cursor is extracted
- * to mdb_cursor.h, the implementations can be moved to mdb_xcursor.cpp.
  *============================================================================*/
 
 /** Initial setup of a sorted-dups cursor.

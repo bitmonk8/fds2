@@ -30,27 +30,12 @@
 
 #include "mdb_cursor.h"
 #include "mdb_xcursor.h"
+#include "mdb_env.h"
 #include "mdb_page.h"
 #include "mdb_node.h"
 #include "mdb_btree.h"
 #include "mdb_freelist.h"
 #include "mdb_util.h"
-
-/*============================================================================
- * MDB_env Access
- *
- * The MDB_env struct is still defined in mdb.cpp. This file needs access to:
- * - env->me_psize (page size)
- * - env->me_nodemax (max node size)
- * - env->me_pbuf (scratch buffer for DUPSORT)
- * - env->me_flags (environment flags including MDB_WRITEMAP)
- *
- * For now, we access these through the MDB_txn->mt_env pointer.
- * The MDB_env struct must be fully defined before this translation unit
- * is compiled, which is ensured by including this file from mdb.cpp.
- *
- * TODO: Extract MDB_env to mdb_env.h when the environment module is extracted.
- *============================================================================*/
 
 /*============================================================================
  * Local Macros
@@ -480,7 +465,7 @@ mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 			/* If any parents have right-sibs, search.
 			 * Otherwise, there's nothing further.
 			 */
-			for (unsigned i=0; i<mc->mc_top; i++)
+			for (i=0; i<mc->mc_top; i++)
 				if (mc->mc_ki[i] <
 					NUMKEYS(mc->mc_pg[i])-1)
 					break;
