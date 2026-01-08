@@ -62,7 +62,7 @@ def main() -> int:
         if state is not None:
             task_id = state.task_id
 
-    setup_logging(task_id)
+    setup_logging(task_id, PROJECT_ROOT)
 
     # Handle requirements capture based on mode
     problem_description = None

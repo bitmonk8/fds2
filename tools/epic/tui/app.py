@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+import cairosvg
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
@@ -118,6 +119,8 @@ class EpicApp(App):
         self._input_lines: list[str] = []
         # Track orchestrator task
         self._orchestrator_task: Optional[asyncio.Task] = None
+        # Screenshot counter for chronological numbering
+        self._screenshot_counter: int = 0
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -150,6 +153,9 @@ class EpicApp(App):
 
         self._start_orchestrator()
 
+        # Take initial screenshot
+        self.call_later(self._take_screenshot)
+
     def _setup_logging(self) -> None:
         logger = logging.getLogger("epic")
 
@@ -174,6 +180,33 @@ class EpicApp(App):
     def _start_orchestrator(self) -> None:
         """Start orchestrator as async task."""
         self._orchestrator_task = asyncio.create_task(self._run_orchestrator())
+
+    def _get_screenshots_dir(self) -> Path:
+        """Get the screenshots directory in the project's .epic folder."""
+        screenshots_dir = self.project_root / ".epic" / "screenshots"
+        screenshots_dir.mkdir(parents=True, exist_ok=True)
+        return screenshots_dir
+
+    def _take_screenshot(self) -> None:
+        """Take a screenshot, save as PNG to .epic/screenshots/."""
+        try:
+            self._screenshot_counter += 1
+            screenshots_dir = self._get_screenshots_dir()
+            svg_path = screenshots_dir / f"screenshot_{self._screenshot_counter:04d}.svg"
+            png_path = screenshots_dir / f"screenshot_{self._screenshot_counter:04d}.png"
+
+            # Save as SVG using Textual's save_screenshot
+            self.save_screenshot(str(svg_path))
+
+            # Convert SVG to PNG using cairosvg
+            cairosvg.svg2png(url=str(svg_path), write_to=str(png_path))
+
+            # Remove the SVG file after conversion
+            svg_path.unlink()
+        except Exception as e:
+            # Log but don't fail the app if screenshot fails
+            logger = logging.getLogger("epic")
+            logger.debug(f"Screenshot failed: {e}")
 
     async def _run_orchestrator(self) -> None:
         """Run orchestrator asynchronously."""
@@ -229,6 +262,7 @@ class EpicApp(App):
         else:
             # Root task phase completed
             tree.update_phase_status(event.phase, "completed", event.duration_ms)
+        self.call_later(self._take_screenshot)
 
     def on_subtask_started(self, event: SubtaskStarted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
@@ -242,10 +276,12 @@ class EpicApp(App):
         activity = self.query_one("#activity", ActivityPanel)
         desc_short = event.description[:50] + "..." if len(event.description) > 50 else event.description
         activity.activity = f"Subtask [{event.index}/{event.total}]: {desc_short}"
+        self.call_later(self._take_screenshot)
 
     def on_subtask_completed(self, event: SubtaskCompleted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
         tree.update_subtask_status(event.task_id, event.status)
+        self.call_later(self._take_screenshot)
 
     def on_claude_invocation_started(self, event: ClaudeInvocationStarted) -> None:
         activity = self.query_one("#activity", ActivityPanel)
@@ -265,6 +301,7 @@ class EpicApp(App):
             f"Claude: ${event.cost_usd:.4f}, {event.duration_ms}ms",
             datetime.now().strftime("%H:%M:%S"),
         )
+        self.call_later(self._take_screenshot)
 
     def on_activity_update(self, event: ActivityUpdate) -> None:
         activity = self.query_one("#activity", ActivityPanel)
@@ -298,6 +335,7 @@ class EpicApp(App):
         else:
             activity.activity = f"Task failed: {event.error}"
             summary.status = "FAILED"
+        self.call_later(self._take_screenshot)
 
     def on_claude_stream_text(self, event: ClaudeStreamText) -> None:
         """Handle streamed text from Claude."""

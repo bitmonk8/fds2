@@ -1,13 +1,12 @@
 """Logging setup for epic orchestrator.
 
-Writes comprehensive markdown logs to ~/.epic/logs/<task_id>.md
+Writes comprehensive markdown logs to <project>/.epic/logs/<task_id>.md
 Console gets brief human-readable messages.
 """
 
 from __future__ import annotations
 
 import logging
-import os
 import sys
 import traceback
 from datetime import datetime
@@ -18,13 +17,9 @@ from typing import Optional
 _current_log_path: Optional[Path] = None
 
 
-def get_log_dir() -> Path:
-    """Get the log directory, creating it if needed."""
-    if sys.platform == "win32":
-        home = Path(os.environ.get("USERPROFILE", "~"))
-    else:
-        home = Path.home()
-    log_dir = home / ".epic" / "logs"
+def get_log_dir(project_root: Path) -> Path:
+    """Get the log directory in the project's .epic folder, creating it if needed."""
+    log_dir = project_root / ".epic" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     return log_dir
 
@@ -92,12 +87,13 @@ class BriefConsoleFormatter(logging.Formatter):
         return f"[epic] {msg}"
 
 
-def setup_logging(task_id: str) -> Path:
+def setup_logging(task_id: str, project_root: Path) -> Path:
     """
     Configure logging with markdown file output and brief console output.
 
     Args:
         task_id: Unique identifier for this task run
+        project_root: Path to the project root directory
 
     Returns:
         Path to the log file
@@ -111,7 +107,7 @@ def setup_logging(task_id: str) -> Path:
     logger.handlers.clear()
 
     # Create log file with timestamp and task_id
-    log_dir = get_log_dir()
+    log_dir = get_log_dir(project_root)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     log_filename = f"{timestamp}_{task_id[:8]}.md"
     log_path = log_dir / log_filename

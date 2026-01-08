@@ -217,9 +217,16 @@ class EpicState:
         return self.parent_task_id is not None
 
 
+def get_epic_dir(project_root: Path) -> Path:
+    """Get the .epic directory, creating it if needed."""
+    epic_dir = project_root / ".epic"
+    epic_dir.mkdir(parents=True, exist_ok=True)
+    return epic_dir
+
+
 def get_state_file_path(project_root: Path) -> Path:
     """Get path to the single state file."""
-    return project_root / "epic_state.json"
+    return get_epic_dir(project_root) / "epic_state.json"
 
 
 def load_state(project_root: Path, task_id: Optional[str] = None) -> Optional[EpicState]:
