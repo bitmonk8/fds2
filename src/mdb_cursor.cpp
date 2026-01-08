@@ -74,6 +74,9 @@ char *mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf);
  *============================================================================*/
 
 #ifdef MDB_VL32
+// Purpose: Release page references held by cursor stack in VL32 mode
+// Public: Called automatically via MDB_CURSOR_UNREF macro when cursor invalidated
+// Internal: Decrements page refcounts, clears stack, removes C_INITIALIZED flag
 void
 mdb_cursor_unref(MDB_cursor *mc)
 {
@@ -99,6 +102,9 @@ mdb_cursor_unref(MDB_cursor *mc)
  *============================================================================*/
 
 /** Pop a page off the top of the cursor's stack. */
+// Purpose: Remove top page from cursor's navigation stack during tree traversal
+// Public: Not directly called; used internally by sibling navigation
+// Internal: Decrements mc_snum/mc_top; clears C_INITIALIZED when stack empty
 void
 mdb_cursor_pop(MDB_cursor *mc)
 {
@@ -118,6 +124,9 @@ mdb_cursor_pop(MDB_cursor *mc)
 /** Push a page onto the top of the cursor's stack.
  * Set #MDB_TXN_ERROR on failure.
  */
+// Purpose: Add page to cursor stack when descending tree toward leaf
+// Public: Returns MDB_SUCCESS or MDB_CURSOR_FULL if stack overflow
+// Internal: Increments mc_snum, sets mc_pg[mc_top]=mp, initializes mc_ki[mc_top]=0
 int
 mdb_cursor_push(MDB_cursor *mc, MDB_page *mp)
 {
@@ -146,6 +155,9 @@ mdb_cursor_push(MDB_cursor *mc, MDB_page *mp)
  * otherwise the left sibling.
  * @return 0 on success, non-zero on failure.
  */
+// Purpose: Navigate horizontally to adjacent page at same tree level
+// Public: Returns MDB_SUCCESS or MDB_NOTFOUND if no sibling exists
+// Internal: Pops stack, moves parent index, pushes sibling; recursive if parent exhausted
 int
 mdb_cursor_sibling(MDB_cursor *mc, int move_right)
 {
@@ -204,6 +216,9 @@ mdb_cursor_sibling(MDB_cursor *mc, int move_right)
 }
 
 /** Move the cursor to the next data item. */
+// Purpose: Advance cursor to next key/data pair in sort order
+// Public: Returns MDB_SUCCESS with key/data, MDB_NOTFOUND at end, or error
+// Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets C_EOF at end
 int
 mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 {
@@ -292,6 +307,9 @@ skip:
 }
 
 /** Move the cursor to the previous data item. */
+// Purpose: Move cursor to previous key/data pair in reverse sort order
+// Public: Returns MDB_SUCCESS with key/data, MDB_NOTFOUND at beginning, or error
+// Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears C_EOF
 int
 mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 {
@@ -377,6 +395,9 @@ mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 }
 
 /** Set the cursor on a specific data item. */
+// Purpose: Position cursor at specified key, optionally with exact match requirement
+// Public: Returns MDB_SUCCESS, MDB_NOTFOUND if key missing (and exactp set), or error
+// Internal: Optimizes by checking current page first; uses mdb_page_search for full lookup
 int
 mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     MDB_cursor_op op, int *exactp)
@@ -575,6 +596,9 @@ set1:
 }
 
 /** Move the cursor to the first item in the database. */
+// Purpose: Position cursor at first (smallest) key in database
+// Public: Returns MDB_SUCCESS with key/data, or error; key/data may be NULL
+// Internal: Uses mdb_page_search with MDB_PS_FIRST to find leftmost leaf
 int
 mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 {
@@ -622,6 +646,9 @@ mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 }
 
 /** Move the cursor to the last item in the database. */
+// Purpose: Position cursor at last (largest) key in database
+// Public: Returns MDB_SUCCESS with key/data, or error; sets C_EOF flag
+// Internal: Uses mdb_page_search with MDB_PS_LAST to find rightmost leaf
 int
 mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 {
@@ -670,6 +697,9 @@ mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data)
  * Public Get Function
  *============================================================================*/
 
+// Purpose: Main public interface for cursor positioning and data retrieval
+// Public: Dispatches to appropriate handler based on op (FIRST, NEXT, SET, etc.)
+// Internal: Switch on op routes to mdb_cursor_first/next/prev/set/last; handles DUPSORT ops
 int
 mdb_cursor_get(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     MDB_cursor_op op)
@@ -866,6 +896,9 @@ fetchm:
  *	Makes sure all the pages are writable, before attempting a write operation.
  * @param[in] mc The cursor to operate on.
  */
+// Purpose: Ensure all pages in cursor stack are writable before modification
+// Public: Returns MDB_SUCCESS or error; called internally before put/del
+// Internal: For named DBs, touches DB record in MAIN_DBI; copies pages from parent txn via mdb_page_touch
 int
 mdb_cursor_touch(MDB_cursor *mc)
 {
@@ -897,6 +930,9 @@ mdb_cursor_touch(MDB_cursor *mc)
  * Put Functions
  *============================================================================*/
 
+// Purpose: Internal implementation of cursor put - insert or update key/data pair
+// Public: Returns MDB_SUCCESS, MDB_KEYEXIST (NOOVERWRITE), MDB_BAD_VALSIZE, or error
+// Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, MDB_MULTIPLE batch insert
 int
 mdb_cursor_put_inner(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     unsigned int flags)
@@ -1430,6 +1466,9 @@ bad_sub:
 	return rc;
 }
 
+// Purpose: Public wrapper for mdb_cursor_put_inner with debug tracing
+// Public: Store key/data pair; flags control overwrite, append, reserve behavior
+// Internal: Delegates to mdb_cursor_put_inner; adds MDB_TRACE logging
 int
 mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     unsigned int flags)
@@ -1447,6 +1486,9 @@ mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
  * Delete Functions
  *============================================================================*/
 
+// Purpose: Internal implementation of cursor delete - remove current key/data pair
+// Public: Returns MDB_SUCCESS, EACCES (read-only), MDB_NOTFOUND, or error
+// Internal: Handles DUPSORT (single dup vs all dups), overflow page freeing, sub-DB cleanup
 int
 mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 {
@@ -1550,6 +1592,9 @@ fail:
 	return rc;
 }
 
+// Purpose: Public wrapper for mdb_cursor_del_inner with debug tracing
+// Public: Delete current item; MDB_NODUPDATA deletes all duplicates for key
+// Internal: Delegates to mdb_cursor_del_inner; adds MDB_TRACE logging
 int
 mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
 {
@@ -1559,6 +1604,9 @@ mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
 }
 
 /** Complete a delete operation started by #mdb_cursor_del(). */
+// Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
+// Public: Returns MDB_SUCCESS or error; sets C_DEL flag on affected cursors
+// Internal: Calls mdb_node_del then mdb_rebalance; updates sibling cursor positions
 int
 mdb_cursor_del0(MDB_cursor *mc)
 {
@@ -1669,6 +1717,9 @@ fail:
  *============================================================================*/
 
 /** Initialize a cursor for a given transaction and database. */
+// Purpose: Set up cursor structure for database access within transaction
+// Public: Not directly called; use mdb_cursor_open for public API
+// Internal: Links to txn arrays (dbs, dbxs, dbflags); sets up xcursor for DUPSORT; handles stale DBs
 void
 mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx)
 {
@@ -1697,6 +1748,9 @@ mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx)
 	}
 }
 
+// Purpose: Allocate and initialize cursor for database access
+// Public: Returns MDB_SUCCESS with *ret set, EINVAL, ENOMEM, or MDB_BAD_TXN
+// Internal: Allocates cursor+xcursor together; links into txn->mt_cursors for write txns
 int
 mdb_cursor_open(MDB_txn *txn, MDB_dbi dbi, MDB_cursor **ret)
 {
@@ -1732,6 +1786,9 @@ mdb_cursor_open(MDB_txn *txn, MDB_dbi dbi, MDB_cursor **ret)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Reuse existing cursor with new read-only transaction
+// Public: Returns MDB_SUCCESS or EINVAL; cursor must not be tracked (untracked read cursors only)
+// Internal: Re-initializes cursor state while keeping allocated memory
 int
 mdb_cursor_renew(MDB_txn *txn, MDB_cursor *mc)
 {
@@ -1749,6 +1806,9 @@ mdb_cursor_renew(MDB_txn *txn, MDB_cursor *mc)
 }
 
 /* Return the count of duplicate data items for the current key */
+// Purpose: Get number of duplicate values for current key in DUPSORT database
+// Public: Returns MDB_SUCCESS with *countp set, or MDB_INCOMPATIBLE if not DUPSORT
+// Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
 int
 mdb_cursor_count(MDB_cursor *mc, mdb_size_t *countp)
 {
@@ -1787,6 +1847,9 @@ mdb_cursor_count(MDB_cursor *mc, mdb_size_t *countp)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Close cursor and release resources
+// Public: Safe to call with NULL; cursor memory freed unless it's a backup cursor
+// Internal: Unrefs pages in VL32 mode; unlinks from txn->mt_cursors if tracked
 void
 mdb_cursor_close(MDB_cursor *mc)
 {
@@ -1809,6 +1872,8 @@ mdb_cursor_close(MDB_cursor *mc)
 	}
 }
 
+// Purpose: Get transaction handle associated with cursor
+// Public: Returns mc_txn pointer or NULL if cursor is NULL
 MDB_txn *
 mdb_cursor_txn(MDB_cursor *mc)
 {
@@ -1816,6 +1881,8 @@ mdb_cursor_txn(MDB_cursor *mc)
 	return mc->mc_txn;
 }
 
+// Purpose: Get database handle associated with cursor
+// Public: Returns mc_dbi index; undefined behavior if cursor is NULL
 MDB_dbi
 mdb_cursor_dbi(MDB_cursor *mc)
 {
@@ -1827,6 +1894,8 @@ mdb_cursor_dbi(MDB_cursor *mc)
  *============================================================================*/
 
 #if MDB_DEBUG
+// Purpose: Debug function to verify cursor stack integrity
+// Internal: Checks page chain consistency and xcursor alignment; prints errors to stdout
 void
 mdb_cursor_chk(MDB_cursor *mc)
 {

@@ -42,6 +42,9 @@ struct MDB_page;
  *	Cursor state flags.
  *	@{
  */
+// Purpose: Cursor state flags controlling navigation behavior and write semantics
+// Public: Use C_INITIALIZED to check cursor validity; C_EOF signals end of data
+// Internal: C_DEL tracks post-delete state; C_SUB marks xcursor sub-cursors
 enum class CursorFlags : unsigned {
 	None        = 0,
 	Initialized = 0x01,						/**< cursor has been initialized and is valid */
@@ -112,6 +115,9 @@ constexpr bool operator!(CursorFlags a) noexcept {
 	 *	Exception: An xcursor's pointer to a #P_SUBP page can be stale.
 	 *	(A node with #F_DUPDATA but no #F_SUBDATA contains a subpage).
 	 */
+// Purpose: Primary data structure for B-tree navigation, holding path from root to current position
+// Public: Created via mdb_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
+// Internal: mc_pg/mc_ki stacks track page path; mc_xcursor handles DUPSORT; mc_next links tracked cursors
 struct MDB_cursor {
 	/** Next cursor on this DB in this txn */
 	MDB_cursor	*mc_next;

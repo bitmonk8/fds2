@@ -70,6 +70,9 @@ char *mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf);
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  * @param[in] dbi A database handle returned by #mdb_dbi_open()
  */
+// Purpose: Initialize key and data comparison functions based on database flags
+// Public: Called automatically by mdb_dbi_open; user can override with mdb_set_compare/dupsort
+// Internal: Maps REVERSEKEY->mdb_cmp_memnr, INTEGERKEY->mdb_cmp_cint, default->mdb_cmp_memn
 void
 mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi)
 {
@@ -90,6 +93,9 @@ mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi)
  * Database Open/Close Operations
  *============================================================================*/
 
+// Purpose: Open named database within environment, creating if requested
+// Public: Returns MDB_SUCCESS with *dbi set, or MDB_DBS_FULL, MDB_INCOMPATIBLE, MDB_NOTFOUND
+// Internal: Searches MAIN_DBI for DB record; allocates slot in txn arrays; sets default comparators
 int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *dbi)
 {
 	MDB_val key, data;
@@ -211,6 +217,9 @@ int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *db
 	return rc;
 }
 
+// Purpose: Close database handle, invalidating it across all transactions
+// Public: Only for named DBs (dbi >= CORE_DBS); safe to call multiple times
+// Internal: Frees name string, clears dbx entry, increments sequence to invalidate cached handles
 void mdb_dbi_close(MDB_env *env, MDB_dbi dbi)
 {
 	char *ptr;
@@ -228,6 +237,9 @@ void mdb_dbi_close(MDB_env *env, MDB_dbi dbi)
 	}
 }
 
+// Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
+// Public: Returns MDB_SUCCESS with *flags set, or EINVAL if DBI invalid
+// Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
 int mdb_dbi_flags(MDB_txn *txn, MDB_dbi dbi, unsigned int *flags)
 {
 	/* We could return the flags for the FREE_DBI too but what's the point? */
@@ -241,6 +253,9 @@ int mdb_dbi_flags(MDB_txn *txn, MDB_dbi dbi, unsigned int *flags)
  * Database Statistics
  *============================================================================*/
 
+// Purpose: Get database statistics (page counts, depth, entry count)
+// Public: Returns MDB_SUCCESS with arg populated, or EINVAL/MDB_BAD_TXN
+// Internal: Handles stale DBs by re-reading root via cursor; delegates to mdb_stat0
 int ESECT
 mdb_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
 {
@@ -263,6 +278,9 @@ mdb_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
  * Comparison Function Setters
  *============================================================================*/
 
+// Purpose: Set custom key comparison function for database
+// Public: Returns MDB_SUCCESS or EINVAL; must call before any data access
+// Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
 int mdb_set_compare(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -272,6 +290,9 @@ int mdb_set_compare(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Set custom duplicate value comparison function for DUPSORT database
+// Public: Returns MDB_SUCCESS or EINVAL; only effective for databases with MDB_DUPSORT
+// Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
 int mdb_set_dupsort(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -281,6 +302,9 @@ int mdb_set_dupsort(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Set relocation callback for fixed-address database items
+// Public: Returns MDB_SUCCESS or EINVAL; callback invoked when data moves in memory
+// Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
 int mdb_set_relfunc(MDB_txn *txn, MDB_dbi dbi, MDB_rel_func *rel)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -290,6 +314,9 @@ int mdb_set_relfunc(MDB_txn *txn, MDB_dbi dbi, MDB_rel_func *rel)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Set context pointer passed to relocation callback
+// Public: Returns MDB_SUCCESS or EINVAL; used with mdb_set_relfunc
+// Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
 int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -308,6 +335,9 @@ int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx)
  * @param[in] subs non-Zero to check for sub-DBs in this DB.
  * @return 0 on success, non-zero on failure.
  */
+// Purpose: Traverse database B-tree and add all pages to free list for reuse
+// Public: Returns MDB_SUCCESS or error; used internally by mdb_drop
+// Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
 mdb_drop0(MDB_cursor *mc, int subs)
 {
@@ -409,6 +439,9 @@ done:
 	return rc;
 }
 
+// Purpose: Empty database contents, optionally deleting the database itself
+// Public: del=0 empties DB; del=1 empties and removes from environment; returns MDB_SUCCESS or error
+// Internal: Opens cursor, calls mdb_drop0, invalidates cursors; if del=1, removes record from MAIN_DBI
 int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 {
 	MDB_cursor *mc, *m2;
@@ -465,6 +498,9 @@ leave:
  * Internal Delete Operation
  *============================================================================*/
 
+// Purpose: Internal delete implementation for single key or key+data deletion
+// Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by mdb_del and mdb_drop
+// Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
 mdb_del0(MDB_txn *txn, MDB_dbi dbi,
 	MDB_val *key, MDB_val *data, unsigned flags)

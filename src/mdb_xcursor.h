@@ -39,6 +39,9 @@
 	 *	deep nesting of sub-databases. But for now we only handle these
 	 *	levels - main DB, optional sub-DB, sorted-duplicate DB.
 	 */
+// Purpose: Container for nested cursor state when navigating sorted duplicate values
+// Public: Access via mc_xcursor from parent cursor; use XCURSOR_INITED macro to check validity
+// Internal: mx_cursor navigates dup sub-DB; parent's md_dcmp becomes mx_dbx.md_cmp for dup sorting
 typedef struct MDB_xcursor {
 	/** A sub-cursor for traversing the Dup DB */
 	MDB_cursor mx_cursor;
