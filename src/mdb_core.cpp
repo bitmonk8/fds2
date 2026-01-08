@@ -315,6 +315,9 @@ mdb_page_loose(MDB_cursor *mc, MDB_page *mp)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Toggle P_KEEP flag on dirty pages tracked by cursors to preserve them during spill operations.
+// Public: Pass P_DIRTY to set P_KEEP, P_DIRTY|P_KEEP to clear it. Returns 0 on success.
+// Internal: Iterates all cursors in txn, marks their current pages. When all=1, also marks dirty DB root pages.
 /** Set or clear P_KEEP in dirty, non-overflow, non-sub pages watched by txn.
  * @param[in] mc A cursor handle for the current operation.
  * @param[in] pflags Flags of the pages to update:
@@ -382,6 +385,11 @@ mark_done:
 
 /* mdb_page_flush forward declaration now in mdb_page.h */
 
+// Purpose: Write dirty pages to disk to prevent MDB_TXN_FULL errors during large transactions.
+// Public: Called automatically before operations that may need space. Returns 0 on success.
+// Internal: Estimates needed space, spills 1/8th of dirty pages (empirically optimal tradeoff).
+//   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
+//   Marks txn with MDB_TXN_SPILLS flag on success, MDB_TXN_ERROR on failure.
 /**	Spill pages from the dirty list back to disk.
  * This is intended to prevent running into #MDB_TXN_FULL situations,
  * but note that they may still occur in a few cases:
@@ -773,6 +781,10 @@ fail:
 	return rc;
 }
 
+// Purpose: Efficiently copy a non-overflow page, copying only the used portions for performance.
+// Public: dst and src must be valid page pointers; psize is the page size from env->me_psize.
+// Internal: For non-full pages, copies header + keys and data regions separately, skipping free space.
+//   Uses pgno_t alignment to enable word-sized memcpy. LEAF2 pages are copied contiguously.
 /** Copy the used portions of a non-overflow page.
  * @param[in] dst page to copy into
  * @param[in] src page to copy from
@@ -797,6 +809,10 @@ mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize)
 	}
 }
 
+// Purpose: Retrieve a previously spilled page and make it dirty/writable again for modification.
+// Public: mp is the read-only spilled page; *ret receives writable copy if found. Returns 0 on success.
+// Internal: Searches current and parent txn spill lists. For non-writemap mode, allocates new page
+//   and copies content. Marks page in spill list as unspilled (LSB=1) in current txn only.
 /** Pull a page off the txn's spill list, if present.
  * If a page being referenced was spilled to disk in this txn, bring
  * it back and make it dirty/writable again.
@@ -1468,6 +1484,11 @@ done:
 
 /* Comparison function implementations are in mdb_util.cpp */
 
+// Purpose: Binary search for a key within a B-tree page, returning the matching or next-larger node.
+// Public: Updates mc->mc_ki with found index. Returns node pointer, or NULL if key > all entries.
+//   If exactp non-null, *exactp indicates exact match (1) or not (0).
+// Internal: Optimizes for integer keys on branch pages using mdb_cmp_int/long. LEAF2 pages use
+//   fixed-size key layout. Updates cursor key index regardless of match result.
 /** Search for key within a page, using binary search.
  * Returns the smallest entry larger or equal to the key.
  * If exactp is non-null, stores whether the found entry was an exact match
@@ -2034,6 +2055,10 @@ release:
 	return 0;
 }
 
+// Purpose: Extract the data value from a leaf node, handling both inline and overflow data.
+// Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
+// Internal: For F_BIGDATA nodes, reads overflow page chain via mdb_page_get. Caches overflow
+//   page in MC_OVPG to avoid repeated lookups. Caller must not modify returned data directly.
 /** Return the data associated with a given node.
  * @param[in] mc The cursor for this operation.
  * @param[in] leaf The node being read.
@@ -2146,6 +2171,10 @@ mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp)
 	return 0;
 }
 
+// Purpose: Calculate the space needed to store a key-value pair as a leaf node.
+// Public: Returns byte count including indx_t slot. Used to check if data fits on page.
+// Internal: If data exceeds me_nodemax, only sizeof(pgno_t) is added (overflow page reference).
+//   Result is EVEN-aligned for 2-byte MDB_node header alignment.
 /** Calculate the size of a leaf node.
  * The size depends on the environment's page size; if a data item
  * is too large it will be put onto an overflow page and the node
@@ -2171,6 +2200,10 @@ mdb_leaf_size(MDB_env *env, MDB_val *key, MDB_val *data)
 	return EVEN(sz + sizeof(indx_t));
 }
 
+// Purpose: Calculate the space needed to store a key as a branch node (no data, just key + child pgno).
+// Public: Returns byte count including indx_t slot. Branch nodes never store data values.
+// Internal: Large key overflow not implemented - sz > me_nodemax case is commented out.
+//   Result includes sizeof(indx_t) for the page index slot.
 /** Calculate the size of a branch node.
  * The size should depend on the environment's page size but since
  * we currently don't support spilling large keys onto overflow
@@ -2196,6 +2229,12 @@ mdb_branch_size(MDB_env *env, MDB_val *key)
 	return sz + sizeof(indx_t);
 }
 
+// Purpose: Insert a new node (key + data or key + child pgno) at a specified index on a page.
+// Public: mc points to target page; indx is insertion position. Returns 0 on success,
+//   MDB_PAGE_FULL (should not happen as callers pre-check), ENOMEM for overflow allocation failure.
+// Internal: Shifts existing node pointers up, writes node header + key + data at mp_upper.
+//   For large data (> me_nodemax), allocates overflow pages and sets F_BIGDATA flag.
+//   LEAF2 pages use fixed-size key-only layout with no node headers.
 /** Add a node to the page pointed to by the cursor.
  * Set #MDB_TXN_ERROR on failure.
  * @param[in] mc The cursor for this operation.
@@ -2334,6 +2373,10 @@ full:
 	return MDB_PAGE_FULL;
 }
 
+// Purpose: Remove a node at the cursor's current position from its page, compacting remaining nodes.
+// Public: mc->mc_ki[mc_top] specifies node to delete; ksize used only for DUPFIXED databases.
+// Internal: Calculates node size (EVEN-aligned), shifts node data down to fill gap, adjusts
+//   all mp_ptrs that pointed below the deleted node. Updates mp_lower/mp_upper bounds.
 /** Delete the specified node from a page.
  * @param[in] mc Cursor pointing to the node to delete.
  * @param[in] ksize The size of a node. Only used if the page is
@@ -2391,6 +2434,10 @@ mdb_node_del(MDB_cursor *mc, int ksize)
 	MP_UPPER(mp) += sz;
 }
 
+// Purpose: Compact a main page after deleting entries from an embedded subpage, reclaiming space.
+// Public: mp is the main page; indx is the position of the node containing the subpage.
+// Internal: Calculates free space (delta) in subpage, shifts main page content upward.
+//   For LEAF2 subpages, skips if result would be uneven-sized. Updates all mp_ptrs and mp_upper.
 /** Compact the main page after deleting a node on a subpage.
  * @param[in] mp The main page to operate on.
  * @param[in] indx The index of the subpage on the main page.
@@ -2436,6 +2483,10 @@ mdb_node_shrink(MDB_page *mp, indx_t indx)
 	mp->mp_upper += delta;
 }
 
+// Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
+// Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
+// Internal: Copies txn, dbi, flags from parent cursor. Sets md_cmp to parent's md_dcmp for
+//   duplicate comparison. Sub-cursor is marked C_SUB to distinguish from main cursors.
 /** Initial setup of a sorted-dups cursor.
  * Sorted duplicates are implemented as a sub-database for the given key.
  * The duplicate data items are actually keys of the sub-database.
@@ -2470,6 +2521,11 @@ mdb_xcursor_init0(MDB_cursor *mc)
 	mx->mx_dbx.md_rel = mc->mc_dbx->md_rel;
 }
 
+// Purpose: Complete sub-cursor initialization with data from the current leaf node's duplicate set.
+// Public: node contains either F_SUBDATA (nested DB) or inline subpage with duplicate keys.
+// Internal: For F_SUBDATA, copies MDB_db metadata and leaves sub-cursor unpositioned.
+//   For inline subpage, sets up single-page sub-database with page pointer and entry count.
+//   Handles DUPFIXED/INTEGERDUP flags and adjusts comparator for large keys if needed.
 /** Final setup of a sorted-dups cursor.
  *	Sets up the fields that depend on the data from the main cursor.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
@@ -2520,6 +2576,10 @@ mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node)
 }
 
 
+// Purpose: Update a sub-cursor's state from another cursor after the underlying data changed.
+// Public: src_mx provides current sub-DB state; new_dupdata indicates conversion from non-DUPSORT.
+// Internal: If new_dupdata, initializes cursor stack for first-time use. Copies mx_db and root
+//   page pointer from source. Used when cursors share sub-database after modifications.
 /** Fixup a sorted-dups cursor due to underlying update.
  *	Sets up some fields that depend on the data from the main cursor.
  *	Almost the same as init1, but skips initialization steps if the
@@ -2555,6 +2615,10 @@ mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
 }
 
 
+// Purpose: Replace a branch node's key with a new key value, adjusting page layout if size differs.
+// Public: mc points to the branch node; key is the new key. Returns 0 on success.
+// Internal: If EVEN(new size) != EVEN(old size), shifts page content to accommodate. If no room
+//   for larger key, falls back to delete + page split. Updates mn_ksize and copies key data.
 /** Replace the key for a branch node with a new key.
  * Set #MDB_TXN_ERROR on failure.
  * @param[in] mc Cursor pointing to the node to operate on.
@@ -2651,6 +2715,11 @@ mdb_update_key(MDB_cursor *mc, MDB_val *key)
 
 /* B-tree operations - implementations in mdb_btree.inc */
 #include "mdb_btree.inc"
+// Purpose: Move a node from one sibling page to another during B-tree rebalancing operations.
+// Public: csrc and cdst are cursors on source and destination pages. fromleft indicates direction.
+// Internal: Touches both pages (copy-on-write), extracts node from source, adds to destination.
+//   For branch nodes at position 0, finds lowest key in subtree. Updates all cursors tracking
+//   affected pages to maintain correct positions after the move.
 /** Move a node from csrc to cdst.
  */
 int
