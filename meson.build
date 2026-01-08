@@ -32,6 +32,7 @@ lib_sources = files(
   src_dir / 'mdb_cursor.cpp',
   src_dir / 'mdb_xcursor.cpp',
   src_dir / 'mdb_env.cpp',
+  src_dir / 'mdb_dbi.cpp',
   src_dir / 'mdb.cpp',
   src_dir / 'midl.cpp',
 )
