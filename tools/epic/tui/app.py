@@ -11,14 +11,15 @@ from typing import Optional
 from textual.app import App, ComposeResult
 
 try:
-    import cairosvg
-    CAIROSVG_AVAILABLE = True
-except (ImportError, OSError):
-    CAIROSVG_AVAILABLE = False
+    from svglib.svglib import svg2rlg
+    from reportlab.graphics import renderPM
+    SVG_CONVERT_AVAILABLE = True
+except ImportError:
+    SVG_CONVERT_AVAILABLE = False
     import warnings
     warnings.warn(
-        "cairosvg not available - screenshots will be disabled. "
-        "Install with: pip install cairosvg",
+        "svglib/reportlab not available - screenshots will be disabled. "
+        "Install with: pip install svglib reportlab",
         stacklevel=2,
     )
 from textual.binding import Binding
@@ -200,7 +201,7 @@ class EpicApp(App):
 
     def _take_screenshot(self) -> None:
         """Take a screenshot, save as PNG to .epic/screenshots/."""
-        if not CAIROSVG_AVAILABLE:
+        if not SVG_CONVERT_AVAILABLE:
             return
         try:
             self._screenshot_counter += 1
@@ -211,8 +212,10 @@ class EpicApp(App):
             # Save as SVG using Textual's save_screenshot
             self.save_screenshot(str(svg_path))
 
-            # Convert SVG to PNG using cairosvg
-            cairosvg.svg2png(url=str(svg_path), write_to=str(png_path))
+            # Convert SVG to PNG using svglib/reportlab
+            drawing = svg2rlg(str(svg_path))
+            if drawing:
+                renderPM.drawToFile(drawing, str(png_path), fmt="PNG")
 
             # Remove the SVG file after conversion
             svg_path.unlink()
