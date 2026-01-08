@@ -21,6 +21,8 @@
  * Windows NT API Function Pointers
  *============================================================================*/
 #ifdef _WIN32
+// Windows NT native API function pointers - loaded at runtime from NTDLL.DLL
+// to enable memory section creation without driver SDK dependencies
 NtCreateSectionFunc *NtCreateSection = nullptr;
 NtMapViewOfSectionFunc *NtMapViewOfSection = nullptr;
 NtCloseFunc *NtClose = nullptr;
@@ -32,6 +34,9 @@ NtCloseFunc *NtClose = nullptr;
 #ifndef _WIN32
 
 #ifdef MDB_USE_POSIX_SEM
+// Purpose: Wait on POSIX semaphore with EINTR retry loop
+// Public: Returns 0 on success, errno on failure; caller must hold no locks
+// Internal: Spins on EINTR which can occur from signal delivery
 int
 mdb_sem_wait(sem_t *sem)
 {
@@ -42,6 +47,10 @@ mdb_sem_wait(sem_t *sem)
 #endif /* MDB_USE_POSIX_SEM */
 
 #ifdef MDB_USE_SYSV_SEM
+// Purpose: Wait on SysV semaphore with owner death detection
+// Public: Returns 0 on success, MDB_OWNERDEAD if previous owner died, errno on error
+// Internal: Uses SEM_UNDO for automatic release on process death; tracks lock state
+//           in shared memory to detect orphaned locks
 int
 mdb_sem_wait(mdb_mutexref_t sem)
 {

@@ -36,6 +36,7 @@ struct MDB_env;
  * NTDLL import libraries.
  */
 #ifdef _WIN32
+// Windows NT API for creating memory section objects - loaded dynamically from NTDLL
 typedef NTSTATUS (WINAPI NtCreateSectionFunc)
   (OUT PHANDLE sh, IN ACCESS_MASK acc,
   IN void * oa OPTIONAL,
@@ -44,11 +45,13 @@ typedef NTSTATUS (WINAPI NtCreateSectionFunc)
 
 extern NtCreateSectionFunc *NtCreateSection;
 
+// Section inheritance mode for NtMapViewOfSection - ViewShare for shared mappings
 typedef enum _SECTION_INHERIT {
 	ViewShare = 1,
 	ViewUnmap = 2
 } SECTION_INHERIT;
 
+// Windows NT API for mapping section views - enables incremental file growth
 typedef NTSTATUS (WINAPI NtMapViewOfSectionFunc)
   (IN HANDLE sh, IN HANDLE ph,
   IN OUT PVOID *addr, IN ULONG_PTR zbits,
@@ -58,6 +61,7 @@ typedef NTSTATUS (WINAPI NtMapViewOfSectionFunc)
 
 extern NtMapViewOfSectionFunc *NtMapViewOfSection;
 
+// Windows NT API for closing section handles
 typedef NTSTATUS (WINAPI NtCloseFunc)(HANDLE h);
 
 extern NtCloseFunc *NtClose;
@@ -70,9 +74,11 @@ extern NtCloseFunc *NtClose;
 #define MDB_USE_HASH	1
 #define MDB_PIDLOCK	0
 #define THREAD_RET	DWORD
+// Windows threading compatibility macros - map pthread API to Windows equivalents
 #define pthread_t	HANDLE
 #define pthread_mutex_t	HANDLE
 #define pthread_cond_t	HANDLE
+// Windows mutex handle type - kernel object for cross-process synchronization
 typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 #define pthread_key_t	DWORD
 #define pthread_self()	GetCurrentThreadId()
@@ -115,7 +121,7 @@ typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 #define MDB_PIDLOCK			1
 
 #ifdef MDB_USE_POSIX_SEM
-
+// POSIX semaphore pointer type - named semaphore for macOS cross-process sync
 typedef sem_t *mdb_mutex_t, *mdb_mutexref_t;
 #define LOCK_MUTEX0(mutex)		mdb_sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		sem_post(mutex)
@@ -124,7 +130,7 @@ typedef sem_t *mdb_mutex_t, *mdb_mutexref_t;
 int mdb_sem_wait(sem_t *sem);
 
 #elif defined MDB_USE_SYSV_SEM
-
+// SysV semaphore wrapper - tracks semaphore ID, number, and lock state for owner death detection
 typedef struct mdb_mutex {
 	int semid;
 	int semnum;
@@ -151,6 +157,7 @@ int mdb_sem_wait(mdb_mutexref_t sem);
 	 *	When mdb_mutexref_t is a pointer and mdb_mutex_t is not, then it
 	 *	is array[size 1] so it can be assigned to the pointer.
 	 */
+// POSIX mutex array type - allows assignment to pointer for consistent API across platforms
 typedef pthread_mutex_t mdb_mutex_t[1];
 	/** Reference to an #mdb_mutex_t */
 typedef pthread_mutex_t *mdb_mutexref_t;
@@ -199,6 +206,7 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 #define LOCK_MUTEX(rc, env, mutex) \
 	(((rc) = LOCK_MUTEX0(mutex)) && \
 	 ((rc) = mdb_mutex_failed(env, mutex, rc)))
+// Purpose: Handle robust mutex failure (EOWNERDEAD) by recovering or aborting
 int mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc);
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))

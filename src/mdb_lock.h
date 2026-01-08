@@ -34,6 +34,8 @@
 	 *	the table when we know that we're the only process opening the
 	 *	lock file.
 	 */
+// Reader slot body - records which transaction version a reader is using
+// Volatile fields ensure cross-process visibility without explicit memory barriers
 typedef struct MDB_rxbody {
 	/**	Current Transaction ID when this transaction began, or (txnid_t)-1.
 	 *	Multiple readers that start at the same time will probably have the
@@ -50,6 +52,8 @@ typedef struct MDB_rxbody {
 } MDB_rxbody;
 
 	/** The actual reader record, with cacheline padding. */
+// Cache-aligned reader slot - prevents false sharing between reader threads
+// Each slot is owned by exactly one thread; no locking needed for slot access
 typedef struct MDB_reader {
 	union {
 		MDB_rxbody mrx;
@@ -76,6 +80,8 @@ typedef struct MDB_reader {
 	 *	environment pathname. As such, naming collisions are extremely
 	 *	unlikely. If a collision occurs, the results are unpredictable.
 	 */
+// Lock file header body - contains magic, version, and synchronization primitives
+// Layout varies by platform: POSIX embeds mutex, Windows/macOS store mutex name hash
 typedef struct MDB_txbody {
 		/** Stamp identifying this as an LMDB file. It must be set
 		 *	to #MDB_MAGIC. */
@@ -107,6 +113,8 @@ typedef struct MDB_txbody {
 } MDB_txbody;
 
 	/** The actual reader table definition. */
+// Complete lock file structure - header plus variable-length reader table
+// Memory-mapped and shared across all processes accessing the database
 typedef struct MDB_txninfo {
 	union {
 		MDB_txbody mtb;
@@ -138,6 +146,7 @@ typedef struct MDB_txninfo {
 } MDB_txninfo;
 
 	/** Lockfile format signature: version, features and field layout */
+// Lock file format signature - encodes version and structural layout for compatibility checking
 #define MDB_LOCK_FORMAT \
 	((uint32_t)         \
 	 (((MDB_LOCK_VERSION) % (1U << MDB_LOCK_VERSION_BITS)) \
@@ -161,6 +170,8 @@ typedef struct MDB_txninfo {
 		sizeof(pthread_mutex_t) / 4U % 22 * 5)
 #endif
 
+// Lock descriptor bitmask - encodes all structural parameters that must match between processes
+// Different values indicate incompatible lock file layouts (mutex type, sizes, alignment)
 enum {
 	/** Magic number for lockfile layout and features.
 	 *
