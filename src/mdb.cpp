@@ -168,38 +168,8 @@ struct MDB_cursor {
 #endif
 };
 
-	/** Context for sorted-dup records.
-	 *	We could have gone to a fully recursive design, with arbitrarily
-	 *	deep nesting of sub-databases. But for now we only handle these
-	 *	levels - main DB, optional sub-DB, sorted-duplicate DB.
-	 */
-typedef struct MDB_xcursor {
-	/** A sub-cursor for traversing the Dup DB */
-	MDB_cursor mx_cursor;
-	/** The database record for this Dup DB */
-	MDB_db	mx_db;
-	/**	The auxiliary DB record for this Dup DB */
-	MDB_dbx	mx_dbx;
-	/** The @ref mt_dbflag for this Dup DB */
-	unsigned char mx_dbflag;
-} MDB_xcursor;
-
-	/** Check if there is an inited xcursor */
-#define XCURSOR_INITED(mc) \
-	((mc)->mc_xcursor && ((mc)->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED))
-
-	/** Update the xcursor's sub-page pointer, if any, in \b mc.  Needed
-	 *	when the node which contains the sub-page may have moved.  Called
-	 *	with leaf page \b mp = mc->mc_pg[\b top].
-	 */
-#define XCURSOR_REFRESH(mc, top, mp) do { \
-	MDB_page *xr_pg = (mp); \
-	MDB_node *xr_node; \
-	if (!XCURSOR_INITED(mc) || (mc)->mc_ki[top] >= NUMKEYS(xr_pg)) break; \
-	xr_node = NODEPTR(xr_pg, (mc)->mc_ki[top]); \
-	if ((xr_node->mn_flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA) \
-		(mc)->mc_xcursor->mx_cursor.mc_pg[0] = (MDB_page *)NODEDATA(xr_node); \
-} while (0)
+/* MDB_xcursor struct and macros now in mdb_xcursor.h */
+#include "mdb_xcursor.h"
 
 /* MDB_pgstate struct now in mdb_txn.h */
 
@@ -345,9 +315,7 @@ static int	mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data);
 static int	mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data);
 
 /* mdb_cursor_init now declared in mdb_page.h */
-static void	mdb_xcursor_init0(MDB_cursor *mc);
-static void	mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node);
-static void	mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int force);
+/* mdb_xcursor_init0/1/2 now declared in mdb_xcursor.h */
 
 static int	mdb_drop0(MDB_cursor *mc, int subs);
 static void mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi);
@@ -6142,6 +6110,9 @@ mdb_node_shrink(MDB_page *mp, indx_t indx)
  * the preliminary setup of the sub-cursor, filling in the fields that
  * depend only on the parent DB.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
+ *
+ * NOTE: This function is declared in mdb_xcursor.h but implemented here
+ * because it requires access to MDB_cursor struct and cursor flags.
  */
 void
 mdb_xcursor_init0(MDB_cursor *mc)
@@ -6170,6 +6141,9 @@ mdb_xcursor_init0(MDB_cursor *mc)
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
  * @param[in] node The data containing the #MDB_db record for the
  * sorted-dup database.
+ *
+ * NOTE: This function is declared in mdb_xcursor.h but implemented here
+ * because it requires access to MDB_cursor struct and cursor flags.
  */
 void
 mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node)
@@ -6219,6 +6193,9 @@ mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node)
  * @param[in] mc The main cursor whose sorted-dups cursor is to be fixed up.
  * @param[in] src_mx The xcursor of an up-to-date cursor.
  * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
+ *
+ * NOTE: This function is declared in mdb_xcursor.h but implemented here
+ * because it requires access to MDB_cursor struct and cursor flags.
  */
 void
 mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
