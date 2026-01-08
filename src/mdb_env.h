@@ -372,3 +372,15 @@ extern pthread_key_t mdb_tls_keys[MAX_TLS_KEYS];
 /** Number of active TLS keys. */
 extern int mdb_tls_nkeys;
 #endif /* _WIN32 */
+
+/*============================================================================
+ * Environment Statistics Function Declarations
+ *============================================================================*/
+
+/** Common code for #mdb_stat() and #mdb_env_stat().
+ * @param[in] env The environment to operate in.
+ * @param[in] db The #MDB_db record containing the stats to return.
+ * @param[out] arg The address of an #MDB_stat structure to receive the stats.
+ * @return 0, this function always succeeds.
+ */
+int mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg);
