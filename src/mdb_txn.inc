@@ -34,6 +34,11 @@
  * Cursor Management Functions (for transactions)
  *============================================================================*/
 
+// Purpose: Back up parent transaction's cursors and transfer originals to child transaction
+// Public: Called internally when creating nested transactions; not a public API
+// Internal: Allocates shadow copies of each cursor, stores in mc_backup. Original cursors
+//           are redirected to point to child txn's DB state. Shadows preserve parent state
+//           for rollback if child aborts.
 /** Back up parent txn's cursors, then grab the originals for tracking */
 int
 mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst)
@@ -72,6 +77,10 @@ mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst)
 	return MDB_SUCCESS;
 }
 
+// Purpose: Close transaction's cursors and restore parent's cursors if nested
+// Public: merge=1 on commit (preserve cursor positions), merge=0 on abort (restore originals)
+// Internal: Frees shadow cursor copies. If merge=1, cursor keeps child's position in parent.
+//           If merge=0, cursor reverts to shadow's saved state. Clears mt_cursors array.
 /** Close this write txn's cursors, give parent txn's cursors back to parent.
  * @param[in] txn the transaction handle.
  * @param[in] merge true to keep changes to parent cursors, false to revert.
@@ -115,6 +124,12 @@ mdb_cursors_close(MDB_txn *txn, unsigned merge)
  * Transaction Initialization
  *============================================================================*/
 
+// Purpose: Initialize transaction state - shared code for mdb_txn_begin() and mdb_txn_renew()
+// Public: Internal function, not part of public API
+// Internal: For read txns: acquires reader slot from mti_readers[], handles MDB_NOTLS mode.
+//           For write txns: acquires write mutex, increments txn ID, sets up dirty list.
+//           Both: copies DB metadata from current meta page, initializes per-DB state arrays.
+//           Returns error and calls mdb_txn_end() on failure.
 /** Common code for #mdb_txn_begin() and #mdb_txn_renew().
  * @param[in] txn the transaction handle to initialize
  * @return 0 on success, non-zero on failure.
@@ -259,6 +274,10 @@ mdb_txn_renew0(MDB_txn *txn)
 	return rc;
 }
 
+// Purpose: Reactivate a previously reset read-only transaction
+// Public: Only valid for read-only transactions that were reset with mdb_txn_reset().
+//         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
+// Internal: Validates txn state flags, then delegates to mdb_txn_renew0() for reinitialization.
 int
 mdb_txn_renew(MDB_txn *txn)
 {
@@ -280,6 +299,13 @@ mdb_txn_renew(MDB_txn *txn)
  * Transaction Begin
  *============================================================================*/
 
+// Purpose: Create a new transaction for database operations
+// Public: parent=NULL for top-level txn, non-NULL for nested. flags: MDB_RDONLY for read-only.
+//         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/MDB_BAD_TXN for
+//         invalid nested txn attempts, ENOMEM on allocation failure.
+// Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate MDB_ntxn,
+//           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
+//           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
 mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **ret)
 {
@@ -403,6 +429,9 @@ renew:
  * Transaction Info
  *============================================================================*/
 
+// Purpose: Get the environment handle associated with a transaction
+// Public: Returns NULL if txn is NULL, otherwise returns txn->mt_env
+// Internal: Simple accessor with null check
 MDB_env *
 mdb_txn_env(MDB_txn *txn)
 {
@@ -410,6 +439,10 @@ mdb_txn_env(MDB_txn *txn)
 	return txn->mt_env;
 }
 
+// Purpose: Get the transaction ID
+// Public: Returns 0 if txn is NULL. For read txns, this is the snapshot ID (may be shared).
+//         For write txns, this is unique and increments on each successful commit.
+// Internal: Simple accessor with null check
 mdb_size_t
 mdb_txn_id(MDB_txn *txn)
 {
@@ -421,6 +454,11 @@ mdb_txn_id(MDB_txn *txn)
  * DBI Handle Management
  *============================================================================*/
 
+// Purpose: Export or close DBI handles that were opened during this transaction
+// Public: Internal function called by mdb_txn_end(). keep=1 on commit (export to env),
+//         keep=0 on abort (close handles, free names, invalidate).
+// Internal: Iterates mt_dbflags looking for DB_NEW flag. On commit, copies flags to env.
+//           On abort, clears env's dbx entry, frees name string, bumps sequence number.
 /** Export or close DBI handles opened in this txn. */
 void
 mdb_dbis_update(MDB_txn *txn, int keep)
@@ -453,6 +491,12 @@ mdb_dbis_update(MDB_txn *txn, int keep)
  * Transaction End/Cleanup
  *============================================================================*/
 
+// Purpose: End a transaction with specified cleanup mode
+// Public: Internal function. mode contains operation code (MDB_END_COMMITTED, MDB_END_ABORT, etc.)
+//         plus flags (MDB_END_UPDATE, MDB_END_FREE, MDB_END_SLOT).
+// Internal: Calls mdb_dbis_update() first. For read txns: releases reader slot. For write txns:
+//           closes cursors, frees dirty list (non-WRITEMAP), frees spill list, restores parent
+//           state if nested, releases write mutex if root txn. Frees txn struct unless me_txn0.
 /** End a transaction, except successful commit of a nested transaction.
  * May be called twice for readonly txns: First reset it, then abort.
  * @param[in] txn the transaction handle to end
@@ -552,6 +596,11 @@ mdb_txn_end(MDB_txn *txn, unsigned mode)
 		free(txn);
 }
 
+// Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
+// Public: Only valid for read-only transactions. After reset, use mdb_txn_renew() to reactivate.
+//         No-op if txn is NULL or not read-only.
+// Internal: Calls mdb_txn_end() with MDB_END_RESET mode, which releases reader lock but
+//           doesn't free the txn struct.
 void
 mdb_txn_reset(MDB_txn *txn)
 {
@@ -569,6 +618,10 @@ mdb_txn_reset(MDB_txn *txn)
  * Transaction Abort
  *============================================================================*/
 
+// Purpose: Internal abort implementation that recursively aborts child transactions first
+// Public: Internal function called by mdb_txn_abort()
+// Internal: If txn has a child, recursively aborts it first. Then calls mdb_txn_end() with
+//           abort flags to release resources, slots, and free the txn struct.
 void
 mdb_txn_abort_inner(MDB_txn *txn)
 {
@@ -581,6 +634,10 @@ mdb_txn_abort_inner(MDB_txn *txn)
 	mdb_txn_end(txn, MDB_END_ABORT|MDB_END_SLOT|MDB_END_FREE);
 }
 
+// Purpose: Abort a transaction, discarding all changes
+// Public: Safe to call with NULL txn. Recursively aborts any nested child transactions.
+//         After abort, the txn handle is invalid and must not be reused.
+// Internal: Wrapper that adds tracing, then delegates to mdb_txn_abort_inner().
 void
 mdb_txn_abort(MDB_txn *txn)
 {
@@ -592,6 +649,12 @@ mdb_txn_abort(MDB_txn *txn)
  * Transaction Commit
  *============================================================================*/
 
+// Purpose: Internal commit implementation - persist transaction changes to database
+// Public: Internal function called by mdb_txn_commit()
+// Internal: For nested txns: merges dirty list, free pages, cursors, and DB state to parent,
+//           then frees child. For root write txns: closes cursors, updates DB roots in MAIN_DBI,
+//           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
+//           Read-only txns just end with no persistence. Calls mdb_txn_abort_inner() on failure.
 int
 mdb_txn_commit_inner(MDB_txn *txn)
 {
@@ -833,6 +896,10 @@ fail:
 	return rc;
 }
 
+// Purpose: Commit a transaction, persisting all changes to the database
+// Public: Returns 0 on success. For read-only txns, equivalent to abort (no changes to persist).
+//         For write txns, flushes to disk and updates meta page. After commit, txn handle is invalid.
+// Internal: Wrapper that adds tracing, then delegates to mdb_txn_commit_inner().
 int
 mdb_txn_commit(MDB_txn *txn)
 {

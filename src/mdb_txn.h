@@ -37,6 +37,7 @@ struct MDB_env;
  * Auxiliary Database Info Structure
  *============================================================================*/
 
+// Static per-database metadata shared across all transactions: name, comparators, relocation callback
 	/** Auxiliary DB info.
 	 *	The information here is mostly static/read-only. There is
 	 *	only a single copy of this record in the environment.
@@ -53,6 +54,8 @@ typedef struct MDB_dbx {
  * Database State Flags
  *============================================================================*/
 
+// Tracks per-DB state within a transaction: dirty (modified), stale (needs refresh),
+// new (handle opened this txn), valid (handle usable). Stored in mt_dbflags array.
 /** @defgroup mt_dbflag	Transaction DB Flags
  *	@ingroup internal
  * @{
@@ -67,6 +70,7 @@ enum class DbStateFlags : unsigned char {
 	DupData  = 0x20			/**< DB is #MDB_DUPSORT data */
 };
 
+// Bitwise operators for DbStateFlags: enable combining, testing, and toggling flags
 /** Bitwise OR for DbStateFlags */
 constexpr DbStateFlags operator|(DbStateFlags a, DbStateFlags b) noexcept {
 	return static_cast<DbStateFlags>(static_cast<unsigned char>(a) | static_cast<unsigned char>(b));
@@ -112,6 +116,8 @@ constexpr bool operator!(DbStateFlags a) noexcept {
  * Transaction Flags
  *============================================================================*/
 
+// Transaction state and behavior flags: read-only mode, sync options, error/finished state,
+// dirty/spill tracking, and nested transaction status. Stored in mt_flags.
 /** @defgroup mdb_txn	Transaction Flags
  *	@ingroup internal
  *	@{
@@ -133,6 +139,7 @@ enum class TxnFlags : unsigned {
 	Blocked    = 0x01|0x02|0x10		/**< Finished|Error|HasChild */
 };
 
+// Bitwise operators for TxnFlags: enable combining, testing, and toggling flags
 /** Bitwise OR for TxnFlags */
 constexpr TxnFlags operator|(TxnFlags a, TxnFlags b) noexcept {
 	return static_cast<TxnFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
@@ -183,6 +190,8 @@ constexpr bool operator!(TxnFlags a) noexcept {
  * Transaction Structure
  *============================================================================*/
 
+// Main transaction handle: tracks txn ID, environment, dirty/free pages, DB state arrays,
+// cursors, and nested transaction linkage. Read txns hold reader slot; write txns hold dirty list.
 	/** A database transaction.
 	 *	Every operation requires a transaction handle.
 	 */
@@ -262,6 +271,7 @@ struct MDB_txn {
  * Cursor Stack Constant
  *============================================================================*/
 
+// Maximum B-tree depth for cursor traversal stack; 32 supports 2^32 nodes minimum
 /** Enough space for 2^32 nodes with minimum of 2 keys per node. I.e., plenty.
  * At 4 keys per node, enough for 2^64 nodes, so there's probably no need to
  * raise this on a 64 bit machine.
@@ -272,6 +282,7 @@ constexpr int CURSOR_STACK = 32;
  * Page State Structure (for nested transactions)
  *============================================================================*/
 
+// Saved freelist state for nested transaction rollback: reclaimed pages and last-used ID
 	/** State of FreeDB old pages, stored in the MDB_env */
 typedef struct MDB_pgstate {
 	pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
@@ -282,6 +293,7 @@ typedef struct MDB_pgstate {
  * Nested Transaction Structure
  *============================================================================*/
 
+// Nested transaction wrapper: contains MDB_txn plus saved parent freelist state for rollback
 	/** Nested transaction */
 typedef struct MDB_ntxn {
 	MDB_txn		mnt_txn;		/**< the transaction */
@@ -292,6 +304,7 @@ typedef struct MDB_ntxn {
  * Transaction End Constants
  *============================================================================*/
 
+// Operation codes and flags for mdb_txn_end(): how and why to end a transaction
 /** Names for mdb_txn_end() modes (for debug logging) */
 #define MDB_END_NAMES {"committed", "empty-commit", "abort", "reset", \
 	"reset-tmp", "fail-begin", "fail-beginchild"}
@@ -312,6 +325,7 @@ enum {
  * Transaction DBI Macros
  *============================================================================*/
 
+// Validation macros for checking DBI handles within transaction context
 	/** Check \b txn and \b dbi arguments to a function */
 #define TXN_DBI_EXIST(txn, dbi, validity) \
 	((txn) && (dbi)<(txn)->mt_numdbs && ((txn)->mt_dbflags[dbi] & (validity)))
