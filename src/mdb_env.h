@@ -342,6 +342,18 @@ int mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl);
 #endif
 
 /*============================================================================
+ * Environment Open/Close Function Declarations
+ *============================================================================*/
+
+/** Further setup required for opening an LMDB environment.
+ * Called by mdb_env_open() after file operations.
+ * @param[in] env The environment handle.
+ * @param[in] prev Whether to use the previous (backup) meta page.
+ * @return 0 on success, non-zero on failure.
+ */
+int mdb_env_open2(MDB_env *env, int prev);
+
+/*============================================================================
  * Windows TLS Callback Infrastructure Declarations
  *============================================================================*/
 
