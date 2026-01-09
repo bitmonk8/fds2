@@ -23,13 +23,10 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
     // Verify we can put data in the named database
-    MDB_val key, data;
     char kbuf[] = "testkey";
     char dbuf[] = "testdata";
-    key.mv_size = strlen(kbuf) + 1;
-    key.mv_data = kbuf;
-    data.mv_size = strlen(dbuf) + 1;
-    data.mv_data = dbuf;
+    MDB_val key = {strlen(kbuf) + 1, kbuf};
+    MDB_val data = {strlen(dbuf) + 1, dbuf};
 
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -51,7 +48,7 @@ TEST_CASE("Opening sub-database without MDB_CREATE fails") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     // Try to open non-existent database without MDB_CREATE
-    int rc = mdb_dbi_open(txn, "nonexistent", 0, &dbi);
+    const int rc = mdb_dbi_open(txn, "nonexistent", 0, &dbi);
     CHECK(rc == MDB_NOTFOUND);
 
     mdb_txn_abort(txn);
@@ -61,13 +58,12 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
     srand(test_utils::FIXED_SEED);
-    int count = (rand() % 384) + 64;
+    const int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
 
@@ -75,19 +71,18 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
         values[i] = rand() % 1024;
     }
 
-    MDB_val key, data;
     char sval[32] = "";
     int duplicates = 0;
 
-    key.mv_size = sizeof(int);
-    key.mv_data = sval;
+    MDB_val key = {sizeof(int), sval};
+    MDB_val data{};
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicates++;
             data.mv_size = sizeof(sval);
@@ -113,21 +108,18 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
-    MDB_val key, data;
-    char kbuf[32], dbuf[64];
+    char kbuf[32];
+    char dbuf[64];
 
     for (int i = 0; i < 100; i++) {
         snprintf(kbuf, sizeof(kbuf), "key%03d", i);
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
-        key.mv_size = strlen(kbuf) + 1;
-        key.mv_data = kbuf;
-        data.mv_size = strlen(dbuf) + 1;
-        data.mv_data = dbuf;
+        MDB_val key = {strlen(kbuf) + 1, kbuf};
+        MDB_val data = {strlen(dbuf) + 1, dbuf};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -137,7 +129,10 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
+    MDB_val key{};
+    MDB_val data{};
     int entry_count = 0;
+    int rc = 0;
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
         entry_count++;
     }
@@ -152,21 +147,18 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
-    MDB_val key, data;
-    char kbuf[32], dbuf[64];
+    char kbuf[32];
+    char dbuf[64];
 
     for (int i = 0; i < 50; i++) {
         snprintf(kbuf, sizeof(kbuf), "key%03d", i);
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
-        key.mv_size = strlen(kbuf) + 1;
-        key.mv_data = kbuf;
-        data.mv_size = strlen(dbuf) + 1;
-        data.mv_data = dbuf;
+        MDB_val key = {strlen(kbuf) + 1, kbuf};
+        MDB_val data = {strlen(dbuf) + 1, dbuf};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -177,10 +169,13 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Start from end (MDB_LAST) and navigate backwards
-    rc = mdb_cursor_get(cursor, &key, &data, MDB_LAST);
-    REQUIRE(rc == MDB_SUCCESS);
+    MDB_val key{};
+    MDB_val data{};
+    const int lastRc = mdb_cursor_get(cursor, &key, &data, MDB_LAST);
+    REQUIRE(lastRc == MDB_SUCCESS);
 
     int entry_count = 1;  // Count the LAST entry
+    int rc = 0;
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
         entry_count++;
     }
@@ -195,13 +190,12 @@ TEST_CASE("Deletion in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
     srand(test_utils::FIXED_SEED);
-    int count = (rand() % 384) + 64;
+    const int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
 
@@ -209,12 +203,11 @@ TEST_CASE("Deletion in named sub-database") {
         values[i] = rand() % 1024;
     }
 
-    MDB_val key, data;
     char sval[32] = "";
-    int j = 0;
+    int duplicateCount = 0;
 
-    key.mv_size = sizeof(int);
-    key.mv_data = sval;
+    MDB_val key = {sizeof(int), sval};
+    MDB_val data{};
 
     // Insert values
     for (int i = 0; i < count; i++) {
@@ -222,29 +215,29 @@ TEST_CASE("Deletion in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
-            j++;
+            duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
             REQUIRE(rc == MDB_SUCCESS);
         }
     }
-    (void)j;
+    (void)duplicateCount;
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Random deletion pattern (matching mtest2.c)
     srand(test_utils::FIXED_SEED + 1);
     int deleted = 0;
-    key.mv_data = sval;
+    MDB_val delKey = {sizeof(int), sval};
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
         deleted++;
         txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
-        rc = mdb_del(txn, tenv.dbi, &key, nullptr);
+        const int rc = mdb_del(txn, tenv.dbi, &delKey, nullptr);
         if (rc == MDB_NOTFOUND) {
             deleted--;
             mdb_txn_abort(txn);
@@ -273,25 +266,20 @@ TEST_CASE("Multiple named sub-databases") {
     REQUIRE(mdb_dbi_open(txn, "db3", MDB_CREATE, &dbi3) == MDB_SUCCESS);
 
     // Put different data in each
-    MDB_val key, data;
     char kbuf[] = "key";
-    key.mv_size = strlen(kbuf) + 1;
-    key.mv_data = kbuf;
+    MDB_val key = {strlen(kbuf) + 1, kbuf};
 
     char dbuf1[] = "data_from_db1";
-    data.mv_size = strlen(dbuf1) + 1;
-    data.mv_data = dbuf1;
-    REQUIRE(mdb_put(txn, dbi1, &key, &data, 0) == MDB_SUCCESS);
+    MDB_val data1 = {strlen(dbuf1) + 1, dbuf1};
+    REQUIRE(mdb_put(txn, dbi1, &key, &data1, 0) == MDB_SUCCESS);
 
     char dbuf2[] = "data_from_db2";
-    data.mv_size = strlen(dbuf2) + 1;
-    data.mv_data = dbuf2;
-    REQUIRE(mdb_put(txn, dbi2, &key, &data, 0) == MDB_SUCCESS);
+    MDB_val data2 = {strlen(dbuf2) + 1, dbuf2};
+    REQUIRE(mdb_put(txn, dbi2, &key, &data2, 0) == MDB_SUCCESS);
 
     char dbuf3[] = "data_from_db3";
-    data.mv_size = strlen(dbuf3) + 1;
-    data.mv_data = dbuf3;
-    REQUIRE(mdb_put(txn, dbi3, &key, &data, 0) == MDB_SUCCESS);
+    MDB_val data3 = {strlen(dbuf3) + 1, dbuf3};
+    REQUIRE(mdb_put(txn, dbi3, &key, &data3, 0) == MDB_SUCCESS);
 
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
@@ -322,7 +310,6 @@ TEST_CASE("MDB_MAXDBS limit enforcement") {
                  1);  // Only allow 2 named databases
     MDB_txn *txn = nullptr;
     MDB_dbi dbi1 = 0, dbi2 = 0, dbi3 = 0;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
@@ -331,7 +318,7 @@ TEST_CASE("MDB_MAXDBS limit enforcement") {
     REQUIRE(mdb_dbi_open(txn, "db2", MDB_CREATE, &dbi2) == MDB_SUCCESS);
 
     // Third should fail with MDB_DBS_FULL
-    rc = mdb_dbi_open(txn, "db3", MDB_CREATE, &dbi3);
+    const int rc = mdb_dbi_open(txn, "db3", MDB_CREATE, &dbi3);
     CHECK(rc == MDB_DBS_FULL);
 
     mdb_txn_abort(txn);
@@ -347,10 +334,9 @@ TEST_CASE("Full mtest2.c workflow replication") {
                  test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     MDB_cursor *cursor = nullptr;
-    int rc;
 
     srand(test_utils::FIXED_SEED);
-    int count = (rand() % 384) + 64;
+    const int count = (rand() % 384) + 64;
     int *values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
 
@@ -362,21 +348,20 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id1", MDB_CREATE);
 
-    MDB_val key, data;
     char sval[32] = "";
-    int j = 0;
+    int duplicateCount = 0;
 
-    key.mv_size = sizeof(int);
-    key.mv_data = sval;
+    MDB_val key = {sizeof(int), sval};
+    MDB_val data{};
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
-            j++;
+            duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
@@ -393,34 +378,36 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int read_count = 0;
+    int rc = 0;
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
         read_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
-    CHECK(read_count == count - j);
+    CHECK(read_count == count - duplicateCount);
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
 
     // Phase 3: Random deletion
     srand(test_utils::FIXED_SEED + 1);
-    j = 0;
-    key.mv_data = sval;
+    int deleteCount = 0;
+    MDB_val delKey = {sizeof(int), sval};
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
-        j++;
+        deleteCount++;
         txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
-        rc = mdb_del(txn, tenv.dbi, &key, nullptr);
-        if (rc == MDB_NOTFOUND) {
-            j--;
+        const int delRc = mdb_del(txn, tenv.dbi, &delKey, nullptr);
+        if (delRc == MDB_NOTFOUND) {
+            deleteCount--;
             mdb_txn_abort(txn);
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(delRc == MDB_SUCCESS);
             REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
         }
     }
+    (void)deleteCount;
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
@@ -428,17 +415,19 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Forward (MDB_NEXT)
+    MDB_val navKey{};
+    MDB_val navData{};
     int forward_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = mdb_cursor_get(cursor, &navKey, &navData, MDB_NEXT)) == MDB_SUCCESS) {
         forward_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
 
     // Backward (MDB_PREV) - start from last entry
-    rc = mdb_cursor_get(cursor, &key, &data, MDB_LAST);
-    REQUIRE(rc == MDB_SUCCESS);
+    const int lastRc = mdb_cursor_get(cursor, &navKey, &navData, MDB_LAST);
+    REQUIRE(lastRc == MDB_SUCCESS);
     int backward_count = 1;  // Count the LAST entry
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+    while ((rc = mdb_cursor_get(cursor, &navKey, &navData, MDB_PREV)) == MDB_SUCCESS) {
         backward_count++;
     }
     CHECK(rc == MDB_NOTFOUND);

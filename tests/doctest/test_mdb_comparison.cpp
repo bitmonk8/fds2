@@ -273,7 +273,8 @@ TEST_CASE("mdb_cmp matches actual database ordering") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     MDB_val prev_key = {0, nullptr};
-    MDB_val key, val;
+    MDB_val key{};
+    MDB_val val{};
     int count = 0;
 
     while (mdb_cursor_get(cursor, &key, &val, count == 0 ? MDB_FIRST : MDB_NEXT)
@@ -316,11 +317,11 @@ TEST_CASE("mdb_dcmp matches actual duplicate ordering") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     MDB_val prev_val = {0, nullptr};
-    MDB_val k, val;
-    k = key;
+    MDB_val k = key;
+    MDB_val val{};
     int count = 0;
 
-    int rc = mdb_cursor_get(cursor, &k, &val, MDB_SET);
+    const int rc = mdb_cursor_get(cursor, &k, &val, MDB_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
