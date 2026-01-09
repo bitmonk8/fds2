@@ -12,7 +12,7 @@ from textual.app import App, ComposeResult
 
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
-from textual.widgets import Footer, Header, Input
+from textual.widgets import Footer, Header
 
 from .events import (
     ActivityUpdate,
@@ -30,11 +30,9 @@ from .events import (
     StateUpdated,
     SubtaskCompleted,
     SubtaskStarted,
-    UserInputRequested,
-    UserInputProvided,
 )
 from .log_handler import TUILogHandler
-from .widgets import ActivityPanel, ConversationPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
+from .widgets import ActivityPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
 from ..state import cleanup_state_file
 
 
@@ -114,11 +112,6 @@ class EpicApp(App):
         self._initial_output_tokens = initial_output_tokens
         self._initial_cached_tokens = initial_cached_tokens
         self._initial_session_count = initial_session_count
-        # Async input synchronization
-        self._input_event: asyncio.Event = asyncio.Event()
-        self._input_response: str = ""
-        # Multiline input accumulator (backslash continuation)
-        self._input_lines: list[str] = []
         # Track orchestrator task
         self._orchestrator_task: Optional[asyncio.Task] = None
         # Screenshot counter for chronological numbering
@@ -133,7 +126,6 @@ class EpicApp(App):
             TaskTreePanel(id="task-tree"),
             Vertical(
                 ActivityPanel(id="activity"),
-                ConversationPanel(id="conversation"),
                 StreamPanel(id="stream"),
                 LogPanel(id="logs"),
                 id="right-panels",
@@ -209,20 +201,8 @@ class EpicApp(App):
         emitter = TUIEmitter(self)
 
         async def user_input(prompt: str) -> str:
-            """Await user input via TUI."""
-            self._input_event.clear()
-            self._input_response = ""
-
-            # Request input from TUI
-            self.post_message(UserInputRequested(prompt))
-
-            # Wait for user to provide input
-            try:
-                await asyncio.wait_for(self._input_event.wait(), timeout=3600)  # 1 hour timeout
-            except asyncio.TimeoutError:
-                return ""
-
-            return self._input_response
+            """User input callback (unused - requirements captured pre-TUI)."""
+            return ""
 
         def user_output(message: str) -> None:
             self.post_message(ActivityUpdate(message.strip()))
@@ -349,55 +329,8 @@ class EpicApp(App):
         stream = self.query_one("#stream", StreamPanel)
         stream.clear()
 
-    def on_user_input_requested(self, event: UserInputRequested) -> None:
-        """Handle request for user input from orchestrator."""
-        conversation = self.query_one("#conversation", ConversationPanel)
-        conversation.add_class("active")
-        conversation.show_prompt(event.prompt)
-
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        """Handle user input submission."""
-        if event.input.id == "conversation-input":
-            line = event.value
-            conversation = self.query_one("#conversation", ConversationPanel)
-
-            # Check for backslash continuation
-            if line.endswith("\\"):
-                # Accumulate line (strip trailing backslash)
-                self._input_lines.append(line[:-1])
-                conversation.clear_input()
-                # Update placeholder to show continuation mode
-                try:
-                    inp = conversation.query_one("#conversation-input", Input)
-                    inp.placeholder = "... (continue, or press Enter to submit)"
-                except Exception:
-                    pass
-                return
-
-            # Final line - combine with accumulated lines
-            self._input_lines.append(line)
-            user_text = "\n".join(self._input_lines).strip()
-            self._input_lines.clear()
-
-            # Show user's response in conversation
-            if user_text:
-                conversation.add_message("user", user_text)
-            conversation.clear_input()
-            conversation.input_enabled = False
-
-            # Reset placeholder
-            try:
-                inp = conversation.query_one("#conversation-input", Input)
-                inp.placeholder = "Type your response..."
-            except Exception:
-                pass
-
-            # Signal the async orchestrator
-            self._input_response = user_text
-            self._input_event.set()
-
     def on_phase_started(self, event: PhaseStarted) -> None:
-        """Handle phase start - show/hide conversation panel."""
+        """Handle phase start."""
         tree = self.query_one("#task-tree", TaskTreePanel)
         activity = self.query_one("#activity", ActivityPanel)
 
@@ -416,13 +349,6 @@ class EpicApp(App):
             summary.current_phase = event.phase
             tree.update_phase_status(event.phase, "running")
             activity.activity = f"Phase: {event.phase}"
-
-            # Show conversation panel only during REQUIREMENTS_CAPTURE
-            conversation = self.query_one("#conversation", ConversationPanel)
-            if event.phase == "REQUIREMENTS_CAPTURE":
-                conversation.add_class("active")
-            else:
-                conversation.remove_class("active")
 
     def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
         """Handle execute sub-phase start (Analyze, Implement, Verify, Commit)."""
