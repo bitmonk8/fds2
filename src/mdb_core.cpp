@@ -157,9 +157,11 @@ mdb_dcmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
 MDB_page *
 mdb_page_malloc(MDB_txn *txn, unsigned num)
 {
-	MDB_env *env = txn->mt_env;
+	MDB_env *const env = txn->mt_env;
 	MDB_page *ret = env->me_dpages;
-	size_t psize = env->me_psize, sz = psize, off;
+	size_t psize = env->me_psize;
+	size_t sz = psize;
+	size_t off = 0;
 	/* For ! #MDB_NOMEMINIT, psize counts how much to init.
 	 * For a single page alloc, we init everything after the page header.
 	 * For multi-page, we init the final page; if the caller needed that
@@ -226,11 +228,11 @@ mdb_dpage_free(MDB_env *env, MDB_page *dp)
 void
 mdb_dlist_free(MDB_txn *txn)
 {
-	MDB_env *env = txn->mt_env;
-	MDB_ID2L dl = txn->mt_u.dirty_list;
-	unsigned i, n = (unsigned)dl[0].mid;
+	MDB_env *const env = txn->mt_env;
+	const MDB_ID2L dl = txn->mt_u.dirty_list;
+	const unsigned n = (unsigned)dl[0].mid;
 
-	for (i = 1; i <= n; i++) {
+	for (unsigned i = 1; i <= n; i++) {
 		mdb_dpage_free(env, (MDB_page *)dl[i].mptr);
 	}
 	dl[0].mid = 0;
@@ -240,14 +242,12 @@ mdb_dlist_free(MDB_txn *txn)
 void
 mdb_page_unref(MDB_txn *txn, MDB_page *mp)
 {
-	pgno_t pgno;
-	MDB_ID3L tl = txn->mt_rpages;
-	unsigned x, rem;
+	const MDB_ID3L tl = txn->mt_rpages;
 	if (mp->mp_flags & (P_SUBP|P_DIRTY))
 		return;
-	rem = mp->mp_pgno & (MDB_RPAGE_CHUNK-1);
-	pgno = mp->mp_pgno ^ rem;
-	x = mdb_mid3l_search(tl, pgno);
+	const unsigned rem = mp->mp_pgno & (MDB_RPAGE_CHUNK-1);
+	const pgno_t pgno = mp->mp_pgno ^ rem;
+	unsigned x = mdb_mid3l_search(tl, pgno);
 	if (x != tl[0].mid && tl[x+1].mid == mp->mp_pgno)
 		x++;
 	if (tl[x].mref)
@@ -274,17 +274,17 @@ int
 mdb_page_loose(MDB_cursor *mc, MDB_page *mp)
 {
 	int loose = 0;
-	pgno_t pgno = mp->mp_pgno;
-	MDB_txn *txn = mc->mc_txn;
+	const pgno_t pgno = mp->mp_pgno;
+	MDB_txn *const txn = mc->mc_txn;
 
 	if ((mp->mp_flags & P_DIRTY) && mc->mc_dbi != FREE_DBI) {
 		if (txn->mt_parent) {
-			MDB_ID2 *dl = txn->mt_u.dirty_list;
+			MDB_ID2 *const dl = txn->mt_u.dirty_list;
 			/* If txn has a parent, make sure the page is in our
 			 * dirty list.
 			 */
 			if (dl[0].mid) {
-				unsigned x = mdb_mid2l_search(dl, pgno);
+				const unsigned x = mdb_mid2l_search(dl, pgno);
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					if (mp != dl[x].mptr) { /* bad cursor? */
 						mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -307,7 +307,7 @@ mdb_page_loose(MDB_cursor *mc, MDB_page *mp)
 		txn->mt_loose_count++;
 		mp->mp_flags |= P_LOOSE;
 	} else {
-		int rc = mdb_midl_append(&txn->mt_free_pgs, pgno);
+		const int rc = mdb_midl_append(&txn->mt_free_pgs, pgno);
 		if (rc)
 			return rc;
 	}
@@ -329,13 +329,13 @@ int
 mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all)
 {
 	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
-	MDB_txn *txn = mc->mc_txn;
-	MDB_cursor *m3, *m0 = mc;
-	MDB_xcursor *mx;
-	MDB_page *dp, *mp;
-	MDB_node *leaf;
+	MDB_txn *const txn = mc->mc_txn;
+	MDB_cursor *m3 = nullptr;
+	MDB_cursor *const m0 = mc;
+	MDB_xcursor *mx = nullptr;
+	MDB_page *mp = nullptr;
 	unsigned i, j;
-	int rc = MDB_SUCCESS, level;
+	int rc = MDB_SUCCESS;
 
 	/* Mark pages seen by cursors: First m0, then tracked cursors */
 	for (i = txn->mt_numdbs;; ) {
@@ -353,7 +353,7 @@ mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all)
 					break;
 				if (! (mp && (mp->mp_flags & P_LEAF)))
 					break;
-				leaf = NODEPTR(mp, m3->mc_ki[j-1]);
+				MDB_node *const leaf = NODEPTR(mp, m3->mc_ki[j-1]);
 				if (!(leaf->mn_flags & F_SUBDATA))
 					break;
 			}
@@ -369,9 +369,11 @@ mark_done:
 		/* Mark dirty root pages */
 		for (i=0; i<txn->mt_numdbs; i++) {
 			if (txn->mt_dbflags[i] & DB_DIRTY) {
-				pgno_t pgno = txn->mt_dbs[i].md_root;
+				const pgno_t pgno = txn->mt_dbs[i].md_root;
 				if (pgno == P_INVALID)
 					continue;
+				MDB_page *dp = nullptr;
+				int level = 0;
 				if ((rc = mdb_page_get(m0, pgno, &dp, &level)) != MDB_SUCCESS)
 					break;
 				if ((dp->mp_flags & Mask) == pflags && level <= 1)
@@ -425,10 +427,9 @@ mark_done:
 int
 mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 {
-	MDB_txn *txn = m0->mc_txn;
-	MDB_page *dp;
-	MDB_ID2L dl = txn->mt_u.dirty_list;
-	unsigned int i, j, need;
+	MDB_txn *const txn = m0->mc_txn;
+	const MDB_ID2L dl = txn->mt_u.dirty_list;
+	unsigned int i, need;
 	int rc;
 
 	if (m0->mc_flags & C_SUB)
@@ -454,14 +455,14 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 			return ENOMEM;
 	} else {
 		/* purge deleted slots */
-		MDB_IDL sl = txn->mt_spill_pgs;
-		unsigned int num = (unsigned int)sl[0];
-		j=0;
+		const MDB_IDL sl = txn->mt_spill_pgs;
+		const unsigned int num = (unsigned int)sl[0];
+		unsigned int purgeIdx = 0;
 		for (i=1; i<=num; i++) {
 			if (!(sl[i] & 1))
-				sl[++j] = sl[i];
+				sl[++purgeIdx] = sl[i];
 		}
-		sl[0] = j;
+		sl[0] = purgeIdx;
 	}
 
 	/* Preserve pages which may soon be dirtied again */
@@ -481,8 +482,8 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 	/* Save the page IDs of all the pages we're flushing */
 	/* flush from the tail forward, this saves a lot of shifting later on. */
 	for (i=(unsigned)dl[0].mid; i && need; i--) {
-		MDB_ID pn = dl[i].mid << 1;
-		dp = (MDB_page *)dl[i].mptr;
+		const MDB_ID pn = dl[i].mid << 1;
+		MDB_page *const dp = (MDB_page *)dl[i].mptr;
 		if (dp->mp_flags & (P_LOOSE|P_KEEP))
 			continue;
 		/* Can't spill twice, make sure it's not already in a parent's
@@ -492,8 +493,8 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 			MDB_txn *tx2;
 			for (tx2 = txn->mt_parent; tx2; tx2 = tx2->mt_parent) {
 				if (tx2->mt_spill_pgs) {
-					j = mdb_midl_search(tx2->mt_spill_pgs, pn);
-					if (j <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[j] == pn) {
+					const unsigned int searchIdx = mdb_midl_search(tx2->mt_spill_pgs, pn);
+					if (searchIdx <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[searchIdx] == pn) {
 						dp->mp_flags |= P_KEEP;
 						break;
 					}
@@ -527,12 +528,12 @@ done:
 txnid_t
 mdb_find_oldest(MDB_txn *txn)
 {
-	txnid_t mr, oldest = txn->mt_txnid - 1;
+	txnid_t oldest = txn->mt_txnid - 1;
 	if (txn->mt_env->me_txns) {
-		MDB_reader *r = txn->mt_env->me_txns->mti_readers;
+		MDB_reader *const r = txn->mt_env->me_txns->mti_readers;
 		for (unsigned i = txn->mt_env->me_txns->mti_numreaders; i-- > 0; ) {
 			if (r[i].mr_pid) {
-				mr = r[i].mr_txnid;
+				const txnid_t mr = r[i].mr_txnid;
 				if (oldest > mr)
 					oldest = mr;
 			}
@@ -548,8 +549,7 @@ mdb_find_oldest(MDB_txn *txn)
 void
 mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
 {
-	MDB_ID2 mid;
-	int rc, (*insert)(MDB_ID2L, MDB_ID2 *);
+	int (*insert)(MDB_ID2L, MDB_ID2 *);
 #ifdef _WIN32	/* With Windows we always write dirty pages with WriteFile,
 				 * so we always want them ordered */
 	insert = mdb_mid2l_insert;
@@ -560,9 +560,10 @@ mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
 	else
 		insert = mdb_mid2l_insert;
 #endif
+	MDB_ID2 mid;
 	mid.mid = mp->mp_pgno;
 	mid.mptr = mp;
-	rc = insert(txn->mt_u.dirty_list, &mid);
+	const int rc = insert(txn->mt_u.dirty_list, &mid);
 	mdb_tassert(txn, rc == 0);
 	txn->mt_dirty_room--;
 }
