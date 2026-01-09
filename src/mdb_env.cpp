@@ -2254,9 +2254,8 @@ mdb_env_close0(MDB_env *env, int excl)
 	if (env->me_txn0 && env->me_txn0->mt_rpages)
 		free(env->me_txn0->mt_rpages);
 	if (env->me_rpages) {
-		MDB_ID3L el = env->me_rpages;
-		unsigned int x;
-		for (x=1; x<=el[0].mid; x++)
+		MDB_ID3L const el = env->me_rpages;
+		for (unsigned int x = 1; x <= el[0].mid; x++)
 			munmap(el[x].mptr, el[x].mcnt * env->me_psize);
 		free(el);
 	}
@@ -2299,7 +2298,7 @@ mdb_env_close0(MDB_env *env, int excl)
 	if (env->me_fd != INVALID_HANDLE_VALUE)
 		(void) close(env->me_fd);
 	if (env->me_txns) {
-		MDB_PID_T pid = getpid();
+		const MDB_PID_T pid = getpid();
 		/* Clearing readers is done in this function because
 		 * me_txkey with its destructor must be disabled first.
 		 *
@@ -2378,13 +2377,12 @@ mdb_env_close0(MDB_env *env, int excl)
 void ESECT
 mdb_env_close(MDB_env *env)
 {
-	MDB_page *dp;
-
 	if (env == nullptr)
 		return;
 
 	MDB_TRACE(("%p", env));
 	VGMEMP_DESTROY(env);
+	MDB_page *dp = nullptr;
 	while ((dp = env->me_dpages) != nullptr) {
 		VGMEMP_DEFINED(&dp->mp_next, sizeof(dp->mp_next));
 		env->me_dpages = dp->mp_next;
@@ -2431,12 +2429,10 @@ mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
 int ESECT
 mdb_env_stat(MDB_env *env, MDB_stat *arg)
 {
-	MDB_meta *meta;
-
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
 
-	meta = mdb_env_pick_meta(env);
+	MDB_meta *const meta = mdb_env_pick_meta(env);
 
 	return mdb_stat0(env, &meta->mm_dbs[MAIN_DBI], arg);
 }
@@ -2450,12 +2446,10 @@ mdb_env_stat(MDB_env *env, MDB_stat *arg)
 int ESECT
 mdb_env_info(MDB_env *env, MDB_envinfo *arg)
 {
-	MDB_meta *meta;
-
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
 
-	meta = mdb_env_pick_meta(env);
+	MDB_meta *const meta = mdb_env_pick_meta(env);
 	arg->me_mapaddr = meta->mm_address;
 	arg->me_last_pgno = meta->mm_last_pg;
 	arg->me_last_txnid = meta->mm_txnid;
@@ -2480,21 +2474,19 @@ mdb_env_info(MDB_env *env, MDB_envinfo *arg)
 int ESECT
 mdb_reader_list(MDB_env *env, MDB_msg_func *func, void *ctx)
 {
-	unsigned int i, rdrs;
-	MDB_reader *mr;
-	char buf[64];
-	int rc = 0, first = 1;
-
 	if (!env || !func)
 		return -1;
 	if (!env->me_txns) {
 		return func("(no reader locks)\n", ctx);
 	}
-	rdrs = env->me_txns->mti_numreaders;
-	mr = env->me_txns->mti_readers;
-	for (i=0; i<rdrs; i++) {
+	const unsigned int rdrs = env->me_txns->mti_numreaders;
+	MDB_reader *const mr = env->me_txns->mti_readers;
+	char buf[64];
+	int rc = 0;
+	int first = 1;
+	for (unsigned int i = 0; i < rdrs; i++) {
 		if (mr[i].mr_pid) {
-			txnid_t	txnid = mr[i].mr_txnid;
+			const txnid_t txnid = mr[i].mr_txnid;
 			snprintf(buf, sizeof(buf), txnid == (txnid_t)-1 ?
 				"%10d %" Z "x -\n" : "%10d %" Z "x %" Yu "\n",
 				(int)mr[i].mr_pid, (size_t)mr[i].mr_tid, txnid);
@@ -2591,25 +2583,22 @@ mdb_reader_check(MDB_env *env, int *dead)
 int ESECT
 mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
 {
-	mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
-	unsigned int i, j, rdrs;
-	MDB_reader *mr;
-	MDB_PID_T *pids, pid;
-	int rc = MDB_SUCCESS, count = 0;
-
-	rdrs = env->me_txns->mti_numreaders;
-	pids = (MDB_PID_T *)malloc((rdrs+1) * sizeof(MDB_PID_T));
+	const mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
+	unsigned int rdrs = env->me_txns->mti_numreaders;
+	MDB_PID_T *const pids = (MDB_PID_T *)malloc((rdrs+1) * sizeof(MDB_PID_T));
 	if (!pids)
 		return ENOMEM;
 	pids[0] = 0;
-	mr = env->me_txns->mti_readers;
-	for (i=0; i<rdrs; i++) {
-		pid = mr[i].mr_pid;
+	MDB_reader *const mr = env->me_txns->mti_readers;
+	int rc = MDB_SUCCESS;
+	int count = 0;
+	for (unsigned int i = 0; i < rdrs; i++) {
+		const MDB_PID_T pid = mr[i].mr_pid;
 		if (pid && pid != env->me_pid) {
 			if (mdb_pid_insert(pids, pid) == 0) {
 				if (!mdb_reader_pid(env, Pidcheck, pid)) {
 					/* Stale reader found */
-					j = i;
+					unsigned int j = i;
 					if (rmutex) {
 						if ((rc = LOCK_MUTEX0(rmutex)) != 0) {
 							if ((rc = mdb_mutex_failed(env, rmutex, rc)))
@@ -2661,18 +2650,15 @@ mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
 int ESECT
 mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc)
 {
-	int rlocked, rc2;
-	MDB_meta *meta;
-
 	if (rc == MDB_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
 		rc = MDB_SUCCESS;
-		rlocked = (mutex == env->me_rmutex);
+		const int rlocked = (mutex == env->me_rmutex);
 		if (!rlocked) {
 			/* Keep mti_txnid updated, otherwise next writer can
 			 * overwrite data which latest meta page refers to.
 			 */
-			meta = mdb_env_pick_meta(env);
+			MDB_meta *const meta = mdb_env_pick_meta(env);
 			env->me_txns->mti_txnid = meta->mm_txnid;
 			/* env is hosed if the dead thread was ours */
 			if (env->me_txn) {
@@ -2683,7 +2669,7 @@ mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc)
 		}
 		DPRINTF(("%cmutex owner died, %s", (rlocked ? 'r' : 'w'),
 			(rc ? "this process' env is hosed" : "recovering")));
-		rc2 = mdb_reader_check0(env, rlocked, nullptr);
+		int rc2 = mdb_reader_check0(env, rlocked, nullptr);
 		if (rc2 == 0)
 			rc2 = mdb_mutex_consistent(mutex);
 		if (rc || (rc = rc2)) {
