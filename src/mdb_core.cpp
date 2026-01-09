@@ -2443,40 +2443,35 @@ mdb_node_del(MDB_cursor *mc, int ksize)
 void
 mdb_node_shrink(MDB_page *mp, indx_t indx)
 {
-	MDB_node *node;
-	MDB_page *sp, *xp;
-	char *base;
-	indx_t delta, nsize, len, ptr;
-	int i;
+	MDB_node *const node = NODEPTR(mp, indx);
+	MDB_page *const sp = (MDB_page *)NODEDATA(node);
+	const indx_t delta = SIZELEFT(sp);
+	const indx_t nsize = NODEDSZ(node) - delta;
 
-	node = NODEPTR(mp, indx);
-	sp = (MDB_page *)NODEDATA(node);
-	delta = SIZELEFT(sp);
-	nsize = NODEDSZ(node) - delta;
-
-	/* Prepare to shift upward, set len = length(subpage part to shift) */
+	/* Prepare to shift upward, set shiftLen = length(subpage part to shift) */
+	indx_t shiftLen = 0;
 	if (IS_LEAF2(sp)) {
-		len = nsize;
+		shiftLen = nsize;
 		if (nsize & 1)
 			return;		/* do not make the node uneven-sized */
 	} else {
-		xp = (MDB_page *)((char *)sp + delta); /* destination subpage */
-		for (i = NUMKEYS(sp); --i >= 0; )
-			MP_PTRS(xp)[i] = MP_PTRS(sp)[i] - delta;
-		len = PAGEHDRSZ;
+		MDB_page *const xp = (MDB_page *)((char *)sp + delta); /* destination subpage */
+		for (int nodeIdx = NUMKEYS(sp); --nodeIdx >= 0; )
+			MP_PTRS(xp)[nodeIdx] = MP_PTRS(sp)[nodeIdx] - delta;
+		shiftLen = PAGEHDRSZ;
 	}
 	MP_UPPER(sp) = MP_LOWER(sp);
 	COPY_PGNO(MP_PGNO(sp), mp->mp_pgno);
 	SETDSZ(node, nsize);
 
 	/* Shift <lower nodes...initial part of subpage> upward */
-	base = (char *)mp + mp->mp_upper + PAGEBASE;
-	memmove(base + delta, base, (char *)sp + len - base);
+	char *const base = (char *)mp + mp->mp_upper + PAGEBASE;
+	memmove(base + delta, base, (char *)sp + shiftLen - base);
 
-	ptr = mp->mp_ptrs[indx];
-	for (i = NUMKEYS(mp); --i >= 0; ) {
-		if (mp->mp_ptrs[i] <= ptr)
-			mp->mp_ptrs[i] += delta;
+	const indx_t ptr = mp->mp_ptrs[indx];
+	for (int keyIdx = NUMKEYS(mp); --keyIdx >= 0; ) {
+		if (mp->mp_ptrs[keyIdx] <= ptr)
+			mp->mp_ptrs[keyIdx] += delta;
 	}
 	mp->mp_upper += delta;
 }
@@ -2500,7 +2495,7 @@ mdb_node_shrink(MDB_page *mp, indx_t indx)
 void
 mdb_xcursor_init0(MDB_cursor *mc)
 {
-	MDB_xcursor *mx = mc->mc_xcursor;
+	MDB_xcursor *const mx = mc->mc_xcursor;
 
 	mx->mx_cursor.mc_xcursor = nullptr;
 	mx->mx_cursor.mc_txn = mc->mc_txn;
@@ -2536,7 +2531,7 @@ mdb_xcursor_init0(MDB_cursor *mc)
 void
 mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node)
 {
-	MDB_xcursor *mx = mc->mc_xcursor;
+	MDB_xcursor *const mx = mc->mc_xcursor;
 
 	mx->mx_cursor.mc_flags &= C_SUB|C_ORIG_RDONLY|C_WRITEMAP;
 	if (node->mn_flags & F_SUBDATA) {
@@ -2545,7 +2540,7 @@ mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node)
 		mx->mx_cursor.mc_snum = 0;
 		mx->mx_cursor.mc_top = 0;
 	} else {
-		MDB_page *fp = (MDB_page *)NODEDATA(node);
+		MDB_page *const fp = (MDB_page *)NODEDATA(node);
 		mx->mx_db.md_pad = 0;
 		mx->mx_db.md_flags = 0;
 		mx->mx_db.md_depth = 1;
@@ -2592,7 +2587,7 @@ mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node)
 void
 mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
 {
-	MDB_xcursor *mx = mc->mc_xcursor;
+	MDB_xcursor *const mx = mc->mc_xcursor;
 
 	if (new_dupdata) {
 		mx->mx_cursor.mc_snum = 1;
@@ -2626,18 +2621,12 @@ mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
 int
 mdb_update_key(MDB_cursor *mc, MDB_val *key)
 {
-	MDB_page		*mp;
-	MDB_node		*node;
-	char			*base;
-	size_t			 len;
-	int				 delta, ksize, oksize;
-	indx_t			 ptr, i, numkeys, indx;
 	DKBUF;
 
-	indx = mc->mc_ki[mc->mc_top];
-	mp = mc->mc_pg[mc->mc_top];
-	node = NODEPTR(mp, indx);
-	ptr = mp->mp_ptrs[indx];
+	const indx_t indx = mc->mc_ki[mc->mc_top];
+	MDB_page *const mp = mc->mc_pg[mc->mc_top];
+	MDB_node *node = NODEPTR(mp, indx);
+	const indx_t ptr = mp->mp_ptrs[indx];
 #if MDB_DEBUG
 	{
 		MDB_val	k2;
@@ -2653,30 +2642,29 @@ mdb_update_key(MDB_cursor *mc, MDB_val *key)
 #endif
 
 	/* Sizes must be 2-byte aligned. */
-	ksize = EVEN(key->mv_size);
-	oksize = EVEN(node->mn_ksize);
-	delta = ksize - oksize;
+	const int ksize = EVEN(key->mv_size);
+	const int oksize = EVEN(node->mn_ksize);
+	const int delta = ksize - oksize;
 
 	/* Shift node contents if EVEN(key length) changed. */
 	if (delta) {
 		if (delta > 0 && SIZELEFT(mp) < delta) {
-			pgno_t pgno;
 			/* not enough space left, do a delete and split */
 			DPRINTF(("Not enough room, delta = %d, splitting...", delta));
-			pgno = NODEPGNO(node);
+			const pgno_t pgno = NODEPGNO(node);
 			mdb_node_del(mc, 0);
 			return mdb_page_split(mc, key, nullptr, pgno, MDB_SPLIT_REPLACE);
 		}
 
-		numkeys = NUMKEYS(mp);
-		for (i = 0; i < numkeys; i++) {
+		const indx_t numkeys = NUMKEYS(mp);
+		for (indx_t i = 0; i < numkeys; i++) {
 			if (mp->mp_ptrs[i] <= ptr)
 				mp->mp_ptrs[i] -= delta;
 		}
 
-		base = (char *)mp + mp->mp_upper + PAGEBASE;
-		len = ptr - mp->mp_upper + NODESIZE;
-		memmove(base - delta, base, len);
+		char *const base = (char *)mp + mp->mp_upper + PAGEBASE;
+		const size_t shiftLen = ptr - mp->mp_upper + NODESIZE;
+		memmove(base - delta, base, shiftLen);
 		mp->mp_upper -= delta;
 
 		node = NODEPTR(mp, indx);
