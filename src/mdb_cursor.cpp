@@ -80,11 +80,10 @@ char *mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf);
 void
 mdb_cursor_unref(MDB_cursor *mc)
 {
-	int i;
 	if (mc->mc_txn->mt_rpages[0].mid) {
 		if (!mc->mc_snum || !mc->mc_pg[0] || IS_SUBP(mc->mc_pg[0]))
 			return;
-		for (i=0; i<mc->mc_snum; i++)
+		for (int i = 0; i < mc->mc_snum; i++)
 			mdb_page_unref(mc->mc_txn, mc->mc_pg[i]);
 		if (mc->mc_ovpg) {
 			mdb_page_unref(mc->mc_txn, mc->mc_ovpg);
@@ -161,20 +160,14 @@ mdb_cursor_push(MDB_cursor *mc, MDB_page *mp)
 int
 mdb_cursor_sibling(MDB_cursor *mc, int move_right)
 {
-	int		 rc;
-	MDB_node	*indx;
-	MDB_page	*mp;
 #ifdef MDB_VL32
-	MDB_page	*op;
+	MDB_page *const op = mc->mc_pg[mc->mc_top];
 #endif
 
 	if (mc->mc_snum < 2) {
 		return MDB_NOTFOUND;		/* root has no siblings */
 	}
 
-#ifdef MDB_VL32
-	op = mc->mc_pg[mc->mc_top];
-#endif
 	mdb_cursor_pop(mc);
 	DPRINTF(("parent page is page %" Yu", index %u",
 		mc->mc_pg[mc->mc_top]->mp_pgno, mc->mc_ki[mc->mc_top]));
@@ -183,11 +176,12 @@ mdb_cursor_sibling(MDB_cursor *mc, int move_right)
 		       : (mc->mc_ki[mc->mc_top] == 0)) {
 		DPRINTF(("no more keys left, moving to %s sibling",
 		    move_right ? "right" : "left"));
-		if ((rc = mdb_cursor_sibling(mc, move_right)) != MDB_SUCCESS) {
+		const int siblingRc = mdb_cursor_sibling(mc, move_right);
+		if (siblingRc != MDB_SUCCESS) {
 			/* undo cursor_pop before returning */
 			mc->mc_top++;
 			mc->mc_snum++;
-			return rc;
+			return siblingRc;
 		}
 	} else {
 		if (move_right)
@@ -201,11 +195,13 @@ mdb_cursor_sibling(MDB_cursor *mc, int move_right)
 
 	MDB_PAGE_UNREF(mc->mc_txn, op);
 
-	indx = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-	if ((rc = mdb_page_get(mc, NODEPGNO(indx), &mp, nullptr)) != 0) {
+	MDB_node *const indx = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+	MDB_page *mp = nullptr;
+	const int pageRc = mdb_page_get(mc, NODEPGNO(indx), &mp, nullptr);
+	if (pageRc != 0) {
 		/* mc will be inconsistent if caller does mc_snum++ as above */
 		mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
-		return rc;
+		return pageRc;
 	}
 
 	mdb_cursor_push(mc, mp);
@@ -222,17 +218,13 @@ mdb_cursor_sibling(MDB_cursor *mc, int move_right)
 int
 mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 {
-	MDB_page	*mp;
-	MDB_node	*leaf;
-	int rc;
-
 	if ((mc->mc_flags & C_DEL && op == MDB_NEXT_DUP))
 		return MDB_NOTFOUND;
 
 	if (!(mc->mc_flags & C_INITIALIZED))
 		return mdb_cursor_first(mc, key, data);
 
-	mp = mc->mc_pg[mc->mc_top];
+	MDB_page *mp = mc->mc_pg[mc->mc_top];
 
 	if (mc->mc_flags & C_EOF) {
 		if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mp)-1)
@@ -241,14 +233,14 @@ mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 	}
 
 	if (mc->mc_db->md_flags & MDB_DUPSORT) {
-		leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
-		if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+		MDB_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+		if (F_ISSET(dupLeaf->mn_flags, F_DUPDATA)) {
 			if (op == MDB_NEXT || op == MDB_NEXT_DUP) {
-				rc = mdb_cursor_next(&mc->mc_xcursor->mx_cursor, data, nullptr, MDB_NEXT);
-				if (op != MDB_NEXT || rc != MDB_NOTFOUND) {
-					if (rc == MDB_SUCCESS)
-						MDB_GET_KEY(leaf, key);
-					return rc;
+				const int xcursorRc = mdb_cursor_next(&mc->mc_xcursor->mx_cursor, data, nullptr, MDB_NEXT);
+				if (op != MDB_NEXT || xcursorRc != MDB_NOTFOUND) {
+					if (xcursorRc == MDB_SUCCESS)
+						MDB_GET_KEY(dupLeaf, key);
+					return xcursorRc;
 				}
 			}
 			else {
@@ -270,9 +262,10 @@ mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 
 	if (mc->mc_ki[mc->mc_top] + 1u >= NUMKEYS(mp)) {
 		DPUTS("=====> move to next sibling page");
-		if ((rc = mdb_cursor_sibling(mc, 1)) != MDB_SUCCESS) {
+		const int siblingRc = mdb_cursor_sibling(mc, 1);
+		if (siblingRc != MDB_SUCCESS) {
 			mc->mc_flags |= C_EOF;
-			return rc;
+			return siblingRc;
 		}
 		mp = mc->mc_pg[mc->mc_top];
 		DPRINTF(("next page is %" Yu", key index %u", mp->mp_pgno, mc->mc_ki[mc->mc_top]));
@@ -290,16 +283,17 @@ skip:
 	}
 
 	mdb_cassert(mc, IS_LEAF(mp));
-	leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+	MDB_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 		mdb_xcursor_init1(mc, leaf);
-		rc = mdb_cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
-		if (rc != MDB_SUCCESS)
-			return rc;
+		const int firstRc = mdb_cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
+		if (firstRc != MDB_SUCCESS)
+			return firstRc;
 	} else if (data) {
-		if ((rc = mdb_node_read(mc, leaf, data)) != MDB_SUCCESS)
-			return rc;
+		const int readRc = mdb_node_read(mc, leaf, data);
+		if (readRc != MDB_SUCCESS)
+			return readRc;
 	}
 
 	MDB_GET_KEY(leaf, key);
@@ -313,31 +307,27 @@ skip:
 int
 mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 {
-	MDB_page	*mp;
-	MDB_node	*leaf;
-	int rc;
-
 	if (!(mc->mc_flags & C_INITIALIZED)) {
-		rc = mdb_cursor_last(mc, key, data);
-		if (rc)
-			return rc;
+		const int lastRc = mdb_cursor_last(mc, key, data);
+		if (lastRc)
+			return lastRc;
 		mc->mc_ki[mc->mc_top]++;
 	}
 
-	mp = mc->mc_pg[mc->mc_top];
+	MDB_page *mp = mc->mc_pg[mc->mc_top];
 
 	if ((mc->mc_db->md_flags & MDB_DUPSORT) &&
 		mc->mc_ki[mc->mc_top] < NUMKEYS(mp)) {
-		leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
-		if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+		MDB_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+		if (F_ISSET(dupLeaf->mn_flags, F_DUPDATA)) {
 			if (op == MDB_PREV || op == MDB_PREV_DUP) {
-				rc = mdb_cursor_prev(&mc->mc_xcursor->mx_cursor, data, nullptr, MDB_PREV);
-				if (op != MDB_PREV || rc != MDB_NOTFOUND) {
-					if (rc == MDB_SUCCESS) {
-						MDB_GET_KEY(leaf, key);
+				const int xcursorRc = mdb_cursor_prev(&mc->mc_xcursor->mx_cursor, data, nullptr, MDB_PREV);
+				if (op != MDB_PREV || xcursorRc != MDB_NOTFOUND) {
+					if (xcursorRc == MDB_SUCCESS) {
+						MDB_GET_KEY(dupLeaf, key);
 						mc->mc_flags &= ~C_EOF;
 					}
-					return rc;
+					return xcursorRc;
 				}
 			}
 			else {
@@ -357,8 +347,9 @@ mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 
 	if (mc->mc_ki[mc->mc_top] == 0)  {
 		DPUTS("=====> move to prev sibling page");
-		if ((rc = mdb_cursor_sibling(mc, 0)) != MDB_SUCCESS) {
-			return rc;
+		const int siblingRc = mdb_cursor_sibling(mc, 0);
+		if (siblingRc != MDB_SUCCESS) {
+			return siblingRc;
 		}
 		mp = mc->mc_pg[mc->mc_top];
 		mc->mc_ki[mc->mc_top] = NUMKEYS(mp) - 1;
@@ -378,16 +369,17 @@ mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op)
 		return MDB_SUCCESS;
 	}
 
-	leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+	MDB_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 		mdb_xcursor_init1(mc, leaf);
-		rc = mdb_cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
-		if (rc != MDB_SUCCESS)
-			return rc;
+		const int lastRc = mdb_cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
+		if (lastRc != MDB_SUCCESS)
+			return lastRc;
 	} else if (data) {
-		if ((rc = mdb_node_read(mc, leaf, data)) != MDB_SUCCESS)
-			return rc;
+		const int readRc = mdb_node_read(mc, leaf, data);
+		if (readRc != MDB_SUCCESS)
+			return readRc;
 	}
 
 	MDB_GET_KEY(leaf, key);
@@ -402,9 +394,8 @@ int
 mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     MDB_cursor_op op, int *exactp)
 {
-	int		 rc;
-	MDB_page	*mp;
-	MDB_node	*leaf = nullptr;
+	int rc;
+	MDB_node *leaf = nullptr;
 	DKBUF;
 
 	if (key->mv_size == 0)
@@ -416,6 +407,7 @@ mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 	}
 
 	/* See if we're already on the right page */
+	MDB_page *mp = nullptr;
 	if (mc->mc_flags & C_INITIALIZED) {
 		MDB_val nodekey;
 
@@ -442,8 +434,7 @@ mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 			goto set1;
 		}
 		if (rc > 0) {
-			unsigned int i;
-			unsigned int nkeys = NUMKEYS(mp);
+			const unsigned int nkeys = NUMKEYS(mp);
 			if (nkeys > 1) {
 				if (MP_FLAGS(mp) & P_LEAF2) {
 					nodekey.mv_data = LEAF2KEY(mp,
@@ -486,7 +477,8 @@ mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 			/* If any parents have right-sibs, search.
 			 * Otherwise, there's nothing further.
 			 */
-			for (i=0; i<mc->mc_top; i++)
+			unsigned int i;
+			for (i = 0; i < mc->mc_top; i++)
 				if (mc->mc_ki[i] <
 					NUMKEYS(mc->mc_pg[i])-1)
 					break;
@@ -551,13 +543,8 @@ set1:
 		if (op == MDB_SET || op == MDB_SET_KEY || op == MDB_SET_RANGE) {
 			rc = mdb_cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		} else {
-			int ex2, *ex2p;
-			if (op == MDB_GET_BOTH) {
-				ex2p = &ex2;
-				ex2 = 0;
-			} else {
-				ex2p = nullptr;
-			}
+			int ex2 = 0;
+			int *const ex2p = (op == MDB_GET_BOTH) ? &ex2 : nullptr;
 			rc = mdb_cursor_set(&mc->mc_xcursor->mx_cursor, data, nullptr, MDB_SET_RANGE, ex2p);
 			if (rc != MDB_SUCCESS)
 				return rc;
@@ -565,10 +552,9 @@ set1:
 	} else if (data) {
 		if (op == MDB_GET_BOTH || op == MDB_GET_BOTH_RANGE) {
 			MDB_val olddata;
-			MDB_cmp_func *dcmp;
 			if ((rc = mdb_node_read(mc, leaf, &olddata)) != MDB_SUCCESS)
 				return rc;
-			dcmp = mc->mc_dbx->md_dcmp;
+			MDB_cmp_func *dcmp = mc->mc_dbx->md_dcmp;
 			if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
 				dcmp = mdb_cmp_clong;
 			rc = dcmp(data, &olddata);
@@ -602,22 +588,19 @@ set1:
 int
 mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 {
-	int		 rc;
-	MDB_node	*leaf;
-
 	if (mc->mc_xcursor) {
 		MDB_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
 		mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
 	}
 
 	if (!(mc->mc_flags & C_INITIALIZED) || mc->mc_top) {
-		rc = mdb_page_search(mc, nullptr, MDB_PS_FIRST);
-		if (rc != MDB_SUCCESS)
-			return rc;
+		const int searchRc = mdb_page_search(mc, nullptr, MDB_PS_FIRST);
+		if (searchRc != MDB_SUCCESS)
+			return searchRc;
 	}
 	mdb_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
 
-	leaf = NODEPTR(mc->mc_pg[mc->mc_top], 0);
+	MDB_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], 0);
 	mc->mc_flags |= C_INITIALIZED;
 	mc->mc_flags &= ~C_EOF;
 
@@ -633,12 +616,13 @@ mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 		mdb_xcursor_init1(mc, leaf);
-		rc = mdb_cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
-		if (rc)
-			return rc;
+		const int firstRc = mdb_cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
+		if (firstRc)
+			return firstRc;
 	} else if (data) {
-		if ((rc = mdb_node_read(mc, leaf, data)) != MDB_SUCCESS)
-			return rc;
+		const int readRc = mdb_node_read(mc, leaf, data);
+		if (readRc != MDB_SUCCESS)
+			return readRc;
 	}
 
 	MDB_GET_KEY(leaf, key);
@@ -652,24 +636,21 @@ mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 int
 mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 {
-	int		 rc;
-	MDB_node	*leaf;
-
 	if (mc->mc_xcursor) {
 		MDB_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
 		mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
 	}
 
 	if (!(mc->mc_flags & C_INITIALIZED) || mc->mc_top) {
-		rc = mdb_page_search(mc, nullptr, MDB_PS_LAST);
-		if (rc != MDB_SUCCESS)
-			return rc;
+		const int searchRc = mdb_page_search(mc, nullptr, MDB_PS_LAST);
+		if (searchRc != MDB_SUCCESS)
+			return searchRc;
 	}
 	mdb_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
 
 	mc->mc_ki[mc->mc_top] = NUMKEYS(mc->mc_pg[mc->mc_top]) - 1;
 	mc->mc_flags |= C_INITIALIZED|C_EOF;
-	leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+	MDB_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 
 	if (IS_LEAF2(mc->mc_pg[mc->mc_top])) {
 		if (key) {
@@ -681,12 +662,13 @@ mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data)
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 		mdb_xcursor_init1(mc, leaf);
-		rc = mdb_cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
-		if (rc)
-			return rc;
+		const int lastRc = mdb_cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
+		if (lastRc)
+			return lastRc;
 	} else if (data) {
-		if ((rc = mdb_node_read(mc, leaf, data)) != MDB_SUCCESS)
-			return rc;
+		const int readRc = mdb_node_read(mc, leaf, data);
+		if (readRc != MDB_SUCCESS)
+			return readRc;
 	}
 
 	MDB_GET_KEY(leaf, key);
@@ -704,9 +686,9 @@ int
 mdb_cursor_get(MDB_cursor *mc, MDB_val *key, MDB_val *data,
     MDB_cursor_op op)
 {
-	int		 rc;
-	int		 exact = 0;
-	int		 (*mfunc)(MDB_cursor *mc, MDB_val *key, MDB_val *data);
+	int rc;
+	int exact = 0;
+	int (*mfunc)(MDB_cursor *mc, MDB_val *key, MDB_val *data) = nullptr;
 
 	if (mc == nullptr)
 		return EINVAL;
@@ -719,8 +701,8 @@ mdb_cursor_get(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 		if (!(mc->mc_flags & C_INITIALIZED)) {
 			rc = EINVAL;
 		} else {
-			MDB_page *mp = mc->mc_pg[mc->mc_top];
-			int nkeys = NUMKEYS(mp);
+			MDB_page *const mp = mc->mc_pg[mc->mc_top];
+			const int nkeys = NUMKEYS(mp);
 			if (!nkeys || mc->mc_ki[mc->mc_top] >= nkeys) {
 				mc->mc_ki[mc->mc_top] = nkeys;
 				rc = MDB_NOTFOUND;
@@ -731,7 +713,7 @@ mdb_cursor_get(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 				key->mv_size = mc->mc_db->md_pad;
 				key->mv_data = LEAF2KEY(mp, mc->mc_ki[mc->mc_top], key->mv_size);
 			} else {
-				MDB_node *leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+				MDB_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 				MDB_GET_KEY(leaf, key);
 				if (data) {
 					if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
@@ -816,7 +798,7 @@ fetchm:
 		else
 			rc = MDB_SUCCESS;
 		if (rc == MDB_SUCCESS) {
-			MDB_cursor *mx = &mc->mc_xcursor->mx_cursor;
+			MDB_cursor *const mx = &mc->mc_xcursor->mx_cursor;
 			if (mx->mc_flags & C_INITIALIZED) {
 				rc = mdb_cursor_sibling(mx, 0);
 				if (rc == MDB_SUCCESS)
@@ -857,7 +839,7 @@ fetchm:
 		}
 		mc->mc_flags &= ~C_EOF;
 		{
-			MDB_node *leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+			MDB_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 				MDB_GET_KEY(leaf, key);
 				rc = mdb_node_read(mc, leaf, data);
@@ -1492,8 +1474,6 @@ mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 int
 mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 {
-	MDB_node	*leaf;
-	MDB_page	*mp;
 	int rc;
 
 	if (mc->mc_txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
@@ -1512,9 +1492,10 @@ mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 	if (rc)
 		return rc;
 
-	mp = mc->mc_pg[mc->mc_top];
+	MDB_page *const mp = mc->mc_pg[mc->mc_top];
 	if (!IS_LEAF(mp))
 		return MDB_CORRUPTED;
+	MDB_node *leaf = nullptr;
 	if (IS_LEAF2(mp))
 		goto del_key;
 	leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
@@ -1610,21 +1591,15 @@ mdb_cursor_del(MDB_cursor *mc, unsigned int flags)
 int
 mdb_cursor_del0(MDB_cursor *mc)
 {
-	int rc;
-	MDB_page *mp;
-	indx_t ki;
-	unsigned int nkeys;
-	MDB_cursor *m2, *m3;
-	MDB_dbi dbi = mc->mc_dbi;
-
-	ki = mc->mc_ki[mc->mc_top];
-	mp = mc->mc_pg[mc->mc_top];
+	const MDB_dbi dbi = mc->mc_dbi;
+	const indx_t ki = mc->mc_ki[mc->mc_top];
+	MDB_page *mp = mc->mc_pg[mc->mc_top];
 	mdb_node_del(mc, static_cast<int>(mc->mc_db->md_pad));
 	mc->mc_db->md_entries--;
 	{
 		/* Adjust other cursors pointing to mp */
-		for (m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
-			m3 = (mc->mc_flags & C_SUB) ? &m2->mc_xcursor->mx_cursor : m2;
+		for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+			MDB_cursor *const m3 = (mc->mc_flags & C_SUB) ? &m2->mc_xcursor->mx_cursor : m2;
 			if (! (m2->mc_flags & m3->mc_flags & C_INITIALIZED))
 				continue;
 			if (m3 == mc || m3->mc_snum < mc->mc_snum)
@@ -1644,7 +1619,8 @@ mdb_cursor_del0(MDB_cursor *mc)
 			}
 		}
 	}
-	rc = mdb_rebalance(mc);
+	int rc = mdb_rebalance(mc);
+	unsigned int nkeys = 0;
 	if (rc)
 		goto fail;
 
@@ -1661,8 +1637,8 @@ mdb_cursor_del0(MDB_cursor *mc)
 	nkeys = NUMKEYS(mp);
 
 	/* Adjust other cursors pointing to mp */
-	for (m2 = mc->mc_txn->mt_cursors[dbi]; !rc && m2; m2=m2->mc_next) {
-		m3 = (mc->mc_flags & C_SUB) ? &m2->mc_xcursor->mx_cursor : m2;
+	for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; !rc && m2; m2 = m2->mc_next) {
+		MDB_cursor *const m3 = (mc->mc_flags & C_SUB) ? &m2->mc_xcursor->mx_cursor : m2;
 		if (!(m2->mc_flags & m3->mc_flags & C_INITIALIZED))
 			continue;
 		if (m3->mc_snum < mc->mc_snum)
@@ -1812,8 +1788,6 @@ mdb_cursor_renew(MDB_txn *txn, MDB_cursor *mc)
 int
 mdb_cursor_count(MDB_cursor *mc, mdb_size_t *countp)
 {
-	MDB_node	*leaf;
-
 	if (mc == nullptr || countp == nullptr)
 		return EINVAL;
 
@@ -1835,7 +1809,7 @@ mdb_cursor_count(MDB_cursor *mc, mdb_size_t *countp)
 		mc->mc_flags ^= C_EOF;
 	}
 
-	leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+	MDB_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 	if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 		*countp = 1;
 	} else {
@@ -1899,21 +1873,18 @@ mdb_cursor_dbi(MDB_cursor *mc)
 void
 mdb_cursor_chk(MDB_cursor *mc)
 {
-	unsigned int i;
-	MDB_node *node;
-	MDB_page *mp;
-
 	if (!mc->mc_snum || !(mc->mc_flags & C_INITIALIZED)) return;
-	for (i=0; i<mc->mc_top; i++) {
-		mp = mc->mc_pg[i];
-		node = NODEPTR(mp, mc->mc_ki[i]);
+	unsigned int i;
+	for (i = 0; i < mc->mc_top; i++) {
+		MDB_page *const mp = mc->mc_pg[i];
+		MDB_node *const node = NODEPTR(mp, mc->mc_ki[i]);
 		if (NODEPGNO(node) != mc->mc_pg[i+1]->mp_pgno)
 			printf("oops!\n");
 	}
 	if (mc->mc_ki[i] >= NUMKEYS(mc->mc_pg[i]))
 		printf("ack!\n");
 	if (XCURSOR_INITED(mc)) {
-		node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+		MDB_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 		if (((node->mn_flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA) &&
 			mc->mc_xcursor->mx_cursor.mc_pg[0] != NODEDATA(node)) {
 			printf("blah!\n");

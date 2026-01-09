@@ -37,10 +37,8 @@
 static THREAD_RET ESECT CALL_CONV
 mdb_env_copythr(void *arg)
 {
-	mdb_copy *my = (mdb_copy *)arg;
-	char *ptr;
-	int toggle = 0, rc;
-	size_t wsize;
+	mdb_copy *const my = (mdb_copy *)arg;
+	int toggle = 0;
 #ifdef _WIN32
 	DWORD len;
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
@@ -51,8 +49,11 @@ mdb_env_copythr(void *arg)
 	sigset_t set;
 	sigemptyset(&set);
 	sigaddset(&set, SIGPIPE);
-	if ((rc = pthread_sigmask(SIG_BLOCK, &set, NULL)) != 0)
-		my->mc_error = rc;
+	{
+		const int sigmaskRc = pthread_sigmask(SIG_BLOCK, &set, NULL);
+		if (sigmaskRc != 0)
+			my->mc_error = sigmaskRc;
+	}
 #endif
 #endif
 
@@ -62,10 +63,10 @@ mdb_env_copythr(void *arg)
 			pthread_cond_wait(&my->mc_cond, &my->mc_mutex);
 		if (my->mc_new == 0 + MDB_EOF) /* 0 buffers, just EOF */
 			break;
-		wsize = my->mc_wlen[toggle];
-		ptr = my->mc_wbuf[toggle];
+		size_t wsize = my->mc_wlen[toggle];
+		char *ptr = my->mc_wbuf[toggle];
 again:
-		rc = MDB_SUCCESS;
+		int rc = MDB_SUCCESS;
 		while (wsize > 0 && !my->mc_error) {
 			DO_WRITE(rc, my->mc_fd, ptr, (DWORD)wsize, len);
 			if (!rc) {
@@ -148,11 +149,6 @@ int ESECT
 mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 {
 	MDB_cursor mc = {};
-	MDB_node *ni;
-	MDB_page *mo, *mp, *leaf;
-	char *buf, *ptr;
-	int rc, toggle;
-	unsigned int i;
 
 	/* Empty DB, nothing to do */
 	if (*pg == P_INVALID)
@@ -162,7 +158,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 	mc.mc_txn = my->mc_txn;
 	mc.mc_flags = my->mc_txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
 
-	rc = mdb_page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
+	int rc = mdb_page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
 	if (rc)
 		return rc;
 	rc = mdb_page_search_root(&mc, nullptr, MDB_PS_FIRST);
@@ -170,33 +166,30 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 		return rc;
 
 	/* Make cursor pages writable */
-	buf = ptr = (char *)malloc(my->mc_env->me_psize * mc.mc_snum);
+	char *const buf = (char *)malloc(my->mc_env->me_psize * mc.mc_snum);
 	if (buf == nullptr)
 		return ENOMEM;
 
-	for (i=0; i<mc.mc_top; i++) {
+	char *ptr = buf;
+	for (unsigned int i = 0; i < mc.mc_top; i++) {
 		mdb_page_copy((MDB_page *)ptr, mc.mc_pg[i], my->mc_env->me_psize);
 		mc.mc_pg[i] = (MDB_page *)ptr;
 		ptr += my->mc_env->me_psize;
 	}
 
 	/* This is writable space for a leaf page. Usually not needed. */
-	leaf = (MDB_page *)ptr;
+	MDB_page *const leaf = (MDB_page *)ptr;
 
-	toggle = my->mc_toggle;
+	int toggle = my->mc_toggle;
 	while (mc.mc_snum > 0) {
-		unsigned n;
-		mp = mc.mc_pg[mc.mc_top];
-		n = NUMKEYS(mp);
+		MDB_page *mp = mc.mc_pg[mc.mc_top];
+		const unsigned int n = NUMKEYS(mp);
 
 		if (IS_LEAF(mp)) {
 			if (!IS_LEAF2(mp) && !(flags & F_DUPDATA)) {
-				for (i=0; i<n; i++) {
-					ni = NODEPTR(mp, i);
+				for (unsigned int i = 0; i < n; i++) {
+					MDB_node *ni = NODEPTR(mp, i);
 					if (ni->mn_flags & F_BIGDATA) {
-						MDB_page *omp;
-						pgno_t pg;
-
 						/* Need writable leaf */
 						if (mp != leaf) {
 							mc.mc_pg[mc.mc_top] = leaf;
@@ -205,9 +198,11 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 							ni = NODEPTR(mp, i);
 						}
 
-						memcpy(&pg, NODEDATA(ni), sizeof(pg));
+						pgno_t ovpg;
+						memcpy(&ovpg, NODEDATA(ni), sizeof(ovpg));
 						memcpy(NODEDATA(ni), &my->mc_next_pgno, sizeof(pgno_t));
-						rc = mdb_page_get(&mc, pg, &omp, nullptr);
+						MDB_page *omp = nullptr;
+						rc = mdb_page_get(&mc, ovpg, &omp, nullptr);
 						if (rc)
 							goto done;
 						if (my->mc_wlen[toggle] >= MDB_WBUF) {
@@ -216,7 +211,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 								goto done;
 							toggle = my->mc_toggle;
 						}
-						mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
+						MDB_page *const mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
 						memcpy(mo, omp, my->mc_env->me_psize);
 						mo->mp_pgno = my->mc_next_pgno;
 						my->mc_next_pgno += omp->mp_pages;
@@ -253,11 +248,10 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 		} else {
 			mc.mc_ki[mc.mc_top]++;
 			if (mc.mc_ki[mc.mc_top] < n) {
-				pgno_t pg;
 again:
-				ni = NODEPTR(mp, mc.mc_ki[mc.mc_top]);
-				pg = NODEPGNO(ni);
-				rc = mdb_page_get(&mc, pg, &mp, nullptr);
+				MDB_node *const branchNode = NODEPTR(mp, mc.mc_ki[mc.mc_top]);
+				const pgno_t branchPg = NODEPGNO(branchNode);
+				rc = mdb_page_get(&mc, branchPg, &mp, nullptr);
 				if (rc)
 					goto done;
 				mc.mc_top++;
@@ -280,14 +274,14 @@ again:
 				goto done;
 			toggle = my->mc_toggle;
 		}
-		mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
+		MDB_page *const mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
 		mdb_page_copy(mo, mp, my->mc_env->me_psize);
 		mo->mp_pgno = my->mc_next_pgno++;
 		my->mc_wlen[toggle] += my->mc_env->me_psize;
 		if (mc.mc_top) {
 			/* Update parent if there is one */
-			ni = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
-			SETPGNO(ni, mo->mp_pgno);
+			MDB_node *const parentNode = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
+			SETPGNO(parentNode, mo->mp_pgno);
 			mdb_cursor_pop(&mc);
 		} else {
 			/* Otherwise we're done */
@@ -308,12 +302,13 @@ done:
 int ESECT
 mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 {
-	MDB_meta *mm;
-	MDB_page *mp;
+	MDB_meta *mm = nullptr;
+	MDB_page *mp = nullptr;
 	mdb_copy my = {};
 	MDB_txn *txn = nullptr;
 	pthread_t thr;
-	pgno_t root, new_root;
+	pgno_t root = P_INVALID;
+	pgno_t new_root = P_INVALID;
 	int rc = MDB_SUCCESS;
 
 #ifdef _WIN32
@@ -376,14 +371,16 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 	mm = (MDB_meta *)METADATA(mp);
 
 	/* Set metapage 1 with current main DB */
-	root = new_root = txn->mt_dbs[MAIN_DBI].md_root;
+	root = txn->mt_dbs[MAIN_DBI].md_root;
+	new_root = root;
 	if (root != P_INVALID) {
 		/* Count free pages + freeDB pages.  Subtract from last_pg
 		 * to find the new last_pg, which also becomes the new root.
 		 */
 		MDB_ID freecount = 0;
 		MDB_cursor mc;
-		MDB_val key, data;
+		MDB_val key = {};
+		MDB_val data = {};
 		mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
 		while ((rc = mdb_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 			freecount += *(MDB_ID *)data.mv_data;
@@ -446,7 +443,8 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 	MDB_txn *txn = nullptr;
 	mdb_mutexref_t wmutex = nullptr;
 	int rc;
-	mdb_size_t wsize, w3;
+	mdb_size_t wsize;
+	mdb_size_t w3;
 	char *ptr;
 #ifdef _WIN32
 	DWORD len, w2;
@@ -566,11 +564,10 @@ mdb_env_copyfd(MDB_env *env, HANDLE fd)
 int ESECT
 mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags)
 {
-	int rc;
 	MDB_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
-	rc = mdb_fname_init(path, env->me_flags | MDB_NOLOCK, &fname);
+	int rc = mdb_fname_init(path, env->me_flags | MDB_NOLOCK, &fname);
 	if (rc == MDB_SUCCESS) {
 		rc = mdb_fopen(env, &fname, MDB_O_COPY, 0666, &newfd);
 		mdb_fname_destroy(fname);
