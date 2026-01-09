@@ -603,24 +603,30 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 #else
 	enum { Paranoid = 0, Max_retries = INT_MAX /*infinite*/ };
 #endif
-	int rc, retry = num * 60;
-	MDB_txn *txn = mc->mc_txn;
-	MDB_env *env = txn->mt_env;
-	pgno_t pgno, *mop = env->me_pghead;
-	unsigned i, j, mop_len = mop ? (unsigned)mop[0] : 0, n2 = num-1;
-	MDB_page *np;
-	txnid_t oldest = 0, last;
-	MDB_cursor_op op;
-	MDB_cursor m2;
+	int retry = num * 60;
+	MDB_txn *const txn = mc->mc_txn;
+	MDB_env *const env = txn->mt_env;
+	pgno_t *mop = env->me_pghead;
+	unsigned mop_len = mop ? static_cast<unsigned>(mop[0]) : 0;
+	const unsigned n2 = num - 1;
+	txnid_t oldest = 0;
 	int found_old = 0;
+
+	/* Variables needed across goto search_done / goto fail */
+	int rc = 0;
+	pgno_t pgno = 0;
+	unsigned i = 0;
+	MDB_page *np = nullptr;
+	txnid_t last = env->me_pglast;
+	MDB_cursor m2;
 
 	/* If there are any loose pages, just use them */
 	if (num == 1 && txn->mt_loose_pgs) {
-		np = txn->mt_loose_pgs;
-		txn->mt_loose_pgs = NEXT_LOOSE_PAGE(np);
+		MDB_page *const loosePage = txn->mt_loose_pgs;
+		txn->mt_loose_pgs = NEXT_LOOSE_PAGE(loosePage);
 		txn->mt_loose_count--;
-		DPRINTF(("db %d use loose page %" Yu, DDBI(mc), np->mp_pgno));
-		*mp = np;
+		DPRINTF(("db %d use loose page %" Yu, DDBI(mc), loosePage->mp_pgno));
+		*mp = loosePage;
 		return MDB_SUCCESS;
 	}
 
@@ -632,10 +638,8 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 		goto fail;
 	}
 
-	for (op = MDB_FIRST;; op = MDB_NEXT) {
+	for (MDB_cursor_op op = MDB_FIRST;; op = MDB_NEXT) {
 		MDB_val key, data;
-		MDB_node *leaf;
-		pgno_t *idl;
 
 		/* Seek a big enough contiguous page range. Prefer
 		 * pages at the tail, just truncating the list.
@@ -644,7 +648,7 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 			i = mop_len;
 			do {
 				pgno = mop[i];
-				if (mop[i-n2] == pgno+n2)
+				if (mop[i - n2] == pgno + n2)
 					goto search_done;
 			} while (--i > n2);
 			if (--retry < 0)
@@ -653,7 +657,6 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 
 		if (op == MDB_FIRST) {	/* 1st iteration */
 			/* Prepare to fetch more and coalesce */
-			last = env->me_pglast;
 			oldest = env->me_pgoldest;
 			mdb_cursor_init(&m2, txn, FREE_DBI, nullptr);
 #if (MDB_DEVEL) & 2	/* "& 2" so MDB_DEVEL=1 won't hide bugs breaking freeDB */
@@ -686,13 +689,14 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 			if (oldest <= last)
 				break;
 		}
-		rc = mdb_cursor_get(&m2, &key, nullptr, op);
-		if (rc) {
-			if (rc == MDB_NOTFOUND)
+		const int cursorRc = mdb_cursor_get(&m2, &key, nullptr, op);
+		if (cursorRc) {
+			if (cursorRc == MDB_NOTFOUND)
 				break;
+			rc = cursorRc;
 			goto fail;
 		}
-		last = *(txnid_t*)key.mv_data;
+		last = *static_cast<txnid_t*>(key.mv_data);
 		if (oldest <= last) {
 			if (!found_old) {
 				oldest = mdb_find_oldest(txn);
@@ -702,33 +706,41 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 			if (oldest <= last)
 				break;
 		}
-		np = m2.mc_pg[m2.mc_top];
-		leaf = NODEPTR(np, m2.mc_ki[m2.mc_top]);
-		if ((rc = mdb_node_read(&m2, leaf, &data)) != MDB_SUCCESS)
+		MDB_page *const cursorPage = m2.mc_pg[m2.mc_top];
+		MDB_node *const leaf = NODEPTR(cursorPage, m2.mc_ki[m2.mc_top]);
+		const int readRc = mdb_node_read(&m2, leaf, &data);
+		if (readRc != MDB_SUCCESS) {
+			rc = readRc;
 			goto fail;
+		}
 
-		idl = (MDB_ID *) data.mv_data;
-		i = (unsigned)idl[0];
+		pgno_t *const idl = static_cast<MDB_ID*>(data.mv_data);
+		const unsigned idlCount = static_cast<unsigned>(idl[0]);
 		if (!mop) {
-			if (!(env->me_pghead = mop = mdb_midl_alloc(static_cast<int>(i)))) {
+			env->me_pghead = mdb_midl_alloc(static_cast<int>(idlCount));
+			if (!env->me_pghead) {
 				rc = ENOMEM;
 				goto fail;
 			}
+			mop = env->me_pghead;
 		} else {
-			if ((rc = mdb_midl_need(&env->me_pghead, i)) != 0)
+			const int needRc = mdb_midl_need(&env->me_pghead, idlCount);
+			if (needRc != 0) {
+				rc = needRc;
 				goto fail;
+			}
 			mop = env->me_pghead;
 		}
 		env->me_pglast = last;
 #if (MDB_DEBUG) > 1
 		DPRINTF(("IDL read txn %" Yu" root %" Yu" num %u",
-			last, txn->mt_dbs[FREE_DBI].md_root, i));
-		for (j = i; j; j--)
-			DPRINTF(("IDL %" Yu, idl[j]));
+			last, txn->mt_dbs[FREE_DBI].md_root, idlCount));
+		for (unsigned debugJ = idlCount; debugJ; debugJ--)
+			DPRINTF(("IDL %" Yu, idl[debugJ]));
 #endif
 		/* Merge in descending sorted order */
 		mdb_midl_xmerge(mop, idl);
-		mop_len = (unsigned)mop[0];
+		mop_len = static_cast<unsigned>(mop[0]);
 	}
 
 	/* Use new pages from the map when nothing suitable in the freeDB */
@@ -741,11 +753,9 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 	}
 #if defined(_WIN32) && !defined(MDB_VL32)
 	if (!(env->me_flags & MDB_RDONLY)) {
-		void *p;
-		p = (MDB_page *)(env->me_map + env->me_psize * pgno);
+		void *p = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * pgno);
 		p = VirtualAlloc(p, env->me_psize * num, MEM_COMMIT,
-			(env->me_flags & MDB_WRITEMAP) ? PAGE_READWRITE:
-			PAGE_READONLY);
+			(env->me_flags & MDB_WRITEMAP) ? PAGE_READWRITE : PAGE_READONLY);
 		if (!p) {
 			DPUTS("VirtualAlloc failed");
 			rc = ErrCode();
@@ -756,9 +766,10 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 
 search_done:
 	if (env->me_flags & MDB_WRITEMAP) {
-		np = (MDB_page *)(env->me_map + env->me_psize * pgno);
+		np = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * pgno);
 	} else {
-		if (!(np = mdb_page_malloc(txn, num))) {
+		np = mdb_page_malloc(txn, num);
+		if (!np) {
 			rc = ENOMEM;
 			goto fail;
 		}
@@ -766,7 +777,7 @@ search_done:
 	if (i) {
 		mop[0] = mop_len -= num;
 		/* Move any stragglers down */
-		for (j = i-num; j < mop_len; )
+		for (unsigned j = i - num; j < mop_len; )
 			mop[++j] = mop[++i];
 	} else {
 		txn->mt_next_pgno = pgno + num;
@@ -795,16 +806,18 @@ void
 mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize)
 {
 	enum { Align = sizeof(pgno_t) };
-	indx_t upper = src->mp_upper, lower = src->mp_lower, unused = upper-lower;
+	const indx_t upper = src->mp_upper;
+	const indx_t lower = src->mp_lower;
+	indx_t unused = upper - lower;
 
 	/* If page isn't full, just copy the used portion. Adjust
 	 * alignment so memcpy may copy words instead of bytes.
 	 */
 	if ((unused &= -Align) && !IS_LEAF2(src)) {
-		upper = (upper + PAGEBASE) & -Align;
+		const indx_t alignedUpper = (upper + PAGEBASE) & -Align;
 		memcpy(dst, src, (lower + PAGEBASE + (Align-1)) & -Align);
-		memcpy((pgno_t *)((char *)dst+upper), (pgno_t *)((char *)src+upper),
-			psize - upper);
+		memcpy((pgno_t *)((char *)dst + alignedUpper), (pgno_t *)((char *)src + alignedUpper),
+			psize - alignedUpper);
 	} else {
 		memcpy(dst, src, psize - unused);
 	}
@@ -825,24 +838,19 @@ mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize)
 int
 mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret)
 {
-	MDB_env *env = txn->mt_env;
-	const MDB_txn *tx2;
-	unsigned x;
-	pgno_t pgno = mp->mp_pgno, pn = pgno << 1;
+	MDB_env *const env = txn->mt_env;
+	const pgno_t pgno = mp->mp_pgno;
+	const pgno_t pn = pgno << 1;
 
-	for (tx2 = txn; tx2; tx2=tx2->mt_parent) {
+	for (const MDB_txn *tx2 = txn; tx2; tx2 = tx2->mt_parent) {
 		if (!tx2->mt_spill_pgs)
 			continue;
-		x = mdb_midl_search(tx2->mt_spill_pgs, pn);
+		const unsigned x = mdb_midl_search(tx2->mt_spill_pgs, pn);
 		if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
-			MDB_page *np;
-			int num;
 			if (txn->mt_dirty_room == 0)
 				return MDB_TXN_FULL;
-			if (IS_OVERFLOW(mp))
-				num = static_cast<int>(mp->mp_pages);
-			else
-				num = 1;
+			const int num = IS_OVERFLOW(mp) ? static_cast<int>(mp->mp_pages) : 1;
+			MDB_page *np = nullptr;
 			if (env->me_flags & MDB_WRITEMAP) {
 				np = mp;
 			} else {
@@ -888,15 +896,15 @@ mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret)
 int
 mdb_page_touch(MDB_cursor *mc)
 {
-	MDB_page *mp = mc->mc_pg[mc->mc_top], *np;
-	MDB_txn *txn = mc->mc_txn;
-	MDB_cursor *m2, *m3;
-	pgno_t	pgno;
-	int rc;
+	MDB_page *const mp = mc->mc_pg[mc->mc_top];
+	MDB_txn *const txn = mc->mc_txn;
+	MDB_page *np = nullptr;
+	pgno_t pgno = 0;
+	int rc = 0;
+	MDB_cursor *m2 = nullptr;
 
 	if (!F_ISSET(MP_FLAGS(mp), P_DIRTY)) {
 		if (txn->mt_flags & MDB_TXN_SPILLS) {
-			np = nullptr;
 			rc = mdb_page_unspill(txn, mp, &np);
 			if (rc)
 				goto fail;
@@ -913,20 +921,20 @@ mdb_page_touch(MDB_cursor *mc)
 		mdb_midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
 		/* Update the parent page, if any, to point to the new page */
 		if (mc->mc_top) {
-			MDB_page *parent = mc->mc_pg[mc->mc_top-1];
-			MDB_node *node = NODEPTR(parent, mc->mc_ki[mc->mc_top-1]);
+			MDB_page *const parent = mc->mc_pg[mc->mc_top - 1];
+			MDB_node *const node = NODEPTR(parent, mc->mc_ki[mc->mc_top - 1]);
 			SETPGNO(node, pgno);
 		} else {
 			mc->mc_db->md_root = pgno;
 		}
 	} else if (txn->mt_parent && !IS_SUBP(mp)) {
-		MDB_ID2 mid, *dl = txn->mt_u.dirty_list;
+		MDB_ID2 *const dl = txn->mt_u.dirty_list;
 		pgno = mp->mp_pgno;
 		/* If txn has a parent, make sure the page is in our
 		 * dirty list.
 		 */
 		if (dl[0].mid) {
-			unsigned x = mdb_mid2l_search(dl, pgno);
+			const unsigned x = mdb_mid2l_search(dl, pgno);
 			if (x <= dl[0].mid && dl[x].mid == pgno) {
 				if (mp != dl[x].mptr) { /* bad cursor? */
 					mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -941,10 +949,11 @@ mdb_page_touch(MDB_cursor *mc)
 		np = mdb_page_malloc(txn, 1);
 		if (!np)
 			return ENOMEM;
+		MDB_ID2 mid;
 		mid.mid = pgno;
 		mid.mptr = np;
-		rc = mdb_mid2l_insert(dl, &mid);
-		mdb_cassert(mc, rc == 0);
+		const int insertRc = mdb_mid2l_insert(dl, &mid);
+		mdb_cassert(mc, insertRc == 0);
 	} else {
 		return 0;
 	}
@@ -958,14 +967,14 @@ done:
 	mc->mc_pg[mc->mc_top] = np;
 	m2 = txn->mt_cursors[mc->mc_dbi];
 	if (mc->mc_flags & C_SUB) {
-		for (; m2; m2=m2->mc_next) {
-			m3 = &m2->mc_xcursor->mx_cursor;
+		for (; m2; m2 = m2->mc_next) {
+			MDB_cursor *const m3 = &m2->mc_xcursor->mx_cursor;
 			if (m3->mc_snum < mc->mc_snum) continue;
 			if (m3->mc_pg[mc->mc_top] == mp)
 				m3->mc_pg[mc->mc_top] = np;
 		}
 	} else {
-		for (; m2; m2=m2->mc_next) {
+		for (; m2; m2 = m2->mc_next) {
 			if (m2->mc_snum < mc->mc_snum) continue;
 			if (m2 == mc) continue;
 			if (m2->mc_pg[mc->mc_top] == mp) {
