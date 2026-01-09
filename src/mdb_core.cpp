@@ -985,21 +985,21 @@ fail:
 /* mdb_env_sync0 now in mdb_env.cpp */
 /* mdb_env_sync now in mdb_env.cpp */
 
-/* mdb_cursor_shadow now in mdb_txn.inc */
-/* mdb_cursors_close now in mdb_txn.inc */
+/* mdb_cursor_shadow now in mdb_txn.cpp */
+/* mdb_cursors_close now in mdb_txn.cpp */
 
 /* Pidlock_op enum and mdb_reader_pid() now in mdb_env.h/cpp */
 
-/* mdb_txn_renew0 now in mdb_txn.inc */
-/* mdb_txn_renew now in mdb_txn.inc */
-/* mdb_txn_begin now in mdb_txn.inc */
-/* mdb_txn_env now in mdb_txn.inc */
-/* mdb_txn_id now in mdb_txn.inc */
-/* mdb_dbis_update now in mdb_txn.inc */
-/* mdb_txn_end now in mdb_txn.inc */
-/* mdb_txn_reset now in mdb_txn.inc */
-/* mdb_txn_abort_inner now in mdb_txn.inc */
-/* mdb_txn_abort now in mdb_txn.inc */
+/* mdb_txn_renew0 now in mdb_txn.cpp */
+/* mdb_txn_renew now in mdb_txn.cpp */
+/* mdb_txn_begin now in mdb_txn.cpp */
+/* mdb_txn_env now in mdb_txn.cpp */
+/* mdb_txn_id now in mdb_txn.cpp */
+/* mdb_dbis_update now in mdb_txn.cpp */
+/* mdb_txn_end now in mdb_txn.cpp */
+/* mdb_txn_reset now in mdb_txn.cpp */
+/* mdb_txn_abort_inner now in mdb_txn.cpp */
+/* mdb_txn_abort now in mdb_txn.cpp */
 
 // Purpose: Persist transaction's freed pages to the freeDB during commit.
 // Public: Called by mdb_txn_commit(). Must complete before meta page update.
@@ -1473,8 +1473,8 @@ done:
 }
 
 
-/* mdb_txn_commit_inner now in mdb_txn.inc */
-/* mdb_txn_commit now in mdb_txn.inc */
+/* mdb_txn_commit_inner now in mdb_txn.cpp */
+/* mdb_txn_commit now in mdb_txn.cpp */
 
 /* mdb_env_read_header now in mdb_env.cpp */
 /* mdb_env_init_meta0 now in mdb_env.cpp */
@@ -1966,10 +1966,6 @@ done:
 		*lvl = level;
 	return MDB_SUCCESS;
 }
-
-/* Page search functions - implementations in mdb_page_search.inc */
-#include "mdb_page_search.inc"
-
 
 // Purpose: Return overflow page(s) to the free page pool when deleting large data.
 // Public: mp must be an overflow page header. All pages in chain are freed together.
@@ -2695,26 +2691,8 @@ mdb_update_key(MDB_cursor *mc, MDB_val *key)
 }
 
 /* mdb_cursor_copy now declared in mdb_btree.h */
+/* WITH_CURSOR_TRACKING now defined in mdb_cursor.h */
 
-/** Perform \b act while tracking temporary cursor \b mn */
-#define WITH_CURSOR_TRACKING(mn, act) do { \
-	MDB_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
-	if ((mn).mc_flags & C_SUB) { \
-		dummy.mc_flags =  C_INITIALIZED; \
-		dummy.mc_xcursor = (MDB_xcursor *)&(mn);	\
-		tracked = &dummy; \
-	} else { \
-		tracked = &(mn); \
-	} \
-	tracked->mc_next = *tp; \
-	*tp = tracked; \
-	{ (act); } \
-	*tp = tracked->mc_next; \
-} while (0)
-
-
-/* B-tree operations - implementations in mdb_btree.inc */
-#include "mdb_btree.inc"
 // Purpose: Move a node from one sibling page to another during B-tree rebalancing operations.
 // Public: csrc and cdst are cursors on source and destination pages. fromleft indicates direction.
 // Internal: Touches both pages (copy-on-write), extracts node from source, adds to destination.
@@ -2942,9 +2920,6 @@ mdb_node_move(MDB_cursor *csrc, MDB_cursor *cdst, int fromleft)
 
 	return MDB_SUCCESS;
 }
-
-/* Transaction operations - implementations in mdb_txn.inc */
-#include "mdb_txn.inc"
 
 
 

@@ -44,8 +44,7 @@ Implements B-tree structural operations for maintaining tree balance after inser
 
 **Architecture:**
 - Header (`mdb_btree.h`): Function declarations
-- Stub (`mdb_btree.cpp`): Exists for build verification only
-- Implementation (`mdb_btree.inc`): Actual code, `#include`d from `mdb.cpp`
+- Implementation (`mdb_btree.cpp`): Actual code
 
 **Page Split Algorithm:**
 1. Create right sibling page with `mdb_page_new()`

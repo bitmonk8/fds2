@@ -183,8 +183,7 @@ Read-only transactions acquire slots in the shared reader table:
 | File | Contents |
 |------|----------|
 | `mdb_txn.h` | `MDB_txn`, `MDB_ntxn`, `MDB_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
-| `mdb_txn.cpp` | Stub file (implementations are in mdb_txn.inc) |
-| `mdb_txn.inc` | All function implementations, `#include`d from mdb.cpp |
+| `mdb_txn.cpp` | All function implementations |
 
 ### Critical Invariants
 

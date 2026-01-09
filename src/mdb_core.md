@@ -106,10 +106,7 @@ This module acts as a coordination hub:
 | File | Contents |
 |------|----------|
 | `mdb_core.h` | Constants (`MDB_COMMIT_PAGES`, `MAX_WRITE`), module references |
-| `mdb_core.cpp` | Primary implementations (~2900 lines) |
-| `mdb_page_search.inc` | `#include`d implementation of page search functions |
-| `mdb_btree.inc` | `#include`d implementation of B-tree operations |
-| `mdb_txn.inc` | `#include`d implementation of transaction operations |
+| `mdb_core.cpp` | Primary implementations (~2700 lines) |
 
 ### Page Allocation Strategy
 

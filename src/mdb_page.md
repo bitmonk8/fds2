@@ -135,8 +135,7 @@ If spilled page needs modification:
 | File | Contents |
 |------|----------|
 | `mdb_page.h` | `PageFlags`, `MDB_page`, accessor macros, function declarations |
-| `mdb_page.cpp` | Stub file (documents that implementations are elsewhere) |
-| `mdb_page_search.inc` | `mdb_page_search()`, `mdb_page_search_root()`, `mdb_page_search_lowest()` |
+| `mdb_page.cpp` | `mdb_page_search()`, `mdb_page_search_root()`, `mdb_page_search_lowest()` |
 | `mdb_core.cpp` | Most page function implementations |
 
 ### Critical Invariants

@@ -39,8 +39,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 
 **Architecture:**
 - Header (`mdb_node.h`): Type definitions, macros, function declarations
-- Stub (`mdb_node.cpp`): Exists for build verification only
-- Implementation (`mdb_node.inc`): Actual code, `#include`d from `mdb.cpp` for internal struct access
+- Implementation (`mdb_node.cpp`): Actual code
 
 **Binary Search Algorithm (`mdb_node_search`):**
 - `low` starts at 0 for leaf pages, 1 for branch pages (branch has implicit left pointer)

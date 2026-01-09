@@ -43,21 +43,7 @@ char *mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf);
  * It's also defined in mdb.cpp for use by mdb_btree.inc.
  *============================================================================*/
 
-/** Perform \b act while tracking temporary cursor \b mn */
-#define WITH_CURSOR_TRACKING(mn, act) do { \
-	MDB_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
-	if ((mn).mc_flags & C_SUB) { \
-		dummy.mc_flags =  C_INITIALIZED; \
-		dummy.mc_xcursor = (MDB_xcursor *)&(mn);	\
-		tracked = &dummy; \
-	} else { \
-		tracked = &(mn); \
-	} \
-	tracked->mc_next = *tp; \
-	*tp = tracked; \
-	{ (act); } \
-	*tp = tracked->mc_next; \
-} while (0)
+/* WITH_CURSOR_TRACKING now defined in mdb_cursor.h */
 
 /*============================================================================
  * Default Comparison Function Setup

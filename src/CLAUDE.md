@@ -53,14 +53,12 @@ MDB_IDL mf_pghead;
 |-----------|---------------------|
 | `.cpp` | Function definitions |
 | `.h` | Type definitions, `inline`/`constexpr` functions, global variable definitions |
-| `.inc` | Function implementations (included into `mdb_core.cpp`) |
 
 ### Module Identification
 
 A "module" is:
 - A `.h`/`.cpp` pair with the same base name (e.g., `mdb_env.h` + `mdb_env.cpp`)
 - A standalone `.h` file (e.g., `lmdb.h`)
-- `.inc` files are documented within their parent module's `.md`
 
 ### Source File Types
 
@@ -68,7 +66,6 @@ A "module" is:
 |-----------|---------|-------|
 | `.h` | Header files with declarations, type definitions, inline functions | 18 |
 | `.cpp` | Implementation files with function definitions | 17 |
-| `.inc` | Implementation fragments `#include`d into `mdb_core.cpp` | 4 |
 | `.md` | Module documentation files | 19+ |
 
 ## Module Reference
@@ -86,7 +83,7 @@ A "module" is:
 | Module | Files | Purpose |
 |--------|-------|---------|
 | **mdb_env** | `mdb_env.h/cpp` | Database environment lifecycle and configuration |
-| **mdb_txn** | `mdb_txn.h/cpp`, `mdb_txn.inc` | Transaction begin/commit/abort and state management |
+| **mdb_txn** | `mdb_txn.h/cpp` | Transaction begin/commit/abort and state management |
 | **mdb_meta** | `mdb_meta.h/cpp` | Meta page structure and persistence |
 
 ### Data Access
@@ -101,9 +98,9 @@ A "module" is:
 
 | Module | Files | Purpose |
 |--------|-------|---------|
-| **mdb_btree** | `mdb_btree.h/cpp`, `mdb_btree.inc` | B-tree split, merge, rebalance operations |
-| **mdb_page** | `mdb_page.h/cpp`, `mdb_page_search.inc` | Page allocation, layout, and search |
-| **mdb_node** | `mdb_node.h/cpp`, `mdb_node.inc` | Node manipulation within pages |
+| **mdb_btree** | `mdb_btree.h/cpp` | B-tree split, merge, rebalance operations |
+| **mdb_page** | `mdb_page.h/cpp` | Page allocation, layout, and search |
+| **mdb_node** | `mdb_node.h/cpp` | Node manipulation within pages |
 | **mdb_freelist** | `mdb_freelist.h/cpp` | Free page tracking and reclamation |
 
 ### Platform & Utilities
@@ -137,16 +134,14 @@ A "module" is:
            │        └─────────────┘ └─────────────┘
            │
     ┌──────▼──────┐
-    │  mdb_btree  │ ◄─── mdb_btree.inc
+    │  mdb_btree  │
     └──────┬──────┘
            │
     ┌──────┴──────┐
     │             │
 ┌───▼───┐   ┌─────▼─────┐
-│mdb_page│   │ mdb_node  │ ◄─── mdb_node.inc
-└───┬───┘   └───────────┘
-    │
-    └──── mdb_page_search.inc
+│mdb_page│   │ mdb_node  │
+└───────┘   └───────────┘
 
 Foundation Layer:
 ┌────────────┐ ┌──────────┐ ┌──────────┐ ┌────────┐
@@ -192,7 +187,6 @@ Foundation Layer:
 1. **Public API functions**: Declared in `lmdb.h`, implemented in `mdb_core.cpp`
 2. **Internal functions**: Usually in the `.cpp` file matching the header
 3. **Inline functions**: Defined in `.h` files
-4. **Large implementations**: In `.inc` files included by `mdb_core.cpp`
 
 ### Understanding a Function
 
@@ -227,21 +221,6 @@ Foundation Layer:
 | `mdb_cassert` | `mdb_util.h` | Cursor-context assertion |
 | `mdb_tassert` | `mdb_util.h` | Transaction-context assertion |
 | `mdb_eassert` | `mdb_util.h` | Environment-context assertion |
-
-## Include File (.inc) Handling
-
-The `.inc` files contain implementations that are `#include`d into `mdb_core.cpp`:
-
-| `.inc` File | Included From | Documents In |
-|-------------|---------------|--------------|
-| `mdb_btree.inc` | `mdb_core.cpp:2593` | `mdb_btree.md` |
-| `mdb_txn.inc` | `mdb_core.cpp:2818` | `mdb_txn.md` |
-| `mdb_page_search.inc` | `mdb_core.cpp:1904` | `mdb_page.md` |
-| `mdb_node.inc` | (legacy, see note) | `mdb_node.md` |
-
-**Note**: `mdb_node.inc` contains node operation implementations but is currently not `#include`d. The node functions are implemented directly in `mdb_core.cpp`. The file exists for reference but should be verified before use.
-
-When reading `.inc` files, note they have access to all includes and definitions from `mdb_core.cpp`.
 
 ## Documentation Conventions
 
@@ -295,7 +274,7 @@ Skip comments when:
 | Public API | `lmdb.h`, `lmdb.md` |
 | How transactions work | `mdb_txn.md`, `mdb_txn.h` |
 | Page structure | `mdb_page.md`, `mdb_page.h` |
-| B-tree operations | `mdb_btree.md`, `mdb_btree.inc` |
+| B-tree operations | `mdb_btree.md`, `mdb_btree.cpp` |
 | Cursor navigation | `mdb_cursor.md`, `mdb_cursor.h` |
 | Platform specifics | `mdb_platform.md`, `mdb_platform.h` |
 | Lock management | `mdb_lock.md`, `mdb_lock.h` |
@@ -327,14 +306,14 @@ mdb_txn_abort() → changes discarded
 mdb_cursor_open() → MDB_cursor created
     │
 mdb_cursor_get(MDB_SET/MDB_FIRST/etc)
-    ├── mdb_page_search() [mdb_page_search.inc]
+    ├── mdb_page_search() [mdb_page.cpp]
     │   └── mdb_node_search() - binary search in page
     └── Position updated in mc_pg[], mc_ki[]
 
 mdb_cursor_put()
     ├── mdb_cursor_touch() - CoW dirty pages
     ├── mdb_node_add() - insert node
-    └── mdb_page_split() [mdb_btree.inc] if full
+    └── mdb_page_split() [mdb_btree.cpp] if full
 ```
 
 ### Memory-Mapped I/O
