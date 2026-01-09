@@ -1506,7 +1506,8 @@ mdb_env_excl_lock(MDB_env *env, int *excl)
 static mdb_hash_t
 mdb_hash(const void *val, size_t len)
 {
-	const unsigned char *s = (const unsigned char *) val, *end = s + len;
+	const unsigned char *s = (const unsigned char *) val;
+	const unsigned char *const end = s + len;
 	mdb_hash_t hval = 0xcbf29ce484222325ULL;
 	/*
 	 * FNV-1a hash each octet of the buffer
@@ -1537,9 +1538,7 @@ static const char mdb_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn
 static void ESECT
 mdb_pack85(unsigned long long l, char *out)
 {
-	int i;
-
-	for (i=0; i<10 && l; i++) {
+	for (int i = 0; i < 10 && l; i++) {
 		*out++ = mdb_a85[l % 85];
 		l /= 85;
 	}
@@ -1558,7 +1557,7 @@ mdb_pack85(unsigned long long l, char *out)
 static void ESECT
 mdb_env_mname_init(MDB_env *env)
 {
-	char *nm = env->me_mutexname;
+	char *const nm = env->me_mutexname;
 	memcpy(nm, MUTEXNAME_PREFIX, sizeof(MUTEXNAME_PREFIX));
 	mdb_pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
 }
@@ -1603,10 +1602,10 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 	int semid;
 	union semun semu;
 #endif
-	int rc;
-	MDB_OFF_T size, rsize;
+	MDB_OFF_T size;
+	MDB_OFF_T rsize;
 
-	rc = mdb_fopen(env, fname, MDB_O_LOCKS, mode, &env->me_lfd);
+	int rc = mdb_fopen(env, fname, MDB_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
 		if (rc == MDB_ERRCODE_ROFS && (env->me_flags & MDB_RDONLY)) {
@@ -1657,15 +1656,14 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 	}
 	{
 #ifdef _WIN32
-		HANDLE mh;
-		mh = CreateFileMapping(env->me_lfd, nullptr, PAGE_READWRITE,
+		HANDLE const mh = CreateFileMapping(env->me_lfd, nullptr, PAGE_READWRITE,
 			0, 0, nullptr);
 		if (!mh) goto fail_errno;
 		env->me_txns = (MDB_txninfo *)MapViewOfFileEx(mh, FILE_MAP_WRITE, 0, 0, rsize, nullptr);
 		CloseHandle(mh);
 		if (!env->me_txns) goto fail_errno;
 #else
-		void *m = mmap(NULL, rsize, PROT_READ|PROT_WRITE, MAP_SHARED,
+		void *const m = mmap(NULL, rsize, PROT_READ|PROT_WRITE, MAP_SHARED,
 			env->me_lfd, 0);
 		if (m == MAP_FAILED) goto fail_errno;
 		env->me_txns = (MDB_txninfo *)m;
@@ -1732,8 +1730,8 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), O_CREAT|O_EXCL, mode, 1);
 		if (env->me_wmutex == SEM_FAILED) goto fail_errno;
 #elif defined(MDB_USE_SYSV_SEM)
-		unsigned short vals[2] = {1, 1};
-		key_t key = ftok(fname->mn_val, 'M'); /* fname is lockfile path now */
+		const unsigned short vals[2] = {1, 1};
+		const key_t key = ftok(fname->mn_val, 'M'); /* fname is lockfile path now */
 		if (key == -1)
 			goto fail_errno;
 		semid = semget(key, 2, (mode & 0777) | IPC_CREAT);
@@ -1854,8 +1852,9 @@ fail:
 int ESECT
 mdb_env_open2(MDB_env *env, int prev)
 {
-	unsigned int flags = env->me_flags;
-	int i, newenv = 0, rc;
+	const unsigned int flags = env->me_flags;
+	int newenv = 0;
+	int rc;
 	MDB_meta meta;
 
 #ifdef _WIN32
@@ -1863,7 +1862,7 @@ mdb_env_open2(MDB_env *env, int prev)
 	env->me_pidquery = MDB_PROCESS_QUERY_LIMITED_INFORMATION;
 	/* Grab functions we need from NTDLL */
 	if (!NtCreateSection) {
-		HMODULE h = GetModuleHandleW(L"NTDLL.DLL");
+		HMODULE const h = GetModuleHandleW(L"NTDLL.DLL");
 		if (!h)
 			return MDB_PROBLEM;
 		NtClose = (NtCloseFunc *)GetProcAddress(h, "NtClose");
@@ -1927,9 +1926,10 @@ mdb_env_open2(MDB_env *env, int prev)
 	}
 #endif
 
-	if ((i = mdb_env_read_header(env, prev, &meta)) != 0) {
-		if (i != ENOENT)
-			return i;
+	const int readHeaderRc = mdb_env_read_header(env, prev, &meta);
+	if (readHeaderRc != 0) {
+		if (readHeaderRc != ENOENT)
+			return readHeaderRc;
 		DPUTS("new mdbenv");
 		newenv = 1;
 		env->me_psize = env->me_os_psize;
@@ -1950,7 +1950,7 @@ mdb_env_open2(MDB_env *env, int prev)
 		/* Make sure mapsize >= committed data size.  Even when using
 		 * mm_mapsize, which could be broken in old files (ITS#7789).
 		 */
-		mdb_size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
+		const mdb_size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
 		if (env->me_mapsize < minsize)
 			env->me_mapsize = minsize;
 	}
@@ -1972,12 +1972,11 @@ mdb_env_open2(MDB_env *env, int prev)
 #ifdef _WIN32
 	/* For FIXEDMAP, make sure the file is non-empty before we attempt to map it */
 	if (newenv) {
-		char dummy = 0;
+		const char dummy = 0;
 		DWORD len;
-		rc = WriteFile(env->me_fd, &dummy, 1, &len, nullptr);
-		if (!rc) {
-			rc = ErrCode();
-			return rc;
+		const BOOL writeOk = WriteFile(env->me_fd, &dummy, 1, &len, nullptr);
+		if (!writeOk) {
+			return ErrCode();
 		}
 	}
 #endif
@@ -1989,9 +1988,9 @@ mdb_env_open2(MDB_env *env, int prev)
 	if (newenv) {
 		if (flags & MDB_FIXEDMAP)
 			meta.mm_address = env->me_map;
-		i = mdb_env_init_meta(env, &meta);
-		if (i != MDB_SUCCESS) {
-			return i;
+		const int initMetaRc = mdb_env_init_meta(env, &meta);
+		if (initMetaRc != MDB_SUCCESS) {
+			return initMetaRc;
 		}
 	}
 
@@ -2008,12 +2007,12 @@ mdb_env_open2(MDB_env *env, int prev)
 
 #if MDB_DEBUG
 	{
-		MDB_meta *meta = mdb_env_pick_meta(env);
-		MDB_db *db = &meta->mm_dbs[MAIN_DBI];
+		MDB_meta *const debugMeta = mdb_env_pick_meta(env);
+		MDB_db *const db = &debugMeta->mm_dbs[MAIN_DBI];
 
 		DPRINTF(("opened database version %u, pagesize %u",
-			meta->mm_version, env->me_psize));
-		DPRINTF(("using meta page %d",  (int) (meta->mm_txnid & 1)));
+			debugMeta->mm_version, env->me_psize));
+		DPRINTF(("using meta page %d",  (int) (debugMeta->mm_txnid & 1)));
 		DPRINTF(("depth: %u",           db->md_depth));
 		DPRINTF(("entries: %" Yu,        db->md_entries));
 		DPRINTF(("branch pages: %" Yu,   db->md_branch_pages));
@@ -2057,7 +2056,7 @@ static void ESECT mdb_env_close1(MDB_env *env);
 int ESECT
 mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode)
 {
-	int rc, excl = -1;
+	int excl = -1;
 	MDB_name fname;
 
 	if (env->me_fd!=INVALID_HANDLE_VALUE || (flags & ~(CHANGEABLE|CHANGELESS)))
@@ -2075,7 +2074,7 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 #endif
 	flags |= env->me_flags;
 
-	rc = mdb_fname_init(path, flags, &fname);
+	int rc = mdb_fname_init(path, flags, &fname);
 	if (rc)
 		return rc;
 
@@ -2173,11 +2172,12 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 				goto leave;
 		}
 		if (!(flags & MDB_RDONLY)) {
-			MDB_txn *txn;
-			int tsize = static_cast<int>(sizeof(MDB_txn)), size = tsize + static_cast<int>(env->me_maxdbs *
+			const int tsize = static_cast<int>(sizeof(MDB_txn));
+			const int size = tsize + static_cast<int>(env->me_maxdbs *
 				(sizeof(MDB_db)+sizeof(MDB_cursor *)+sizeof(unsigned int)+1));
-			if ((env->me_pbuf = calloc(1, env->me_psize)) &&
-				(txn = (MDB_txn *)calloc(1, size)))
+			env->me_pbuf = calloc(1, env->me_psize);
+			MDB_txn *const txn = (MDB_txn *)calloc(1, size);
+			if (env->me_pbuf && txn)
 			{
 				txn->mt_dbs = (MDB_db *)((char *)txn + tsize);
 				txn->mt_cursors = (MDB_cursor **)(txn->mt_dbs + env->me_maxdbs);
