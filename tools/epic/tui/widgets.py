@@ -318,119 +318,106 @@ class TaskTreePanel(Widget):
             tree.scroll_to_node(sub_phase_node)
 
 
-class ActivityPanel(Static):
-    """Shows current activity and duration."""
-
-    activity: reactive[str] = reactive("Initializing...")
-    activity_started: reactive[Optional[datetime]] = reactive(None)
-
-    def compose(self) -> ComposeResult:
-        yield Static(id="activity-content")
-
-    def on_mount(self) -> None:
-        self.set_interval(1, self._update_display)
-        self._update_display()
-
-    def watch_activity(self) -> None:
-        self.activity_started = datetime.now()
-        self._update_display()
-
-    def _update_display(self) -> None:
-        duration = ""
-        if self.activity_started:
-            delta = datetime.now() - self.activity_started
-            total_seconds = int(delta.total_seconds())
-            minutes = total_seconds // 60
-            seconds = total_seconds % 60
-            duration = f" [{minutes:02d}:{seconds:02d}]"
-
-        try:
-            self.query_one("#activity-content", Static).update(
-                f"[b]▶[/b] {self.activity}{duration}"
-            )
-        except Exception:
-            pass
-
-
-class LogPanel(VerticalScroll):
-    """Scrollable log panel."""
-
-    def compose(self) -> ComposeResult:
-        yield RichLog(id="log-output", highlight=True, markup=True, auto_scroll=True)
-
-    def add_log(self, level: str, message: str, timestamp: str) -> None:
-        try:
-            log_widget = self.query_one("#log-output", RichLog)
-        except Exception:
-            return
-
-        level_colors = {
-            "ERROR": "red",
-            "WARNING": "yellow",
-            "INFO": "green",
-            "DEBUG": "dim",
-        }
-        color = level_colors.get(level, "white")
-
-        log_widget.write(f"[dim]{timestamp}[/dim] [{color}]{level:7}[/{color}] {escape(message)}")
-
-
-class StreamPanel(Widget):
-    """Panel for displaying live Claude output."""
+class WorkLog(Widget):
+    """Unified timeline panel combining activity, stream, and log views."""
 
     DEFAULT_CSS = """
-    StreamPanel {
+    WorkLog {
         height: 1fr;
         border: solid cyan;
         padding: 0 1;
     }
     """
 
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._phase_start_time: Optional[datetime] = None
+
     def compose(self) -> ComposeResult:
-        yield RichLog(id="stream-log", highlight=True, markup=True)
+        yield RichLog(id="worklog", highlight=True, markup=True, auto_scroll=True)
 
-    def append_text(self, text: str) -> None:
-        """Append streamed text."""
-        log = self.query_one("#stream-log", RichLog)
-        log.write(text)
+    def _get_log(self) -> RichLog:
+        return self.query_one("#worklog", RichLog)
 
-    def append_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
-        """Append tool use indicator."""
-        log = self.query_one("#stream-log", RichLog)
+    def _format_duration(self, start: datetime) -> str:
+        """Format duration as MM:SS."""
+        delta = datetime.now() - start
+        total_seconds = int(delta.total_seconds())
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
+        return f"{minutes:02d}:{seconds:02d}"
 
+    def add_phase_start(self, phase: str) -> None:
+        """Add phase transition marker."""
+        self._phase_start_time = datetime.now()
+        display_name = PHASE_DISPLAY.get(phase, phase)
+        self._get_log().write(f"\n[bold]══ {display_name} ══[/bold]")
+
+    def add_phase_end(self, phase: str, duration_ms: int) -> None:
+        """Add phase completion marker with duration."""
+        display_name = PHASE_DISPLAY.get(phase, phase)
+        seconds = duration_ms // 1000
+        minutes = seconds // 60
+        secs = seconds % 60
+        self._get_log().write(f"[dim]── {display_name} completed [{minutes:02d}:{secs:02d}] ──[/dim]")
+
+    def add_text(self, text: str) -> None:
+        """Add streamed Claude output text."""
+        self._get_log().write(text)
+
+    def add_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        """Add tool invocation with status icon."""
         icon = {"running": "▶", "completed": "✓", "failed": "✗"}.get(status, "?")
         color = {"running": "yellow", "completed": "green", "failed": "red"}.get(status, "white")
-
-        # Format tool display
         detail = self._format_tool_detail(tool_name, tool_input)
-        log.write(f"[{color}]{icon}[/{color}] {detail}")
+        self._get_log().write(f"[{color}]{icon}[/{color}] [cyan]{detail}[/cyan]")
 
     def _format_tool_detail(self, tool_name: str, tool_input: dict) -> str:
         """Format tool invocation for display."""
         if tool_name == "Read":
             path = tool_input.get("file_path", "?")
-            return f"Reading {path}"
+            return f"Read {path}"
         elif tool_name == "Edit":
             path = tool_input.get("file_path", "?")
-            return f"Editing {path}"
+            return f"Edit {path}"
         elif tool_name == "Write":
             path = tool_input.get("file_path", "?")
-            return f"Writing {path}"
+            return f"Write {path}"
         elif tool_name == "Bash":
             cmd = tool_input.get("command", "?")[:50]
-            return f"Running: {cmd}"
+            return f"Bash: {cmd}"
         elif tool_name == "Glob":
             pattern = tool_input.get("pattern", "?")
-            return f"Searching: {pattern}"
+            return f"Glob: {pattern}"
         elif tool_name == "Grep":
             pattern = tool_input.get("pattern", "?")
             return f"Grep: {pattern}"
         else:
-            return f"{tool_name}"
+            return tool_name
+
+    def add_metrics(self, cost_usd: float, duration_ms: int, input_tokens: int, output_tokens: int) -> None:
+        """Add task completion metrics."""
+        seconds = duration_ms // 1000
+        in_fmt = f"{input_tokens / 1000:.1f}K" if input_tokens >= 1000 else str(input_tokens)
+        out_fmt = f"{output_tokens / 1000:.1f}K" if output_tokens >= 1000 else str(output_tokens)
+        self._get_log().write(
+            f"[dim]Cost: ${cost_usd:.4f} · {seconds}s · In: {in_fmt} · Out: {out_fmt}[/dim]"
+        )
+
+    def add_log(self, level: str, message: str) -> None:
+        """Add log entry (INFO/WARNING/ERROR only, no DEBUG)."""
+        if level == "DEBUG":
+            return
+        level_colors = {"ERROR": "red", "WARNING": "yellow", "INFO": "green"}
+        color = level_colors.get(level, "white")
+        self._get_log().write(f"[{color}]{level}:[/{color}] {escape(message)}")
+
+    def add_activity(self, message: str) -> None:
+        """Add activity status update."""
+        self._get_log().write(f"[bold]▶[/bold] {escape(message)}")
 
     def clear(self) -> None:
-        """Clear the stream panel."""
-        log = self.query_one("#stream-log", RichLog)
-        log.clear()
+        """Clear the work log."""
+        self._get_log().clear()
 
 

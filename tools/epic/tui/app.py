@@ -11,7 +11,7 @@ from typing import Optional
 from textual.app import App, ComposeResult
 
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal
 from textual.widgets import Footer, Header
 
 from .events import (
@@ -32,7 +32,7 @@ from .events import (
     SubtaskStarted,
 )
 from .log_handler import TUILogHandler
-from .widgets import ActivityPanel, LogPanel, StreamPanel, SummaryPanel, TaskTreePanel
+from .widgets import SummaryPanel, TaskTreePanel, WorkLog
 from ..state import cleanup_state_file
 
 
@@ -56,24 +56,8 @@ class EpicApp(App):
         padding: 0 1;
     }
 
-    #right-panels {
+    #worklog {
         width: 1fr;
-    }
-
-    #activity {
-        height: 4;
-        border: solid yellow;
-        padding: 0 1;
-    }
-
-    #stream {
-        height: 1fr;
-        border: solid cyan;
-    }
-
-    #logs {
-        height: 1fr;
-        border: solid white;
     }
 
     #task-tree-inner {
@@ -124,12 +108,7 @@ class EpicApp(App):
         yield SummaryPanel(id="summary")
         yield Horizontal(
             TaskTreePanel(id="task-tree"),
-            Vertical(
-                ActivityPanel(id="activity"),
-                StreamPanel(id="stream"),
-                LogPanel(id="logs"),
-                id="right-panels",
-            ),
+            WorkLog(id="worklog"),
             id="main-area",
         )
         yield Footer()
@@ -229,12 +208,14 @@ class EpicApp(App):
     # Event handlers
     def on_phase_completed(self, event: PhaseCompleted) -> None:
         tree = self.query_one("#task-tree", TaskTreePanel)
+        worklog = self.query_one("#worklog", WorkLog)
         if event.task_id:
             # Subtask phase completed
             tree.update_subtask_phase(event.task_id, event.phase, "completed", event.duration_ms)
         else:
             # Root task phase completed
             tree.update_phase_status(event.phase, "completed", event.duration_ms)
+            worklog.add_phase_end(event.phase, event.duration_ms)
         self.call_later(self._take_screenshot)
 
     def on_subtask_started(self, event: SubtaskStarted) -> None:
@@ -246,9 +227,9 @@ class EpicApp(App):
             "running",
         )
 
-        activity = self.query_one("#activity", ActivityPanel)
+        worklog = self.query_one("#worklog", WorkLog)
         desc_short = event.description[:50] + "..." if len(event.description) > 50 else event.description
-        activity.activity = f"Subtask [{event.index}/{event.total}]: {desc_short}"
+        worklog.add_activity(f"Subtask [{event.index}/{event.total}]: {desc_short}")
         self.call_later(self._take_screenshot)
 
     def on_subtask_completed(self, event: SubtaskCompleted) -> None:
@@ -257,8 +238,8 @@ class EpicApp(App):
         self.call_later(self._take_screenshot)
 
     def on_claude_invocation_started(self, event: ClaudeInvocationStarted) -> None:
-        activity = self.query_one("#activity", ActivityPanel)
-        activity.activity = f"Claude: {event.prompt_preview}"
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_activity(f"Claude: {event.prompt_preview}")
 
     def on_claude_invocation_completed(self, event: ClaudeInvocationCompleted) -> None:
         """Handle Claude invocation completion with token metrics."""
@@ -268,21 +249,19 @@ class EpicApp(App):
         summary.cached_tokens += event.cached_tokens
         summary.session_count += 1
 
-        logs = self.query_one("#logs", LogPanel)
-        logs.add_log(
-            "INFO",
-            f"Claude: ${event.cost_usd:.4f}, {event.duration_ms}ms",
-            datetime.now().strftime("%H:%M:%S"),
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_metrics(
+            event.cost_usd, event.duration_ms, event.input_tokens, event.output_tokens
         )
         self.call_later(self._take_screenshot)
 
     def on_activity_update(self, event: ActivityUpdate) -> None:
-        activity = self.query_one("#activity", ActivityPanel)
-        activity.activity = event.message
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_activity(event.message)
 
     def on_log_message(self, event: LogMessage) -> None:
-        logs = self.query_one("#logs", LogPanel)
-        logs.add_log(event.level, event.message, event.timestamp)
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_log(event.level, event.message)
 
     def on_state_updated(self, event: StateUpdated) -> None:
         summary = self.query_one("#summary", SummaryPanel)
@@ -298,41 +277,37 @@ class EpicApp(App):
             summary.status = event.status
 
     def on_orchestrator_complete(self, event: OrchestratorComplete) -> None:
-        activity = self.query_one("#activity", ActivityPanel)
+        worklog = self.query_one("#worklog", WorkLog)
         summary = self.query_one("#summary", SummaryPanel)
 
         if event.success:
-            activity.activity = "Task completed successfully"
+            worklog.add_activity("Task completed successfully")
             summary.status = "COMPLETED"
             cleanup_state_file(self.project_root)
         else:
-            activity.activity = f"Task failed: {event.error}"
+            worklog.add_log("ERROR", f"Task failed: {event.error}")
             summary.status = "FAILED"
         self.call_later(self._take_screenshot)
 
     def on_claude_stream_text(self, event: ClaudeStreamText) -> None:
         """Handle streamed text from Claude."""
-        stream = self.query_one("#stream", StreamPanel)
-        stream.append_text(event.text)
-        # Debug: log that we received stream text
-        logs = self.query_one("#logs", LogPanel)
-        preview = event.text[:50].replace('\n', ' ') + "..." if len(event.text) > 50 else event.text.replace('\n', ' ')
-        logs.add_log("DEBUG", f"Stream: {preview}", datetime.now().strftime("%H:%M:%S"))
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_text(event.text)
 
     def on_claude_stream_tool_use(self, event: ClaudeStreamToolUse) -> None:
         """Handle tool use from Claude."""
-        stream = self.query_one("#stream", StreamPanel)
-        stream.append_tool_use(event.tool_name, event.tool_input, event.status)
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_tool_use(event.tool_name, event.tool_input, event.status)
 
     def on_claude_stream_clear(self, event: ClaudeStreamClear) -> None:
-        """Clear the stream panel."""
-        stream = self.query_one("#stream", StreamPanel)
-        stream.clear()
+        """Clear the work log."""
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.clear()
 
     def on_phase_started(self, event: PhaseStarted) -> None:
         """Handle phase start."""
         tree = self.query_one("#task-tree", TaskTreePanel)
-        activity = self.query_one("#activity", ActivityPanel)
+        worklog = self.query_one("#worklog", WorkLog)
 
         # Take first screenshot when meaningful content appears
         if not self._first_content_shown:
@@ -342,21 +317,20 @@ class EpicApp(App):
         if event.task_id:
             # Subtask phase - update subtask's phase node
             tree.update_subtask_phase(event.task_id, event.phase, "running")
-            activity.activity = f"Subtask Phase: {event.phase}"
         else:
             # Root task phase
             summary = self.query_one("#summary", SummaryPanel)
             summary.current_phase = event.phase
             tree.update_phase_status(event.phase, "running")
-            activity.activity = f"Phase: {event.phase}"
+            worklog.add_phase_start(event.phase)
 
     def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
         """Handle execute sub-phase start (Analyze, Implement, Verify, Commit)."""
         tree = self.query_one("#task-tree", TaskTreePanel)
         tree.update_execute_sub_phase(event.task_id, event.sub_phase, "running")
 
-        activity = self.query_one("#activity", ActivityPanel)
-        activity.activity = f"Execute: {event.sub_phase}"
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_activity(f"Execute: {event.sub_phase}")
 
     def on_execute_sub_phase_completed(self, event: ExecuteSubPhaseCompleted) -> None:
         """Handle execute sub-phase completion."""
