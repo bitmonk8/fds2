@@ -1916,30 +1916,30 @@ ok:
 int
 mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 {
-	MDB_txn *txn = mc->mc_txn;
+	MDB_txn *const txn = mc->mc_txn;
 	MDB_page *p = nullptr;
-	int level;
+	int level = 0;
 
 	if (! (mc->mc_flags & (C_ORIG_RDONLY|C_WRITEMAP))) {
 		MDB_txn *tx2 = txn;
 		level = 1;
 		do {
-			MDB_ID2L dl = tx2->mt_u.dirty_list;
-			unsigned x;
+			MDB_ID2L const dl = tx2->mt_u.dirty_list;
+			unsigned x = 0;
 			/* Spilled pages were dirtied in this txn and flushed
 			 * because the dirty list got full. Bring this page
 			 * back in from the map (but don't unspill it here,
 			 * leave that unless page_touch happens again).
 			 */
 			if (tx2->mt_spill_pgs) {
-				MDB_ID pn = pgno << 1;
+				const MDB_ID pn = pgno << 1;
 				x = mdb_midl_search(tx2->mt_spill_pgs, pn);
 				if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
 					goto mapped;
 				}
 			}
 			if (dl[0].mid) {
-				unsigned x = mdb_mid2l_search(dl, pgno);
+				const unsigned x = mdb_mid2l_search(dl, pgno);
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					p = (MDB_page *)dl[x].mptr;
 					goto done;
@@ -1966,7 +1966,7 @@ mapped:
 			return rc;
 		}
 #else
-		MDB_env *env = txn->mt_env;
+		MDB_env *const env = txn->mt_env;
 		p = (MDB_page *)(env->me_map + env->me_psize * pgno);
 #endif
 	}
@@ -1985,13 +1985,13 @@ done:
 int
 mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
 {
-	MDB_txn *txn = mc->mc_txn;
+	MDB_txn *const txn = mc->mc_txn;
 	pgno_t pg = mp->mp_pgno;
-	unsigned x = 0, ovpages = mp->mp_pages;
-	MDB_env *env = txn->mt_env;
-	MDB_IDL sl = txn->mt_spill_pgs;
-	MDB_ID pn = pg << 1;
-	int rc;
+	unsigned x = 0;
+	const unsigned ovpages = mp->mp_pages;
+	MDB_env *const env = txn->mt_env;
+	const MDB_IDL sl = txn->mt_spill_pgs;
+	const MDB_ID pn = pg << 1;
 
 	DPRINTF(("free ov page %" Yu" (%d)", pg, ovpages));
 	/* If the page is dirty or on the spill list we just acquired it,
@@ -2007,12 +2007,15 @@ mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
 		((mp->mp_flags & P_DIRTY) ||
 		 (sl && (x = mdb_midl_search(sl, pn)) <= sl[0] && sl[x] == pn)))
 	{
-		unsigned i, j;
-		pgno_t *mop;
-		MDB_ID2 *dl, ix, iy;
-		rc = mdb_midl_need(&env->me_pghead, ovpages);
-		if (rc)
-			return rc;
+		unsigned i = 0;
+		unsigned j = 0;
+		pgno_t *mop = nullptr;
+		MDB_ID2 *dl = nullptr;
+		MDB_ID2 ix = {};
+		MDB_ID2 iy = {};
+		const int needRc = mdb_midl_need(&env->me_pghead, ovpages);
+		if (needRc)
+			return needRc;
 		if (!(mp->mp_flags & P_DIRTY)) {
 			/* This page is no longer spilled */
 			if (x == sl[0])
@@ -2050,9 +2053,9 @@ release:
 			mop[j--] = pg++;
 		mop[0] += ovpages;
 	} else {
-		rc = mdb_midl_append_range(&txn->mt_free_pgs, pg, ovpages);
-		if (rc)
-			return rc;
+		const int appendRc = mdb_midl_append_range(&txn->mt_free_pgs, pg, ovpages);
+		if (appendRc)
+			return appendRc;
 	}
 #ifdef MDB_VL32
 	if (mc->mc_ovpg == mp)
