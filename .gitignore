@@ -35,3 +35,9 @@ epic_state*.json
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Epic generated files (logs, screenshots)
+.epic/
+
+# Object files
+*.obj
