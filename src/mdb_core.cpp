@@ -1029,11 +1029,13 @@ mdb_freelist_save(MDB_txn *txn)
 	 * Page numbers cannot disappear from txn->mt_free_pgs[].
 	 */
 	MDB_cursor mc;
-	MDB_env	*env = txn->mt_env;
-	int rc, maxfree_1pg = env->me_maxfree_1pg, more = 1;
-	txnid_t	pglast = 0, head_id = 0;
-	pgno_t	freecnt = 0, *free_pgs, *mop;
-	ssize_t	head_room = 0, total_room = 0, mop_len, clean_limit;
+	MDB_env *const env = txn->mt_env;
+	int rc;
+	const int maxfree_1pg = env->me_maxfree_1pg;
+	int more = 1;
+	txnid_t pglast = 0, head_id = 0;
+	pgno_t freecnt = 0, *mop;
+	ssize_t head_room = 0, total_room = 0, mop_len;
 
 	mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
 
@@ -1049,7 +1051,7 @@ mdb_freelist_save(MDB_txn *txn)
 		 * we may be unable to return them to me_pghead.
 		 */
 		MDB_page *mp = txn->mt_loose_pgs;
-		MDB_ID2 *dl = txn->mt_u.dirty_list;
+		MDB_ID2 *const dl = txn->mt_u.dirty_list;
 		unsigned x;
 		if ((rc = mdb_midl_need(&txn->mt_free_pgs, txn->mt_loose_count)) != 0)
 			return rc;
@@ -1070,8 +1072,8 @@ mdb_freelist_save(MDB_txn *txn)
 		}
 		{
 			/* squash freed slots out of the dirty list */
-			unsigned y;
-			for (y=1; dl[y].mptr && y <= dl[0].mid; y++);
+			unsigned y = 1;
+			for (; dl[y].mptr && y <= dl[0].mid; y++);
 			if (y <= dl[0].mid) {
 				for(x=y, y++;;) {
 					while (!dl[y].mptr && y <= dl[0].mid) y++;
@@ -1089,7 +1091,7 @@ mdb_freelist_save(MDB_txn *txn)
 	}
 
 	/* MDB_RESERVE cancels meminit in ovpage malloc (when no WRITEMAP) */
-	clean_limit = (env->me_flags & (MDB_NOMEMINIT|MDB_WRITEMAP))
+	const ssize_t clean_limit = (env->me_flags & (MDB_NOMEMINIT|MDB_WRITEMAP))
 		? SSIZE_MAX : maxfree_1pg;
 
 	for (;;) {
@@ -1121,7 +1123,7 @@ mdb_freelist_save(MDB_txn *txn)
 				if (rc && rc != MDB_NOTFOUND)
 					return rc;
 			}
-			free_pgs = txn->mt_free_pgs;
+			pgno_t *free_pgs = txn->mt_free_pgs;
 			/* Write to last page of freeDB */
 			key.mv_size = sizeof(txn->mt_txnid);
 			key.mv_data = &txn->mt_txnid;
@@ -1249,29 +1251,30 @@ mdb_freelist_save(MDB_txn *txn)
 int
 mdb_page_flush(MDB_txn *txn, int keep)
 {
-	MDB_env		*env = txn->mt_env;
-	MDB_ID2L	dl = txn->mt_u.dirty_list;
-	unsigned	psize = env->me_psize, j;
-	int			i, pagecount = (int)dl[0].mid, rc;
-	size_t		size = 0;
-	MDB_OFF_T	pos = 0;
-	pgno_t		pgno = 0;
-	MDB_page	*dp = nullptr;
+	MDB_env *const env = txn->mt_env;
+	MDB_ID2L const dl = txn->mt_u.dirty_list;
+	const unsigned psize = env->me_psize;
+	unsigned j;
+	int i;
+	const int pagecount = (int)dl[0].mid;
+	int rc;
+	size_t size = 0;
+	MDB_OFF_T pos = 0;
+	pgno_t pgno = 0;
+	MDB_page *dp = nullptr;
 #ifdef _WIN32
-	OVERLAPPED	*ov = env->ov;
-	MDB_page	*wdp;
+	OVERLAPPED *ov = env->ov;
+	MDB_page *wdp = nullptr;
 	int async_i = 0;
-	HANDLE fd = (env->me_flags & MDB_NOSYNC) ? env->me_fd : env->me_ovfd;
+	HANDLE const fd = (env->me_flags & MDB_NOSYNC) ? env->me_fd : env->me_ovfd;
 #else
 	struct iovec iov[MDB_COMMIT_PAGES];
-	HANDLE fd = env->me_fd;
+	HANDLE const fd = env->me_fd;
+	ssize_t wres;
 #endif
-	ssize_t		wsize = 0, wres;
-	MDB_OFF_T	wpos = 0, next_pos = 1; /* impossible pos, so pos != next_pos */
-	int			n = 0;
-#ifdef _WIN32
-	(void)wres;
-#endif
+	ssize_t wsize = 0;
+	MDB_OFF_T wpos = 0, next_pos = 1; /* impossible pos, so pos != next_pos */
+	int n = 0;
 
 	j = i = keep;
 	if (env->me_flags & MDB_WRITEMAP
@@ -1298,12 +1301,12 @@ mdb_page_flush(MDB_txn *txn, int keep)
 #ifdef _WIN32
 	if (pagecount - keep >= env->ovs) {
 		/* ran out of room in ov array, and re-malloc, copy handles and free previous */
-		int ovs = (int)((pagecount - keep) * 1.5); /* provide extra padding to reduce number of re-allocations */
-		int new_size = static_cast<int>(ovs * sizeof(OVERLAPPED));
+		const int ovs = (int)((pagecount - keep) * 1.5); /* provide extra padding to reduce number of re-allocations */
+		const int new_size = static_cast<int>(ovs * sizeof(OVERLAPPED));
 		ov = (OVERLAPPED *)malloc(new_size);
 		if (ov == nullptr)
 			return ENOMEM;
-		int previous_size = static_cast<int>(env->ovs * sizeof(OVERLAPPED));
+		const int previous_size = static_cast<int>(env->ovs * sizeof(OVERLAPPED));
 		memcpy(ov, env->ov, previous_size); /* Copy previous OVERLAPPED data to retain event handles */
 		/* And clear rest of memory */
 		memset(&ov[env->ovs], 0, new_size - previous_size);
@@ -1356,13 +1359,13 @@ retry_write:
 				/* Write previous page(s) */
 				DPRINTF(("committing page %" Z "u", pgno));
 #ifdef _WIN32
-				OVERLAPPED *this_ov = &ov[async_i];
+				OVERLAPPED *const this_ov = &ov[async_i];
 				/* Clear status, and keep hEvent, we reuse that */
 				this_ov->Internal = 0;
 				this_ov->Offset = (DWORD)(wpos & 0xffffffff);
 				this_ov->OffsetHigh = (DWORD)(wpos >> 16 >> 16);
 				if (!F_ISSET(env->me_flags, MDB_NOSYNC) && !this_ov->hEvent) {
-					HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+					HANDLE const event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 					if (!event) {
 						rc = ErrCode();
 						DPRINTF(("CreateEvent: %s", strerror(rc)));
@@ -1509,24 +1512,22 @@ done:
 MDB_node *
 mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp)
 {
-	unsigned int	 i = 0, nkeys;
-	int		 low, high;
-	int		 rc = 0;
-	MDB_page *mp = mc->mc_pg[mc->mc_top];
-	MDB_node	*node = nullptr;
-	MDB_val	 nodekey;
-	MDB_cmp_func *cmp;
+	unsigned int i = 0;
+	int rc = 0;
+	MDB_page *const mp = mc->mc_pg[mc->mc_top];
+	MDB_node *node = nullptr;
+	MDB_val nodekey;
 	DKBUF;
 
-	nkeys = NUMKEYS(mp);
+	const unsigned int nkeys = NUMKEYS(mp);
 
 	DPRINTF(("searching %u keys in %s %spage %" Yu,
 	    nkeys, IS_LEAF(mp) ? "leaf" : "branch", IS_SUBP(mp) ? "sub-" : "",
 	    mdb_dbg_pgno(mp)));
 
-	low = IS_LEAF(mp) ? 0 : 1;
-	high = static_cast<int>(nkeys) - 1;
-	cmp = mc->mc_dbx->md_cmp;
+	int low = IS_LEAF(mp) ? 0 : 1;
+	int high = static_cast<int>(nkeys) - 1;
+	MDB_cmp_func *cmp = mc->mc_dbx->md_cmp;
 
 	/* Branch pages have no data, so if using integer keys,
 	 * alignment is guaranteed. Use faster mdb_cmp_int.
@@ -1665,12 +1666,12 @@ mdb_cursor_adjust(MDB_cursor *mc, func)
 static int
 mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 {
-	MDB_env *env = txn->mt_env;
+	MDB_env *const env = txn->mt_env;
 	MDB_page *p;
-	MDB_ID3L tl = txn->mt_rpages;
-	MDB_ID3L el = env->me_rpages;
+	MDB_ID3L const tl = txn->mt_rpages;
+	MDB_ID3L const el = env->me_rpages;
 	MDB_ID3 id3;
-	unsigned x, rem;
+	unsigned x;
 	pgno_t pgno;
 	int rc, retries = 1;
 #ifdef _WIN32
@@ -1694,7 +1695,7 @@ mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 	/* remember the offset of the actual page number, so we can
 	 * return the correct pointer at the end.
 	 */
-	rem = pg0 & (MDB_RPAGE_CHUNK-1);
+	const unsigned rem = pg0 & (MDB_RPAGE_CHUNK-1);
 	pgno = pg0 ^ rem;
 
 	id3.mid = 0;
@@ -1750,12 +1751,12 @@ mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 
 notlocal:
 	if (tl[0].mid >= MDB_TRPAGE_MAX - txn->mt_rpcheck) {
-		unsigned i, y;
+		unsigned y;
 		/* purge unref'd pages from our list and unref in env */
 		pthread_mutex_lock(&env->me_rpmutex);
 retry:
 		y = 0;
-		for (i=1; i<=tl[0].mid; i++) {
+		for (unsigned i = 1; i <= tl[0].mid; i++) {
 			if (!tl[i].mref) {
 				if (!y) y = i;
 				/* tmp overflow pages don't go to env */
@@ -1780,7 +1781,7 @@ retry:
 			txn->mt_rpcheck /= 2;
 		} else {
 			/* we found some unused; consolidate the list */
-			for (i=y+1; i<= tl[0].mid; i++)
+			for (unsigned i = y + 1; i <= tl[0].mid; i++)
 				if (tl[i].mref)
 					tl[y++] = tl[i];
 			tl[0].mid = y-1;
@@ -1834,8 +1835,8 @@ retry:
 		}
 		if (el[0].mid >= MDB_ERPAGE_MAX - env->me_rpcheck) {
 			/* purge unref'd pages */
-			unsigned i, y = 0;
-			for (i=1; i<=el[0].mid; i++) {
+			unsigned y = 0;
+			for (unsigned i = 1; i <= el[0].mid; i++) {
 				if (!el[i].mref) {
 					if (!y) y = i;
 					munmap(el[i].mptr, env->me_psize * el[i].mcnt);
@@ -1854,7 +1855,7 @@ retry:
 				}
 				env->me_rpcheck /= 2;
 			} else {
-				for (i=y+1; i<= el[0].mid; i++)
+				for (unsigned i = y + 1; i <= el[0].mid; i++)
 					if (el[i].mref)
 						el[y++] = el[i];
 				el[0].mid = y-1;
