@@ -54,9 +54,10 @@ mdb_sem_wait(sem_t *sem)
 int
 mdb_sem_wait(mdb_mutexref_t sem)
 {
-	int rc, *locked = sem->locked;
+	int *const locked = sem->locked;
 	struct sembuf sb = { 0, -1, SEM_UNDO };
 	sb.sem_num = sem->semnum;
+	int rc;
 	do {
 		if (!semop(sem->semid, &sb, 1)) {
 			rc = *locked ? MDB_OWNERDEAD : MDB_SUCCESS;

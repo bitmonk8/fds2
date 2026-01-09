@@ -149,9 +149,8 @@ void mdb_midl_shrink( MDB_IDL *idp )
 static int mdb_midl_grow( MDB_IDL *idp, int num )
 {
 	MDB_IDL idn = *idp-1;
-	MDB_IDL newidn;
 	/* grow it */
-	newidn = (MDB_IDL)realloc(idn, (*idn + num + 2) * sizeof(MDB_ID));
+	MDB_IDL newidn = (MDB_IDL)realloc(idn, (*idn + num + 2) * sizeof(MDB_ID));
 	if (!newidn)
 		return ENOMEM;
 	*newidn++ += num;
@@ -234,11 +233,12 @@ int mdb_midl_append_range( MDB_IDL *idp, MDB_ID id, unsigned n )
 // Internal: Both lists must be descending-sorted; merges from end to avoid overwrites
 void mdb_midl_xmerge( MDB_IDL idl, MDB_IDL merge )
 {
-	MDB_ID old_id, merge_id, i = merge[0], j = idl[0], k = i+j, total = k;
+	MDB_ID i = merge[0], j = idl[0], k = i+j;
+	const MDB_ID total = k;
 	idl[0] = (MDB_ID)-1;		/* delimiter for idl scan below */
-	old_id = idl[j];
+	MDB_ID old_id = idl[j];
 	while (i) {
-		merge_id = merge[i--];
+		const MDB_ID merge_id = merge[i--];
 		for (; old_id < merge_id; old_id = idl[--j])
 			idl[k--] = old_id;
 		idl[k--] = merge_id;
@@ -352,9 +352,7 @@ unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id )
 // Internal: O(n) due to element shifting; maintains ascending order by mid field
 int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id )
 {
-	unsigned x, i;
-
-	x = mdb_mid2l_search( ids, id->mid );
+	const unsigned x = mdb_mid2l_search( ids, id->mid );
 
 	if( x < 1 ) {
 		/* internal error */
@@ -373,7 +371,7 @@ int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id )
 	} else {
 		/* insert id */
 		ids[0].mid++;
-		for (i=(unsigned)ids[0].mid; i>x; i--)
+		for (unsigned i=(unsigned)ids[0].mid; i>x; i--)
 			ids[i] = ids[i-1];
 		ids[x] = *id;
 	}
@@ -434,9 +432,7 @@ unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id )
 // Internal: Same algorithm as mdb_mid2l_insert; for 32-bit large database support
 int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id )
 {
-	unsigned x, i;
-
-	x = mdb_mid3l_search( ids, id->mid );
+	const unsigned x = mdb_mid3l_search( ids, id->mid );
 
 	if( x < 1 ) {
 		/* internal error */
@@ -450,7 +446,7 @@ int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id )
 
 	/* insert id */
 	ids[0].mid++;
-	for (i=(unsigned)ids[0].mid; i>x; i--)
+	for (unsigned i=(unsigned)ids[0].mid; i>x; i--)
 		ids[i] = ids[i-1];
 	ids[x] = *id;
 

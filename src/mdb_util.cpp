@@ -61,14 +61,13 @@ mdb_strerror(int err)
 #define MSGSIZE	1024
 #define PADSIZE	4096
 	static char buf[MSGSIZE+PADSIZE];
-	char *ptr = buf;
+	char *const ptr = buf;
 #endif
-	int i;
 	if (!err)
 		return (char *)"Successful return: 0";
 
 	if (err >= MDB_KEYEXIST && err <= MDB_LAST_ERRCODE) {
-		i = err - MDB_KEYEXIST;
+		const int i = err - MDB_KEYEXIST;
 		return (char *)mdb_errstr[i];
 	}
 
@@ -143,22 +142,18 @@ int
 mdb_cmp_cint(const MDB_val *a, const MDB_val *b)
 {
 #if BYTE_ORDER == LITTLE_ENDIAN
-	unsigned short *u, *c;
+	unsigned short *u = (unsigned short *) ((char *) a->mv_data + a->mv_size);
+	unsigned short *c = (unsigned short *) ((char *) b->mv_data + a->mv_size);
 	int x;
-
-	u = (unsigned short *) ((char *) a->mv_data + a->mv_size);
-	c = (unsigned short *) ((char *) b->mv_data + a->mv_size);
 	do {
 		x = *--u - *--c;
 	} while(!x && u > (unsigned short *)a->mv_data);
 	return x;
 #else
-	unsigned short *u, *c, *end;
+	unsigned short *const end = (unsigned short *) ((char *) a->mv_data + a->mv_size);
+	unsigned short *u = (unsigned short *)a->mv_data;
+	unsigned short *c = (unsigned short *)b->mv_data;
 	int x;
-
-	end = (unsigned short *) ((char *) a->mv_data + a->mv_size);
-	u = (unsigned short *)a->mv_data;
-	c = (unsigned short *)b->mv_data;
 	do {
 		x = *u++ - *c++;
 	} while(!x && u < end);
@@ -173,18 +168,14 @@ mdb_cmp_cint(const MDB_val *a, const MDB_val *b)
 int
 mdb_cmp_memn(const MDB_val *a, const MDB_val *b)
 {
-	int diff;
-	ssize_t len_diff;
-	unsigned int len;
-
-	len = (unsigned int)a->mv_size;
-	len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
+	unsigned int len = (unsigned int)a->mv_size;
+	ssize_t len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
 	if (len_diff > 0) {
 		len = (unsigned int)b->mv_size;
 		len_diff = 1;
 	}
 
-	diff = memcmp(a->mv_data, b->mv_data, len);
+	const int diff = memcmp(a->mv_data, b->mv_data, len);
 	return diff ? diff : len_diff<0 ? -1 : (int)len_diff;
 }
 
@@ -195,22 +186,18 @@ mdb_cmp_memn(const MDB_val *a, const MDB_val *b)
 int
 mdb_cmp_memnr(const MDB_val *a, const MDB_val *b)
 {
-	const unsigned char	*p1, *p2, *p1_lim;
-	ssize_t len_diff;
-	int diff;
+	const unsigned char *p1_lim = (const unsigned char *)a->mv_data;
+	const unsigned char *p1 = (const unsigned char *)a->mv_data + a->mv_size;
+	const unsigned char *p2 = (const unsigned char *)b->mv_data + b->mv_size;
 
-	p1_lim = (const unsigned char *)a->mv_data;
-	p1 = (const unsigned char *)a->mv_data + a->mv_size;
-	p2 = (const unsigned char *)b->mv_data + b->mv_size;
-
-	len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
+	ssize_t len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
 	if (len_diff > 0) {
 		p1_lim += len_diff;
 		len_diff = 1;
 	}
 
 	while (p1 > p1_lim) {
-		diff = *--p1 - *--p2;
+		const int diff = *--p1 - *--p2;
 		if (diff)
 			return diff;
 	}
