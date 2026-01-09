@@ -2078,10 +2078,6 @@ release:
 int
 mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data)
 {
-	MDB_page	*omp;		/* overflow page */
-	pgno_t		 pgno;
-	int rc;
-
 	if (MC_OVPG(mc)) {
 		MDB_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
 		MC_SET_OVPG(mc, NULL);
@@ -2095,8 +2091,11 @@ mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data)
 	/* Read overflow data.
 	 */
 	data->mv_size = NODEDSZ(leaf);
+	pgno_t pgno;
 	memcpy(&pgno, NODEDATA(leaf), sizeof(pgno));
-	if ((rc = mdb_page_get(mc, pgno, &omp, nullptr)) != 0) {
+	MDB_page *omp = nullptr;
+	const int rc = mdb_page_get(mc, pgno, &omp, nullptr);
+	if (rc != 0) {
 		DPRINTF(("read overflow page %" Yu" failed", pgno));
 		return rc;
 	}
@@ -2116,9 +2115,6 @@ int
 mdb_get(MDB_txn *txn, MDB_dbi dbi,
     MDB_val *key, MDB_val *data)
 {
-	MDB_cursor	mc;
-	MDB_xcursor	mx;
-	int exact = 0, rc;
 	DKBUF;
 
 	DPRINTF(("===> get db %u key [%s]", dbi, DKEY(key)));
@@ -2129,8 +2125,11 @@ mdb_get(MDB_txn *txn, MDB_dbi dbi,
 	if (txn->mt_flags & MDB_TXN_BLOCKED)
 		return MDB_BAD_TXN;
 
+	MDB_cursor mc;
+	MDB_xcursor mx;
 	mdb_cursor_init(&mc, txn, dbi, &mx);
-	rc = mdb_cursor_set(&mc, key, data, MDB_SET, &exact);
+	int exact = 0;
+	const int rc = mdb_cursor_set(&mc, key, data, MDB_SET, &exact);
 	/* unref all the pages when MDB_VL32 - caller must copy the data
 	 * before doing anything else
 	 */
@@ -2157,10 +2156,9 @@ mdb_get(MDB_txn *txn, MDB_dbi dbi,
 int
 mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp)
 {
-	MDB_page	*np;
-	int rc;
-
-	if ((rc = mdb_page_alloc(mc, num, &np)))
+	MDB_page *np = nullptr;
+	const int rc = mdb_page_alloc(mc, num, &np);
+	if (rc)
 		return rc;
 	DPRINTF(("allocated new mpage %" Yu", page size %u",
 	    np->mp_pgno, mc->mc_txn->mt_env->me_psize));
@@ -2199,9 +2197,7 @@ mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp)
 size_t
 mdb_leaf_size(MDB_env *env, MDB_val *key, MDB_val *data)
 {
-	size_t		 sz;
-
-	sz = LEAFSIZE(key, data);
+	size_t sz = LEAFSIZE(key, data);
 	if (sz > env->me_nodemax) {
 		/* put on overflow page */
 		sz -= data->mv_size - sizeof(pgno_t);
@@ -2227,9 +2223,7 @@ mdb_leaf_size(MDB_env *env, MDB_val *key, MDB_val *data)
 size_t
 mdb_branch_size(MDB_env *env, MDB_val *key)
 {
-	size_t		 sz;
-
-	sz = INDXSIZE(key);
+	const size_t sz = INDXSIZE(key);
 	if (sz > env->me_nodemax) {
 		/* put on overflow page */
 		/* not implemented */
@@ -2265,14 +2259,10 @@ int
 mdb_node_add(MDB_cursor *mc, indx_t indx,
     MDB_val *key, MDB_val *data, pgno_t pgno, unsigned int flags)
 {
-	unsigned int	 i;
-	size_t		 node_size = NODESIZE;
-	ssize_t		 room;
-	indx_t		 ofs;
-	MDB_node	*node;
-	MDB_page	*mp = mc->mc_pg[mc->mc_top];
-	MDB_page	*ofp = nullptr;		/* overflow page */
-	void		*ndata;
+	/* Variables used at goto labels must be declared before any goto */
+	size_t node_size = NODESIZE;
+	MDB_page *const mp = mc->mc_pg[mc->mc_top];
+	MDB_page *ofp = nullptr;		/* overflow page */
 	DKBUF;
 
 	mdb_cassert(mc, MP_UPPER(mp) >= MP_LOWER(mp));
@@ -2285,9 +2275,9 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 
 	if (IS_LEAF2(mp)) {
 		/* Move higher keys up one slot. */
-		int ksize = static_cast<int>(mc->mc_db->md_pad), dif;
+		const int ksize = static_cast<int>(mc->mc_db->md_pad);
 		char *ptr = LEAF2KEY(mp, indx, ksize);
-		dif = NUMKEYS(mp) - indx;
+		const int dif = NUMKEYS(mp) - indx;
 		if (dif > 0)
 			memmove(ptr+ksize, ptr, dif*ksize);
 		/* insert new key */
@@ -2299,7 +2289,7 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 		return MDB_SUCCESS;
 	}
 
-	room = (ssize_t)SIZELEFT(mp) - (ssize_t)sizeof(indx_t);
+	const ssize_t room = (ssize_t)SIZELEFT(mp) - (ssize_t)sizeof(indx_t);
 	if (key != nullptr)
 		node_size += key->mv_size;
 	if (IS_LEAF(mp)) {
@@ -2308,15 +2298,15 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 			/* Data already on overflow page. */
 			node_size += sizeof(pgno_t);
 		} else if (node_size + data->mv_size > mc->mc_txn->mt_env->me_nodemax) {
-			int ovpages = (int)OVPAGES(data->mv_size, mc->mc_txn->mt_env->me_psize);
-			int rc;
+			const int ovpages = (int)OVPAGES(data->mv_size, mc->mc_txn->mt_env->me_psize);
 			/* Put data on overflow page. */
 			DPRINTF(("data size is %" Z "u, node would be %" Z "u, put data on overflow page",
 			    data->mv_size, node_size+data->mv_size));
 			node_size = EVEN(node_size + sizeof(pgno_t));
 			if ((ssize_t)node_size > room)
 				goto full;
-			if ((rc = mdb_page_new(mc, P_OVERFLOW, ovpages, &ofp)))
+			const int rc = mdb_page_new(mc, P_OVERFLOW, ovpages, &ofp);
+			if (rc)
 				return rc;
 			DPRINTF(("allocated overflow page %" Yu, ofp->mp_pgno));
 			flags |= F_BIGDATA;
@@ -2330,49 +2320,51 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 		goto full;
 
 update:
-	/* Move higher pointers up one slot. */
-	for (i = NUMKEYS(mp); i > indx; i--)
-		MP_PTRS(mp)[i] = MP_PTRS(mp)[i - 1];
+	{
+		/* Move higher pointers up one slot. */
+		for (unsigned int i = NUMKEYS(mp); i > indx; i--)
+			MP_PTRS(mp)[i] = MP_PTRS(mp)[i - 1];
 
-	/* Adjust free space offsets. */
-	ofs = (indx_t)(MP_UPPER(mp) - node_size);
-	mdb_cassert(mc, ofs >= MP_LOWER(mp) + sizeof(indx_t));
-	MP_PTRS(mp)[indx] = ofs;
-	MP_UPPER(mp) = ofs;
-	MP_LOWER(mp) += sizeof(indx_t);
+		/* Adjust free space offsets. */
+		const indx_t ofs = (indx_t)(MP_UPPER(mp) - node_size);
+		mdb_cassert(mc, ofs >= MP_LOWER(mp) + sizeof(indx_t));
+		MP_PTRS(mp)[indx] = ofs;
+		MP_UPPER(mp) = ofs;
+		MP_LOWER(mp) += sizeof(indx_t);
 
-	/* Write the node data. */
-	node = NODEPTR(mp, indx);
-	node->mn_ksize = (key == nullptr) ? 0 : (unsigned short)key->mv_size;
-	node->mn_flags = flags;
-	if (IS_LEAF(mp))
-		SETDSZ(node,data->mv_size);
-	else
-		SETPGNO(node,pgno);
+		/* Write the node data. */
+		MDB_node *const node = NODEPTR(mp, indx);
+		node->mn_ksize = (key == nullptr) ? 0 : (unsigned short)key->mv_size;
+		node->mn_flags = flags;
+		if (IS_LEAF(mp))
+			SETDSZ(node,data->mv_size);
+		else
+			SETPGNO(node,pgno);
 
-	if (key)
-		memcpy(NODEKEY(node), key->mv_data, key->mv_size);
+		if (key)
+			memcpy(NODEKEY(node), key->mv_data, key->mv_size);
 
-	if (IS_LEAF(mp)) {
-		ndata = NODEDATA(node);
-		if (ofp == nullptr) {
-			if (F_ISSET(flags, F_BIGDATA))
-				memcpy(ndata, data->mv_data, sizeof(pgno_t));
-			else if (F_ISSET(flags, MDB_RESERVE))
-				data->mv_data = ndata;
-			else
-				memcpy(ndata, data->mv_data, data->mv_size);
-		} else {
-			memcpy(ndata, &ofp->mp_pgno, sizeof(pgno_t));
-			ndata = METADATA(ofp);
-			if (F_ISSET(flags, MDB_RESERVE))
-				data->mv_data = ndata;
-			else
-				memcpy(ndata, data->mv_data, data->mv_size);
+		if (IS_LEAF(mp)) {
+			void *ndata = NODEDATA(node);
+			if (ofp == nullptr) {
+				if (F_ISSET(flags, F_BIGDATA))
+					memcpy(ndata, data->mv_data, sizeof(pgno_t));
+				else if (F_ISSET(flags, MDB_RESERVE))
+					data->mv_data = ndata;
+				else
+					memcpy(ndata, data->mv_data, data->mv_size);
+			} else {
+				memcpy(ndata, &ofp->mp_pgno, sizeof(pgno_t));
+				ndata = METADATA(ofp);
+				if (F_ISSET(flags, MDB_RESERVE))
+					data->mv_data = ndata;
+				else
+					memcpy(ndata, data->mv_data, data->mv_size);
+			}
 		}
-	}
 
-	return MDB_SUCCESS;
+		return MDB_SUCCESS;
+	}
 
 full:
 	DPRINTF(("not enough room in page %" Yu", got %u ptrs",
@@ -2395,21 +2387,17 @@ full:
 void
 mdb_node_del(MDB_cursor *mc, int ksize)
 {
-	MDB_page *mp = mc->mc_pg[mc->mc_top];
-	indx_t	indx = mc->mc_ki[mc->mc_top];
-	unsigned int	 sz;
-	indx_t		 i, j, numkeys, ptr;
-	MDB_node	*node;
-	char		*base;
+	MDB_page *const mp = mc->mc_pg[mc->mc_top];
+	const indx_t indx = mc->mc_ki[mc->mc_top];
 
 	DPRINTF(("delete node %u on %s page %" Yu, indx,
 	    IS_LEAF(mp) ? "leaf" : "branch", mdb_dbg_pgno(mp)));
-	numkeys = NUMKEYS(mp);
+	const indx_t numkeys = NUMKEYS(mp);
 	mdb_cassert(mc, indx < numkeys);
 
 	if (IS_LEAF2(mp)) {
-		int x = numkeys - 1 - indx;
-		base = LEAF2KEY(mp, indx, ksize);
+		const int x = numkeys - 1 - indx;
+		char *const base = LEAF2KEY(mp, indx, ksize);
 		if (x)
 			memmove(base, base + ksize, x * ksize);
 		MP_LOWER(mp) -= sizeof(indx_t);
@@ -2417,8 +2405,8 @@ mdb_node_del(MDB_cursor *mc, int ksize)
 		return;
 	}
 
-	node = NODEPTR(mp, indx);
-	sz = NODESIZE + node->mn_ksize;
+	MDB_node *const node = NODEPTR(mp, indx);
+	unsigned int sz = NODESIZE + node->mn_ksize;
 	if (IS_LEAF(mp)) {
 		if (F_ISSET(node->mn_flags, F_BIGDATA))
 			sz += sizeof(pgno_t);
@@ -2427,8 +2415,8 @@ mdb_node_del(MDB_cursor *mc, int ksize)
 	}
 	sz = EVEN(sz);
 
-	ptr = MP_PTRS(mp)[indx];
-	for (i = j = 0; i < numkeys; i++) {
+	const indx_t ptr = MP_PTRS(mp)[indx];
+	for (indx_t i = 0, j = 0; i < numkeys; i++) {
 		if (i != indx) {
 			MP_PTRS(mp)[j] = MP_PTRS(mp)[i];
 			if (MP_PTRS(mp)[i] < ptr)
@@ -2437,7 +2425,7 @@ mdb_node_del(MDB_cursor *mc, int ksize)
 		}
 	}
 
-	base = (char *)mp + MP_UPPER(mp) + PAGEBASE;
+	char *const base = (char *)mp + MP_UPPER(mp) + PAGEBASE;
 	memmove(base + sz, base, ptr - MP_UPPER(mp));
 
 	MP_LOWER(mp) -= sizeof(indx_t);
