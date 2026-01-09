@@ -30,7 +30,7 @@ TEST_CASE("mdb_cursor_txn returns the cursor's transaction") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_txn *returned_txn = mdb_cursor_txn(cursor);
+    MDB_txn *const returned_txn = mdb_cursor_txn(cursor);
     CHECK(returned_txn == txn);
 
     mdb_cursor_close(cursor);
@@ -47,7 +47,7 @@ TEST_CASE("mdb_cursor_dbi returns the cursor's database handle") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_dbi returned_dbi = mdb_cursor_dbi(cursor);
+    const MDB_dbi returned_dbi = mdb_cursor_dbi(cursor);
     CHECK(returned_dbi == tenv.dbi);
 
     mdb_cursor_close(cursor);
@@ -243,7 +243,7 @@ TEST_CASE("mdb_cursor_del without positioning fails") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Delete should fail - cursor not positioned
-    int rc = mdb_cursor_del(cursor, 0);
+    const int rc = mdb_cursor_del(cursor, 0);
     CHECK(rc == EINVAL);
 
     mdb_cursor_close(cursor);
@@ -315,7 +315,7 @@ TEST_CASE("mdb_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
 
     mdb_size_t count = 0;
-    int rc = mdb_cursor_count(cursor, &count);
+    const int rc = mdb_cursor_count(cursor, &count);
     CHECK(rc == MDB_INCOMPATIBLE);
 
     mdb_cursor_close(cursor);
@@ -344,7 +344,7 @@ TEST_CASE("mdb_cursor_count fails without positioning") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     mdb_size_t count = 0;
-    int rc = mdb_cursor_count(cursor, &count);
+    const int rc = mdb_cursor_count(cursor, &count);
     CHECK(rc == EINVAL);
 
     mdb_cursor_close(cursor);
@@ -659,7 +659,7 @@ TEST_CASE("MDB_GET_CURRENT fails without positioning") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     MDB_val key2, data2;
-    int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
+    const int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
     CHECK(rc == EINVAL);
 
     mdb_cursor_close(cursor);
@@ -699,7 +699,7 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
 
     // GET_CURRENT now returns the next record (key2)
     MDB_val key2{}, data2{};
-    int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
+    const int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
     CHECK(rc == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
           "key2");

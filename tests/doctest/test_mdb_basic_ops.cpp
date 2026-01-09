@@ -18,7 +18,6 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
     // Use MDB_FIXEDMAP only (no MDB_NOSYNC) and maxreaders=1 to match original
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
@@ -44,14 +43,14 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
-        if (rc == MDB_KEYEXIST) {
+        const int putRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        if (putRc == MDB_KEYEXIST) {
             duplicates++;
             // Reset data after MDB_KEYEXIST (may have been modified)
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(putRc == MDB_SUCCESS);
         }
     }
 
@@ -192,7 +191,6 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
 TEST_CASE("Deletion with mdb_del") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
-    int rc;
 
     // Setup
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -221,8 +219,8 @@ TEST_CASE("Deletion with mdb_del") {
         key.mv_size = strlen(kbuf) + 1;
         key.mv_data = kbuf;
 
-        rc = mdb_del(txn, tenv.dbi, &key, nullptr);
-        REQUIRE(rc == MDB_SUCCESS);
+        const int delRc = mdb_del(txn, tenv.dbi, &key, nullptr);
+        REQUIRE(delRc == MDB_SUCCESS);
         deleted++;
 
         REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -234,8 +232,8 @@ TEST_CASE("Deletion with mdb_del") {
     snprintf(kbuf, sizeof(kbuf), "key%03d", 0);
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
-    rc = mdb_del(txn, tenv.dbi, &key, nullptr);
-    CHECK(rc == MDB_NOTFOUND);
+    const int verifyDelRc = mdb_del(txn, tenv.dbi, &key, nullptr);
+    CHECK(verifyDelRc == MDB_NOTFOUND);
     mdb_txn_abort(txn);
 
     // Verify count
@@ -299,7 +297,6 @@ TEST_CASE("Cursor restart within transaction") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
-    MDB_cursor_op op;
 
     // Setup
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -336,7 +333,7 @@ TEST_CASE("Cursor restart within transaction") {
 
     // Restart cursor from beginning within same transaction
     int restart_count = 0;
-    op = MDB_FIRST;
+    MDB_cursor_op op = MDB_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = mdb_cursor_get(cursor, &key, &data, op);
         if (rc == MDB_NOTFOUND)
@@ -357,7 +354,6 @@ TEST_CASE("Cursor restart outside transaction") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     MDB_txn *txn = nullptr;
     int rc;
-    MDB_cursor_op op;
 
     // Setup with initial data
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -399,7 +395,7 @@ TEST_CASE("Cursor restart outside transaction") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int restart_count = 0;
-    op = MDB_FIRST;
+    MDB_cursor_op op = MDB_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = mdb_cursor_get(cursor, &key, &data, op);
         if (rc == MDB_NOTFOUND)
@@ -441,7 +437,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     MDB_val key, data;
     char sval[32] = "";
-    int j = 0;
+    int duplicateCount = 0;
 
     key.mv_size = sizeof(int);
     key.mv_data = sval;
@@ -453,7 +449,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
         rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
-            j++;
+            duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
@@ -474,30 +470,31 @@ TEST_CASE("Full mtest.c workflow replication") {
         read_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
-    CHECK(read_count == count - j);
+    CHECK(read_count == count - duplicateCount);
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
 
     // Phase 3: Random deletion
     srand(test_utils::FIXED_SEED + 1);  // Different seed for deletion pattern
-    j = 0;
+    int deletedCount = 0;
     key.mv_data = sval;
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
-        j++;
+        deletedCount++;
         txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         rc = mdb_del(txn, tenv.dbi, &key, nullptr);
         if (rc == MDB_NOTFOUND) {
-            j--;
+            deletedCount--;
             mdb_txn_abort(txn);
         } else {
             REQUIRE(rc == MDB_SUCCESS);
             REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
         }
     }
+    (void)deletedCount;  // Tracked for original mtest.c behavior compatibility
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
