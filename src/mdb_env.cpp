@@ -102,7 +102,7 @@ mdb_assert_fail(MDB_env *env, const char *expr_txt,
 pgno_t
 mdb_dbg_pgno(MDB_page *mp)
 {
-	pgno_t ret;
+	pgno_t ret = 0;
 	COPY_PGNO(ret, MP_PGNO(mp));
 	return ret;
 }
@@ -118,21 +118,20 @@ mdb_dbg_pgno(MDB_page *mp)
 char *
 mdb_dkey(MDB_val *key, char *buf)
 {
-	char *ptr = buf;
-	unsigned char *c = (unsigned char *)key->mv_data;
-	unsigned int i;
-
 	if (!key)
 		return (char *)"";
 
 	if (key->mv_size > DKBUF_MAXKEYSIZE)
 		return (char *)"MDB_MAXKEYSIZE";
+
+	char *ptr = buf;
+	const unsigned char *c = (const unsigned char *)key->mv_data;
 	/* may want to make this a dynamic check: if the key is mostly
 	 * printable characters, print it as-is instead of converting to hex.
 	 */
 #if 1
 	buf[0] = '\0';
-	for (i=0; i<key->mv_size; i++)
+	for (unsigned int i = 0; i < key->mv_size; i++)
 		ptr += sprintf(ptr, "%02x", *c++);
 #else
 	sprintf(buf, "%.*s", key->mv_size, key->mv_data);
@@ -173,11 +172,10 @@ mdb_leafnode_type(MDB_node *n)
 void
 mdb_page_list(MDB_page *mp)
 {
-	pgno_t pgno = mdb_dbg_pgno(mp);
-	const char *type, *state = (MP_FLAGS(mp) & P_DIRTY) ? ", dirty" : "";
-	MDB_node *node;
-	unsigned int i, nkeys, nsize, total = 0;
-	MDB_val key;
+	const pgno_t pgno = mdb_dbg_pgno(mp);
+	const char *const state = (MP_FLAGS(mp) & P_DIRTY) ? ", dirty" : "";
+	const char *type = nullptr;
+	unsigned int total = 0;
 	DKBUF;
 
 	switch (MP_FLAGS(mp) & (P_BRANCH|P_LEAF|P_LEAF2|P_META|P_OVERFLOW|P_SUBP)) {
@@ -199,21 +197,23 @@ mdb_page_list(MDB_page *mp)
 		return;
 	}
 
-	nkeys = NUMKEYS(mp);
+	const unsigned int nkeys = NUMKEYS(mp);
 	fprintf(stderr, "%s %" Yu" numkeys %d%s\n", type, pgno, nkeys, state);
 
-	for (i=0; i<nkeys; i++) {
+	for (unsigned int i = 0; i < nkeys; i++) {
+		MDB_val key;
 		if (IS_LEAF2(mp)) {	/* LEAF2 pages have no mp_ptrs[] or node headers */
-			key.mv_size = nsize = mp->mp_pad;
+			const unsigned int nsize = mp->mp_pad;
+			key.mv_size = nsize;
 			key.mv_data = LEAF2KEY(mp, i, nsize);
 			total += nsize;
 			fprintf(stderr, "key %d: nsize %d, %s\n", i, nsize, DKEY(&key));
 			continue;
 		}
-		node = NODEPTR(mp, i);
+		MDB_node *const node = NODEPTR(mp, i);
 		key.mv_size = node->mn_ksize;
 		key.mv_data = node->mn_data;
-		nsize = NODESIZE + key.mv_size;
+		unsigned int nsize = NODESIZE + key.mv_size;
 		if (IS_BRANCH(mp)) {
 			fprintf(stderr, "key %d: page %" Yu", %s\n", i, NODEPGNO(node),
 				DKEY(&key));
@@ -249,18 +249,16 @@ static void mdb_audit(MDB_txn *txn)
 {
 	MDB_cursor mc;
 	MDB_val key, data;
-	MDB_ID freecount, count;
-	MDB_dbi i;
+	MDB_ID freecount = 0;
 	int rc;
 
-	freecount = 0;
 	mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
 	while ((rc = mdb_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 		freecount += *(MDB_ID *)data.mv_data;
 	mdb_tassert(txn, rc == MDB_NOTFOUND);
 
-	count = 0;
-	for (i = 0; i<txn->mt_numdbs; i++) {
+	MDB_ID count = 0;
+	for (MDB_dbi i = 0; i < txn->mt_numdbs; i++) {
 		MDB_xcursor mx;
 		if (!(txn->mt_dbflags[i] & DB_VALID))
 			continue;
@@ -273,11 +271,9 @@ static void mdb_audit(MDB_txn *txn)
 		if (txn->mt_dbs[i].md_flags & MDB_DUPSORT) {
 			rc = mdb_page_search(&mc, nullptr, MDB_PS_FIRST);
 			for (; rc == MDB_SUCCESS; rc = mdb_cursor_sibling(&mc, 1)) {
-				unsigned j;
-				MDB_page *mp;
-				mp = mc.mc_pg[mc.mc_top];
-				for (j=0; j<NUMKEYS(mp); j++) {
-					MDB_node *leaf = NODEPTR(mp, j);
+				MDB_page *const mp = mc.mc_pg[mc.mc_top];
+				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
+					MDB_node *const leaf = NODEPTR(mp, j);
 					if (leaf->mn_flags & F_SUBDATA) {
 						MDB_db db;
 						memcpy(&db, NODEDATA(leaf), sizeof(db));
@@ -319,9 +315,8 @@ mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid)
 {
 #if !(MDB_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 	int ret = 0;
-	HANDLE h;
 	if (op == Pidcheck) {
-		h = OpenProcess(env->me_pidquery, FALSE, pid);
+		HANDLE h = OpenProcess(env->me_pidquery, FALSE, pid);
 		/* No documented "no such process" code, but other program use this: */
 		if (!h)
 			return ErrCode() != ERROR_INVALID_PARAMETER;
@@ -332,13 +327,12 @@ mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid)
 	return ret;
 #else
 	for (;;) {
-		int rc;
-		struct flock lock_info;
-		memset(&lock_info, 0, sizeof(lock_info));
+		struct flock lock_info = {};
 		lock_info.l_type = F_WRLCK;
 		lock_info.l_whence = SEEK_SET;
 		lock_info.l_start = pid;
 		lock_info.l_len = 1;
+		int rc;
 		if ((rc = fcntl(env->me_lfd, op, &lock_info)) == 0) {
 			if (op == F_GETLK && lock_info.l_type != F_UNLCK)
 				rc = -1;
@@ -378,7 +372,7 @@ mdb_nt2win32(NTSTATUS st)
 // Purpose: Copy a wide-character filename string (Windows-only).
 // Internal: Wrapper around wmemcpy that includes null terminator. POSIX uses strcpy directly.
 static void mdb_name_cpy(mdb_nchar_t *dst, const mdb_nchar_t *src) {
-	size_t len = wcslen(src) + 1;
+	const size_t len = wcslen(src) + 1;
 	wmemcpy(dst, src, len);
 }
 #else
@@ -398,7 +392,7 @@ static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 int ESECT
 mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
 {
-	int no_suffix = F_ISSET(envflags, MDB_NOSUBDIR|MDB_NOLOCK);
+	const int no_suffix = F_ISSET(envflags, MDB_NOSUBDIR|MDB_NOLOCK);
 	fname->mn_alloced = 0;
 #ifdef _WIN32
 	return utf8_to_utf16(path, fname, no_suffix ? 0 : MDB_SUFFLEN);
@@ -427,14 +421,14 @@ int ESECT
 mdb_fsize(HANDLE fd, mdb_size_t *size)
 {
 #ifdef _WIN32
-	LARGE_INTEGER fsize;
+	LARGE_INTEGER fsize = {};
 
 	if (!GetFileSizeEx(fd, &fsize))
 		return ErrCode();
 
 	*size = fsize.QuadPart;
 #else
-	struct stat st;
+	struct stat st = {};
 
 	if (fstat(fd, &st))
 		return ErrCode();
@@ -455,9 +449,11 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 	HANDLE *res)
 {
 	int rc = MDB_SUCCESS;
-	HANDLE fd;
 #ifdef _WIN32
-	DWORD acc, share, disp, attrs;
+	DWORD acc = GENERIC_READ | GENERIC_WRITE;
+	DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+	DWORD disp = OPEN_ALWAYS;
+	DWORD attrs = FILE_ATTRIBUTE_NORMAL;
 	(void)mode;
 #else
 	int flags;
@@ -482,10 +478,6 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 	 */
 
 #ifdef _WIN32
-	acc = GENERIC_READ|GENERIC_WRITE;
-	share = FILE_SHARE_READ|FILE_SHARE_WRITE;
-	disp = OPEN_ALWAYS;
-	attrs = FILE_ATTRIBUTE_NORMAL;
 	switch (which) {
 	case MDB_O_OVERLAPPED: 	/* for unbuffered asynchronous writes (write-through mode)*/
 		acc = GENERIC_WRITE;
@@ -509,9 +501,9 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 		break;
 	default: break;	/* silence gcc -Wswitch (not all enum values handled) */
 	}
-	fd = CreateFileW(fname->mn_val, acc, share, nullptr, disp, attrs, nullptr);
+	HANDLE fd = CreateFileW(fname->mn_val, acc, share, nullptr, disp, attrs, nullptr);
 #else
-	fd = open(fname->mn_val, which & MDB_O_MASK, mode);
+	HANDLE fd = open(fname->mn_val, which & MDB_O_MASK, mode);
 #endif
 
 	if (fd == INVALID_HANDLE_VALUE)
@@ -556,9 +548,7 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 int ESECT
 mdb_env_create(MDB_env **env)
 {
-	MDB_env *e;
-
-	e = (MDB_env *)calloc(1, sizeof(MDB_env));
+	MDB_env *e = (MDB_env *)calloc(1, sizeof(MDB_env));
 	if (!e)
 		return ENOMEM;
 
@@ -594,15 +584,16 @@ mdb_env_create(MDB_env **env)
 int ESECT
 mdb_env_map(MDB_env *env, void *addr)
 {
-	MDB_page *p;
-	unsigned int flags = env->me_flags;
+	const unsigned int flags = env->me_flags;
 #ifdef _WIN32
 	int rc;
 	int access = SECTION_MAP_READ;
-	HANDLE mh;
-	void *map;
-	SIZE_T msize;
-	ULONG pageprot = PAGE_READONLY, secprot, alloctype;
+	HANDLE mh = nullptr;
+	void *map = nullptr;
+	SIZE_T msize = 0;
+	ULONG pageprot = PAGE_READONLY;
+	ULONG secprot = PAGE_READONLY;
+	ULONG alloctype = 0;
 
 	if (flags & MDB_WRITEMAP) {
 		access |= SECTION_MAP_WRITE;
@@ -624,7 +615,7 @@ mdb_env_map(MDB_env *env, void *addr)
 	 * allocating the file up front.
 	 */
 #ifdef MDB_FIXEDSIZE
-	LARGE_INTEGER fsize;
+	LARGE_INTEGER fsize = {};
 	fsize.LowPart = msize & 0xffffffff;
 	fsize.HighPart = msize >> 16 >> 16;
 	rc = NtCreateSection(&mh, access, NULL, &fsize, secprot, SEC_RESERVE, env->me_fd);
@@ -695,7 +686,7 @@ mdb_env_map(MDB_env *env, void *addr)
 		return EBUSY;	/* TODO: Make a new MDB_* error code? */
 #endif
 
-	p = (MDB_page *)env->me_map;
+	MDB_page *const p = (MDB_page *)env->me_map;
 	env->me_metas[0] = (MDB_meta *)METADATA(p);
 	env->me_metas[1] = (MDB_meta *)((char *)env->me_metas[0] + env->me_psize);
 
