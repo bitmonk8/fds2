@@ -38,32 +38,29 @@ TEST_CASE("mdb_env_info returns valid environment information") {
 TEST_CASE("mdb_env_info tracks transaction ID after writes") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_envinfo info_before;
+    MDB_envinfo info_before{};
     REQUIRE(mdb_env_info(tenv.env, &info_before) == MDB_SUCCESS);
 
     MDB_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
     char kbuf[] = "test_key";
     char dbuf[] = "test_data";
-    key.mv_size = sizeof(kbuf);
-    key.mv_data = kbuf;
-    data.mv_size = sizeof(dbuf);
-    data.mv_data = dbuf;
+    MDB_val key = {sizeof(kbuf), kbuf};
+    MDB_val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    MDB_envinfo info_after;
+    MDB_envinfo info_after{};
     REQUIRE(mdb_env_info(tenv.env, &info_after) == MDB_SUCCESS);
 
     CHECK(info_after.me_last_txnid > info_before.me_last_txnid);
 }
 
 TEST_CASE("mdb_env_get_flags returns environment flags") {
-    unsigned int open_flags = MDB_FIXEDMAP | MDB_NOSYNC;
+    constexpr unsigned int open_flags = MDB_FIXEDMAP | MDB_NOSYNC;
     TestEnv tenv(0, open_flags, test_utils::DEFAULT_MAP_SIZE, 1);
 
     unsigned int flags = 0;
@@ -77,7 +74,7 @@ TEST_CASE("mdb_env_set_flags enables and disables runtime flags") {
 
     unsigned int flags = 0;
     REQUIRE(mdb_env_get_flags(tenv.env, &flags) == MDB_SUCCESS);
-    unsigned int nosync_initial = flags & MDB_NOSYNC;
+    const unsigned int nosync_initial = flags & MDB_NOSYNC;
 
     REQUIRE(mdb_env_set_flags(tenv.env, MDB_NOSYNC, 1) == MDB_SUCCESS);
 
@@ -95,7 +92,7 @@ TEST_CASE("mdb_env_set_flags enables and disables runtime flags") {
 TEST_CASE("mdb_env_set_flags rejects non-changeable flags") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    int rc = mdb_env_set_flags(tenv.env, MDB_RDONLY, 1);
+    const int rc = mdb_env_set_flags(tenv.env, MDB_RDONLY, 1);
     CHECK(rc == EINVAL);
 }
 
@@ -135,7 +132,7 @@ TEST_CASE("mdb_env_get_maxreaders returns configured value") {
 TEST_CASE("mdb_env_get_maxkeysize returns positive value") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    int maxkeysize = mdb_env_get_maxkeysize(tenv.env);
+    const int maxkeysize = mdb_env_get_maxkeysize(tenv.env);
 
     CHECK(maxkeysize > 0);
     CHECK(maxkeysize <= 511);
@@ -144,13 +141,13 @@ TEST_CASE("mdb_env_get_maxkeysize returns positive value") {
 TEST_CASE("mdb_env_set_userctx and mdb_env_get_userctx roundtrip") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    void *initial_ctx = mdb_env_get_userctx(tenv.env);
+    void *const initial_ctx = mdb_env_get_userctx(tenv.env);
     CHECK(initial_ctx == nullptr);
 
     int user_data = 12345;
     REQUIRE(mdb_env_set_userctx(tenv.env, &user_data) == MDB_SUCCESS);
 
-    void *retrieved_ctx = mdb_env_get_userctx(tenv.env);
+    void *const retrieved_ctx = mdb_env_get_userctx(tenv.env);
     CHECK(retrieved_ctx == &user_data);
     CHECK(*static_cast<int *>(retrieved_ctx) == 12345);
 
@@ -163,7 +160,7 @@ TEST_CASE("mdb_env_info tracks reader count") {
 
     MDB_envinfo info{};
     REQUIRE(mdb_env_info(tenv.env, &info) == MDB_SUCCESS);
-    unsigned int readers_before = info.me_numreaders;
+    const unsigned int readers_before = info.me_numreaders;
 
     MDB_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);

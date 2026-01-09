@@ -16,8 +16,8 @@ TEST_CASE("MDB environment creation and destruction") {
 }
 
 TEST_CASE("MDB version info") {
-    int major, minor, patch;
-    const char *version = mdb_version(&major, &minor, &patch);
+    int major = 0, minor = 0, patch = 0;
+    const char *const version = mdb_version(&major, &minor, &patch);
 
     CHECK(version != nullptr);
     CHECK(major >= 0);

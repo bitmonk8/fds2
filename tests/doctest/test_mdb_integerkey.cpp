@@ -18,7 +18,6 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
     MDB_cursor *cursor = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id6", MDB_CREATE | MDB_INTEGERKEY);
@@ -27,22 +26,20 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     MDB_stat mst{};
     REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
 
-    char *sval = static_cast<char *>(calloc(1, mst.ms_psize / 4));
+    char *const sval = static_cast<char *>(calloc(1, mst.ms_psize / 4));
     REQUIRE(sval != nullptr);
 
-    long kval;
-    MDB_val key, data, sdata;
-    key.mv_size = sizeof(long);
-    key.mv_data = &kval;
-    sdata.mv_size = mst.ms_psize / 4 - 30;
-    sdata.mv_data = sval;
+    long kval = 0;
+    MDB_val key = {sizeof(long), &kval};
+    const MDB_val sdata = {mst.ms_psize / 4 - 30, sval};
+    MDB_val data{};
 
     // Batch 1: keys 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55
     for (int i = 0; i < 12; i++) {
         kval = i * 5;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -51,7 +48,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 4;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -60,7 +57,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 1;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -70,8 +67,9 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     int count = 1;
     long prev_key = *static_cast<long *>(key.mv_data);
 
+    int rc = 0;
     while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
-        long curr_key = *static_cast<long *>(key.mv_data);
+        const long curr_key = *static_cast<long *>(key.mv_data);
         CHECK(curr_key > prev_key);  // Keys must be in ascending order
         prev_key = curr_key;
         count++;
@@ -88,23 +86,19 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
 TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "intsort", MDB_CREATE | MDB_INTEGERKEY);
 
-    long kval;
-    MDB_val key, data;
-    key.mv_size = sizeof(long);
-    key.mv_data = &kval;
+    long kval = 0;
+    MDB_val key = {sizeof(long), &kval};
 
-    const char *val = "test";
-    data.mv_size = 5;
-    data.mv_data = const_cast<char *>(val);
+    const char *const val = "test";
+    MDB_val data = {5, const_cast<char *>(val)};
 
     // Insert keys 1, 10, 2, 20, 3 - would sort as "1","10","2","20","3"
     // lexicographically
-    long keys[] = {1, 10, 2, 20, 3};
+    const long keys[] = {1, 10, 2, 20, 3};
     for (int i = 0; i < 5; i++) {
         kval = keys[i];
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
@@ -114,13 +108,13 @@ TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    long expected[] = {1, 2, 3, 10, 20};
+    const long expected[] = {1, 2, 3, 10, 20};
     int idx = 0;
 
-    rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
         REQUIRE(idx < 5);
-        long got = *static_cast<long *>(key.mv_data);
+        const long got = *static_cast<long *>(key.mv_data);
         CHECK(got == expected[idx]);
         idx++;
         rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);

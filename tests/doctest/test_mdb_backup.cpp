@@ -70,7 +70,7 @@ void verify_copy(const char *copy_path, int expected_count) {
     REQUIRE(mdb_env_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
             MDB_SUCCESS);
 
-    int rc = mdb_env_open(copy_env, copy_path, MDB_RDONLY, 0664);
+    const int rc = mdb_env_open(copy_env, copy_path, MDB_RDONLY, 0664);
     REQUIRE(rc == MDB_SUCCESS);
 
     MDB_txn *txn = nullptr;
@@ -101,12 +101,12 @@ TEST_CASE("mdb_env_sync basic") {
     populate_db(tenv.env, tenv.dbi, 100);
 
     SUBCASE("sync with force=0") {
-        int rc = mdb_env_sync(tenv.env, 0);
+        const int rc = mdb_env_sync(tenv.env, 0);
         CHECK(rc == MDB_SUCCESS);
     }
 
     SUBCASE("sync with force=1") {
-        int rc = mdb_env_sync(tenv.env, 1);
+        const int rc = mdb_env_sync(tenv.env, 1);
         CHECK(rc == MDB_SUCCESS);
     }
 
@@ -124,7 +124,7 @@ TEST_CASE("mdb_env_sync basic") {
             REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
         }
 
-        int rc = mdb_env_sync(tenv.env, 1);
+        const int rc = mdb_env_sync(tenv.env, 1);
         CHECK(rc == MDB_SUCCESS);
     }
 }
@@ -147,7 +147,7 @@ TEST_CASE("mdb_env_copy basic") {
 
     SUBCASE("copy to directory") {
         // mdb_env_copy expects a directory path; it creates data.mdb inside
-        int rc = mdb_env_copy(tenv.env, COPY_DIR);
+        const int rc = mdb_env_copy(tenv.env, COPY_DIR);
         CHECK(rc == MDB_SUCCESS);
 
         // Verify the copy contains correct data
@@ -186,7 +186,7 @@ TEST_CASE("mdb_env_copy2 with flags") {
     SUBCASE("copy2 without compaction (flags=0)") {
         REQUIRE(mkdir(COPY2_DIR, 0755) == 0);
         // mdb_env_copy2 expects a directory path
-        int rc = mdb_env_copy2(tenv.env, COPY2_DIR, 0);
+        const int rc = mdb_env_copy2(tenv.env, COPY2_DIR, 0);
         CHECK(rc == MDB_SUCCESS);
 
         verify_copy(COPY2_DIR, REMAINING);
@@ -195,7 +195,7 @@ TEST_CASE("mdb_env_copy2 with flags") {
     SUBCASE("copy2 with compaction (MDB_CP_COMPACT)") {
         REQUIRE(mkdir(COMPACT_DIR, 0755) == 0);
         // mdb_env_copy2 expects a directory path
-        int rc = mdb_env_copy2(tenv.env, COMPACT_DIR, MDB_CP_COMPACT);
+        const int rc = mdb_env_copy2(tenv.env, COMPACT_DIR, MDB_CP_COMPACT);
         CHECK(rc == MDB_SUCCESS);
 
         verify_copy(COMPACT_DIR, REMAINING);
@@ -217,7 +217,7 @@ TEST_CASE("mdb_env_copy with empty database") {
     // Copy empty database
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
     // mdb_env_copy expects a directory path
-    int rc = mdb_env_copy(tenv.env, COPY_DIR);
+    const int rc = mdb_env_copy(tenv.env, COPY_DIR);
     CHECK(rc == MDB_SUCCESS);
 
     verify_copy(COPY_DIR, 0);
@@ -250,7 +250,7 @@ TEST_CASE("mdb_env_sync on read-only env") {
         populate_db(tenv.env, tenv.dbi, 10);
 
         // sync should work fine
-        int rc = mdb_env_sync(tenv.env, 1);
+        const int rc = mdb_env_sync(tenv.env, 1);
         CHECK(rc == MDB_SUCCESS);
     }
 }
@@ -266,7 +266,7 @@ TEST_CASE("mdb_env_copy to invalid path") {
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Try to copy to non-existent directory - should fail
-    int rc = mdb_env_copy(tenv.env, "/nonexistent/path/data.mdb");
+    const int rc = mdb_env_copy(tenv.env, "/nonexistent/path/data.mdb");
     CHECK(rc != MDB_SUCCESS);
 
     cleanup_copy_dirs();
