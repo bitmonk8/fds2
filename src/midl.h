@@ -99,7 +99,7 @@ inline MDB_ID mdb_idl_alloclen(MDB_IDL ids) {
 
 /** Append ID to IDL. The IDL must be big enough. */
 inline void mdb_midl_xappend(MDB_IDL idl, MDB_ID id) {
-	MDB_ID len = ++idl[0];
+	const MDB_ID len = ++idl[0];
 	idl[len] = id;
 }
 

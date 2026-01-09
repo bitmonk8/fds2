@@ -26,15 +26,13 @@ static int optopt = 0;
 static int getopt(int argc, char * const argv[], const char *optstring)
 {
 	static int optpos = 1;
-	const char *arg;
-	const char *opt;
 
 	optarg = nullptr;
 
 	if (optind >= argc)
 		return -1;
 
-	arg = argv[optind];
+	const char *const arg = argv[optind];
 
 	if (arg[0] != '-' || arg[1] == '\0')
 		return -1;
@@ -45,7 +43,7 @@ static int getopt(int argc, char * const argv[], const char *optstring)
 	}
 
 	optopt = static_cast<unsigned char>(arg[optpos]);
-	opt = strchr(optstring, optopt);
+	const char *const opt = strchr(optstring, optopt);
 
 	if (!opt) {
 		if (opterr)
