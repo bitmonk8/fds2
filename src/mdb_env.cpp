@@ -709,19 +709,14 @@ mdb_env_set_mapsize(MDB_env *env, mdb_size_t size)
 	 * sure there are no active txns.
 	 */
 	if (env->me_map) {
-		MDB_meta *meta;
-#ifndef MDB_VL32
-		void *old;
-		int rc;
-#endif
 		if (env->me_txn)
 			return EINVAL;
-		meta = mdb_env_pick_meta(env);
+		MDB_meta *const meta = mdb_env_pick_meta(env);
 		if (!size)
 			size = meta->mm_mapsize;
 		{
 			/* Silently round up to minimum if the size is too small */
-			mdb_size_t minsize = (meta->mm_last_pg + 1) * env->me_psize;
+			const mdb_size_t minsize = (meta->mm_last_pg + 1) * env->me_psize;
 			if (size < minsize)
 				size = minsize;
 		}
@@ -731,8 +726,8 @@ mdb_env_set_mapsize(MDB_env *env, mdb_size_t size)
 		 */
 		munmap(env->me_map, env->me_mapsize);
 		env->me_mapsize = size;
-		old = (env->me_flags & MDB_FIXEDMAP) ? env->me_map : nullptr;
-		rc = mdb_env_map(env, old);
+		void *const old = (env->me_flags & MDB_FIXEDMAP) ? env->me_map : nullptr;
+		const int rc = mdb_env_map(env, old);
 		if (rc)
 			return rc;
 #endif /* !MDB_VL32 */
@@ -902,12 +897,12 @@ mdb_env_get_maxkeysize(MDB_env *env)
 int ESECT
 utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
 {
-	int rc, need = 0;
+	int need = 0;
 	wchar_t *result = nullptr;
 	for (;;) {					/* malloc result, then fill it in */
 		need = MultiByteToWideChar(CP_UTF8, 0, src, -1, result, need);
 		if (!need) {
-			rc = ErrCode();
+			const int rc = ErrCode();
 			free(result);
 			return rc;
 		}
@@ -942,17 +937,15 @@ utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
 int ESECT
 mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 {
-	MDB_metabuf	pbuf;
-	MDB_page	*p;
-	MDB_meta	*m;
-	int			i, rc, off;
+	MDB_metabuf pbuf;
 	enum { Size = sizeof(pbuf) };
 
 	/* We don't know the page size yet, so use a minimum value.
 	 * Read both meta pages so we can use the latest one.
 	 */
 
-	for (i=off=0; i<NUM_METAS; i++, off += static_cast<int>(meta->mm_psize)) {
+	for (int i = 0, off = 0; i < NUM_METAS; i++, off += static_cast<int>(meta->mm_psize)) {
+		int rc;
 #ifdef _WIN32
 		DWORD len;
 		OVERLAPPED ov;
@@ -967,19 +960,19 @@ mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 		if (rc != Size) {
 			if (rc == 0 && off == 0)
 				return ENOENT;
-			rc = rc < 0 ? (int) ErrCode() : MDB_INVALID;
+			rc = rc < 0 ? (int)ErrCode() : MDB_INVALID;
 			DPRINTF(("read: %s", mdb_strerror(rc)));
 			return rc;
 		}
 
-		p = (MDB_page *)&pbuf;
+		MDB_page *const p = (MDB_page *)&pbuf;
 
 		if (!F_ISSET(p->mp_flags, P_META)) {
 			DPRINTF(("page %" Yu" not a meta page", p->mp_pgno));
 			return MDB_INVALID;
 		}
 
-		m = (MDB_meta *)METADATA(p);
+		MDB_meta *const m = (MDB_meta *)METADATA(p);
 		if (m->mm_magic != MDB_MAGIC) {
 			DPUTS("meta has invalid magic");
 			return MDB_INVALID;
@@ -1027,9 +1020,6 @@ mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
 int ESECT
 mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
 {
-	MDB_page *p, *q;
-	int rc;
-	unsigned int	 psize;
 #ifdef _WIN32
 	DWORD len;
 	OVERLAPPED ov;
@@ -1046,24 +1036,25 @@ mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
 #endif
 	DPUTS("writing new meta page");
 
-	psize = env->me_psize;
+	const unsigned int psize = env->me_psize;
 
-	p = (MDB_page *)calloc(NUM_METAS, psize);
+	MDB_page *const p = (MDB_page *)calloc(NUM_METAS, psize);
 	if (!p)
 		return ENOMEM;
 	p->mp_pgno = 0;
 	p->mp_flags = P_META;
 	*(MDB_meta *)METADATA(p) = *meta;
 
-	q = (MDB_page *)((char *)p + psize);
+	MDB_page *const q = (MDB_page *)((char *)p + psize);
 	q->mp_pgno = 1;
 	q->mp_flags = P_META;
 	*(MDB_meta *)METADATA(q) = *meta;
 
+	int rc;
 	DO_PWRITE(rc, env->me_fd, p, psize * NUM_METAS, len, 0);
 	if (!rc)
 		rc = ErrCode();
-	else if ((unsigned) len == psize * NUM_METAS)
+	else if ((unsigned)len == psize * NUM_METAS)
 		rc = MDB_SUCCESS;
 	else
 		rc = ENOSPC;
@@ -1082,28 +1073,22 @@ mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
 int
 mdb_env_write_meta(MDB_txn *txn)
 {
-	MDB_env *env;
-	MDB_meta	meta, metab, *mp;
-	unsigned flags;
-	mdb_size_t mapsize;
+	MDB_meta meta, metab;
 	MDB_OFF_T off;
-	int rc, len, toggle;
+	int rc, len;
 	char *ptr;
-	HANDLE mfd;
 #ifdef _WIN32
 	OVERLAPPED ov;
-#else
-	int r2;
 #endif
 
-	toggle = static_cast<int>(txn->mt_txnid & 1);
+	const int toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
 		toggle, txn->mt_dbs[MAIN_DBI].md_root));
 
-	env = txn->mt_env;
-	flags = txn->mt_flags | env->me_flags;
-	mp = env->me_metas[toggle];
-	mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
+	MDB_env *const env = txn->mt_env;
+	const unsigned flags = txn->mt_flags | env->me_flags;
+	MDB_meta *const mp = env->me_metas[toggle];
+	mdb_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
 	/* Persist any increases of mapsize config */
 	if (mapsize < env->me_mapsize)
 		mapsize = env->me_mapsize;
@@ -1125,7 +1110,7 @@ mdb_env_write_meta(MDB_txn *txn)
 			rc = (env->me_flags & MDB_MAPASYNC) ? MS_ASYNC : MS_SYNC;
 			ptr = (char *)mp - PAGEHDRSZ;
 			/* POSIX msync() requires ptr = start of OS page */
-			r2 = (ptr - env->me_map) & (env->me_os_psize - 1);
+			const int r2 = (ptr - env->me_map) & (env->me_os_psize - 1);
 			ptr -= r2;
 			meta_size += r2;
 			if (MDB_MSYNC(ptr, meta_size, rc)) {
@@ -1154,7 +1139,7 @@ mdb_env_write_meta(MDB_txn *txn)
 	 * (me_mfd goes to the same file as me_fd, but writing to it
 	 * also syncs to disk.  Avoids a separate fdatasync() call.)
 	 */
-	mfd = (flags & (MDB_NOSYNC|MDB_NOMETASYNC)) ? env->me_fd : env->me_mfd;
+	const HANDLE mfd = (flags & (MDB_NOSYNC|MDB_NOMETASYNC)) ? env->me_fd : env->me_mfd;
 #ifdef _WIN32
 	{
 		memset(&ov, 0, sizeof(ov));
@@ -1185,8 +1170,10 @@ retry_write:
 		WriteFile(env->me_fd, ptr, len, nullptr, &ov);
 		goto fail;  /* fall through to fail label */
 #else
-		r2 = pwrite(env->me_fd, ptr, len, off);
-		(void)r2;	/* Silence warnings. We don't care about pwrite's return value */
+		{
+			const int r2 = pwrite(env->me_fd, ptr, len, off);
+			(void)r2;	/* Silence warnings. We don't care about pwrite's return value */
+		}
 #endif
 fail:
 		env->me_flags |= MDB_FATAL_ERROR;
@@ -1246,7 +1233,7 @@ mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs)
 #endif
 		) {
 		if (env->me_flags & MDB_WRITEMAP) {
-			int flags = ((env->me_flags & MDB_MAPASYNC) && !force)
+			const int flags = ((env->me_flags & MDB_MAPASYNC) && !force)
 				? MS_ASYNC : MS_SYNC;
 			if (MDB_MSYNC(env->me_map, env->me_psize * numpgs, flags))
 				rc = ErrCode();
@@ -1275,7 +1262,7 @@ mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs)
 int
 mdb_env_sync(MDB_env *env, int force)
 {
-	MDB_meta *m = mdb_env_pick_meta(env);
+	MDB_meta *const m = mdb_env_pick_meta(env);
 	return mdb_env_sync0(env, force, m->mm_last_pg+1);
 }
 
@@ -1323,15 +1310,14 @@ int mdb_tls_nkeys;
 //   for each reader slot. Mimics pthread_key_create destructor behavior missing on Windows.
 static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
-	int i;
 	(void)module;
 	(void)ptr;
 	switch(reason) {
 	case DLL_PROCESS_ATTACH: break;
 	case DLL_THREAD_ATTACH: break;
 	case DLL_THREAD_DETACH:
-		for (i=0; i<mdb_tls_nkeys; i++) {
-			MDB_reader *r = (MDB_reader *)pthread_getspecific(mdb_tls_keys[i]);
+		for (int i = 0; i < mdb_tls_nkeys; i++) {
+			MDB_reader *const r = (MDB_reader *)pthread_getspecific(mdb_tls_keys[i]);
 			if (r) {
 				mdb_env_reader_dest(r);
 			}
@@ -1384,7 +1370,7 @@ int ESECT
 mdb_env_share_locks(MDB_env *env, int *excl)
 {
 	int rc = 0;
-	MDB_meta *meta = mdb_env_pick_meta(env);
+	MDB_meta *const meta = mdb_env_pick_meta(env);
 
 	env->me_txns->mti_txnid = meta->mm_txnid;
 
