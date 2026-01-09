@@ -32,7 +32,7 @@ static void prstat(MDB_stat *ms)
 	printf("  Entries: %" Yu "\n",        ms->ms_entries);
 }
 
-static void usage(char *prog)
+static void usage(const char *prog)
 {
 	fprintf(stderr, "usage: %s [-V] [-n] [-e] [-r[r]] [-f[f[f]]] [-v] [-a|-s subdb] dbpath\n", prog);
 	exit(EXIT_FAILURE);
@@ -40,16 +40,13 @@ static void usage(char *prog)
 
 int main(int argc, char *argv[])
 {
-	int i, rc;
-	MDB_env *env;
-	MDB_txn *txn;
-	MDB_dbi dbi;
-	MDB_stat mst;
-	MDB_envinfo mei;
-	char *prog = argv[0];
-	char *envname;
-	char *subname = nullptr;
-	int alldbs = 0, envinfo = 0, envflags = 0, freinfo = 0, rdrinfo = 0;
+	const char *const prog = argv[0];
+	const char *subname = nullptr;
+	int alldbs = 0;
+	int envinfo = 0;
+	int envflags = 0;
+	int freinfo = 0;
+	int rdrinfo = 0;
 
 	if (argc < 2) {
 		usage(prog);
@@ -65,8 +62,9 @@ int main(int argc, char *argv[])
 	 * -V: print version and exit
 	 * (default) print stat of only the main DB
 	 */
-	while ((i = getopt(argc, argv, "Vaefnrs:v")) != EOF) {
-		switch(i) {
+	int opt = 0;
+	while ((opt = getopt(argc, argv, "Vaefnrs:v")) != EOF) {
+		switch(opt) {
 		case 'V':
 			printf("%s\n", MDB_VERSION_STRING);
 			exit(0);
@@ -104,8 +102,9 @@ int main(int argc, char *argv[])
 	if (optind != argc - 1)
 		usage(prog);
 
-	envname = argv[optind];
-	rc = mdb_env_create(&env);
+	const char *const envname = argv[optind];
+	MDB_env *env = nullptr;
+	int rc = mdb_env_create(&env);
 	if (rc) {
 		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;
@@ -115,6 +114,11 @@ int main(int argc, char *argv[])
 		mdb_env_set_maxdbs(env, 4);
 	}
 
+	// Declare variables that must survive goto jumps before the first goto
+	MDB_txn *txn = nullptr;
+	MDB_dbi dbi = 0;
+	MDB_stat mst;
+
 	rc = mdb_env_open(env, envname, envflags | MDB_RDONLY, 0664);
 	if (rc) {
 		fprintf(stderr, "mdb_env_open failed, error %d %s\n", rc, mdb_strerror(rc));
@@ -122,13 +126,15 @@ int main(int argc, char *argv[])
 	}
 
 	if (envinfo) {
-		(void)mdb_env_stat(env, &mst);
+		MDB_stat envMst;
+		MDB_envinfo mei;
+		(void)mdb_env_stat(env, &envMst);
 		(void)mdb_env_info(env, &mei);
 		printf("Environment Info\n");
 		printf("  Map address: %p\n", mei.me_mapaddr);
 		printf("  Map size: %" Yu "\n", mei.me_mapsize);
-		printf("  Page size: %u\n", mst.ms_psize);
-		printf("  Max pages: %" Yu "\n", mei.me_mapsize / mst.ms_psize);
+		printf("  Page size: %u\n", envMst.ms_psize);
+		printf("  Max pages: %" Yu "\n", mei.me_mapsize / envMst.ms_psize);
 		printf("  Number of pages used: %" Yu "\n", mei.me_last_pgno+1);
 		printf("  Last transaction ID: %" Yu "\n", mei.me_last_txnid);
 		printf("  Max readers: %u\n", mei.me_maxreaders);
@@ -139,7 +145,7 @@ int main(int argc, char *argv[])
 		printf("Reader Table Status\n");
 		rc = mdb_reader_list(env, (MDB_msg_func *)fputs, stdout);
 		if (rdrinfo > 1) {
-			int dead;
+			int dead = 0;
 			mdb_reader_check(env, &dead);
 			printf("  %d stale readers cleared.\n", dead);
 			rc = mdb_reader_list(env, (MDB_msg_func *)fputs, stdout);
@@ -155,12 +161,12 @@ int main(int argc, char *argv[])
 	}
 
 	if (freinfo) {
-		MDB_cursor *cursor;
-		MDB_val key, data;
-		mdb_size_t pages = 0, *iptr;
+		MDB_val key;
+		MDB_val data;
+		mdb_size_t pages = 0;
 
 		printf("Freelist Status\n");
-		dbi = 0;
+		MDB_cursor *cursor = nullptr;
 		rc = mdb_cursor_open(txn, dbi, &cursor);
 		if (rc) {
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
@@ -173,29 +179,29 @@ int main(int argc, char *argv[])
 		}
 		prstat(&mst);
 		while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == 0) {
-			iptr = (mdb_size_t *)data.mv_data;
+			mdb_size_t *iptr = static_cast<mdb_size_t *>(data.mv_data);
 			pages += *iptr;
 			if (freinfo > 1) {
 				const char *bad = "";
-				mdb_size_t pg, prev;
-				ssize_t ii, j, span = 0;
-				j = (ssize_t)*iptr++;
-				for (ii = j, prev = 1; --ii >= 0; ) {
-					pg = iptr[ii];
+				mdb_size_t prev = 1;
+				ssize_t span = 0;
+				ssize_t count = static_cast<ssize_t>(*iptr++);
+				for (ssize_t idx = count; --idx >= 0; ) {
+					mdb_size_t pg = iptr[idx];
 					if (pg <= prev)
-						bad = (const char *)" [bad sequence]";
+						bad = " [bad sequence]";
 					prev = pg;
 					pg += span;
-					for (; ii >= span && iptr[ii-span] == pg; span++, pg++) ;
+					for (; idx >= span && iptr[idx-span] == pg; span++, pg++) ;
 				}
 				printf("    Transaction %" Yu ", %" Z "d pages, maxspan %" Z "d%s\n",
-					*(mdb_size_t *)key.mv_data, j, span, bad);
+					*static_cast<mdb_size_t *>(key.mv_data), count, span, bad);
 				if (freinfo > 2) {
-					for (--j; j >= 0; ) {
-						pg = iptr[j];
+					for (--count; count >= 0; ) {
+						mdb_size_t pg = iptr[count];
 						for (span=1; ; span++) {
-							--j;
-							if (j < 0 || iptr[j] != pg+span)
+							--count;
+							if (count < 0 || iptr[count] != pg+span)
 								break;
 						}
 						printf(span>1 ? "     %9" Yu "[%" Z "d]\n" : "     %9" Yu "\n",
@@ -223,34 +229,32 @@ int main(int argc, char *argv[])
 	prstat(&mst);
 
 	if (alldbs) {
-		MDB_cursor *cursor;
 		MDB_val key;
-
+		MDB_cursor *cursor = nullptr;
 		rc = mdb_cursor_open(txn, dbi, &cursor);
 		if (rc) {
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
 		while ((rc = mdb_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
-			char *str;
-			MDB_dbi db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
-			str = (char *)malloc(key.mv_size+1);
+			char *const str = static_cast<char *>(malloc(key.mv_size+1));
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			rc = mdb_open(txn, str, 0, &db2);
+			MDB_dbi subDb = 0;
+			rc = mdb_open(txn, str, 0, &subDb);
 			if (rc == MDB_SUCCESS)
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
-			rc = mdb_stat(txn, db2, &mst);
+			rc = mdb_stat(txn, subDb, &mst);
 			if (rc) {
 				fprintf(stderr, "mdb_stat failed, error %d %s\n", rc, mdb_strerror(rc));
 				goto txn_abort;
 			}
 			prstat(&mst);
-			mdb_close(env, db2);
+			mdb_close(env, subDb);
 		}
 		mdb_cursor_close(cursor);
 	}

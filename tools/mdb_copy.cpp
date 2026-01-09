@@ -29,9 +29,7 @@ sighandle(int /*sig*/)
 
 int main(int argc,char * argv[])
 {
-	int rc;
-	MDB_env *env;
-	const char *progname = argv[0], *act;
+	const char *const progname = argv[0];
 	unsigned flags = MDB_RDONLY;
 	unsigned cpflags = 0;
 
@@ -63,8 +61,9 @@ int main(int argc,char * argv[])
 	signal(SIGINT, sighandle);
 	signal(SIGTERM, sighandle);
 
-	act = "opening environment";
-	rc = mdb_env_create(&env);
+	const char *act = "opening environment";
+	MDB_env *env = nullptr;
+	int rc = mdb_env_create(&env);
 	if (rc == MDB_SUCCESS) {
 		rc = mdb_env_open(env, argv[1], flags, 0600);
 	}
