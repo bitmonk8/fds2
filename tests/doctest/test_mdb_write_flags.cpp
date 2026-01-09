@@ -39,7 +39,7 @@ TEST_SUITE("LMDB Write Flags") {
         CHECK(val.mv_size == data_size);
 
         // Write directly to the reserved space
-        char* reserved_ptr = static_cast<char*>(val.mv_data);
+        char* const reserved_ptr = static_cast<char*>(val.mv_data);
         memset(reserved_ptr, 'R', data_size);
 
         rc = mdb_txn_commit(txn);
@@ -49,13 +49,13 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_val read_val;
+        MDB_val read_val{};
         rc = mdb_get(txn, te.dbi, &key, &read_val);
         CHECK(rc == MDB_SUCCESS);
         CHECK(read_val.mv_size == data_size);
 
         // Verify all bytes are 'R'
-        char* read_ptr = static_cast<char*>(read_val.mv_data);
+        const char* const read_ptr = static_cast<const char*>(read_val.mv_data);
         bool all_r = true;
         for (size_t i = 0; i < data_size; i++) {
             if (read_ptr[i] != 'R') {
@@ -127,9 +127,9 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_stat stat;
-        rc = mdb_stat(txn, te.dbi, &stat);
-        REQUIRE(rc == MDB_SUCCESS);
+        MDB_stat stat{};
+        const int statRc = mdb_stat(txn, te.dbi, &stat);
+        REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 5);
 
         mdb_txn_abort(txn);
@@ -197,13 +197,13 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         MDB_val k = {strlen(key), const_cast<char*>(key)};
-        MDB_val v;
+        MDB_val v{};
         rc = mdb_cursor_get(cursor, &k, &v, MDB_SET);
         REQUIRE(rc == MDB_SUCCESS);
 
         size_t count = 0;
-        rc = mdb_cursor_count(cursor, &count);
-        CHECK(rc == MDB_SUCCESS);
+        const int countRc = mdb_cursor_count(cursor, &count);
+        CHECK(countRc == MDB_SUCCESS);
         CHECK(count == 4);
 
         mdb_cursor_close(cursor);
@@ -272,9 +272,9 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_stat stat;
-        rc = mdb_stat(txn, te.dbi, &stat);
-        REQUIRE(rc == MDB_SUCCESS);
+        MDB_stat stat{};
+        const int statRc = mdb_stat(txn, te.dbi, &stat);
+        REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 3);
 
         mdb_txn_abort(txn);
@@ -331,13 +331,13 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         MDB_val out_key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val out_val;
+        MDB_val out_val{};
         rc = mdb_cursor_get(cursor, &out_key, &out_val, MDB_SET);
         REQUIRE(rc == MDB_SUCCESS);
 
         size_t count = 0;
-        rc = mdb_cursor_count(cursor, &count);
-        CHECK(rc == MDB_SUCCESS);
+        const int countRc = mdb_cursor_count(cursor, &count);
+        CHECK(countRc == MDB_SUCCESS);
         CHECK(count == NUM_ITEMS);
 
         // Verify each item
@@ -348,8 +348,8 @@ TEST_SUITE("LMDB Write Flags") {
             CHECK(out_val.mv_size == ITEM_SIZE);
 
             // Check content matches
-            char expected = static_cast<char>('A' + i);
-            char* data_ptr = static_cast<char*>(out_val.mv_data);
+            const char expected = static_cast<char>('A' + i);
+            const char* const data_ptr = static_cast<const char*>(out_val.mv_data);
             bool match = true;
             for (size_t j = 0; j < ITEM_SIZE; j++) {
                 if (data_ptr[j] != expected) {
@@ -449,9 +449,9 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_stat stat;
-        rc = mdb_stat(txn, te.dbi, &stat);
-        REQUIRE(rc == MDB_SUCCESS);
+        MDB_stat stat{};
+        const int statRc = mdb_stat(txn, te.dbi, &stat);
+        REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each
 
         mdb_txn_abort(txn);
@@ -488,11 +488,11 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_val read_val;
+        MDB_val read_val{};
         rc = mdb_get(txn, te.dbi, &key, &read_val);
         CHECK(rc == MDB_SUCCESS);
 
-        char* ptr = static_cast<char*>(read_val.mv_data);
+        const char* const ptr = static_cast<const char*>(read_val.mv_data);
         CHECK(ptr[0] == '2'); // Should have updated value
 
         mdb_txn_abort(txn);
