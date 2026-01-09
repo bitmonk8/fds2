@@ -84,8 +84,6 @@ flagbit dbflags[] = {
 
 static void readhdr()
 {
-	char *ptr;
-
 	flags = 0;
 	while (fgets((char *)dbuf.mv_data, (int)dbuf.mv_size, stdin) != nullptr) {
 		lineno++;
@@ -107,7 +105,7 @@ static void readhdr()
 				exit(EXIT_FAILURE);
 			}
 		} else if (strncmp((char *)dbuf.mv_data, "database=", STRLENOF("database=")) == 0) {
-			ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
+			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
 			if (subname) free(subname);
 			subname = mdb_strdup((char *)dbuf.mv_data+STRLENOF("database="));
@@ -118,39 +116,36 @@ static void readhdr()
 				exit(EXIT_FAILURE);
 			}
 		} else if (strncmp((char *)dbuf.mv_data, "mapaddr=", STRLENOF("mapaddr=")) == 0) {
-			int i;
-			ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
+			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			i = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapaddr="), "%p", &info.me_mapaddr);
-			if (i != 1) {
+			const int scanResult = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapaddr="), "%p", &info.me_mapaddr);
+			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid mapaddr %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapaddr="));
 				exit(EXIT_FAILURE);
 			}
 		} else if (strncmp((char *)dbuf.mv_data, "mapsize=", STRLENOF("mapsize=")) == 0) {
-			int i;
-			ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
+			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			i = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
+			const int scanResult = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
 				"%" MDB_SCNy(u), &info.me_mapsize);
-			if (i != 1) {
+			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid mapsize %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapsize="));
 				exit(EXIT_FAILURE);
 			}
 		} else if (strncmp((char *)dbuf.mv_data, "maxreaders=", STRLENOF("maxreaders=")) == 0) {
-			int i;
-			ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
+			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			i = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("maxreaders="), "%u", &info.me_maxreaders);
-			if (i != 1) {
+			const int scanResult = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("maxreaders="), "%u", &info.me_maxreaders);
+			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid maxreaders %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("maxreaders="));
 				exit(EXIT_FAILURE);
 			}
 		} else {
-			int i;
-			for (i=0; dbflags[i].bit; i++) {
+			int i = 0;
+			for (i = 0; dbflags[i].bit; i++) {
 				if (strncmp((char *)dbuf.mv_data, dbflags[i].name, dbflags[i].len) == 0 &&
 					((char *)dbuf.mv_data)[dbflags[i].len] == '=') {
 					flags |= dbflags[i].bit;
@@ -158,7 +153,7 @@ static void readhdr()
 				}
 			}
 			if (!dbflags[i].bit) {
-				ptr = (char *)memchr(dbuf.mv_data, '=', dbuf.mv_size);
+				char *ptr = (char *)memchr(dbuf.mv_data, '=', dbuf.mv_size);
 				if (!ptr) {
 					fprintf(stderr, "%s: line %" Yu ": unexpected format\n",
 						prog, lineno);
@@ -181,11 +176,10 @@ static void badend()
 
 static unsigned char unhex(unsigned char *c2)
 {
-	int x, c;
-	x = *c2++ & 0x4f;
+	int x = *c2++ & 0x4f;
 	if (x & 0x40)
 		x -= 55;
-	c = x << 4;
+	int c = x << 4;
 	x = *c2 & 0x4f;
 	if (x & 0x40)
 		x -= 55;
@@ -195,12 +189,14 @@ static unsigned char unhex(unsigned char *c2)
 
 static int readline(MDB_val *out, MDB_val *buf)
 {
-	unsigned char *c1, *c2, *end;
-	size_t len, l2;
-	int c;
+	unsigned char *c1 = nullptr;
+	unsigned char *c2 = nullptr;
+	unsigned char *end = nullptr;
+	size_t len = 0;
+	size_t l2 = 0;
 
 	if (!(mode & NOHDR)) {
-		c = fgetc(stdin);
+		const int c = fgetc(stdin);
 		if (c == EOF) {
 			Eof = 1;
 			return EOF;
@@ -313,15 +309,10 @@ static int greater(const MDB_val *a, const MDB_val *b)
 
 int main(int argc, char *argv[])
 {
-	int i, rc;
-	MDB_env *env;
-	MDB_txn *txn = nullptr;
-	MDB_cursor *mc;
-	MDB_dbi dbi;
-	char *envname;
-	int envflags = MDB_NOSYNC, putflags = 0;
-	int dohdr = 0, append = 0;
-	MDB_val prevk;
+	int envflags = MDB_NOSYNC;
+	int putflags = 0;
+	int dohdr = 0;
+	int append = 0;
 
 	prog = argv[0];
 
@@ -338,8 +329,9 @@ int main(int argc, char *argv[])
 	 * -T: read plaintext
 	 * -V: print version and exit
 	 */
-	while ((i = getopt(argc, argv, "af:ns:NQTV")) != EOF) {
-		switch(i) {
+	int opt = 0;
+	while ((opt = getopt(argc, argv, "af:ns:NQTV")) != EOF) {
+		switch(opt) {
 		case 'V':
 			printf("%s\n", MDB_VERSION_STRING);
 			exit(0);
@@ -383,8 +375,14 @@ int main(int argc, char *argv[])
 	if (!(mode & NOHDR))
 		readhdr();
 
-	envname = argv[optind];
-	rc = mdb_env_create(&env);
+	char *const envname = argv[optind];
+	MDB_env *env = nullptr;
+	MDB_txn *txn = nullptr;
+	MDB_cursor *mc = nullptr;
+	MDB_dbi dbi = 0;
+	MDB_val prevk;
+
+	int rc = mdb_env_create(&env);
 	if (rc) {
 		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;
@@ -416,13 +414,13 @@ int main(int argc, char *argv[])
 	while(!Eof) {
 		MDB_val key, data;
 		int batch = 0;
-		int appflag;
+		int appflag = 0;
 
 		if (!dohdr) {
 			dohdr = 1;
 		} else if (!(mode & NOHDR))
 			readhdr();
-		
+
 		rc = mdb_txn_begin(env, nullptr, 0, &txn);
 		if (rc) {
 			fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));

@@ -83,11 +83,10 @@ unsigned long lcount;
 
 static int unhex(unsigned char *c2)
 {
-	int x, c;
-	x = *c2++ & 0x4f;
+	int x = *c2++ & 0x4f;
 	if (x & 0x40)
 		x -= 55;
-	c = x << 4;
+	int c = x << 4;
 	x = *c2 & 0x4f;
 	if (x & 0x40)
 		x -= 55;
@@ -97,12 +96,12 @@ static int unhex(unsigned char *c2)
 
 int inhex(char *in, char *out)
 {
-	char *c2 = out;
+	char *const start = out;
 	while (isxdigit(*in)) {
-		*c2++ = unhex((unsigned char *)in);
+		*out++ = unhex((unsigned char *)in);
 		in += 2;
 	}
-	return c2 - out;
+	return out - start;
 }
 
 static void addenv(void *tenv, MDB_env *renv)
@@ -139,12 +138,9 @@ static void delenv(envpair *ep)
 
 static void addtxn(void *tenv, void *ttxn, MDB_txn *rtxn)
 {
-	envpair *ep;
-	txnpair *tp;
-
-	ep = findenv(tenv);
+	envpair *const ep = findenv(tenv);
 	assert(ep->ntxns < MAXTXNS);
-	tp = ep->txns+ep->ntxns;
+	txnpair *const tp = ep->txns + ep->ntxns;
 	tp->ttxn = ttxn;
 	tp->rtxn = rtxn;
 	tp->ncursors = 0;
@@ -189,13 +185,13 @@ static void deltxn(txnpair *tp)
 
 static void addcrs(txnpair *tp, void *tcrs, MDB_cursor *rcrs)
 {
-	int j = tp->ncursors;
+	const int j = tp->ncursors;
 	assert(tp->ncursors < MAXCRSS);
 
 	tp->cursors[j].tcrs = tcrs;
 	tp->cursors[j].rcrs = rcrs;
 	tp->ncursors++;
-	lastcrs = tp->cursors+j;
+	lastcrs = tp->cursors + j;
 }
 
 static crspair *findcrs(void *tcrs)
@@ -246,10 +242,9 @@ static crspair *findcrs(void *tcrs)
 
 static void delcrs(void *tcrs)
 {
-	int i;
-	crspair *cp = findcrs(tcrs);
+	crspair *const cp = findcrs(tcrs);
 	mdb_cursor_close(cp->rcrs);
-	for (i = cp - lasttxn->cursors; i<lasttxn->ncursors-1; i++)
+	for (int i = cp - lasttxn->cursors; i < lasttxn->ncursors - 1; i++)
 		lasttxn->cursors[i] = lasttxn->cursors[i+1];
 	lasttxn->ncursors--;
 	lastcrs = NULL;
@@ -257,47 +252,43 @@ static void delcrs(void *tcrs)
 
 void child()
 {
-	int rc;
+	int rc = 0;
 	MDB_val key, data;
-	char *ptr;
 
 	while (fgets(inbuf, sizeof(inbuf), stdin)) {
-		ptr = inbuf;
+		char *ptr = inbuf;
 		if (!strncmp(ptr, SCMP("exit")))
 			break;
 
 		if (!strncmp(ptr, SCMP("mdb_env_create"))) {
-			void *tenv;
-			MDB_env *renv;
+			void *tenv = NULL;
+			MDB_env *renv = NULL;
 			sscanf(ptr+SOFF("mdb_env_create"), "%p", &tenv);
 			E(mdb_env_create(&renv));
 			addenv(tenv, renv);
 		} else if (!strncmp(ptr, SCMP("mdb_env_set_maxdbs"))) {
-			void *tenv;
-			envpair *ep;
-			unsigned int maxdbs;
+			void *tenv = NULL;
+			unsigned int maxdbs = 0;
 			sscanf(ptr+SOFF("mdb_env_set_maxdbs"), "%p, %u", &tenv, &maxdbs);
-			ep = findenv(tenv);
+			envpair *const ep = findenv(tenv);
 			E(mdb_env_set_maxdbs(ep->renv, maxdbs));
 		} else if (!strncmp(ptr, SCMP("mdb_env_set_mapsize"))) {
-			void *tenv;
-			envpair *ep;
-			mdb_size_t mapsize;
+			void *tenv = NULL;
+			mdb_size_t mapsize = 0;
 			sscanf(ptr+SOFF("mdb_env_set_mapsize"), "%p, %"MDB_SCNy(u), &tenv, &mapsize);
-			ep = findenv(tenv);
+			envpair *const ep = findenv(tenv);
 			E(mdb_env_set_mapsize(ep->renv, mapsize));
 		} else if (!strncmp(ptr, SCMP("mdb_env_open"))) {
-			void *tenv;
-			envpair *ep;
-			char *path;
-			int len;
-			unsigned int flags, mode;
+			void *tenv = NULL;
+			int len = 0;
+			unsigned int flags = 0;
+			unsigned int mode = 0;
 			sscanf(ptr+SOFF("mdb_env_open"), "%p, %n", &tenv, &len);
-			path = ptr+SOFF("mdb_env_open")+len;
+			char *path = ptr+SOFF("mdb_env_open")+len;
 			ptr = strchr(path, ',');
 			*ptr++ = '\0';
 			sscanf(ptr, "%u, %o", &flags, &mode);
-			ep = findenv(tenv);
+			envpair *const ep = findenv(tenv);
 			E(mdb_env_open(ep->renv, path, flags, mode));
 			if (!maxkey) {
 				maxkey = mdb_env_get_maxkeysize(ep->renv);
@@ -306,81 +297,74 @@ void child()
 				dbufsize = maxkey;
 			}
 		} else if (!strncmp(ptr, SCMP("mdb_env_close"))) {
-			void *tenv;
-			envpair *ep;
+			void *tenv = NULL;
 			sscanf(ptr+SOFF("mdb_env_close"), "%p", &tenv);
-			ep = findenv(tenv);
+			envpair *const ep = findenv(tenv);
 			mdb_env_close(ep->renv);
 			delenv(ep);
 			if (!nenvs)	/* if no other envs left, this process is done */
 				break;
 		} else if (!strncmp(ptr, SCMP("mdb_txn_begin"))) {
-			unsigned int flags;
-			void *tenv, *ttxn;
-			envpair *ep;
-			MDB_txn *rtxn;
+			unsigned int flags = 0;
+			void *tenv = NULL;
+			void *ttxn = NULL;
+			MDB_txn *rtxn = NULL;
 			sscanf(ptr+SOFF("mdb_txn_begin"), "%p, %*p, %u = %p", &tenv, &flags, &ttxn);
-			ep = findenv(tenv);
+			envpair *const ep = findenv(tenv);
 			E(mdb_txn_begin(ep->renv, NULL, flags, &rtxn));
 			addtxn(tenv, ttxn, rtxn);
 		} else if (!strncmp(ptr, SCMP("mdb_txn_commit"))) {
-			void *ttxn;
-			txnpair *tp;
+			void *ttxn = NULL;
 			sscanf(ptr+SOFF("mdb_txn_commit"), "%p", &ttxn);
-			tp = findtxn(ttxn);
+			txnpair *const tp = findtxn(ttxn);
 			E(mdb_txn_commit(tp->rtxn));
 			deltxn(tp);
 		} else if (!strncmp(ptr, SCMP("mdb_txn_abort"))) {
-			void *ttxn;
-			txnpair *tp;
+			void *ttxn = NULL;
 			sscanf(ptr+SOFF("mdb_txn_abort"), "%p", &ttxn);
-			tp = findtxn(ttxn);
+			txnpair *const tp = findtxn(ttxn);
 			mdb_txn_abort(tp->rtxn);
 			deltxn(tp);
 		} else if (!strncmp(ptr, SCMP("mdb_dbi_open"))) {
-			void *ttxn;
-			txnpair *tp;
-			char *dbname;
-			unsigned int flags;
-			unsigned int tdbi;
-			MDB_dbi dbi;
+			void *ttxn = NULL;
+			unsigned int flags = 0;
+			unsigned int tdbi = 0;
+			MDB_dbi dbi = 0;
 			sscanf(ptr+SOFF("mdb_dbi_open"), "%p, ", &ttxn);
-			dbname = strchr(ptr+SOFF("mdb_dbi_open"), ',');
+			char *dbname = strchr(ptr+SOFF("mdb_dbi_open"), ',');
 			dbname += 2;
 			ptr = strchr(dbname, ',');
 			*ptr++ = '\0';
 			if (!strcmp(dbname, "(null)"))
 				dbname = NULL;
 			sscanf(ptr, "%u = %u", &flags, &tdbi);
-			tp = findtxn(ttxn);
+			txnpair *const tp = findtxn(ttxn);
 			E(mdb_dbi_open(tp->rtxn, dbname, flags, &dbi));
 		} else if (!strncmp(ptr, SCMP("mdb_dbi_close"))) {
-			void *tenv;
-			envpair *ep;
-			unsigned int tdbi;
+			void *tenv = NULL;
+			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("mdb_dbi_close"), "%p, %u", &tenv, &tdbi);
-			ep = findenv(tenv);
+			envpair *const ep = findenv(tenv);
 			mdb_dbi_close(ep->renv, tdbi);
 		} else if (!strncmp(ptr, SCMP("mdb_cursor_open"))) {
-			void *ttxn, *tcrs;
-			txnpair *tp;
-			MDB_cursor *rcrs;
-			unsigned int tdbi;
+			void *ttxn = NULL;
+			void *tcrs = NULL;
+			MDB_cursor *rcrs = NULL;
+			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("mdb_cursor_open"), "%p, %u = %p", &ttxn, &tdbi, &tcrs);
-			tp = findtxn(ttxn);
+			txnpair *const tp = findtxn(ttxn);
 			E(mdb_cursor_open(tp->rtxn, tdbi, &rcrs));
 			addcrs(tp, tcrs, rcrs);
 		} else if (!strncmp(ptr, SCMP("mdb_cursor_close"))) {
-			void *tcrs;
+			void *tcrs = NULL;
 			sscanf(ptr+SOFF("mdb_cursor_close"), "%p", &tcrs);
 			delcrs(tcrs);
 		} else if (!strncmp(ptr, SCMP("mdb_cursor_put"))) {
-			void *tcrs;
-			crspair *cp;
-			unsigned int flags;
-			int len;
+			void *tcrs = NULL;
+			unsigned int flags = 0;
+			int len = 0;
 			sscanf(ptr+SOFF("mdb_cursor_put"), "%p, ", &tcrs);
-			cp = findcrs(tcrs);
+			crspair *const cp = findcrs(tcrs);
 			ptr = strchr(ptr+SOFF("mdb_cursor_put"), ',');
 			sscanf(ptr+1, "%"MDB_SCNy(u)",", &key.mv_size);
 			if (key.mv_size) {
@@ -407,19 +391,18 @@ void child()
 			sscanf(ptr+1, "%u", &flags);
 			E(mdb_cursor_put(cp->rcrs, &key, &data, flags));
 		} else if (!strncmp(ptr, SCMP("mdb_cursor_del"))) {
-			void *tcrs;
-			crspair *cp;
-			unsigned int flags;
+			void *tcrs = NULL;
+			unsigned int flags = 0;
 			sscanf(ptr+SOFF("mdb_cursor_del"), "%p, %u", &tcrs, &flags);
-			cp = findcrs(tcrs);
+			crspair *const cp = findcrs(tcrs);
 			E(mdb_cursor_del(cp->rcrs, flags));
 		} else if (!strncmp(ptr, SCMP("mdb_put"))) {
-			void *ttxn;
-			txnpair *tp;
-			unsigned int tdbi, flags;
-			int len;
+			void *ttxn = NULL;
+			unsigned int tdbi = 0;
+			unsigned int flags = 0;
+			int len = 0;
 			sscanf(ptr+SOFF("mdb_put"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
-			tp = findtxn(ttxn);
+			txnpair *const tp = findtxn(ttxn);
 			ptr = strchr(ptr+SOFF("mdb_put"), '[');
 			inhex(ptr+1, kbuf);
 			key.mv_data = kbuf;
@@ -441,12 +424,11 @@ void child()
 			sscanf(ptr+1, "%u", &flags);
 			RES(MDB_KEYEXIST,mdb_put(tp->rtxn, tdbi, &key, &data, flags));
 		} else if (!strncmp(ptr, SCMP("mdb_del"))) {
-			void *ttxn;
-			txnpair *tp;
-			unsigned int tdbi;
-			int len;
+			void *ttxn = NULL;
+			unsigned int tdbi = 0;
+			int len = 0;
 			sscanf(ptr+SOFF("mdb_del"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
-			tp = findtxn(ttxn);
+			txnpair *const tp = findtxn(ttxn);
 			ptr = strchr(ptr+SOFF("mdb_del"), '[');
 			inhex(ptr+1, kbuf);
 			key.mv_data = kbuf;
@@ -515,9 +497,9 @@ volatile pid_t killpid;
 
 static void delpid(int tpid)
 {
-	pidpair *pp = findpid(tpid);
+	pidpair *const pp = findpid(tpid);
 	if (pp) {
-		pid_t kpid = pp->rpid;
+		const pid_t kpid = pp->rpid;
 		killpid = kpid;
 		write(pp->fdout, "exit\n", sizeof("exit"));
 		while (killpid == kpid)
@@ -527,17 +509,19 @@ static void delpid(int tpid)
 
 static void reaper(int sig)
 {
-	int status, i;
-	pid_t pid = waitpid(-1, &status, 0);
+	(void)sig;
+	int status = 0;
+	const pid_t pid = waitpid(-1, &status, 0);
 	if (pid > 0) {
 		fprintf(stderr, "# %s %d\n", WIFEXITED(status) ? "exited" : "killed", pid);
-		for (i=0; i<npids; i++)
+		int i = 0;
+		for (i = 0; i < npids; i++)
 			if (pids[i].rpid == pid)
 				break;
 		assert(i < npids);
 		close(pids[i].fdout);
 		close(pids[i].fdin);
-		for (;i<npids-1; i++)
+		for (; i < npids - 1; i++)
 			pids[i] = pids[i+1];
 		npids--;
 		killpid = 0;
@@ -546,12 +530,16 @@ static void reaper(int sig)
 
 int main(int argc,char * argv[])
 {
+	(void)argc;
+	(void)argv;
 	signal(SIGCHLD, reaper);
 
 	while (fgets(inbuf, sizeof(inbuf), stdin)) {
-		pidpair *pp;
-		int tpid, len;
-		char c, *ptr;
+		pidpair *pp = NULL;
+		int tpid = 0;
+		int len = 0;
+		char c = 0;
+		char *ptr = NULL;
 		lcount++;
 
 		if (inbuf[0] == '#' && !strncmp(inbuf+1, SCMP(" killed"))) {

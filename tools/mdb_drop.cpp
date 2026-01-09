@@ -36,14 +36,10 @@ static void usage(char *prog)
 
 int main(int argc, char *argv[])
 {
-	int i, rc;
-	MDB_env *env;
-	MDB_txn *txn;
-	MDB_dbi dbi;
-	char *prog = argv[0];
-	char *envname;
+	char *const prog = argv[0];
 	char *subname = nullptr;
-	int envflags = 0, do_delete = 0;
+	int envflags = 0;
+	int do_delete = 0;
 
 	if (argc < 2) {
 		usage(prog);
@@ -55,8 +51,9 @@ int main(int argc, char *argv[])
 	 * -V: print version and exit
 	 * (default) empty the main DB
 	 */
-	while ((i = getopt(argc, argv, "dns:V")) != EOF) {
-		switch(i) {
+	int opt = 0;
+	while ((opt = getopt(argc, argv, "dns:V")) != EOF) {
+		switch(opt) {
 		case 'V':
 			printf("%s\n", MDB_VERSION_STRING);
 			exit(0);
@@ -87,8 +84,12 @@ int main(int argc, char *argv[])
 	signal(SIGINT, dumpsig);
 	signal(SIGTERM, dumpsig);
 
-	envname = argv[optind];
-	rc = mdb_env_create(&env);
+	char *const envname = argv[optind];
+	MDB_env *env = nullptr;
+	MDB_txn *txn = nullptr;
+	MDB_dbi dbi = 0;
+
+	int rc = mdb_env_create(&env);
 	if (rc) {
 		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;

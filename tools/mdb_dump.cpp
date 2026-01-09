@@ -75,11 +75,9 @@ static void hex(unsigned char c)
 
 static void text(MDB_val *v)
 {
-	unsigned char *c, *end;
-
 	putchar(' ');
-	c = (unsigned char *)v->mv_data;
-	end = c + v->mv_size;
+	unsigned char *c = (unsigned char *)v->mv_data;
+	unsigned char *const end = c + v->mv_size;
 	while (c < end) {
 		if (isprint(*c)) {
 			if (*c == '\\')
@@ -96,11 +94,9 @@ static void text(MDB_val *v)
 
 static void byte(MDB_val *v)
 {
-	unsigned char *c, *end;
-
 	putchar(' ');
-	c = (unsigned char *)v->mv_data;
-	end = c + v->mv_size;
+	unsigned char *c = (unsigned char *)v->mv_data;
+	unsigned char *const end = c + v->mv_size;
 	while (c < end) {
 		hex(*c++);
 	}
@@ -110,19 +106,15 @@ static void byte(MDB_val *v)
 /* Dump in BDB-compatible format */
 static int dumpit(MDB_txn *txn, MDB_dbi dbi, char *name)
 {
-	MDB_cursor *mc;
-	MDB_stat ms;
-	MDB_val key, data;
-	MDB_envinfo info;
-	unsigned int flags;
-	int rc, i;
-
-	rc = mdb_dbi_flags(txn, dbi, &flags);
+	unsigned int flags = 0;
+	int rc = mdb_dbi_flags(txn, dbi, &flags);
 	if (rc) return rc;
 
+	MDB_stat ms;
 	rc = mdb_stat(txn, dbi, &ms);
 	if (rc) return rc;
 
+	MDB_envinfo info;
 	rc = mdb_env_info(mdb_txn_env(txn), &info);
 	if (rc) return rc;
 
@@ -139,16 +131,18 @@ static int dumpit(MDB_txn *txn, MDB_dbi dbi, char *name)
 	if (flags & MDB_DUPSORT)
 		printf("duplicates=1\n");
 
-	for (i=0; dbflags[i].bit; i++)
+	for (int i = 0; dbflags[i].bit; i++)
 		if (flags & dbflags[i].bit)
 			printf("%s=1\n", dbflags[i].name);
 
 	printf("db_pagesize=%d\n", ms.ms_psize);
 	printf("HEADER=END\n");
 
+	MDB_cursor *mc = nullptr;
 	rc = mdb_cursor_open(txn, dbi, &mc);
 	if (rc) return rc;
 
+	MDB_val key, data;
 	while ((rc = mdb_cursor_get(mc, &key, &data, MDB_NEXT) == MDB_SUCCESS)) {
 		if (gotsig) {
 			rc = EINTR;
@@ -177,14 +171,11 @@ static void usage(char *prog)
 
 int main(int argc, char *argv[])
 {
-	int i, rc;
-	MDB_env *env;
-	MDB_txn *txn;
-	MDB_dbi dbi;
-	char *prog = argv[0];
-	char *envname;
+	char *const prog = argv[0];
 	char *subname = nullptr;
-	int alldbs = 0, envflags = 0, list = 0;
+	int alldbs = 0;
+	int envflags = 0;
+	int list = 0;
 
 	if (argc < 2) {
 		usage(prog);
@@ -199,8 +190,9 @@ int main(int argc, char *argv[])
 	 * -V: print version and exit
 	 * (default) dump only the main DB
 	 */
-	while ((i = getopt(argc, argv, "af:lnps:vV")) != EOF) {
-		switch(i) {
+	int opt = 0;
+	while ((opt = getopt(argc, argv, "af:lnps:vV")) != EOF) {
+		switch(opt) {
 		case 'V':
 			printf("%s\n", MDB_VERSION_STRING);
 			exit(0);
@@ -251,8 +243,12 @@ int main(int argc, char *argv[])
 	signal(SIGINT, dumpsig);
 	signal(SIGTERM, dumpsig);
 
-	envname = argv[optind];
-	rc = mdb_env_create(&env);
+	char *const envname = argv[optind];
+	MDB_env *env = nullptr;
+	MDB_txn *txn = nullptr;
+	MDB_dbi dbi = 0;
+
+	int rc = mdb_env_create(&env);
 	if (rc) {
 		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;
@@ -281,7 +277,7 @@ int main(int argc, char *argv[])
 	}
 
 	if (alldbs) {
-		MDB_cursor *cursor;
+		MDB_cursor *cursor = nullptr;
 		MDB_val key;
 		int count = 0;
 
