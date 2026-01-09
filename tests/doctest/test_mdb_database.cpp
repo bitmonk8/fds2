@@ -36,18 +36,15 @@ TEST_CASE("mdb_drop with del=0 empties database") {
         {"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
-        key.mv_size = rec.first.size();
-        key.mv_data = const_cast<char *>(rec.first.c_str());
-        data.mv_size = rec.second.size();
-        data.mv_data = const_cast<char *>(rec.second.c_str());
+        MDB_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
+        MDB_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify records exist
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat stat;
+    MDB_stat stat{};
     REQUIRE(mdb_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 3);
     mdb_txn_abort(txn);
@@ -65,13 +62,10 @@ TEST_CASE("mdb_drop with del=0 empties database") {
 
     // Can still insert into the database
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    MDB_val key, data;
-    const char *k = "new_key";
-    const char *v = "new_value";
-    key.mv_size = strlen(k);
-    key.mv_data = const_cast<char *>(k);
-    data.mv_size = strlen(v);
-    data.mv_data = const_cast<char *>(v);
+    const char *const newKey = "new_key";
+    const char *const newValue = "new_value";
+    MDB_val key{strlen(newKey), const_cast<char *>(newKey)};
+    MDB_val data{strlen(newValue), const_cast<char *>(newValue)};
     CHECK(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     mdb_txn_abort(txn);
 }
@@ -84,13 +78,10 @@ TEST_CASE("mdb_drop with del=1 deletes database") {
     tenv.open_dbi(txn, "test_db", MDB_CREATE);
 
     // Insert records
-    MDB_val key, data;
-    const char *k = "key1";
-    const char *v = "value1";
-    key.mv_size = strlen(k);
-    key.mv_data = const_cast<char *>(k);
-    data.mv_size = strlen(v);
-    data.mv_data = const_cast<char *>(v);
+    const char *const k = "key1";
+    const char *const v = "value1";
+    MDB_val key{strlen(k), const_cast<char *>(k)};
+    MDB_val data{strlen(v), const_cast<char *>(v)};
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
@@ -120,13 +111,10 @@ TEST_CASE("mdb_drop on main database empties but cannot delete") {
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
-    MDB_val key, data;
-    const char *k = "key1";
-    const char *v = "value1";
-    key.mv_size = strlen(k);
-    key.mv_data = const_cast<char *>(k);
-    data.mv_size = strlen(v);
-    data.mv_data = const_cast<char *>(v);
+    const char *const k = "key1";
+    const char *const v = "value1";
+    MDB_val key{strlen(k), const_cast<char *>(k)};
+    MDB_val data{strlen(v), const_cast<char *>(v)};
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
@@ -137,7 +125,7 @@ TEST_CASE("mdb_drop on main database empties but cannot delete") {
 
     // Verify empty
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat stat;
+    MDB_stat stat{};
     REQUIRE(mdb_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
     mdb_txn_abort(txn);
@@ -150,19 +138,16 @@ TEST_CASE("mdb_drop in read-only transaction fails") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
-    MDB_val key, data;
-    const char *k = "key1";
-    const char *v = "value1";
-    key.mv_size = strlen(k);
-    key.mv_data = const_cast<char *>(k);
-    data.mv_size = strlen(v);
-    data.mv_data = const_cast<char *>(v);
+    const char *const k = "key1";
+    const char *const v = "value1";
+    MDB_val key{strlen(k), const_cast<char *>(k)};
+    MDB_val data{strlen(v), const_cast<char *>(v)};
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Try drop in read-only transaction
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    int rc = mdb_drop(txn, tenv.dbi, 0);
+    const int rc = mdb_drop(txn, tenv.dbi, 0);
     CHECK(rc == EACCES);
     mdb_txn_abort(txn);
 }
@@ -178,7 +163,7 @@ TEST_CASE("mdb_dbi_flags returns flags for regular database") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
-    unsigned int flags = 0;
+    unsigned int flags{};
     REQUIRE(mdb_dbi_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
     // Main DB has no special flags by default
     CHECK((flags & MDB_DUPSORT) == 0);
@@ -194,7 +179,7 @@ TEST_CASE("mdb_dbi_flags returns MDB_DUPSORT flag") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
-    unsigned int flags = 0;
+    unsigned int flags{};
     REQUIRE(mdb_dbi_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
     CHECK((flags & MDB_DUPSORT) != 0);
 
@@ -208,7 +193,7 @@ TEST_CASE("mdb_dbi_flags returns MDB_INTEGERKEY flag") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "intkey_db", MDB_CREATE | MDB_INTEGERKEY);
 
-    unsigned int flags = 0;
+    unsigned int flags{};
     REQUIRE(mdb_dbi_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
     CHECK((flags & MDB_INTEGERKEY) != 0);
 
@@ -222,7 +207,7 @@ TEST_CASE("mdb_dbi_flags returns multiple flags") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "multi_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
-    unsigned int flags = 0;
+    unsigned int flags{};
     REQUIRE(mdb_dbi_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
     CHECK((flags & MDB_DUPSORT) != 0);
     CHECK((flags & MDB_DUPFIXED) != 0);
@@ -246,7 +231,7 @@ TEST_CASE("mdb_dbi_flags in read-only transaction") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "test_db", 0);
 
-    unsigned int flags = 0;
+    unsigned int flags{};
     REQUIRE(mdb_dbi_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
     CHECK((flags & MDB_DUPSORT) != 0);
 
@@ -283,14 +268,11 @@ TEST_CASE("mdb_set_compare sets custom key comparison") {
     REQUIRE(mdb_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
 
     // Insert keys - will be stored in reverse order
-    std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
+    const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
     for (const auto &k : keys) {
-        MDB_val key, data;
-        key.mv_size = k.size();
-        key.mv_data = const_cast<char *>(k.c_str());
-        const char *v = "val";
-        data.mv_size = strlen(v);
-        data.mv_data = const_cast<char *>(v);
+        MDB_val key{k.size(), const_cast<char *>(k.c_str())};
+        const char *const v = "val";
+        MDB_val data{strlen(v), const_cast<char *>(v)};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
@@ -298,12 +280,13 @@ TEST_CASE("mdb_set_compare sets custom key comparison") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
+    MDB_val iterKey{};
+    MDB_val iterData{};
     std::vector<std::string> result;
-    int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = mdb_cursor_get(cursor, &iterKey, &iterData, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
-        result.emplace_back(static_cast<char *>(key.mv_data), key.mv_size);
-        rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);
+        result.emplace_back(static_cast<char *>(iterKey.mv_data), iterKey.mv_size);
+        rc = mdb_cursor_get(cursor, &iterKey, &iterData, MDB_NEXT);
     }
 
     REQUIRE(result.size() == 3);
@@ -345,15 +328,12 @@ TEST_CASE("mdb_set_compare with case-insensitive comparison") {
             MDB_SUCCESS);
 
     // Insert mixed case keys
-    std::vector<std::pair<std::string, std::string>> records = {
+    const std::vector<std::pair<std::string, std::string>> records = {
         {"Apple", "1"}, {"BANANA", "2"}, {"cherry", "3"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
-        key.mv_size = rec.first.size();
-        key.mv_data = const_cast<char *>(rec.first.c_str());
-        data.mv_size = rec.second.size();
-        data.mv_data = const_cast<char *>(rec.second.c_str());
+        MDB_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
+        MDB_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
@@ -361,12 +341,13 @@ TEST_CASE("mdb_set_compare with case-insensitive comparison") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
+    MDB_val iterKey{};
+    MDB_val iterData{};
     std::vector<std::string> result;
-    int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = mdb_cursor_get(cursor, &iterKey, &iterData, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
-        result.emplace_back(static_cast<char *>(key.mv_data), key.mv_size);
-        rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);
+        result.emplace_back(static_cast<char *>(iterKey.mv_data), iterKey.mv_size);
+        rc = mdb_cursor_get(cursor, &iterKey, &iterData, MDB_NEXT);
     }
 
     REQUIRE(result.size() == 3);
@@ -388,14 +369,11 @@ TEST_CASE("mdb_set_compare must be set on each database open") {
         tenv.open_dbi(txn, "custom_db", MDB_CREATE);
         REQUIRE(mdb_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
 
-        std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
+        const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
         for (const auto &k : keys) {
-            MDB_val key, data;
-            key.mv_size = k.size();
-            key.mv_data = const_cast<char *>(k.c_str());
-            const char *v = "val";
-            data.mv_size = strlen(v);
-            data.mv_data = const_cast<char *>(v);
+            MDB_val key{k.size(), const_cast<char *>(k.c_str())};
+            const char *const v = "val";
+            MDB_val data{strlen(v), const_cast<char *>(v)};
             REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
         }
         REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -452,15 +430,12 @@ TEST_CASE("mdb_set_dupsort sets custom duplicate value comparison") {
     REQUIRE(mdb_set_dupsort(txn, tenv.dbi, reverse_dupsort) == MDB_SUCCESS);
 
     // Insert duplicate values - will be stored in reverse order
-    const char *k = "key1";
-    std::vector<std::string> values = {"aaa", "bbb", "ccc"};
+    const char *const k = "key1";
+    const std::vector<std::string> values = {"aaa", "bbb", "ccc"};
 
     for (const auto &v : values) {
-        MDB_val key, data;
-        key.mv_size = strlen(k);
-        key.mv_data = const_cast<char *>(k);
-        data.mv_size = v.size();
-        data.mv_data = const_cast<char *>(v.c_str());
+        MDB_val key{strlen(k), const_cast<char *>(k)};
+        MDB_val data{v.size(), const_cast<char *>(v.c_str())};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
@@ -468,17 +443,16 @@ TEST_CASE("mdb_set_dupsort sets custom duplicate value comparison") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
-    key.mv_size = strlen(k);
-    key.mv_data = const_cast<char *>(k);
+    MDB_val searchKey{strlen(k), const_cast<char *>(k)};
+    MDB_val iterData{};
 
     std::vector<std::string> result;
-    int rc = mdb_cursor_get(cursor, &key, &data, MDB_SET);
+    int rc = mdb_cursor_get(cursor, &searchKey, &iterData, MDB_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
-        result.emplace_back(static_cast<char *>(data.mv_data), data.mv_size);
-        rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_DUP);
+        result.emplace_back(static_cast<char *>(iterData.mv_data), iterData.mv_size);
+        rc = mdb_cursor_get(cursor, &searchKey, &iterData, MDB_NEXT_DUP);
     } while (rc == MDB_SUCCESS);
 
     REQUIRE(result.size() == 3);
@@ -515,15 +489,12 @@ TEST_CASE("mdb_set_dupsort with numeric comparison") {
     REQUIRE(mdb_set_dupsort(txn, tenv.dbi, numeric_dupsort) == MDB_SUCCESS);
 
     // Insert integers as duplicates (in random order)
-    const char *k = "numbers";
-    std::vector<int> nums = {42, 7, 100, 1, 55};
+    const char *const k = "numbers";
+    const std::vector<int> nums = {42, 7, 100, 1, 55};
 
     for (int n : nums) {
-        MDB_val key, data;
-        key.mv_size = strlen(k);
-        key.mv_data = const_cast<char *>(k);
-        data.mv_size = sizeof(int);
-        data.mv_data = &n;
+        MDB_val key{strlen(k), const_cast<char *>(k)};
+        MDB_val data{sizeof(int), &n};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
@@ -531,19 +502,18 @@ TEST_CASE("mdb_set_dupsort with numeric comparison") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
-    key.mv_size = strlen(k);
-    key.mv_data = const_cast<char *>(k);
+    MDB_val searchKey{strlen(k), const_cast<char *>(k)};
+    MDB_val iterData{};
 
     std::vector<int> result;
-    int rc = mdb_cursor_get(cursor, &key, &data, MDB_SET);
+    int rc = mdb_cursor_get(cursor, &searchKey, &iterData, MDB_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
-        int val;
-        memcpy(&val, data.mv_data, sizeof(int));
+        int val{};
+        memcpy(&val, iterData.mv_data, sizeof(int));
         result.push_back(val);
-        rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_DUP);
+        rc = mdb_cursor_get(cursor, &searchKey, &iterData, MDB_NEXT_DUP);
     } while (rc == MDB_SUCCESS);
 
     REQUIRE(result.size() == 5);
@@ -566,7 +536,7 @@ TEST_CASE("mdb_set_dupsort on non-DUPSORT database returns error") {
 
     // set_dupsort on non-dupsort DB - may succeed but has no effect
     // LMDB doesn't error, it just ignores for non-dupsort DBs
-    int rc = mdb_set_dupsort(txn, tenv.dbi, reverse_dupsort);
+    const int rc = mdb_set_dupsort(txn, tenv.dbi, reverse_dupsort);
     CHECK(rc == MDB_SUCCESS);
 
     mdb_txn_abort(txn);
@@ -588,18 +558,15 @@ TEST_CASE("mdb_set_compare and mdb_set_dupsort together") {
     // Don't set dupsort - use default
 
     // Insert data
-    std::vector<std::pair<std::string, std::string>> records = {
+    const std::vector<std::pair<std::string, std::string>> records = {
         {"key1", "val_a"},
         {"key1", "val_b"},
         {"key2", "val_c"},
         {"key2", "val_d"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
-        key.mv_size = rec.first.size();
-        key.mv_data = const_cast<char *>(rec.first.c_str());
-        data.mv_size = rec.second.size();
-        data.mv_data = const_cast<char *>(rec.second.c_str());
+        MDB_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
+        MDB_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
@@ -607,14 +574,15 @@ TEST_CASE("mdb_set_compare and mdb_set_dupsort together") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
+    MDB_val iterKey{};
+    MDB_val iterData{};
     std::vector<std::pair<std::string, std::string>> result;
-    int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = mdb_cursor_get(cursor, &iterKey, &iterData, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
         result.emplace_back(
-            std::string(static_cast<char *>(key.mv_data), key.mv_size),
-            std::string(static_cast<char *>(data.mv_data), data.mv_size));
-        rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);
+            std::string(static_cast<char *>(iterKey.mv_data), iterKey.mv_size),
+            std::string(static_cast<char *>(iterData.mv_data), iterData.mv_size));
+        rc = mdb_cursor_get(cursor, &iterKey, &iterData, MDB_NEXT);
     }
 
     REQUIRE(result.size() == 4);
