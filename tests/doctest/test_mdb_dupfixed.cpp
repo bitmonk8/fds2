@@ -22,16 +22,12 @@ TEST_CASE("MDB_DUPFIXED database creation") {
     tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
     // Insert multiple fixed-size data values for same key
-    MDB_val key, data;
     char kbuf[4];
-    char dbuf[8];
-    memset(dbuf, 0, sizeof(dbuf));
-
     memcpy(kbuf, "001", 4);
-    key.mv_size = sizeof(kbuf);
-    key.mv_data = kbuf;
-    data.mv_size = sizeof(dbuf);
-    data.mv_data = dbuf;
+    char dbuf[8] = {0};
+
+    MDB_val key = {sizeof(kbuf), kbuf};
+    MDB_val data = {sizeof(dbuf), dbuf};
 
     for (int i = 0; i < 10; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
@@ -42,7 +38,7 @@ TEST_CASE("MDB_DUPFIXED database creation") {
 
     // Verify all 10 values are stored
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat mst;
+    MDB_stat mst;  // Output parameter
     REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 10);
     mdb_txn_abort(txn);
@@ -51,29 +47,24 @@ TEST_CASE("MDB_DUPFIXED database creation") {
 TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
-    MDB_val key, data;
     char kbuf[4];
-    char dbuf[8];
-    memset(dbuf, 0, sizeof(dbuf));
-
     memcpy(kbuf, "001", 4);
-    key.mv_size = sizeof(kbuf);
-    key.mv_data = kbuf;
-    data.mv_size = sizeof(dbuf);
-    data.mv_data = dbuf;
+    char dbuf[8] = {0};
+
+    MDB_val key = {sizeof(kbuf), kbuf};
+    MDB_val data = {sizeof(dbuf), dbuf};
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
 
     // Same data again should return MDB_KEYEXIST
-    rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-    CHECK(rc == MDB_KEYEXIST);
+    const int duplicatePutRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    CHECK(duplicatePutRc == MDB_KEYEXIST);
 
     // Different data should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 200);
@@ -85,21 +76,16 @@ TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
 TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
-    int rc;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
-    MDB_val key, data;
     char kbuf[4];
-    char dbuf[8];
-    memset(dbuf, 0, sizeof(dbuf));
-
     memcpy(kbuf, "001", 4);
-    key.mv_size = sizeof(kbuf);
-    key.mv_data = kbuf;
-    data.mv_size = sizeof(dbuf);
-    data.mv_data = dbuf;
+    char dbuf[8] = {0};
+
+    MDB_val key = {sizeof(kbuf), kbuf};
+    MDB_val data = {sizeof(dbuf), dbuf};
 
     // Insert 20 fixed-size values
     for (int i = 0; i < 20; i++) {
@@ -113,16 +99,17 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    size_t total_retrieved = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
+    size_t totalRetrieved = 0;
+    int cursorRc = 0;
+    while ((cursorRc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
            MDB_SUCCESS) {
         // data.mv_size is total size of all values returned
         // Each value is sizeof(dbuf) = 8 bytes
-        size_t num_values = data.mv_size / sizeof(dbuf);
-        total_retrieved += num_values;
+        const size_t numValues = data.mv_size / sizeof(dbuf);
+        totalRetrieved += numValues;
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(total_retrieved == 20);
+    CHECK(cursorRc == MDB_NOTFOUND);
+    CHECK(totalRetrieved == 20);
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
@@ -136,8 +123,8 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
 
-    const int count = 510;
-    int *values = static_cast<int *>(malloc(count * sizeof(int)));
+    constexpr int count = 510;
+    int *const values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
 
     for (int i = 0; i < count; i++) {
@@ -148,53 +135,49 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id4", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
-    MDB_val key, data;
     char kval[sizeof(int)];
-    char sval[8];
-    memset(sval, 0, sizeof(sval));
-
-    key.mv_size = sizeof(int);
-    key.mv_data = kval;
-    data.mv_size = sizeof(sval);
-    data.mv_data = sval;
-
     memcpy(kval, "001", 4);
-    int j = 0;
+    char sval[8] = {0};
+
+    MDB_val key = {sizeof(int), kval};
+    MDB_val data = {sizeof(sval), sval};
+
+    int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-        if (rc == MDB_KEYEXIST) {
-            j++;
+        const int insertRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        if (insertRc == MDB_KEYEXIST) {
+            duplicateCount++;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(insertRc == MDB_SUCCESS);
         }
     }
-    (void)j;
+    (void)duplicateCount;
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify page is full
-    MDB_stat mst;
+    MDB_stat mst;  // Output parameter
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Test split branch 1 - new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-    CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
+    const int lowerHalfSplitRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    CHECK((lowerHalfSplitRc == MDB_SUCCESS || lowerHalfSplitRc == MDB_KEYEXIST));
     mdb_txn_abort(txn);
 
     // Phase 3: Test split branch 2 - new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-    CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
+    const int splitPointRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    CHECK((splitPointRc == MDB_SUCCESS || splitPointRc == MDB_KEYEXIST));
     mdb_txn_abort(txn);
 
     // Phase 4: Test split branch 3 - new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-    CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
+    const int upperHalfSplitRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    CHECK((upperHalfSplitRc == MDB_SUCCESS || upperHalfSplitRc == MDB_KEYEXIST));
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     free(values);
@@ -203,12 +186,11 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
 TEST_CASE("Random deletion causes B-tree merges") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
-    int rc;
 
     srand(test_utils::FIXED_SEED);
 
-    const int count = 510;
-    int *values = static_cast<int *>(malloc(count * sizeof(int)));
+    constexpr int count = 510;
+    int *const values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
 
     for (int i = 0; i < count; i++) {
@@ -219,28 +201,24 @@ TEST_CASE("Random deletion causes B-tree merges") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id4", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
-    MDB_val key, data;
     char kval[sizeof(int)];
-    char sval[8];
-    memset(sval, 0, sizeof(sval));
-
-    key.mv_size = sizeof(int);
-    key.mv_data = kval;
-    data.mv_size = sizeof(sval);
-    data.mv_data = sval;
-
     memcpy(kval, "001", 4);
+    char sval[8] = {0};
+
+    MDB_val key = {sizeof(int), kval};
+    MDB_val data = {sizeof(sval), sval};
+
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-        CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
+        const int insertRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        CHECK((insertRc == MDB_SUCCESS || insertRc == MDB_KEYEXIST));
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Random deletion backward through values
-    int deleted = 0;
+    int deletedCount = 0;
     for (int i = count - 1; i > -1; i -= (rand() % 3 + 1)) {
-        deleted++;
+        deletedCount++;
         txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
@@ -250,36 +228,38 @@ TEST_CASE("Random deletion causes B-tree merges") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_del(txn, tenv.dbi, &key, &data);
-        if (rc == MDB_NOTFOUND) {
-            deleted--;
+        const int deleteRc = mdb_del(txn, tenv.dbi, &key, &data);
+        if (deleteRc == MDB_NOTFOUND) {
+            deletedCount--;
             mdb_txn_abort(txn);
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(deleteRc == MDB_SUCCESS);
             REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
         }
     }
-    CHECK(deleted > 0);
+    CHECK(deletedCount > 0);
 
     // Verify remaining entries with cursor navigation
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    int forward_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
-        forward_count++;
+    int forwardCount = 0;
+    int forwardRc = 0;
+    while ((forwardRc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+        forwardCount++;
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(forward_count > 0);
+    CHECK(forwardRc == MDB_NOTFOUND);
+    CHECK(forwardCount > 0);
 
     // Navigate backward from end
-    int backward_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
-        backward_count++;
+    int backwardCount = 0;
+    int backwardRc = 0;
+    while ((backwardRc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+        backwardCount++;
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(backward_count > 0);
+    CHECK(backwardRc == MDB_NOTFOUND);
+    CHECK(backwardCount > 0);
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
@@ -294,14 +274,12 @@ TEST_CASE("Full mtest4.c workflow replication") {
     TestEnv tenv;
     MDB_txn *txn = nullptr;
     MDB_cursor *cursor = nullptr;
-    int rc;
-    int i, j;
 
-    const int count = 510;
-    int *values = static_cast<int *>(malloc(count * sizeof(int)));
+    constexpr int count = 510;
+    int *const values = static_cast<int *>(malloc(count * sizeof(int)));
     REQUIRE(values != nullptr);
 
-    for (i = 0; i < count; i++) {
+    for (int i = 0; i < count; i++) {
         values[i] = i * 5;
     }
 
@@ -309,42 +287,39 @@ TEST_CASE("Full mtest4.c workflow replication") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id4", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
-    MDB_val key, data;
-    char sval[8];
     char kval[sizeof(int)];
-    memset(sval, 0, sizeof(sval));
-
-    key.mv_size = sizeof(int);
-    key.mv_data = kval;
-    data.mv_size = sizeof(sval);
-    data.mv_data = sval;
-
     memcpy(kval, "001", 4);
-    j = 0;
-    for (i = 0; i < count; i++) {
+    char sval[8] = {0};
+
+    MDB_val key = {sizeof(int), kval};
+    MDB_val data = {sizeof(sval), sval};
+
+    int duplicateCount = 0;
+    for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
-        if (rc == MDB_KEYEXIST) {
-            j++;
+        const int insertRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        if (insertRc == MDB_KEYEXIST) {
+            duplicateCount++;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(insertRc == MDB_SUCCESS);
         }
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    MDB_stat mst;
+    MDB_stat mst;  // Output parameter
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Read all with cursor (should have one full page of dups)
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    int read_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
-        read_count++;
+    int readCount = 0;
+    int readRc = 0;
+    while ((readRc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+        readCount++;
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(read_count == count - j);
+    CHECK(readRc == MDB_NOTFOUND);
+    CHECK(readCount == count - duplicateCount);
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
@@ -377,23 +352,24 @@ TEST_CASE("Full mtest4.c workflow replication") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    size_t multiple_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
+    size_t multipleCount = 0;
+    int multipleRc = 0;
+    while ((multipleRc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
            MDB_SUCCESS) {
         // data.mv_size contains total size of all values returned
-        multiple_count += data.mv_size / sizeof(sval);
+        multipleCount += data.mv_size / sizeof(sval);
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(multiple_count > 0);
+    CHECK(multipleRc == MDB_NOTFOUND);
+    CHECK(multipleCount > 0);
 
     mdb_cursor_close(cursor);
     mdb_txn_abort(txn);
 
     // Phase 5: Random deletion
     srand(test_utils::FIXED_SEED);
-    j = 0;
-    for (i = count - 1; i > -1; i -= (rand() % 3 + 1)) {
-        j++;
+    int deletedCount = 0;
+    for (int i = count - 1; i > -1; i -= (rand() % 3 + 1)) {
+        deletedCount++;
         txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
@@ -403,16 +379,16 @@ TEST_CASE("Full mtest4.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_del(txn, tenv.dbi, &key, &data);
-        if (rc == MDB_NOTFOUND) {
-            j--;
+        const int deleteRc = mdb_del(txn, tenv.dbi, &key, &data);
+        if (deleteRc == MDB_NOTFOUND) {
+            deletedCount--;
             mdb_txn_abort(txn);
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(deleteRc == MDB_SUCCESS);
             REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
         }
     }
-    CHECK(j > 0);
+    CHECK(deletedCount > 0);
 
     // Phase 6: Final cursor navigation
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
@@ -420,20 +396,22 @@ TEST_CASE("Full mtest4.c workflow replication") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Forward (MDB_NEXT)
-    int forward_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
-        forward_count++;
+    int finalForwardCount = 0;
+    int finalForwardRc = 0;
+    while ((finalForwardRc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+        finalForwardCount++;
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(forward_count > 0);
+    CHECK(finalForwardRc == MDB_NOTFOUND);
+    CHECK(finalForwardCount > 0);
 
     // Backward (MDB_PREV)
-    int backward_count = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
-        backward_count++;
+    int finalBackwardCount = 0;
+    int finalBackwardRc = 0;
+    while ((finalBackwardRc = mdb_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+        finalBackwardCount++;
     }
-    CHECK(rc == MDB_NOTFOUND);
-    CHECK(backward_count > 0);
+    CHECK(finalBackwardRc == MDB_NOTFOUND);
+    CHECK(finalBackwardCount > 0);
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
