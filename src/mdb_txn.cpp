@@ -40,7 +40,7 @@
 //           for rollback if child aborts.
 /** Back up parent txn's cursors, then grab the originals for tracking */
 int
-mdb_cursor_shadow(FDS_txn *src, FDS_txn *dst)
+fds_cursor_shadow(FDS_txn *src, FDS_txn *dst)
 {
 	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
 		FDS_cursor *mc = src->mt_cursors[i];
@@ -125,18 +125,18 @@ mdb_cursors_close(FDS_txn *txn, unsigned merge)
  * Transaction Initialization
  *============================================================================*/
 
-// Purpose: Initialize transaction state - shared code for mdb_txn_begin() and mdb_txn_renew()
+// Purpose: Initialize transaction state - shared code for fds_txn_begin() and fds_txn_renew()
 // Public: Internal function, not part of public API
 // Internal: For read txns: acquires reader slot from mti_readers[], handles MDB_NOTLS mode.
 //           For write txns: acquires write mutex, increments txn ID, sets up dirty list.
 //           Both: copies DB metadata from current meta page, initializes per-DB state arrays.
-//           Returns error and calls mdb_txn_end() on failure.
-/** Common code for #mdb_txn_begin() and #mdb_txn_renew().
+//           Returns error and calls fds_txn_end() on failure.
+/** Common code for #fds_txn_begin() and #fds_txn_renew().
  * @param[in] txn the transaction handle to initialize
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_txn_renew0(FDS_txn *txn)
+fds_txn_renew0(FDS_txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_txninfo *const ti = env->me_txns;
@@ -146,7 +146,7 @@ mdb_txn_renew0(FDS_txn *txn)
 
 	if ((flags &= MDB_TXN_RDONLY) != 0) {
 		if (!ti) {
-			meta = mdb_env_pick_meta(env);
+			meta = fds_db_pick_meta(env);
 			txn->mt_txnid = meta->mm_txnid;
 			txn->mt_u.reader = nullptr;
 		} else {
@@ -183,7 +183,7 @@ mdb_txn_renew0(FDS_txn *txn)
 				/* Claim the reader slot, carefully since other code
 				 * uses the reader table un-mutexed: First reset the
 				 * slot, next publish it in mti_numreaders.  After
-				 * that, it is safe for mdb_env_close() to touch it.
+				 * that, it is safe for fds_db_close() to touch it.
 				 * When it will be closed, we can finally claim it.
 				 */
 				r->mr_pid = 0;
@@ -209,7 +209,7 @@ mdb_txn_renew0(FDS_txn *txn)
 				r->mr_txnid = ti->mti_txnid;
 			while(r->mr_txnid != ti->mti_txnid);
 			if (!r->mr_txnid && (env->me_flags & MDB_RDONLY)) {
-				meta = mdb_env_pick_meta(env);
+				meta = fds_db_pick_meta(env);
 				r->mr_txnid = meta->mm_txnid;
 			} else {
 				meta = env->me_metas[r->mr_txnid & 1];
@@ -227,7 +227,7 @@ mdb_txn_renew0(FDS_txn *txn)
 			txn->mt_txnid = ti->mti_txnid;
 			meta = env->me_metas[txn->mt_txnid & 1];
 		} else {
-			meta = mdb_env_pick_meta(env);
+			meta = fds_db_pick_meta(env);
 			txn->mt_txnid = meta->mm_txnid;
 		}
 		txn->mt_txnid++;
@@ -278,21 +278,21 @@ mdb_txn_renew0(FDS_txn *txn)
 	} else {
 		return MDB_SUCCESS;
 	}
-	mdb_txn_end(txn, new_notls /*0 or MDB_END_SLOT*/ | MDB_END_FAIL_BEGIN);
+	fds_txn_end(txn, new_notls /*0 or MDB_END_SLOT*/ | MDB_END_FAIL_BEGIN);
 	return rc;
 }
 
 // Purpose: Reactivate a previously reset read-only transaction
-// Public: Only valid for read-only transactions that were reset with mdb_txn_reset().
+// Public: Only valid for read-only transactions that were reset with fds_txn_reset().
 //         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
-// Internal: Validates txn state flags, then delegates to mdb_txn_renew0() for reinitialization.
+// Internal: Validates txn state flags, then delegates to fds_txn_renew0() for reinitialization.
 int
-mdb_txn_renew(FDS_txn *txn)
+fds_txn_renew(FDS_txn *txn)
 {
 	if (!txn || !F_ISSET(txn->mt_flags, MDB_TXN_RDONLY|MDB_TXN_FINISHED))
 		return EINVAL;
 
-	const int rc = mdb_txn_renew0(txn);
+	const int rc = fds_txn_renew0(txn);
 	if (rc == MDB_SUCCESS) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 			txn->mt_txnid, (txn->mt_flags & MDB_TXN_RDONLY) ? 'r' : 'w',
@@ -313,7 +313,7 @@ mdb_txn_renew(FDS_txn *txn)
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
+fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 {
 	FDS_txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
@@ -338,7 +338,7 @@ mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		size += tsize = sizeof(FDS_txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
-		 * mdb_txn_renew0() succeeds, since it currently may be active.
+		 * fds_txn_renew0() succeeds, since it currently may be active.
 		 */
 		txn = env->me_txn0;
 		goto renew;
@@ -403,13 +403,13 @@ mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 				rc = ENOMEM;
 		}
 		if (!rc)
-			rc = mdb_cursor_shadow(parent, txn);
+			rc = fds_cursor_shadow(parent, txn);
 		if (rc)
-			mdb_txn_end(txn, MDB_END_FAIL_BEGINCHILD);
+			fds_txn_end(txn, MDB_END_FAIL_BEGINCHILD);
 	} else { /* MDB_RDONLY */
 		txn->mt_dbiseqs = env->me_dbiseqs;
 renew:
-		rc = mdb_txn_renew0(txn);
+		rc = fds_txn_renew0(txn);
 	}
 	if (rc) {
 		if (txn != env->me_txn0) {
@@ -437,7 +437,7 @@ renew:
 // Public: Returns NULL if txn is NULL, otherwise returns txn->mt_env
 // Internal: Simple accessor with null check
 FDS_db *
-mdb_txn_env(FDS_txn *txn)
+fds_txn_db(FDS_txn *txn)
 {
 	if(!txn) return nullptr;
 	return txn->mt_env;
@@ -448,7 +448,7 @@ mdb_txn_env(FDS_txn *txn)
 //         For write txns, this is unique and increments on each successful commit.
 // Internal: Simple accessor with null check
 mdb_size_t
-mdb_txn_id(FDS_txn *txn)
+fds_txn_id(FDS_txn *txn)
 {
     if(!txn) return 0;
     return txn->mt_txnid;
@@ -459,7 +459,7 @@ mdb_txn_id(FDS_txn *txn)
  *============================================================================*/
 
 // Purpose: Export or close DBI handles that were opened during this transaction
-// Public: Internal function called by mdb_txn_end(). keep=1 on commit (export to env),
+// Public: Internal function called by fds_txn_end(). keep=1 on commit (export to env),
 //         keep=0 on abort (close handles, free names, invalidate).
 // Internal: Iterates mt_dbflags looking for DB_NEW flag. On commit, copies flags to env.
 //           On abort, clears env's dbx entry, frees name string, bumps sequence number.
@@ -507,7 +507,7 @@ mdb_dbis_update(FDS_txn *txn, int keep)
  * @param[in] mode why and how to end the transaction
  */
 void
-mdb_txn_end(FDS_txn *txn, unsigned mode)
+fds_txn_end(FDS_txn *txn, unsigned mode)
 {
 	FDS_db	*const env = txn->mt_env;
 #if MDB_DEBUG
@@ -558,7 +558,7 @@ mdb_txn_end(FDS_txn *txn, unsigned mode)
 			env->me_txn = nullptr;
 			mode = 0;	/* txn == env->me_txn0, do not free() it */
 
-			/* The writer mutex was locked in mdb_txn_begin. */
+			/* The writer mutex was locked in fds_txn_begin. */
 			if (env->me_txns)
 				UNLOCK_MUTEX(env->me_wmutex);
 		} else {
@@ -602,12 +602,12 @@ mdb_txn_end(FDS_txn *txn, unsigned mode)
 }
 
 // Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
-// Public: Only valid for read-only transactions. After reset, use mdb_txn_renew() to reactivate.
+// Public: Only valid for read-only transactions. After reset, use fds_txn_renew() to reactivate.
 //         No-op if txn is NULL or not read-only.
-// Internal: Calls mdb_txn_end() with MDB_END_RESET mode, which releases reader lock but
+// Internal: Calls fds_txn_end() with MDB_END_RESET mode, which releases reader lock but
 //           doesn't free the txn struct.
 void
-mdb_txn_reset(FDS_txn *txn)
+fds_txn_reset(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return;
@@ -616,7 +616,7 @@ mdb_txn_reset(FDS_txn *txn)
 	if (!(txn->mt_flags & MDB_TXN_RDONLY))
 		return;
 
-	mdb_txn_end(txn, MDB_END_RESET);
+	fds_txn_end(txn, MDB_END_RESET);
 }
 
 /*============================================================================
@@ -624,30 +624,30 @@ mdb_txn_reset(FDS_txn *txn)
  *============================================================================*/
 
 // Purpose: Internal abort implementation that recursively aborts child transactions first
-// Public: Internal function called by mdb_txn_abort()
-// Internal: If txn has a child, recursively aborts it first. Then calls mdb_txn_end() with
+// Public: Internal function called by fds_txn_abort()
+// Internal: If txn has a child, recursively aborts it first. Then calls fds_txn_end() with
 //           abort flags to release resources, slots, and free the txn struct.
 void
-mdb_txn_abort_inner(FDS_txn *txn)
+fds_txn_abort_inner(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return;
 
 	if (txn->mt_child)
-		mdb_txn_abort_inner(txn->mt_child);
+		fds_txn_abort_inner(txn->mt_child);
 
-	mdb_txn_end(txn, MDB_END_ABORT|MDB_END_SLOT|MDB_END_FREE);
+	fds_txn_end(txn, MDB_END_ABORT|MDB_END_SLOT|MDB_END_FREE);
 }
 
 // Purpose: Abort a transaction, discarding all changes
 // Public: Safe to call with NULL txn. Recursively aborts any nested child transactions.
 //         After abort, the txn handle is invalid and must not be reused.
-// Internal: Wrapper that adds tracing, then delegates to mdb_txn_abort_inner().
+// Internal: Wrapper that adds tracing, then delegates to fds_txn_abort_inner().
 void
-mdb_txn_abort(FDS_txn *txn)
+fds_txn_abort(FDS_txn *txn)
 {
 	MDB_TRACE(("%p", txn));
-	mdb_txn_abort_inner(txn);
+	fds_txn_abort_inner(txn);
 }
 
 /*============================================================================
@@ -655,24 +655,24 @@ mdb_txn_abort(FDS_txn *txn)
  *============================================================================*/
 
 // Purpose: Internal commit implementation - persist transaction changes to database
-// Public: Internal function called by mdb_txn_commit()
+// Public: Internal function called by fds_txn_commit()
 // Internal: For nested txns: merges dirty list, free pages, cursors, and DB state to parent,
 //           then frees child. For root write txns: closes cursors, updates DB roots in MAIN_DBI,
 //           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
-//           Read-only txns just end with no persistence. Calls mdb_txn_abort_inner() on failure.
+//           Read-only txns just end with no persistence. Calls fds_txn_abort_inner() on failure.
 int
-mdb_txn_commit_inner(FDS_txn *txn)
+fds_txn_commit_inner(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return EINVAL;
 
-	/* mdb_txn_end() mode for a commit which writes nothing */
+	/* fds_txn_end() mode for a commit which writes nothing */
 	unsigned int end_mode = MDB_END_EMPTY_COMMIT|MDB_END_UPDATE|MDB_END_SLOT|MDB_END_FREE;
 
 	if (txn->mt_child) {
-		int rc = mdb_txn_commit_inner(txn->mt_child);
+		int rc = fds_txn_commit_inner(txn->mt_child);
 		if (rc) {
-			mdb_txn_abort_inner(txn);
+			fds_txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -680,7 +680,7 @@ mdb_txn_commit_inner(FDS_txn *txn)
 	FDS_db* env = txn->mt_env;
 
 	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
-		mdb_txn_end(txn, end_mode);
+		fds_txn_end(txn, end_mode);
 		return MDB_SUCCESS;
 	}
 
@@ -688,7 +688,7 @@ mdb_txn_commit_inner(FDS_txn *txn)
 		DPUTS("txn has failed/finished, can't commit");
 		if (txn->mt_parent)
 			txn->mt_parent->mt_flags |= MDB_TXN_ERROR;
-		mdb_txn_abort_inner(txn);
+		fds_txn_abort_inner(txn);
 		return MDB_BAD_TXN;
 	}
 
@@ -700,7 +700,7 @@ mdb_txn_commit_inner(FDS_txn *txn)
 		/* Append our free list to parent's */
 		int rc = mdb_midl_append_list(&parent->mt_free_pgs, txn->mt_free_pgs);
 		if (rc) {
-			mdb_txn_abort_inner(txn);
+			fds_txn_abort_inner(txn);
 			return rc;
 		}
 		mdb_midl_free(txn->mt_free_pgs);
@@ -830,7 +830,7 @@ mdb_txn_commit_inner(FDS_txn *txn)
 
 	if (txn != env->me_txn) {
 		DPUTS("attempt to commit unknown transaction");
-		mdb_txn_abort_inner(txn);
+		fds_txn_abort_inner(txn);
 		return EINVAL;
 	}
 
@@ -838,7 +838,7 @@ mdb_txn_commit_inner(FDS_txn *txn)
 
 	if (!txn->mt_u.dirty_list[0].mid &&
 		!(txn->mt_flags & (MDB_TXN_DIRTY|MDB_TXN_SPILLS))) {
-		mdb_txn_end(txn, end_mode);
+		fds_txn_end(txn, end_mode);
 		return MDB_SUCCESS;
 	}
 
@@ -848,20 +848,20 @@ mdb_txn_commit_inner(FDS_txn *txn)
 	/* Update DB root pointers */
 	if (txn->mt_numdbs > CORE_DBS) {
 		FDS_cursor mc;
-		mdb_cursor_init(&mc, txn, MAIN_DBI, nullptr);
+		fds_cursor_init(&mc, txn, MAIN_DBI, nullptr);
 		FDS_val data;
 		data.mv_size = sizeof(MDB_db);
 		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
-					mdb_txn_abort_inner(txn);
+					fds_txn_abort_inner(txn);
 					return MDB_BAD_DBI;
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
-				int rc = mdb_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
+				int rc = fds_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
 					F_SUBDATA);
 				if (rc) {
-					mdb_txn_abort_inner(txn);
+					fds_txn_abort_inner(txn);
 					return rc;
 				}
 			}
@@ -871,7 +871,7 @@ mdb_txn_commit_inner(FDS_txn *txn)
 	{
 		int rc = mdb_freelist_save(txn);
 		if (rc) {
-			mdb_txn_abort_inner(txn);
+			fds_txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -887,23 +887,23 @@ mdb_txn_commit_inner(FDS_txn *txn)
 	{
 		int rc = mdb_page_flush(txn, 0);
 		if (rc) {
-			mdb_txn_abort_inner(txn);
+			fds_txn_abort_inner(txn);
 			return rc;
 		}
 	}
 
 	if (!F_ISSET(txn->mt_flags, MDB_TXN_NOSYNC)) {
-		int rc = mdb_env_sync0(env, 0, txn->mt_next_pgno);
+		int rc = fds_db_sync0(env, 0, txn->mt_next_pgno);
 		if (rc) {
-			mdb_txn_abort_inner(txn);
+			fds_txn_abort_inner(txn);
 			return rc;
 		}
 	}
 
 	{
-		int rc = mdb_env_write_meta(txn);
+		int rc = fds_db_write_meta(txn);
 		if (rc) {
-			mdb_txn_abort_inner(txn);
+			fds_txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -912,26 +912,26 @@ mdb_txn_commit_inner(FDS_txn *txn)
 	if (env->me_flags & MDB_PREVSNAPSHOT) {
 		if (!(env->me_flags & MDB_NOLOCK)) {
 			int excl;
-			int rc = mdb_env_share_locks(env, &excl);
+			int rc = fds_db_share_locks(env, &excl);
 			if (rc) {
-				mdb_txn_abort_inner(txn);
+				fds_txn_abort_inner(txn);
 				return rc;
 			}
 		}
 		env->me_flags ^= MDB_PREVSNAPSHOT;
 	}
 
-	mdb_txn_end(txn, end_mode);
+	fds_txn_end(txn, end_mode);
 	return MDB_SUCCESS;
 }
 
 // Purpose: Commit a transaction, persisting all changes to the database
 // Public: Returns 0 on success. For read-only txns, equivalent to abort (no changes to persist).
 //         For write txns, flushes to disk and updates meta page. After commit, txn handle is invalid.
-// Internal: Wrapper that adds tracing, then delegates to mdb_txn_commit_inner().
+// Internal: Wrapper that adds tracing, then delegates to fds_txn_commit_inner().
 int
-mdb_txn_commit(FDS_txn *txn)
+fds_txn_commit(FDS_txn *txn)
 {
 	MDB_TRACE(("%p", txn));
-	return mdb_txn_commit_inner(txn);
+	return fds_txn_commit_inner(txn);
 }

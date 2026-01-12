@@ -23,7 +23,7 @@ Implement all naming convention changes specified in NAMING.md:
 
 ### Function Renames
 - All `mdb_env_*` functions → `fds_db_*`
-- All `mdb_dbi_*` functions → `fds_table_*`
+- All `fds_table_*` functions → `fds_table_*`
 - All `mdb_txn_*` functions → `fds_txn_*`
 - All `mdb_cursor_*` functions → `fds_cursor_*`
 - Data operations: `mdb_get/put/del/cmp/dcmp` → `fds_get/put/del/cmp/dcmp`
@@ -49,7 +49,7 @@ Implement all naming convention changes specified in NAMING.md:
 - [ ] All `FDS_tid` type references renamed to `FDS_tid`
 - [ ] All other `MDB_*` types renamed to `FDS_*` equivalents
 - [ ] All `mdb_env_*` functions renamed to `fds_db_*`
-- [ ] All `mdb_dbi_*` functions renamed to `fds_table_*`
+- [ ] All `fds_table_*` functions renamed to `fds_table_*`
 - [ ] All `mdb_txn_*` functions renamed to `fds_txn_*`
 - [ ] All `mdb_cursor_*` functions renamed to `fds_cursor_*`
 - [ ] All `mdb_get/put/del/cmp/dcmp` renamed to `fds_*`

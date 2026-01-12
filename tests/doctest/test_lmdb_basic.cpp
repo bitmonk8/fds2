@@ -7,11 +7,11 @@
 TEST_CASE("MDB environment creation and destruction") {
     FDS_db *env = nullptr;
 
-    SUBCASE("mdb_env_create succeeds") {
-        int rc = mdb_env_create(&env);
+    SUBCASE("fds_db_create succeeds") {
+        int rc = fds_db_create(&env);
         REQUIRE(rc == MDB_SUCCESS);
         REQUIRE(env != nullptr);
-        mdb_env_close(env);
+        fds_db_close(env);
     }
 }
 

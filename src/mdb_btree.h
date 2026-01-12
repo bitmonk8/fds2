@@ -49,4 +49,4 @@ int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
 // Purpose: Copy cursor state for temporary operations during tree modifications
 // Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
 // Internal: Does NOT copy xcursor; used by merge/rebalance/split to work with temporary cursor
-void mdb_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst);
+void fds_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst);

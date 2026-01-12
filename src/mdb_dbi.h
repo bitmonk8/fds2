@@ -39,17 +39,17 @@ struct FDS_cursor;
 /** Open a database in the environment.
  * See lmdb.h for full documentation.
  */
-int mdb_dbi_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
+int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
 
 /** Close a database handle.
  * See lmdb.h for full documentation.
  */
-void mdb_dbi_close(FDS_db *env, FDS_tid dbi);
+void fds_table_close(FDS_db *env, FDS_tid dbi);
 
 /** Retrieve the DB flags for a database handle.
  * See lmdb.h for full documentation.
  */
-int mdb_dbi_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
+int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 
 /** Set a custom key comparison function for a database.
  * See lmdb.h for full documentation.
@@ -96,8 +96,8 @@ int fds_table_drop0(FDS_cursor *mc, int subs);
  * Called after database is opened to set defaults based on database flags.
  * The user can then override them with #mdb_set_compare() or
  * #mdb_set_dupsort().
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
- * @param[in] dbi A database handle returned by #mdb_dbi_open()
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
+ * @param[in] dbi A database handle returned by #fds_table_open()
  */
 void mdb_default_cmp(FDS_txn *txn, FDS_tid dbi);
 

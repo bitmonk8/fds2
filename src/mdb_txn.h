@@ -124,7 +124,7 @@ constexpr bool operator!(DbStateFlags a) noexcept {
  */
 enum class TxnFlags : unsigned {
 	None       = 0,
-	/** #mdb_txn_begin() flags - combined mask */
+	/** #fds_txn_begin() flags - combined mask */
 	BeginFlags = MDB_NOMETASYNC|MDB_NOSYNC|MDB_RDONLY,
 	NoMetaSync = MDB_NOMETASYNC,	/**< don't sync meta for this txn on commit */
 	NoSync     = MDB_NOSYNC,		/**< don't sync this txn on commit */
@@ -304,19 +304,19 @@ struct MDB_ntxn {
  * Transaction End Constants
  *============================================================================*/
 
-// Operation codes and flags for mdb_txn_end(): how and why to end a transaction
-/** Names for mdb_txn_end() modes (for debug logging) */
+// Operation codes and flags for fds_txn_end(): how and why to end a transaction
+/** Names for fds_txn_end() modes (for debug logging) */
 #define MDB_END_NAMES {"committed", "empty-commit", "abort", "reset", \
 	"reset-tmp", "fail-begin", "fail-beginchild"}
 
-/** mdb_txn_end() operation codes */
+/** fds_txn_end() operation codes */
 enum {
-	/* mdb_txn_end operation number, for logging */
+	/* fds_txn_end operation number, for logging */
 	MDB_END_COMMITTED, MDB_END_EMPTY_COMMIT, MDB_END_ABORT, MDB_END_RESET,
 	MDB_END_RESET_TMP, MDB_END_FAIL_BEGIN, MDB_END_FAIL_BEGINCHILD
 };
 
-#define MDB_END_OPMASK	0x0F	/**< mask for #mdb_txn_end() operation number */
+#define MDB_END_OPMASK	0x0F	/**< mask for #fds_txn_end() operation number */
 #define MDB_END_UPDATE	0x10	/**< update env state (DBIs) */
 #define MDB_END_FREE	0x20	/**< free txn unless it is #FDS_db.%me_txn0 */
 #define MDB_END_SLOT MDB_NOTLS	/**< release any reader slot if #MDB_NOTLS */
@@ -344,83 +344,83 @@ enum {
 
 /** @brief Create a transaction for use with the environment.
  *
- * The transaction handle may be discarded using #mdb_txn_abort() or #mdb_txn_commit().
+ * The transaction handle may be discarded using #fds_txn_abort() or #fds_txn_commit().
  * @note A transaction and its cursors must only be used by a single
  * thread, and a thread may only have a single transaction at a time.
  * @note If you want to use a cursor in a nested transaction, make sure
  * you start a transaction in the parent before starting a transaction
  * in a child.
  * @note Cursors may not span transactions.
- * @param[in] env An environment handle returned by #mdb_env_create()
+ * @param[in] env An environment handle returned by #fds_db_create()
  * @param[in] parent If this parameter is non-NULL, the new transaction
  * will be a nested transaction, with the transaction indicated by \b parent
  * as its parent. Transactions may be nested to any level. A parent
  * transaction and its cursors may not issue any other operations than
- * mdb_txn_commit and mdb_txn_abort while it has active child transactions.
+ * fds_txn_commit and fds_txn_abort while it has active child transactions.
  * @param[in] flags Special options for this transaction. This parameter
  * must be set to 0 or by bitwise OR'ing together one or more of the
  * values described here.
  * @param[out] txn Address where the new #FDS_txn handle will be stored
  * @return A non-zero error value on failure and 0 on success.
  */
-int mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
+int fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
 
 /** @brief Commit all the operations of a transaction into the database.
  *
  * The transaction handle is freed. It and its cursors must not be used
- * again after this call, except with #mdb_cursor_renew().
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * again after this call, except with #fds_cursor_renew().
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @return A non-zero error value on failure and 0 on success.
  */
-int mdb_txn_commit(FDS_txn *txn);
+int fds_txn_commit(FDS_txn *txn);
 
 /** @brief Abandon all the operations of the transaction instead of saving them.
  *
  * The transaction handle is freed. It and its cursors must not be used
- * again after this call, except with #mdb_cursor_renew().
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * again after this call, except with #fds_cursor_renew().
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
  */
-void mdb_txn_abort(FDS_txn *txn);
+void fds_txn_abort(FDS_txn *txn);
 
 /** @brief Reset a read-only transaction.
  *
- * Abort the transaction like #mdb_txn_abort(), but keep the transaction
- * handle. #mdb_txn_renew() may reuse the handle. This saves allocation
+ * Abort the transaction like #fds_txn_abort(), but keep the transaction
+ * handle. #fds_txn_renew() may reuse the handle. This saves allocation
  * overhead if the process will start a new read-only transaction soon,
  * and also locking overhead if #MDB_NOTLS is in use. The reader table
  * lock is released, but the table slot stays tied to its thread or
- * #FDS_txn. Use #mdb_txn_abort() to discard a reset handle, and to free
+ * #FDS_txn. Use #fds_txn_abort() to discard a reset handle, and to free
  * its lock table slot if MDB_NOTLS is in use.
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
  */
-void mdb_txn_reset(FDS_txn *txn);
+void fds_txn_reset(FDS_txn *txn);
 
 /** @brief Renew a read-only transaction.
  *
  * This acquires a new reader lock for a transaction handle that had been
- * released by #mdb_txn_reset(). It must be called before a reset transaction
+ * released by #fds_txn_reset(). It must be called before a reset transaction
  * may be used again.
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @return A non-zero error value on failure and 0 on success.
  */
-int mdb_txn_renew(FDS_txn *txn);
+int fds_txn_renew(FDS_txn *txn);
 
 /** @brief Return the transaction's #FDS_db
  *
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @return The environment handle.
  */
-FDS_db *mdb_txn_env(FDS_txn *txn);
+FDS_db *fds_txn_db(FDS_txn *txn);
 
 /** @brief Return the transaction's ID.
  *
  * This returns the identifier associated with this transaction. For a
  * read-only transaction, this corresponds to the snapshot being read;
  * concurrent readers will frequently have the same transaction ID.
- * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+ * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @return A transaction ID, valid if input is an active transaction.
  */
-mdb_size_t mdb_txn_id(FDS_txn *txn);
+mdb_size_t fds_txn_id(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
@@ -431,24 +431,24 @@ mdb_size_t mdb_txn_id(FDS_txn *txn);
  * @param[in] txn the transaction handle to end
  * @param[in] mode mode flags (#MDB_END_OPMASK with #MDB_END_UPDATE, etc.)
  */
-void mdb_txn_end(FDS_txn *txn, unsigned mode);
+void fds_txn_end(FDS_txn *txn, unsigned mode);
 
-/** Common code for mdb_txn_begin() and mdb_txn_renew().
+/** Common code for fds_txn_begin() and fds_txn_renew().
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int mdb_txn_renew0(FDS_txn *txn);
+int fds_txn_renew0(FDS_txn *txn);
 
-/** Internal implementation of mdb_txn_commit().
+/** Internal implementation of fds_txn_commit().
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int mdb_txn_commit_inner(FDS_txn *txn);
+int fds_txn_commit_inner(FDS_txn *txn);
 
-/** Internal implementation of mdb_txn_abort().
+/** Internal implementation of fds_txn_abort().
  * @param[in] txn the transaction handle
  */
-void mdb_txn_abort_inner(FDS_txn *txn);
+void fds_txn_abort_inner(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Database Handle Update Functions
@@ -469,7 +469,7 @@ void mdb_dbis_update(FDS_txn *txn, int keep);
  * @param[in] dst child transaction (destination)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_cursor_shadow(FDS_txn *src, FDS_txn *dst);
+int fds_cursor_shadow(FDS_txn *src, FDS_txn *dst);
 
 /** Close this write txn's cursors, give parent txn's cursors back to parent.
  * @param[in] txn the transaction handle

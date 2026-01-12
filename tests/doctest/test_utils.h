@@ -124,22 +124,22 @@ struct TestEnv {
         remove_directory_recursive(test_dir);
         REQUIRE(mkdir(test_dir, 0755) == 0);
 
-        REQUIRE(mdb_env_create(&env) == MDB_SUCCESS);
-        REQUIRE(mdb_env_set_mapsize(env, map_size) == MDB_SUCCESS);
+        REQUIRE(fds_db_create(&env) == MDB_SUCCESS);
+        REQUIRE(fds_db_set_mapsize(env, map_size) == MDB_SUCCESS);
         if (maxdbs > 0) {
-            REQUIRE(mdb_env_set_maxdbs(env, maxdbs) == MDB_SUCCESS);
+            REQUIRE(fds_db_set_max_tables(env, maxdbs) == MDB_SUCCESS);
         }
         if (maxreaders > 0) {
-            REQUIRE(mdb_env_set_maxreaders(env, maxreaders) == MDB_SUCCESS);
+            REQUIRE(fds_db_set_max_readers(env, maxreaders) == MDB_SUCCESS);
         }
-        REQUIRE(mdb_env_open(env, test_dir, env_flags, 0664) == MDB_SUCCESS);
+        REQUIRE(fds_db_open(env, test_dir, env_flags, 0664) == MDB_SUCCESS);
     }
 
     ~TestEnv() {
         if (dbi)
-            mdb_dbi_close(env, dbi);
+            fds_table_close(env, dbi);
         if (env)
-            mdb_env_close(env);
+            fds_db_close(env);
         remove_directory_recursive(test_dir);
     }
 
@@ -158,7 +158,7 @@ struct TestEnv {
      */
     void open_dbi(FDS_txn *txn, const char *name = nullptr,
                   unsigned int flags = 0) {
-        REQUIRE(mdb_dbi_open(txn, name, flags, &dbi) == MDB_SUCCESS);
+        REQUIRE(fds_table_open(txn, name, flags, &dbi) == MDB_SUCCESS);
     }
 
     /**

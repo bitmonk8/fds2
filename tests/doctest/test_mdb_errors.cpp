@@ -22,11 +22,11 @@ TEST_SUITE("LMDB Error Conditions") {
         TestEnv te(1, MDB_NOSYNC, TINY_MAP_SIZE);
 
         FDS_txn* txn = nullptr;
-        const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &txn);
+        const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
         te.open_dbi(txn, nullptr, MDB_CREATE);
-        const int commitRc = mdb_txn_commit(txn);
+        const int commitRc = fds_txn_commit(txn);
         REQUIRE(commitRc == MDB_SUCCESS);
 
         // Write increasingly large values until we exhaust the map
@@ -34,7 +34,7 @@ TEST_SUITE("LMDB Error Conditions") {
         int map_full_hit = 0;
 
         for (int i = 0; i < 100; i++) {
-            int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
+            int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
             if (rc != MDB_SUCCESS) break;
 
             FDS_val key = {sizeof(i), &i};
@@ -44,16 +44,16 @@ TEST_SUITE("LMDB Error Conditions") {
 
             if (rc == MDB_MAP_FULL) {
                 map_full_hit = 1;
-                mdb_txn_abort(txn);
+                fds_txn_abort(txn);
                 break;
             }
 
             if (rc != MDB_SUCCESS) {
-                mdb_txn_abort(txn);
+                fds_txn_abort(txn);
                 break;
             }
 
-            rc = mdb_txn_commit(txn);
+            rc = fds_txn_commit(txn);
             if (rc == MDB_MAP_FULL) {
                 map_full_hit = 1;
                 break;
@@ -67,13 +67,13 @@ TEST_SUITE("LMDB Error Conditions") {
         TestEnv te(1, MDB_NOSYNC);
 
         FDS_txn* txn = nullptr;
-        const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &txn);
+        const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
         te.open_dbi(txn, nullptr, MDB_CREATE);
 
         // Get max key size for this environment
-        const int maxkeysize = mdb_env_get_maxkeysize(te.env);
+        const int maxkeysize = fds_db_get_max_keysize(te.env);
         REQUIRE(maxkeysize > 0);
 
         // Create key that exceeds max size
@@ -86,20 +86,20 @@ TEST_SUITE("LMDB Error Conditions") {
         const int putRc = mdb_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == MDB_BAD_VALSIZE);
 
-        mdb_txn_abort(txn);
+        fds_txn_abort(txn);
     }
 
     TEST_CASE("MDB_BAD_VALSIZE - data too large for DUPSORT") {
         TestEnv te(1, MDB_NOSYNC);
 
         FDS_txn* txn = nullptr;
-        const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &txn);
+        const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
         // DUPSORT databases have stricter size limits on data values
         te.open_dbi(txn, nullptr, MDB_CREATE | MDB_DUPSORT);
 
-        const int maxkeysize = mdb_env_get_maxkeysize(te.env);
+        const int maxkeysize = fds_db_get_max_keysize(te.env);
 
         // In DUPSORT mode, data values are limited similar to keys
         std::vector<char> oversized_data(static_cast<size_t>(maxkeysize) + 1, 'd');
@@ -111,32 +111,32 @@ TEST_SUITE("LMDB Error Conditions") {
         const int putRc = mdb_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == MDB_BAD_VALSIZE);
 
-        mdb_txn_abort(txn);
+        fds_txn_abort(txn);
     }
 
-    // BUG-001: Skipped - mdb_txn_commit returns MDB_SUCCESS instead of MDB_BAD_TXN
+    // BUG-001: Skipped - fds_txn_commit returns MDB_SUCCESS instead of MDB_BAD_TXN
     // See docs/KNOWN_BUGS.md for details
     TEST_CASE("MDB_BAD_TXN - child transaction still open" * doctest::skip(true)) {
         TestEnv te(1, MDB_NOSYNC);
 
         FDS_txn* parent_txn = nullptr;
-        const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &parent_txn);
+        const int beginRc = fds_txn_begin(te.env, nullptr, 0, &parent_txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
         te.open_dbi(parent_txn, nullptr, MDB_CREATE);
 
         // Create nested (child) transaction
         FDS_txn* child_txn = nullptr;
-        const int childBeginRc = mdb_txn_begin(te.env, parent_txn, 0, &child_txn);
+        const int childBeginRc = fds_txn_begin(te.env, parent_txn, 0, &child_txn);
         REQUIRE(childBeginRc == MDB_SUCCESS);
 
         // Attempting to commit parent while child is open should fail
-        const int commitRc = mdb_txn_commit(parent_txn);
+        const int commitRc = fds_txn_commit(parent_txn);
         CHECK(commitRc == MDB_BAD_TXN);
 
         // Clean up - abort child first, then parent
-        mdb_txn_abort(child_txn);
-        mdb_txn_abort(parent_txn);
+        fds_txn_abort(child_txn);
+        fds_txn_abort(parent_txn);
     }
 
     TEST_CASE("MDB_BAD_TXN - write operation in read-only transaction") {
@@ -144,16 +144,16 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // First create database in write transaction
         FDS_txn* write_txn = nullptr;
-        const int writeBeginRc = mdb_txn_begin(te.env, nullptr, 0, &write_txn);
+        const int writeBeginRc = fds_txn_begin(te.env, nullptr, 0, &write_txn);
         REQUIRE(writeBeginRc == MDB_SUCCESS);
 
         te.open_dbi(write_txn, nullptr, MDB_CREATE);
-        const int writeCommitRc = mdb_txn_commit(write_txn);
+        const int writeCommitRc = fds_txn_commit(write_txn);
         REQUIRE(writeCommitRc == MDB_SUCCESS);
 
         // Now open read-only transaction
         FDS_txn* read_txn = nullptr;
-        const int readBeginRc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
+        const int readBeginRc = fds_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
         REQUIRE(readBeginRc == MDB_SUCCESS);
 
         // Attempt write in read-only transaction
@@ -165,7 +165,7 @@ TEST_SUITE("LMDB Error Conditions") {
         const int putRc = mdb_put(read_txn, te.dbi, &key, &val, 0);
         CHECK(putRc == EACCES); // EACCES is returned for write in read-only txn
 
-        mdb_txn_abort(read_txn);
+        fds_txn_abort(read_txn);
     }
 
     TEST_CASE("MDB_BAD_TXN - cursor on reset transaction") {
@@ -173,7 +173,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // Setup: create db and add data
         FDS_txn* setup_txn = nullptr;
-        const int setupBeginRc = mdb_txn_begin(te.env, nullptr, 0, &setup_txn);
+        const int setupBeginRc = fds_txn_begin(te.env, nullptr, 0, &setup_txn);
         REQUIRE(setupBeginRc == MDB_SUCCESS);
 
         te.open_dbi(setup_txn, nullptr, MDB_CREATE);
@@ -185,28 +185,28 @@ TEST_SUITE("LMDB Error Conditions") {
 
         const int putRc = mdb_put(setup_txn, te.dbi, &key, &val, 0);
         REQUIRE(putRc == MDB_SUCCESS);
-        const int setupCommitRc = mdb_txn_commit(setup_txn);
+        const int setupCommitRc = fds_txn_commit(setup_txn);
         REQUIRE(setupCommitRc == MDB_SUCCESS);
 
         // Create read-only transaction and cursor
         FDS_txn* read_txn = nullptr;
-        const int readBeginRc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
+        const int readBeginRc = fds_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
         REQUIRE(readBeginRc == MDB_SUCCESS);
 
         FDS_cursor* cursor = nullptr;
-        const int cursorOpenRc = mdb_cursor_open(read_txn, te.dbi, &cursor);
+        const int cursorOpenRc = fds_cursor_open(read_txn, te.dbi, &cursor);
         REQUIRE(cursorOpenRc == MDB_SUCCESS);
 
         // Reset the transaction
-        mdb_txn_reset(read_txn);
+        fds_txn_reset(read_txn);
 
         // Cursor operations on reset transaction should fail
         FDS_val out_key{}, out_val{};
-        const int cursorGetRc = mdb_cursor_get(cursor, &out_key, &out_val, MDB_FIRST);
+        const int cursorGetRc = fds_cursor_get(cursor, &out_key, &out_val, MDB_FIRST);
         CHECK(cursorGetRc == MDB_BAD_TXN);
 
-        mdb_cursor_close(cursor);
-        mdb_txn_abort(read_txn);
+        fds_cursor_close(cursor);
+        fds_txn_abort(read_txn);
     }
 
     TEST_CASE("Error messages are available") {

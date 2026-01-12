@@ -3,9 +3,9 @@
  * @brief Tests for LMDB backup and sync operations
  *
  * Covers:
- * - mdb_env_copy()
- * - mdb_env_copy2() with MDB_CP_COMPACT
- * - mdb_env_sync()
+ * - fds_db_copy()
+ * - fds_db_copy2() with MDB_CP_COMPACT
+ * - fds_db_sync()
  */
 
 #include "test_utils.h"
@@ -48,7 +48,7 @@ void cleanup_copy_dirs() {
 // Helper to populate database with test data
 void populate_db(FDS_db *env, FDS_tid dbi, int count) {
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     for (int i = 0; i < count; i++) {
         char key_buf[32], val_buf[64];
@@ -60,59 +60,59 @@ void populate_db(FDS_db *env, FDS_tid dbi, int count) {
         REQUIRE(mdb_put(txn, dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 }
 
 // Helper to open copied environment and verify data count
 void verify_copy(const char *copy_path, int expected_count) {
     FDS_db *copy_env = nullptr;
-    REQUIRE(mdb_env_create(&copy_env) == MDB_SUCCESS);
-    REQUIRE(mdb_env_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
+    REQUIRE(fds_db_create(&copy_env) == MDB_SUCCESS);
+    REQUIRE(fds_db_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
             MDB_SUCCESS);
 
-    const int rc = mdb_env_open(copy_env, copy_path, MDB_RDONLY, 0664);
+    const int rc = fds_db_open(copy_env, copy_path, MDB_RDONLY, 0664);
     REQUIRE(rc == MDB_SUCCESS);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(copy_env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(copy_env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_tid dbi{};
-    REQUIRE(mdb_dbi_open(txn, nullptr, 0, &dbi) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, nullptr, 0, &dbi) == MDB_SUCCESS);
 
     FDS_stat stat{};
     REQUIRE(fds_table_stat(txn, dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == static_cast<size_t>(expected_count));
 
-    mdb_txn_abort(txn);
-    mdb_dbi_close(copy_env, dbi);
-    mdb_env_close(copy_env);
+    fds_txn_abort(txn);
+    fds_table_close(copy_env, dbi);
+    fds_db_close(copy_env);
 }
 
 }  // namespace
 
-TEST_CASE("mdb_env_sync basic") {
+TEST_CASE("fds_db_sync basic") {
     TestEnv tenv(1, MDB_NOSYNC);  // No FIXEDMAP for sync tests
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     populate_db(tenv.env, tenv.dbi, 100);
 
     SUBCASE("sync with force=0") {
-        const int rc = mdb_env_sync(tenv.env, 0);
+        const int rc = fds_db_sync(tenv.env, 0);
         CHECK(rc == MDB_SUCCESS);
     }
 
     SUBCASE("sync with force=1") {
-        const int rc = mdb_env_sync(tenv.env, 1);
+        const int rc = fds_db_sync(tenv.env, 1);
         CHECK(rc == MDB_SUCCESS);
     }
 
     SUBCASE("sync after multiple commits") {
         for (int batch = 0; batch < 5; batch++) {
-            REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+            REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
             char key_buf[32], val_buf[64];
             snprintf(key_buf, sizeof(key_buf), "batch_%d", batch);
@@ -121,23 +121,23 @@ TEST_CASE("mdb_env_sync basic") {
             FDS_val key = {strlen(key_buf), key_buf};
             FDS_val val = {strlen(val_buf), val_buf};
             REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
-            REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+            REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
         }
 
-        const int rc = mdb_env_sync(tenv.env, 1);
+        const int rc = fds_db_sync(tenv.env, 1);
         CHECK(rc == MDB_SUCCESS);
     }
 }
 
-TEST_CASE("mdb_env_copy basic") {
+TEST_CASE("fds_db_copy basic") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     constexpr int RECORD_COUNT = 50;
     populate_db(tenv.env, tenv.dbi, RECORD_COUNT);
@@ -146,8 +146,8 @@ TEST_CASE("mdb_env_copy basic") {
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
 
     SUBCASE("copy to directory") {
-        // mdb_env_copy expects a directory path; it creates data.mdb inside
-        const int rc = mdb_env_copy(tenv.env, COPY_DIR);
+        // fds_db_copy expects a directory path; it creates data.mdb inside
+        const int rc = fds_db_copy(tenv.env, COPY_DIR);
         CHECK(rc == MDB_SUCCESS);
 
         // Verify the copy contains correct data
@@ -157,36 +157,36 @@ TEST_CASE("mdb_env_copy basic") {
     cleanup_copy_dirs();
 }
 
-TEST_CASE("mdb_env_copy2 with flags") {
+TEST_CASE("fds_db_copy2 with flags") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     constexpr int RECORD_COUNT = 100;
     populate_db(tenv.env, tenv.dbi, RECORD_COUNT);
 
     // Delete some records to create free space (compaction will reclaim)
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     for (int i = 0; i < RECORD_COUNT; i += 2) {
         char key_buf[32];
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
         FDS_val key = {strlen(key_buf), key_buf};
         mdb_del(txn, tenv.dbi, &key, nullptr);
     }
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Remaining count is half
     constexpr int REMAINING = RECORD_COUNT / 2;
 
     SUBCASE("copy2 without compaction (flags=0)") {
         REQUIRE(mkdir(COPY2_DIR, 0755) == 0);
-        // mdb_env_copy2 expects a directory path
-        const int rc = mdb_env_copy2(tenv.env, COPY2_DIR, 0);
+        // fds_db_copy2 expects a directory path
+        const int rc = fds_db_copy2(tenv.env, COPY2_DIR, 0);
         CHECK(rc == MDB_SUCCESS);
 
         verify_copy(COPY2_DIR, REMAINING);
@@ -194,8 +194,8 @@ TEST_CASE("mdb_env_copy2 with flags") {
 
     SUBCASE("copy2 with compaction (MDB_CP_COMPACT)") {
         REQUIRE(mkdir(COMPACT_DIR, 0755) == 0);
-        // mdb_env_copy2 expects a directory path
-        const int rc = mdb_env_copy2(tenv.env, COMPACT_DIR, MDB_CP_COMPACT);
+        // fds_db_copy2 expects a directory path
+        const int rc = fds_db_copy2(tenv.env, COMPACT_DIR, MDB_CP_COMPACT);
         CHECK(rc == MDB_SUCCESS);
 
         verify_copy(COMPACT_DIR, REMAINING);
@@ -204,20 +204,20 @@ TEST_CASE("mdb_env_copy2 with flags") {
     cleanup_copy_dirs();
 }
 
-TEST_CASE("mdb_env_copy with empty database") {
+TEST_CASE("fds_db_copy with empty database") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Copy empty database
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
-    // mdb_env_copy expects a directory path
-    const int rc = mdb_env_copy(tenv.env, COPY_DIR);
+    // fds_db_copy expects a directory path
+    const int rc = fds_db_copy(tenv.env, COPY_DIR);
     CHECK(rc == MDB_SUCCESS);
 
     verify_copy(COPY_DIR, 0);
@@ -225,15 +225,15 @@ TEST_CASE("mdb_env_copy with empty database") {
     cleanup_copy_dirs();
 }
 
-TEST_CASE("mdb_env_sync on read-only env") {
+TEST_CASE("fds_db_sync on read-only env") {
     // First create a database with data
     {
         TestEnv tenv(1, MDB_NOSYNC);
 
         FDS_txn *txn = nullptr;
-        REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         tenv.open_dbi(txn, nullptr, MDB_CREATE);
-        REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
         populate_db(tenv.env, tenv.dbi, 10);
     }
@@ -243,30 +243,30 @@ TEST_CASE("mdb_env_sync on read-only env") {
         TestEnv tenv(1, MDB_NOSYNC);
 
         FDS_txn *txn = nullptr;
-        REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         tenv.open_dbi(txn, nullptr, MDB_CREATE);
-        REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
         populate_db(tenv.env, tenv.dbi, 10);
 
         // sync should work fine
-        const int rc = mdb_env_sync(tenv.env, 1);
+        const int rc = fds_db_sync(tenv.env, 1);
         CHECK(rc == MDB_SUCCESS);
     }
 }
 
-TEST_CASE("mdb_env_copy to invalid path") {
+TEST_CASE("fds_db_copy to invalid path") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Try to copy to non-existent directory - should fail
-    const int rc = mdb_env_copy(tenv.env, "/nonexistent/path/data.mdb");
+    const int rc = fds_db_copy(tenv.env, "/nonexistent/path/data.mdb");
     CHECK(rc != MDB_SUCCESS);
 
     cleanup_copy_dirs();

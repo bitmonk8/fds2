@@ -89,23 +89,23 @@ int main(int argc, char *argv[])
 	FDS_txn *txn = nullptr;
 	FDS_tid dbi = 0;
 
-	int rc = mdb_env_create(&env);
+	int rc = fds_db_create(&env);
 	if (rc) {
-		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;
 	}
 
-	mdb_env_set_maxdbs(env, 2);
+	fds_db_set_max_tables(env, 2);
 
-	rc = mdb_env_open(env, envname, envflags, 0664);
+	rc = fds_db_open(env, envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "mdb_env_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
 	}
 
-	rc = mdb_txn_begin(env, nullptr, 0, &txn);
+	rc = fds_txn_begin(env, nullptr, 0, &txn);
 	if (rc) {
-		fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
 	}
 
@@ -120,18 +120,18 @@ int main(int argc, char *argv[])
 		fprintf(stderr, "fds_table_drop failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto txn_abort;
 	}
-	rc = mdb_txn_commit(txn);
+	rc = fds_txn_commit(txn);
 	if (rc) {
-		fprintf(stderr, "mdb_txn_commit failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_commit failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto txn_abort;
 	}
 	txn = nullptr;
 
 txn_abort:
 	if (txn)
-		mdb_txn_abort(txn);
+		fds_txn_abort(txn);
 env_close:
-	mdb_env_close(env);
+	fds_db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

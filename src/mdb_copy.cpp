@@ -31,12 +31,12 @@
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
 // Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
-// Public: Internal only; spawned by mdb_env_copyfd1, terminates on MDB_EOF signal
+// Public: Internal only; spawned by fds_db_copyfd1, terminates on MDB_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
 //   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
 	/** Dedicated writer thread for compacting copy. */
 static THREAD_RET ESECT CALL_CONV
-mdb_env_copythr(void *arg)
+fds_db_copythr(void *arg)
 {
 	mdb_copy *const my = (mdb_copy *)arg;
 	int toggle = 0;
@@ -114,7 +114,7 @@ again:
 }
 
 // Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
-// Public: Called by mdb_env_cwalk when buffer full; adjust=1 for buffer handoff, |MDB_EOF to terminate
+// Public: Called by fds_db_cwalk when buffer full; adjust=1 for buffer handoff, |MDB_EOF to terminate
 // Internal: Increments mc_new, signals mc_cond, waits while both buffers in use, returns mc_error
 	/** Give buffer and/or #MDB_EOF to writer thread, await unused buffer.
 	 *
@@ -122,7 +122,7 @@ again:
 	 * @param[in] adjust (1 to hand off 1 buffer) | (MDB_EOF when ending).
 	 */
 int ESECT
-mdb_env_cthr_toggle(mdb_copy *my, int adjust)
+fds_db_cthr_toggle(mdb_copy *my, int adjust)
 {
 	pthread_mutex_lock(&my->mc_mutex);
 	my->mc_new += adjust;
@@ -138,12 +138,12 @@ mdb_env_cthr_toggle(mdb_copy *my, int adjust)
 }
 
 // Purpose: Traverse B-tree depth-first, copying pages with new sequential page numbers
-// Public: Called by mdb_env_copyfd1 to walk and compact the main database tree
+// Public: Called by fds_db_copyfd1 to walk and compact the main database tree
 // Internal: Post-order traversal; handles overflow pages, sub-DBs, updates parent pointers;
 //   uses writable cursor stack copy for in-place pointer updates during compaction
 
 namespace {
-// RAII helper for mdb_env_copyfd1 platform-specific resource cleanup.
+// RAII helper for fds_db_copyfd1 platform-specific resource cleanup.
 // Handles thread join and platform resources (mutex, condvar, buffer).
 struct CopyfdResources {
 	mdb_copy* my;
@@ -162,7 +162,7 @@ struct CopyfdResources {
 	~CopyfdResources() {
 		// Join thread first - it uses mutex/cond
 		if (thread_started) {
-			mdb_env_cthr_toggle(my, 1 | MDB_EOF);
+			fds_db_cthr_toggle(my, 1 | MDB_EOF);
 			THREAD_FINISH(thr);
 		}
 
@@ -189,7 +189,7 @@ struct CopyfdResources {
 	 * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
 	 */
 int ESECT
-mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
+fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 {
 	FDS_cursor mc = {};
 
@@ -250,7 +250,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 						if (rc)
 							return rc;
 						if (my->mc_wlen[toggle] >= MDB_WBUF) {
-							rc = mdb_env_cthr_toggle(my, 1);
+							rc = fds_db_cthr_toggle(my, 1);
 							if (rc)
 								return rc;
 							toggle = my->mc_toggle;
@@ -263,7 +263,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 						if (omp->mp_pages > 1) {
 							my->mc_olen[toggle] = my->mc_env->me_psize * (omp->mp_pages - 1);
 							my->mc_over[toggle] = (char *)omp + my->mc_env->me_psize;
-							rc = mdb_env_cthr_toggle(my, 1);
+							rc = fds_db_cthr_toggle(my, 1);
 							if (rc)
 								return rc;
 							toggle = my->mc_toggle;
@@ -281,7 +281,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 
 						memcpy(&db, NODEDATA(ni), sizeof(db));
 						my->mc_toggle = toggle;
-						rc = mdb_env_cwalk(my, &db.md_root, ni->mn_flags & F_DUPDATA);
+						rc = fds_db_cwalk(my, &db.md_root, ni->mn_flags & F_DUPDATA);
 						if (rc)
 							return rc;
 						toggle = my->mc_toggle;
@@ -313,7 +313,7 @@ again:
 			}
 		}
 		if (my->mc_wlen[toggle] >= MDB_WBUF) {
-			rc = mdb_env_cthr_toggle(my, 1);
+			rc = fds_db_cthr_toggle(my, 1);
 			if (rc)
 				return rc;
 			toggle = my->mc_toggle;
@@ -326,7 +326,7 @@ again:
 			/* Update parent if there is one */
 			MDB_node *const parentNode = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
 			SETPGNO(parentNode, mo->mp_pgno);
-			mdb_cursor_pop(&mc);
+			fds_cursor_pop(&mc);
 		} else {
 			/* Otherwise we're done */
 			*pg = mo->mp_pgno;
@@ -337,12 +337,12 @@ again:
 }
 
 // Purpose: Copy environment with compaction, removing free pages and defragmenting data
-// Public: Called via mdb_env_copyfd2 with MDB_CP_COMPACT flag; produces minimal-size copy
-// Internal: Spawns writer thread, traverses B-tree via mdb_env_cwalk, reassigns page numbers
+// Public: Called via fds_db_copyfd2 with MDB_CP_COMPACT flag; produces minimal-size copy
+// Internal: Spawns writer thread, traverses B-tree via fds_db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 	/** Copy environment with compaction. */
 int ESECT
-mdb_env_copyfd1(FDS_db *env, HANDLE fd)
+fds_db_copyfd1(FDS_db *env, HANDLE fd)
 {
 	mdb_copy my = {};
 	my.mc_env = env;
@@ -395,21 +395,21 @@ mdb_env_copyfd1(FDS_db *env, HANDLE fd)
 	my.mc_wbuf[1] = my.mc_wbuf[0] + MDB_WBUF;
 
 #ifdef _WIN32
-	int rc = THREAD_CREATE(guard.thr, mdb_env_copythr, &my);
+	int rc = THREAD_CREATE(guard.thr, fds_db_copythr, &my);
 #else
-	rc = THREAD_CREATE(guard.thr, mdb_env_copythr, &my);
+	rc = THREAD_CREATE(guard.thr, fds_db_copythr, &my);
 #endif
 	if (rc)
 		return rc;
 	guard.thread_started = true;
 
 	FDS_txn* txn = nullptr;
-	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
 	}
-	auto txn_guard = mdb::make_scope_exit([txn]{ mdb_txn_abort_inner(txn); });
+	auto txn_guard = mdb::make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
 	my.mc_txn = txn;
 
 	MDB_page* mp = (MDB_page *)my.mc_wbuf[0];
@@ -417,7 +417,7 @@ mdb_env_copyfd1(FDS_db *env, HANDLE fd)
 	mp->mp_pgno = 0;
 	mp->mp_flags = P_META;
 	MDB_meta* mm = (MDB_meta *)METADATA(mp);
-	mdb_env_init_meta0(env, mm);
+	fds_db_init_meta0(env, mm);
 	mm->mm_address = env->me_metas[0]->mm_address;
 
 	mp = (MDB_page *)(my.mc_wbuf[0] + env->me_psize);
@@ -437,8 +437,8 @@ mdb_env_copyfd1(FDS_db *env, HANDLE fd)
 		FDS_cursor mc;
 		FDS_val key = {};
 		FDS_val data = {};
-		mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
-		while ((rc = mdb_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
+		fds_cursor_init(&mc, txn, FREE_DBI, nullptr);
+		while ((rc = fds_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 			freecount += *(MDB_ID *)data.mv_data;
 		if (rc != MDB_NOTFOUND) {
 			my.mc_error.store(rc, std::memory_order_relaxed);
@@ -463,7 +463,7 @@ mdb_env_copyfd1(FDS_db *env, HANDLE fd)
 	}
 
 	my.mc_wlen[0] = env->me_psize * NUM_METAS;
-	rc = mdb_env_cwalk(&my, &root, 0);
+	rc = fds_db_cwalk(&my, &root, 0);
 	if (rc == MDB_SUCCESS && root != new_root) {
 		rc = MDB_INCOMPATIBLE;	/* page leak or corrupt DB */
 	}
@@ -475,12 +475,12 @@ mdb_env_copyfd1(FDS_db *env, HANDLE fd)
 }
 
 // Purpose: Copy environment as-is without compaction, preserving free pages and layout
-// Public: Called via mdb_env_copyfd2 without MDB_CP_COMPACT; fast but preserves fragmentation
+// Public: Called via fds_db_copyfd2 without MDB_CP_COMPACT; fast but preserves fragmentation
 // Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
 //   uses MAX_WRITE chunks to handle platform write size limits
 	/** Copy environment as-is. */
 int ESECT
-mdb_env_copyfd0(FDS_db *env, HANDLE fd)
+fds_db_copyfd0(FDS_db *env, HANDLE fd)
 {
 #ifdef _WIN32
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
@@ -492,23 +492,23 @@ mdb_env_copyfd0(FDS_db *env, HANDLE fd)
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
 	FDS_txn* txn = nullptr;
-	int rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	int rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc)
 		return rc;
 
 	// RAII guard - abort transaction on any exit path
-	auto txn_guard = mdb::make_scope_exit([txn]{ mdb_txn_abort_inner(txn); });
+	auto txn_guard = mdb::make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
 
 	if (env->me_txns) {
 		/* We must start the actual read txn after blocking writers */
-		mdb_txn_end(txn, MDB_END_RESET_TMP);
+		fds_txn_end(txn, MDB_END_RESET_TMP);
 
 		/* Temporarily block writers until we snapshot the meta pages */
 		mdb_mutexref_t wmutex = env->me_wmutex;
 		if (LOCK_MUTEX(rc, env, wmutex))
 			return rc;
 
-		rc = mdb_txn_renew0(txn);
+		rc = fds_txn_renew0(txn);
 		if (rc) {
 			UNLOCK_MUTEX(wmutex);
 			return rc;
@@ -589,30 +589,30 @@ mdb_env_copyfd0(FDS_db *env, HANDLE fd)
 
 // Purpose: Copy environment to file descriptor with optional compaction
 // Public: Entry point for fd-based copy; MDB_CP_COMPACT flag selects compacting vs direct copy
-// Internal: Dispatches to mdb_env_copyfd1 (compact) or mdb_env_copyfd0 (direct) based on flags
+// Internal: Dispatches to fds_db_copyfd1 (compact) or fds_db_copyfd0 (direct) based on flags
 int ESECT
-mdb_env_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
+fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
 {
 	if (flags & MDB_CP_COMPACT)
-		return mdb_env_copyfd1(env, fd);
+		return fds_db_copyfd1(env, fd);
 	else
-		return mdb_env_copyfd0(env, fd);
+		return fds_db_copyfd0(env, fd);
 }
 
 // Purpose: Copy environment to file descriptor without compaction
-// Public: Convenience wrapper for mdb_env_copyfd2(env, fd, 0)
-// Internal: Delegates to mdb_env_copyfd2 with flags=0
+// Public: Convenience wrapper for fds_db_copyfd2(env, fd, 0)
+// Internal: Delegates to fds_db_copyfd2 with flags=0
 int ESECT
-mdb_env_copyfd(FDS_db *env, HANDLE fd)
+fds_db_copyfd(FDS_db *env, HANDLE fd)
 {
-	return mdb_env_copyfd2(env, fd, 0);
+	return fds_db_copyfd2(env, fd, 0);
 }
 
 // Purpose: Copy environment to filesystem path with optional compaction
 // Public: Primary path-based copy API; creates file at path, MDB_CP_COMPACT for compaction
-// Internal: Opens destination file (mode 0666), delegates to mdb_env_copyfd2, closes fd
+// Internal: Opens destination file (mode 0666), delegates to fds_db_copyfd2, closes fd
 int ESECT
-mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags)
+fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 {
 	MDB_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
@@ -623,7 +623,7 @@ mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags)
 		mdb_fname_destroy(fname);
 	}
 	if (rc == MDB_SUCCESS) {
-		rc = mdb_env_copyfd2(env, newfd, flags);
+		rc = fds_db_copyfd2(env, newfd, flags);
 		if (close(newfd) < 0 && rc == MDB_SUCCESS)
 			rc = ErrCode();
 	}
@@ -631,10 +631,10 @@ mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags)
 }
 
 // Purpose: Copy environment to filesystem path without compaction
-// Public: Convenience wrapper for mdb_env_copy2(env, path, 0)
-// Internal: Delegates to mdb_env_copy2 with flags=0
+// Public: Convenience wrapper for fds_db_copy2(env, path, 0)
+// Internal: Delegates to fds_db_copy2 with flags=0
 int ESECT
-mdb_env_copy(FDS_db *env, const char *path)
+fds_db_copy(FDS_db *env, const char *path)
 {
-	return mdb_env_copy2(env, path, 0);
+	return fds_db_copy2(env, path, 0);
 }

@@ -28,7 +28,7 @@
  * - mdb_find_oldest()
  *
  * These functions depend on:
- * - FDS_cursor (mdb_cursor_init, mdb_cursor_first, mdb_cursor_next, etc.)
+ * - FDS_cursor (fds_cursor_init, fds_cursor_first, fds_cursor_next, etc.)
  * - MDB_page operations (mdb_page_dirty, mdb_dpage_free, mdb_page_malloc)
  * - Full FDS_txn and FDS_db definitions
  *

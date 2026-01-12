@@ -76,13 +76,13 @@ TEST_CASE("mdb_reader_list with active reader") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start a read transaction (creates a reader slot)
     FDS_txn *read_txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
             MDB_SUCCESS);
 
     ReaderListContext ctx;
@@ -92,7 +92,7 @@ TEST_CASE("mdb_reader_list with active reader") {
     // Should have at least one reader entry
     CHECK(ctx.call_count >= 1);
 
-    mdb_txn_abort(read_txn);
+    fds_txn_abort(read_txn);
 }
 
 TEST_CASE("mdb_reader_list with multiple readers") {
@@ -101,16 +101,16 @@ TEST_CASE("mdb_reader_list with multiple readers") {
     TestEnv tenv(1, MDB_NOSYNC | MDB_NOTLS);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start multiple read transactions
     constexpr int NUM_READERS = 3;
     FDS_txn *read_txns[NUM_READERS];
 
     for (int i = 0; i < NUM_READERS; i++) {
-        REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txns[i]) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txns[i]) ==
                 MDB_SUCCESS);
     }
 
@@ -123,7 +123,7 @@ TEST_CASE("mdb_reader_list with multiple readers") {
 
     // Clean up
     for (int i = 0; i < NUM_READERS; i++) {
-        mdb_txn_abort(read_txns[i]);
+        fds_txn_abort(read_txns[i]);
     }
 }
 
@@ -133,16 +133,16 @@ TEST_CASE("mdb_reader_list callback can stop enumeration") {
     TestEnv tenv(1, MDB_NOSYNC | MDB_NOTLS);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start multiple read transactions
     constexpr int NUM_READERS = 5;
     FDS_txn *read_txns[NUM_READERS];
 
     for (int i = 0; i < NUM_READERS; i++) {
-        REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txns[i]) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txns[i]) ==
                 MDB_SUCCESS);
     }
 
@@ -156,7 +156,7 @@ TEST_CASE("mdb_reader_list callback can stop enumeration") {
 
     // Clean up
     for (int i = 0; i < NUM_READERS; i++) {
-        mdb_txn_abort(read_txns[i]);
+        fds_txn_abort(read_txns[i]);
     }
 }
 
@@ -186,13 +186,13 @@ TEST_CASE("mdb_reader_check with active readers") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start an active read transaction
     FDS_txn *read_txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
             MDB_SUCCESS);
 
     int dead = -1;
@@ -202,7 +202,7 @@ TEST_CASE("mdb_reader_check with active readers") {
     // Active reader from same process shouldn't be marked dead
     CHECK(dead == 0);
 
-    mdb_txn_abort(read_txn);
+    fds_txn_abort(read_txn);
 
     // After aborting, check again
     int deadAfterAbort = -1;
@@ -231,15 +231,15 @@ TEST_CASE("mdb_reader_list after reader closes") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start and immediately abort a read transaction
     FDS_txn *read_txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
             MDB_SUCCESS);
-    mdb_txn_abort(read_txn);
+    fds_txn_abort(read_txn);
 
     // Reader slot should be freed
     ReaderListContext ctx;
@@ -266,28 +266,28 @@ TEST_CASE("reader slot reuse after abort") {
     TestEnv tenv(1, MDB_NOSYNC | MDB_NOTLS);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Create and abort multiple readers, then create new ones
     // to verify slot reuse works
     FDS_txn *read_txn1 = nullptr;
     FDS_txn *read_txn2 = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn1) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn1) ==
             MDB_SUCCESS);
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn2) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn2) ==
             MDB_SUCCESS);
 
     // Abort one reader
-    mdb_txn_abort(read_txn1);
+    fds_txn_abort(read_txn1);
 
     // Should be able to create another reader (slot reused)
     FDS_txn *read_txn3 = nullptr;
-    const int rc = mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn3);
+    const int rc = fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn3);
     CHECK(rc == MDB_SUCCESS);
 
     if (read_txn3)
-        mdb_txn_abort(read_txn3);
-    mdb_txn_abort(read_txn2);
+        fds_txn_abort(read_txn3);
+    fds_txn_abort(read_txn2);
 }

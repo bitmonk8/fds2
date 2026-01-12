@@ -89,7 +89,7 @@
 // Linux ext3/ext4 fdatasync bug workaround - kernels < 3.6 may lose data
 #if defined(__linux) && !defined(MDB_FDATASYNC_WORKS)
 /** fdatasync is broken on ext3/ext4fs on older kernels, see
- *	description in #mdb_env_open2 comments. You can safely
+ *	description in #fds_db_open2 comments. You can safely
  *	define MDB_FDATASYNC_WORKS if this code will only be run
  *	on kernels 3.6 and newer.
  */
@@ -594,10 +594,10 @@ typedef uint16_t	 indx_t;
 // Hash type for environment/file identification
 typedef unsigned long long	mdb_hash_t;
 
-	// Default memory map size (1MB) - applications should set explicitly via mdb_env_set_mapsize()
+	// Default memory map size (1MB) - applications should set explicitly via fds_db_set_mapsize()
 	/**	Default size of memory map.
 	 *	This is certainly too small for any actual applications. Apps should always set
-	 *	the size explicitly using #mdb_env_set_mapsize().
+	 *	the size explicitly using #fds_db_set_mapsize().
 	 */
 constexpr size_t DEFAULT_MAPSIZE = 1048576;
 
@@ -644,7 +644,7 @@ constexpr size_t DEFAULT_MAPSIZE = 1048576;
 	/**	Number of slots in the reader table.
 	 *	This value was chosen somewhat arbitrarily. 126 readers plus a
 	 *	couple mutexes fit exactly into 8KB on my development machine.
-	 *	Applications should set the table size using #mdb_env_set_maxreaders().
+	 *	Applications should set the table size using #fds_db_set_max_readers().
 	 */
 constexpr unsigned DEFAULT_READERS = 126;
 

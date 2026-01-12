@@ -87,7 +87,7 @@
 /* mdb_page_touch now declared in mdb_page.h */
 
 /* MDB_END_* constants and enum now in mdb_txn.h */
-/* mdb_txn_end declared in mdb_txn.h */
+/* fds_txn_end declared in mdb_txn.h */
 
 /* mdb_page_get now declared in mdb_page.h */
 /* mdb_page_search_root now declared in mdb_page.h */
@@ -97,8 +97,8 @@
 /* MDB_SPLIT_REPLACE now in mdb_page.h */
 /* mdb_page_split now declared in mdb_page.h */
 
-/* mdb_env_write_meta now in mdb_env.cpp */
-/* mdb_env_open2, mdb_env_open, mdb_env_close0, mdb_env_close now in mdb_env.cpp */
+/* fds_db_write_meta now in mdb_env.cpp */
+/* fds_db_open2, fds_db_open, fds_db_close0, fds_db_close now in mdb_env.cpp */
 
 /* Node function declarations are in mdb_node.h */
 
@@ -107,7 +107,7 @@
 /* cursor function declarations now in mdb_cursor.h */
 
 /* mdb_del0, fds_table_drop0, mdb_default_cmp now in mdb_dbi.cpp */
-/* mdb_cursor_init now declared in mdb_page.h */
+/* fds_cursor_init now declared in mdb_page.h */
 /* mdb_xcursor_init0/1/2 now declared in mdb_xcursor.h */
 /* mdb_reader_check0 now in mdb_env.cpp */
 
@@ -223,7 +223,7 @@ mdb_dpage_free(FDS_db *env, MDB_page *dp)
 }
 
 // Purpose: Free all pages in transaction's dirty list during abort or cleanup.
-// Public: Called by mdb_txn_abort() and after commit. Resets dirty list to empty.
+// Public: Called by fds_txn_abort() and after commit. Resets dirty list to empty.
 // Internal: Iterates dirty_list, calling mdb_dpage_free() for each entry.
 /**	Return all dirty pages to dpage list */
 void
@@ -401,7 +401,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  *	 seems unlikely, except with a large number of #MDB_MULTIPLE items.
  *	2) child txns may run out of space if their parents dirtied a
  *	 lot of pages and never spilled them. TODO: we probably should do
- *	 a preemptive spill during #mdb_txn_begin() of a child txn, if
+ *	 a preemptive spill during #fds_txn_begin() of a child txn, if
  *	 the parent's dirty_room is below a given threshold.
  *
  * Otherwise, if not using nested txns, it is expected that apps will
@@ -680,7 +680,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		if (op == MDB_FIRST) {	/* 1st iteration */
 			/* Prepare to fetch more and coalesce */
 			oldest = env->me_pgoldest;
-			mdb_cursor_init(&m2, txn, FREE_DBI, nullptr);
+			fds_cursor_init(&m2, txn, FREE_DBI, nullptr);
 #if (MDB_DEVEL) & 2	/* "& 2" so MDB_DEVEL=1 won't hide bugs breaking freeDB */
 			/* Use original snapshot. TODO: Should need less care in code
 			 * which modifies the database. Maybe we can delete some code?
@@ -711,7 +711,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 			if (oldest <= last)
 				break;
 		}
-		const int cursorRc = mdb_cursor_get(&m2, &key, nullptr, op);
+		const int cursorRc = fds_cursor_get(&m2, &key, nullptr, op);
 		if (cursorRc) {
 			if (cursorRc == MDB_NOTFOUND)
 				break;
@@ -1005,27 +1005,27 @@ fail:
 	return rc;
 }
 
-/* mdb_env_sync0 now in mdb_env.cpp */
-/* mdb_env_sync now in mdb_env.cpp */
+/* fds_db_sync0 now in mdb_env.cpp */
+/* fds_db_sync now in mdb_env.cpp */
 
-/* mdb_cursor_shadow now in mdb_txn.cpp */
+/* fds_cursor_shadow now in mdb_txn.cpp */
 /* mdb_cursors_close now in mdb_txn.cpp */
 
 /* Pidlock_op enum and mdb_reader_pid() now in mdb_env.h/cpp */
 
-/* mdb_txn_renew0 now in mdb_txn.cpp */
-/* mdb_txn_renew now in mdb_txn.cpp */
-/* mdb_txn_begin now in mdb_txn.cpp */
-/* mdb_txn_env now in mdb_txn.cpp */
-/* mdb_txn_id now in mdb_txn.cpp */
+/* fds_txn_renew0 now in mdb_txn.cpp */
+/* fds_txn_renew now in mdb_txn.cpp */
+/* fds_txn_begin now in mdb_txn.cpp */
+/* fds_txn_db now in mdb_txn.cpp */
+/* fds_txn_id now in mdb_txn.cpp */
 /* mdb_dbis_update now in mdb_txn.cpp */
-/* mdb_txn_end now in mdb_txn.cpp */
-/* mdb_txn_reset now in mdb_txn.cpp */
-/* mdb_txn_abort_inner now in mdb_txn.cpp */
-/* mdb_txn_abort now in mdb_txn.cpp */
+/* fds_txn_end now in mdb_txn.cpp */
+/* fds_txn_reset now in mdb_txn.cpp */
+/* fds_txn_abort_inner now in mdb_txn.cpp */
+/* fds_txn_abort now in mdb_txn.cpp */
 
 // Purpose: Persist transaction's freed pages to the freeDB during commit.
-// Public: Called by mdb_txn_commit(). Must complete before meta page update.
+// Public: Called by fds_txn_commit(). Must complete before meta page update.
 // Internal: Iterates until stable (writing may require page allocation which changes freelist).
 //   Handles loose pages, mt_free_pgs, and me_pghead. Deletes consumed freeDB records.
 /** Save the freelist as of this transaction to the freeDB.
@@ -1050,7 +1050,7 @@ mdb_freelist_save(FDS_txn *txn)
 	pgno_t freecnt = 0, *mop;
 	ssize_t head_room = 0, total_room = 0, mop_len;
 
-	mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
+	fds_cursor_init(&mc, txn, FREE_DBI, nullptr);
 
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
@@ -1117,13 +1117,13 @@ mdb_freelist_save(FDS_txn *txn)
 		 * deleted, delete them and any we reserved for me_pghead.
 		 */
 		while (pglast < env->me_pglast) {
-			rc = mdb_cursor_first(&mc, &key, nullptr);
+			rc = fds_cursor_first(&mc, &key, nullptr);
 			if (rc)
 				return rc;
 			pglast = head_id = *(txnid_t *)key.mv_data;
 			total_room = head_room = 0;
 			mdb_tassert(txn, pglast <= env->me_pglast);
-			rc = mdb_cursor_del_inner(&mc, 0);
+			rc = fds_cursor_del_inner(&mc, 0);
 			if (rc)
 				return rc;
 		}
@@ -1143,7 +1143,7 @@ mdb_freelist_save(FDS_txn *txn)
 			do {
 				freecnt = free_pgs[0];
 				data.mv_size = MDB_IDL_SIZEOF(free_pgs);
-				rc = mdb_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
+				rc = fds_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
 				if (rc)
 					return rc;
 				/* Retry if mt_free_pgs[] grew during the Put() */
@@ -1192,7 +1192,7 @@ mdb_freelist_save(FDS_txn *txn)
 		key.mv_size = sizeof(head_id);
 		key.mv_data = &head_id;
 		data.mv_size = (head_room + 1) * sizeof(pgno_t);
-		rc = mdb_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
+		rc = fds_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
 		if (rc)
 			return rc;
 		/* IDL is initially empty, zero out at least the length */
@@ -1232,8 +1232,8 @@ mdb_freelist_save(FDS_txn *txn)
 		FDS_val key, data;
 
 		mop += mop_len;
-		rc = mdb_cursor_first(&mc, &key, &data);
-		for (; !rc; rc = mdb_cursor_next(&mc, &key, &data, MDB_NEXT)) {
+		rc = fds_cursor_first(&mc, &key, &data);
+		for (; !rc; rc = fds_cursor_next(&mc, &key, &data, MDB_NEXT)) {
 			txnid_t id = *(txnid_t *)key.mv_data;
 			ssize_t	len = (ssize_t)(data.mv_size / sizeof(MDB_ID)) - 1;
 			MDB_ID save;
@@ -1247,7 +1247,7 @@ mdb_freelist_save(FDS_txn *txn)
 			data.mv_data = mop -= len;
 			save = mop[0];
 			mop[0] = len;
-			rc = mdb_cursor_put_inner(&mc, &key, &data, MDB_CURRENT);
+			rc = fds_cursor_put_inner(&mc, &key, &data, MDB_CURRENT);
 			mop[0] = save;
 			if (rc || !(mop_len -= len))
 				break;
@@ -1499,14 +1499,14 @@ done:
 }
 
 
-/* mdb_txn_commit_inner now in mdb_txn.cpp */
-/* mdb_txn_commit now in mdb_txn.cpp */
+/* fds_txn_commit_inner now in mdb_txn.cpp */
+/* fds_txn_commit now in mdb_txn.cpp */
 
-/* mdb_env_read_header now in mdb_env.cpp */
-/* mdb_env_init_meta0 now in mdb_env.cpp */
-/* mdb_env_init_meta now in mdb_env.cpp */
-/* mdb_env_write_meta now in mdb_env.cpp */
-/* mdb_env_pick_meta now in mdb_env.cpp */
+/* fds_db_read_header now in mdb_env.cpp */
+/* fds_db_init_meta0 now in mdb_env.cpp */
+/* fds_db_init_meta now in mdb_env.cpp */
+/* fds_db_write_meta now in mdb_env.cpp */
+/* fds_db_pick_meta now in mdb_env.cpp */
 
 /* Comparison function implementations are in mdb_util.cpp */
 
@@ -1613,7 +1613,7 @@ mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 
 #if 0
 void
-mdb_cursor_adjust(FDS_cursor *mc, func)
+fds_cursor_adjust(FDS_cursor *mc, func)
 {
 	FDS_cursor *m2;
 
@@ -2195,7 +2195,7 @@ mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 // Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key absent, EINVAL for invalid params,
 //   MDB_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
-// Internal: Uses temporary cursor with mdb_cursor_set(MDB_SET). Cursor is stack-allocated with xcursor
+// Internal: Uses temporary cursor with fds_cursor_set(MDB_SET). Cursor is stack-allocated with xcursor
 //   for dupsort support. MDB_CURSOR_UNREF releases page references for MDB_VL32 mode.
 int
 mdb_get(FDS_txn *txn, FDS_tid dbi,
@@ -2213,9 +2213,9 @@ mdb_get(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_cursor mc;
 	MDB_xcursor mx;
-	mdb_cursor_init(&mc, txn, dbi, &mx);
+	fds_cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
-	const int rc = mdb_cursor_set(&mc, key, data, MDB_SET, &exact);
+	const int rc = fds_cursor_set(&mc, key, data, MDB_SET, &exact);
 	/* unref all the pages when MDB_VL32 - caller must copy the data
 	 * before doing anything else
 	 */
@@ -2777,7 +2777,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 	return MDB_SUCCESS;
 }
 
-/* mdb_cursor_copy now declared in mdb_btree.h */
+/* fds_cursor_copy now declared in mdb_btree.h */
 /* WITH_CURSOR_TRACKING now defined in mdb_cursor.h */
 
 // Purpose: Move a node from one sibling page to another during B-tree rebalancing operations.
@@ -2845,7 +2845,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		unsigned int snum = cdst->mc_snum;
 		FDS_val bkey;
 		/* must find the lowest key below dst */
-		mdb_cursor_copy(cdst, &mn);
+		fds_cursor_copy(cdst, &mn);
 		const int searchRc = mdb_page_search_lowest(&mn);
 		if (searchRc)
 			return searchRc;
@@ -2952,7 +2952,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			}
 			DPRINTF(("update separator for source page %" Yu" to [%s]",
 				csrc->mc_pg[csrc->mc_top]->mp_pgno, DKEY(&key)));
-			mdb_cursor_copy(csrc, &mn);
+			fds_cursor_copy(csrc, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
 			/* We want mdb_rebalance to find mn when doing fixups */
@@ -2983,7 +2983,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			}
 			DPRINTF(("update separator for destination page %" Yu" to [%s]",
 				cdst->mc_pg[cdst->mc_top]->mp_pgno, DKEY(&key)));
-			mdb_cursor_copy(cdst, &mn);
+			fds_cursor_copy(cdst, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
 			/* We want mdb_rebalance to find mn when doing fixups */
@@ -3046,7 +3046,7 @@ mdb_del(FDS_txn *txn, FDS_tid dbi,
 //   MDB_NODUPDATA (don't add duplicate data in DUPSORT db), MDB_RESERVE (allocate space, return pointer),
 //   MDB_APPEND/MDB_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
-//   delegates to mdb_cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
+//   delegates to fds_cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
 mdb_put(FDS_txn *txn, FDS_tid dbi,
     FDS_val *key, FDS_val *data, unsigned int flags)
@@ -3067,22 +3067,22 @@ mdb_put(FDS_txn *txn, FDS_tid dbi,
 
 	MDB_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, mdb_dval(txn, dbi, data, dbuf), flags));
-	mdb_cursor_init(&mc, txn, dbi, &mx);
+	fds_cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];
 	txn->mt_cursors[dbi] = &mc;
-	const int rc = mdb_cursor_put_inner(&mc, key, data, flags);
+	const int rc = fds_cursor_put_inner(&mc, key, data, flags);
 	txn->mt_cursors[dbi] = mc.mc_next;
 	return rc;
 }
 
-/* Copy functions (mdb_copy struct, mdb_env_copythr, mdb_env_cthr_toggle,
- * mdb_env_cwalk, mdb_env_copyfd1, mdb_env_copyfd0, mdb_env_copyfd2,
- * mdb_env_copyfd, mdb_env_copy2, mdb_env_copy) now in mdb_copy.cpp */
+/* Copy functions (mdb_copy struct, fds_db_copythr, fds_db_cthr_toggle,
+ * fds_db_cwalk, fds_db_copyfd1, fds_db_copyfd0, fds_db_copyfd2,
+ * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in mdb_copy.cpp */
 
-/* fds_table_stat0, mdb_env_stat, mdb_env_info now in mdb_env.cpp */
+/* fds_table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
 
-/* DBI functions (mdb_default_cmp, mdb_dbi_open, fds_table_stat, mdb_dbi_close,
- * mdb_dbi_flags, fds_table_drop0, fds_table_drop, mdb_set_compare, mdb_set_dupsort,
+/* DBI functions (mdb_default_cmp, fds_table_open, fds_table_stat, fds_table_close,
+ * fds_table_flags, fds_table_drop0, fds_table_drop, mdb_set_compare, mdb_set_dupsort,
  * mdb_set_relfunc, mdb_set_relctx) now in mdb_dbi.cpp */
 
 /* Reader management functions (mdb_reader_list, mdb_pid_insert, mdb_reader_check,

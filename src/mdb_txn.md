@@ -37,48 +37,48 @@ Manages transaction lifecycle, state, and nesting for LMDB's ACID guarantees. Tr
 
 | Function | Purpose |
 |----------|---------|
-| `mdb_txn_begin()` | Create a new transaction (read-only, write, or nested) |
-| `mdb_txn_commit()` | Commit transaction changes to database |
-| `mdb_txn_abort()` | Discard transaction changes |
-| `mdb_txn_reset()` | Release read-only transaction resources, keep handle |
-| `mdb_txn_renew()` | Reactivate a reset read-only transaction |
-| `mdb_txn_env()` | Get environment handle from transaction |
-| `mdb_txn_id()` | Get transaction ID |
+| `fds_txn_begin()` | Create a new transaction (read-only, write, or nested) |
+| `fds_txn_commit()` | Commit transaction changes to database |
+| `fds_txn_abort()` | Discard transaction changes |
+| `fds_txn_reset()` | Release read-only transaction resources, keep handle |
+| `fds_txn_renew()` | Reactivate a reset read-only transaction |
+| `fds_txn_db()` | Get environment handle from transaction |
+| `fds_txn_id()` | Get transaction ID |
 
 ### Usage Patterns
 
 ```cpp
 // Basic read-only transaction
 FDS_txn *txn;
-mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
+fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
 // ... read operations ...
-mdb_txn_abort(txn);  // or commit, same effect for read-only
+fds_txn_abort(txn);  // or commit, same effect for read-only
 
 // Basic write transaction
 FDS_txn *txn;
-mdb_txn_begin(env, NULL, 0, &txn);
+fds_txn_begin(env, NULL, 0, &txn);
 // ... write operations ...
-rc = mdb_txn_commit(txn);  // writes to disk
+rc = fds_txn_commit(txn);  // writes to disk
 
 // Read-only transaction reuse (avoids allocation overhead)
 FDS_txn *txn;
-mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
+fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
 // ... read operations ...
-mdb_txn_reset(txn);   // release reader slot, keep handle
+fds_txn_reset(txn);   // release reader slot, keep handle
 // ... later ...
-mdb_txn_renew(txn);   // reacquire reader slot
+fds_txn_renew(txn);   // reacquire reader slot
 // ... more reads ...
-mdb_txn_abort(txn);   // final cleanup
+fds_txn_abort(txn);   // final cleanup
 
 // Nested write transaction
 FDS_txn *parent, *child;
-mdb_txn_begin(env, NULL, 0, &parent);
+fds_txn_begin(env, NULL, 0, &parent);
 // ... parent writes ...
-mdb_txn_begin(env, parent, 0, &child);  // nested
+fds_txn_begin(env, parent, 0, &child);  // nested
 // ... child writes ...
-mdb_txn_commit(child);  // merges to parent, doesn't write to disk
+fds_txn_commit(child);  // merges to parent, doesn't write to disk
 // ... more parent writes ...
-mdb_txn_commit(parent); // writes everything to disk
+fds_txn_commit(parent); // writes everything to disk
 ```
 
 ### Constraints
@@ -97,20 +97,20 @@ mdb_txn_commit(parent); // writes everything to disk
 
 ### Transaction Lifecycle
 
-**Begin (mdb_txn_begin)**:
+**Begin (fds_txn_begin)**:
 1. Validate flags and parent constraints
 2. For top-level write txn: reuse preallocated `env->me_txn0`
 3. For read-only or nested: allocate new `FDS_txn` (or `MDB_ntxn`)
-4. Call `mdb_txn_renew0()` to initialize state
+4. Call `fds_txn_renew0()` to initialize state
 
-**Renew0 (mdb_txn_renew0)** - shared initialization:
+**Renew0 (fds_txn_renew0)** - shared initialization:
 1. Read-only: acquire reader slot from `me_txns->mti_readers[]`
 2. Write: acquire write mutex, increment txn ID
 3. Copy DB metadata from current meta page
 4. Initialize dirty/free page lists
 5. Set up per-DB state arrays
 
-**Commit (mdb_txn_commit_inner)**:
+**Commit (fds_txn_commit_inner)**:
 1. Recursively commit any child transaction
 2. For nested txn: merge dirty list, cursors, DB state to parent; return
 3. For root write txn:
@@ -119,14 +119,14 @@ mdb_txn_commit(parent); // writes everything to disk
    - Save freelist (`mdb_freelist_save`)
    - Flush dirty pages (`mdb_page_flush`)
    - Sync if required
-   - Write new meta page (`mdb_env_write_meta`)
-4. Call `mdb_txn_end()` with commit mode
+   - Write new meta page (`fds_db_write_meta`)
+4. Call `fds_txn_end()` with commit mode
 
-**Abort (mdb_txn_abort_inner)**:
+**Abort (fds_txn_abort_inner)**:
 1. Recursively abort any child transaction
-2. Call `mdb_txn_end()` with abort mode
+2. Call `fds_txn_end()` with abort mode
 
-**End (mdb_txn_end)** - common cleanup:
+**End (fds_txn_end)** - common cleanup:
 1. Export or close DBI handles (`mdb_dbis_update`)
 2. Read-only: release reader slot (set `mr_txnid = -1`)
 3. Write: close cursors, free dirty list, restore parent state if nested
@@ -141,9 +141,9 @@ Nested transactions provide savepoint semantics within a write transaction:
 1. Allocate `MDB_ntxn` with separate dirty list and cursor array
 2. Save parent's freelist state in `mnt_pgstate`
 3. Copy parent's `me_pghead` (freelist) to new allocation
-4. Call `mdb_cursor_shadow()` to backup parent's cursors
+4. Call `fds_cursor_shadow()` to backup parent's cursors
 
-**Cursor Shadowing** (`mdb_cursor_shadow`):
+**Cursor Shadowing** (`fds_cursor_shadow`):
 - For each parent cursor: allocate backup copy, redirect original to child txn
 - Backups stored in `mc_backup` pointer
 - Parent cursors are "borrowed" by child until child ends
@@ -163,20 +163,20 @@ Nested transactions provide savepoint semantics within a write transaction:
 
 Read-only transactions acquire slots in the shared reader table:
 
-1. **Slot acquisition** (in `mdb_txn_renew0`):
+1. **Slot acquisition** (in `fds_txn_renew0`):
    - Lock reader mutex
    - Find free slot (`mr_pid == 0`) or allocate new
    - Write PID and TID, then txn ID (careful ordering for lock-free readers)
    - Store in thread-local storage unless `MDB_NOTLS`
 
-2. **Slot release** (in `mdb_txn_end`):
+2. **Slot release** (in `fds_txn_end`):
    - Set `mr_txnid = -1` (marks slot as not actively reading)
    - With `MDB_NOTLS`: also clear `mr_pid` to free slot entirely
    - Without `MDB_NOTLS`: slot stays bound to thread
 
 3. **Reset/renew optimization**:
-   - `mdb_txn_reset()`: releases reader lock but keeps handle and slot binding
-   - `mdb_txn_renew()`: reacquires fresh snapshot in same slot
+   - `fds_txn_reset()`: releases reader lock but keeps handle and slot binding
+   - `fds_txn_renew()`: reacquires fresh snapshot in same slot
 
 ### Files
 

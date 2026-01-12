@@ -104,14 +104,14 @@ int main(int argc, char *argv[])
 
 	const char *const envname = argv[optind];
 	FDS_db *env = nullptr;
-	int rc = mdb_env_create(&env);
+	int rc = fds_db_create(&env);
 	if (rc) {
-		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;
 	}
 
 	if (alldbs || subname) {
-		mdb_env_set_maxdbs(env, 4);
+		fds_db_set_max_tables(env, 4);
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
@@ -119,17 +119,17 @@ int main(int argc, char *argv[])
 	FDS_tid dbi = 0;
 	FDS_stat mst;
 
-	rc = mdb_env_open(env, envname, envflags | MDB_RDONLY, 0664);
+	rc = fds_db_open(env, envname, envflags | MDB_RDONLY, 0664);
 	if (rc) {
-		fprintf(stderr, "mdb_env_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
 	}
 
 	if (envinfo) {
 		FDS_stat envMst;
 		FDS_dbinfo mei;
-		(void)mdb_env_stat(env, &envMst);
-		(void)mdb_env_info(env, &mei);
+		(void)fds_db_stat(env, &envMst);
+		(void)fds_db_info(env, &mei);
 		printf("Environment Info\n");
 		printf("  Map address: %p\n", mei.me_mapaddr);
 		printf("  Map size: %" Yu "\n", mei.me_mapsize);
@@ -154,9 +154,9 @@ int main(int argc, char *argv[])
 			goto env_close;
 	}
 
-	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
-		fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
 	}
 
@@ -167,9 +167,9 @@ int main(int argc, char *argv[])
 
 		printf("Freelist Status\n");
 		FDS_cursor *cursor = nullptr;
-		rc = mdb_cursor_open(txn, dbi, &cursor);
+		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
 		rc = fds_table_stat(txn, dbi, &mst);
@@ -178,7 +178,7 @@ int main(int argc, char *argv[])
 			goto txn_abort;
 		}
 		prstat(&mst);
-		while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == 0) {
+		while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == 0) {
 			mdb_size_t *iptr = static_cast<mdb_size_t *>(data.mv_data);
 			pages += *iptr;
 			if (freinfo > 1) {
@@ -210,7 +210,7 @@ int main(int argc, char *argv[])
 				}
 			}
 		}
-		mdb_cursor_close(cursor);
+		fds_cursor_close(cursor);
 		printf("  Free pages: %" Yu "\n", pages);
 	}
 
@@ -231,12 +231,12 @@ int main(int argc, char *argv[])
 	if (alldbs) {
 		FDS_val key;
 		FDS_cursor *cursor = nullptr;
-		rc = mdb_cursor_open(txn, dbi, &cursor);
+		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
-		while ((rc = mdb_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
+		while ((rc = fds_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			char *const str = static_cast<char *>(malloc(key.mv_size+1));
@@ -256,7 +256,7 @@ int main(int argc, char *argv[])
 			prstat(&mst);
 			mdb_close(env, subDb);
 		}
-		mdb_cursor_close(cursor);
+		fds_cursor_close(cursor);
 	}
 
 	if (rc == MDB_NOTFOUND)
@@ -264,9 +264,9 @@ int main(int argc, char *argv[])
 
 	mdb_close(env, dbi);
 txn_abort:
-	mdb_txn_abort(txn);
+	fds_txn_abort(txn);
 env_close:
-	mdb_env_close(env);
+	fds_db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

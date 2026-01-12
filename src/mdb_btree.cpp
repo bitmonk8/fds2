@@ -33,7 +33,7 @@
 // Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
 // Internal: Does NOT copy xcursor; xcursor set to nullptr by caller after copy
 void
-mdb_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
+fds_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
 {
 	cdst->mc_txn = csrc->mc_txn;
 	cdst->mc_dbi = csrc->mc_dbi;
@@ -98,7 +98,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 			MDB_node *const srcnode = NODEPTR(psrc, i);
 			if (i == 0 && IS_BRANCH(psrc)) {
 				FDS_cursor mn;
-				mdb_cursor_copy(csrc, &mn);
+				fds_cursor_copy(csrc, &mn);
 				mn.mc_xcursor = nullptr;
 				/* must find the lowest key below src */
 				const int searchRc = mdb_page_search_lowest(&mn);
@@ -184,7 +184,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 	{
 		const unsigned int snum = cdst->mc_snum;
 		const uint16_t depth = cdst->mc_db->md_depth;
-		mdb_cursor_pop(cdst);
+		fds_cursor_pop(cdst);
 		const int rebalanceRc = mdb_rebalance(cdst);
 		/* Did the tree height change? */
 		unsigned int newSnum = snum;
@@ -316,7 +316,7 @@ mdb_rebalance(FDS_cursor *mc)
 
 	/* Find neighbors.
 	 */
-	mdb_cursor_copy(mc, &mn);
+	fds_cursor_copy(mc, &mn);
 	mn.mc_xcursor = nullptr;
 
 	indx_t oldki = mc->mc_ki[mc->mc_top];
@@ -371,7 +371,7 @@ mdb_rebalance(FDS_cursor *mc)
 			/* We want mdb_rebalance to find mn when doing fixups */
 			WITH_CURSOR_TRACKING(mn,
 				rc = mdb_page_merge(mc, &mn));
-			mdb_cursor_copy(&mn, mc);
+			fds_cursor_copy(&mn, mc);
 		}
 		mc->mc_flags &= ~C_EOF;
 	}
@@ -461,7 +461,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	}
 
 	FDS_cursor mn;
-	mdb_cursor_copy(mc, &mn);
+	fds_cursor_copy(mc, &mn);
 	mn.mc_xcursor = nullptr;
 	mn.mc_pg[mn.mc_top] = rp;
 	mn.mc_ki[ptop] = mc->mc_ki[ptop] + 1;
@@ -642,7 +642,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 			} else {
 				/* find right page's left sibling */
 				mc->mc_ki[ptop] = mn.mc_ki[ptop];
-				rc = mdb_cursor_sibling(mc, 0);
+				rc = fds_cursor_sibling(mc, 0);
 			}
 		}
 	} else {
@@ -651,7 +651,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 		mn.mc_top++;
 	}
 	if (rc != MDB_SUCCESS) {
-		if (rc == MDB_NOTFOUND) /* improper mdb_cursor_sibling() result */
+		if (rc == MDB_NOTFOUND) /* improper fds_cursor_sibling() result */
 			rc = MDB_PROBLEM;
 		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
 		return rc;

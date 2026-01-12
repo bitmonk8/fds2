@@ -9,16 +9,16 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 - Special indices: `MAIN_DBI` (0), `FREE_DBI` (freelist), `CORE_DBS` (first user DB slot)
 
 **Key Functions (declared in lmdb.h):**
-- `mdb_dbi_open(txn, name, flags, &dbi)`: Open/create named database
+- `fds_table_open(txn, name, flags, &dbi)`: Open/create named database
   - `name=NULL` returns MAIN_DBI
   - `flags`: MDB_CREATE (create if missing), MDB_DUPSORT, MDB_INTEGERKEY, etc.
   - Returns MDB_DBS_FULL if max databases reached
 
-- `mdb_dbi_close(env, dbi)`: Close database handle (invalidates in all transactions)
+- `fds_table_close(env, dbi)`: Close database handle (invalidates in all transactions)
   - Only for named DBs (dbi >= CORE_DBS)
   - Frees database name, increments sequence number
 
-- `mdb_dbi_flags(txn, dbi, &flags)`: Get persistent database flags
+- `fds_table_flags(txn, dbi, &flags)`: Get persistent database flags
 
 - `mdb_set_compare(txn, dbi, cmp)`: Set custom key comparison function
 - `mdb_set_dupsort(txn, dbi, cmp)`: Set custom duplicate value comparison
@@ -54,7 +54,7 @@ FDS_txn (transaction-local view):
   mt_numdbs:     Current database count
 ```
 
-**mdb_dbi_open() Flow:**
+**fds_table_open() Flow:**
 1. If name=NULL, return MAIN_DBI with updated flags
 2. Check if already open by scanning `mt_dbxs[].md_name`
 3. Search MAIN_DBI for database record (stored as F_SUBDATA node)
@@ -79,7 +79,7 @@ FDS_txn (transaction-local view):
 - Used by `fds_table_drop()` to delete DB record from MAIN_DBI
 
 **Sequence Numbers:**
-- Incremented on `mdb_dbi_close()` and when DB is modified
+- Incremented on `fds_table_close()` and when DB is modified
 - `TXN_DBI_CHANGED()` macro detects if DB changed since txn start
 - Prevents use of stale DBI handles across transactions
 

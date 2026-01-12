@@ -34,7 +34,7 @@
 	/** Information about a single database in the environment. */
 struct MDB_db {
 	uint32_t	md_pad;		/**< also ksize for LEAF2 pages */
-	uint16_t	md_flags;	/**< @ref mdb_dbi_open */
+	uint16_t	md_flags;	/**< @ref fds_table_open */
 	uint16_t	md_depth;	/**< depth of this tree */
 	pgno_t		md_branch_pages;	/**< number of internal pages */
 	pgno_t		md_leaf_pages;		/**< number of leaf pages */
@@ -45,7 +45,7 @@ struct MDB_db {
 
 #define MDB_VALID	0x8000		/**< DB handle is valid, for me_dbflags */
 #define PERSISTENT_FLAGS	(0xffff & ~(MDB_VALID))
-	/** #mdb_dbi_open() flags */
+	/** #fds_table_open() flags */
 #define VALID_FLAGS	(MDB_REVERSEKEY|MDB_DUPSORT|MDB_INTEGERKEY|MDB_DUPFIXED|\
 	MDB_INTEGERDUP|MDB_REVERSEDUP|MDB_CREATE)
 
@@ -121,23 +121,23 @@ struct FDS_db;
  * @param[out] meta address of where to store the meta information
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_read_header(FDS_db *env, int prev, MDB_meta *meta);
+int ESECT fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta);
 
 /** Pick the meta page with the newest txnid (or oldest if MDB_PREVSNAPSHOT).
  * @param[in] env the environment handle
  * @return pointer to the chosen meta page
  */
-MDB_meta *mdb_env_pick_meta(const FDS_db *env);
+MDB_meta *fds_db_pick_meta(const FDS_db *env);
 
 /** Fill in most of the zeroed #MDB_meta for an empty database environment.
  * @param[in] env the environment handle
  * @param[in,out] meta the meta structure to initialize
  */
-void ESECT mdb_env_init_meta0(FDS_db *env, MDB_meta *meta);
+void ESECT fds_db_init_meta0(FDS_db *env, MDB_meta *meta);
 
 /** Write the environment parameters of a freshly created DB environment.
  * @param[in] env the environment handle
  * @param[in] meta the #MDB_meta to write
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_init_meta(FDS_db *env, MDB_meta *meta);
+int ESECT fds_db_init_meta(FDS_db *env, MDB_meta *meta);

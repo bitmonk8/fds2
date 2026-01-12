@@ -44,7 +44,7 @@ struct MDB_page;
  *============================================================================*/
 
 // Purpose: Persist freed page list to freeDB during transaction commit.
-// Public: Called internally by mdb_txn_commit(). Not for external use.
+// Public: Called internally by fds_txn_commit(). Not for external use.
 // Internal: Iterates until freelist stabilizes (writing may require new pages).
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.

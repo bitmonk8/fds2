@@ -8,7 +8,7 @@ Defines the memory-mapped lock file structures used for multi-process reader coo
 - **FDS_txninfo**: Lock file header containing mutexes, reader count, and reader table
 - **MDB_LOCK_FORMAT**: Version signature for lockfile compatibility checking
 
-Applications don't interact with these directly - they're used internally by mdb_env_open() to memory-map the lock file and coordinate readers across processes.
+Applications don't interact with these directly - they're used internally by fds_db_open() to memory-map the lock file and coordinate readers across processes.
 
 ## Internal
 - **MDB_rxbody**: Core reader slot data (txnid, pid, tid) with volatile fields for cross-process visibility. Wrapped in MDB_reader with CACHELINE padding to prevent false sharing.

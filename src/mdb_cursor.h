@@ -132,7 +132,7 @@ constexpr bool operator!(CursorFlags a) noexcept {
 	 *	(A node with #F_DUPDATA but no #F_SUBDATA contains a subpage).
 	 */
 // Purpose: Primary data structure for B-tree navigation, holding path from root to current position
-// Public: Created via mdb_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
+// Public: Created via fds_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
 // Internal: mc_pg/mc_ki stacks track page path; mc_xcursor handles DUPSORT; mc_next links tracked cursors
 struct FDS_cursor {
 	/** Next cursor on this DB in this txn */
@@ -186,7 +186,7 @@ struct FDS_cursor {
 #ifdef MDB_VL32
 #define MDB_CURSOR_UNREF(mc, force) \
 	(((force) || ((mc)->mc_flags & C_INITIALIZED)) \
-	 ? mdb_cursor_unref(mc) \
+	 ? fds_cursor_unref(mc) \
 	 : (void)0)
 #else
 #define MDB_CURSOR_UNREF(mc, force) ((void)0)
@@ -203,18 +203,18 @@ struct FDS_cursor {
 /** Pop a page from the cursor's stack.
  * @param[in] mc cursor to pop from
  */
-void mdb_cursor_pop(FDS_cursor *mc);
+void fds_cursor_pop(FDS_cursor *mc);
 
-/* mdb_cursor_push is declared in mdb_page.h */
-/* mdb_cursor_init is declared in mdb_page.h */
-/* mdb_cursor_unref is declared in mdb_page.h */
+/* fds_cursor_push is declared in mdb_page.h */
+/* fds_cursor_init is declared in mdb_page.h */
+/* fds_cursor_unref is declared in mdb_page.h */
 
 /** Move to a sibling node.
  * @param[in] mc cursor to move
  * @param[in] move_right if non-zero, move to right sibling; otherwise left
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_sibling(FDS_cursor *mc, int move_right);
+int fds_cursor_sibling(FDS_cursor *mc, int move_right);
 
 /** Move to next item in the database.
  * @param[in] mc cursor to move
@@ -223,7 +223,7 @@ int mdb_cursor_sibling(FDS_cursor *mc, int move_right);
  * @param[in] op cursor operation type
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
+int fds_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
 
 /** Move to previous item in the database.
  * @param[in] mc cursor to move
@@ -232,7 +232,7 @@ int mdb_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op o
  * @param[in] op cursor operation type
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
+int fds_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
 
 /** Set cursor to a specified key.
  * @param[in] mc cursor to position
@@ -242,7 +242,7 @@ int mdb_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op o
  * @param[out] exactp if non-NULL, set to 1 if exact match, 0 otherwise
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op,
+int fds_cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op,
 		int *exactp);
 
 /** Move cursor to first item in the database.
@@ -251,7 +251,7 @@ int mdb_cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op
  * @param[out] data the first data
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data);
+int fds_cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data);
 
 /** Move cursor to last item in the database.
  * @param[in] mc cursor to move
@@ -259,7 +259,7 @@ int mdb_cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data);
  * @param[out] data the last data
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data);
+int fds_cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data);
 
 /** Internal implementation of cursor put.
  * @param[in] mc cursor to use
@@ -268,28 +268,28 @@ int mdb_cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data);
  * @param[in] flags put operation flags
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data, unsigned int flags);
+int fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data, unsigned int flags);
 
 /** Internal implementation of cursor delete.
  * @param[in] mc cursor to use
  * @param[in] flags delete operation flags
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_del_inner(FDS_cursor *mc, unsigned int flags);
+int fds_cursor_del_inner(FDS_cursor *mc, unsigned int flags);
 
 /** Delete a key/data pair with cursor positioned at that pair.
  * Handles actual node deletion after all checks are done.
  * @param[in] mc cursor positioned at the item to delete
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_del0(FDS_cursor *mc);
+int fds_cursor_del0(FDS_cursor *mc);
 
 /** Touch all the pages in the cursor stack.
  * Makes all pages in the cursor's stack writable (copies from parent txn if needed).
  * @param[in] mc cursor whose pages to touch
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_touch(FDS_cursor *mc);
+int fds_cursor_touch(FDS_cursor *mc);
 
 /*============================================================================
  * Debug Functions
@@ -300,5 +300,5 @@ int mdb_cursor_touch(FDS_cursor *mc);
  * Debug function to verify cursor stack integrity.
  * @param[in] mc cursor to check
  */
-void mdb_cursor_chk(FDS_cursor *mc);
+void fds_cursor_chk(FDS_cursor *mc);
 #endif

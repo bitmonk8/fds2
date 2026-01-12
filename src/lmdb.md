@@ -24,24 +24,24 @@ LMDB organizes data into **environments** containing multiple **databases**, acc
 
 ```cpp
 // Lifecycle
-mdb_env_create(&env)          // Allocate environment handle
-mdb_env_open(env, path, flags, mode)  // Open the environment
-mdb_env_close(env)            // Close and free environment
+fds_db_create(&env)          // Allocate environment handle
+fds_db_open(env, path, flags, mode)  // Open the environment
+fds_db_close(env)            // Close and free environment
 
-// Configuration (call before mdb_env_open)
-mdb_env_set_mapsize(env, size)     // Set memory map size (also max DB size)
-mdb_env_set_maxreaders(env, count) // Set max concurrent readers (default 126)
-mdb_env_set_maxdbs(env, count)     // Set max named databases
+// Configuration (call before fds_db_open)
+fds_db_set_mapsize(env, size)     // Set memory map size (also max DB size)
+fds_db_set_max_readers(env, count) // Set max concurrent readers (default 126)
+fds_db_set_max_tables(env, count)     // Set max named databases
 
 // Runtime
-mdb_env_sync(env, force)      // Flush buffers to disk
-mdb_env_copy(env, path)       // Backup environment to path
-mdb_env_copy2(env, path, MDB_CP_COMPACT)  // Backup with compaction
-mdb_env_stat(env, &stat)      // Get B-tree statistics
-mdb_env_info(env, &info)      // Get environment info
+fds_db_sync(env, force)      // Flush buffers to disk
+fds_db_copy(env, path)       // Backup environment to path
+fds_db_copy2(env, path, MDB_CP_COMPACT)  // Backup with compaction
+fds_db_stat(env, &stat)      // Get B-tree statistics
+fds_db_info(env, &info)      // Get environment info
 ```
 
-**Environment Flags** (`mdb_env_open`):
+**Environment Flags** (`fds_db_open`):
 - `MDB_RDONLY` - Read-only mode
 - `MDB_NOSUBDIR` - Path is file, not directory
 - `MDB_WRITEMAP` - Use writable mmap (faster but less safe)
@@ -57,20 +57,20 @@ mdb_env_info(env, &info)      // Get environment info
 
 ```cpp
 // Lifecycle
-mdb_txn_begin(env, parent, flags, &txn)  // Start transaction
-mdb_txn_commit(txn)           // Commit and free transaction
-mdb_txn_abort(txn)            // Abort and free transaction
+fds_txn_begin(env, parent, flags, &txn)  // Start transaction
+fds_txn_commit(txn)           // Commit and free transaction
+fds_txn_abort(txn)            // Abort and free transaction
 
 // Read-only transaction reuse
-mdb_txn_reset(txn)            // Release read lock, keep handle
-mdb_txn_renew(txn)            // Reacquire read lock
+fds_txn_reset(txn)            // Release read lock, keep handle
+fds_txn_renew(txn)            // Reacquire read lock
 
 // Accessors
-mdb_txn_env(txn)              // Get environment handle
-mdb_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
+fds_txn_db(txn)              // Get environment handle
+fds_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
 ```
 
-**Transaction Flags** (`mdb_txn_begin`):
+**Transaction Flags** (`fds_txn_begin`):
 - `MDB_RDONLY` - Read-only transaction
 - `MDB_NOSYNC` - Don't sync on commit
 - `MDB_NOMETASYNC` - Don't sync metapage on commit
@@ -78,15 +78,15 @@ mdb_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
 **Constraints**:
 - One write transaction at a time per environment (serialized)
 - Read transactions see a consistent snapshot
-- Nested transactions supported (pass parent to `mdb_txn_begin`)
+- Nested transactions supported (pass parent to `fds_txn_begin`)
 - Thread owns its transactions (unless `MDB_NOTLS`)
 
 ### Database Operations
 
 ```cpp
 // Open/Close
-mdb_dbi_open(txn, name, flags, &dbi)  // Open named database (NULL for default)
-mdb_dbi_close(env, dbi)               // Close handle (usually not needed)
+fds_table_open(txn, name, flags, &dbi)  // Open named database (NULL for default)
+fds_table_close(env, dbi)               // Close handle (usually not needed)
 fds_table_drop(txn, dbi, del)               // Empty (del=0) or delete (del=1) database
 
 // CRUD
@@ -96,14 +96,14 @@ mdb_del(txn, dbi, &key, &data)        // Delete key (or key+data if DUPSORT)
 
 // Metadata
 fds_table_stat(txn, dbi, &stat)             // Get database statistics
-mdb_dbi_flags(txn, dbi, &flags)       // Get database flags
+fds_table_flags(txn, dbi, &flags)       // Get database flags
 
 // Custom comparators
 mdb_set_compare(txn, dbi, cmp)        // Set key comparison function
 mdb_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT only)
 ```
 
-**Database Flags** (`mdb_dbi_open`):
+**Database Flags** (`fds_table_open`):
 - `MDB_CREATE` - Create if not exists
 - `MDB_DUPSORT` - Allow duplicate keys (sorted data values)
 - `MDB_DUPFIXED` - Fixed-size duplicate data items (with DUPSORT)
@@ -123,22 +123,22 @@ mdb_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT o
 
 ```cpp
 // Lifecycle
-mdb_cursor_open(txn, dbi, &cursor)    // Create cursor
-mdb_cursor_close(cursor)               // Free cursor
-mdb_cursor_renew(txn, cursor)          // Reuse cursor in new read-only txn
+fds_cursor_open(txn, dbi, &cursor)    // Create cursor
+fds_cursor_close(cursor)               // Free cursor
+fds_cursor_renew(txn, cursor)          // Reuse cursor in new read-only txn
 
 // Navigation and data access
-mdb_cursor_get(cursor, &key, &data, op)    // Position and retrieve
-mdb_cursor_put(cursor, &key, &data, flags) // Store at cursor position
-mdb_cursor_del(cursor, flags)              // Delete at cursor position
-mdb_cursor_count(cursor, &count)           // Count duplicates (DUPSORT)
+fds_cursor_get(cursor, &key, &data, op)    // Position and retrieve
+fds_cursor_put(cursor, &key, &data, flags) // Store at cursor position
+fds_cursor_del(cursor, flags)              // Delete at cursor position
+fds_cursor_count(cursor, &count)           // Count duplicates (DUPSORT)
 
 // Accessors
-mdb_cursor_txn(cursor)                     // Get transaction handle
-mdb_cursor_dbi(cursor)                     // Get database handle
+fds_cursor_txn(cursor)                     // Get transaction handle
+fds_cursor_tid(cursor)                     // Get database handle
 ```
 
-**Cursor Operations** (`FDS_cursor_op` for `mdb_cursor_get`):
+**Cursor Operations** (`FDS_cursor_op` for `fds_cursor_get`):
 - `MDB_FIRST`, `MDB_LAST` - Move to first/last entry
 - `MDB_NEXT`, `MDB_PREV` - Move to next/previous entry
 - `MDB_SET`, `MDB_SET_KEY`, `MDB_SET_RANGE` - Position at/near key
@@ -160,7 +160,7 @@ fds_dcmp(txn, dbi, &a, &b)    // Compare data using database's comparator (DUPSO
 ```cpp
 mdb_version(&major, &minor, &patch)  // Get library version
 mdb_strerror(err)                     // Error code to string
-mdb_env_get_maxkeysize(env)           // Max key size (default 511)
+fds_db_get_max_keysize(env)           // Max key size (default 511)
 mdb_reader_list(env, func, ctx)       // Dump reader lock table
 mdb_reader_check(env, &dead)          // Clear stale reader locks
 ```
@@ -206,30 +206,30 @@ FDS_tid dbi;
 FDS_val key, data;
 
 // Setup
-mdb_env_create(&env);
-mdb_env_set_mapsize(env, 10ULL * 1024 * 1024 * 1024);  // 10GB
-mdb_env_open(env, "/path/to/db", 0, 0664);
+fds_db_create(&env);
+fds_db_set_mapsize(env, 10ULL * 1024 * 1024 * 1024);  // 10GB
+fds_db_open(env, "/path/to/db", 0, 0664);
 
 // Write
-mdb_txn_begin(env, NULL, 0, &txn);
-mdb_dbi_open(txn, NULL, 0, &dbi);
+fds_txn_begin(env, NULL, 0, &txn);
+fds_table_open(txn, NULL, 0, &dbi);
 key.mv_data = "hello"; key.mv_size = 5;
 data.mv_data = "world"; data.mv_size = 5;
 mdb_put(txn, dbi, &key, &data, 0);
-mdb_txn_commit(txn);
+fds_txn_commit(txn);
 
 // Read
-mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
+fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
 mdb_get(txn, dbi, &key, &data);  // data.mv_data points into mmap
-mdb_txn_abort(txn);
+fds_txn_abort(txn);
 
 // Cleanup
-mdb_env_close(env);
+fds_db_close(env);
 ```
 
 ### Critical Constraints
 
-1. **Memory ownership**: Values returned by `mdb_get` and `mdb_cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
+1. **Memory ownership**: Values returned by `mdb_get` and `fds_cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
 
 2. **Thread safety**: One thread per transaction. Use `MDB_NOTLS` to allow multiple read transactions per thread.
 
@@ -274,7 +274,7 @@ LMDB error codes use the range -30799 to -30779 (below BerkeleyDB's -30800 to -3
 
 ### Compatibility Macros
 
-- `mdb_open` / `mdb_close`: Aliases for `mdb_dbi_open` / `mdb_dbi_close` (pre-0.9.4 compatibility)
+- `mdb_open` / `mdb_close`: Aliases for `fds_table_open` / `fds_table_close` (pre-0.9.4 compatibility)
 - `MDB_VL32`: Compile-time option for 32-bit systems with large databases (changes `mdb_size_t` to `uint64_t`)
 
 ### Implementation Notes

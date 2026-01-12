@@ -20,12 +20,12 @@ TEST_CASE("mdb_cmp with default comparator") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Need a read txn to use mdb_cmp
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal strings") {
         FDS_val a = {5, const_cast<char *>("hello")};
@@ -78,19 +78,19 @@ TEST_CASE("mdb_cmp with default comparator") {
         CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
-    mdb_txn_abort(txn);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("mdb_cmp with MDB_REVERSEKEY") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     // Open with REVERSEKEY - compares from end of keys
     tenv.open_dbi(txn, "reverse", MDB_CREATE | MDB_REVERSEKEY);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal strings") {
         FDS_val a = {5, const_cast<char *>("hello")};
@@ -105,18 +105,18 @@ TEST_CASE("mdb_cmp with MDB_REVERSEKEY") {
         CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
-    mdb_txn_abort(txn);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "integer", MDB_CREATE | MDB_INTEGERKEY);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -151,18 +151,18 @@ TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
         CHECK(mdb_cmp(txn, tenv.dbi, &b, &a) > 0);
     }
 
-    mdb_txn_abort(txn);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("fds_dcmp with default comparator") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort", MDB_CREATE | MDB_DUPSORT);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal data") {
         FDS_val a = {5, const_cast<char *>("value")};
@@ -182,18 +182,18 @@ TEST_CASE("fds_dcmp with default comparator") {
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
-    mdb_txn_abort(txn);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("fds_dcmp with MDB_REVERSEDUP") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "revdup", MDB_CREATE | MDB_DUPSORT | MDB_REVERSEDUP);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal data") {
         FDS_val a = {5, const_cast<char *>("value")};
@@ -208,19 +208,19 @@ TEST_CASE("fds_dcmp with MDB_REVERSEDUP") {
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
-    mdb_txn_abort(txn);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("fds_dcmp with MDB_INTEGERDUP") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "intdup",
                   MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED | MDB_INTEGERDUP);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -246,14 +246,14 @@ TEST_CASE("fds_dcmp with MDB_INTEGERDUP") {
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
-    mdb_txn_abort(txn);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("mdb_cmp matches actual database ordering") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
 
     // Insert keys in arbitrary order
@@ -264,20 +264,20 @@ TEST_CASE("mdb_cmp matches actual database ordering") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Read in order and verify mdb_cmp agrees
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     FDS_val prev_key = {0, nullptr};
     FDS_val key{};
     FDS_val val{};
     int count = 0;
 
-    while (mdb_cursor_get(cursor, &key, &val, count == 0 ? MDB_FIRST : MDB_NEXT)
+    while (fds_cursor_get(cursor, &key, &val, count == 0 ? MDB_FIRST : MDB_NEXT)
            == MDB_SUCCESS) {
         if (prev_key.mv_size > 0) {
             // Previous key should be less than current
@@ -289,15 +289,15 @@ TEST_CASE("mdb_cmp matches actual database ordering") {
 
     CHECK(count == 5);
 
-    mdb_cursor_close(cursor);
-    mdb_txn_abort(txn);
+    fds_cursor_close(cursor);
+    fds_txn_abort(txn);
 }
 
 TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "duptest", MDB_CREATE | MDB_DUPSORT);
 
     // Insert duplicates in arbitrary order
@@ -308,20 +308,20 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Read duplicates in order and verify fds_dcmp agrees
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     FDS_val prev_val = {0, nullptr};
     FDS_val k = key;
     FDS_val val{};
     int count = 0;
 
-    const int rc = mdb_cursor_get(cursor, &k, &val, MDB_SET);
+    const int rc = fds_cursor_get(cursor, &k, &val, MDB_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
@@ -331,10 +331,10 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
         }
         prev_val = val;
         count++;
-    } while (mdb_cursor_get(cursor, &k, &val, MDB_NEXT_DUP) == MDB_SUCCESS);
+    } while (fds_cursor_get(cursor, &k, &val, MDB_NEXT_DUP) == MDB_SUCCESS);
 
     CHECK(count == 5);
 
-    mdb_cursor_close(cursor);
-    mdb_txn_abort(txn);
+    fds_cursor_close(cursor);
+    fds_txn_abort(txn);
 }

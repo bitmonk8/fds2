@@ -36,7 +36,7 @@ Comments are placed at **definitions** (not declarations):
 // Purpose: Brief description of what this function does
 // Public: How callers should use it, constraints, return semantics
 // Internal: Implementation approach, edge cases, performance notes
-int mdb_env_open(...) {
+int fds_db_open(...) {
 ```
 
 **Types/Fields/Globals (purpose only):**
@@ -287,31 +287,31 @@ Skip comments when:
 ### Transaction Lifecycle
 
 ```
-mdb_txn_begin() → FDS_txn created
+fds_txn_begin() → FDS_txn created
     ├── Read-only: registers in reader table (mdb_lock.h)
     └── Read-write: acquires write lock, copies meta
 
-mdb_txn_commit() → changes persisted
+fds_txn_commit() → changes persisted
     ├── mdb_freelist_save() - record freed pages
     ├── mdb_page_flush() - write dirty pages
-    └── mdb_env_sync() - fsync to disk
+    └── fds_db_sync() - fsync to disk
 
-mdb_txn_abort() → changes discarded
+fds_txn_abort() → changes discarded
     └── Free dirty pages, release locks
 ```
 
 ### Cursor Operations
 
 ```
-mdb_cursor_open() → FDS_cursor created
+fds_cursor_open() → FDS_cursor created
     │
-mdb_cursor_get(MDB_SET/MDB_FIRST/etc)
+fds_cursor_get(MDB_SET/MDB_FIRST/etc)
     ├── mdb_page_search() [mdb_page.cpp]
     │   └── mdb_node_search() - binary search in page
     └── Position updated in mc_pg[], mc_ki[]
 
-mdb_cursor_put()
-    ├── mdb_cursor_touch() - CoW dirty pages
+fds_cursor_put()
+    ├── fds_cursor_touch() - CoW dirty pages
     ├── mdb_node_add() - insert node
     └── mdb_page_split() [mdb_btree.cpp] if full
 ```
@@ -337,7 +337,7 @@ Enable with `MDB_DEBUG` compile flag:
 
 | Symptom | Likely Cause | Check |
 |---------|--------------|-------|
-| `MDB_MAP_FULL` | Database file at mapsize limit | Increase `mdb_env_set_mapsize()` |
+| `MDB_MAP_FULL` | Database file at mapsize limit | Increase `fds_db_set_mapsize()` |
 | `MDB_TXN_FULL` | Too many dirty pages | Commit more frequently |
 | `MDB_READERS_FULL` | Reader table exhausted | Check for leaked read txns |
 | `MDB_BAD_TXN` | Using aborted/committed txn | Transaction lifecycle |

@@ -295,8 +295,8 @@ struct MDB_xcursor;
 struct MDB_node;
 
 /* Forward declarations for cursor functions used by page search */
-int mdb_cursor_push(FDS_cursor *mc, MDB_page *mp);
-void mdb_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, MDB_xcursor *mx);
+int fds_cursor_push(FDS_cursor *mc, MDB_page *mp);
+void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, MDB_xcursor *mx);
 /* Note: mdb_node_search and mdb_node_read are declared in mdb_node.h */
 
 /*----------------------------------------------------------------------------
@@ -477,7 +477,7 @@ void mdb_page_unref(FDS_txn *txn, MDB_page *mp);
 /** Unref all pages in cursor's stack.
  * @param[in] mc the cursor
  */
-void mdb_cursor_unref(FDS_cursor *mc);
+void fds_cursor_unref(FDS_cursor *mc);
 
 /*----------------------------------------------------------------------------
  * Helper Functions

@@ -19,9 +19,9 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     FDS_txn *txn = nullptr;
     FDS_cursor *cursor = nullptr;
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id6", MDB_CREATE | MDB_INTEGERKEY);
-    REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     FDS_stat mst{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
@@ -39,7 +39,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -48,7 +48,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 4;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -57,18 +57,18 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 1;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = mdb_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
     // Verify all entries via cursor iteration
-    REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
 
     int count = 1;
     long prev_key = *static_cast<long *>(key.mv_data);
 
     int rc = 0;
-    while ((rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
         const long curr_key = *static_cast<long *>(key.mv_data);
         CHECK(curr_key > prev_key);  // Keys must be in ascending order
         prev_key = curr_key;
@@ -77,8 +77,8 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     CHECK(rc == MDB_NOTFOUND);
     CHECK(count == 36);
 
-    mdb_cursor_close(cursor);
-    REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
+    fds_cursor_close(cursor);
+    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     free(sval);
 }
@@ -87,7 +87,7 @@ TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
-    REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "intsort", MDB_CREATE | MDB_INTEGERKEY);
 
     long kval = 0;
@@ -106,21 +106,21 @@ TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20
     FDS_cursor *cursor = nullptr;
-    REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     const long expected[] = {1, 2, 3, 10, 20};
     int idx = 0;
 
-    int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = fds_cursor_get(cursor, &key, &data, MDB_FIRST);
     while (rc == MDB_SUCCESS) {
         REQUIRE(idx < 5);
         const long got = *static_cast<long *>(key.mv_data);
         CHECK(got == expected[idx]);
         idx++;
-        rc = mdb_cursor_get(cursor, &key, &data, MDB_NEXT);
+        rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT);
     }
     CHECK(idx == 5);
 
-    mdb_cursor_close(cursor);
-    mdb_txn_abort(txn);
+    fds_cursor_close(cursor);
+    fds_txn_abort(txn);
 }

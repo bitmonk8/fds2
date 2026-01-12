@@ -76,7 +76,7 @@
  *
  *	- There is normally no pure read-only mode, since readers need write
  *	  access to locks and lock file. Exceptions: On read-only filesystems
- *	  or with the #MDB_NOLOCK flag described under #mdb_env_open().
+ *	  or with the #MDB_NOLOCK flag described under #fds_db_open().
  *
  *	- An LMDB configuration will often reserve considerable \b unused
  *	  memory address space and maybe file size for future growth.
@@ -204,7 +204,7 @@ typedef uint64_t	mdb_size_t;
 # define MDB_SIZE_MAX	UINT64_MAX
 # define MDB_PRIy(t)	PRI##t##64
 # define MDB_SCNy(t)	SCN##t##64
-# define mdb_env_create	mdb_env_create_vl32	/**< Prevent mixing with non-VL32 builds */
+# define fds_db_create	fds_db_create_vl32	/**< Prevent mixing with non-VL32 builds */
 #endif
 
 /** An abstraction for a file handle.
@@ -289,7 +289,7 @@ typedef struct FDS_cursor FDS_cursor;
  * update operation, or the end of the transaction. Do not modify or
  * free them, they commonly point into the database itself.
  *
- * Key sizes must be between 1 and #mdb_env_get_maxkeysize() inclusive.
+ * Key sizes must be between 1 and #fds_db_get_max_keysize() inclusive.
  * The same applies to data sizes in databases with the #MDB_DUPSORT flag.
  * Other data items can in theory be from 0 to 0xffffffff bytes long.
  */
@@ -346,7 +346,7 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
 #define MDB_PREVSNAPSHOT	0x2000000
 /** @} */
 
-/**	@defgroup	mdb_dbi_open	Database Flags
+/**	@defgroup	fds_table_open	Database Flags
  *	@{
  */
 	/** use reverse string keys */
@@ -374,10 +374,10 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
 #define MDB_NOOVERWRITE	0x10
 /** Only for #MDB_DUPSORT<br>
  * For put: don't write if the key and data pair already exist.<br>
- * For mdb_cursor_del: remove all duplicate data items.
+ * For fds_cursor_del: remove all duplicate data items.
  */
 #define MDB_NODUPDATA	0x20
-/** For mdb_cursor_put: overwrite the current key/data pair */
+/** For fds_cursor_put: overwrite the current key/data pair */
 #define MDB_CURRENT	0x40
 /** For put: Just reserve space for data, don't copy it. Return a
  * pointer to the reserved space.
@@ -595,26 +595,26 @@ char *mdb_strerror(int err);
 	/** @brief Create an LMDB environment handle.
 	 *
 	 * This function allocates memory for a #FDS_db structure. To release
-	 * the allocated memory and discard the handle, call #mdb_env_close().
-	 * Before the handle may be used, it must be opened using #mdb_env_open().
+	 * the allocated memory and discard the handle, call #fds_db_close().
+	 * Before the handle may be used, it must be opened using #fds_db_open().
 	 * Various other options may also need to be set before opening the handle,
-	 * e.g. #mdb_env_set_mapsize(), #mdb_env_set_maxreaders(), #mdb_env_set_maxdbs(),
+	 * e.g. #fds_db_set_mapsize(), #fds_db_set_max_readers(), #fds_db_set_max_tables(),
 	 * depending on usage requirements.
 	 * @param[out] env The address where the new handle will be stored
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_create(FDS_db **env);
+int  fds_db_create(FDS_db **env);
 
 	/** @brief Open an environment handle.
 	 *
-	 * If this function fails, #mdb_env_close() must be called to discard the #FDS_db handle.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * If this function fails, #fds_db_close() must be called to discard the #FDS_db handle.
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] path The directory in which the database files reside. This
 	 * directory must already exist and be writable.
 	 * @param[in] flags Special options for this environment. This parameter
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
-	 * Flags set by mdb_env_set_flags() are also used.
+	 * Flags set by fds_db_set_flags() are also used.
 	 * <ul>
 	 *	<li>#MDB_FIXEDMAP
 	 *      use a fixed address for the mmap region. This flag must be specified
@@ -642,38 +642,38 @@ int  mdb_env_create(FDS_db **env);
 	 *		is slower for DBs larger than RAM.
 	 *		Incompatible with nested transactions.
 	 *		Do not mix processes with and without MDB_WRITEMAP on the same
-	 *		environment.  This can defeat durability (#mdb_env_sync etc).
+	 *		environment.  This can defeat durability (#fds_db_sync etc).
 	 *	<li>#MDB_NOMETASYNC
 	 *		Flush system buffers to disk only once per transaction, omit the
 	 *		metadata flush. Defer that until the system flushes files to disk,
-	 *		or next non-MDB_RDONLY commit or #mdb_env_sync(). This optimization
+	 *		or next non-MDB_RDONLY commit or #fds_db_sync(). This optimization
 	 *		maintains database integrity, but a system crash may undo the last
 	 *		committed transaction. I.e. it preserves the ACI (atomicity,
 	 *		consistency, isolation) but not D (durability) database property.
-	 *		This flag may be changed at any time using #mdb_env_set_flags().
+	 *		This flag may be changed at any time using #fds_db_set_flags().
 	 *	<li>#MDB_NOSYNC
 	 *		Don't flush system buffers to disk when committing a transaction.
 	 *		This optimization means a system crash can corrupt the database or
 	 *		lose the last transactions if buffers are not yet flushed to disk.
 	 *		The risk is governed by how often the system flushes dirty buffers
-	 *		to disk and how often #mdb_env_sync() is called.  However, if the
+	 *		to disk and how often #fds_db_sync() is called.  However, if the
 	 *		filesystem preserves write order and the #MDB_WRITEMAP flag is not
 	 *		used, transactions exhibit ACI (atomicity, consistency, isolation)
 	 *		properties and only lose D (durability).  I.e. database integrity
 	 *		is maintained, but a system crash may undo the final transactions.
 	 *		Note that (#MDB_NOSYNC | #MDB_WRITEMAP) leaves the system with no
-	 *		hint for when to write transactions to disk, unless #mdb_env_sync()
+	 *		hint for when to write transactions to disk, unless #fds_db_sync()
 	 *		is called. (#MDB_MAPASYNC | #MDB_WRITEMAP) may be preferable.
-	 *		This flag may be changed at any time using #mdb_env_set_flags().
+	 *		This flag may be changed at any time using #fds_db_set_flags().
 	 *	<li>#MDB_MAPASYNC
 	 *		When using #MDB_WRITEMAP, use asynchronous flushes to disk.
 	 *		As with #MDB_NOSYNC, a system crash can then corrupt the
-	 *		database or lose the last transactions. Calling #mdb_env_sync()
+	 *		database or lose the last transactions. Calling #fds_db_sync()
 	 *		ensures on-disk database integrity until next commit.
-	 *		This flag may be changed at any time using #mdb_env_set_flags().
+	 *		This flag may be changed at any time using #fds_db_set_flags().
 	 *	<li>#MDB_NOTLS
 	 *		Don't use Thread-Local Storage. Tie reader locktable slots to
-	 *		#FDS_txn objects instead of to threads. I.e. #mdb_txn_reset() keeps
+	 *		#FDS_txn objects instead of to threads. I.e. #fds_txn_reset() keeps
 	 *		the slot reserved for the #FDS_txn object. A thread may use parallel
 	 *		read-only transactions. A read-only transaction may span threads if
 	 *		the user synchronizes its use. Applications that multiplex many
@@ -711,7 +711,7 @@ int  mdb_env_create(FDS_db **env);
 	 *		initialization is also skipped if #MDB_RESERVE is used; the
 	 *		caller is expected to overwrite all of the memory that was
 	 *		reserved in that case.
-	 *		This flag may be changed at any time using #mdb_env_set_flags().
+	 *		This flag may be changed at any time using #fds_db_set_flags().
 	 *	<li>#MDB_PREVSNAPSHOT
 	 *		Open the environment with the previous snapshot rather than the latest
 	 *		one. This loses the latest transaction, but may help work around some
@@ -732,7 +732,7 @@ int  mdb_env_create(FDS_db **env);
 	 *	<li>EAGAIN - the environment was locked by another process.
 	 * </ul>
 	 */
-int  mdb_env_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode);
+int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode);
 
 	/** @brief Copy an LMDB environment to the specified path.
 	 *
@@ -741,14 +741,14 @@ int  mdb_env_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t 
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #mdb_env_create(). It
+	 * @param[in] env An environment handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] path The directory in which the copy will reside. This
 	 * directory must already exist and be writable but must otherwise be
 	 * empty.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_copy(FDS_db *env, const char *path);
+int  fds_db_copy(FDS_db *env, const char *path);
 
 	/** @brief Copy an LMDB environment to the specified file descriptor.
 	 *
@@ -757,13 +757,13 @@ int  mdb_env_copy(FDS_db *env, const char *path);
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #mdb_env_create(). It
+	 * @param[in] env An environment handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] fd The filedescriptor to write the copy to. It must
 	 * have already been opened for Write access.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_copyfd(FDS_db *env, mdb_filehandle_t fd);
+int  fds_db_copyfd(FDS_db *env, mdb_filehandle_t fd);
 
 	/** @brief Copy an LMDB environment to the specified path, with options.
 	 *
@@ -772,7 +772,7 @@ int  mdb_env_copyfd(FDS_db *env, mdb_filehandle_t fd);
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #mdb_env_create(). It
+	 * @param[in] env An environment handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] path The directory in which the copy will reside. This
 	 * directory must already exist and be writable but must otherwise be
@@ -788,51 +788,51 @@ int  mdb_env_copyfd(FDS_db *env, mdb_filehandle_t fd);
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags);
+int  fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 
 	/** @brief Copy an LMDB environment to the specified file descriptor,
 	 *	with options.
 	 *
 	 * This function may be used to make a backup of an existing environment.
 	 * No lockfile is created, since it gets recreated at need. See
-	 * #mdb_env_copy2() for further details.
+	 * #fds_db_copy2() for further details.
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #mdb_env_create(). It
+	 * @param[in] env An environment handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] fd The filedescriptor to write the copy to. It must
 	 * have already been opened for Write access.
 	 * @param[in] flags Special options for this operation.
-	 * See #mdb_env_copy2() for options.
+	 * See #fds_db_copy2() for options.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_copyfd2(FDS_db *env, mdb_filehandle_t fd, unsigned int flags);
+int  fds_db_copyfd2(FDS_db *env, mdb_filehandle_t fd, unsigned int flags);
 
 	/** @brief Return statistics about the LMDB environment.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] stat The address of an #FDS_stat structure
 	 * 	where the statistics will be copied
 	 */
-int  mdb_env_stat(FDS_db *env, FDS_stat *stat);
+int  fds_db_stat(FDS_db *env, FDS_stat *stat);
 
 	/** @brief Return information about the LMDB environment.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] stat The address of an #FDS_dbinfo structure
 	 * 	where the information will be copied
 	 */
-int  mdb_env_info(FDS_db *env, FDS_dbinfo *stat);
+int  fds_db_info(FDS_db *env, FDS_dbinfo *stat);
 
 	/** @brief Flush the data buffers to disk.
 	 *
-	 * Data is always written to disk when #mdb_txn_commit() is called,
+	 * Data is always written to disk when #fds_txn_commit() is called,
 	 * but the operating system may keep it buffered. LMDB always flushes
 	 * the OS buffers upon commit as well, unless the environment was
 	 * opened with #MDB_NOSYNC or in part #MDB_NOMETASYNC. This call is
 	 * not valid if the environment was opened with #MDB_RDONLY.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] force If non-zero, force a synchronous flush.  Otherwise
 	 *  if the environment has the #MDB_NOSYNC flag set the flushes
 	 *	will be omitted, and with #MDB_MAPASYNC they will be asynchronous.
@@ -844,7 +844,7 @@ int  mdb_env_info(FDS_db *env, FDS_dbinfo *stat);
 	 *	<li>EIO - an error occurred during synchronization.
 	 * </ul>
 	 */
-int  mdb_env_sync(FDS_db *env, int force);
+int  fds_db_sync(FDS_db *env, int force);
 
 	/** @brief Close the environment and release the memory map.
 	 *
@@ -852,16 +852,16 @@ int  mdb_env_sync(FDS_db *env, int force);
 	 * and cursors must already be closed before calling this function. Attempts to
 	 * use any such handles after calling this function will cause a SIGSEGV.
 	 * The environment handle will be freed and must not be used again after this call.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 */
-void mdb_env_close(FDS_db *env);
+void fds_db_close(FDS_db *env);
 
 	/** @brief Set environment flags.
 	 *
 	 * This may be used to set some flags in addition to those from
-	 * #mdb_env_open(), or to unset these flags.  If several threads
+	 * #fds_db_open(), or to unset these flags.  If several threads
 	 * change the flags at the same time, the result is undefined.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] flags The flags to change, bitwise OR'ed together
 	 * @param[in] onoff A non-zero value sets the flags, zero clears them.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -870,11 +870,11 @@ void mdb_env_close(FDS_db *env);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_env_set_flags(FDS_db *env, unsigned int flags, int onoff);
+int  fds_db_set_flags(FDS_db *env, unsigned int flags, int onoff);
 
 	/** @brief Get environment flags.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] flags The address of an integer to store the flags
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -882,11 +882,11 @@ int  mdb_env_set_flags(FDS_db *env, unsigned int flags, int onoff);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_env_get_flags(FDS_db *env, unsigned int *flags);
+int  fds_db_get_flags(FDS_db *env, unsigned int *flags);
 
-	/** @brief Return the path that was used in #mdb_env_open().
+	/** @brief Return the path that was used in #fds_db_open().
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] path Address of a string pointer to contain the path. This
 	 * is the actual string in the environment, not a copy. It should not be
 	 * altered in any way.
@@ -896,7 +896,7 @@ int  mdb_env_get_flags(FDS_db *env, unsigned int *flags);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_env_get_path(FDS_db *env, const char **path);
+int  fds_db_get_path(FDS_db *env, const char **path);
 
 	/** @brief Return the filedescriptor for the given environment.
 	 *
@@ -904,7 +904,7 @@ int  mdb_env_get_path(FDS_db *env, const char **path);
 	 * closed before exec*().  Other LMDB file descriptors have FD_CLOEXEC.
 	 * (Until LMDB 0.9.18, only the lockfile had that.)
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] fd Address of a mdb_filehandle_t to contain the descriptor.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -912,7 +912,7 @@ int  mdb_env_get_path(FDS_db *env, const char **path);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_env_get_fd(FDS_db *env, mdb_filehandle_t *fd);
+int  fds_db_get_fd(FDS_db *env, mdb_filehandle_t *fd);
 
 	/** @brief Set the size of the memory map to use for this environment.
 	 *
@@ -920,7 +920,7 @@ int  mdb_env_get_fd(FDS_db *env, mdb_filehandle_t *fd);
 	 * 10485760 bytes. The size of the memory map is also the maximum size
 	 * of the database. The value should be chosen as large as possible,
 	 * to accommodate future growth of the database.
-	 * This function should be called after #mdb_env_create() and before #mdb_env_open().
+	 * This function should be called after #fds_db_create() and before #fds_db_open().
 	 * It may be called at later times if no transactions are active in
 	 * this process. Note that the library does not check for this condition,
 	 * the caller must ensure it explicitly.
@@ -931,13 +931,13 @@ int  mdb_env_get_fd(FDS_db *env, mdb_filehandle_t *fd);
 	 * persisted into the environment.
 	 *
 	 * If the mapsize is increased by another process, and data has grown
-	 * beyond the range of the current mapsize, #mdb_txn_begin() will
+	 * beyond the range of the current mapsize, #fds_txn_begin() will
 	 * return #MDB_MAP_RESIZED. This function may be called with a size
 	 * of zero to adopt the new size.
 	 *
 	 * Any attempt to set a size smaller than the space already consumed
 	 * by the environment will be silently changed to the current size of the used space.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] size The size in bytes
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -946,7 +946,7 @@ int  mdb_env_get_fd(FDS_db *env, mdb_filehandle_t *fd);
 	 *   	an active write transaction.
 	 * </ul>
 	 */
-int  mdb_env_set_mapsize(FDS_db *env, mdb_size_t size);
+int  fds_db_set_mapsize(FDS_db *env, mdb_size_t size);
 
 	/** @brief Set the maximum number of threads/reader slots for the environment.
 	 *
@@ -954,10 +954,10 @@ int  mdb_env_set_mapsize(FDS_db *env, mdb_size_t size);
 	 * the environment. The default is 126.
 	 * Starting a read-only transaction normally ties a lock table slot to the
 	 * current thread until the environment closes or the thread exits. If
-	 * MDB_NOTLS is in use, #mdb_txn_begin() instead ties the slot to the
+	 * MDB_NOTLS is in use, #fds_txn_begin() instead ties the slot to the
 	 * FDS_txn object until it or the #FDS_db object is destroyed.
-	 * This function may only be called after #mdb_env_create() and before #mdb_env_open().
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * This function may only be called after #fds_db_create() and before #fds_db_open().
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] readers The maximum number of reader lock table slots
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -965,11 +965,11 @@ int  mdb_env_set_mapsize(FDS_db *env, mdb_size_t size);
 	 *	<li>EINVAL - an invalid parameter was specified, or the environment is already open.
 	 * </ul>
 	 */
-int  mdb_env_set_maxreaders(FDS_db *env, unsigned int readers);
+int  fds_db_set_max_readers(FDS_db *env, unsigned int readers);
 
 	/** @brief Get the maximum number of threads/reader slots for the environment.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] readers Address of an integer to store the number of readers
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -977,19 +977,19 @@ int  mdb_env_set_maxreaders(FDS_db *env, unsigned int readers);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_env_get_maxreaders(FDS_db *env, unsigned int *readers);
+int  fds_db_get_max_readers(FDS_db *env, unsigned int *readers);
 
 	/** @brief Set the maximum number of named databases for the environment.
 	 *
 	 * This function is only needed if multiple databases will be used in the
 	 * environment. Simpler applications that use the environment as a single
 	 * unnamed database can ignore this option.
-	 * This function may only be called after #mdb_env_create() and before #mdb_env_open().
+	 * This function may only be called after #fds_db_create() and before #fds_db_open().
 	 *
 	 * Currently a moderate number of slots are cheap but a huge number gets
-	 * expensive: 7-120 words per transaction, and every #mdb_dbi_open()
+	 * expensive: 7-120 words per transaction, and every #fds_table_open()
 	 * does a linear search of the opened slots.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] dbs The maximum number of databases
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -997,36 +997,36 @@ int  mdb_env_get_maxreaders(FDS_db *env, unsigned int *readers);
 	 *	<li>EINVAL - an invalid parameter was specified, or the environment is already open.
 	 * </ul>
 	 */
-int  mdb_env_set_maxdbs(FDS_db *env, FDS_tid dbs);
+int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
 
 	/** @brief Get the maximum size of keys and #MDB_DUPSORT data we can write.
 	 *
 	 * Depends on the compile-time constant #MDB_MAXKEYSIZE. Default 511.
 	 * See @ref FDS_val.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @return The maximum size of a key we can write
 	 */
-int  mdb_env_get_maxkeysize(FDS_db *env);
+int  fds_db_get_max_keysize(FDS_db *env);
 
 	/** @brief Set application information associated with the #FDS_db.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_set_userctx(FDS_db *env, void *ctx);
+int  fds_db_set_userctx(FDS_db *env, void *ctx);
 
 	/** @brief Get the application information associated with the #FDS_db.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
-	 * @return The pointer set by #mdb_env_set_userctx().
+	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @return The pointer set by #fds_db_set_userctx().
 	 */
-void *mdb_env_get_userctx(FDS_db *env);
+void *fds_db_get_userctx(FDS_db *env);
 
 	/** @brief A callback function for most LMDB assert() failures,
 	 * called before printing the message and aborting.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create().
+	 * @param[in] env An environment handle returned by #fds_db_create().
 	 * @param[in] msg The assertion message, not including newline.
 	 */
 typedef void FDS_assert_func(FDS_db *env, const char *msg);
@@ -1034,25 +1034,25 @@ typedef void FDS_assert_func(FDS_db *env, const char *msg);
 	/** Set or reset the assert() callback of the environment.
 	 * Disabled if liblmdb is built with NDEBUG.
 	 * @note This hack should become obsolete as lmdb's error handling matures.
-	 * @param[in] env An environment handle returned by #mdb_env_create().
+	 * @param[in] env An environment handle returned by #fds_db_create().
 	 * @param[in] func An #FDS_assert_func function, or 0.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  mdb_env_set_assert(FDS_db *env, FDS_assert_func *func);
+int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 
 	/** @brief Create a transaction for use with the environment.
 	 *
-	 * The transaction handle may be discarded using #mdb_txn_abort() or #mdb_txn_commit().
+	 * The transaction handle may be discarded using #fds_txn_abort() or #fds_txn_commit().
 	 * @note A transaction and its cursors must only be used by a single
 	 * thread, and a thread may only have a single transaction at a time.
 	 * If #MDB_NOTLS is in use, this does not apply to read-only transactions.
 	 * @note Cursors may not span transactions.
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] parent If this parameter is non-NULL, the new transaction
 	 * will be a nested transaction, with the transaction indicated by \b parent
 	 * as its parent. Transactions may be nested to any level. A parent
 	 * transaction and its cursors may not issue any other operations than
-	 * mdb_txn_commit and mdb_txn_abort while it has active child transactions.
+	 * fds_txn_commit and fds_txn_abort while it has active child transactions.
 	 * @param[in] flags Special options for this transaction. This parameter
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
@@ -1072,19 +1072,19 @@ int  mdb_env_set_assert(FDS_db *env, FDS_assert_func *func);
 	 *		must be shut down.
 	 *	<li>#MDB_MAP_RESIZED - another process wrote data beyond this FDS_db's
 	 *		mapsize and this environment's map must be resized as well.
-	 *		See #mdb_env_set_mapsize().
+	 *		See #fds_db_set_mapsize().
 	 *	<li>#MDB_READERS_FULL - a read-only transaction was requested and
-	 *		the reader lock table is full. See #mdb_env_set_maxreaders().
+	 *		the reader lock table is full. See #fds_db_set_max_readers().
 	 *	<li>ENOMEM - out of memory.
 	 * </ul>
 	 */
-int  mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
+int  fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
 
 	/** @brief Returns the transaction's #FDS_db
 	 *
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 */
-FDS_db *mdb_txn_env(FDS_txn *txn);
+FDS_db *fds_txn_db(FDS_txn *txn);
 
 	/** @brief Return the transaction's ID.
 	 *
@@ -1092,18 +1092,18 @@ FDS_db *mdb_txn_env(FDS_txn *txn);
 	 * read-only transaction, this corresponds to the snapshot being read;
 	 * concurrent readers will frequently have the same transaction ID.
 	 *
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @return A transaction ID, valid if input is an active transaction.
 	 */
-mdb_size_t mdb_txn_id(FDS_txn *txn);
+mdb_size_t fds_txn_id(FDS_txn *txn);
 
 	/** @brief Commit all the operations of a transaction into the database.
 	 *
 	 * The transaction handle is freed. It and its cursors must not be used
-	 * again after this call, except with #mdb_cursor_renew().
+	 * again after this call, except with #fds_cursor_renew().
 	 * @note Earlier documentation incorrectly said all cursors would be freed.
 	 * Only write-transactions free cursors.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
@@ -1113,43 +1113,43 @@ mdb_size_t mdb_txn_id(FDS_txn *txn);
 	 *	<li>ENOMEM - out of memory.
 	 * </ul>
 	 */
-int  mdb_txn_commit(FDS_txn *txn);
+int  fds_txn_commit(FDS_txn *txn);
 
 	/** @brief Abandon all the operations of the transaction instead of saving them.
 	 *
 	 * The transaction handle is freed. It and its cursors must not be used
-	 * again after this call, except with #mdb_cursor_renew().
+	 * again after this call, except with #fds_cursor_renew().
 	 * @note Earlier documentation incorrectly said all cursors would be freed.
 	 * Only write-transactions free cursors.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 */
-void mdb_txn_abort(FDS_txn *txn);
+void fds_txn_abort(FDS_txn *txn);
 
 	/** @brief Reset a read-only transaction.
 	 *
-	 * Abort the transaction like #mdb_txn_abort(), but keep the transaction
-	 * handle. #mdb_txn_renew() may reuse the handle. This saves allocation
+	 * Abort the transaction like #fds_txn_abort(), but keep the transaction
+	 * handle. #fds_txn_renew() may reuse the handle. This saves allocation
 	 * overhead if the process will start a new read-only transaction soon,
 	 * and also locking overhead if #MDB_NOTLS is in use. The reader table
 	 * lock is released, but the table slot stays tied to its thread or
-	 * #FDS_txn. Use mdb_txn_abort() to discard a reset handle, and to free
+	 * #FDS_txn. Use fds_txn_abort() to discard a reset handle, and to free
 	 * its lock table slot if MDB_NOTLS is in use.
 	 * Cursors opened within the transaction must not be used
-	 * again after this call, except with #mdb_cursor_renew().
+	 * again after this call, except with #fds_cursor_renew().
 	 * Reader locks generally don't interfere with writers, but they keep old
 	 * versions of database pages allocated. Thus they prevent the old pages
 	 * from being reused when writers commit new data, and so under heavy load
 	 * the database size may grow much more rapidly than otherwise.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 */
-void mdb_txn_reset(FDS_txn *txn);
+void fds_txn_reset(FDS_txn *txn);
 
 	/** @brief Renew a read-only transaction.
 	 *
 	 * This acquires a new reader lock for a transaction handle that had been
-	 * released by #mdb_txn_reset(). It must be called before a reset transaction
+	 * released by #fds_txn_reset(). It must be called before a reset transaction
 	 * may be used again.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
@@ -1158,18 +1158,18 @@ void mdb_txn_reset(FDS_txn *txn);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_txn_renew(FDS_txn *txn);
+int  fds_txn_renew(FDS_txn *txn);
 
 /** Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project */
-#define mdb_open(txn,name,flags,dbi)	mdb_dbi_open(txn,name,flags,dbi)
+#define mdb_open(txn,name,flags,dbi)	fds_table_open(txn,name,flags,dbi)
 /** Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project */
-#define mdb_close(env,dbi)				mdb_dbi_close(env,dbi)
+#define mdb_close(env,dbi)				fds_table_close(env,dbi)
 
 	/** @brief Open a database in the environment.
 	 *
 	 * A database handle denotes the name and parameters of a database,
 	 * independently of whether such a database exists.
-	 * The database handle may be discarded by calling #mdb_dbi_close().
+	 * The database handle may be discarded by calling #fds_table_close().
 	 * The old database handle is returned if the database was already open.
 	 * The handle may only be closed once.
 	 *
@@ -1184,11 +1184,11 @@ int  mdb_txn_renew(FDS_txn *txn);
 	 * this function must finish (either commit or abort) before
 	 * any other transaction in the process may use this function.
 	 *
-	 * To use named databases (with name != NULL), #mdb_env_set_maxdbs()
+	 * To use named databases (with name != NULL), #fds_db_set_max_tables()
 	 * must be called before opening the environment.  Database names are
 	 * keys in the unnamed database, and may be read but not written.
 	 *
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @param[in] name The name of the database to open. If only a single
 	 * 	database is needed in the environment, this value may be NULL.
 	 * @param[in] flags Special options for this database. This parameter
@@ -1231,15 +1231,15 @@ int  mdb_txn_renew(FDS_txn *txn);
 	 * <ul>
 	 *	<li>#MDB_NOTFOUND - the specified database doesn't exist in the environment
 	 *		and #MDB_CREATE was not specified.
-	 *	<li>#MDB_DBS_FULL - too many databases have been opened. See #mdb_env_set_maxdbs().
+	 *	<li>#MDB_DBS_FULL - too many databases have been opened. See #fds_db_set_max_tables().
 	 * </ul>
 	 */
-int  mdb_dbi_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
+int  fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
 
 	/** @brief Retrieve statistics for a database.
 	 *
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[out] stat The address of an #FDS_stat structure
 	 * 	where the statistics will be copied
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -1252,12 +1252,12 @@ int  fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *stat);
 
 	/** @brief Retrieve the DB flags for a database handle.
 	 *
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[out] flags Address where the flags will be returned.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int mdb_dbi_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
+int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 
 	/** @brief Close a database handle. Normally unnecessary. Use with care:
 	 *
@@ -1268,20 +1268,20 @@ int mdb_dbi_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 	 * Doing so can cause misbehavior from database corruption to errors
 	 * like MDB_BAD_VALSIZE (since the DB name is gone).
 	 *
-	 * Closing a database handle is not necessary, but lets #mdb_dbi_open()
+	 * Closing a database handle is not necessary, but lets #fds_table_open()
 	 * reuse the handle value.  Usually it's better to set a bigger
-	 * #mdb_env_set_maxdbs(), unless that value would be large.
+	 * #fds_db_set_max_tables(), unless that value would be large.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 */
-void mdb_dbi_close(FDS_db *env, FDS_tid dbi);
+void fds_table_close(FDS_db *env, FDS_tid dbi);
 
 	/** @brief Empty or delete+close a database.
 	 *
-	 * See #mdb_dbi_close() for restrictions about closing the DB handle.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * See #fds_table_close() for restrictions about closing the DB handle.
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] del 0 to empty the DB, 1 to delete it from the
 	 * environment and close the DB handle.
 	 * @return A non-zero error value on failure and 0 on success.
@@ -1293,13 +1293,13 @@ int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 	 * The comparison function is called whenever it is necessary to compare a
 	 * key specified by the application with a key currently stored in the database.
 	 * If no comparison function is specified, and no special key flags were specified
-	 * with #mdb_dbi_open(), the keys are compared lexically, with shorter keys collating
+	 * with #fds_table_open(), the keys are compared lexically, with shorter keys collating
 	 * before longer keys.
 	 * @warning This function must be called before any data access functions are used,
 	 * otherwise data corruption may occur. The same comparison function must be used by every
 	 * program accessing the database, every time the database is used.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] cmp A #FDS_cmp_func function
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1316,13 +1316,13 @@ int  mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 * This function only takes effect if the database was opened with the #MDB_DUPSORT
 	 * flag.
 	 * If no comparison function is specified, and no special key flags were specified
-	 * with #mdb_dbi_open(), the data items are compared lexically, with shorter items collating
+	 * with #fds_table_open(), the data items are compared lexically, with shorter items collating
 	 * before longer items.
 	 * @warning This function must be called before any data access functions are used,
 	 * otherwise data corruption may occur. The same comparison function must be used by every
 	 * program accessing the database, every time the database is used.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] cmp A #FDS_cmp_func function
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1341,8 +1341,8 @@ int  mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 * a database in an environment opened with the #MDB_FIXEDMAP option.
 	 * Currently the relocation feature is unimplemented and setting
 	 * this function has no effect.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] rel A #FDS_rel_func function
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1355,8 +1355,8 @@ int  mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 	/** @brief Set a context pointer for a #MDB_FIXEDMAP database's relocation function.
 	 *
 	 * See #mdb_set_relfunc and #FDS_rel_func for more details.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
 	 * It will be passed to the callback function set by #mdb_set_relfunc
 	 * as its \b relctx parameter whenever the callback is invoked.
@@ -1375,7 +1375,7 @@ int  mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 * in the structure to which \b data refers.
 	 * If the database supports duplicate keys (#MDB_DUPSORT) then the
 	 * first data item for the key will be returned. Retrieval of other
-	 * items requires the use of #mdb_cursor_get().
+	 * items requires the use of #fds_cursor_get().
 	 *
 	 * @note The memory pointed to by the returned values is owned by the
 	 * database. The caller need not dispose of the memory, and may not
@@ -1383,8 +1383,8 @@ int  mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 * any modification attempts will cause a SIGSEGV.
 	 * @note Values returned from the database are valid only until a
 	 * subsequent update operation, or the end of the transaction.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] key The key to search for in the database
 	 * @param[out] data The data corresponding to the key
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -1402,8 +1402,8 @@ int  mdb_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 * is to enter the new key/data pair, replacing any previously existing key
 	 * if duplicates are disallowed, or adding a duplicate data item if
 	 * duplicates are allowed (#MDB_DUPSORT).
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] key The key to store in the database
 	 * @param[in,out] data The data to store
 	 * @param[in] flags Special options for this operation. This parameter
@@ -1437,7 +1437,7 @@ int  mdb_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_MAP_FULL - the database is full, see #mdb_env_set_mapsize().
+	 *	<li>#MDB_MAP_FULL - the database is full, see #fds_db_set_mapsize().
 	 *	<li>#MDB_TXN_FULL - the transaction has too many dirty pages.
 	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
 	 *	<li>EINVAL - an invalid parameter was specified.
@@ -1457,8 +1457,8 @@ int  mdb_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 	 * only the matching data item will be deleted.
 	 * This function will return #MDB_NOTFOUND if the specified key/data
 	 * pair is not in the database.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] key The key to delete from the database
 	 * @param[in] data The data to delete
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -1474,17 +1474,17 @@ int  mdb_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *
 	 * A cursor is associated with a specific transaction and database.
 	 * A cursor cannot be used when its database handle is closed.  Nor
-	 * when its transaction has ended, except with #mdb_cursor_renew().
-	 * It can be discarded with #mdb_cursor_close().
+	 * when its transaction has ended, except with #fds_cursor_renew().
+	 * It can be discarded with #fds_cursor_close().
 	 * A cursor in a write-transaction can be closed before its transaction
 	 * ends, and will otherwise be closed when its transaction ends.
 	 * A cursor in a read-only transaction must be closed explicitly, before
 	 * or after its transaction ends. It can be reused with
-	 * #mdb_cursor_renew() before finally closing it.
+	 * #fds_cursor_renew() before finally closing it.
 	 * @note Earlier documentation said that cursors in every transaction
 	 * were closed when the transaction committed or aborted.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[out] cursor Address where the new #FDS_cursor handle will be stored
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1492,15 +1492,15 @@ int  mdb_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **cursor);
+int  fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **cursor);
 
 	/** @brief Close a cursor handle.
 	 *
 	 * The cursor handle will be freed and must not be used again after this call.
 	 * Its transaction must still be live if it is a write-transaction.
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
-void mdb_cursor_close(FDS_cursor *cursor);
+void fds_cursor_close(FDS_cursor *cursor);
 
 	/** @brief Renew a cursor handle.
 	 *
@@ -1510,27 +1510,27 @@ void mdb_cursor_close(FDS_cursor *cursor);
 	 * The cursor may be associated with a new read-only transaction, and
 	 * referencing the same database handle as it was created with.
 	 * This may be done whether the previous transaction is live or dead.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_cursor_renew(FDS_txn *txn, FDS_cursor *cursor);
+int  fds_cursor_renew(FDS_txn *txn, FDS_cursor *cursor);
 
 	/** @brief Return the cursor's transaction handle.
 	 *
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
-FDS_txn *mdb_cursor_txn(FDS_cursor *cursor);
+FDS_txn *fds_cursor_txn(FDS_cursor *cursor);
 
 	/** @brief Return the cursor's database handle.
 	 *
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
-FDS_tid mdb_cursor_dbi(FDS_cursor *cursor);
+FDS_tid fds_cursor_tid(FDS_cursor *cursor);
 
 	/** @brief Retrieve by cursor.
 	 *
@@ -1540,7 +1540,7 @@ FDS_tid mdb_cursor_dbi(FDS_cursor *cursor);
 	 * the address and length of the data are returned in the object to which \b data
 	 * refers.
 	 * See #mdb_get() for restrictions on using the output values.
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[in,out] key The key for a retrieved item
 	 * @param[in,out] data The data of a retrieved item
 	 * @param[in] op A cursor operation #FDS_cursor_op
@@ -1551,7 +1551,7 @@ FDS_tid mdb_cursor_dbi(FDS_cursor *cursor);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
+int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 			    FDS_cursor_op op);
 
 	/** @brief Store by cursor.
@@ -1560,7 +1560,7 @@ int  mdb_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * The cursor is positioned at the new item, or on failure usually near it.
 	 * @note Earlier documentation incorrectly said errors would leave the
 	 * state of the cursor unchanged.
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[in] key The key operated on.
 	 * @param[in] data The data operated on.
 	 * @param[in] flags Options for this operation. This parameter
@@ -1607,13 +1607,13 @@ int  mdb_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_MAP_FULL - the database is full, see #mdb_env_set_mapsize().
+	 *	<li>#MDB_MAP_FULL - the database is full, see #fds_db_set_mapsize().
 	 *	<li>#MDB_TXN_FULL - the transaction has too many dirty pages.
 	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
+int  fds_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 				unsigned int flags);
 
 	/** @brief Delete current key/data pair
@@ -1623,7 +1623,7 @@ int  mdb_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * can still be used on it.
 	 * Both MDB_NEXT and MDB_GET_CURRENT will return the same record after
 	 * this operation.
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[in] flags Options for this operation. This parameter
 	 * must be set to 0 or one of the values described here.
 	 * <ul>
@@ -1637,13 +1637,13 @@ int  mdb_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_cursor_del(FDS_cursor *cursor, unsigned int flags);
+int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
 
 	/** @brief Return count of duplicates for current key.
 	 *
 	 * This call is only valid on databases that support sorted duplicate
 	 * data items #MDB_DUPSORT.
-	 * @param[in] cursor A cursor handle returned by #mdb_cursor_open()
+	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[out] countp Address where the count will be stored
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1651,14 +1651,14 @@ int  mdb_cursor_del(FDS_cursor *cursor, unsigned int flags);
 	 *	<li>EINVAL - cursor is not initialized, or an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_cursor_count(FDS_cursor *cursor, mdb_size_t *countp);
+int  fds_cursor_count(FDS_cursor *cursor, mdb_size_t *countp);
 
 	/** @brief Compare two data items according to a particular database.
 	 *
 	 * This returns a comparison as if the two data items were keys in the
 	 * specified database.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] a The first item to compare
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
@@ -1669,8 +1669,8 @@ int  mdb_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 	 *
 	 * This returns a comparison as if the two items were data items of
 	 * the specified database. The database must have the #MDB_DUPSORT flag.
-	 * @param[in] txn A transaction handle returned by #mdb_txn_begin()
-	 * @param[in] dbi A database handle returned by #mdb_dbi_open()
+	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
+	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] a The first item to compare
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
@@ -1687,7 +1687,7 @@ typedef int (MDB_msg_func)(const char *msg, void *ctx);
 
 	/** @brief Dump the entries in the reader lock table.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] func A #MDB_msg_func function
 	 * @param[in] ctx Anything the message function needs
 	 * @return < 0 on failure, >= 0 on success.
@@ -1696,7 +1696,7 @@ int	mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx);
 
 	/** @brief Check for stale entries in the reader lock table.
 	 *
-	 * @param[in] env An environment handle returned by #mdb_env_create()
+	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[out] dead Number of stale slots that were cleared
 	 * @return 0 on success, non-zero on failure.
 	 */

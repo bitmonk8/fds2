@@ -57,7 +57,7 @@ struct FDS_db {
 	unsigned int	me_psize;	/**< DB page size, inited from me_os_psize */
 	unsigned int	me_os_psize;	/**< OS page size, from #GET_PAGESIZE */
 	unsigned int	me_maxreaders;	/**< size of the reader table */
-	/** Max #FDS_txninfo.%mti_numreaders of interest to #mdb_env_close() */
+	/** Max #FDS_txninfo.%mti_numreaders of interest to #fds_db_close() */
 	std::atomic<int>	me_close_readers;
 	FDS_tid		me_numdbs;		/**< number of DBs opened */
 	FDS_tid		me_maxdbs;		/**< size of the DB table */
@@ -183,7 +183,7 @@ int mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid);
  * Environment Flags
  *============================================================================*/
 
-/** Flags changeable at runtime with mdb_env_set_flags() */
+/** Flags changeable at runtime with fds_db_set_flags() */
 #define	CHANGEABLE	(MDB_NOSYNC|MDB_NOMETASYNC|MDB_MAPASYNC|MDB_NOMEMINIT)
 
 /** Flags not changeable at runtime */
@@ -240,7 +240,7 @@ enum mdb_fopen_type {
 	MDB_O_RDONLY= O_RDONLY,                            /**< for RDONLY me_fd */
 	MDB_O_RDWR  = O_RDWR  |O_CREAT,                    /**< for me_fd */
 	MDB_O_META  = O_WRONLY|MDB_DSYNC     |MDB_CLOEXEC, /**< for me_mfd */
-	MDB_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|MDB_CLOEXEC, /**< for #mdb_env_copy() */
+	MDB_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|MDB_CLOEXEC, /**< for #fds_db_copy() */
 	/** Bitmask for open() flags in enum #mdb_fopen_type.  The other bits
 	 * distinguish otherwise-equal MDB_O_* constants from each other.
 	 */
@@ -284,7 +284,7 @@ int mdb_fsize(HANDLE fd, mdb_size_t *size);
  * @param[in] addr The address to map at (or NULL).
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_map(FDS_db *env, void *addr);
+int fds_db_map(FDS_db *env, void *addr);
 
 #ifdef _WIN32
 /** @brief Map a result from an NTAPI call to WIN32. */
@@ -305,14 +305,14 @@ int utf8_to_utf16(const char *src, MDB_name *dst, int xtra);
  * @param[in] numpgs Number of pages to sync.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_sync0(FDS_db *env, int force, pgno_t numpgs);
+int fds_db_sync0(FDS_db *env, int force, pgno_t numpgs);
 
 /** Write transaction meta data to commit the transaction.
- * Called by mdb_txn_commit (in mdb_txn.inc).
+ * Called by fds_txn_commit (in mdb_txn.inc).
  * @param[in] txn The transaction handle.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_write_meta(FDS_txn *txn);
+int fds_db_write_meta(FDS_txn *txn);
 
 /*============================================================================
  * Locking and Setup Function Declarations
@@ -322,14 +322,14 @@ int mdb_env_write_meta(FDS_txn *txn);
  * This function is called automatically when a thread exits.
  * @param[in] ptr This points to the slot in the reader lock table.
  */
-void mdb_env_reader_dest(void *ptr);
+void fds_db_reader_dest(void *ptr);
 
 /** Downgrade the exclusive lock on the region back to shared.
  * @param[in] env The environment handle.
  * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_share_locks(FDS_db *env, int *excl);
+int fds_db_share_locks(FDS_db *env, int *excl);
 
 /** Try to get exclusive lock, otherwise shared.
  * Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
@@ -337,7 +337,7 @@ int mdb_env_share_locks(FDS_db *env, int *excl);
  * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_excl_lock(FDS_db *env, int *excl);
+int fds_db_excl_lock(FDS_db *env, int *excl);
 
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
@@ -346,10 +346,10 @@ int mdb_env_excl_lock(FDS_db *env, int *excl);
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl);
+int fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl);
 
 /*============================================================================
- * MUTEXNAME Macro - used by locking functions and mdb_env_close
+ * MUTEXNAME Macro - used by locking functions and fds_db_close
  *============================================================================*/
 
 #ifdef MDB_USE_HASH
@@ -364,12 +364,12 @@ int mdb_env_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl);
  *============================================================================*/
 
 /** Further setup required for opening an LMDB environment.
- * Called by mdb_env_open() after file operations.
+ * Called by fds_db_open() after file operations.
  * @param[in] env The environment handle.
  * @param[in] prev Whether to use the previous (backup) meta page.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_open2(FDS_db *env, int prev);
+int fds_db_open2(FDS_db *env, int prev);
 
 /*============================================================================
  * Windows TLS Callback Infrastructure Declarations
@@ -395,7 +395,7 @@ extern int mdb_tls_nkeys;
  * Environment Statistics Function Declarations
  *============================================================================*/
 
-/** Common code for #fds_table_stat() and #mdb_env_stat().
+/** Common code for #fds_table_stat() and #fds_db_stat().
  * @param[in] env The environment to operate in.
  * @param[in] db The #MDB_db record containing the stats to return.
  * @param[out] arg The address of an #FDS_stat structure to receive the stats.

@@ -17,7 +17,7 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 ### Environment → Database
 
-**Current:** `FDS_db`, `mdb_env_*` functions
+**Current:** `FDS_db`, `fds_db_*` functions
 
 **LMDB's "Environment" actually manages:**
 - Single memory-mapped file (the actual database)
@@ -37,7 +37,7 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 ### Database → Table (handle type: `FDS_tid`)
 
-**Current:** `FDS_tid` (just an integer handle), `mdb_dbi_open`
+**Current:** `FDS_tid` (just an integer handle), `fds_table_open`
 
 **LMDB's "Database" actually is:**
 - A named B-tree within the single file
@@ -79,30 +79,30 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 | Old Function | New Function |
 |--------------|--------------|
-| `mdb_env_create` | `fds_db_create` |
-| `mdb_env_open` | `fds_db_open` |
-| `mdb_env_close` | `fds_db_close` |
-| `mdb_env_copy` | `fds_db_copy` |
-| `mdb_env_stat` | `fds_db_stat` |
-| `mdb_env_info` | `fds_db_info` |
-| `mdb_env_sync` | `fds_db_sync` |
-| `mdb_env_set_mapsize` | `fds_db_set_mapsize` |
-| `mdb_env_set_maxdbs` | `fds_db_set_max_tables` |
-| `mdb_env_set_maxreaders` | `fds_db_set_max_readers` |
-| `mdb_env_get_maxreaders` | `fds_db_get_max_readers` |
-| `mdb_env_get_maxkeysize` | `fds_db_get_max_keysize` |
-| `mdb_env_set_flags` | `fds_db_set_flags` |
-| `mdb_env_get_flags` | `fds_db_get_flags` |
-| `mdb_env_get_path` | `fds_db_get_path` |
-| `mdb_env_get_fd` | `fds_db_get_fd` |
+| `fds_db_create` | `fds_db_create` |
+| `fds_db_open` | `fds_db_open` |
+| `fds_db_close` | `fds_db_close` |
+| `fds_db_copy` | `fds_db_copy` |
+| `fds_db_stat` | `fds_db_stat` |
+| `fds_db_info` | `fds_db_info` |
+| `fds_db_sync` | `fds_db_sync` |
+| `fds_db_set_mapsize` | `fds_db_set_mapsize` |
+| `fds_db_set_max_tables` | `fds_db_set_max_tables` |
+| `fds_db_set_max_readers` | `fds_db_set_max_readers` |
+| `fds_db_get_max_readers` | `fds_db_get_max_readers` |
+| `fds_db_get_max_keysize` | `fds_db_get_max_keysize` |
+| `fds_db_set_flags` | `fds_db_set_flags` |
+| `fds_db_get_flags` | `fds_db_get_flags` |
+| `fds_db_get_path` | `fds_db_get_path` |
+| `fds_db_get_fd` | `fds_db_get_fd` |
 
 ### Table (was Database)
 
 | Old Function | New Function |
 |--------------|--------------|
-| `mdb_dbi_open` | `fds_table_open` |
-| `mdb_dbi_close` | `fds_table_close` |
-| `mdb_dbi_flags` | `fds_table_flags` |
+| `fds_table_open` | `fds_table_open` |
+| `fds_table_close` | `fds_table_close` |
+| `fds_table_flags` | `fds_table_flags` |
 | `fds_table_drop` | `fds_table_drop` |
 | `fds_table_stat` | `fds_table_stat` |
 
@@ -110,27 +110,27 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 | Old Function | New Function |
 |--------------|--------------|
-| `mdb_txn_begin` | `fds_txn_begin` |
-| `mdb_txn_commit` | `fds_txn_commit` |
-| `mdb_txn_abort` | `fds_txn_abort` |
-| `mdb_txn_reset` | `fds_txn_reset` |
-| `mdb_txn_renew` | `fds_txn_renew` |
-| `mdb_txn_env` | `fds_txn_db` |
-| `mdb_txn_id` | `fds_txn_id` |
+| `fds_txn_begin` | `fds_txn_begin` |
+| `fds_txn_commit` | `fds_txn_commit` |
+| `fds_txn_abort` | `fds_txn_abort` |
+| `fds_txn_reset` | `fds_txn_reset` |
+| `fds_txn_renew` | `fds_txn_renew` |
+| `fds_txn_env` | `fds_txn_db` |
+| `fds_txn_id` | `fds_txn_id` |
 
 ### Cursor
 
 | Old Function | New Function |
 |--------------|--------------|
-| `mdb_cursor_open` | `fds_cursor_open` |
-| `mdb_cursor_close` | `fds_cursor_close` |
-| `mdb_cursor_get` | `fds_cursor_get` |
-| `mdb_cursor_put` | `fds_cursor_put` |
-| `mdb_cursor_del` | `fds_cursor_del` |
-| `mdb_cursor_count` | `fds_cursor_count` |
-| `mdb_cursor_txn` | `fds_cursor_txn` |
-| `mdb_cursor_dbi` | `fds_cursor_tid` |
-| `mdb_cursor_renew` | `fds_cursor_renew` |
+| `fds_cursor_open` | `fds_cursor_open` |
+| `fds_cursor_close` | `fds_cursor_close` |
+| `fds_cursor_get` | `fds_cursor_get` |
+| `fds_cursor_put` | `fds_cursor_put` |
+| `fds_cursor_del` | `fds_cursor_del` |
+| `fds_cursor_count` | `fds_cursor_count` |
+| `fds_cursor_txn` | `fds_cursor_txn` |
+| `fds_cursor_tid` | `fds_cursor_tid` |
+| `fds_cursor_renew` | `fds_cursor_renew` |
 
 ### Data Operations
 

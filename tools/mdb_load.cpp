@@ -382,30 +382,30 @@ int main(int argc, char *argv[])
 	FDS_tid dbi = 0;
 	FDS_val prevk;
 
-	int rc = mdb_env_create(&env);
+	int rc = fds_db_create(&env);
 	if (rc) {
-		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, mdb_strerror(rc));
 		return EXIT_FAILURE;
 	}
 
-	mdb_env_set_maxdbs(env, 2);
+	fds_db_set_max_tables(env, 2);
 
 	if (info.me_maxreaders)
-		mdb_env_set_maxreaders(env, info.me_maxreaders);
+		fds_db_set_max_readers(env, info.me_maxreaders);
 
 	if (info.me_mapsize)
-		mdb_env_set_mapsize(env, info.me_mapsize);
+		fds_db_set_mapsize(env, info.me_mapsize);
 
 	if (info.me_mapaddr)
 		envflags |= MDB_FIXEDMAP;
 
-	rc = mdb_env_open(env, envname, envflags, 0664);
+	rc = fds_db_open(env, envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "mdb_env_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto env_close;
 	}
 
-	kbuf.mv_size = mdb_env_get_maxkeysize(env) * 2 + 2;
+	kbuf.mv_size = fds_db_get_max_keysize(env) * 2 + 2;
 	kbuf.mv_data = malloc(kbuf.mv_size * 2);
 	k0buf.mv_size = kbuf.mv_size;
 	k0buf.mv_data = (char *)kbuf.mv_data + kbuf.mv_size;
@@ -421,15 +421,15 @@ int main(int argc, char *argv[])
 		} else if (!(mode & NOHDR))
 			readhdr();
 
-		rc = mdb_txn_begin(env, nullptr, 0, &txn);
+		rc = fds_txn_begin(env, nullptr, 0, &txn);
 		if (rc) {
-			fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto env_close;
 		}
 
-		rc = mdb_dbi_open(txn, subname, flags|MDB_CREATE, &dbi);
+		rc = fds_table_open(txn, subname, flags|MDB_CREATE, &dbi);
 		if (rc) {
-			fprintf(stderr, "mdb_dbi_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
 		prevk.mv_size = 0;
@@ -439,9 +439,9 @@ int main(int argc, char *argv[])
 				mdb_set_dupsort(txn, dbi, greater);
 		}
 
-		rc = mdb_cursor_open(txn, dbi, &mc);
+		rc = fds_cursor_open(txn, dbi, &mc);
 		if (rc) {
-			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
 
@@ -469,41 +469,41 @@ int main(int argc, char *argv[])
 			} else {
 				appflag = 0;
 			}
-			rc = mdb_cursor_put(mc, &key, &data, putflags|appflag);
+			rc = fds_cursor_put(mc, &key, &data, putflags|appflag);
 			if (rc == MDB_KEYEXIST && putflags)
 				continue;
 			if (rc) {
-				fprintf(stderr, "%s: line %" Yu ": mdb_cursor_put failed, error %d %s\n", prog, lineno, rc, mdb_strerror(rc));
+				fprintf(stderr, "%s: line %" Yu ": fds_cursor_put failed, error %d %s\n", prog, lineno, rc, mdb_strerror(rc));
 				goto txn_abort;
 			}
 			batch++;
 			if (batch == 100) {
-				rc = mdb_txn_commit(txn);
+				rc = fds_txn_commit(txn);
 				if (rc) {
 					fprintf(stderr, "%s: line %" Yu ": txn_commit: %s\n",
 						prog, lineno, mdb_strerror(rc));
 					goto env_close;
 				}
-				rc = mdb_txn_begin(env, nullptr, 0, &txn);
+				rc = fds_txn_begin(env, nullptr, 0, &txn);
 				if (rc) {
-					fprintf(stderr, "mdb_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+					fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
 					goto env_close;
 				}
-				rc = mdb_cursor_open(txn, dbi, &mc);
+				rc = fds_cursor_open(txn, dbi, &mc);
 				if (rc) {
-					fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+					fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 					goto txn_abort;
 				}
 				if (append) {
 					FDS_val k, d;
-					mdb_cursor_get(mc, &k, &d, MDB_LAST);
+					fds_cursor_get(mc, &k, &d, MDB_LAST);
 					memcpy(prevk.mv_data, k.mv_data, k.mv_size);
 					prevk.mv_size = k.mv_size;
 				}
 				batch = 0;
 			}
 		}
-		rc = mdb_txn_commit(txn);
+		rc = fds_txn_commit(txn);
 		txn = nullptr;
 		if (rc) {
 			fprintf(stderr, "%s: line %" Yu ": txn_commit: %s\n",
@@ -511,19 +511,19 @@ int main(int argc, char *argv[])
 			goto env_close;
 		}
 		if (envflags & MDB_NOSYNC) {
-			rc = mdb_env_sync(env, 1);
+			rc = fds_db_sync(env, 1);
 			if (rc) {
-				fprintf(stderr, "mdb_env_sync failed, error %d %s\n", rc, mdb_strerror(rc));
+				fprintf(stderr, "fds_db_sync failed, error %d %s\n", rc, mdb_strerror(rc));
 				goto env_close;
 			}
 		}
-		mdb_dbi_close(env, dbi);
+		fds_table_close(env, dbi);
 	}
 
 txn_abort:
-	mdb_txn_abort(txn);
+	fds_txn_abort(txn);
 env_close:
-	mdb_env_close(env);
+	fds_db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

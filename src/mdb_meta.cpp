@@ -2,8 +2,8 @@
  *	@brief LMDB Meta Page Operations Implementation
  *
  *	This file currently serves as a compilation unit for the meta module.
- *	Meta-related functions (mdb_env_read_header, mdb_env_pick_meta,
- *	mdb_env_init_meta0, mdb_env_init_meta) will be moved here in a future
+ *	Meta-related functions (fds_db_read_header, fds_db_pick_meta,
+ *	fds_db_init_meta0, fds_db_init_meta) will be moved here in a future
  *	phase when FDS_db is extracted to its own header.
  */
 /*

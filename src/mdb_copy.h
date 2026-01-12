@@ -32,7 +32,7 @@
 constexpr size_t MDB_WBUF = (1024*1024);
 #endif
 
-/** Flag indicating #mdb_env_copyfd1() is done reading */
+/** Flag indicating #fds_db_copyfd1() is done reading */
 #define MDB_EOF		0x10
 
 /*============================================================================
@@ -73,22 +73,22 @@ struct mdb_copy {
 /** @brief Copy an LMDB environment to the specified path.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copy(FDS_db *env, const char *path);
+int fds_db_copy(FDS_db *env, const char *path);
 
 /** @brief Copy an LMDB environment to the specified path, with options.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags);
+int fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 
 /** @brief Copy an LMDB environment to the specified file descriptor.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copyfd(FDS_db *env, HANDLE fd);
+int fds_db_copyfd(FDS_db *env, HANDLE fd);
 
 /** @brief Copy an LMDB environment to the specified file descriptor, with options.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);
+int fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);
 
 /*============================================================================
  * Internal Copy Function Declarations
@@ -99,21 +99,21 @@ int mdb_env_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);
  * @param[in] fd The file descriptor to copy to.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_copyfd1(FDS_db *env, HANDLE fd);
+int ESECT fds_db_copyfd1(FDS_db *env, HANDLE fd);
 
 /** Copy environment as-is (no compaction).
  * @param[in] env The environment handle.
  * @param[in] fd The file descriptor to copy to.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_copyfd0(FDS_db *env, HANDLE fd);
+int ESECT fds_db_copyfd0(FDS_db *env, HANDLE fd);
 
 /** Give buffer and/or #MDB_EOF to writer thread, await unused buffer.
  * @param[in] my control structure.
  * @param[in] adjust (1 to hand off 1 buffer) | (MDB_EOF when ending).
  * @return Error code from writer thread.
  */
-int ESECT mdb_env_cthr_toggle(mdb_copy *my, int adjust);
+int ESECT fds_db_cthr_toggle(mdb_copy *my, int adjust);
 
 /** Depth-first tree traversal for compacting copy.
  * @param[in] my control structure.
@@ -121,4 +121,4 @@ int ESECT mdb_env_cthr_toggle(mdb_copy *my, int adjust);
  * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags);
+int ESECT fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags);

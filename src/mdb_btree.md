@@ -10,7 +10,7 @@ Implements B-tree structural operations for maintaining tree balance after inser
 - `mdb_page_split(mc, newkey, newdata, newpgno, nflags)` - Split full page and insert new node
 - `mdb_page_merge(csrc, cdst)` - Merge source page into destination during deletion
 - `mdb_rebalance(mc)` - Rebalance tree after deletion when fill factor drops
-- `mdb_cursor_copy(csrc, cdst)` - Copy cursor state (helper for tree operations)
+- `fds_cursor_copy(csrc, cdst)` - Copy cursor state (helper for tree operations)
 
 **Function Behaviors:**
 
@@ -99,7 +99,7 @@ else:  // non-root page
 **Dependencies:**
 - `mdb_node.h` - Node operations (`mdb_node_add`, `mdb_node_del`, `mdb_node_search`)
 - `mdb_page.h` - Page operations (`mdb_page_new`, `mdb_page_touch`, `mdb_page_loose`)
-- `mdb_cursor.h` - Cursor navigation (`mdb_cursor_sibling`, `mdb_cursor_pop`)
+- `mdb_cursor.h` - Cursor navigation (`fds_cursor_sibling`, `fds_cursor_pop`)
 
 **Invariants:**
 - Tree height consistent across all paths
