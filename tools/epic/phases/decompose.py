@@ -12,12 +12,13 @@ if TYPE_CHECKING:
 
 from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
-from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, format_requirements
+from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, format_requirements
 from ..state import EpicState, SubtaskState, Status, create_subtask_state, save_state
 
 logger = logging.getLogger("epic")
 
 MAX_REPLAN_ATTEMPTS = 2  # How many times to try re-planning after failures
+MAX_PARENT_VERIFY_ATTEMPTS = 2  # How many times to amend plan before failing
 
 
 async def run_decompose(
@@ -91,7 +92,43 @@ async def run_decompose(
             save_state(state, project_root)
 
         if all_done:
-            break
+            # All subtasks completed - verify parent objectives
+            state.parent_verify_attempts += 1
+
+            if state.parent_verify_attempts > MAX_PARENT_VERIFY_ATTEMPTS:
+                raise DecomposeError(
+                    f"Parent objectives not met after {MAX_PARENT_VERIFY_ATTEMPTS} verification cycles"
+                )
+
+            logger.info(f"  → Verifying parent objectives (attempt {state.parent_verify_attempts}/{MAX_PARENT_VERIFY_ATTEMPTS})")
+            emitter.parent_verify_started(
+                state.task_id,
+                state.parent_verify_attempts,
+                MAX_PARENT_VERIFY_ATTEMPTS,
+            )
+
+            result_type, additional_subtasks = await _verify_parent_objectives(
+                state, project_root, claude
+            )
+
+            emitter.parent_verify_completed(
+                state.task_id,
+                result_type,
+                len(additional_subtasks) if additional_subtasks else 0,
+            )
+
+            if result_type == "OBJECTIVES_MET":
+                logger.info("  → Parent objectives verified")
+                break
+            elif result_type == "GAPS_ADDRESSABLE":
+                logger.info(f"  → Gaps found, adding {len(additional_subtasks)} subtasks")
+                await _amend_plan_with_subtasks(state, project_root, additional_subtasks)
+                # Continue loop to execute new subtasks
+                continue
+            else:  # GAPS_UNADDRESSABLE
+                raise DecomposeError(
+                    "Parent task objectives cannot be met: fundamental gaps exist"
+                )
 
         if failed_subtask:
             replan_attempts += 1
@@ -208,6 +245,90 @@ async def _replan_subtasks(
         state.subtasks.append(subtask_entry)
 
     # Save parent state (includes all embedded subtasks)
+    save_state(state, project_root)
+
+
+async def _verify_parent_objectives(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+) -> Tuple[str, List[Tuple[str, str]]]:
+    """
+    Verify parent task objectives are met after all subtasks complete.
+
+    Returns:
+        Tuple of (result_type, additional_subtasks)
+        - result_type: "OBJECTIVES_MET", "GAPS_ADDRESSABLE", "GAPS_UNADDRESSABLE"
+        - additional_subtasks: List of (description, verification) for GAPS_ADDRESSABLE
+    """
+    completed = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
+
+    prompt = PARENT_VERIFY.format(
+        problem_description=state.problem.description,
+        requirements=format_requirements(state.problem.requirements),
+        solution_approach=state.research.solution_approach,
+        completed_subtasks="\n".join(f"- {d}" for d in completed) if completed else "(none)",
+        verification_criteria=state.verification_criteria or "(none specified)",
+    )
+
+    response = await claude.invoke(prompt, continue_session=True)
+    return _parse_parent_verify_response(response.result)
+
+
+def _parse_parent_verify_response(response: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """Parse PARENT_VERIFY response to extract result and additional subtasks."""
+    # Look for RESULT: line
+    result_match = re.search(
+        r"RESULT:\s*(OBJECTIVES_MET|GAPS_ADDRESSABLE|GAPS_UNADDRESSABLE)",
+        response,
+        re.IGNORECASE,
+    )
+    if not result_match:
+        # Default to unaddressable if parse fails
+        logger.warning("Failed to parse parent verify response, defaulting to GAPS_UNADDRESSABLE")
+        return ("GAPS_UNADDRESSABLE", [])
+
+    result_type = result_match.group(1).upper()
+
+    if result_type == "GAPS_ADDRESSABLE":
+        # Parse ADDITIONAL_SUBTASKS section using existing parse_subtasks logic
+        subtasks = parse_subtasks(response, section_marker="ADDITIONAL_SUBTASKS:")
+        if not subtasks:
+            logger.warning("GAPS_ADDRESSABLE but no subtasks found, treating as GAPS_UNADDRESSABLE")
+            return ("GAPS_UNADDRESSABLE", [])
+        return (result_type, subtasks)
+
+    return (result_type, [])
+
+
+async def _amend_plan_with_subtasks(
+    state: EpicState,
+    project_root: Path,
+    new_subtask_data: List[Tuple[str, str]],
+) -> None:
+    """Add additional subtasks to address gaps in parent objectives."""
+    logger.info(f"  → Amending plan with {len(new_subtask_data)} additional subtasks")
+
+    # Add new subtasks (embedded in parent)
+    descriptions = [d for d, _ in new_subtask_data]
+    # Include completed subtasks in sibling context
+    completed_descriptions = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
+
+    for i, (description, verification) in enumerate(new_subtask_data):
+        siblings = [d for j, d in enumerate(descriptions) if j != i]
+        siblings.extend(completed_descriptions)
+
+        subtask_state = create_subtask_state(state, description, siblings, verification)
+
+        subtask_entry = SubtaskState(
+            task_id=subtask_state.task_id,
+            description=description,
+            status=Status.PENDING,
+            embedded_state=subtask_state,
+            verification_criteria=verification,
+        )
+        state.subtasks.append(subtask_entry)
+
     save_state(state, project_root)
 
 

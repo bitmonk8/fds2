@@ -103,6 +103,14 @@ class EventEmitter(ABC):
     ) -> None:
         """Emit when subtask replanning begins after a failure."""
 
+    @abstractmethod
+    def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
+        """Emit when parent task verification begins after all subtasks complete."""
+
+    @abstractmethod
+    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+        """Emit when parent task verification completes."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -180,6 +188,12 @@ class NullEmitter(EventEmitter):
         attempt: int,
         max_attempts: int,
     ) -> None:
+        pass
+
+    def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
+        pass
+
+    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
         pass
 
 
@@ -299,3 +313,13 @@ class TUIEmitter(EventEmitter):
         from .tui.events import ReplanStarted
 
         self.app.post_message(ReplanStarted(task_id, failed_subtask, attempt, max_attempts))
+
+    def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
+        from .tui.events import ParentVerifyStarted
+
+        self.app.post_message(ParentVerifyStarted(task_id, attempt, max_attempts))
+
+    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+        from .tui.events import ParentVerifyCompleted
+
+        self.app.post_message(ParentVerifyCompleted(task_id, result, gaps_count))

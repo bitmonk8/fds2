@@ -25,6 +25,8 @@ from .events import (
     ExecuteSubPhaseStarted,
     LogMessage,
     OrchestratorComplete,
+    ParentVerifyCompleted,
+    ParentVerifyStarted,
     PhaseCompleted,
     PhaseStarted,
     ReplanStarted,
@@ -372,6 +374,24 @@ class EpicApp(App):
         """Handle subtask replanning after failure."""
         worklog = self.query_one("#worklog", WorkLog)
         worklog.add_replan(event.failed_subtask, event.attempt, event.max_attempts)
+        self.call_later(self._take_screenshot)
+
+    def on_parent_verify_started(self, event: ParentVerifyStarted) -> None:
+        """Handle parent task verification start."""
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_activity(
+            f"Verifying parent objectives (attempt {event.attempt}/{event.max_attempts})..."
+        )
+
+    def on_parent_verify_completed(self, event: ParentVerifyCompleted) -> None:
+        """Handle parent task verification completion."""
+        worklog = self.query_one("#worklog", WorkLog)
+        if event.result == "OBJECTIVES_MET":
+            worklog.add_activity("Parent objectives verified")
+        elif event.result == "GAPS_ADDRESSABLE":
+            worklog.add_activity(f"Gaps found, adding {event.gaps_count} subtasks")
+        else:
+            worklog.add_activity("Parent objectives unaddressable")
         self.call_later(self._take_screenshot)
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:

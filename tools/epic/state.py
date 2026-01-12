@@ -126,6 +126,9 @@ class EpicState:
     error: ErrorState = field(default_factory=ErrorState)
     token_metrics: TokenMetrics = field(default_factory=TokenMetrics)
 
+    # Parent verification (after subtasks complete)
+    parent_verify_attempts: int = 0
+
     # Inherited context for subtasks
     parent_problem_description: str = ""
     parent_research_summary: str = ""
@@ -148,6 +151,7 @@ class EpicState:
             "subtasks": [s.to_dict() for s in self.subtasks],
             "execution": asdict(self.execution),
             "error": asdict(self.error),
+            "parent_verify_attempts": self.parent_verify_attempts,
             "parent_problem_description": self.parent_problem_description,
             "parent_research_summary": self.parent_research_summary,
             "sibling_descriptions": self.sibling_descriptions,
@@ -203,6 +207,7 @@ class EpicState:
             recoverable=error_data.get("recoverable"),
         )
 
+        state.parent_verify_attempts = data.get("parent_verify_attempts", 0)
         state.parent_problem_description = data.get("parent_problem_description", "")
         state.parent_research_summary = data.get("parent_research_summary", "")
         state.sibling_descriptions = data.get("sibling_descriptions", [])

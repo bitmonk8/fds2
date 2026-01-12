@@ -303,7 +303,7 @@ Fixed in `tools/epic/tui/widgets.py:90-91`. Changed from `self.input_tokens + se
 
 ---
 
-## 11. Parent Task Verification
+## 11. Parent Task Verification ✅ COMPLETED
 
 ### Problem
 When all subtasks complete, parent auto-completes without verifying its own objectives. Wrong assumptions during decomposition aren't caught.
@@ -320,29 +320,19 @@ Add parent verification step after all subtasks complete:
 - `tools/epic/prompts.py`: Add PARENT_VERIFY prompt
 - `tools/epic/state.py`: May need parent verification state field
 
-### Current Flow
-```python
-for subtask in state.subtasks:
-    await _run_subtask(subtask, ...)
-# Parent auto-completes here - NO VERIFICATION
-```
-
-### New Flow
-```python
-for subtask in state.subtasks:
-    await _run_subtask(subtask, ...)
-
-# NEW: Verify parent objectives
-verified = await _verify_parent_objectives(state)
-if not verified:
-    if can_replan:
-        await _amend_plan_for_missing_objectives(state)
-    else:
-        raise TaskFailedError("Unable to meet parent objectives")
-```
-
 ### Effort
 Medium-Large - new verification logic and prompts.
+
+### Resolution
+Implemented in multiple files:
+1. `tools/epic/state.py`: Added `parent_verify_attempts` field to EpicState for tracking attempts
+2. `tools/epic/prompts.py`: Added `PARENT_VERIFY` prompt with three response types: OBJECTIVES_MET, GAPS_ADDRESSABLE, GAPS_UNADDRESSABLE
+3. `tools/epic/tui/events.py`: Added `ParentVerifyStarted` and `ParentVerifyCompleted` events
+4. `tools/epic/event_emitter.py`: Added emitter methods for new events to EventEmitter, NullEmitter, TUIEmitter
+5. `tools/epic/phases/decompose.py`: Added `_verify_parent_objectives()`, `_parse_parent_verify_response()`, `_amend_plan_with_subtasks()` functions; integrated verification into main loop after all subtasks complete
+6. `tools/epic/tui/app.py`: Added handlers for UI feedback
+
+Flow: After all subtasks complete, invoke Claude with PARENT_VERIFY prompt. If OBJECTIVES_MET, complete. If GAPS_ADDRESSABLE, add new subtasks and continue loop. If GAPS_UNADDRESSABLE, fail. Max 2 verification cycles before failing.
 
 ---
 
@@ -356,5 +346,5 @@ Medium-Large - new verification logic and prompts.
 6. ~~**#5 + #6 Flatten Verify/Execute** - Medium, combine into one change~~ ✅
 7. ~~**#9 Replan on Failure** - Small-Medium, verify existing functionality~~ ✅
 8. ~~**#7 Click-to-Jump** - Medium-Large, significant UX improvement~~ ✅
-9. **#11 Parent Verification** - Medium-Large, correctness improvement
+9. ~~**#11 Parent Verification** - Medium-Large, correctness improvement~~ ✅
 10. **#8 Full Decomposition** - Large, major architectural change

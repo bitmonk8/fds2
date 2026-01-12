@@ -207,3 +207,23 @@ class ReplanStarted(Message):
         self.attempt = attempt
         self.max_attempts = max_attempts
         super().__init__()
+
+
+class ParentVerifyStarted(Message):
+    """Emitted when parent task verification begins after all subtasks complete."""
+
+    def __init__(self, task_id: str, attempt: int, max_attempts: int) -> None:
+        self.task_id = task_id
+        self.attempt = attempt
+        self.max_attempts = max_attempts
+        super().__init__()
+
+
+class ParentVerifyCompleted(Message):
+    """Emitted when parent task verification completes."""
+
+    def __init__(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+        self.task_id = task_id
+        self.result = result  # "OBJECTIVES_MET", "GAPS_ADDRESSABLE", "GAPS_UNADDRESSABLE"
+        self.gaps_count = gaps_count
+        super().__init__()

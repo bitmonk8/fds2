@@ -457,6 +457,56 @@ REVISED_SUBTASKS:
 
 Only include subtasks that still need to be done. Do NOT include already-completed subtasks."""
 
+# Parent verification after all subtasks complete
+PARENT_VERIFY = """Verify that the parent task's original objectives have been met.
+
+ORIGINAL PROBLEM:
+{problem_description}
+
+ORIGINAL REQUIREMENTS:
+{requirements}
+
+SOLUTION APPROACH:
+{solution_approach}
+
+COMPLETED SUBTASKS:
+{completed_subtasks}
+
+VERIFICATION CRITERIA (if specified):
+{verification_criteria}
+
+Analyze whether ALL original requirements have been satisfied by the completed subtasks.
+For each requirement, determine if it has been:
+1. Fully satisfied (cite specific subtask that addressed it)
+2. Partially satisfied (explain what's missing)
+3. Not addressed (explain gap)
+
+RESPONSE FORMAT:
+If all requirements are satisfied:
+RESULT: OBJECTIVES_MET
+EVIDENCE:
+- Requirement 1: <which subtask satisfied it>
+- Requirement 2: <which subtask satisfied it>
+...
+
+If gaps exist but can be addressed with additional subtasks:
+RESULT: GAPS_ADDRESSABLE
+GAPS:
+- <gap 1: what's missing and why>
+ADDITIONAL_SUBTASKS:
+1. <description> | VERIFY: <verification criteria>
+2. <description> | VERIFY: <verification criteria>
+...
+
+If gaps exist that CANNOT be addressed (conflicting requirements, fundamental blocker):
+RESULT: GAPS_UNADDRESSABLE
+REASON: <explanation of why the parent task cannot be completed>
+
+IMPORTANT:
+- Only mark GAPS_UNADDRESSABLE if there is a fundamental blocker
+- Prefer GAPS_ADDRESSABLE when additional work could resolve the issue
+- Be specific about which requirements are not met"""
+
 # Subtask context template
 
 SUBTASK_CONTEXT = """PARENT CONTEXT:
