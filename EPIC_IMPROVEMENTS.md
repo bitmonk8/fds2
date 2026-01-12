@@ -20,7 +20,7 @@ Small - prompt text changes only.
 
 ---
 
-## 2. Right View Text Cutoff
+## 2. Right View Text Cutoff ✅ COMPLETED
 
 ### Problem
 Text in WorkLog (right panel) is truncated horizontally.
@@ -36,6 +36,9 @@ Investigate RichLog widget configuration in `tools/epic/tui/widgets.py:374-480`.
 
 ### Effort
 Small - widget configuration change.
+
+### Resolution
+Fixed in `tools/epic/tui/widgets.py:390`. Added `wrap=True` parameter to RichLog instantiation.
 
 ---
 

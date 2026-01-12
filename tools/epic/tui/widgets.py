@@ -387,7 +387,7 @@ class WorkLog(Widget):
         self._phase_start_time: Optional[datetime] = None
 
     def compose(self) -> ComposeResult:
-        yield RichLog(id="worklog", highlight=True, markup=True, auto_scroll=True)
+        yield RichLog(id="worklog", highlight=True, markup=True, auto_scroll=True, wrap=True)
 
     def _get_log(self) -> RichLog:
         return self.query_one("#worklog", RichLog)
