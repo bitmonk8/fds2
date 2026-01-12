@@ -1627,6 +1627,34 @@ mdb_cursor_adjust(MDB_cursor *mc, func)
 
 
 #ifdef MDB_VL32
+/** RAII guard for pthread_mutex_t to ensure proper unlock on scope exit. */
+namespace {
+class MutexGuard {
+	pthread_mutex_t* mutex_;
+	bool locked_;
+public:
+	explicit MutexGuard(pthread_mutex_t* m) noexcept
+		: mutex_(m), locked_(false) {}
+
+	void lock() noexcept {
+		pthread_mutex_lock(mutex_);
+		locked_ = true;
+	}
+
+	void unlock() noexcept {
+		if (locked_) {
+			pthread_mutex_unlock(mutex_);
+			locked_ = false;
+		}
+	}
+
+	~MutexGuard() { unlock(); }
+
+	MutexGuard(const MutexGuard&) = delete;
+	MutexGuard& operator=(const MutexGuard&) = delete;
+};
+} // anonymous namespace
+
 /** Map a read-only page.
  * There are two levels of tracking in use, a per-txn list and a per-env list.
  * ref'ing and unref'ing the per-txn list is faster since it requires no
@@ -1680,13 +1708,9 @@ static int
 mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 {
 	MDB_env *const env = txn->mt_env;
-	MDB_page *p;
 	MDB_ID3L const tl = txn->mt_rpages;
 	MDB_ID3L const el = env->me_rpages;
-	MDB_ID3 id3;
-	unsigned x;
-	pgno_t pgno;
-	int rc, retries = 1;
+	int retries = 1;
 #ifdef _WIN32
 	LARGE_INTEGER off;
 	SIZE_T len;
@@ -1709,19 +1733,35 @@ mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 	 * return the correct pointer at the end.
 	 */
 	const unsigned rem = pg0 & (MDB_RPAGE_CHUNK-1);
-	pgno = pg0 ^ rem;
+	pgno_t pgno = pg0 ^ rem;
 
+	MDB_ID3 id3;
 	id3.mid = 0;
-	x = mdb_mid3l_search(tl, pgno);
+	unsigned x = mdb_mid3l_search(tl, pgno);
+
+	/* Helper to compute final page pointer and return success */
+	auto return_success = [&]() -> int {
+		MDB_page* p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
+#if MDB_DEBUG	/* we don't need this check any more */
+		if (IS_OVERFLOW(p)) {
+			mdb_tassert(txn, p->mp_pages + rem <= id3.mcnt);
+		}
+#endif
+		*ret = p;
+		return MDB_SUCCESS;
+	};
+
+	/* Check if found in local txn page list */
 	if (x <= tl[0].mid && tl[x].mid == pgno) {
 		if (x != tl[0].mid && tl[x+1].mid == pg0)
 			x++;
 		/* check for overflow size */
-		p = (MDB_page *)((char *)tl[x].mptr + rem * env->me_psize);
+		MDB_page* p = (MDB_page *)((char *)tl[x].mptr + rem * env->me_psize);
 		if (IS_OVERFLOW(p) && p->mp_pages + rem > tl[x].mcnt) {
 			id3.mcnt = p->mp_pages + rem;
 			len = id3.mcnt * env->me_psize;
 			SET_OFF(off, pgno * env->me_psize);
+			int rc;
 			MAP(rc, env, id3.mptr, len, off);
 			if (rc)
 				return rc;
@@ -1733,16 +1773,16 @@ mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 				 * this id3 instead of searching for a match.
 				 */
 				id3.mid = pg0;
-				goto notlocal;
+				/* Fall through to notlocal section below */
 			} else {
 				/* ignore the mapping we got from env, use new one */
 				tl[x].mptr = id3.mptr;
 				tl[x].mcnt = id3.mcnt;
 				/* if no active ref, see if we can replace in env */
 				if (!tl[x].mref) {
-					unsigned i;
-					pthread_mutex_lock(&env->me_rpmutex);
-					i = mdb_mid3l_search(el, tl[x].mid);
+					MutexGuard guard(&env->me_rpmutex);
+					guard.lock();
+					unsigned i = mdb_mid3l_search(el, tl[x].mid);
 					if (el[i].mref == 1) {
 						/* just us, replace it */
 						munmap(el[i].mptr, el[i].mcnt * env->me_psize);
@@ -1752,23 +1792,30 @@ mdb_rpage_get(MDB_txn *txn, pgno_t pg0, MDB_page **ret)
 						/* there are others, remove ourself */
 						el[i].mref--;
 					}
-					pthread_mutex_unlock(&env->me_rpmutex);
+					/* guard unlocks automatically */
 				}
+				/* Success path - update id3 and return */
+				id3.mptr = tl[x].mptr;
+				id3.mcnt = tl[x].mcnt;
+				tl[x].mref++;
+				return return_success();
 			}
+		} else {
+			/* No overflow remapping needed - success path */
+			id3.mptr = tl[x].mptr;
+			id3.mcnt = tl[x].mcnt;
+			tl[x].mref++;
+			return return_success();
 		}
-		id3.mptr = tl[x].mptr;
-		id3.mcnt = tl[x].mcnt;
-		tl[x].mref++;
-		goto ok;
 	}
 
-notlocal:
+	/* notlocal section: purge and search */
 	if (tl[0].mid >= MDB_TRPAGE_MAX - txn->mt_rpcheck) {
-		unsigned y;
 		/* purge unref'd pages from our list and unref in env */
-		pthread_mutex_lock(&env->me_rpmutex);
-retry:
-		y = 0;
+		MutexGuard guard(&env->me_rpmutex);
+		guard.lock();
+
+		unsigned y = 0;
 		for (unsigned i = 1; i <= tl[0].mid; i++) {
 			if (!tl[i].mref) {
 				if (!y) y = i;
@@ -1781,7 +1828,8 @@ retry:
 				el[x].mref--;
 			}
 		}
-		pthread_mutex_unlock(&env->me_rpmutex);
+		guard.unlock();
+
 		if (!y) {
 			/* we didn't find any unref'd chunks.
 			 * if we're out of room, fail.
@@ -1805,10 +1853,15 @@ retry:
 				txn->mt_rpcheck *= 2;
 		}
 	}
+
 	if (tl[0].mid < MDB_TRPAGE_SIZE) {
 		id3.mref = 1;
-		if (id3.mid)
-			goto found;
+		if (id3.mid) {
+			/* Already have id3.mid set from overflow handling above */
+			mdb_mid3l_insert(tl, &id3);
+			return return_success();
+		}
+
 		/* don't map past last written page in read-only envs */
 		if ((env->me_flags & MDB_RDONLY) && pgno + MDB_RPAGE_CHUNK-1 > txn->mt_last_pgno)
 			id3.mcnt = txn->mt_last_pgno + 1 - pgno;
@@ -1818,99 +1871,100 @@ retry:
 		id3.mid = pgno;
 
 		/* search for page in env */
-		pthread_mutex_lock(&env->me_rpmutex);
+		MutexGuard guard(&env->me_rpmutex);
+		guard.lock();
+
 		x = mdb_mid3l_search(el, pgno);
 		if (x <= el[0].mid && el[x].mid == pgno) {
 			id3.mptr = el[x].mptr;
 			id3.mcnt = el[x].mcnt;
 			/* check for overflow size */
-			p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
+			MDB_page* p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
 			if (IS_OVERFLOW(p) && p->mp_pages + rem > id3.mcnt) {
 				id3.mcnt = p->mp_pages + rem;
 				len = id3.mcnt * env->me_psize;
 				SET_OFF(off, pgno * env->me_psize);
+				int rc;
 				MAP(rc, env, id3.mptr, len, off);
 				if (rc)
-					goto fail;
+					return rc;  /* guard auto-unlocks */
 				if (!el[x].mref) {
 					munmap(el[x].mptr, env->me_psize * el[x].mcnt);
 					el[x].mptr = id3.mptr;
 					el[x].mcnt = id3.mcnt;
 				} else {
 					id3.mid = pg0;
-					pthread_mutex_unlock(&env->me_rpmutex);
-					goto found;
+					guard.unlock();
+					mdb_mid3l_insert(tl, &id3);
+					return return_success();
 				}
 			}
 			el[x].mref++;
-			pthread_mutex_unlock(&env->me_rpmutex);
-			goto found;
+			guard.unlock();
+			mdb_mid3l_insert(tl, &id3);
+			return return_success();
 		}
-		if (el[0].mid >= MDB_ERPAGE_MAX - env->me_rpcheck) {
-			/* purge unref'd pages */
-			unsigned y = 0;
-			for (unsigned i = 1; i <= el[0].mid; i++) {
-				if (!el[i].mref) {
-					if (!y) y = i;
-					munmap(el[i].mptr, env->me_psize * el[i].mcnt);
+
+		/* Retry loop for purging env pages */
+		for (;;) {
+			if (el[0].mid >= MDB_ERPAGE_MAX - env->me_rpcheck) {
+				/* purge unref'd pages */
+				unsigned y = 0;
+				for (unsigned i = 1; i <= el[0].mid; i++) {
+					if (!el[i].mref) {
+						if (!y) y = i;
+						munmap(el[i].mptr, env->me_psize * el[i].mcnt);
+					}
+				}
+				if (!y) {
+					if (retries) {
+						/* see if we can unref some local pages */
+						retries--;
+						id3.mid = 0;
+						continue;  /* retry loop */
+					}
+					if (el[0].mid >= MDB_ERPAGE_MAX) {
+						return MDB_MAP_FULL;  /* guard auto-unlocks */
+					}
+					env->me_rpcheck /= 2;
+				} else {
+					for (unsigned i = y + 1; i <= el[0].mid; i++)
+						if (el[i].mref)
+							el[y++] = el[i];
+					el[0].mid = y-1;
+					if (!env->me_rpcheck)
+						env->me_rpcheck = 1;
+					while (env->me_rpcheck < el[0].mid && env->me_rpcheck < MDB_ERPAGE_SIZE/2)
+						env->me_rpcheck *= 2;
 				}
 			}
-			if (!y) {
-				if (retries) {
-					/* see if we can unref some local pages */
-					retries--;
-					id3.mid = 0;
-					goto retry;
-				}
-				if (el[0].mid >= MDB_ERPAGE_MAX) {
-					pthread_mutex_unlock(&env->me_rpmutex);
-					return MDB_MAP_FULL;
-				}
-				env->me_rpcheck /= 2;
-			} else {
-				for (unsigned i = y + 1; i <= el[0].mid; i++)
-					if (el[i].mref)
-						el[y++] = el[i];
-				el[0].mid = y-1;
-				if (!env->me_rpcheck)
-					env->me_rpcheck = 1;
-				while (env->me_rpcheck < el[0].mid && env->me_rpcheck < MDB_ERPAGE_SIZE/2)
-					env->me_rpcheck *= 2;
-			}
+			break;  /* exit retry loop */
 		}
+
 		SET_OFF(off, pgno * env->me_psize);
+		int rc;
 		MAP(rc, env, id3.mptr, len, off);
-		if (rc) {
-fail:
-			pthread_mutex_unlock(&env->me_rpmutex);
-			return rc;
-		}
+		if (rc)
+			return rc;  /* guard auto-unlocks */
+
 		/* check for overflow size */
-		p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
+		MDB_page* p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
 		if (IS_OVERFLOW(p) && p->mp_pages + rem > id3.mcnt) {
 			id3.mcnt = p->mp_pages + rem;
 			munmap(id3.mptr, len);
 			len = id3.mcnt * env->me_psize;
 			MAP(rc, env, id3.mptr, len, off);
 			if (rc)
-				goto fail;
+				return rc;  /* guard auto-unlocks */
 		}
 		mdb_mid3l_insert(el, &id3);
-		pthread_mutex_unlock(&env->me_rpmutex);
-found:
+		guard.unlock();
+
 		mdb_mid3l_insert(tl, &id3);
+		return return_success();
 	} else {
 		return MDB_TXN_FULL;
 	}
-ok:
-	p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
-#if MDB_DEBUG	/* we don't need this check any more */
-	if (IS_OVERFLOW(p)) {
-		mdb_tassert(txn, p->mp_pages + rem <= id3.mcnt);
-	}
-#endif
-	*ret = p;
-	return MDB_SUCCESS;
 }
 #endif
 
@@ -1932,13 +1986,14 @@ mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 	MDB_txn *const txn = mc->mc_txn;
 	MDB_page *p = nullptr;
 	int level = 0;
+	bool load_from_map = false;
 
-	if (! (mc->mc_flags & (C_ORIG_RDONLY|C_WRITEMAP))) {
+	if (!(mc->mc_flags & (C_ORIG_RDONLY|C_WRITEMAP))) {
 		MDB_txn *tx2 = txn;
 		level = 1;
+		bool found = false;
 		do {
 			MDB_ID2L const dl = tx2->mt_u.dirty_list;
-			unsigned x = 0;
 			/* Spilled pages were dirtied in this txn and flushed
 			 * because the dirty list got full. Bring this page
 			 * back in from the map (but don't unspill it here,
@@ -1946,45 +2001,60 @@ mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 			 */
 			if (tx2->mt_spill_pgs) {
 				const MDB_ID pn = pgno << 1;
-				x = mdb_midl_search(tx2->mt_spill_pgs, pn);
+				unsigned x = mdb_midl_search(tx2->mt_spill_pgs, pn);
 				if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
-					goto mapped;
+					load_from_map = true;
+					found = true;
+					break;
 				}
 			}
 			if (dl[0].mid) {
 				const unsigned x = mdb_mid2l_search(dl, pgno);
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					p = (MDB_page *)dl[x].mptr;
-					goto done;
+					found = true;
+					break;
 				}
 			}
 			level++;
 		} while ((tx2 = tx2->mt_parent) != nullptr);
+
+		/* If found in dirty list (not spilled), return directly */
+		if (found && !load_from_map) {
+			*ret = p;
+			if (lvl)
+				*lvl = level;
+			return MDB_SUCCESS;
+		}
 	}
 
-	if (pgno >= txn->mt_next_pgno) {
+	/* Either not found in dirty lists, or found in spill list (load_from_map) */
+	if (!load_from_map && pgno >= txn->mt_next_pgno) {
 		DPRINTF(("page %" Yu" not found", pgno));
 		txn->mt_flags |= MDB_TXN_ERROR;
 		return MDB_PAGE_NOTFOUND;
 	}
 
-	level = 0;
+	if (!load_from_map) {
+		level = 0;
+	}
 
-mapped:
-	{
+	/* Load page from mmap */
 #ifdef MDB_VL32
+	{
 		int rc = mdb_rpage_get(txn, pgno, &p);
 		if (rc) {
 			txn->mt_flags |= MDB_TXN_ERROR;
 			return rc;
 		}
+	}
 #else
+	{
 		MDB_env *const env = txn->mt_env;
 		p = (MDB_page *)(env->me_map + env->me_psize * pgno);
-#endif
 	}
+#endif
 
-done:
 	*ret = p;
 	if (lvl)
 		*lvl = level;
@@ -1999,8 +2069,7 @@ int
 mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
 {
 	MDB_txn *const txn = mc->mc_txn;
-	pgno_t pg = mp->mp_pgno;
-	unsigned x = 0;
+	const pgno_t pg = mp->mp_pgno;
 	const unsigned ovpages = mp->mp_pages;
 	MDB_env *const env = txn->mt_env;
 	const MDB_IDL sl = txn->mt_spill_pgs;
@@ -2015,58 +2084,62 @@ mdb_ovpage_free(MDB_cursor *mc, MDB_page *mp)
 	 * Unsupported in nested txns: They would need to hide the page
 	 * range in ancestor txns' dirty and spilled lists.
 	 */
+	unsigned x = 0;
 	if (env->me_pghead &&
 		!txn->mt_parent &&
 		((mp->mp_flags & P_DIRTY) ||
 		 (sl && (x = mdb_midl_search(sl, pn)) <= sl[0] && sl[x] == pn)))
 	{
-		unsigned i = 0;
-		unsigned j = 0;
-		pgno_t *mop = nullptr;
-		MDB_ID2 *dl = nullptr;
-		MDB_ID2 ix = {};
-		MDB_ID2 iy = {};
-		const int needRc = mdb_midl_need(&env->me_pghead, ovpages);
+		int needRc = mdb_midl_need(&env->me_pghead, ovpages);
 		if (needRc)
 			return needRc;
+
+		/* Helper lambda to insert pages into me_pghead */
+		auto insert_into_pghead = [&]() {
+			pgno_t page = pg;
+			pgno_t* mop = env->me_pghead;
+			unsigned j = (unsigned)mop[0] + ovpages;
+			unsigned i;
+			for (i = (unsigned)mop[0]; i && mop[i] < pg; i--)
+				mop[j--] = mop[i];
+			while (j > i)
+				mop[j--] = page++;
+			mop[0] += ovpages;
+		};
+
 		if (!(mp->mp_flags & P_DIRTY)) {
 			/* This page is no longer spilled */
 			if (x == sl[0])
 				sl[0]--;
 			else
 				sl[x] |= 1;
-			goto release;
-		}
-		/* Remove from dirty list */
-		dl = txn->mt_u.dirty_list;
-		x = (unsigned)dl[0].mid--;
-		for (ix = dl[x]; ix.mptr != mp; ix = iy) {
-			if (x > 1) {
-				x--;
-				iy = dl[x];
-				dl[x] = ix;
-			} else {
-				mdb_cassert(mc, x > 1);
-				j = (unsigned)++(dl[0].mid);
-				dl[j] = ix;		/* Unsorted. OK when MDB_TXN_ERROR. */
-				txn->mt_flags |= MDB_TXN_ERROR;
-				return MDB_PROBLEM;
+			insert_into_pghead();
+		} else {
+			/* Remove from dirty list */
+			MDB_ID2* dl = txn->mt_u.dirty_list;
+			x = (unsigned)dl[0].mid--;
+			MDB_ID2 ix = dl[x];
+			for (; ix.mptr != mp; ) {
+				if (x > 1) {
+					x--;
+					MDB_ID2 iy = dl[x];
+					dl[x] = ix;
+					ix = iy;
+				} else {
+					mdb_cassert(mc, x > 1);
+					unsigned j = (unsigned)++(dl[0].mid);
+					dl[j] = ix;		/* Unsorted. OK when MDB_TXN_ERROR. */
+					txn->mt_flags |= MDB_TXN_ERROR;
+					return MDB_PROBLEM;
+				}
 			}
+			txn->mt_dirty_room++;
+			if (!(env->me_flags & MDB_WRITEMAP))
+				mdb_dpage_free(env, mp);
+			insert_into_pghead();
 		}
-		txn->mt_dirty_room++;
-		if (!(env->me_flags & MDB_WRITEMAP))
-			mdb_dpage_free(env, mp);
-release:
-		/* Insert in me_pghead */
-		mop = env->me_pghead;
-		j = (unsigned)mop[0] + ovpages;
-		for (i = (unsigned)mop[0]; i && mop[i] < pg; i--)
-			mop[j--] = mop[i];
-		while (j>i)
-			mop[j--] = pg++;
-		mop[0] += ovpages;
 	} else {
-		const int appendRc = mdb_midl_append_range(&txn->mt_free_pgs, pg, ovpages);
+		int appendRc = mdb_midl_append_range(&txn->mt_free_pgs, pg, ovpages);
 		if (appendRc)
 			return appendRc;
 	}
