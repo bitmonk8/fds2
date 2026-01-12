@@ -29,6 +29,7 @@
  */
 
 #include "mdb_cursor.h"
+#include "mdb_scope_exit.h"
 #include "mdb_xcursor.h"
 #include "mdb_env.h"
 #include "mdb_page.h"
@@ -1474,8 +1475,6 @@ mdb_cursor_put(MDB_cursor *mc, MDB_val *key, MDB_val *data,
 int
 mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 {
-	int rc;
-
 	if (mc->mc_txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
 		return (mc->mc_txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : MDB_BAD_TXN;
 
@@ -1485,6 +1484,7 @@ mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 	if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mc->mc_pg[mc->mc_top]))
 		return MDB_NOTFOUND;
 
+	int rc = 0;
 	if (!(flags & MDB_NOSPILL) && (rc = mdb_page_spill(mc, nullptr, nullptr)))
 		return rc;
 
@@ -1495,10 +1495,10 @@ mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 	MDB_page *const mp = mc->mc_pg[mc->mc_top];
 	if (!IS_LEAF(mp))
 		return MDB_CORRUPTED;
-	MDB_node *leaf = nullptr;
 	if (IS_LEAF2(mp))
-		goto del_key;
-	leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+		return mdb_cursor_del0(mc);
+
+	MDB_node *leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 		if (flags & MDB_NODUPDATA) {
@@ -1519,13 +1519,12 @@ mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 					void *db = NODEDATA(leaf);
 					memcpy(db, &mc->mc_xcursor->mx_db, sizeof(MDB_db));
 				} else {
-					MDB_cursor *m2;
 					/* shrink fake page */
 					mdb_node_shrink(mp, mc->mc_ki[mc->mc_top]);
 					leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = (MDB_page *)NODEDATA(leaf);
 					/* fix other sub-DB cursors pointed at fake pages on this page */
-					for (m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
+					for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
 						if (m2 == mc || m2->mc_snum < mc->mc_snum) continue;
 						if (!(m2->mc_flags & C_INITIALIZED)) continue;
 						if (m2->mc_pg[mc->mc_top] == mp) {
@@ -1544,33 +1543,36 @@ mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 		if (leaf->mn_flags & F_SUBDATA) {
 			/* add all the child DB's pages to the free list */
 			rc = mdb_drop0(&mc->mc_xcursor->mx_cursor, 0);
-			if (rc)
-				goto fail;
+			if (rc) {
+				mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+				return rc;
+			}
 		}
 	}
 	/* LMDB passes F_SUBDATA in 'flags' to delete a DB record */
 	else if ((leaf->mn_flags ^ flags) & F_SUBDATA) {
-		rc = MDB_INCOMPATIBLE;
-		goto fail;
+		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+		return MDB_INCOMPATIBLE;
 	}
 
 	/* add overflow pages to free list */
 	if (F_ISSET(leaf->mn_flags, F_BIGDATA)) {
-		MDB_page *omp;
 		pgno_t pg;
-
 		memcpy(&pg, NODEDATA(leaf), sizeof(pg));
-		if ((rc = mdb_page_get(mc, pg, &omp, nullptr)) ||
-			(rc = mdb_ovpage_free(mc, omp)))
-			goto fail;
+		MDB_page *omp = nullptr;
+		rc = mdb_page_get(mc, pg, &omp, nullptr);
+		if (rc) {
+			mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+			return rc;
+		}
+		rc = mdb_ovpage_free(mc, omp);
+		if (rc) {
+			mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+			return rc;
+		}
 	}
 
-del_key:
 	return mdb_cursor_del0(mc);
-
-fail:
-	mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
-	return rc;
 }
 
 // Purpose: Public wrapper for mdb_cursor_del_inner with debug tracing
@@ -1620,9 +1622,10 @@ mdb_cursor_del0(MDB_cursor *mc)
 		}
 	}
 	int rc = mdb_rebalance(mc);
-	unsigned int nkeys = 0;
-	if (rc)
-		goto fail;
+	if (rc) {
+		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+		return rc;
+	}
 
 	/* DB is totally empty now, just bail out.
 	 * Other cursors adjustments were already done
@@ -1634,7 +1637,7 @@ mdb_cursor_del0(MDB_cursor *mc)
 	}
 
 	mp = mc->mc_pg[mc->mc_top];
-	nkeys = NUMKEYS(mp);
+	const unsigned int nkeys = NUMKEYS(mp);
 
 	/* Adjust other cursors pointing to mp */
 	for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; !rc && m2; m2 = m2->mc_next) {
@@ -1653,8 +1656,10 @@ mdb_cursor_del0(MDB_cursor *mc)
 						rc = MDB_SUCCESS;
 						continue;
 					}
-					if (rc)
-						goto fail;
+					if (rc) {
+						mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+						return rc;
+					}
 				}
 				if (m3->mc_xcursor && !(m3->mc_flags & C_EOF)) {
 					MDB_node *node = NODEPTR(m3->mc_pg[mc->mc_top], m3->mc_ki[mc->mc_top]);
@@ -1671,8 +1676,10 @@ mdb_cursor_del0(MDB_cursor *mc)
 						} else {
 							mdb_xcursor_init1(m3, node);
 							rc = mdb_cursor_first(&m3->mc_xcursor->mx_cursor, nullptr, nullptr);
-							if (rc)
-								goto fail;
+							if (rc) {
+								mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+								return rc;
+							}
 						}
 					}
 					m3->mc_xcursor->mx_cursor.mc_flags |= C_DEL;
@@ -1681,10 +1688,6 @@ mdb_cursor_del0(MDB_cursor *mc)
 		}
 	}
 	mc->mc_flags |= C_DEL;
-
-fail:
-	if (rc)
-		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
 	return rc;
 }
 

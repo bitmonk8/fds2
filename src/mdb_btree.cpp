@@ -17,6 +17,7 @@
  */
 
 #include "mdb_btree.h"
+#include "mdb_scope_exit.h"
 #include "mdb_cursor.h"
 #include "mdb_txn.h"
 #include "mdb_env.h"
@@ -389,20 +390,12 @@ int
 mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
-	int		 rc = MDB_SUCCESS;
-	int		 new_root = 0;
-	int		 did_split = 0;
 	MDB_env *const env = mc->mc_txn->mt_env;
-	MDB_val	 sepkey, rkey, xdata;
-	MDB_val *rdata = &xdata;
-	MDB_page	*copy = nullptr;
-	MDB_cursor	mn;
 	DKBUF;
 
 	MDB_page *const mp = mc->mc_pg[mc->mc_top];
 	const indx_t newindx = mc->mc_ki[mc->mc_top];
 	int nkeys = NUMKEYS(mp);
-	int split_indx = 0;
 
 	DPRINTF(("-----> splitting %s page %" Yu" and adding [%s] at index %i/%i",
 	    IS_LEAF(mp) ? "leaf" : "branch", mp->mp_pgno,
@@ -410,23 +403,33 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 
 	/* Create a right sibling. */
 	MDB_page *rp = nullptr;
-	rc = mdb_page_new(mc, mp->mp_flags, 1, &rp);
+	int rc = mdb_page_new(mc, mp->mp_flags, 1, &rp);
 	if (rc)
 		return rc;
 	rp->mp_pad = mp->mp_pad;
 	DPRINTF(("new right sibling: page %" Yu, rp->mp_pgno));
+
+	/* Guard for copy page cleanup - will be set later if copy is allocated */
+	MDB_page *copy = nullptr;
+	auto copy_guard = mdb::make_scope_exit([&]{
+		if (copy)
+			mdb_page_free(env, copy);
+	});
 
 	/* Usually when splitting the root page, the cursor
 	 * height is 1. But when called from mdb_update_key,
 	 * the cursor height may be greater because it walks
 	 * up the stack while finding the branch slot to update.
 	 */
+	int new_root = 0;
 	int ptop = 0;
 	if (mc->mc_top < 1) {
 		MDB_page *pp = nullptr;
 		rc = mdb_page_new(mc, P_BRANCH, 1, &pp);
-		if (rc)
-			goto done;
+		if (rc) {
+			mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+			return rc;
+		}
 		/* shift current top to make room for new parent */
 		for (int i = mc->mc_snum; i > 0; i--) {
 			mc->mc_pg[i] = mc->mc_pg[i-1];
@@ -446,7 +449,8 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 			mc->mc_ki[0] = mc->mc_ki[1];
 			mc->mc_db->md_root = mp->mp_pgno;
 			mc->mc_db->md_depth--;
-			goto done;
+			mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+			return rc;
 		}
 		mc->mc_snum++;
 		mc->mc_top++;
@@ -456,10 +460,18 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 		DPRINTF(("parent branch page is %" Yu, mc->mc_pg[ptop]->mp_pgno));
 	}
 
+	MDB_cursor mn;
 	mdb_cursor_copy(mc, &mn);
 	mn.mc_xcursor = nullptr;
 	mn.mc_pg[mn.mc_top] = rp;
 	mn.mc_ki[ptop] = mc->mc_ki[ptop] + 1;
+
+	MDB_val sepkey;
+	MDB_val rkey;
+	MDB_val xdata;
+	MDB_val *rdata = &xdata;
+	int split_indx = 0;
+	int did_split = 0;
 
 	if (nflags & MDB_APPEND) {
 		mn.mc_ki[mn.mc_top] = 0;
@@ -521,8 +533,8 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 			/* grab a page to hold a temporary copy */
 			copy = mdb_page_malloc(mc->mc_txn, 1);
 			if (copy == nullptr) {
-				rc = ENOMEM;
-				goto done;
+				mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+				return ENOMEM;
 			}
 			copy->mp_pgno  = mp->mp_pgno;
 			copy->mp_flags = mp->mp_flags;
@@ -606,8 +618,10 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 		/* We want other splits to find mn when doing fixups */
 		WITH_CURSOR_TRACKING(mn,
 			rc = mdb_page_split(&mn, &sepkey, nullptr, rp->mp_pgno, 0));
-		if (rc)
-			goto done;
+		if (rc) {
+			mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+			return rc;
+		}
 
 		/* root split? */
 		if (mc->mc_snum > snum) {
@@ -639,14 +653,17 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 	if (rc != MDB_SUCCESS) {
 		if (rc == MDB_NOTFOUND) /* improper mdb_cursor_sibling() result */
 			rc = MDB_PROBLEM;
-		goto done;
+		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+		return rc;
 	}
 	if (nflags & MDB_APPEND) {
 		mc->mc_pg[mc->mc_top] = rp;
 		mc->mc_ki[mc->mc_top] = 0;
 		rc = mdb_node_add(mc, 0, newkey, newdata, newpgno, nflags);
-		if (rc)
-			goto done;
+		if (rc) {
+			mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+			return rc;
+		}
 		for (int i = 0; i < mc->mc_top; i++)
 			mc->mc_ki[i] = mn.mc_ki[i];
 	} else if (!IS_LEAF2(mp)) {
@@ -686,8 +703,10 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 			}
 
 			rc = mdb_node_add(mc, j, &rkey, rdata, pgno, flags);
-			if (rc)
-				goto done;
+			if (rc) {
+				mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+				return rc;
+			}
 			if (i == nkeys) {
 				i = 0;
 				j = 0;
@@ -797,10 +816,5 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 	}
 	DPRINTF(("mp left: %d, rp left: %d", SIZELEFT(mp), SIZELEFT(rp)));
 
-done:
-	if (copy)					/* tmp page */
-		mdb_page_free(env, copy);
-	if (rc)
-		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
 	return rc;
 }

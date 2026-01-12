@@ -18,6 +18,7 @@
  */
 
 #include "mdb_dbi.h"
+#include "mdb_scope_exit.h"
 #include "mdb_env.h"        /* For MDB_env, mdb_stat0 */
 #include "mdb_txn.h"        /* For MDB_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
 #include "mdb_cursor.h"     /* For MDB_cursor, cursor functions */
@@ -327,7 +328,6 @@ mdb_drop0(MDB_cursor *mc, int subs)
 	if (rc == MDB_SUCCESS) {
 		MDB_txn *const txn = mc->mc_txn;
 		MDB_cursor mx;
-		unsigned int i;
 
 		/* DUPSORT sub-DBs have no ovpages/DBs. Omit scanning leaves.
 		 * This also avoids any P_LEAF2 pages, which have no nodes.
@@ -344,41 +344,60 @@ mdb_drop0(MDB_cursor *mc, int subs)
 		for (unsigned int refIdx = 0; refIdx < mc->mc_snum; refIdx++)
 			mdb_page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
 #endif
+		auto mx_guard = mdb::make_scope_exit([&]{
+			/* drop refcount for mx's pages */
+			MDB_CURSOR_UNREF(&mx, 0);
+		});
+
 		while (mc->mc_snum > 0) {
 			MDB_page *const mp = mc->mc_pg[mc->mc_top];
 			const unsigned int n = NUMKEYS(mp);
+			unsigned int i = 0;
+			bool do_pop = false;
 			if (IS_LEAF(mp)) {
-				for (i=0; i<n; i++) {
+				for (i = 0; i < n; i++) {
 					MDB_node *const ni = NODEPTR(mp, i);
 					if (ni->mn_flags & F_BIGDATA) {
 						MDB_page *omp = nullptr;
 						pgno_t pg;
 						memcpy(&pg, NODEDATA(ni), sizeof(pg));
 						rc = mdb_page_get(mc, pg, &omp, nullptr);
-						if (rc != 0)
-							goto done;
+						if (rc != 0) {
+							txn->mt_flags |= MDB_TXN_ERROR;
+							mc->mc_flags &= ~C_INITIALIZED;
+							return rc;
+						}
 						mdb_cassert(mc, IS_OVERFLOW(omp));
 						rc = mdb_midl_append_range(&txn->mt_free_pgs,
 							pg, omp->mp_pages);
-						if (rc)
-							goto done;
+						if (rc) {
+							txn->mt_flags |= MDB_TXN_ERROR;
+							mc->mc_flags &= ~C_INITIALIZED;
+							return rc;
+						}
 						mc->mc_db->md_overflow_pages -= omp->mp_pages;
 						if (!mc->mc_db->md_overflow_pages && !subs)
 							break;
 					} else if (subs && (ni->mn_flags & F_SUBDATA)) {
 						mdb_xcursor_init1(mc, ni);
 						rc = mdb_drop0(&mc->mc_xcursor->mx_cursor, 0);
-						if (rc)
-							goto done;
+						if (rc) {
+							txn->mt_flags |= MDB_TXN_ERROR;
+							mc->mc_flags &= ~C_INITIALIZED;
+							return rc;
+						}
 					}
 				}
 				if (!subs && !mc->mc_db->md_overflow_pages)
-					goto pop;
+					do_pop = true;
 			} else {
 				rc = mdb_midl_need(&txn->mt_free_pgs, n);
-				if (rc != 0)
-					goto done;
-				for (i=0; i<n; i++) {
+				if (rc != 0) {
+					txn->mt_flags |= MDB_TXN_ERROR;
+					mc->mc_flags &= ~C_INITIALIZED;
+					return rc;
+				}
+				for (i = 0; i < n; i++) {
 					MDB_node *const ni = NODEPTR(mp, i);
 					const pgno_t pg = NODEPGNO(ni);
 					/* free it */
@@ -387,15 +406,22 @@ mdb_drop0(MDB_cursor *mc, int subs)
 			}
 			if (!mc->mc_top)
 				break;
-			mc->mc_ki[mc->mc_top] = i;
-			rc = mdb_cursor_sibling(mc, 1);
-			if (rc) {
-				if (rc != MDB_NOTFOUND)
-					goto done;
-				/* no more siblings, go back to beginning
-				 * of previous level.
-				 */
-pop:
+			if (!do_pop) {
+				mc->mc_ki[mc->mc_top] = i;
+				rc = mdb_cursor_sibling(mc, 1);
+				if (rc) {
+					if (rc != MDB_NOTFOUND) {
+						txn->mt_flags |= MDB_TXN_ERROR;
+						mc->mc_flags &= ~C_INITIALIZED;
+						return rc;
+					}
+					/* no more siblings, go back to beginning
+					 * of previous level.
+					 */
+					do_pop = true;
+				}
+			}
+			if (do_pop) {
 				mdb_cursor_pop(mc);
 				mc->mc_ki[0] = 0;
 				for (unsigned int level = 1; level < mc->mc_snum; level++) {
@@ -406,11 +432,8 @@ pop:
 		}
 		/* free it */
 		rc = mdb_midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
-done:
 		if (rc)
 			txn->mt_flags |= MDB_TXN_ERROR;
-		/* drop refcount for mx's pages */
-		MDB_CURSOR_UNREF(&mx, 0);
 	} else if (rc == MDB_NOTFOUND) {
 		rc = MDB_SUCCESS;
 	}
@@ -437,13 +460,17 @@ int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 	if (rc)
 		return rc;
 
+	auto cursor_guard = mdb::make_scope_exit([&]{
+		mdb_cursor_close(mc);
+	});
+
 	MDB_TRACE(("%u, %d", dbi, del));
 	rc = mdb_drop0(mc, mc->mc_db->md_flags & MDB_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
 	for (MDB_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(C_INITIALIZED|C_EOF);
 	if (rc)
-		goto leave;
+		return rc;
 
 	/* Can't delete the main DB */
 	if (del && dbi >= CORE_DBS) {
@@ -466,8 +493,6 @@ int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 
 		txn->mt_flags |= MDB_TXN_DIRTY;
 	}
-leave:
-	mdb_cursor_close(mc);
 	return rc;
 }
 
