@@ -93,6 +93,16 @@ class EventEmitter(ABC):
     def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
         """Emit when a verification step completes."""
 
+    @abstractmethod
+    def replan_started(
+        self,
+        task_id: str,
+        failed_subtask: str,
+        attempt: int,
+        max_attempts: int,
+    ) -> None:
+        """Emit when subtask replanning begins after a failure."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -161,6 +171,15 @@ class NullEmitter(EventEmitter):
         pass
 
     def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
+        pass
+
+    def replan_started(
+        self,
+        task_id: str,
+        failed_subtask: str,
+        attempt: int,
+        max_attempts: int,
+    ) -> None:
         pass
 
 
@@ -269,3 +288,14 @@ class TUIEmitter(EventEmitter):
         from .tui.events import VerifyStepCompleted
 
         self.app.post_message(VerifyStepCompleted(task_id, step_name, success, duration_ms))
+
+    def replan_started(
+        self,
+        task_id: str,
+        failed_subtask: str,
+        attempt: int,
+        max_attempts: int,
+    ) -> None:
+        from .tui.events import ReplanStarted
+
+        self.app.post_message(ReplanStarted(task_id, failed_subtask, attempt, max_attempts))

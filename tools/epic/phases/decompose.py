@@ -102,6 +102,12 @@ async def run_decompose(
                 )
 
             logger.info(f"  → Re-planning attempt {replan_attempts}/{MAX_REPLAN_ATTEMPTS}...")
+            emitter.replan_started(
+                state.task_id,
+                failed_subtask.description,
+                replan_attempts,
+                MAX_REPLAN_ATTEMPTS,
+            )
             await _replan_subtasks(state, project_root, claude, failed_subtask)
 
     state.status = Status.COMPLETED

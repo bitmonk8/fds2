@@ -489,6 +489,15 @@ class WorkLog(Widget):
         """Add a visual separator line."""
         self._get_log().write("[dim]────────────────────────────────────────[/dim]")
 
+    def add_replan(self, failed_subtask: str, attempt: int, max_attempts: int) -> None:
+        """Add prominent replan notification after subtask failure."""
+        log = self._get_log()
+        log.write("")
+        log.write("[bold yellow]════════════════════════════════════════[/bold yellow]")
+        log.write(f"[bold yellow]  ⟳ REPLANNING ({attempt}/{max_attempts})[/bold yellow]")
+        log.write(f"[yellow]  Failed: {escape(failed_subtask[:60])}[/yellow]")
+        log.write("[bold yellow]════════════════════════════════════════[/bold yellow]")
+
     def clear(self) -> None:
         """Clear the work log."""
         self._get_log().clear()

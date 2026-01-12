@@ -27,6 +27,7 @@ from .events import (
     OrchestratorComplete,
     PhaseCompleted,
     PhaseStarted,
+    ReplanStarted,
     StateUpdated,
     SubtaskCompleted,
     SubtaskStarted,
@@ -359,4 +360,10 @@ class EpicApp(App):
         worklog = self.query_one("#worklog", WorkLog)
         result = "passed" if event.success else "FAILED"
         worklog.add_activity(f"{event.step_name} {result}")
+        self.call_later(self._take_screenshot)
+
+    def on_replan_started(self, event: ReplanStarted) -> None:
+        """Handle subtask replanning after failure."""
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_replan(event.failed_subtask, event.attempt, event.max_attempts)
         self.call_later(self._take_screenshot)

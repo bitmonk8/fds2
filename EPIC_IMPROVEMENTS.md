@@ -214,7 +214,7 @@ Large - significant restructuring of decompose phase.
 
 ---
 
-## 9. Parent Task Replan on Failure
+## 9. Parent Task Replan on Failure ✅ COMPLETED
 
 ### Problem
 When a subtask completely fails, parent should evaluate if new approach is needed and replan.
@@ -231,6 +231,16 @@ Current code has `_replan_subtasks()` with MAX_REPLAN_ATTEMPTS=2. Verify this wo
 
 ### Effort
 Small-Medium - may be working, needs verification and possible enhancement.
+
+### Resolution
+Investigation confirmed replanning works automatically but lacked UI feedback. Added:
+1. `ReplanStarted` event in `tools/epic/tui/events.py`
+2. `replan_started()` method in `EventEmitter`, `NullEmitter`, `TUIEmitter`
+3. `add_replan()` method in `WorkLog` widget with prominent yellow separator
+4. Event emission in `decompose.py` before `_replan_subtasks()` call
+5. Handler in `app.py` to display replan notification in WorkLog
+
+Now when replanning occurs, users see a prominent yellow banner showing attempt number and failed subtask name.
 
 ---
 
@@ -317,7 +327,7 @@ Medium-Large - new verification logic and prompts.
 4. ~~**#1 Agent Briefing** - Small, improves UX~~ ✅
 5. ~~**#3 Subtask Titles** - Small, improves readability~~ ✅
 6. **#5 + #6 Flatten Verify/Execute** - Medium, combine into one change
-7. **#9 Replan on Failure** - Small-Medium, verify existing functionality
+7. ~~**#9 Replan on Failure** - Small-Medium, verify existing functionality~~ ✅
 8. **#7 Click-to-Jump** - Medium-Large, significant UX improvement
 9. **#11 Parent Verification** - Medium-Large, correctness improvement
 10. **#8 Full Decomposition** - Large, major architectural change

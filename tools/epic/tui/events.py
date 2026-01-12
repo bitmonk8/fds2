@@ -190,3 +190,20 @@ class VerifyStepCompleted(Message):
         self.success = success
         self.duration_ms = duration_ms
         super().__init__()
+
+
+class ReplanStarted(Message):
+    """Emitted when subtask replanning begins after a failure."""
+
+    def __init__(
+        self,
+        task_id: str,
+        failed_subtask: str,
+        attempt: int,
+        max_attempts: int,
+    ) -> None:
+        self.task_id = task_id
+        self.failed_subtask = failed_subtask
+        self.attempt = attempt
+        self.max_attempts = max_attempts
+        super().__init__()
