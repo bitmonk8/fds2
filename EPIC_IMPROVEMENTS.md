@@ -1,6 +1,6 @@
 # Epic Tool Improvements
 
-## 1. Initial Agent Briefing
+## 1. Initial Agent Briefing ✅ COMPLETED
 
 ### Problem
 The requirements capture agent asks about tests unnecessarily. The epic tool auto-runs build/lint/test via `please build`, `please lint`, `please test`. The agent lacks context about what epic provides.
@@ -17,6 +17,9 @@ Update prompts in `tools/epic/prompts.py` (CAPTURE_GREETING, CAPTURE_INITIAL):
 
 ### Effort
 Small - prompt text changes only.
+
+### Resolution
+Fixed in `tools/epic/prompts.py`. Added EPIC CAPABILITIES section to both CAPTURE_GREETING and CAPTURE_INITIAL prompts explaining automatic build/lint/test. Added explicit instructions to never ask about tests or testing infrastructure.
 
 ---
 
@@ -296,10 +299,10 @@ Medium-Large - new verification logic and prompts.
 
 ## Priority Ordering (by dependency and impact)
 
-1. **#10 Token Count** - Small, quick fix, improves accuracy
-2. **#2 Text Cutoff** - Small, improves usability
+1. ~~**#10 Token Count** - Small, quick fix, improves accuracy~~ ✅
+2. ~~**#2 Text Cutoff** - Small, improves usability~~ ✅
 3. **#4 Section Headers** - Small, improves readability
-4. **#1 Agent Briefing** - Small, improves UX
+4. ~~**#1 Agent Briefing** - Small, improves UX~~ ✅
 5. **#3 Subtask Titles** - Small, improves readability
 6. **#5 + #6 Flatten Verify/Execute** - Medium, combine into one change
 7. **#9 Replan on Failure** - Small-Medium, verify existing functionality
