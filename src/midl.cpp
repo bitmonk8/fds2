@@ -258,16 +258,14 @@ mdb_midl_sort( MDB_IDL ids )
 {
 	/* Max possible depth of int-indexed tree * 2 items/level */
 	int istack[sizeof(int)*CHAR_BIT * 2];
-	int i,j,k,l,ir,jstack;
-	MDB_ID a;
-
-	ir = (int)ids[0];
-	l = 1;
-	jstack = 0;
+	int l = 1;
+	int ir = (int)ids[0];
+	int jstack = 0;
 	for(;;) {
 		if (ir - l < SMALL) {	/* Insertion sort */
-			for (j=l+1;j<=ir;j++) {
-				a = ids[j];
+			for (int j=l+1;j<=ir;j++) {
+				MDB_ID a = ids[j];
+				int i;
 				for (i=j-1;i>=1;i--) {
 					if (ids[i] >= a) break;
 					ids[i+1] = ids[i];
@@ -278,7 +276,7 @@ mdb_midl_sort( MDB_IDL ids )
 			ir = istack[jstack--];
 			l = istack[jstack--];
 		} else {
-			k = (l + ir) >> 1;	/* Choose median of left, center, right */
+			int k = (l + ir) >> 1;	/* Choose median of left, center, right */
 			std::swap(ids[k], ids[l+1]);
 			if (ids[l] < ids[ir]) {
 				std::swap(ids[l], ids[ir]);
@@ -289,9 +287,9 @@ mdb_midl_sort( MDB_IDL ids )
 			if (ids[l] < ids[l+1]) {
 				std::swap(ids[l], ids[l+1]);
 			}
-			i = l+1;
-			j = ir;
-			a = ids[l+1];
+			int i = l+1;
+			int j = ir;
+			MDB_ID a = ids[l+1];
 			for(;;) {
 				do i++; while(ids[i] > a);
 				do j--; while(ids[j] < a);
