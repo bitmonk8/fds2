@@ -1071,27 +1071,37 @@ mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_env_write_meta(MDB_txn *txn)
+mdb_env_write_meta(MDB_txn* txn)
 {
-	MDB_meta meta, metab;
-	MDB_OFF_T off;
-	int rc, len;
-	char *ptr;
-#ifdef _WIN32
-	OVERLAPPED ov;
-#endif
-
 	const int toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
 		toggle, txn->mt_dbs[MAIN_DBI].md_root));
 
-	MDB_env *const env = txn->mt_env;
+	MDB_env* const env = txn->mt_env;
 	const unsigned flags = txn->mt_flags | env->me_flags;
-	MDB_meta *const mp = env->me_metas[toggle];
+	MDB_meta* const mp = env->me_metas[toggle];
 	mdb_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
 	/* Persist any increases of mapsize config */
 	if (mapsize < env->me_mapsize)
 		mapsize = env->me_mapsize;
+
+	/* Helper lambdas for common exit paths */
+	auto success_exit = [&]() {
+		/* Memory ordering issues are irrelevant; since the entire writer
+		 * is wrapped by wmutex, all of these changes will become visible
+		 * after the wmutex is unlocked. Since the DB is multi-version,
+		 * readers will get consistent data regardless of how fresh or
+		 * how stale their view of these values is.
+		 */
+		if (env->me_txns)
+			env->me_txns->mti_txnid = txn->mt_txnid;
+		return MDB_SUCCESS;
+	};
+
+	auto fail_exit = [&](int rc) {
+		env->me_flags |= MDB_FATAL_ERROR;
+		return rc;
+	};
 
 #ifndef _WIN32 /* We don't want to ever use MSYNC/FlushViewOfFile in Windows */
 	if (flags & MDB_WRITEMAP) {
@@ -1107,56 +1117,45 @@ mdb_env_write_meta(MDB_txn *txn)
 		mp->mm_txnid = txn->mt_txnid;
 		if (!(flags & (MDB_NOMETASYNC|MDB_NOSYNC))) {
 			unsigned meta_size = env->me_psize;
-			rc = (env->me_flags & MDB_MAPASYNC) ? MS_ASYNC : MS_SYNC;
-			ptr = (char *)mp - PAGEHDRSZ;
+			int sync_flags = (env->me_flags & MDB_MAPASYNC) ? MS_ASYNC : MS_SYNC;
+			char* ptr = (char*)mp - PAGEHDRSZ;
 			/* POSIX msync() requires ptr = start of OS page */
 			const int r2 = (ptr - env->me_map) & (env->me_os_psize - 1);
 			ptr -= r2;
 			meta_size += r2;
-			if (MDB_MSYNC(ptr, meta_size, rc)) {
-				rc = ErrCode();
-				goto fail;
+			if (MDB_MSYNC(ptr, meta_size, sync_flags)) {
+				return fail_exit(ErrCode());
 			}
 		}
-		goto done;
+		return success_exit();
 	}
 #endif
+
+	/* Save old meta values for rollback on failure */
+	MDB_meta metab;
 	metab.mm_txnid = mp->mm_txnid;
 	metab.mm_last_pg = mp->mm_last_pg;
 
+	MDB_meta meta;
 	meta.mm_mapsize = mapsize;
 	meta.mm_dbs[FREE_DBI] = txn->mt_dbs[FREE_DBI];
 	meta.mm_dbs[MAIN_DBI] = txn->mt_dbs[MAIN_DBI];
 	meta.mm_last_pg = txn->mt_next_pgno - 1;
 	meta.mm_txnid = txn->mt_txnid;
 
-	off = offsetof(MDB_meta, mm_mapsize);
-	ptr = (char *)&meta + off;
-	len = (int)(sizeof(MDB_meta) - off);
-	off += (char *)mp - env->me_map;
+	MDB_OFF_T off = offsetof(MDB_meta, mm_mapsize);
+	char* ptr = (char*)&meta + off;
+	const int len = static_cast<int>(sizeof(MDB_meta) - off);
+	off += (char*)mp - env->me_map;
 
 	/* Write to the SYNC fd unless MDB_NOSYNC/MDB_NOMETASYNC.
 	 * (me_mfd goes to the same file as me_fd, but writing to it
 	 * also syncs to disk.  Avoids a separate fdatasync() call.)
 	 */
 	const HANDLE mfd = (flags & (MDB_NOSYNC|MDB_NOMETASYNC)) ? env->me_fd : env->me_mfd;
-#ifdef _WIN32
-	{
-		memset(&ov, 0, sizeof(ov));
-		ov.Offset = (DWORD)off;
-		if (!WriteFile(mfd, ptr, len, (DWORD *)&rc, &ov))
-			rc = -1;
-	}
-#else
-retry_write:
-	rc = pwrite(mfd, ptr, len, off);
-#endif
-	if (rc != len) {
-		rc = rc < 0 ? static_cast<int>(ErrCode()) : EIO;
-#ifndef _WIN32
-		if (rc == EINTR)
-			goto retry_write;
-#endif
+
+	/* Helper to write old meta back on failure (prevents stale pagecache data) */
+	auto write_old_meta_and_fail = [&](int rc) {
 		DPUTS("write failed, disk error?");
 		/* On a failure, the pagecache still contains the new data.
 		 * Write some old data back, to prevent it from being used.
@@ -1165,36 +1164,44 @@ retry_write:
 		meta.mm_last_pg = metab.mm_last_pg;
 		meta.mm_txnid = metab.mm_txnid;
 #ifdef _WIN32
-		memset(&ov, 0, sizeof(ov));
-		ov.Offset = (DWORD)off;
+		OVERLAPPED ov = {};
+		ov.Offset = static_cast<DWORD>(off);
 		WriteFile(env->me_fd, ptr, len, nullptr, &ov);
-		goto fail;  /* fall through to fail label */
 #else
-		{
-			const int r2 = pwrite(env->me_fd, ptr, len, off);
-			(void)r2;	/* Silence warnings. We don't care about pwrite's return value */
-		}
+		(void)pwrite(env->me_fd, ptr, len, off);
 #endif
-fail:
-		env->me_flags |= MDB_FATAL_ERROR;
-		return rc;
+		return fail_exit(rc);
+	};
+
+#ifdef _WIN32
+	{
+		OVERLAPPED ov = {};
+		ov.Offset = static_cast<DWORD>(off);
+		DWORD written = 0;
+		if (!WriteFile(mfd, ptr, len, &written, &ov) || static_cast<int>(written) != len) {
+			int rc = (written == 0) ? static_cast<int>(ErrCode()) : EIO;
+			return write_old_meta_and_fail(rc);
+		}
 	}
+#else
+	/* Loop handles EINTR retries on Unix */
+	while (true) {
+		ssize_t written = pwrite(mfd, ptr, len, off);
+		if (written == len) {
+			break;  /* Success */
+		}
+		int rc = written < 0 ? static_cast<int>(ErrCode()) : EIO;
+		if (rc == EINTR) {
+			continue;  /* Retry on interrupt */
+		}
+		return write_old_meta_and_fail(rc);
+	}
+#endif
+
 	/* MIPS has cache coherency issues, this is a no-op everywhere else */
 	CACHEFLUSH(env->me_map + off, len, DCACHE);
-#ifdef _WIN32
-	goto done;  /* fall through to done label */
-#endif
-done:
-	/* Memory ordering issues are irrelevant; since the entire writer
-	 * is wrapped by wmutex, all of these changes will become visible
-	 * after the wmutex is unlocked. Since the DB is multi-version,
-	 * readers will get consistent data regardless of how fresh or
-	 * how stale their view of these values is.
-	 */
-	if (env->me_txns)
-		env->me_txns->mti_txnid = txn->mt_txnid;
 
-	return MDB_SUCCESS;
+	return success_exit();
 }
 
 // Purpose: Select the active meta page (newest transaction) for read operations.
