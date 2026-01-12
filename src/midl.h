@@ -177,10 +177,10 @@ void mdb_midl_sort( MDB_IDL ids );
 
 	/** An ID2 is an ID/pointer pair.
 	 */
-typedef struct MDB_ID2 {
+struct MDB_ID2 {
 	MDB_ID mid;		/**< The ID */
 	void *mptr;		/**< The pointer */
-} MDB_ID2;
+};
 
 	/** An ID2L is an ID2 List, a sorted array of ID2s.
 	 * The first element's \b mid member is a count of how many actual
@@ -212,12 +212,12 @@ int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id );
 int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id );
 
 #ifdef MDB_VL32
-typedef struct MDB_ID3 {
+struct MDB_ID3 {
 	MDB_ID mid;		/**< The ID */
 	void *mptr;		/**< The pointer */
 	unsigned int mcnt;		/**< Number of pages */
 	unsigned int mref;		/**< Refcounter */
-} MDB_ID3;
+};
 
 typedef MDB_ID3 *MDB_ID3L;
 

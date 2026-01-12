@@ -36,7 +36,7 @@
 	 */
 // Reader slot body - records which transaction version a reader is using
 // Volatile fields ensure cross-process visibility without explicit memory barriers
-typedef struct MDB_rxbody {
+struct MDB_rxbody {
 	/**	Current Transaction ID when this transaction began, or (txnid_t)-1.
 	 *	Multiple readers that start at the same time will probably have the
 	 *	same ID here. Again, it's not important to exclude them from
@@ -49,12 +49,12 @@ typedef struct MDB_rxbody {
 	volatile MDB_PID_T	mrb_pid;
 	/** The thread ID of the thread owning this txn. */
 	volatile MDB_THR_T	mrb_tid;
-} MDB_rxbody;
+};
 
 	/** The actual reader record, with cacheline padding. */
 // Cache-aligned reader slot - prevents false sharing between reader threads
 // Each slot is owned by exactly one thread; no locking needed for slot access
-typedef struct MDB_reader {
+struct MDB_reader {
 	union {
 		MDB_rxbody mrx;
 		/** shorthand for mrb_txnid */
@@ -64,7 +64,7 @@ typedef struct MDB_reader {
 		/** cache line alignment */
 		char pad[(sizeof(MDB_rxbody)+CACHELINE-1) & ~(CACHELINE-1)];
 	} mru;
-} MDB_reader;
+};
 
 	/** The header for the reader table.
 	 *	The table resides in a memory-mapped file. (This is a different file
@@ -82,7 +82,7 @@ typedef struct MDB_reader {
 	 */
 // Lock file header body - contains magic, version, and synchronization primitives
 // Layout varies by platform: POSIX embeds mutex, Windows/macOS store mutex name hash
-typedef struct MDB_txbody {
+struct MDB_txbody {
 		/** Stamp identifying this as an LMDB file. It must be set
 		 *	to #MDB_MAGIC. */
 	uint32_t	mtb_magic;
@@ -110,12 +110,12 @@ typedef struct MDB_txbody {
 		 */
 	mdb_mutex_t	mtb_rmutex;
 #endif
-} MDB_txbody;
+};
 
 	/** The actual reader table definition. */
 // Complete lock file structure - header plus variable-length reader table
 // Memory-mapped and shared across all processes accessing the database
-typedef struct MDB_txninfo {
+struct MDB_txninfo {
 	union {
 		MDB_txbody mtb;
 #define mti_magic	mt1.mtb.mtb_magic
@@ -143,7 +143,7 @@ typedef struct MDB_txninfo {
 	} mt2;
 #endif
 	MDB_reader	mti_readers[1];
-} MDB_txninfo;
+};
 
 	/** Lockfile format signature: version, features and field layout */
 // Lock file format signature - encodes version and structural layout for compatibility checking

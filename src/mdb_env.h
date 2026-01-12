@@ -207,11 +207,11 @@ typedef char	mdb_nchar_t;
 // with room for suffix appending (e.g., "-lock"). On Windows, converts
 // UTF-8 to UTF-16; on Unix, stores char* directly. Free with mdb_fname_destroy().
 /** Filename - string of #mdb_nchar_t[] */
-typedef struct MDB_name {
+struct MDB_name {
 	int mn_len;					/**< Length  */
 	int mn_alloced;				/**< True if #mn_val was malloced */
 	mdb_nchar_t	*mn_val;		/**< Contents */
-} MDB_name;
+};
 
 /** Max string length in #mdb_suffixes[] */
 constexpr int MDB_SUFFLEN = 9;

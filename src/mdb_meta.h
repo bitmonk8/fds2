@@ -32,7 +32,7 @@
 // Public: Read md_entries for record count, md_root for root page (P_INVALID if empty).
 // Internal: Embedded in MDB_meta for FREE_DBI and MAIN_DBI; stored as node data for named DBs.
 	/** Information about a single database in the environment. */
-typedef struct MDB_db {
+struct MDB_db {
 	uint32_t	md_pad;		/**< also ksize for LEAF2 pages */
 	uint16_t	md_flags;	/**< @ref mdb_dbi_open */
 	uint16_t	md_depth;	/**< depth of this tree */
@@ -41,7 +41,7 @@ typedef struct MDB_db {
 	pgno_t		md_overflow_pages;	/**< number of overflow pages */
 	mdb_size_t	md_entries;		/**< number of data items */
 	pgno_t		md_root;		/**< the root page of this tree */
-} MDB_db;
+};
 
 #define MDB_VALID	0x8000		/**< DB handle is valid, for me_dbflags */
 #define PERSISTENT_FLAGS	(0xffff & ~(MDB_VALID))
@@ -76,7 +76,7 @@ constexpr int NUM_METAS = 2;
 	 *	A meta page is the start point for accessing a database snapshot.
 	 *	Pages 0-1 are meta pages. Transaction N writes meta page #(N % 2).
 	 */
-typedef struct MDB_meta {
+struct MDB_meta {
 		/** Stamp identifying this as an LMDB file. It must be set
 		 *	to #MDB_MAGIC. */
 	uint32_t	mm_magic;
@@ -102,7 +102,7 @@ typedef struct MDB_meta {
 	 */
 	pgno_t		mm_last_pg;
 	volatile txnid_t	mm_txnid;	/**< txnid that committed this page */
-} MDB_meta;
+};
 
 /*============================================================================
  * Meta Page Functions

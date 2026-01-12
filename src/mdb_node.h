@@ -107,7 +107,7 @@ constexpr bool operator!(NodeFlags a) noexcept {
 // Purpose: Header for a single key/data pair within a B-tree page (8 bytes)
 // Public: Access via NODEKEY(), NODEDATA(), NODEKSZ(), NODEDSZ(), NODEPGNO() macros
 // Internal: mn_lo/mn_hi store data size (leaf) or child pgno (branch); layout is endian-dependent
-typedef struct MDB_node {
+struct MDB_node {
 	/** part of data size or pgno
 	 *	@{ */
 #if BYTE_ORDER == LITTLE_ENDIAN
@@ -119,7 +119,7 @@ typedef struct MDB_node {
 	unsigned short	mn_flags;		/**< @ref mdb_node (NodeFlags) */
 	unsigned short	mn_ksize;		/**< key size */
 	char		mn_data[1];			/**< key and data are appended here */
-} MDB_node;
+};
 
 /*============================================================================
  * Node Accessor Macros and Inline Functions

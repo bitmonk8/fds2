@@ -42,13 +42,13 @@ struct MDB_env;
 	 *	The information here is mostly static/read-only. There is
 	 *	only a single copy of this record in the environment.
 	 */
-typedef struct MDB_dbx {
+struct MDB_dbx {
 	MDB_val		md_name;		/**< name of the database */
 	MDB_cmp_func	*md_cmp;	/**< function for comparing keys */
 	MDB_cmp_func	*md_dcmp;	/**< function for comparing data items */
 	MDB_rel_func	*md_rel;	/**< user relocate function */
 	void		*md_relctx;		/**< user-provided context for md_rel */
-} MDB_dbx;
+};
 
 /*============================================================================
  * Database State Flags
@@ -284,10 +284,10 @@ constexpr int CURSOR_STACK = 32;
 
 // Saved freelist state for nested transaction rollback: reclaimed pages and last-used ID
 	/** State of FreeDB old pages, stored in the MDB_env */
-typedef struct MDB_pgstate {
+struct MDB_pgstate {
 	pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
 	txnid_t		mf_pglast;	/**< ID of last used record, or 0 if !mf_pghead */
-} MDB_pgstate;
+};
 
 /*============================================================================
  * Nested Transaction Structure
@@ -295,10 +295,10 @@ typedef struct MDB_pgstate {
 
 // Nested transaction wrapper: contains MDB_txn plus saved parent freelist state for rollback
 	/** Nested transaction */
-typedef struct MDB_ntxn {
+struct MDB_ntxn {
 	MDB_txn		mnt_txn;		/**< the transaction */
 	MDB_pgstate	mnt_pgstate;	/**< parent transaction's saved freestate */
-} MDB_ntxn;
+};
 
 /*============================================================================
  * Transaction End Constants

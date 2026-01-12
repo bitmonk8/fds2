@@ -131,11 +131,13 @@ int mdb_sem_wait(sem_t *sem);
 
 #elif defined MDB_USE_SYSV_SEM
 // SysV semaphore wrapper - tracks semaphore ID, number, and lock state for owner death detection
-typedef struct mdb_mutex {
+struct mdb_mutex {
 	int semid;
 	int semnum;
 	int *locked;
-} mdb_mutex_t[1], *mdb_mutexref_t;
+};
+typedef mdb_mutex mdb_mutex_t[1];
+typedef mdb_mutex *mdb_mutexref_t;
 
 #define LOCK_MUTEX0(mutex)		mdb_sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		do { \

@@ -119,7 +119,7 @@ constexpr bool operator!(PageFlags a) noexcept {
  * Each non-metapage up to #MDB_meta.%mm_last_pg is reachable exactly once
  * in the snapshot: Either used by a database or listed in a freeDB record.
  */
-typedef struct MDB_page {
+struct MDB_page {
 #define	mp_pgno	mp_p.p_pgno
 #define	mp_next	mp_p.p_next
 	union {
@@ -139,19 +139,19 @@ typedef struct MDB_page {
 		uint32_t	pb_pages;	/**< number of overflow pages */
 	} mp_pb;
 	indx_t		mp_ptrs[0];		/**< dynamic size */
-} MDB_page;
+};
 
 // Purpose: Alternate page header for safe 2-byte aligned field access on strict-alignment architectures.
 // Internal: Use MP_* macros which cast through MDB_page2 to avoid unaligned access faults.
 /** Alternate page header, for 2-byte aligned access */
-typedef struct MDB_page2 {
+struct MDB_page2 {
 	uint16_t	mp2_p[sizeof(pgno_t)/2];
 	uint16_t	mp2_pad;
 	uint16_t	mp2_flags;
 	indx_t		mp2_lower;
 	indx_t		mp2_upper;
 	indx_t		mp2_ptrs[0];
-} MDB_page2;
+};
 
 /*============================================================================
  * Page Accessor Macros

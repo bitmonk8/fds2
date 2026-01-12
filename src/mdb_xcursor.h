@@ -42,7 +42,7 @@
 // Purpose: Container for nested cursor state when navigating sorted duplicate values
 // Public: Access via mc_xcursor from parent cursor; use XCURSOR_INITED macro to check validity
 // Internal: mx_cursor navigates dup sub-DB; parent's md_dcmp becomes mx_dbx.md_cmp for dup sorting
-typedef struct MDB_xcursor {
+struct MDB_xcursor {
 	/** A sub-cursor for traversing the Dup DB */
 	MDB_cursor mx_cursor;
 	/** The database record for this Dup DB */
@@ -51,7 +51,7 @@ typedef struct MDB_xcursor {
 	MDB_dbx	mx_dbx;
 	/** The @ref mt_dbflag for this Dup DB */
 	unsigned char mx_dbflag;
-} MDB_xcursor;
+};
 
 /*============================================================================
  * XCursor Macros

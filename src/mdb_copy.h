@@ -42,7 +42,7 @@ struct MDB_env;
 struct MDB_txn;
 
 	/** State needed for a double-buffering compacting copy. */
-typedef struct mdb_copy {
+struct mdb_copy {
 	MDB_env *mc_env;
 	MDB_txn *mc_txn;
 	pthread_mutex_t mc_mutex;
@@ -59,7 +59,7 @@ typedef struct mdb_copy {
 	 *	to fail the copy.  Not mutex-protected, LMDB expects atomic int.
 	 */
 	volatile int mc_error;
-} mdb_copy;
+};
 
 /*============================================================================
  * Public Copy Function Declarations
