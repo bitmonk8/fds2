@@ -46,6 +46,7 @@
 #include "mdb_cursor.h"
 #include "mdb_env.h"
 #include "mdb_dbi.h"
+#include "mdb_scope_exit.h"
 /* Page-related definitions (PageFlags, MDB_page, etc.) now in mdb_page.h */
 /* Transaction-related definitions (MDB_txn, MDB_ntxn, etc.) now in mdb_txn.h */
 
@@ -330,28 +331,27 @@ mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all)
 {
 	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
 	MDB_txn *const txn = mc->mc_txn;
-	MDB_cursor *m3 = nullptr;
 	MDB_cursor *const m0 = mc;
-	MDB_xcursor *mx = nullptr;
-	MDB_page *mp = nullptr;
-	unsigned i, j;
 	int rc = MDB_SUCCESS;
 
 	/* Mark pages seen by cursors: First m0, then tracked cursors */
-	for (i = txn->mt_numdbs;; ) {
+	bool done_marking = false;
+	for (unsigned i = txn->mt_numdbs; !done_marking; ) {
 		if (mc->mc_flags & C_INITIALIZED) {
-			for (m3 = mc;; m3 = &mx->mx_cursor) {
-				mp = nullptr;
-				for (j=0; j<m3->mc_snum; j++) {
+			MDB_xcursor* mx = nullptr;
+			for (MDB_cursor* m3 = mc;; m3 = &mx->mx_cursor) {
+				MDB_page* mp = nullptr;
+				unsigned j = 0;
+				for (; j < m3->mc_snum; j++) {
 					mp = m3->mc_pg[j];
 					if ((mp->mp_flags & Mask) == pflags)
 						mp->mp_flags ^= P_KEEP;
 				}
 				mx = m3->mc_xcursor;
 				/* Proceed to mx if it is at a sub-database */
-				if (! (mx && (mx->mx_cursor.mc_flags & C_INITIALIZED)))
+				if (!(mx && (mx->mx_cursor.mc_flags & C_INITIALIZED)))
 					break;
-				if (! (mp && (mp->mp_flags & P_LEAF)))
+				if (!(mp && (mp->mp_flags & P_LEAF)))
 					break;
 				MDB_node *const leaf = NODEPTR(mp, m3->mc_ki[j-1]);
 				if (!(leaf->mn_flags & F_SUBDATA))
@@ -359,20 +359,22 @@ mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all)
 			}
 		}
 		mc = mc->mc_next;
-		for (; !mc || mc == m0; mc = txn->mt_cursors[--i])
-			if (i == 0)
-				goto mark_done;
+		for (; !mc || mc == m0; mc = txn->mt_cursors[--i]) {
+			if (i == 0) {
+				done_marking = true;
+				break;
+			}
+		}
 	}
 
-mark_done:
 	if (all) {
 		/* Mark dirty root pages */
-		for (i=0; i<txn->mt_numdbs; i++) {
+		for (unsigned i = 0; i < txn->mt_numdbs; i++) {
 			if (txn->mt_dbflags[i] & DB_DIRTY) {
 				const pgno_t pgno = txn->mt_dbs[i].md_root;
 				if (pgno == P_INVALID)
 					continue;
-				MDB_page *dp = nullptr;
+				MDB_page* dp = nullptr;
 				int level = 0;
 				if ((rc = mdb_page_get(m0, pgno, &dp, &level)) != MDB_SUCCESS)
 					break;
@@ -428,15 +430,12 @@ int
 mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 {
 	MDB_txn *const txn = m0->mc_txn;
-	const MDB_ID2L dl = txn->mt_u.dirty_list;
-	unsigned int i, need;
-	int rc;
 
 	if (m0->mc_flags & C_SUB)
 		return MDB_SUCCESS;
 
 	/* Estimate how much space this op will take */
-	i = m0->mc_db->md_depth;
+	unsigned i = m0->mc_db->md_depth;
 	/* Named DBs also dirty the main DB */
 	if (m0->mc_dbi >= CORE_DBS)
 		i += txn->mt_dbs[MAIN_DBI].md_depth;
@@ -444,7 +443,7 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 	if (key)
 		i += (unsigned)((LEAFSIZE(key, data) + txn->mt_env->me_psize) / txn->mt_env->me_psize);
 	i += i;	/* double it for good measure */
-	need = i;
+	unsigned need = i;
 
 	if (txn->mt_dirty_room > i)
 		return MDB_SUCCESS;
@@ -455,19 +454,26 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 			return ENOMEM;
 	} else {
 		/* purge deleted slots */
-		const MDB_IDL sl = txn->mt_spill_pgs;
+		MDB_IDL sl = txn->mt_spill_pgs;
 		const unsigned int num = (unsigned int)sl[0];
 		unsigned int purgeIdx = 0;
-		for (i=1; i<=num; i++) {
-			if (!(sl[i] & 1))
-				sl[++purgeIdx] = sl[i];
+		for (unsigned j = 1; j <= num; j++) {
+			if (!(sl[j] & 1))
+				sl[++purgeIdx] = sl[j];
 		}
 		sl[0] = purgeIdx;
 	}
 
+	/* Set transaction flags on any exit path from this point */
+	int rc = MDB_SUCCESS;
+	auto flag_guard = mdb::make_scope_exit([&]{
+		txn->mt_flags |= rc ? MDB_TXN_ERROR : MDB_TXN_SPILLS;
+	});
+
 	/* Preserve pages which may soon be dirtied again */
-	if ((rc = mdb_pages_xkeep(m0, P_DIRTY, 1)) != MDB_SUCCESS)
-		goto done;
+	rc = mdb_pages_xkeep(m0, P_DIRTY, 1);
+	if (rc != MDB_SUCCESS)
+		return rc;
 
 	/* Less aggressive spill - we originally spilled the entire dirty list,
 	 * with a few exceptions for cursor pages and DB root pages. But this
@@ -481,7 +487,8 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 
 	/* Save the page IDs of all the pages we're flushing */
 	/* flush from the tail forward, this saves a lot of shifting later on. */
-	for (i=(unsigned)dl[0].mid; i && need; i--) {
+	const MDB_ID2L dl = txn->mt_u.dirty_list;
+	for (i = (unsigned)dl[0].mid; i && need; i--) {
 		const MDB_ID pn = dl[i].mid << 1;
 		MDB_page *const dp = (MDB_page *)dl[i].mptr;
 		if (dp->mp_flags & (P_LOOSE|P_KEEP))
@@ -490,7 +497,7 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 		 * spill list.
 		 */
 		if (txn->mt_parent) {
-			MDB_txn *tx2;
+			MDB_txn* tx2 = nullptr;
 			for (tx2 = txn->mt_parent; tx2; tx2 = tx2->mt_parent) {
 				if (tx2->mt_spill_pgs) {
 					const unsigned int searchIdx = mdb_midl_search(tx2->mt_spill_pgs, pn);
@@ -503,21 +510,20 @@ mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data)
 			if (tx2)
 				continue;
 		}
-		if ((rc = mdb_midl_append(&txn->mt_spill_pgs, pn)))
-			goto done;
+		rc = mdb_midl_append(&txn->mt_spill_pgs, pn);
+		if (rc)
+			return rc;
 		need--;
 	}
 	mdb_midl_sort(txn->mt_spill_pgs);
 
 	/* Flush the spilled part of dirty list */
-	if ((rc = mdb_page_flush(txn, static_cast<int>(i))) != MDB_SUCCESS)
-		goto done;
+	rc = mdb_page_flush(txn, static_cast<int>(i));
+	if (rc != MDB_SUCCESS)
+		return rc;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
 	rc = mdb_pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
-
-done:
-	txn->mt_flags |= rc ? MDB_TXN_ERROR : MDB_TXN_SPILLS;
 	return rc;
 }
 
