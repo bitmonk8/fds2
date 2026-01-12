@@ -141,6 +141,48 @@ mdb_env_cthr_toggle(mdb_copy *my, int adjust)
 // Public: Called by mdb_env_copyfd1 to walk and compact the main database tree
 // Internal: Post-order traversal; handles overflow pages, sub-DBs, updates parent pointers;
 //   uses writable cursor stack copy for in-place pointer updates during compaction
+
+namespace {
+// RAII helper for mdb_env_copyfd1 platform-specific resource cleanup.
+// Handles thread join and platform resources (mutex, condvar, buffer).
+struct CopyfdResources {
+	mdb_copy* my;
+	pthread_t thr{};
+	bool thread_started = false;
+#ifdef _WIN32
+	bool mutex_created = false;
+	bool cond_created = false;
+#else
+	bool mutex_initialized = false;
+	bool cond_initialized = false;
+#endif
+
+	explicit CopyfdResources(mdb_copy* copy_state) : my(copy_state) {}
+
+	~CopyfdResources() {
+		// Join thread first - it uses mutex/cond
+		if (thread_started) {
+			mdb_env_cthr_toggle(my, 1 | MDB_EOF);
+			THREAD_FINISH(thr);
+		}
+
+		// Platform-specific cleanup in reverse acquisition order
+#ifdef _WIN32
+		if (my->mc_wbuf[0]) _aligned_free(my->mc_wbuf[0]);
+		if (cond_created) CloseHandle(my->mc_cond);
+		if (mutex_created) CloseHandle(my->mc_mutex);
+#else
+		free(my->mc_wbuf[0]);  // free(nullptr) is safe
+		if (cond_initialized) pthread_cond_destroy(&my->mc_cond);
+		if (mutex_initialized) pthread_mutex_destroy(&my->mc_mutex);
+#endif
+	}
+
+	CopyfdResources(const CopyfdResources&) = delete;
+	CopyfdResources& operator=(const CopyfdResources&) = delete;
+};
+} // anonymous namespace
+
 	/** Depth-first tree traversal for compacting copy.
 	 * @param[in] my control structure.
 	 * @param[in,out] pg database root.
@@ -302,65 +344,79 @@ again:
 int ESECT
 mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 {
-	MDB_meta *mm = nullptr;
-	MDB_page *mp = nullptr;
 	mdb_copy my = {};
-	MDB_txn *txn = nullptr;
-	pthread_t thr;
-	pgno_t root = P_INVALID;
-	pgno_t new_root = P_INVALID;
-	int rc = MDB_SUCCESS;
-
-#ifdef _WIN32
-	if (!(my.mc_mutex = CreateMutex(nullptr, FALSE, nullptr)) ||
-		!(my.mc_cond = CreateEvent(nullptr, FALSE, FALSE, nullptr))) {
-		rc = ErrCode();
-		goto done;
-	}
-	my.mc_wbuf[0] = (char *)_aligned_malloc(MDB_WBUF*2, env->me_os_psize);
-	if (my.mc_wbuf[0] == nullptr) {
-		/* _aligned_malloc() sets errno, but we use Windows error codes */
-		rc = ERROR_NOT_ENOUGH_MEMORY;
-		goto done;
-	}
-#else
-	if ((rc = pthread_mutex_init(&my.mc_mutex, NULL)) != 0)
-		return rc;
-	if ((rc = pthread_cond_init(&my.mc_cond, NULL)) != 0)
-		goto done2;
-#ifdef HAVE_MEMALIGN
-	my.mc_wbuf[0] = memalign(env->me_os_psize, MDB_WBUF*2);
-	if (my.mc_wbuf[0] == NULL) {
-		rc = errno;
-		goto done;
-	}
-#else
-	{
-		void *p;
-		if ((rc = posix_memalign(&p, env->me_os_psize, MDB_WBUF*2)) != 0)
-			goto done;
-		my.mc_wbuf[0] = p;
-	}
-#endif
-#endif
-	memset(my.mc_wbuf[0], 0, MDB_WBUF*2);
-	my.mc_wbuf[1] = my.mc_wbuf[0] + MDB_WBUF;
-	my.mc_next_pgno = NUM_METAS;
 	my.mc_env = env;
 	my.mc_fd = fd;
-	rc = THREAD_CREATE(thr, mdb_env_copythr, &my);
-	if (rc)
-		goto done;
+	my.mc_next_pgno = NUM_METAS;
 
+	CopyfdResources guard(&my);
+
+#ifdef _WIN32
+	my.mc_mutex = CreateMutex(nullptr, FALSE, nullptr);
+	if (!my.mc_mutex)
+		return ErrCode();
+	guard.mutex_created = true;
+
+	my.mc_cond = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+	if (!my.mc_cond)
+		return ErrCode();
+	guard.cond_created = true;
+
+	my.mc_wbuf[0] = (char *)_aligned_malloc(MDB_WBUF*2, env->me_os_psize);
+	if (!my.mc_wbuf[0])
+		return ERROR_NOT_ENOUGH_MEMORY;
+#else
+	int rc = pthread_mutex_init(&my.mc_mutex, NULL);
+	if (rc != 0)
+		return rc;
+	guard.mutex_initialized = true;
+
+	rc = pthread_cond_init(&my.mc_cond, NULL);
+	if (rc != 0)
+		return rc;
+	guard.cond_initialized = true;
+
+#ifdef HAVE_MEMALIGN
+	my.mc_wbuf[0] = (char *)memalign(env->me_os_psize, MDB_WBUF*2);
+	if (!my.mc_wbuf[0])
+		return errno;
+#else
+	{
+		void* p;
+		rc = posix_memalign(&p, env->me_os_psize, MDB_WBUF*2);
+		if (rc != 0)
+			return rc;
+		my.mc_wbuf[0] = (char *)p;
+	}
+#endif
+#endif
+
+	memset(my.mc_wbuf[0], 0, MDB_WBUF*2);
+	my.mc_wbuf[1] = my.mc_wbuf[0] + MDB_WBUF;
+
+#ifdef _WIN32
+	int rc = THREAD_CREATE(guard.thr, mdb_env_copythr, &my);
+#else
+	rc = THREAD_CREATE(guard.thr, mdb_env_copythr, &my);
+#endif
+	if (rc)
+		return rc;
+	guard.thread_started = true;
+
+	MDB_txn* txn = nullptr;
 	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
-	if (rc)
-		goto finish;
+	if (rc) {
+		my.mc_error.store(rc, std::memory_order_relaxed);
+		return rc;
+	}
+	auto txn_guard = mdb::make_scope_exit([txn]{ mdb_txn_abort_inner(txn); });
+	my.mc_txn = txn;
 
-	mp = (MDB_page *)my.mc_wbuf[0];
+	MDB_page* mp = (MDB_page *)my.mc_wbuf[0];
 	memset(mp, 0, NUM_METAS * env->me_psize);
 	mp->mp_pgno = 0;
 	mp->mp_flags = P_META;
-	mm = (MDB_meta *)METADATA(mp);
+	MDB_meta* mm = (MDB_meta *)METADATA(mp);
 	mdb_env_init_meta0(env, mm);
 	mm->mm_address = env->me_metas[0]->mm_address;
 
@@ -371,8 +427,8 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 	mm = (MDB_meta *)METADATA(mp);
 
 	/* Set metapage 1 with current main DB */
-	root = txn->mt_dbs[MAIN_DBI].md_root;
-	new_root = root;
+	pgno_t root = txn->mt_dbs[MAIN_DBI].md_root;
+	pgno_t new_root = root;
 	if (root != P_INVALID) {
 		/* Count free pages + freeDB pages.  Subtract from last_pg
 		 * to find the new last_pg, which also becomes the new root.
@@ -384,8 +440,10 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 		mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
 		while ((rc = mdb_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 			freecount += *(MDB_ID *)data.mv_data;
-		if (rc != MDB_NOTFOUND)
-			goto finish;
+		if (rc != MDB_NOTFOUND) {
+			my.mc_error.store(rc, std::memory_order_relaxed);
+			return rc;
+		}
 		freecount += txn->mt_dbs[FREE_DBI].md_branch_pages +
 			txn->mt_dbs[FREE_DBI].md_leaf_pages +
 			txn->mt_dbs[FREE_DBI].md_overflow_pages;
@@ -405,30 +463,14 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 	}
 
 	my.mc_wlen[0] = env->me_psize * NUM_METAS;
-	my.mc_txn = txn;
 	rc = mdb_env_cwalk(&my, &root, 0);
 	if (rc == MDB_SUCCESS && root != new_root) {
 		rc = MDB_INCOMPATIBLE;	/* page leak or corrupt DB */
 	}
 
-finish:
 	if (rc)
 		my.mc_error.store(rc, std::memory_order_relaxed);
-	mdb_env_cthr_toggle(&my, 1 | MDB_EOF);
-	rc = THREAD_FINISH(thr);
-	mdb_txn_abort_inner(txn);
 
-done:
-#ifdef _WIN32
-	if (my.mc_wbuf[0]) _aligned_free(my.mc_wbuf[0]);
-	if (my.mc_cond)  CloseHandle(my.mc_cond);
-	if (my.mc_mutex) CloseHandle(my.mc_mutex);
-#else
-	free(my.mc_wbuf[0]);
-	pthread_cond_destroy(&my.mc_cond);
-done2:
-	pthread_mutex_destroy(&my.mc_mutex);
-#endif
 	return rc ? rc : my.mc_error.load(std::memory_order_relaxed);
 }
 
