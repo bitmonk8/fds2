@@ -340,12 +340,17 @@ IMPLEMENTATION SUMMARY:
 
 STRICT VERIFICATION PROCESS:
 1. For each requirement, provide SPECIFIC EVIDENCE it is satisfied
-2. If verification criteria exist, run the specified commands and check the output
-3. Do NOT assume work is complete - VERIFY by reading files, running commands, or checking outputs
+2. If verification criteria exist, check outputs or read files to verify
+3. Do NOT assume work is complete - VERIFY by reading files or checking outputs
 4. If you cannot verify a requirement with evidence, it is NOT satisfied
 
+IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
+- The orchestrator will run build, lint, and test commands automatically AFTER this verification
+- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- Focus ONLY on verifying the task requirements through code inspection and file reading
+
 Check each requirement:
-1. Is it fully implemented? (cite specific code or command output)
+1. Is it fully implemented? (cite specific code from files you read)
 2. Does the implementation match the requirement exactly?
 3. Are there any edge cases not handled?
 

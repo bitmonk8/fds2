@@ -317,6 +317,59 @@ class TaskTreePanel(Widget):
             tree = self.query_one("#task-tree-inner", Tree)
             tree.scroll_to_node(sub_phase_node)
 
+    def update_verify_step(
+        self,
+        task_id: str,
+        step_name: str,
+        status: str,
+        duration_ms: Optional[int] = None,
+    ) -> None:
+        """Update or create a verification step node (Build, Lint, Test) under Verify sub-phase."""
+        # Find the Verify sub-phase node for this task
+        verify_key = f"{task_id}:EXECUTE:Verify"
+        if verify_key not in self._task_nodes:
+            # If no Verify phase node, add under the task's EXECUTE phase
+            execute_key = f"{task_id}:EXECUTE"
+            if execute_key not in self._task_nodes:
+                if task_id not in self._task_nodes:
+                    return
+                parent_node = self._task_nodes[task_id]
+            else:
+                parent_node = self._task_nodes[execute_key]
+        else:
+            parent_node = self._task_nodes[verify_key]
+
+        step_key = f"{task_id}:EXECUTE:Verify:{step_name}"
+
+        duration_str = ""
+        if duration_ms is not None:
+            seconds = duration_ms // 1000
+            minutes = seconds // 60
+            secs = seconds % 60
+            duration_str = f" [{minutes:02d}:{secs:02d}]"
+
+        label = self._format_status_label(step_name, status, duration_str)
+
+        if step_key in self._task_nodes:
+            # Update existing step node
+            step_node = self._task_nodes[step_key]
+            step_node.set_label(label)
+            if step_node.data:
+                step_node.data["status"] = status
+        else:
+            # Create new step node (leaf node, no expand arrow)
+            step_node = parent_node.add(label, data={
+                "step_name": step_name,
+                "task_id": task_id,
+                "status": status,
+            }, allow_expand=False)
+            parent_node.expand()
+            self._task_nodes[step_key] = step_node
+
+            # Auto-scroll to new node
+            tree = self.query_one("#task-tree-inner", Tree)
+            tree.scroll_to_node(step_node)
+
 
 class WorkLog(Widget):
     """Unified timeline panel combining activity, stream, and log views."""
@@ -415,6 +468,10 @@ class WorkLog(Widget):
     def add_activity(self, message: str) -> None:
         """Add activity status update."""
         self._get_log().write(f"[bold]▶[/bold] {escape(message)}")
+
+    def add_separator(self) -> None:
+        """Add a visual separator line."""
+        self._get_log().write("[dim]────────────────────────────────────────[/dim]")
 
     def clear(self) -> None:
         """Clear the work log."""

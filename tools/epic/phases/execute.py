@@ -123,7 +123,7 @@ async def run_execute(
 
         # 5d: Verify project requirements
         logger.info("  → 5d: Verifying project requirements...")
-        project_failures = verify_project_requirements(project_root)
+        project_failures = verify_project_requirements(project_root, task_id, emitter)
 
         if project_failures:
             logger.warning(f"  → Project verification failed: {project_failures}")
@@ -168,28 +168,48 @@ async def run_execute(
     logger.info(f"  → Committed: {commit_hash[:8]}")
 
 
-def verify_project_requirements(project_root: Path) -> str | None:
+def verify_project_requirements(
+    project_root: Path,
+    task_id: str | None = None,
+    emitter: "EventEmitter | None" = None,
+) -> str | None:
     """
     Run project verification: build, lint, test.
     Returns failure message if any fail, None if all pass.
     """
+    import time
+
     commands = [
-        ("build", ["python", "please.py", "build"]),
-        ("lint", ["python", "please.py", "lint"]),
-        ("test", ["python", "please.py", "test"]),
+        ("Build", ["python", "please.py", "build"]),
+        ("Lint", ["python", "please.py", "lint"]),
+        ("Test", ["python", "please.py", "test"]),
     ]
 
     failures = []
     for name, cmd in commands:
         logger.debug(f"Running {name} verification...")
+
+        # Emit start event
+        if emitter and task_id:
+            emitter.verify_step_started(task_id, name)
+
+        start_time = time.time()
         result = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
             cwd=project_root,
         )
+        duration_ms = int((time.time() - start_time) * 1000)
+
         log_subprocess(cmd, result.returncode, result.stdout, result.stderr)
-        if result.returncode != 0:
+        success = result.returncode == 0
+
+        # Emit completion event
+        if emitter and task_id:
+            emitter.verify_step_completed(task_id, name, success, duration_ms)
+
+        if not success:
             logger.debug(f"{name} verification failed")
             failures.append(f"{name} failed:\n{result.stdout}\n{result.stderr}")
         else:

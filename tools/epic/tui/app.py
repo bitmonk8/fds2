@@ -30,6 +30,8 @@ from .events import (
     StateUpdated,
     SubtaskCompleted,
     SubtaskStarted,
+    VerifyStepCompleted,
+    VerifyStepStarted,
 )
 from .log_handler import TUILogHandler
 from .widgets import SummaryPanel, TaskTreePanel, WorkLog
@@ -239,6 +241,8 @@ class EpicApp(App):
 
     def on_claude_invocation_started(self, event: ClaudeInvocationStarted) -> None:
         worklog = self.query_one("#worklog", WorkLog)
+        # Add separator line before each Claude session for readability
+        worklog.add_separator()
         worklog.add_activity(f"Claude: {event.prompt_preview}")
 
     def on_claude_invocation_completed(self, event: ClaudeInvocationCompleted) -> None:
@@ -336,4 +340,23 @@ class EpicApp(App):
         """Handle execute sub-phase completion."""
         tree = self.query_one("#task-tree", TaskTreePanel)
         tree.update_execute_sub_phase(event.task_id, event.sub_phase, "completed", event.duration_ms)
+        self.call_later(self._take_screenshot)
+
+    def on_verify_step_started(self, event: VerifyStepStarted) -> None:
+        """Handle verification step start (Build/Lint/Test)."""
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree.update_verify_step(event.task_id, event.step_name, "running")
+
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_activity(f"Running {event.step_name}...")
+
+    def on_verify_step_completed(self, event: VerifyStepCompleted) -> None:
+        """Handle verification step completion."""
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        status = "completed" if event.success else "failed"
+        tree.update_verify_step(event.task_id, event.step_name, status, event.duration_ms)
+
+        worklog = self.query_one("#worklog", WorkLog)
+        result = "passed" if event.success else "FAILED"
+        worklog.add_activity(f"{event.step_name} {result}")
         self.call_later(self._take_screenshot)

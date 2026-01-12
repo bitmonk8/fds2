@@ -170,3 +170,23 @@ class ExecuteSubPhaseCompleted(Message):
         self.sub_phase = sub_phase
         self.duration_ms = duration_ms
         super().__init__()
+
+
+class VerifyStepStarted(Message):
+    """Emitted when a verification step (build/lint/test) starts."""
+
+    def __init__(self, task_id: str, step_name: str) -> None:
+        self.task_id = task_id
+        self.step_name = step_name  # "Build", "Lint", "Test"
+        super().__init__()
+
+
+class VerifyStepCompleted(Message):
+    """Emitted when a verification step completes."""
+
+    def __init__(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
+        self.task_id = task_id
+        self.step_name = step_name
+        self.success = success
+        self.duration_ms = duration_ms
+        super().__init__()

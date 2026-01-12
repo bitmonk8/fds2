@@ -200,9 +200,8 @@ class ClaudeClient:
             f"continue={continue_session}, structured={output_schema is not None})"
         )
 
-        # Clear stream panel and emit start event
+        # Emit start event (no longer clearing - keep continuous log)
         if self._emitter:
-            self._emitter.stream_clear()
             preview = prompt[:100] + "..." if len(prompt) > 100 else prompt
             self._emitter.claude_started(preview)
 

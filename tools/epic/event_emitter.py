@@ -85,6 +85,14 @@ class EventEmitter(ABC):
     def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
         """Emit when an execute sub-phase completes."""
 
+    @abstractmethod
+    def verify_step_started(self, task_id: str, step_name: str) -> None:
+        """Emit when a verification step (build/lint/test) begins."""
+
+    @abstractmethod
+    def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
+        """Emit when a verification step completes."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -147,6 +155,12 @@ class NullEmitter(EventEmitter):
         pass
 
     def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+        pass
+
+    def verify_step_started(self, task_id: str, step_name: str) -> None:
+        pass
+
+    def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
         pass
 
 
@@ -245,3 +259,13 @@ class TUIEmitter(EventEmitter):
         from .tui.events import ExecuteSubPhaseCompleted
 
         self.app.post_message(ExecuteSubPhaseCompleted(task_id, sub_phase, duration_ms))
+
+    def verify_step_started(self, task_id: str, step_name: str) -> None:
+        from .tui.events import VerifyStepStarted
+
+        self.app.post_message(VerifyStepStarted(task_id, step_name))
+
+    def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
+        from .tui.events import VerifyStepCompleted
+
+        self.app.post_message(VerifyStepCompleted(task_id, step_name, success, duration_ms))
