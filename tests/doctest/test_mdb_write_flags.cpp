@@ -20,7 +20,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_RESERVE - reserve space without copying data") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -29,8 +29,8 @@ TEST_SUITE("LMDB Write Flags") {
         const char* key_str = "reserve_key";
         const size_t data_size = 100;
 
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val val = {data_size, nullptr}; // Data pointer is nullptr, size specifies reservation
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val val = {data_size, nullptr}; // Data pointer is nullptr, size specifies reservation
 
         // MDB_RESERVE returns a pointer to the reserved space
         rc = mdb_put(txn, te.dbi, &key, &val, MDB_RESERVE);
@@ -49,7 +49,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_val read_val{};
+        FDS_val read_val{};
         rc = mdb_get(txn, te.dbi, &key, &read_val);
         CHECK(rc == MDB_SUCCESS);
         CHECK(read_val.mv_size == data_size);
@@ -71,21 +71,21 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_RESERVE with cursor") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
         te.open_dbi(txn, nullptr, MDB_CREATE);
 
-        MDB_cursor* cursor = nullptr;
+        FDS_cursor* cursor = nullptr;
         rc = mdb_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == MDB_SUCCESS);
 
         const char* key_str = "cursor_reserve";
         const size_t data_size = 50;
 
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val val = {data_size, nullptr};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val val = {data_size, nullptr};
 
         rc = mdb_cursor_put(cursor, &key, &val, MDB_RESERVE);
         REQUIRE(rc == MDB_SUCCESS);
@@ -102,7 +102,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_APPEND - append in sorted order") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -113,8 +113,8 @@ TEST_SUITE("LMDB Write Flags") {
         const char* value = "test_value";
 
         for (const char* k : keys) {
-            MDB_val key = {strlen(k), const_cast<char*>(k)};
-            MDB_val val = {strlen(value), const_cast<char*>(value)};
+            FDS_val key = {strlen(k), const_cast<char*>(k)};
+            FDS_val val = {strlen(value), const_cast<char*>(value)};
 
             rc = mdb_put(txn, te.dbi, &key, &val, MDB_APPEND);
             CHECK(rc == MDB_SUCCESS);
@@ -127,7 +127,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_stat stat{};
+        FDS_stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 5);
@@ -138,7 +138,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_APPEND - fails with out-of-order keys") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -147,16 +147,16 @@ TEST_SUITE("LMDB Write Flags") {
         // First insert a key
         const char* key1 = "bbb";
         const char* value = "test";
-        MDB_val k1 = {strlen(key1), const_cast<char*>(key1)};
-        MDB_val v1 = {strlen(value), const_cast<char*>(value)};
+        FDS_val k1 = {strlen(key1), const_cast<char*>(key1)};
+        FDS_val v1 = {strlen(value), const_cast<char*>(value)};
 
         rc = mdb_put(txn, te.dbi, &k1, &v1, MDB_APPEND);
         REQUIRE(rc == MDB_SUCCESS);
 
         // Now try to append a key that sorts before the previous one
         const char* key2 = "aaa"; // "aaa" < "bbb"
-        MDB_val k2 = {strlen(key2), const_cast<char*>(key2)};
-        MDB_val v2 = {strlen(value), const_cast<char*>(value)};
+        FDS_val k2 = {strlen(key2), const_cast<char*>(key2)};
+        FDS_val v2 = {strlen(value), const_cast<char*>(value)};
 
         rc = mdb_put(txn, te.dbi, &k2, &v2, MDB_APPEND);
         CHECK(rc == MDB_KEYEXIST); // Returns KEYEXIST when append order violated
@@ -167,7 +167,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_APPENDDUP - append duplicate in sorted order") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -178,8 +178,8 @@ TEST_SUITE("LMDB Write Flags") {
 
         // Insert duplicate values in sorted order
         for (const char* v : values) {
-            MDB_val k = {strlen(key), const_cast<char*>(key)};
-            MDB_val val = {strlen(v), const_cast<char*>(v)};
+            FDS_val k = {strlen(key), const_cast<char*>(key)};
+            FDS_val val = {strlen(v), const_cast<char*>(v)};
 
             rc = mdb_put(txn, te.dbi, &k, &val, MDB_APPENDDUP);
             CHECK(rc == MDB_SUCCESS);
@@ -192,12 +192,12 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_cursor* cursor = nullptr;
+        FDS_cursor* cursor = nullptr;
         rc = mdb_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_val k = {strlen(key), const_cast<char*>(key)};
-        MDB_val v{};
+        FDS_val k = {strlen(key), const_cast<char*>(key)};
+        FDS_val v{};
         rc = mdb_cursor_get(cursor, &k, &v, MDB_SET);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -213,7 +213,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_APPENDDUP - fails with out-of-order duplicates") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -223,15 +223,15 @@ TEST_SUITE("LMDB Write Flags") {
 
         // First insert a value
         const char* val1 = "bbb";
-        MDB_val k = {strlen(key), const_cast<char*>(key)};
-        MDB_val v1 = {strlen(val1), const_cast<char*>(val1)};
+        FDS_val k = {strlen(key), const_cast<char*>(key)};
+        FDS_val v1 = {strlen(val1), const_cast<char*>(val1)};
 
         rc = mdb_put(txn, te.dbi, &k, &v1, MDB_APPENDDUP);
         REQUIRE(rc == MDB_SUCCESS);
 
         // Try to append a value that sorts before
         const char* val2 = "aaa"; // "aaa" < "bbb"
-        MDB_val v2 = {strlen(val2), const_cast<char*>(val2)};
+        FDS_val v2 = {strlen(val2), const_cast<char*>(val2)};
 
         rc = mdb_put(txn, te.dbi, &k, &v2, MDB_APPENDDUP);
         CHECK(rc == MDB_KEYEXIST); // Returns KEYEXIST when append order violated
@@ -244,7 +244,7 @@ TEST_SUITE("LMDB Write Flags") {
         // Note: MDB_APPEND checks key ordering, not value ordering in DUPSORT
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -258,8 +258,8 @@ TEST_SUITE("LMDB Write Flags") {
         };
 
         for (const auto& e : entries) {
-            MDB_val k = {strlen(e[0]), const_cast<char*>(e[0])};
-            MDB_val v = {strlen(e[1]), const_cast<char*>(e[1])};
+            FDS_val k = {strlen(e[0]), const_cast<char*>(e[0])};
+            FDS_val v = {strlen(e[1]), const_cast<char*>(e[1])};
 
             rc = mdb_put(txn, te.dbi, &k, &v, MDB_APPEND);
             CHECK(rc == MDB_SUCCESS);
@@ -272,7 +272,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_stat stat{};
+        FDS_stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 3);
@@ -283,7 +283,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_MULTIPLE - store multiple fixed-size data items") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -291,7 +291,7 @@ TEST_SUITE("LMDB Write Flags") {
         te.open_dbi(txn, nullptr, MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
 
         const char* key_str = "multi_key";
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
 
         // Create array of fixed-size data items (8 bytes each)
         constexpr size_t ITEM_SIZE = 8;
@@ -307,12 +307,12 @@ TEST_SUITE("LMDB Write Flags") {
         // val[0].mv_size = size of each data item
         // val[0].mv_data = pointer to array of data items
         // val[1].mv_size = number of items
-        MDB_val val[2];
+        FDS_val val[2];
         val[0].mv_size = ITEM_SIZE;
         val[0].mv_data = data_array;
         val[1].mv_size = NUM_ITEMS;
 
-        MDB_cursor* cursor = nullptr;
+        FDS_cursor* cursor = nullptr;
         rc = mdb_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -330,8 +330,8 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_val out_key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val out_val{};
+        FDS_val out_key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val out_val{};
         rc = mdb_cursor_get(cursor, &out_key, &out_val, MDB_SET);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -372,7 +372,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_MULTIPLE - requires DUPFIXED database") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -380,17 +380,17 @@ TEST_SUITE("LMDB Write Flags") {
         te.open_dbi(txn, nullptr, MDB_CREATE | MDB_DUPSORT);
 
         const char* key_str = "multi_key";
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
 
         char data_array[16];
         memset(data_array, 'X', sizeof(data_array));
 
-        MDB_val val[2];
+        FDS_val val[2];
         val[0].mv_size = 8;
         val[0].mv_data = data_array;
         val[1].mv_size = 2;
 
-        MDB_cursor* cursor = nullptr;
+        FDS_cursor* cursor = nullptr;
         rc = mdb_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -405,7 +405,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_MULTIPLE - batch insert multiple entries") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
@@ -418,7 +418,7 @@ TEST_SUITE("LMDB Write Flags") {
         for (int key_idx = 0; key_idx < 3; key_idx++) {
             char key_buf[16];
             snprintf(key_buf, sizeof(key_buf), "key%d", key_idx);
-            MDB_val key = {strlen(key_buf), key_buf};
+            FDS_val key = {strlen(key_buf), key_buf};
 
             // Create 10 items per key
             char items[ITEM_SIZE * 10];
@@ -427,12 +427,12 @@ TEST_SUITE("LMDB Write Flags") {
                 snprintf(&items[i * ITEM_SIZE], ITEM_SIZE, "K%d_I%02d", key_idx, i);
             }
 
-            MDB_val val[2];
+            FDS_val val[2];
             val[0].mv_size = ITEM_SIZE;
             val[0].mv_data = items;
             val[1].mv_size = 10;
 
-            MDB_cursor* cursor = nullptr;
+            FDS_cursor* cursor = nullptr;
             rc = mdb_cursor_open(txn, te.dbi, &cursor);
             REQUIRE(rc == MDB_SUCCESS);
 
@@ -449,7 +449,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_stat stat{};
+        FDS_stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each
@@ -460,23 +460,23 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("MDB_RESERVE with existing key updates in place") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
         te.open_dbi(txn, nullptr, MDB_CREATE);
 
         const char* key_str = "update_key";
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
 
         // First write
-        MDB_val val1 = {10, nullptr};
+        FDS_val val1 = {10, nullptr};
         rc = mdb_put(txn, te.dbi, &key, &val1, MDB_RESERVE);
         REQUIRE(rc == MDB_SUCCESS);
         memset(val1.mv_data, '1', 10);
 
         // Update with same size using RESERVE
-        MDB_val val2 = {10, nullptr};
+        FDS_val val2 = {10, nullptr};
         rc = mdb_put(txn, te.dbi, &key, &val2, MDB_RESERVE);
         REQUIRE(rc == MDB_SUCCESS);
         memset(val2.mv_data, '2', 10);
@@ -488,7 +488,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &txn);
         REQUIRE(rc == MDB_SUCCESS);
 
-        MDB_val read_val{};
+        FDS_val read_val{};
         rc = mdb_get(txn, te.dbi, &key, &read_val);
         CHECK(rc == MDB_SUCCESS);
 

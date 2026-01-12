@@ -35,7 +35,7 @@
  *	The cursor is at the root page, set up the rest of it.
  */
 int
-mdb_page_search_root(MDB_cursor *mc, MDB_val *key, int flags)
+mdb_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 {
 	MDB_page	*mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
@@ -130,7 +130,7 @@ ready:
  * be underfilled.
  */
 int
-mdb_page_search_lowest(MDB_cursor *mc)
+mdb_page_search_lowest(FDS_cursor *mc)
 {
 	MDB_page	*mp = mc->mc_pg[mc->mc_top];
 	MDB_node *const node = NODEPTR(mp, 0);
@@ -166,7 +166,7 @@ mdb_page_search_lowest(MDB_cursor *mc)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_page_search(MDB_cursor *mc, MDB_val *key, int flags)
+mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 {
 	/* Make sure the txn is still viable, then find the root from
 	 * the txn's db table and set it as the root of the cursor's stack.
@@ -177,7 +177,7 @@ mdb_page_search(MDB_cursor *mc, MDB_val *key, int flags)
 	} else {
 		/* Make sure we're using an up-to-date root */
 		if (*mc->mc_dbflag & DB_STALE) {
-				MDB_cursor mc2;
+				FDS_cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return MDB_BAD_DBI;
 				mdb_cursor_init(&mc2, mc->mc_txn, MAIN_DBI, nullptr);
@@ -185,7 +185,7 @@ mdb_page_search(MDB_cursor *mc, MDB_val *key, int flags)
 				if (searchRc)
 					return searchRc;
 				{
-					MDB_val data;
+					FDS_val data;
 					int exact = 0;
 					MDB_node *const leaf = mdb_node_search(&mc2,
 						&mc->mc_dbx->md_name, &exact);

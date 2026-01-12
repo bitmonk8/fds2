@@ -111,7 +111,7 @@ mdb_strerror(int err)
 // Public: Used for MDB_INTEGERKEY databases with sizeof(mdb_size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-mdb_cmp_long(const MDB_val *a, const MDB_val *b)
+mdb_cmp_long(const FDS_val *a, const FDS_val *b)
 {
 	return (*(mdb_size_t *)a->mv_data < *(mdb_size_t *)b->mv_data) ? -1 :
 		*(mdb_size_t *)a->mv_data > *(mdb_size_t *)b->mv_data;
@@ -126,7 +126,7 @@ mdb_cmp_long(const MDB_val *a, const MDB_val *b)
 // Public: Used for MDB_INTEGERKEY (int-sized) and MDB_INTEGERDUP|MDB_DUPFIXED databases
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-mdb_cmp_int(const MDB_val *a, const MDB_val *b)
+mdb_cmp_int(const FDS_val *a, const FDS_val *b)
 {
 	return (*(unsigned int *)a->mv_data < *(unsigned int *)b->mv_data) ? -1 :
 		*(unsigned int *)a->mv_data > *(unsigned int *)b->mv_data;
@@ -139,7 +139,7 @@ mdb_cmp_int(const MDB_val *a, const MDB_val *b)
 // Public: Used via mdb_cmp_clong macro for MDB_INTEGERKEY when alignment not guaranteed
 // Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
 int
-mdb_cmp_cint(const MDB_val *a, const MDB_val *b)
+mdb_cmp_cint(const FDS_val *a, const FDS_val *b)
 {
 #if BYTE_ORDER == LITTLE_ENDIAN
 	unsigned short *u = (unsigned short *) ((char *) a->mv_data + a->mv_size);
@@ -166,7 +166,7 @@ mdb_cmp_cint(const MDB_val *a, const MDB_val *b)
 // Public: Default comparison for non-integer keys; shorter prefix < longer string
 // Internal: Uses memcmp on common prefix, then length comparison for tie-breaking
 int
-mdb_cmp_memn(const MDB_val *a, const MDB_val *b)
+mdb_cmp_memn(const FDS_val *a, const FDS_val *b)
 {
 	unsigned int len = (unsigned int)a->mv_size;
 	ssize_t len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
@@ -184,7 +184,7 @@ mdb_cmp_memn(const MDB_val *a, const MDB_val *b)
 // Public: Used with MDB_REVERSEKEY and MDB_REVERSEDUP database flags
 // Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches
 int
-mdb_cmp_memnr(const MDB_val *a, const MDB_val *b)
+mdb_cmp_memnr(const FDS_val *a, const FDS_val *b)
 {
 	const unsigned char *p1_lim = (const unsigned char *)a->mv_data;
 	const unsigned char *p1 = (const unsigned char *)a->mv_data + a->mv_size;
@@ -208,7 +208,7 @@ mdb_cmp_memnr(const MDB_val *a, const MDB_val *b)
  * Assertion Handling
  *
  * mdb_assert_fail() remains in mdb.cpp because it requires access to
- * the full MDB_env struct definition (for me_assert_func callback).
+ * the full FDS_db struct definition (for me_assert_func callback).
  * The assert macros are defined in mdb_util.h and expand to calls to
  * mdb_assert_fail() which is declared in this header.
  *============================================================================*/

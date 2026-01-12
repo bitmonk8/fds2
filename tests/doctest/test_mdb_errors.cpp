@@ -21,7 +21,7 @@ TEST_SUITE("LMDB Error Conditions") {
         constexpr size_t TINY_MAP_SIZE = 32768; // 32KB - minimum practical size
         TestEnv te(1, MDB_NOSYNC, TINY_MAP_SIZE);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
@@ -37,8 +37,8 @@ TEST_SUITE("LMDB Error Conditions") {
             int rc = mdb_txn_begin(te.env, nullptr, 0, &txn);
             if (rc != MDB_SUCCESS) break;
 
-            MDB_val key = {sizeof(i), &i};
-            MDB_val val = {large_value.size(), large_value.data()};
+            FDS_val key = {sizeof(i), &i};
+            FDS_val val = {large_value.size(), large_value.data()};
 
             rc = mdb_put(txn, te.dbi, &key, &val, 0);
 
@@ -66,7 +66,7 @@ TEST_SUITE("LMDB Error Conditions") {
     TEST_CASE("MDB_BAD_VALSIZE - key too large") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
@@ -80,8 +80,8 @@ TEST_SUITE("LMDB Error Conditions") {
         std::vector<char> oversized_key(static_cast<size_t>(maxkeysize) + 1, 'k');
         const char *const value = "test_value";
 
-        MDB_val key = {oversized_key.size(), oversized_key.data()};
-        MDB_val val = {strlen(value), const_cast<char*>(value)};
+        FDS_val key = {oversized_key.size(), oversized_key.data()};
+        FDS_val val = {strlen(value), const_cast<char*>(value)};
 
         const int putRc = mdb_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == MDB_BAD_VALSIZE);
@@ -92,7 +92,7 @@ TEST_SUITE("LMDB Error Conditions") {
     TEST_CASE("MDB_BAD_VALSIZE - data too large for DUPSORT") {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* txn = nullptr;
+        FDS_txn* txn = nullptr;
         const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
@@ -105,8 +105,8 @@ TEST_SUITE("LMDB Error Conditions") {
         std::vector<char> oversized_data(static_cast<size_t>(maxkeysize) + 1, 'd');
         const char *const key_str = "test_key";
 
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val val = {oversized_data.size(), oversized_data.data()};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val val = {oversized_data.size(), oversized_data.data()};
 
         const int putRc = mdb_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == MDB_BAD_VALSIZE);
@@ -119,14 +119,14 @@ TEST_SUITE("LMDB Error Conditions") {
     TEST_CASE("MDB_BAD_TXN - child transaction still open" * doctest::skip(true)) {
         TestEnv te(1, MDB_NOSYNC);
 
-        MDB_txn* parent_txn = nullptr;
+        FDS_txn* parent_txn = nullptr;
         const int beginRc = mdb_txn_begin(te.env, nullptr, 0, &parent_txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
         te.open_dbi(parent_txn, nullptr, MDB_CREATE);
 
         // Create nested (child) transaction
-        MDB_txn* child_txn = nullptr;
+        FDS_txn* child_txn = nullptr;
         const int childBeginRc = mdb_txn_begin(te.env, parent_txn, 0, &child_txn);
         REQUIRE(childBeginRc == MDB_SUCCESS);
 
@@ -143,7 +143,7 @@ TEST_SUITE("LMDB Error Conditions") {
         TestEnv te(1, MDB_NOSYNC);
 
         // First create database in write transaction
-        MDB_txn* write_txn = nullptr;
+        FDS_txn* write_txn = nullptr;
         const int writeBeginRc = mdb_txn_begin(te.env, nullptr, 0, &write_txn);
         REQUIRE(writeBeginRc == MDB_SUCCESS);
 
@@ -152,15 +152,15 @@ TEST_SUITE("LMDB Error Conditions") {
         REQUIRE(writeCommitRc == MDB_SUCCESS);
 
         // Now open read-only transaction
-        MDB_txn* read_txn = nullptr;
+        FDS_txn* read_txn = nullptr;
         const int readBeginRc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
         REQUIRE(readBeginRc == MDB_SUCCESS);
 
         // Attempt write in read-only transaction
         const char *const key_str = "test_key";
         const char *const val_str = "test_value";
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val val = {strlen(val_str), const_cast<char*>(val_str)};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val val = {strlen(val_str), const_cast<char*>(val_str)};
 
         const int putRc = mdb_put(read_txn, te.dbi, &key, &val, 0);
         CHECK(putRc == EACCES); // EACCES is returned for write in read-only txn
@@ -172,7 +172,7 @@ TEST_SUITE("LMDB Error Conditions") {
         TestEnv te(1, MDB_NOSYNC);
 
         // Setup: create db and add data
-        MDB_txn* setup_txn = nullptr;
+        FDS_txn* setup_txn = nullptr;
         const int setupBeginRc = mdb_txn_begin(te.env, nullptr, 0, &setup_txn);
         REQUIRE(setupBeginRc == MDB_SUCCESS);
 
@@ -180,8 +180,8 @@ TEST_SUITE("LMDB Error Conditions") {
 
         const char *const key_str = "key1";
         const char *const val_str = "value1";
-        MDB_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        MDB_val val = {strlen(val_str), const_cast<char*>(val_str)};
+        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
+        FDS_val val = {strlen(val_str), const_cast<char*>(val_str)};
 
         const int putRc = mdb_put(setup_txn, te.dbi, &key, &val, 0);
         REQUIRE(putRc == MDB_SUCCESS);
@@ -189,11 +189,11 @@ TEST_SUITE("LMDB Error Conditions") {
         REQUIRE(setupCommitRc == MDB_SUCCESS);
 
         // Create read-only transaction and cursor
-        MDB_txn* read_txn = nullptr;
+        FDS_txn* read_txn = nullptr;
         const int readBeginRc = mdb_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
         REQUIRE(readBeginRc == MDB_SUCCESS);
 
-        MDB_cursor* cursor = nullptr;
+        FDS_cursor* cursor = nullptr;
         const int cursorOpenRc = mdb_cursor_open(read_txn, te.dbi, &cursor);
         REQUIRE(cursorOpenRc == MDB_SUCCESS);
 
@@ -201,7 +201,7 @@ TEST_SUITE("LMDB Error Conditions") {
         mdb_txn_reset(read_txn);
 
         // Cursor operations on reset transaction should fail
-        MDB_val out_key{}, out_val{};
+        FDS_val out_key{}, out_val{};
         const int cursorGetRc = mdb_cursor_get(cursor, &out_key, &out_val, MDB_FIRST);
         CHECK(cursorGetRc == MDB_BAD_TXN);
 

@@ -55,12 +55,12 @@ Within a transaction, #mdb_get() and #mdb_put() can store single
 key/value pairs if that is all you need to do (but see \ref Cursors
 below if you want to do more).
 
-A key/value pair is expressed as two #MDB_val structures. This struct
+A key/value pair is expressed as two #FDS_val structures. This struct
 has two fields, \c mv_size and \c mv_data. The data is a \c void pointer to
 an array of \c mv_size bytes.
 
 Because LMDB is very efficient (and usually zero-copy), the data returned
-in an #MDB_val structure may be memory-mapped straight from disk. In
+in an #FDS_val structure may be memory-mapped straight from disk. In
 other words <b>look but do not touch</b> (or free() for that matter).
 Once a transaction is closed, the values can no longer be used, so
 make a copy if you need to keep them after that.

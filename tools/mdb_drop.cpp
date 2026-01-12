@@ -85,9 +85,9 @@ int main(int argc, char *argv[])
 	signal(SIGTERM, dumpsig);
 
 	char *const envname = argv[optind];
-	MDB_env *env = nullptr;
-	MDB_txn *txn = nullptr;
-	MDB_dbi dbi = 0;
+	FDS_db *env = nullptr;
+	FDS_txn *txn = nullptr;
+	FDS_tid dbi = 0;
 
 	int rc = mdb_env_create(&env);
 	if (rc) {

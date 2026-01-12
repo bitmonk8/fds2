@@ -229,7 +229,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 	return static_cast<pgno_t>((PAGEHDRSZ - 1 + size) / psize + 1);
 }
 
-	/** Link in #MDB_txn.%mt_loose_pgs list.
+	/** Link in #FDS_txn.%mt_loose_pgs list.
 	 *  Kept outside the page header, which is needed when reusing the page.
 	 */
 #define NEXT_LOOSE_PAGE(p)		(*(MDB_page **)((p) + 2))
@@ -287,16 +287,16 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 /* Forward declarations - full definitions in mdb.cpp or extracted modules */
-struct MDB_txn;
-struct MDB_cursor;
-struct MDB_env;
-struct MDB_val;
+struct FDS_txn;
+struct FDS_cursor;
+struct FDS_db;
+struct FDS_val;
 struct MDB_xcursor;
 struct MDB_node;
 
 /* Forward declarations for cursor functions used by page search */
-int mdb_cursor_push(MDB_cursor *mc, MDB_page *mp);
-void mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx);
+int mdb_cursor_push(FDS_cursor *mc, MDB_page *mp);
+void mdb_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, MDB_xcursor *mx);
 /* Note: mdb_node_search and mdb_node_read are declared in mdb_node.h */
 
 /*----------------------------------------------------------------------------
@@ -309,24 +309,24 @@ void mdb_cursor_init(MDB_cursor *mc, MDB_txn *txn, MDB_dbi dbi, MDB_xcursor *mx)
  * @param[in] num number of pages to allocate
  * @return Address of allocated page, or NULL on failure.
  */
-MDB_page *mdb_page_malloc(MDB_txn *txn, unsigned num);
+MDB_page *mdb_page_malloc(FDS_txn *txn, unsigned num);
 
 /** Free a single page.
  * @param[in] env the environment handle
  * @param[in] mp the page to free
  */
-void mdb_page_free(MDB_env *env, MDB_page *mp);
+void mdb_page_free(FDS_db *env, MDB_page *mp);
 
 /** Free a dirty page.
  * @param[in] env the environment handle
  * @param[in] dp the dirty page to free
  */
-void mdb_dpage_free(MDB_env *env, MDB_page *dp);
+void mdb_dpage_free(FDS_db *env, MDB_page *dp);
 
 /** Free all dirty pages in a transaction's dirty list.
  * @param[in] txn the transaction handle
  */
-void mdb_dlist_free(MDB_txn *txn);
+void mdb_dlist_free(FDS_txn *txn);
 
 /** Copy a page.
  * @param[in] dst the destination page
@@ -344,7 +344,7 @@ void mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize);
  * @param[in] txn the transaction handle
  * @param[in] mp the page to mark dirty
  */
-void mdb_page_dirty(MDB_txn *txn, MDB_page *mp);
+void mdb_page_dirty(FDS_txn *txn, MDB_page *mp);
 
 /** Create a new page.
  * Allocate and initialize a new page.
@@ -354,14 +354,14 @@ void mdb_page_dirty(MDB_txn *txn, MDB_page *mp);
  * @param[out] mp address of the new page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_new(MDB_cursor *mc, uint32_t flags, int num, MDB_page **mp);
+int mdb_page_new(FDS_cursor *mc, uint32_t flags, int num, MDB_page **mp);
 
 /** Touch a page: make it dirty and re-balance.
  * Set #MDB_TXN_ERROR on failure.
  * @param[in] mc cursor pointing to the page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_touch(MDB_cursor *mc);
+int mdb_page_touch(FDS_cursor *mc);
 
 /** Return a page to the free list.
  * Mark page as loosely dirty, for reuse in this txn.
@@ -369,7 +369,7 @@ int mdb_page_touch(MDB_cursor *mc);
  * @param[in] mp the page to free
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_loose(MDB_cursor *mc, MDB_page *mp);
+int mdb_page_loose(FDS_cursor *mc, MDB_page *mp);
 
 /** Find the address of the page corresponding to a given page number.
  * Set #MDB_TXN_ERROR on failure.
@@ -379,7 +379,7 @@ int mdb_page_loose(MDB_cursor *mc, MDB_page *mp);
  * @param[out] lvl dirty list level (may be NULL)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **mp, int *lvl);
+int mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **mp, int *lvl);
 
 /*----------------------------------------------------------------------------
  * Page Spill/Unspill Functions
@@ -391,7 +391,7 @@ int mdb_page_get(MDB_cursor *mc, pgno_t pgno, MDB_page **mp, int *lvl);
  * @param[out] ret address of the writable copy
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret);
+int mdb_page_unspill(FDS_txn *txn, MDB_page *mp, MDB_page **ret);
 
 /** Spill dirty pages to disk when txn's dirty list is too large.
  * Write some dirty pages to disk, and call #mdb_pages_xkeep() to keep
@@ -401,14 +401,14 @@ int mdb_page_unspill(MDB_txn *txn, MDB_page *mp, MDB_page **ret);
  * @param[in] data if non-NULL, data being added
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_spill(MDB_cursor *m0, MDB_val *key, MDB_val *data);
+int mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
 
 /** Flush (write to disk) a sorted list of dirty pages.
  * @param[in] txn the transaction handle
  * @param[in] keep number of pages to keep in dirty list
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_flush(MDB_txn *txn, int keep);
+int mdb_page_flush(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Page Search Functions
@@ -420,13 +420,13 @@ int mdb_page_flush(MDB_txn *txn, int keep);
  * @param[in] flags search flags (MDB_PS_*)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_search(MDB_cursor *mc, MDB_val *key, int flags);
+int mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags);
 
 /** Search for the lowest key under the current branch page.
  * @param[in] mc cursor for the page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_search_lowest(MDB_cursor *mc);
+int mdb_page_search_lowest(FDS_cursor *mc);
 
 /** Search for the page a given key should be in, starting at root.
  * @param[in] mc cursor for the page
@@ -434,7 +434,7 @@ int mdb_page_search_lowest(MDB_cursor *mc);
  * @param[in] modify if true, page may be modified
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_search_root(MDB_cursor *mc, MDB_val *key, int modify);
+int mdb_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
 
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
@@ -445,7 +445,7 @@ int mdb_page_search_root(MDB_cursor *mc, MDB_val *key, int modify);
  * @param[in] cdst cursor pointing to destination page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst);
+int mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
 
 /** Split a page.
  * @param[in] mc cursor for the page
@@ -455,7 +455,7 @@ int mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst);
  * @param[in] nflags flags for the new node
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
+int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
 				pgno_t newpgno, unsigned int nflags);
 
 /*----------------------------------------------------------------------------
@@ -467,7 +467,7 @@ int mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
  * @param[in] txn the transaction handle
  * @param[in] mp the page to unref
  */
-void mdb_page_unref(MDB_txn *txn, MDB_page *mp);
+void mdb_page_unref(FDS_txn *txn, MDB_page *mp);
 
 #define MDB_PAGE_UNREF(txn, mp)	mdb_page_unref(txn, mp)
 #else
@@ -477,7 +477,7 @@ void mdb_page_unref(MDB_txn *txn, MDB_page *mp);
 /** Unref all pages in cursor's stack.
  * @param[in] mc the cursor
  */
-void mdb_cursor_unref(MDB_cursor *mc);
+void mdb_cursor_unref(FDS_cursor *mc);
 
 /*----------------------------------------------------------------------------
  * Helper Functions
@@ -489,7 +489,7 @@ void mdb_cursor_unref(MDB_cursor *mc);
  * @param[in] all if true, mark all matching pages
  * @return 0 on success, non-zero on failure.
  */
-int mdb_pages_xkeep(MDB_cursor *mc, unsigned pflags, int all);
+int mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
 
 /*----------------------------------------------------------------------------
  * Debug Helper Functions
@@ -513,7 +513,7 @@ const char *mdb_leafnode_type(MDB_node *n);
  * @param[in] buf the buffer to write into. Should always be #DKBUF.
  * @return The key in hexadecimal form.
  */
-char *mdb_dkey(MDB_val *key, char *buf);
+char *mdb_dkey(FDS_val *key, char *buf);
 
 /** Display all the keys in the page.
  * Debug function to dump page contents to stderr.

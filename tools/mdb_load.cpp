@@ -55,10 +55,10 @@ static char *prog;
 
 static int Eof;
 
-static MDB_envinfo info;
+static FDS_dbinfo info;
 
-static MDB_val kbuf, dbuf;
-static MDB_val k0buf;
+static FDS_val kbuf, dbuf;
+static FDS_val k0buf;
 
 #define Yu	MDB_PRIy(u)
 
@@ -187,7 +187,7 @@ static unsigned char unhex(unsigned char *c2)
 	return static_cast<unsigned char>(c);
 }
 
-static int readline(MDB_val *out, MDB_val *buf)
+static int readline(FDS_val *out, FDS_val *buf)
 {
 	unsigned char *c1 = nullptr;
 	unsigned char *c2 = nullptr;
@@ -300,7 +300,7 @@ static void usage()
 	exit(EXIT_FAILURE);
 }
 
-static int greater(const MDB_val *a, const MDB_val *b)
+static int greater(const FDS_val *a, const FDS_val *b)
 {
 	(void)a;
 	(void)b;
@@ -376,11 +376,11 @@ int main(int argc, char *argv[])
 		readhdr();
 
 	char *const envname = argv[optind];
-	MDB_env *env = nullptr;
-	MDB_txn *txn = nullptr;
-	MDB_cursor *mc = nullptr;
-	MDB_dbi dbi = 0;
-	MDB_val prevk;
+	FDS_db *env = nullptr;
+	FDS_txn *txn = nullptr;
+	FDS_cursor *mc = nullptr;
+	FDS_tid dbi = 0;
+	FDS_val prevk;
 
 	int rc = mdb_env_create(&env);
 	if (rc) {
@@ -412,7 +412,7 @@ int main(int argc, char *argv[])
 	prevk.mv_data = k0buf.mv_data;
 
 	while(!Eof) {
-		MDB_val key, data;
+		FDS_val key, data;
 		int batch = 0;
 		int appflag = 0;
 
@@ -495,7 +495,7 @@ int main(int argc, char *argv[])
 					goto txn_abort;
 				}
 				if (append) {
-					MDB_val k, d;
+					FDS_val k, d;
 					mdb_cursor_get(mc, &k, &d, MDB_LAST);
 					memcpy(prevk.mv_data, k.mv_data, k.mv_size);
 					prevk.mv_size = k.mv_size;

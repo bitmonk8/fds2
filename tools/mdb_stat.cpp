@@ -20,7 +20,7 @@
 #define Z	MDB_FMT_Z
 #define Yu	MDB_PRIy(u)
 
-static void prstat(MDB_stat *ms)
+static void prstat(FDS_stat *ms)
 {
 #if 0
 	printf("  Page size: %u\n", ms->ms_psize);
@@ -103,7 +103,7 @@ int main(int argc, char *argv[])
 		usage(prog);
 
 	const char *const envname = argv[optind];
-	MDB_env *env = nullptr;
+	FDS_db *env = nullptr;
 	int rc = mdb_env_create(&env);
 	if (rc) {
 		fprintf(stderr, "mdb_env_create failed, error %d %s\n", rc, mdb_strerror(rc));
@@ -115,9 +115,9 @@ int main(int argc, char *argv[])
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
-	MDB_txn *txn = nullptr;
-	MDB_dbi dbi = 0;
-	MDB_stat mst;
+	FDS_txn *txn = nullptr;
+	FDS_tid dbi = 0;
+	FDS_stat mst;
 
 	rc = mdb_env_open(env, envname, envflags | MDB_RDONLY, 0664);
 	if (rc) {
@@ -126,8 +126,8 @@ int main(int argc, char *argv[])
 	}
 
 	if (envinfo) {
-		MDB_stat envMst;
-		MDB_envinfo mei;
+		FDS_stat envMst;
+		FDS_dbinfo mei;
 		(void)mdb_env_stat(env, &envMst);
 		(void)mdb_env_info(env, &mei);
 		printf("Environment Info\n");
@@ -161,12 +161,12 @@ int main(int argc, char *argv[])
 	}
 
 	if (freinfo) {
-		MDB_val key;
-		MDB_val data;
+		FDS_val key;
+		FDS_val data;
 		mdb_size_t pages = 0;
 
 		printf("Freelist Status\n");
-		MDB_cursor *cursor = nullptr;
+		FDS_cursor *cursor = nullptr;
 		rc = mdb_cursor_open(txn, dbi, &cursor);
 		if (rc) {
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
@@ -229,8 +229,8 @@ int main(int argc, char *argv[])
 	prstat(&mst);
 
 	if (alldbs) {
-		MDB_val key;
-		MDB_cursor *cursor = nullptr;
+		FDS_val key;
+		FDS_cursor *cursor = nullptr;
 		rc = mdb_cursor_open(txn, dbi, &cursor);
 		if (rc) {
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
@@ -242,7 +242,7 @@ int main(int argc, char *argv[])
 			char *const str = static_cast<char *>(malloc(key.mv_size+1));
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			MDB_dbi subDb = 0;
+			FDS_tid subDb = 0;
 			rc = mdb_open(txn, str, 0, &subDb);
 			if (rc == MDB_SUCCESS)
 				printf("Status of %s\n", str);

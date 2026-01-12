@@ -60,7 +60,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 ```
 
 **Dependencies:**
-- `mdb_internal.h` - Core types (`MDB_val`, `pgno_t`, `indx_t`)
+- `mdb_internal.h` - Core types (`FDS_val`, `pgno_t`, `indx_t`)
 - `mdb_page.h` - Page structures (`MDB_page`, `NUMKEYS`, `IS_LEAF`, etc.)
 - Uses: `mdb_page_get()`, `mdb_cmp_*()` comparison functions
 

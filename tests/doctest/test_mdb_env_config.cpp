@@ -26,7 +26,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("mdb_env_info returns valid environment information") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 126);
 
-    MDB_envinfo info;
+    FDS_dbinfo info;
     REQUIRE(mdb_env_info(tenv.env, &info) == MDB_SUCCESS);
 
     CHECK(info.me_mapsize == test_utils::DEFAULT_MAP_SIZE);
@@ -38,22 +38,22 @@ TEST_CASE("mdb_env_info returns valid environment information") {
 TEST_CASE("mdb_env_info tracks transaction ID after writes") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_envinfo info_before{};
+    FDS_dbinfo info_before{};
     REQUIRE(mdb_env_info(tenv.env, &info_before) == MDB_SUCCESS);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_data";
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    MDB_envinfo info_after{};
+    FDS_dbinfo info_after{};
     REQUIRE(mdb_env_info(tenv.env, &info_after) == MDB_SUCCESS);
 
     CHECK(info_after.me_last_txnid > info_before.me_last_txnid);
@@ -158,11 +158,11 @@ TEST_CASE("mdb_env_set_userctx and mdb_env_get_userctx roundtrip") {
 TEST_CASE("mdb_env_info tracks reader count") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 4);
 
-    MDB_envinfo info{};
+    FDS_dbinfo info{};
     REQUIRE(mdb_env_info(tenv.env, &info) == MDB_SUCCESS);
     const unsigned int readers_before = info.me_numreaders;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     REQUIRE(mdb_env_info(tenv.env, &info) == MDB_SUCCESS);

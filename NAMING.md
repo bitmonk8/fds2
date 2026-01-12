@@ -17,7 +17,7 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 ### Environment → Database
 
-**Current:** `MDB_env`, `mdb_env_*` functions
+**Current:** `FDS_db`, `mdb_env_*` functions
 
 **LMDB's "Environment" actually manages:**
 - Single memory-mapped file (the actual database)
@@ -37,7 +37,7 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 ### Database → Table (handle type: `FDS_tid`)
 
-**Current:** `MDB_dbi` (just an integer handle), `mdb_dbi_open`
+**Current:** `FDS_tid` (just an integer handle), `mdb_dbi_open`
 
 **LMDB's "Database" actually is:**
 - A named B-tree within the single file
@@ -66,12 +66,12 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 | Old Type | New Type | Notes |
 |----------|----------|-------|
-| `MDB_env` | `FDS_db` | Opaque struct (the database) |
-| `MDB_dbi` | `FDS_tid` | Table ID (integer handle) |
-| `MDB_txn` | `FDS_txn` | Unchanged concept |
-| `MDB_cursor` | `FDS_cursor` | Unchanged concept |
-| `MDB_val` | `FDS_val` | Unchanged concept |
-| `MDB_stat` | `FDS_stat` | Unchanged concept |
+| `FDS_db` | `FDS_db` | Opaque struct (the database) |
+| `FDS_tid` | `FDS_tid` | Table ID (integer handle) |
+| `FDS_txn` | `FDS_txn` | Unchanged concept |
+| `FDS_cursor` | `FDS_cursor` | Unchanged concept |
+| `FDS_val` | `FDS_val` | Unchanged concept |
+| `FDS_stat` | `FDS_stat` | Unchanged concept |
 
 ## Function Rename Mapping
 

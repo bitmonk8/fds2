@@ -40,13 +40,13 @@ constexpr size_t MDB_WBUF = (1024*1024);
  *============================================================================*/
 
 /* Forward declarations */
-struct MDB_env;
-struct MDB_txn;
+struct FDS_db;
+struct FDS_txn;
 
 	/** State needed for a double-buffering compacting copy. */
 struct mdb_copy {
-	MDB_env *mc_env;
-	MDB_txn *mc_txn;
+	FDS_db *mc_env;
+	FDS_txn *mc_txn;
 	pthread_mutex_t mc_mutex;
 	pthread_cond_t mc_cond;	/**< Condition variable for #mc_new */
 	char *mc_wbuf[2];
@@ -73,22 +73,22 @@ struct mdb_copy {
 /** @brief Copy an LMDB environment to the specified path.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copy(MDB_env *env, const char *path);
+int mdb_env_copy(FDS_db *env, const char *path);
 
 /** @brief Copy an LMDB environment to the specified path, with options.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags);
+int mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags);
 
 /** @brief Copy an LMDB environment to the specified file descriptor.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copyfd(MDB_env *env, HANDLE fd);
+int mdb_env_copyfd(FDS_db *env, HANDLE fd);
 
 /** @brief Copy an LMDB environment to the specified file descriptor, with options.
  * See lmdb.h for full documentation.
  */
-int mdb_env_copyfd2(MDB_env *env, HANDLE fd, unsigned int flags);
+int mdb_env_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);
 
 /*============================================================================
  * Internal Copy Function Declarations
@@ -99,14 +99,14 @@ int mdb_env_copyfd2(MDB_env *env, HANDLE fd, unsigned int flags);
  * @param[in] fd The file descriptor to copy to.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_copyfd1(MDB_env *env, HANDLE fd);
+int ESECT mdb_env_copyfd1(FDS_db *env, HANDLE fd);
 
 /** Copy environment as-is (no compaction).
  * @param[in] env The environment handle.
  * @param[in] fd The file descriptor to copy to.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_copyfd0(MDB_env *env, HANDLE fd);
+int ESECT mdb_env_copyfd0(FDS_db *env, HANDLE fd);
 
 /** Give buffer and/or #MDB_EOF to writer thread, await unused buffer.
  * @param[in] my control structure.

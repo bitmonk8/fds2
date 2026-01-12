@@ -17,7 +17,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("Basic put with MDB_NOOVERWRITE") {
     // Use MDB_FIXEDMAP only (no MDB_NOSYNC) and maxreaders=1 to match original
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
@@ -31,7 +31,7 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
         values[i] = rand() % 1024;
     }
 
-    MDB_val key, data;
+    FDS_val key, data;
     char sval[32] = "";
     int duplicates = 0;
 
@@ -57,7 +57,7 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify stat
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
 
@@ -66,14 +66,14 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
 
 TEST_CASE("Cursor forward navigation (MDB_NEXT)") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     int rc;
 
     // Setup: insert some data
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -90,7 +90,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT)") {
     // Read with cursor
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int entry_count = 0;
@@ -106,14 +106,14 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT)") {
 
 TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     int rc;
 
     // Setup: insert data
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 50; i++) {
@@ -130,7 +130,7 @@ TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
     // Navigate backwards
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Go to last
@@ -153,13 +153,13 @@ TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
 
 TEST_CASE("Cursor MDB_FIRST navigation") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     // Setup
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 20; i++) {
@@ -176,7 +176,7 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
     // Use MDB_FIRST
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     key = {};
@@ -190,13 +190,13 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
 
 TEST_CASE("Deletion with mdb_del") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     // Setup
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -237,21 +237,21 @@ TEST_CASE("Deletion with mdb_del") {
     mdb_txn_abort(txn);
 
     // Verify count
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 50);
 }
 
 TEST_CASE("Cursor deletion") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     int rc;
 
     // Setup
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -268,7 +268,7 @@ TEST_CASE("Cursor deletion") {
     // Delete first 50 using cursor
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int deleted = 0;
@@ -288,21 +288,21 @@ TEST_CASE("Cursor deletion") {
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify remaining
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 50);
 }
 
 TEST_CASE("Cursor restart within transaction") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     int rc;
 
     // Setup
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -319,7 +319,7 @@ TEST_CASE("Cursor restart within transaction") {
     // Delete first 50, then restart cursor within same txn
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Delete first 50
@@ -333,7 +333,7 @@ TEST_CASE("Cursor restart within transaction") {
 
     // Restart cursor from beginning within same transaction
     int restart_count = 0;
-    MDB_cursor_op op = MDB_FIRST;
+    FDS_cursor_op op = MDB_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = mdb_cursor_get(cursor, &key, &data, op);
         if (rc == MDB_NOTFOUND)
@@ -352,14 +352,14 @@ TEST_CASE("Cursor restart within transaction") {
 
 TEST_CASE("Cursor restart outside transaction") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     int rc;
 
     // Setup with initial data
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -376,7 +376,7 @@ TEST_CASE("Cursor restart outside transaction") {
     // Delete some entries in first transaction
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     for (int i = 0; i < 50; i++) {
@@ -395,7 +395,7 @@ TEST_CASE("Cursor restart outside transaction") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int restart_count = 0;
-    MDB_cursor_op op = MDB_FIRST;
+    FDS_cursor_op op = MDB_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = mdb_cursor_get(cursor, &key, &data, op);
         if (rc == MDB_NOTFOUND)
@@ -416,10 +416,10 @@ TEST_CASE("Cursor restart outside transaction") {
 TEST_CASE("Full mtest.c workflow replication") {
     // Replicate exact sequence from mtest.c for compatibility verification
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    MDB_txn *txn = nullptr;
-    MDB_cursor *cursor = nullptr;
-    MDB_cursor *cur2 = nullptr;
-    MDB_cursor_op op;
+    FDS_txn *txn = nullptr;
+    FDS_cursor *cursor = nullptr;
+    FDS_cursor *cur2 = nullptr;
+    FDS_cursor_op op;
     int rc;
 
     srand(test_utils::FIXED_SEED);
@@ -435,7 +435,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char sval[32] = "";
     int duplicateCount = 0;
 
@@ -458,7 +458,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Read all with cursor

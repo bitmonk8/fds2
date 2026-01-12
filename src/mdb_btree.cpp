@@ -33,7 +33,7 @@
 // Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
 // Internal: Does NOT copy xcursor; xcursor set to nullptr by caller after copy
 void
-mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst)
+mdb_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
 {
 	cdst->mc_txn = csrc->mc_txn;
 	cdst->mc_dbi = csrc->mc_dbi;
@@ -58,9 +58,9 @@ mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst)
 // Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
 // Internal: For branch pages, finds lowest key in subtree for node 0; adjusts all cursors in txn
 int
-mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
+mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 {
-	MDB_val		 key, data;
+	FDS_val		 key, data;
 
 	MDB_page *const psrc = csrc->mc_pg[csrc->mc_top];
 	MDB_page *pdst = cdst->mc_pg[cdst->mc_top];
@@ -97,7 +97,7 @@ mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
 		for (unsigned int i = 0; i < NUMKEYS(psrc); i++, j++) {
 			MDB_node *const srcnode = NODEPTR(psrc, i);
 			if (i == 0 && IS_BRANCH(psrc)) {
-				MDB_cursor mn;
+				FDS_cursor mn;
 				mdb_cursor_copy(csrc, &mn);
 				mn.mc_xcursor = nullptr;
 				/* must find the lowest key below src */
@@ -158,11 +158,11 @@ mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
 		csrc->mc_db->md_branch_pages--;
 	{
 		/* Adjust other cursors pointing to mp */
-		const MDB_dbi dbi = csrc->mc_dbi;
+		const FDS_tid dbi = csrc->mc_dbi;
 		const unsigned int top = csrc->mc_top;
 
-		for (MDB_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-			MDB_cursor *m3 = nullptr;
+		for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+			FDS_cursor *m3 = nullptr;
 			if (csrc->mc_flags & C_SUB)
 				m3 = &m2->mc_xcursor->mx_cursor;
 			else
@@ -204,9 +204,9 @@ mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst)
 // Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
 // Internal: Empty root clears tree; single-child branch root collapses; underfilled pages merge/borrow
 int
-mdb_rebalance(MDB_cursor *mc)
+mdb_rebalance(FDS_cursor *mc)
 {
-	MDB_cursor	mn;
+	FDS_cursor	mn;
 
 	const unsigned int minkeys = IS_BRANCH(mc->mc_pg[mc->mc_top]) ? 2 : 1;
 	const unsigned int thresh = IS_BRANCH(mc->mc_pg[mc->mc_top]) ? 1 : FILL_THRESHOLD;
@@ -242,10 +242,10 @@ mdb_rebalance(MDB_cursor *mc)
 			mc->mc_top = 0;
 			mc->mc_flags &= ~C_INITIALIZED;
 			{
-				const MDB_dbi dbi = mc->mc_dbi;
+				const FDS_tid dbi = mc->mc_dbi;
 
-				for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-					MDB_cursor *m3 = nullptr;
+				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+					FDS_cursor *m3 = nullptr;
 					if (mc->mc_flags & C_SUB)
 						m3 = &m2->mc_xcursor->mx_cursor;
 					else
@@ -277,10 +277,10 @@ mdb_rebalance(MDB_cursor *mc)
 			}
 			{
 				/* Adjust other cursors pointing to mp */
-				const MDB_dbi dbi = mc->mc_dbi;
+				const FDS_tid dbi = mc->mc_dbi;
 
-				for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-					MDB_cursor *m3 = nullptr;
+				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+					FDS_cursor *m3 = nullptr;
 					if (mc->mc_flags & C_SUB)
 						m3 = &m2->mc_xcursor->mx_cursor;
 					else
@@ -387,10 +387,10 @@ mdb_rebalance(MDB_cursor *mc)
 // Public: Updates cursor to new location after split; sets MDB_TXN_ERROR on failure
 // Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
-mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno,
+mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
-	MDB_env *const env = mc->mc_txn->mt_env;
+	FDS_db *const env = mc->mc_txn->mt_env;
 	DKBUF;
 
 	MDB_page *const mp = mc->mc_pg[mc->mc_top];
@@ -460,16 +460,16 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 		DPRINTF(("parent branch page is %" Yu, mc->mc_pg[ptop]->mp_pgno));
 	}
 
-	MDB_cursor mn;
+	FDS_cursor mn;
 	mdb_cursor_copy(mc, &mn);
 	mn.mc_xcursor = nullptr;
 	mn.mc_pg[mn.mc_top] = rp;
 	mn.mc_ki[ptop] = mc->mc_ki[ptop] + 1;
 
-	MDB_val sepkey;
-	MDB_val rkey;
-	MDB_val xdata;
-	MDB_val *rdata = &xdata;
+	FDS_val sepkey;
+	FDS_val rkey;
+	FDS_val xdata;
+	FDS_val *rdata = &xdata;
 	int split_indx = 0;
 	int did_split = 0;
 
@@ -764,11 +764,11 @@ mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata, pgno_t newpgno
 
 	{
 		/* Adjust other cursors pointing to mp */
-		const MDB_dbi dbi = mc->mc_dbi;
+		const FDS_tid dbi = mc->mc_dbi;
 		nkeys = NUMKEYS(mp);
 
-		for (MDB_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-			MDB_cursor *m3 = nullptr;
+		for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+			FDS_cursor *m3 = nullptr;
 			if (mc->mc_flags & C_SUB)
 				m3 = &m2->mc_xcursor->mx_cursor;
 			else

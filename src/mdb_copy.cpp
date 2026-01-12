@@ -191,7 +191,7 @@ struct CopyfdResources {
 int ESECT
 mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 {
-	MDB_cursor mc = {};
+	FDS_cursor mc = {};
 
 	/* Empty DB, nothing to do */
 	if (*pg == P_INVALID)
@@ -342,7 +342,7 @@ again:
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 	/** Copy environment with compaction. */
 int ESECT
-mdb_env_copyfd1(MDB_env *env, HANDLE fd)
+mdb_env_copyfd1(FDS_db *env, HANDLE fd)
 {
 	mdb_copy my = {};
 	my.mc_env = env;
@@ -403,7 +403,7 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 		return rc;
 	guard.thread_started = true;
 
-	MDB_txn* txn = nullptr;
+	FDS_txn* txn = nullptr;
 	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
@@ -434,9 +434,9 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 		 * to find the new last_pg, which also becomes the new root.
 		 */
 		MDB_ID freecount = 0;
-		MDB_cursor mc;
-		MDB_val key = {};
-		MDB_val data = {};
+		FDS_cursor mc;
+		FDS_val key = {};
+		FDS_val data = {};
 		mdb_cursor_init(&mc, txn, FREE_DBI, nullptr);
 		while ((rc = mdb_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 			freecount += *(MDB_ID *)data.mv_data;
@@ -480,7 +480,7 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 //   uses MAX_WRITE chunks to handle platform write size limits
 	/** Copy environment as-is. */
 int ESECT
-mdb_env_copyfd0(MDB_env *env, HANDLE fd)
+mdb_env_copyfd0(FDS_db *env, HANDLE fd)
 {
 #ifdef _WIN32
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
@@ -491,7 +491,7 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 	/* Do the lock/unlock of the reader mutex before starting the
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
-	MDB_txn* txn = nullptr;
+	FDS_txn* txn = nullptr;
 	int rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc)
 		return rc;
@@ -591,7 +591,7 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 // Public: Entry point for fd-based copy; MDB_CP_COMPACT flag selects compacting vs direct copy
 // Internal: Dispatches to mdb_env_copyfd1 (compact) or mdb_env_copyfd0 (direct) based on flags
 int ESECT
-mdb_env_copyfd2(MDB_env *env, HANDLE fd, unsigned int flags)
+mdb_env_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
 {
 	if (flags & MDB_CP_COMPACT)
 		return mdb_env_copyfd1(env, fd);
@@ -603,7 +603,7 @@ mdb_env_copyfd2(MDB_env *env, HANDLE fd, unsigned int flags)
 // Public: Convenience wrapper for mdb_env_copyfd2(env, fd, 0)
 // Internal: Delegates to mdb_env_copyfd2 with flags=0
 int ESECT
-mdb_env_copyfd(MDB_env *env, HANDLE fd)
+mdb_env_copyfd(FDS_db *env, HANDLE fd)
 {
 	return mdb_env_copyfd2(env, fd, 0);
 }
@@ -612,7 +612,7 @@ mdb_env_copyfd(MDB_env *env, HANDLE fd)
 // Public: Primary path-based copy API; creates file at path, MDB_CP_COMPACT for compaction
 // Internal: Opens destination file (mode 0666), delegates to mdb_env_copyfd2, closes fd
 int ESECT
-mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags)
+mdb_env_copy2(FDS_db *env, const char *path, unsigned int flags)
 {
 	MDB_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
@@ -634,7 +634,7 @@ mdb_env_copy2(MDB_env *env, const char *path, unsigned int flags)
 // Public: Convenience wrapper for mdb_env_copy2(env, path, 0)
 // Internal: Delegates to mdb_env_copy2 with flags=0
 int ESECT
-mdb_env_copy(MDB_env *env, const char *path)
+mdb_env_copy(FDS_db *env, const char *path)
 {
 	return mdb_env_copy2(env, path, 0);
 }

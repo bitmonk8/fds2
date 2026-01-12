@@ -14,11 +14,11 @@ LMDB organizes data into **environments** containing multiple **databases**, acc
 
 | Type | Description |
 |------|-------------|
-| `MDB_env` | Opaque environment handle; one per data directory |
-| `MDB_txn` | Opaque transaction handle; read-only or read-write |
-| `MDB_dbi` | Database handle (unsigned int); identifies a database within an environment |
-| `MDB_cursor` | Opaque cursor handle for iterating through a database |
-| `MDB_val` | Key/data container with `mv_size` and `mv_data` fields |
+| `FDS_db` | Opaque environment handle; one per data directory |
+| `FDS_txn` | Opaque transaction handle; read-only or read-write |
+| `FDS_tid` | Database handle (unsigned int); identifies a database within an environment |
+| `FDS_cursor` | Opaque cursor handle for iterating through a database |
+| `FDS_val` | Key/data container with `mv_size` and `mv_data` fields |
 
 ### Environment Operations
 
@@ -138,7 +138,7 @@ mdb_cursor_txn(cursor)                     // Get transaction handle
 mdb_cursor_dbi(cursor)                     // Get database handle
 ```
 
-**Cursor Operations** (`MDB_cursor_op` for `mdb_cursor_get`):
+**Cursor Operations** (`FDS_cursor_op` for `mdb_cursor_get`):
 - `MDB_FIRST`, `MDB_LAST` - Move to first/last entry
 - `MDB_NEXT`, `MDB_PREV` - Move to next/previous entry
 - `MDB_SET`, `MDB_SET_KEY`, `MDB_SET_RANGE` - Position at/near key
@@ -200,10 +200,10 @@ When compiled as C++, additional type-safe constructs are available:
 ### Usage Pattern
 
 ```cpp
-MDB_env *env;
-MDB_txn *txn;
-MDB_dbi dbi;
-MDB_val key, data;
+FDS_db *env;
+FDS_txn *txn;
+FDS_tid dbi;
+FDS_val key, data;
 
 // Setup
 mdb_env_create(&env);
@@ -249,9 +249,9 @@ The header is organized into sections using Doxygen groups:
 - Version macros and functions
 - Opaque handle type declarations
 - Flag definitions (environment, database, write, copy)
-- `MDB_cursor_op` enumeration
+- `FDS_cursor_op` enumeration
 - Error codes
-- Statistics structures (`MDB_stat`, `MDB_envinfo`)
+- Statistics structures (`FDS_stat`, `FDS_dbinfo`)
 - Function declarations by category
 - C++ type-safe enum classes (conditional on `__cplusplus`)
 
@@ -263,10 +263,10 @@ The header is organized into sections using Doxygen groups:
 
 ### Callback Types
 
-- `MDB_cmp_func`: Key/data comparison callback `int(const MDB_val*, const MDB_val*)`
-- `MDB_rel_func`: Relocation callback (unimplemented)
+- `FDS_cmp_func`: Key/data comparison callback `int(const FDS_val*, const FDS_val*)`
+- `FDS_rel_func`: Relocation callback (unimplemented)
 - `MDB_msg_func`: Message printing callback for `mdb_reader_list`
-- `MDB_assert_func`: Custom assert handler
+- `FDS_assert_func`: Custom assert handler
 
 ### Error Code Range
 
@@ -287,4 +287,4 @@ All functions in this header are declarations only. Implementations reside in:
 - `mdb_copy.cpp` - Environment copy operations
 - `mdb_util.cpp` - Utility functions (mdb_strerror, mdb_version)
 
-The opaque types (`MDB_env`, `MDB_txn`, `MDB_cursor`) are defined in `mdb_internal.h` with their full structure layouts.
+The opaque types (`FDS_db`, `FDS_txn`, `FDS_cursor`) are defined in `mdb_internal.h` with their full structure layouts.

@@ -145,10 +145,10 @@ The header includes static assertions that fail compilation if:
 
 **Forward Declarations:**
 All major internal structures are forward-declared to minimize header dependencies:
-- `MDB_env`, `MDB_txn`, `MDB_cursor`, `MDB_xcursor`
+- `FDS_db`, `FDS_txn`, `FDS_cursor`, `MDB_xcursor`
 - `MDB_page`, `MDB_page2`, `MDB_node`
 - `MDB_db`, `MDB_meta`, `MDB_dbx`
-- `MDB_reader`, `MDB_rxbody`, `MDB_txbody`, `MDB_txninfo`
+- `MDB_reader`, `MDB_rxbody`, `MDB_txbody`, `FDS_txninfo`
 - `MDB_ntxn`, `MDB_pgstate`
 - `MDB_metabuf` (union)
 

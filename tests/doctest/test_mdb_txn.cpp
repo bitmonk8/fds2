@@ -19,10 +19,10 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("mdb_txn_env returns the transaction's environment") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
-    MDB_env *const txn_env = mdb_txn_env(txn);
+    FDS_db *const txn_env = mdb_txn_env(txn);
     CHECK(txn_env == tenv.env);
 
     mdb_txn_abort(txn);
@@ -31,10 +31,10 @@ TEST_CASE("mdb_txn_env returns the transaction's environment") {
 TEST_CASE("mdb_txn_env works for read-only transactions") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_env *const txn_env = mdb_txn_env(txn);
+    FDS_db *const txn_env = mdb_txn_env(txn);
     CHECK(txn_env == tenv.env);
 
     mdb_txn_abort(txn);
@@ -43,7 +43,7 @@ TEST_CASE("mdb_txn_env works for read-only transactions") {
 TEST_CASE("mdb_txn_id returns unique transaction IDs") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *txn1 = nullptr;
+    FDS_txn *txn1 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn1) == MDB_SUCCESS);
     tenv.open_dbi(txn1);
 
@@ -52,13 +52,13 @@ TEST_CASE("mdb_txn_id returns unique transaction IDs") {
 
     char kbuf[] = "key1";
     char dbuf[] = "data1";
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(mdb_put(txn1, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn1) == MDB_SUCCESS);
 
-    MDB_txn *txn2 = nullptr;
+    FDS_txn *txn2 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn2) == MDB_SUCCESS);
 
     const mdb_size_t id2 = mdb_txn_id(txn2);
@@ -70,7 +70,7 @@ TEST_CASE("mdb_txn_id returns unique transaction IDs") {
 TEST_CASE("mdb_txn_id is consistent within a transaction") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     const mdb_size_t id_first = mdb_txn_id(txn);
@@ -84,22 +84,22 @@ TEST_CASE("mdb_txn_id is consistent within a transaction") {
 TEST_CASE("mdb_txn_reset and mdb_txn_renew for read-only transactions") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *write_txn = nullptr;
+    FDS_txn *write_txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &write_txn) == MDB_SUCCESS);
     tenv.open_dbi(write_txn);
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_value";
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(mdb_put(write_txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(write_txn) == MDB_SUCCESS);
 
-    MDB_txn *read_txn = nullptr;
+    FDS_txn *read_txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) == MDB_SUCCESS);
 
-    MDB_val retrieved{};
+    FDS_val retrieved{};
     REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
@@ -116,22 +116,22 @@ TEST_CASE("mdb_txn_reset and mdb_txn_renew for read-only transactions") {
 TEST_CASE("mdb_txn_renew sees updates made after reset") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *write_txn = nullptr;
+    FDS_txn *write_txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &write_txn) == MDB_SUCCESS);
     tenv.open_dbi(write_txn);
 
     char kbuf[] = "key1";
     char dbuf1[] = "value1";
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf1), dbuf1};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf1), dbuf1};
 
     REQUIRE(mdb_put(write_txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(write_txn) == MDB_SUCCESS);
 
-    MDB_txn *read_txn = nullptr;
+    FDS_txn *read_txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) == MDB_SUCCESS);
 
-    MDB_val retrieved{};
+    FDS_val retrieved{};
     REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
@@ -139,7 +139,7 @@ TEST_CASE("mdb_txn_renew sees updates made after reset") {
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &write_txn) == MDB_SUCCESS);
     char dbuf2[] = "value2_updated";
-    MDB_val updatedData = {sizeof(dbuf2), dbuf2};
+    FDS_val updatedData = {sizeof(dbuf2), dbuf2};
     REQUIRE(mdb_put(write_txn, tenv.dbi, &key, &updatedData, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(write_txn) == MDB_SUCCESS);
 
@@ -154,7 +154,7 @@ TEST_CASE("mdb_txn_renew sees updates made after reset") {
 TEST_CASE("mdb_txn_renew fails on write transactions") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     const int rc = mdb_txn_renew(txn);
@@ -168,11 +168,11 @@ TEST_CASE("nested transaction shares ID with parent") {
     // as their parent because they operate on the same database version
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *parent = nullptr;
+    FDS_txn *parent = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &parent) == MDB_SUCCESS);
     const mdb_size_t parent_id = mdb_txn_id(parent);
 
-    MDB_txn *child = nullptr;
+    FDS_txn *child = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, parent, 0, &child) == MDB_SUCCESS);
     const mdb_size_t child_id = mdb_txn_id(child);
 
@@ -185,10 +185,10 @@ TEST_CASE("nested transaction shares ID with parent") {
 TEST_CASE("nested transaction mdb_txn_env returns same environment") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *parent = nullptr;
+    FDS_txn *parent = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &parent) == MDB_SUCCESS);
 
-    MDB_txn *child = nullptr;
+    FDS_txn *child = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, parent, 0, &child) == MDB_SUCCESS);
 
     CHECK(mdb_txn_env(child) == tenv.env);
@@ -201,22 +201,22 @@ TEST_CASE("nested transaction mdb_txn_env returns same environment") {
 TEST_CASE("nested transaction commit makes changes visible to parent") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *parent = nullptr;
+    FDS_txn *parent = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &parent) == MDB_SUCCESS);
     tenv.open_dbi(parent);
 
-    MDB_txn *child = nullptr;
+    FDS_txn *child = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, parent, 0, &child) == MDB_SUCCESS);
 
     char kbuf[] = "nested_key";
     char dbuf[] = "nested_value";
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(mdb_put(child, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(child) == MDB_SUCCESS);
 
-    MDB_val retrieved{};
+    FDS_val retrieved{};
     REQUIRE(mdb_get(parent, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
@@ -226,29 +226,29 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
 TEST_CASE("nested transaction abort does not affect parent") {
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *parent = nullptr;
+    FDS_txn *parent = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &parent) == MDB_SUCCESS);
     tenv.open_dbi(parent);
 
     char kbuf1[] = "parent_key";
     char dbuf1[] = "parent_value";
-    MDB_val key1 = {sizeof(kbuf1), kbuf1};
-    MDB_val data1 = {sizeof(dbuf1), dbuf1};
+    FDS_val key1 = {sizeof(kbuf1), kbuf1};
+    FDS_val data1 = {sizeof(dbuf1), dbuf1};
 
     REQUIRE(mdb_put(parent, tenv.dbi, &key1, &data1, 0) == MDB_SUCCESS);
 
-    MDB_txn *child = nullptr;
+    FDS_txn *child = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, parent, 0, &child) == MDB_SUCCESS);
 
     char kbuf2[] = "child_key";
     char dbuf2[] = "child_value";
-    MDB_val key2 = {sizeof(kbuf2), kbuf2};
-    MDB_val data2 = {sizeof(dbuf2), dbuf2};
+    FDS_val key2 = {sizeof(kbuf2), kbuf2};
+    FDS_val data2 = {sizeof(dbuf2), dbuf2};
 
     REQUIRE(mdb_put(child, tenv.dbi, &key2, &data2, 0) == MDB_SUCCESS);
     mdb_txn_abort(child);
 
-    MDB_val retrieved{};
+    FDS_val retrieved{};
     REQUIRE(mdb_get(parent, tenv.dbi, &key1, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
@@ -261,14 +261,14 @@ TEST_CASE("multiple nested transaction levels share same ID") {
     // LMDB behavior: all nested transactions share the same transaction ID
     TestEnv tenv(0, MDB_FIXEDMAP | MDB_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    MDB_txn *t0 = nullptr;
+    FDS_txn *t0 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &t0) == MDB_SUCCESS);
     tenv.open_dbi(t0);
 
-    MDB_txn *t1 = nullptr;
+    FDS_txn *t1 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, t0, 0, &t1) == MDB_SUCCESS);
 
-    MDB_txn *t2 = nullptr;
+    FDS_txn *t2 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, t1, 0, &t2) == MDB_SUCCESS);
 
     CHECK(mdb_txn_env(t0) == tenv.env);

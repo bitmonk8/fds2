@@ -24,25 +24,25 @@
  *============================================================================*/
 
 /** @brief Compare two items pointing at aligned #mdb_size_t's */
-int mdb_cmp_long(const MDB_val *a, const MDB_val *b);
+int mdb_cmp_long(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #MDB_INTEGERDUP|#MDB_DUPFIXED's #MDB_dbx.%md_dcmp,
  *	but #mdb_cmp_clong() is called instead if the data type is #mdb_size_t.
  */
-int mdb_cmp_int(const MDB_val *a, const MDB_val *b);
+int mdb_cmp_int(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at unsigned ints of unknown alignment.
  *	Nodes and keys are guaranteed to be 2-byte aligned.
  */
-int mdb_cmp_cint(const MDB_val *a, const MDB_val *b);
+int mdb_cmp_cint(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items lexically */
-int mdb_cmp_memn(const MDB_val *a, const MDB_val *b);
+int mdb_cmp_memn(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items in reverse byte order */
-int mdb_cmp_memnr(const MDB_val *a, const MDB_val *b);
+int mdb_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 /** Compare two items pointing at '#mdb_size_t's of unknown alignment. */
 #ifdef MISALIGNED_OK
@@ -66,7 +66,7 @@ int mdb_cmp_memnr(const MDB_val *a, const MDB_val *b);
  * Assertion Macros
  *
  * These macros expand to calls to mdb_assert_fail() which is defined in
- * mdb.cpp (because it needs access to the full MDB_env struct).
+ * mdb.cpp (because it needs access to the full FDS_db struct).
  *============================================================================*/
 
 /** assert(3) variant in cursor context */
@@ -88,9 +88,9 @@ int mdb_cmp_memnr(const MDB_val *a, const MDB_val *b);
  *	@param[in] line Line number where assertion failed.
  *
  *	This function is defined in mdb.cpp because it requires access to
- *	the full MDB_env struct definition (for me_assert_func callback).
+ *	the full FDS_db struct definition (for me_assert_func callback).
  */
-void mdb_assert_fail(MDB_env *env, const char *expr_txt,
+void mdb_assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
 #else
 # define mdb_assert0(env, expr, expr_txt) ((void) 0)

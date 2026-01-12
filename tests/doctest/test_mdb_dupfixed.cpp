@@ -16,7 +16,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("MDB_DUPFIXED database creation") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
@@ -26,8 +26,8 @@ TEST_CASE("MDB_DUPFIXED database creation") {
     memcpy(kbuf, "001", 4);
     char dbuf[8] = {0};
 
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     for (int i = 0; i < 10; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
@@ -38,7 +38,7 @@ TEST_CASE("MDB_DUPFIXED database creation") {
 
     // Verify all 10 values are stored
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat mst;  // Output parameter
+    FDS_stat mst;  // Output parameter
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 10);
     mdb_txn_abort(txn);
@@ -46,7 +46,7 @@ TEST_CASE("MDB_DUPFIXED database creation") {
 
 TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
@@ -55,8 +55,8 @@ TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
     memcpy(kbuf, "001", 4);
     char dbuf[8] = {0};
 
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
@@ -75,7 +75,7 @@ TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
 
 TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
@@ -84,8 +84,8 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     memcpy(kbuf, "001", 4);
     char dbuf[8] = {0};
 
-    MDB_val key = {sizeof(kbuf), kbuf};
-    MDB_val data = {sizeof(dbuf), dbuf};
+    FDS_val key = {sizeof(kbuf), kbuf};
+    FDS_val data = {sizeof(dbuf), dbuf};
 
     // Insert 20 fixed-size values
     for (int i = 0; i < 20; i++) {
@@ -96,7 +96,7 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
 
     // Read with MDB_NEXT_MULTIPLE
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     size_t totalRetrieved = 0;
@@ -121,7 +121,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     // 2: new key at split point
     // 3: new key in upper half
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     constexpr int count = 510;
     int *const values = static_cast<int *>(malloc(count * sizeof(int)));
@@ -139,8 +139,8 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     memcpy(kval, "001", 4);
     char sval[8] = {0};
 
-    MDB_val key = {sizeof(int), kval};
-    MDB_val data = {sizeof(sval), sval};
+    FDS_val key = {sizeof(int), kval};
+    FDS_val data = {sizeof(sval), sval};
 
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
@@ -156,7 +156,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify page is full
-    MDB_stat mst;  // Output parameter
+    FDS_stat mst;  // Output parameter
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Test split branch 1 - new key in lower half
@@ -185,7 +185,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
 
 TEST_CASE("Random deletion causes B-tree merges") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     srand(test_utils::FIXED_SEED);
 
@@ -205,8 +205,8 @@ TEST_CASE("Random deletion causes B-tree merges") {
     memcpy(kval, "001", 4);
     char sval[8] = {0};
 
-    MDB_val key = {sizeof(int), kval};
-    MDB_val data = {sizeof(sval), sval};
+    FDS_val key = {sizeof(int), kval};
+    FDS_val data = {sizeof(sval), sval};
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
@@ -241,7 +241,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     // Verify remaining entries with cursor navigation
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int forwardCount = 0;
@@ -272,8 +272,8 @@ TEST_CASE("Random deletion causes B-tree merges") {
 TEST_CASE("Full mtest4.c workflow replication") {
     // Replicate exact sequence from mtest4.c for compatibility verification
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
-    MDB_cursor *cursor = nullptr;
+    FDS_txn *txn = nullptr;
+    FDS_cursor *cursor = nullptr;
 
     constexpr int count = 510;
     int *const values = static_cast<int *>(malloc(count * sizeof(int)));
@@ -291,8 +291,8 @@ TEST_CASE("Full mtest4.c workflow replication") {
     memcpy(kval, "001", 4);
     char sval[8] = {0};
 
-    MDB_val key = {sizeof(int), kval};
-    MDB_val data = {sizeof(sval), sval};
+    FDS_val key = {sizeof(int), kval};
+    FDS_val data = {sizeof(sval), sval};
 
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
@@ -306,7 +306,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    MDB_stat mst;  // Output parameter
+    FDS_stat mst;  // Output parameter
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Read all with cursor (should have one full page of dups)

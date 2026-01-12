@@ -21,7 +21,7 @@
 #include "mdb_internal.h"
 
 /* Forward declarations needed for platform functions */
-struct MDB_env;
+struct FDS_db;
 
 /*============================================================================
  * Windows NT API Declarations
@@ -209,7 +209,7 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 	(((rc) = LOCK_MUTEX0(mutex)) && \
 	 ((rc) = mdb_mutex_failed(env, mutex, rc)))
 // Purpose: Handle robust mutex failure (EOWNERDEAD) by recovering or aborting
-int mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc);
+int mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))
 #define mdb_mutex_failed(env, mutex, rc) (rc)

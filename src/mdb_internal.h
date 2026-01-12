@@ -352,7 +352,7 @@ union semun {
 #endif
 
 // Named mutex prefix for process-shared synchronization objects
-/** Initial part of #MDB_env.me_mutexname[].
+/** Initial part of #FDS_db.me_mutexname[].
  *	Changes to this code must be reflected in #MDB_LOCK_FORMAT.
  */
 #ifdef _WIN32
@@ -374,7 +374,7 @@ typedef MDB_ID	pgno_t;
 
 	// Transaction ID type - monotonically increasing, used for MVCC versioning
 	/** A transaction ID.
-	 *	See struct MDB_txn.mt_txnid for details.
+	 *	See struct FDS_txn.mt_txnid for details.
 	 */
 typedef MDB_ID	txnid_t;
 
@@ -664,9 +664,9 @@ constexpr int CACHELINE = 64;
 /*
  * Forward declarations for major structures
  */
-struct MDB_env;      // Database environment - file handles, map address, config
-struct MDB_txn;      // Transaction state - read-only or read-write
-struct MDB_cursor;   // Database iterator for key/value traversal
+struct FDS_db;      // Database environment - file handles, map address, config
+struct FDS_txn;      // Transaction state - read-only or read-write
+struct FDS_cursor;   // Database iterator for key/value traversal
 struct MDB_xcursor;  // Nested cursor for DUPSORT sub-databases
 struct MDB_page;     // Memory-mapped page structure
 struct MDB_page2;    // Alternative page layout
@@ -676,7 +676,7 @@ struct MDB_meta;     // Metadata page structure
 struct MDB_reader;   // Reader table entry for MVCC
 struct MDB_rxbody;   // Reader slot body (cache-aligned)
 struct MDB_txbody;   // Transaction info body
-struct MDB_txninfo;  // Shared lock file header
+struct FDS_txninfo;  // Shared lock file header
 struct MDB_dbx;      // Auxiliary DB info (name, comparators)
 struct MDB_ntxn;     // Nested transaction tracking
 struct MDB_pgstate;  // Page allocation state

@@ -46,8 +46,8 @@ void cleanup_copy_dirs() {
 }
 
 // Helper to populate database with test data
-void populate_db(MDB_env *env, MDB_dbi dbi, int count) {
-    MDB_txn *txn = nullptr;
+void populate_db(FDS_db *env, FDS_tid dbi, int count) {
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     for (int i = 0; i < count; i++) {
@@ -55,8 +55,8 @@ void populate_db(MDB_env *env, MDB_dbi dbi, int count) {
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
         snprintf(val_buf, sizeof(val_buf), "value_%05d_data", i);
 
-        MDB_val key = {strlen(key_buf), key_buf};
-        MDB_val val = {strlen(val_buf), val_buf};
+        FDS_val key = {strlen(key_buf), key_buf};
+        FDS_val val = {strlen(val_buf), val_buf};
         REQUIRE(mdb_put(txn, dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
@@ -65,7 +65,7 @@ void populate_db(MDB_env *env, MDB_dbi dbi, int count) {
 
 // Helper to open copied environment and verify data count
 void verify_copy(const char *copy_path, int expected_count) {
-    MDB_env *copy_env = nullptr;
+    FDS_db *copy_env = nullptr;
     REQUIRE(mdb_env_create(&copy_env) == MDB_SUCCESS);
     REQUIRE(mdb_env_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
             MDB_SUCCESS);
@@ -73,13 +73,13 @@ void verify_copy(const char *copy_path, int expected_count) {
     const int rc = mdb_env_open(copy_env, copy_path, MDB_RDONLY, 0664);
     REQUIRE(rc == MDB_SUCCESS);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(copy_env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
-    MDB_dbi dbi{};
+    FDS_tid dbi{};
     REQUIRE(mdb_dbi_open(txn, nullptr, 0, &dbi) == MDB_SUCCESS);
 
-    MDB_stat stat{};
+    FDS_stat stat{};
     REQUIRE(fds_table_stat(txn, dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == static_cast<size_t>(expected_count));
 
@@ -93,7 +93,7 @@ void verify_copy(const char *copy_path, int expected_count) {
 TEST_CASE("mdb_env_sync basic") {
     TestEnv tenv(1, MDB_NOSYNC);  // No FIXEDMAP for sync tests
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -118,8 +118,8 @@ TEST_CASE("mdb_env_sync basic") {
             snprintf(key_buf, sizeof(key_buf), "batch_%d", batch);
             snprintf(val_buf, sizeof(val_buf), "batch_value_%d", batch);
 
-            MDB_val key = {strlen(key_buf), key_buf};
-            MDB_val val = {strlen(val_buf), val_buf};
+            FDS_val key = {strlen(key_buf), key_buf};
+            FDS_val val = {strlen(val_buf), val_buf};
             REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
             REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
         }
@@ -134,7 +134,7 @@ TEST_CASE("mdb_env_copy basic") {
 
     TestEnv tenv(1, MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -162,7 +162,7 @@ TEST_CASE("mdb_env_copy2 with flags") {
 
     TestEnv tenv(1, MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -175,7 +175,7 @@ TEST_CASE("mdb_env_copy2 with flags") {
     for (int i = 0; i < RECORD_COUNT; i += 2) {
         char key_buf[32];
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
-        MDB_val key = {strlen(key_buf), key_buf};
+        FDS_val key = {strlen(key_buf), key_buf};
         mdb_del(txn, tenv.dbi, &key, nullptr);
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -209,7 +209,7 @@ TEST_CASE("mdb_env_copy with empty database") {
 
     TestEnv tenv(1, MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -230,7 +230,7 @@ TEST_CASE("mdb_env_sync on read-only env") {
     {
         TestEnv tenv(1, MDB_NOSYNC);
 
-        MDB_txn *txn = nullptr;
+        FDS_txn *txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         tenv.open_dbi(txn, nullptr, MDB_CREATE);
         REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -242,7 +242,7 @@ TEST_CASE("mdb_env_sync on read-only env") {
     {
         TestEnv tenv(1, MDB_NOSYNC);
 
-        MDB_txn *txn = nullptr;
+        FDS_txn *txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         tenv.open_dbi(txn, nullptr, MDB_CREATE);
         REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
@@ -260,7 +260,7 @@ TEST_CASE("mdb_env_copy to invalid path") {
 
     TestEnv tenv(1, MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);

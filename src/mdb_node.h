@@ -132,12 +132,12 @@ struct MDB_node {
 constexpr int PGNO_TOPWORD = (static_cast<pgno_t>(-1) > 0xffffffffu) ? 32 : 0;
 
 // Purpose: Calculate bytes needed for a branch node (header + key, no data)
-inline size_t INDXSIZE(const MDB_val* k) noexcept {
+inline size_t INDXSIZE(const FDS_val* k) noexcept {
 	return NODESIZE + (k == nullptr ? 0 : k->mv_size);
 }
 
 // Purpose: Calculate bytes needed for a leaf node (header + key + data)
-inline size_t LEAFSIZE(const MDB_val* k, const MDB_val* d) noexcept {
+inline size_t LEAFSIZE(const FDS_val* k, const FDS_val* d) noexcept {
 	return NODESIZE + k->mv_size + d->mv_size;
 }
 
@@ -183,16 +183,16 @@ inline char* LEAF2KEY(const MDB_page* p, size_t i, size_t ks) noexcept {
 	return (char*)(p) + PAGEHDRSZ + (i * ks);
 }
 
-// Purpose: Copy node's key size and pointer into MDB_val if keyptr is not null
-inline void MDB_GET_KEY(const MDB_node* node, MDB_val* keyptr) noexcept {
+// Purpose: Copy node's key size and pointer into FDS_val if keyptr is not null
+inline void MDB_GET_KEY(const MDB_node* node, FDS_val* keyptr) noexcept {
 	if (keyptr != nullptr) {
 		keyptr->mv_size = NODEKSZ(node);
 		keyptr->mv_data = NODEKEY(node);
 	}
 }
 
-// Purpose: Copy node's key size and pointer into MDB_val reference (always sets)
-inline void MDB_GET_KEY2(const MDB_node* node, MDB_val& key) noexcept {
+// Purpose: Copy node's key size and pointer into FDS_val reference (always sets)
+inline void MDB_GET_KEY2(const MDB_node* node, FDS_val& key) noexcept {
 	key.mv_size = NODEKSZ(node);
 	key.mv_data = NODEKEY(node);
 }
@@ -213,7 +213,7 @@ inline void MDB_GET_KEY2(const MDB_node* node, MDB_val& key) noexcept {
  * @param[out] exactp Set to 1 if an exact match was found, 0 otherwise.
  * @return The node containing the key, or nullptr if not found.
  */
-MDB_node *mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp);
+MDB_node *mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
 
 /** Return the data associated with a given node.
  * @param[in] mc The cursor for this operation.
@@ -221,7 +221,7 @@ MDB_node *mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp);
  * @param[out] data Updated to point to the node's data.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data);
+int mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data);
 
 /*----------------------------------------------------------------------------
  * Node Size Calculation Functions
@@ -233,14 +233,14 @@ int mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data);
  * @param[in] data The data for the node.
  * @return The number of bytes needed to store the node.
  */
-size_t mdb_leaf_size(MDB_env *env, MDB_val *key, MDB_val *data);
+size_t mdb_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
 
 /** Calculate the size of a branch node.
  * @param[in] env The environment handle.
  * @param[in] key The key for the node.
  * @return The number of bytes needed to store the node.
  */
-size_t mdb_branch_size(MDB_env *env, MDB_val *key);
+size_t mdb_branch_size(FDS_db *env, FDS_val *key);
 
 /*----------------------------------------------------------------------------
  * Node Manipulation Functions
@@ -255,15 +255,15 @@ size_t mdb_branch_size(MDB_env *env, MDB_val *key);
  * @param[in] flags Flags for the node.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_node_add(MDB_cursor *mc, indx_t indx,
-    MDB_val *key, MDB_val *data, pgno_t pgno, unsigned int flags);
+int mdb_node_add(FDS_cursor *mc, indx_t indx,
+    FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags);
 
 /** Delete the specified node from a page.
  * @param[in] mc Cursor pointing to the node to delete.
  * @param[in] ksize The size of a node. Only used if the page is
  * part of a #MDB_DUPFIXED database.
  */
-void mdb_node_del(MDB_cursor *mc, int ksize);
+void mdb_node_del(FDS_cursor *mc, int ksize);
 
 /** Compact the main page after deleting a node on a subpage.
  * @param[in] mp The main page to operate on.
@@ -277,11 +277,11 @@ void mdb_node_shrink(MDB_page *mp, indx_t indx);
  * @param[in] fromleft True if moving from left sibling.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_node_move(MDB_cursor *csrc, MDB_cursor *cdst, int fromleft);
+int mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
 
 /** Replace the key for a branch node with a new key.
  * @param[in] mc Cursor pointing to the node to operate on.
  * @param[in] key The new key to use.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_update_key(MDB_cursor *mc, MDB_val *key);
+int mdb_update_key(FDS_cursor *mc, FDS_val *key);

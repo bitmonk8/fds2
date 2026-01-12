@@ -44,19 +44,19 @@ int maxkey;
 
 typedef struct crspair {
 	void *tcrs;	/* scanned text pointer */
-	MDB_cursor *rcrs;
+	FDS_cursor *rcrs;
 } crspair;
 
 typedef struct txnpair {
 	void *ttxn;	/* scanned text pointer */
-	MDB_txn *rtxn;
+	FDS_txn *rtxn;
 	crspair cursors[MAXCRSS];
 	int ncursors;
 } txnpair;
 
 typedef struct envpair {
 	void *tenv;
-	MDB_env *renv;
+	FDS_db *renv;
 	txnpair txns[MAXTXNS];
 	int ntxns;
 } envpair;
@@ -104,7 +104,7 @@ int inhex(char *in, char *out)
 	return out - start;
 }
 
-static void addenv(void *tenv, MDB_env *renv)
+static void addenv(void *tenv, FDS_db *renv)
 {
 	assert(nenvs < MAXENVS);
 	envs[nenvs].tenv = tenv;
@@ -136,7 +136,7 @@ static void delenv(envpair *ep)
 	lastenv = NULL;
 }
 
-static void addtxn(void *tenv, void *ttxn, MDB_txn *rtxn)
+static void addtxn(void *tenv, void *ttxn, FDS_txn *rtxn)
 {
 	envpair *const ep = findenv(tenv);
 	assert(ep->ntxns < MAXTXNS);
@@ -183,7 +183,7 @@ static void deltxn(txnpair *tp)
 	lasttxn = NULL;
 }
 
-static void addcrs(txnpair *tp, void *tcrs, MDB_cursor *rcrs)
+static void addcrs(txnpair *tp, void *tcrs, FDS_cursor *rcrs)
 {
 	const int j = tp->ncursors;
 	assert(tp->ncursors < MAXCRSS);
@@ -253,7 +253,7 @@ static void delcrs(void *tcrs)
 void child()
 {
 	int rc = 0;
-	MDB_val key, data;
+	FDS_val key, data;
 
 	while (fgets(inbuf, sizeof(inbuf), stdin)) {
 		char *ptr = inbuf;
@@ -262,7 +262,7 @@ void child()
 
 		if (!strncmp(ptr, SCMP("mdb_env_create"))) {
 			void *tenv = NULL;
-			MDB_env *renv = NULL;
+			FDS_db *renv = NULL;
 			sscanf(ptr+SOFF("mdb_env_create"), "%p", &tenv);
 			E(mdb_env_create(&renv));
 			addenv(tenv, renv);
@@ -308,7 +308,7 @@ void child()
 			unsigned int flags = 0;
 			void *tenv = NULL;
 			void *ttxn = NULL;
-			MDB_txn *rtxn = NULL;
+			FDS_txn *rtxn = NULL;
 			sscanf(ptr+SOFF("mdb_txn_begin"), "%p, %*p, %u = %p", &tenv, &flags, &ttxn);
 			envpair *const ep = findenv(tenv);
 			E(mdb_txn_begin(ep->renv, NULL, flags, &rtxn));
@@ -329,7 +329,7 @@ void child()
 			void *ttxn = NULL;
 			unsigned int flags = 0;
 			unsigned int tdbi = 0;
-			MDB_dbi dbi = 0;
+			FDS_tid dbi = 0;
 			sscanf(ptr+SOFF("mdb_dbi_open"), "%p, ", &ttxn);
 			char *dbname = strchr(ptr+SOFF("mdb_dbi_open"), ',');
 			dbname += 2;
@@ -349,7 +349,7 @@ void child()
 		} else if (!strncmp(ptr, SCMP("mdb_cursor_open"))) {
 			void *ttxn = NULL;
 			void *tcrs = NULL;
-			MDB_cursor *rcrs = NULL;
+			FDS_cursor *rcrs = NULL;
 			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("mdb_cursor_open"), "%p, %u = %p", &ttxn, &tdbi, &tcrs);
 			txnpair *const tp = findtxn(ttxn);

@@ -4,7 +4,7 @@
  *	This file currently serves as a compilation unit for the meta module.
  *	Meta-related functions (mdb_env_read_header, mdb_env_pick_meta,
  *	mdb_env_init_meta0, mdb_env_init_meta) will be moved here in a future
- *	phase when MDB_env is extracted to its own header.
+ *	phase when FDS_db is extracted to its own header.
  */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -21,4 +21,4 @@
 
 #include "mdb_meta.h"
 
-/* Future: Move meta page operations here when MDB_env is extracted */
+/* Future: Move meta page operations here when FDS_db is extracted */

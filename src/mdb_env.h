@@ -1,7 +1,7 @@
 /** @file mdb_env.h
  *	@brief LMDB Environment Structure Definition
  *
- *	This header contains the MDB_env struct definition which represents
+ *	This header contains the FDS_db struct definition which represents
  *	the database environment. It is used by multiple modules that need
  *	access to environment properties like page size, node max, flags, etc.
  */
@@ -20,9 +20,9 @@
 #pragma once
 
 #include "mdb_internal.h"
-#include "mdb_lock.h"      /* For MDB_txninfo, mdb_mutex_t */
+#include "mdb_lock.h"      /* For FDS_txninfo, mdb_mutex_t */
 #include "mdb_meta.h"      /* For MDB_meta, MDB_pgstate */
-#include "mdb_txn.h"       /* For MDB_txn, MDB_dbx */
+#include "mdb_txn.h"       /* For FDS_txn, MDB_dbx */
 #include "mdb_page.h"      /* For MDB_page */
 
 #include <atomic>
@@ -32,10 +32,10 @@
  *============================================================================*/
 
 // Central coordinator for an LMDB database instance, holding file handles,
-// memory maps, configuration, and shared state. One MDB_env per open database
+// memory maps, configuration, and shared state. One FDS_db per open database
 // directory; shared across threads but not processes.
 	/** The database environment. */
-struct MDB_env {
+struct FDS_db {
 	HANDLE		me_fd;		/**< The main data file */
 	HANDLE		me_lfd;		/**< The lock file */
 	HANDLE		me_mfd;		/**< For writing and syncing the meta pages */
@@ -57,18 +57,18 @@ struct MDB_env {
 	unsigned int	me_psize;	/**< DB page size, inited from me_os_psize */
 	unsigned int	me_os_psize;	/**< OS page size, from #GET_PAGESIZE */
 	unsigned int	me_maxreaders;	/**< size of the reader table */
-	/** Max #MDB_txninfo.%mti_numreaders of interest to #mdb_env_close() */
+	/** Max #FDS_txninfo.%mti_numreaders of interest to #mdb_env_close() */
 	std::atomic<int>	me_close_readers;
-	MDB_dbi		me_numdbs;		/**< number of DBs opened */
-	MDB_dbi		me_maxdbs;		/**< size of the DB table */
+	FDS_tid		me_numdbs;		/**< number of DBs opened */
+	FDS_tid		me_maxdbs;		/**< size of the DB table */
 	MDB_PID_T	me_pid;		/**< process ID of this env */
 	char		*me_path;		/**< path to the DB files */
 	char		*me_map;		/**< the memory map of the data file */
-	MDB_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
+	FDS_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
 	MDB_meta	*me_metas[NUM_METAS];	/**< pointers to the two meta pages */
 	void		*me_pbuf;		/**< scratch area for DUPSORT put() */
-	MDB_txn		*me_txn;		/**< current write transaction */
-	MDB_txn		*me_txn0;		/**< prealloc'd write transaction */
+	FDS_txn		*me_txn;		/**< current write transaction */
+	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
 	mdb_size_t	me_mapsize;		/**< size of the data memory map */
 	MDB_OFF_T	me_size;		/**< current file size */
 	pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
@@ -117,7 +117,7 @@ struct MDB_env {
 	unsigned int me_rpcheck;
 #endif
 	void		*me_userctx;	 /**< User-settable context */
-	MDB_assert_func *me_assert_func; /**< Callback for assertion failures */
+	FDS_assert_func *me_assert_func; /**< Callback for assertion failures */
 };
 
 /*============================================================================
@@ -177,7 +177,7 @@ enum Pidlock_op {
  * @param[in] pid The process ID to set/check.
  * @return 0 on success/process dead, non-zero on error/process alive.
  */
-int mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid);
+int mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid);
 
 /*============================================================================
  * Environment Flags
@@ -268,7 +268,7 @@ int mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname);
  * @param[out] res	Resulting file handle.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_fopen(const MDB_env *env, MDB_name *fname,
+int mdb_fopen(const FDS_db *env, MDB_name *fname,
 	enum mdb_fopen_type which, mdb_mode_t mode,
 	HANDLE *res);
 
@@ -284,7 +284,7 @@ int mdb_fsize(HANDLE fd, mdb_size_t *size);
  * @param[in] addr The address to map at (or NULL).
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_map(MDB_env *env, void *addr);
+int mdb_env_map(FDS_db *env, void *addr);
 
 #ifdef _WIN32
 /** @brief Map a result from an NTAPI call to WIN32. */
@@ -305,14 +305,14 @@ int utf8_to_utf16(const char *src, MDB_name *dst, int xtra);
  * @param[in] numpgs Number of pages to sync.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs);
+int mdb_env_sync0(FDS_db *env, int force, pgno_t numpgs);
 
 /** Write transaction meta data to commit the transaction.
  * Called by mdb_txn_commit (in mdb_txn.inc).
  * @param[in] txn The transaction handle.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_write_meta(MDB_txn *txn);
+int mdb_env_write_meta(FDS_txn *txn);
 
 /*============================================================================
  * Locking and Setup Function Declarations
@@ -329,7 +329,7 @@ void mdb_env_reader_dest(void *ptr);
  * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_share_locks(MDB_env *env, int *excl);
+int mdb_env_share_locks(FDS_db *env, int *excl);
 
 /** Try to get exclusive lock, otherwise shared.
  * Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
@@ -337,7 +337,7 @@ int mdb_env_share_locks(MDB_env *env, int *excl);
  * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_excl_lock(MDB_env *env, int *excl);
+int mdb_env_excl_lock(FDS_db *env, int *excl);
 
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
@@ -346,7 +346,7 @@ int mdb_env_excl_lock(MDB_env *env, int *excl);
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl);
+int mdb_env_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl);
 
 /*============================================================================
  * MUTEXNAME Macro - used by locking functions and mdb_env_close
@@ -369,7 +369,7 @@ int mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl);
  * @param[in] prev Whether to use the previous (backup) meta page.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_env_open2(MDB_env *env, int prev);
+int mdb_env_open2(FDS_db *env, int prev);
 
 /*============================================================================
  * Windows TLS Callback Infrastructure Declarations
@@ -398,10 +398,10 @@ extern int mdb_tls_nkeys;
 /** Common code for #fds_table_stat() and #mdb_env_stat().
  * @param[in] env The environment to operate in.
  * @param[in] db The #MDB_db record containing the stats to return.
- * @param[out] arg The address of an #MDB_stat structure to receive the stats.
+ * @param[out] arg The address of an #FDS_stat structure to receive the stats.
  * @return 0, this function always succeeds.
  */
-int fds_table_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg);
+int fds_table_stat0(FDS_db *env, MDB_db *db, FDS_stat *arg);
 
 /*============================================================================
  * Reader Management Function Declarations
@@ -420,7 +420,7 @@ int mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid);
  * @param[out] dead Number of stale readers cleared.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_reader_check0(MDB_env *env, int rlocked, int *dead);
+int mdb_reader_check0(FDS_db *env, int rlocked, int *dead);
 
 #ifdef MDB_ROBUST_SUPPORTED
 /** Handle #LOCK_MUTEX0() failure.
@@ -430,5 +430,5 @@ int mdb_reader_check0(MDB_env *env, int rlocked, int *dead);
  * @param[in] rc LOCK_MUTEX0() error (nonzero).
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
-int mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc);
+int mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
 #endif

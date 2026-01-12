@@ -37,8 +37,8 @@ Two copy implementations selected by `mdb_env_copyfd2()`:
 **mdb_copy Structure:**
 ```cpp
 struct mdb_copy {
-    MDB_env *mc_env;       // Source environment
-    MDB_txn *mc_txn;       // Read transaction for consistent snapshot
+    FDS_db *mc_env;       // Source environment
+    FDS_txn *mc_txn;       // Read transaction for consistent snapshot
     pthread_mutex_t mc_mutex;  // Protects buffer handoff
     pthread_cond_t mc_cond;    // Signals buffer availability
     char *mc_wbuf[2];      // Double-buffered write buffers (MDB_WBUF each)

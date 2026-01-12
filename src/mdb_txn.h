@@ -1,7 +1,7 @@
 /** @file mdb_txn.h
  *	@brief LMDB Transaction Structures and Operations
  *
- *	This header contains the transaction structures (MDB_txn, MDB_ntxn),
+ *	This header contains the transaction structures (FDS_txn, MDB_ntxn),
  *	transaction state flags (DbStateFlags, TxnFlags), the auxiliary
  *	database info structure (MDB_dbx), transaction end constants,
  *	and declarations for all transaction-related functions.
@@ -28,10 +28,10 @@
  * Forward Declarations
  *============================================================================*/
 
-struct MDB_cursor;
+struct FDS_cursor;
 struct MDB_xcursor;
 struct MDB_page;
-struct MDB_env;
+struct FDS_db;
 
 /*============================================================================
  * Auxiliary Database Info Structure
@@ -43,10 +43,10 @@ struct MDB_env;
 	 *	only a single copy of this record in the environment.
 	 */
 struct MDB_dbx {
-	MDB_val		md_name;		/**< name of the database */
-	MDB_cmp_func	*md_cmp;	/**< function for comparing keys */
-	MDB_cmp_func	*md_dcmp;	/**< function for comparing data items */
-	MDB_rel_func	*md_rel;	/**< user relocate function */
+	FDS_val		md_name;		/**< name of the database */
+	FDS_cmp_func	*md_cmp;	/**< function for comparing keys */
+	FDS_cmp_func	*md_dcmp;	/**< function for comparing data items */
+	FDS_rel_func	*md_rel;	/**< user relocate function */
 	void		*md_relctx;		/**< user-provided context for md_rel */
 };
 
@@ -129,12 +129,12 @@ enum class TxnFlags : unsigned {
 	NoMetaSync = MDB_NOMETASYNC,	/**< don't sync meta for this txn on commit */
 	NoSync     = MDB_NOSYNC,		/**< don't sync this txn on commit */
 	RdOnly     = MDB_RDONLY,		/**< read-only transaction */
-	WriteMap   = MDB_WRITEMAP,		/**< copy of #MDB_env flag in writers */
+	WriteMap   = MDB_WRITEMAP,		/**< copy of #FDS_db flag in writers */
 	Finished   = 0x01,				/**< txn is finished or never began */
 	Error      = 0x02,				/**< txn is unusable after an error */
 	Dirty      = 0x04,				/**< must write, even if dirty list is empty */
 	Spills     = 0x08,				/**< txn or a parent has spilled pages */
-	HasChild   = 0x10,				/**< txn has an #MDB_txn.%mt_child */
+	HasChild   = 0x10,				/**< txn has an #FDS_txn.%mt_child */
 	/** most operations on the txn are currently illegal */
 	Blocked    = 0x01|0x02|0x10		/**< Finished|Error|HasChild */
 };
@@ -195,10 +195,10 @@ constexpr bool operator!(TxnFlags a) noexcept {
 	/** A database transaction.
 	 *	Every operation requires a transaction handle.
 	 */
-struct MDB_txn {
-	MDB_txn		*mt_parent;		/**< parent of a nested txn */
+struct FDS_txn {
+	FDS_txn		*mt_parent;		/**< parent of a nested txn */
 	/** Nested txn under this txn, set together with flag #MDB_TXN_HAS_CHILD */
-	MDB_txn		*mt_child;
+	FDS_txn		*mt_child;
 	pgno_t		mt_next_pgno;	/**< next unallocated page */
 #ifdef MDB_VL32
 	pgno_t		mt_last_pgno;	/**< last written page */
@@ -208,7 +208,7 @@ struct MDB_txn {
 	 *	aborts, the ID may be re-used by the next writer.
 	 */
 	txnid_t		mt_txnid;
-	MDB_env		*mt_env;		/**< the DB environment */
+	FDS_db		*mt_env;		/**< the DB environment */
 	/** The list of pages that became unused during this transaction.
 	 */
 	MDB_IDL		mt_free_pgs;
@@ -236,7 +236,7 @@ struct MDB_txn {
 	/** Array of sequence numbers for each DB handle */
 	unsigned int	*mt_dbiseqs;
 	/** In write txns, array of cursors for each DB */
-	MDB_cursor	**mt_cursors;
+	FDS_cursor	**mt_cursors;
 	/** Array of flags for each DB */
 	unsigned char	*mt_dbflags;
 #ifdef MDB_VL32
@@ -256,7 +256,7 @@ struct MDB_txn {
 	 *	This number only ever increments until the txn finishes; we
 	 *	don't decrement it when individual DB handles are closed.
 	 */
-	MDB_dbi		mt_numdbs;
+	FDS_tid		mt_numdbs;
 
 	unsigned int	mt_flags;		/**< @ref mdb_txn */
 	/** #dirty_list room: Array size - \#dirty pages visible to this txn.
@@ -283,7 +283,7 @@ constexpr int CURSOR_STACK = 32;
  *============================================================================*/
 
 // Saved freelist state for nested transaction rollback: reclaimed pages and last-used ID
-	/** State of FreeDB old pages, stored in the MDB_env */
+	/** State of FreeDB old pages, stored in the FDS_db */
 struct MDB_pgstate {
 	pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
 	txnid_t		mf_pglast;	/**< ID of last used record, or 0 if !mf_pghead */
@@ -293,10 +293,10 @@ struct MDB_pgstate {
  * Nested Transaction Structure
  *============================================================================*/
 
-// Nested transaction wrapper: contains MDB_txn plus saved parent freelist state for rollback
+// Nested transaction wrapper: contains FDS_txn plus saved parent freelist state for rollback
 	/** Nested transaction */
 struct MDB_ntxn {
-	MDB_txn		mnt_txn;		/**< the transaction */
+	FDS_txn		mnt_txn;		/**< the transaction */
 	MDB_pgstate	mnt_pgstate;	/**< parent transaction's saved freestate */
 };
 
@@ -318,7 +318,7 @@ enum {
 
 #define MDB_END_OPMASK	0x0F	/**< mask for #mdb_txn_end() operation number */
 #define MDB_END_UPDATE	0x10	/**< update env state (DBIs) */
-#define MDB_END_FREE	0x20	/**< free txn unless it is #MDB_env.%me_txn0 */
+#define MDB_END_FREE	0x20	/**< free txn unless it is #FDS_db.%me_txn0 */
 #define MDB_END_SLOT MDB_NOTLS	/**< release any reader slot if #MDB_NOTLS */
 
 /*============================================================================
@@ -360,10 +360,10 @@ enum {
  * @param[in] flags Special options for this transaction. This parameter
  * must be set to 0 or by bitwise OR'ing together one or more of the
  * values described here.
- * @param[out] txn Address where the new #MDB_txn handle will be stored
+ * @param[out] txn Address where the new #FDS_txn handle will be stored
  * @return A non-zero error value on failure and 0 on success.
  */
-int mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **txn);
+int mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
 
 /** @brief Commit all the operations of a transaction into the database.
  *
@@ -372,7 +372,7 @@ int mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **t
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  * @return A non-zero error value on failure and 0 on success.
  */
-int mdb_txn_commit(MDB_txn *txn);
+int mdb_txn_commit(FDS_txn *txn);
 
 /** @brief Abandon all the operations of the transaction instead of saving them.
  *
@@ -380,7 +380,7 @@ int mdb_txn_commit(MDB_txn *txn);
  * again after this call, except with #mdb_cursor_renew().
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  */
-void mdb_txn_abort(MDB_txn *txn);
+void mdb_txn_abort(FDS_txn *txn);
 
 /** @brief Reset a read-only transaction.
  *
@@ -389,11 +389,11 @@ void mdb_txn_abort(MDB_txn *txn);
  * overhead if the process will start a new read-only transaction soon,
  * and also locking overhead if #MDB_NOTLS is in use. The reader table
  * lock is released, but the table slot stays tied to its thread or
- * #MDB_txn. Use #mdb_txn_abort() to discard a reset handle, and to free
+ * #FDS_txn. Use #mdb_txn_abort() to discard a reset handle, and to free
  * its lock table slot if MDB_NOTLS is in use.
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  */
-void mdb_txn_reset(MDB_txn *txn);
+void mdb_txn_reset(FDS_txn *txn);
 
 /** @brief Renew a read-only transaction.
  *
@@ -403,14 +403,14 @@ void mdb_txn_reset(MDB_txn *txn);
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  * @return A non-zero error value on failure and 0 on success.
  */
-int mdb_txn_renew(MDB_txn *txn);
+int mdb_txn_renew(FDS_txn *txn);
 
-/** @brief Return the transaction's #MDB_env
+/** @brief Return the transaction's #FDS_db
  *
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  * @return The environment handle.
  */
-MDB_env *mdb_txn_env(MDB_txn *txn);
+FDS_db *mdb_txn_env(FDS_txn *txn);
 
 /** @brief Return the transaction's ID.
  *
@@ -420,7 +420,7 @@ MDB_env *mdb_txn_env(MDB_txn *txn);
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  * @return A transaction ID, valid if input is an active transaction.
  */
-mdb_size_t mdb_txn_id(MDB_txn *txn);
+mdb_size_t mdb_txn_id(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
@@ -431,24 +431,24 @@ mdb_size_t mdb_txn_id(MDB_txn *txn);
  * @param[in] txn the transaction handle to end
  * @param[in] mode mode flags (#MDB_END_OPMASK with #MDB_END_UPDATE, etc.)
  */
-void mdb_txn_end(MDB_txn *txn, unsigned mode);
+void mdb_txn_end(FDS_txn *txn, unsigned mode);
 
 /** Common code for mdb_txn_begin() and mdb_txn_renew().
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int mdb_txn_renew0(MDB_txn *txn);
+int mdb_txn_renew0(FDS_txn *txn);
 
 /** Internal implementation of mdb_txn_commit().
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int mdb_txn_commit_inner(MDB_txn *txn);
+int mdb_txn_commit_inner(FDS_txn *txn);
 
 /** Internal implementation of mdb_txn_abort().
  * @param[in] txn the transaction handle
  */
-void mdb_txn_abort_inner(MDB_txn *txn);
+void mdb_txn_abort_inner(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Database Handle Update Functions
@@ -458,7 +458,7 @@ void mdb_txn_abort_inner(MDB_txn *txn);
  * @param[in] txn the transaction handle
  * @param[in] keep if non-zero, export handles; if zero, close them
  */
-void mdb_dbis_update(MDB_txn *txn, int keep);
+void mdb_dbis_update(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Cursor Management Functions (for transactions)
@@ -469,10 +469,10 @@ void mdb_dbis_update(MDB_txn *txn, int keep);
  * @param[in] dst child transaction (destination)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst);
+int mdb_cursor_shadow(FDS_txn *src, FDS_txn *dst);
 
 /** Close this write txn's cursors, give parent txn's cursors back to parent.
  * @param[in] txn the transaction handle
  * @param[in] merge if non-zero, merge cursor state back to parent
  */
-void mdb_cursors_close(MDB_txn *txn, unsigned merge);
+void mdb_cursors_close(FDS_txn *txn, unsigned merge);

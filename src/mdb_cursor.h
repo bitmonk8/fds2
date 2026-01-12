@@ -1,13 +1,13 @@
 /** @file mdb_cursor.h
  *	@brief LMDB Cursor Structures and Operations
  *
- *	This header contains the MDB_cursor struct definition, CursorFlags
+ *	This header contains the FDS_cursor struct definition, CursorFlags
  *	enum class with bitwise operators, cursor macros (C_INITIALIZED, C_EOF,
  *	C_SUB, C_DEL, C_UNTRACK, C_WRITEMAP, C_ORIG_RDONLY, MC_OVPG, MC_SET_OVPG,
  *	MDB_CURSOR_UNREF), and declarations for cursor-related functions.
  *
  *	IMPORTANT: mdb_xcursor.h must be included AFTER this header because
- *	MDB_xcursor contains MDB_cursor as a full member (not a pointer).
+ *	MDB_xcursor contains FDS_cursor as a full member (not a pointer).
  *	This header only forward-declares MDB_xcursor.
  */
 /*
@@ -24,7 +24,7 @@
  */
 #pragma once
 
-#include "mdb_txn.h"       /* For MDB_txn, MDB_dbx, MDB_db, TxnFlags, CURSOR_STACK */
+#include "mdb_txn.h"       /* For FDS_txn, MDB_dbx, MDB_db, TxnFlags, CURSOR_STACK */
 
 /*============================================================================
  * Forward Declarations
@@ -105,7 +105,7 @@ constexpr bool operator!(CursorFlags a) noexcept {
 
 /** Perform \b act while tracking temporary cursor \b mn */
 #define WITH_CURSOR_TRACKING(mn, act) do { \
-	MDB_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
+	FDS_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
 	if ((mn).mc_flags & C_SUB) { \
 		dummy.mc_flags =  C_INITIALIZED; \
 		dummy.mc_xcursor = (MDB_xcursor *)&(mn);	\
@@ -134,17 +134,17 @@ constexpr bool operator!(CursorFlags a) noexcept {
 // Purpose: Primary data structure for B-tree navigation, holding path from root to current position
 // Public: Created via mdb_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
 // Internal: mc_pg/mc_ki stacks track page path; mc_xcursor handles DUPSORT; mc_next links tracked cursors
-struct MDB_cursor {
+struct FDS_cursor {
 	/** Next cursor on this DB in this txn */
-	MDB_cursor	*mc_next;
+	FDS_cursor	*mc_next;
 	/** Backup of the original cursor if this cursor is a shadow */
-	MDB_cursor	*mc_backup;
+	FDS_cursor	*mc_backup;
 	/** Context used for databases with #MDB_DUPSORT, otherwise NULL */
 	struct MDB_xcursor	*mc_xcursor;
 	/** The transaction that owns this cursor */
-	MDB_txn		*mc_txn;
+	FDS_txn		*mc_txn;
 	/** The database handle this cursor operates on */
-	MDB_dbi		mc_dbi;
+	FDS_tid		mc_dbi;
 	/** The database record for this cursor */
 	MDB_db		*mc_db;
 	/** The database auxiliary record for this cursor */
@@ -203,7 +203,7 @@ struct MDB_cursor {
 /** Pop a page from the cursor's stack.
  * @param[in] mc cursor to pop from
  */
-void mdb_cursor_pop(MDB_cursor *mc);
+void mdb_cursor_pop(FDS_cursor *mc);
 
 /* mdb_cursor_push is declared in mdb_page.h */
 /* mdb_cursor_init is declared in mdb_page.h */
@@ -214,7 +214,7 @@ void mdb_cursor_pop(MDB_cursor *mc);
  * @param[in] move_right if non-zero, move to right sibling; otherwise left
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_sibling(MDB_cursor *mc, int move_right);
+int mdb_cursor_sibling(FDS_cursor *mc, int move_right);
 
 /** Move to next item in the database.
  * @param[in] mc cursor to move
@@ -223,7 +223,7 @@ int mdb_cursor_sibling(MDB_cursor *mc, int move_right);
  * @param[in] op cursor operation type
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op);
+int mdb_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
 
 /** Move to previous item in the database.
  * @param[in] mc cursor to move
@@ -232,7 +232,7 @@ int mdb_cursor_next(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op o
  * @param[in] op cursor operation type
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op);
+int mdb_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
 
 /** Set cursor to a specified key.
  * @param[in] mc cursor to position
@@ -242,7 +242,7 @@ int mdb_cursor_prev(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op o
  * @param[out] exactp if non-NULL, set to 1 if exact match, 0 otherwise
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op,
+int mdb_cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op,
 		int *exactp);
 
 /** Move cursor to first item in the database.
@@ -251,7 +251,7 @@ int mdb_cursor_set(MDB_cursor *mc, MDB_val *key, MDB_val *data, MDB_cursor_op op
  * @param[out] data the first data
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data);
+int mdb_cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data);
 
 /** Move cursor to last item in the database.
  * @param[in] mc cursor to move
@@ -259,7 +259,7 @@ int mdb_cursor_first(MDB_cursor *mc, MDB_val *key, MDB_val *data);
  * @param[out] data the last data
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data);
+int mdb_cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data);
 
 /** Internal implementation of cursor put.
  * @param[in] mc cursor to use
@@ -268,28 +268,28 @@ int mdb_cursor_last(MDB_cursor *mc, MDB_val *key, MDB_val *data);
  * @param[in] flags put operation flags
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_put_inner(MDB_cursor *mc, MDB_val *key, MDB_val *data, unsigned int flags);
+int mdb_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data, unsigned int flags);
 
 /** Internal implementation of cursor delete.
  * @param[in] mc cursor to use
  * @param[in] flags delete operation flags
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags);
+int mdb_cursor_del_inner(FDS_cursor *mc, unsigned int flags);
 
 /** Delete a key/data pair with cursor positioned at that pair.
  * Handles actual node deletion after all checks are done.
  * @param[in] mc cursor positioned at the item to delete
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_del0(MDB_cursor *mc);
+int mdb_cursor_del0(FDS_cursor *mc);
 
 /** Touch all the pages in the cursor stack.
  * Makes all pages in the cursor's stack writable (copies from parent txn if needed).
  * @param[in] mc cursor whose pages to touch
  * @return 0 on success, non-zero on failure
  */
-int mdb_cursor_touch(MDB_cursor *mc);
+int mdb_cursor_touch(FDS_cursor *mc);
 
 /*============================================================================
  * Debug Functions
@@ -300,5 +300,5 @@ int mdb_cursor_touch(MDB_cursor *mc);
  * Debug function to verify cursor stack integrity.
  * @param[in] mc cursor to check
  */
-void mdb_cursor_chk(MDB_cursor *mc);
+void mdb_cursor_chk(FDS_cursor *mc);
 #endif

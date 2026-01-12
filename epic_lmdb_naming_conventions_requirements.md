@@ -14,12 +14,12 @@ Renaming to standard terminology will:
 Implement all naming convention changes specified in NAMING.md:
 
 ### Type Renames
-- `MDB_env` → `FDS_db` (the database)
-- `MDB_dbi` → `FDS_tid` (table ID handle)
-- `MDB_txn` → `FDS_txn`
-- `MDB_cursor` → `FDS_cursor`
-- `MDB_val` → `FDS_val`
-- `MDB_stat` → `FDS_stat`
+- `FDS_db` → `FDS_db` (the database)
+- `FDS_tid` → `FDS_tid` (table ID handle)
+- `FDS_txn` → `FDS_txn`
+- `FDS_cursor` → `FDS_cursor`
+- `FDS_val` → `FDS_val`
+- `FDS_stat` → `FDS_stat`
 
 ### Function Renames
 - All `mdb_env_*` functions → `fds_db_*`
@@ -45,8 +45,8 @@ Implement all naming convention changes specified in NAMING.md:
 - No original LMDB names should remain (except where FDS name happens to match)
 
 ## Success Criteria
-- [ ] All `MDB_env` type references renamed to `FDS_db`
-- [ ] All `MDB_dbi` type references renamed to `FDS_tid`
+- [ ] All `FDS_db` type references renamed to `FDS_db`
+- [ ] All `FDS_tid` type references renamed to `FDS_tid`
 - [ ] All other `MDB_*` types renamed to `FDS_*` equivalents
 - [ ] All `mdb_env_*` functions renamed to `fds_db_*`
 - [ ] All `mdb_dbi_*` functions renamed to `fds_table_*`

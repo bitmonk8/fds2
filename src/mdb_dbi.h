@@ -25,9 +25,9 @@
  * Forward Declarations
  *============================================================================*/
 
-struct MDB_txn;
-struct MDB_env;
-struct MDB_cursor;
+struct FDS_txn;
+struct FDS_db;
+struct FDS_cursor;
 
 /*============================================================================
  * Public DBI Function Declarations
@@ -39,47 +39,47 @@ struct MDB_cursor;
 /** Open a database in the environment.
  * See lmdb.h for full documentation.
  */
-int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *dbi);
+int mdb_dbi_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
 
 /** Close a database handle.
  * See lmdb.h for full documentation.
  */
-void mdb_dbi_close(MDB_env *env, MDB_dbi dbi);
+void mdb_dbi_close(FDS_db *env, FDS_tid dbi);
 
 /** Retrieve the DB flags for a database handle.
  * See lmdb.h for full documentation.
  */
-int mdb_dbi_flags(MDB_txn *txn, MDB_dbi dbi, unsigned int *flags);
+int mdb_dbi_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 
 /** Set a custom key comparison function for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_set_compare(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp);
+int mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 /** Set a custom duplicate sort function for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_set_dupsort(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp);
+int mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 /** Set a relocation function for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_set_relfunc(MDB_txn *txn, MDB_dbi dbi, MDB_rel_func *rel);
+int mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 
 /** Set a context pointer for the relocation function.
  * See lmdb.h for full documentation.
  */
-int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx);
+int mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 
 /** Empty or delete+close a database.
  * See lmdb.h for full documentation.
  */
-int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del);
+int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 
 /** Retrieve statistics for a database.
  * See lmdb.h for full documentation.
  */
-int fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg);
+int fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg);
 
 /*============================================================================
  * Internal DBI Function Declarations
@@ -90,7 +90,7 @@ int fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg);
  * @param[in] subs non-Zero to check for sub-DBs in this DB.
  * @return 0 on success, non-zero on failure.
  */
-int fds_table_drop0(MDB_cursor *mc, int subs);
+int fds_table_drop0(FDS_cursor *mc, int subs);
 
 /** Set default comparison functions for a database.
  * Called after database is opened to set defaults based on database flags.
@@ -99,7 +99,7 @@ int fds_table_drop0(MDB_cursor *mc, int subs);
  * @param[in] txn A transaction handle returned by #mdb_txn_begin()
  * @param[in] dbi A database handle returned by #mdb_dbi_open()
  */
-void mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi);
+void mdb_default_cmp(FDS_txn *txn, FDS_tid dbi);
 
 /** Internal delete operation.
  * @param[in] txn A transaction handle.
@@ -109,4 +109,4 @@ void mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi);
  * @param[in] flags Delete operation flags.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_del0(MDB_txn *txn, MDB_dbi dbi, MDB_val *key, MDB_val *data, unsigned flags);
+int mdb_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);

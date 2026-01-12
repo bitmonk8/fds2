@@ -57,7 +57,7 @@ Central dispatcher for LMDB operations, consolidating core functionality that sp
 
 ```cpp
 // Simple key lookup
-MDB_val key, data;
+FDS_val key, data;
 key.mv_data = "mykey";
 key.mv_size = 5;
 rc = mdb_get(txn, dbi, &key, &data);

@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the `MDB_env` structure representing an LMDB database environment—the central coordinator for memory mapping, file handles, transaction management, reader tables, and database handles. This module also provides environment lifecycle operations (open, map, sync, close), lock setup, meta page writing, and cross-platform file operations. All database operations ultimately reference the environment for configuration (page size, node limits, flags) and shared state.
+Defines the `FDS_db` structure representing an LMDB database environment—the central coordinator for memory mapping, file handles, transaction management, reader tables, and database handles. This module also provides environment lifecycle operations (open, map, sync, close), lock setup, meta page writing, and cross-platform file operations. All database operations ultimately reference the environment for configuration (page size, node limits, flags) and shared state.
 
 ## Public
 
 ### Key Types
 
-- **`MDB_env`** - Central environment structure containing:
+- **`FDS_db`** - Central environment structure containing:
   - File handles (`me_fd`, `me_lfd`, `me_mfd`) for data, lock, and meta files
   - Memory map (`me_map`) and size configuration (`me_mapsize`, `me_psize`)
   - Transaction pointers (`me_txn` for active write, `me_txn0` for preallocated)
@@ -46,7 +46,7 @@ Defines the `MDB_env` structure representing an LMDB database environment—the 
 
 ```cpp
 // Basic environment setup
-MDB_env *env;
+FDS_db *env;
 mdb_env_create(&env);
 mdb_env_set_mapsize(env, 10485760);  // 10MB
 mdb_env_set_maxdbs(env, 4);
@@ -55,14 +55,14 @@ mdb_env_open(env, "/path/to/db", 0, 0664);
 mdb_env_close(env);
 
 // Read-only environment
-MDB_env *env;
+FDS_db *env;
 mdb_env_create(&env);
 mdb_env_open(env, "/path/to/db", MDB_RDONLY, 0);
 // ... read operations only ...
 mdb_env_close(env);
 
 // Environment with write-map (faster, riskier)
-MDB_env *env;
+FDS_db *env;
 mdb_env_create(&env);
 mdb_env_open(env, "/path/to/db", MDB_WRITEMAP, 0664);
 // ... direct page writes without copy-on-write ...
@@ -71,7 +71,7 @@ mdb_env_close(env);
 
 ### Constraints
 
-- **Single environment per directory**: Only one MDB_env may have a database directory open at a time (within a process)
+- **Single environment per directory**: Only one FDS_db may have a database directory open at a time (within a process)
 - **Map size limits**: Must be set before `mdb_env_open()`; cannot easily resize after opening
 - **Reader table fixed**: `me_maxreaders` set at open time, cannot grow
 - **Thread safety**: Environment can be shared across threads; transactions cannot
@@ -82,7 +82,7 @@ mdb_env_close(env);
 ### Environment Initialization Flow
 
 **mdb_env_create()**:
-1. Allocate zeroed MDB_env
+1. Allocate zeroed FDS_db
 2. Initialize sizes to defaults (1MB mapsize, 126 maxreaders)
 3. Set `me_maxdbs=2` (MAIN_DBI + FREE_DBI minimum)
 4. Initialize mutexes if not using POSIX_MUTEX
@@ -132,7 +132,7 @@ Two meta pages at fixed positions (pages 0 and 1) provide crash recovery:
 ### Lock File Structure
 
 Lock file (`-lock` suffix) contains:
-- `MDB_txninfo` header with format version, mutexes
+- `FDS_txninfo` header with format version, mutexes
 - Reader table array (`mti_readers[]`)
 - PID locks for stale reader detection
 
@@ -168,7 +168,7 @@ Lock file (`-lock` suffix) contains:
 
 | File | Contents |
 |------|----------|
-| `mdb_env.h` | `MDB_env` struct, `MDB_metabuf`, enums, function declarations |
+| `mdb_env.h` | `FDS_db` struct, `MDB_metabuf`, enums, function declarations |
 | `mdb_env.cpp` | All environment function implementations |
 
 ### Critical Invariants

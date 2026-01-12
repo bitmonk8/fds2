@@ -159,16 +159,16 @@ Foundation Layer:
 
 | Type | Defined In | Description |
 |------|------------|-------------|
-| `MDB_env` | `mdb_env.h` | Database environment - handles, page size, flags |
-| `MDB_txn` | `mdb_txn.h` | Transaction state (read-only or read-write) |
-| `MDB_cursor` | `mdb_cursor.h` | Iterator for database traversal |
+| `FDS_db` | `mdb_env.h` | Database environment - handles, page size, flags |
+| `FDS_txn` | `mdb_txn.h` | Transaction state (read-only or read-write) |
+| `FDS_cursor` | `mdb_cursor.h` | Iterator for database traversal |
 | `MDB_xcursor` | `mdb_xcursor.h` | Nested cursor for sorted duplicates |
 | `MDB_page` | `mdb_page.h` | In-memory page structure |
 | `MDB_node` | `mdb_node.h` | B-tree node within a page |
 | `MDB_db` | `mdb_meta.h` | Database statistics and root page |
 | `MDB_dbx` | `mdb_txn.h` | Auxiliary DB info (name, comparators) |
 | `MDB_reader` | `mdb_lock.h` | Reader table entry for MVCC |
-| `MDB_txninfo` | `mdb_lock.h` | Shared lock file header |
+| `FDS_txninfo` | `mdb_lock.h` | Shared lock file header |
 
 ### Flag Enums (C++ enum classes)
 
@@ -287,7 +287,7 @@ Skip comments when:
 ### Transaction Lifecycle
 
 ```
-mdb_txn_begin() → MDB_txn created
+mdb_txn_begin() → FDS_txn created
     ├── Read-only: registers in reader table (mdb_lock.h)
     └── Read-write: acquires write lock, copies meta
 
@@ -303,7 +303,7 @@ mdb_txn_abort() → changes discarded
 ### Cursor Operations
 
 ```
-mdb_cursor_open() → MDB_cursor created
+mdb_cursor_open() → FDS_cursor created
     │
 mdb_cursor_get(MDB_SET/MDB_FIRST/etc)
     ├── mdb_page_search() [mdb_page.cpp]
@@ -319,7 +319,7 @@ mdb_cursor_put()
 ### Memory-Mapped I/O
 
 LMDB maps the entire database file into memory:
-- `me_map` in `MDB_env` points to the mapped region
+- `me_map` in `FDS_db` points to the mapped region
 - Pages are accessed via pointer arithmetic: `me_map + pgno * me_psize`
 - Read-only transactions see consistent snapshots via MVCC
 - Write transactions use copy-on-write for modified pages

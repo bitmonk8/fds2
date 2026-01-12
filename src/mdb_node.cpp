@@ -36,17 +36,17 @@
 /*
  * The implementations for the following functions are in mdb_node.inc:
  *
- * MDB_node *mdb_node_search(MDB_cursor *mc, MDB_val *key, int *exactp);
- * int mdb_node_read(MDB_cursor *mc, MDB_node *leaf, MDB_val *data);
- * size_t mdb_leaf_size(MDB_env *env, MDB_val *key, MDB_val *data);
- * size_t mdb_branch_size(MDB_env *env, MDB_val *key);
- * int mdb_node_add(MDB_cursor *mc, indx_t indx, MDB_val *key, MDB_val *data,
+ * MDB_node *mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
+ * int mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data);
+ * size_t mdb_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
+ * size_t mdb_branch_size(FDS_db *env, FDS_val *key);
+ * int mdb_node_add(FDS_cursor *mc, indx_t indx, FDS_val *key, FDS_val *data,
  *                  pgno_t pgno, unsigned int flags);
- * void mdb_node_del(MDB_cursor *mc, int ksize);
+ * void mdb_node_del(FDS_cursor *mc, int ksize);
  * void mdb_node_shrink(MDB_page *mp, indx_t indx);
- * int mdb_update_key(MDB_cursor *mc, MDB_val *key);
- * int mdb_node_move(MDB_cursor *csrc, MDB_cursor *cdst, int fromleft);
+ * int mdb_update_key(FDS_cursor *mc, FDS_val *key);
+ * int mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
  *
  * These are included from mdb.cpp because they need access to internal
- * struct definitions (MDB_cursor, MDB_txn, MDB_env, etc.) that are only in mdb.cpp.
+ * struct definitions (FDS_cursor, FDS_txn, FDS_db, etc.) that are only in mdb.cpp.
  */

@@ -29,17 +29,17 @@
 // Purpose: Merge source page into destination page during tree rebalancing after deletion
 // Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
 // Internal: Handles LEAF2 specially; finds lowest key for branch node 0; recursively rebalances parent
-int mdb_page_merge(MDB_cursor *csrc, MDB_cursor *cdst);
+int mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
 
 // Purpose: Rebalance B-tree after deletion when page fill drops below threshold
 // Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
 // Internal: Branch pages need min 2 keys; leaf pages need min 1 key; prefers key movement over merge
-int mdb_rebalance(MDB_cursor *mc);
+int mdb_rebalance(FDS_cursor *mc);
 
 // Purpose: Split a full page and insert a new node, creating right sibling
 // Public: Updates cursor to new location; sets MDB_TXN_ERROR on failure; returns 0 on success
 // Internal: May create new root (increasing depth); split point biased for sequential inserts (MDB_APPEND)
-int mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
+int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
 				pgno_t newpgno, unsigned int nflags);
 
 /*============================================================================
@@ -49,4 +49,4 @@ int mdb_page_split(MDB_cursor *mc, MDB_val *newkey, MDB_val *newdata,
 // Purpose: Copy cursor state for temporary operations during tree modifications
 // Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
 // Internal: Does NOT copy xcursor; used by merge/rebalance/split to work with temporary cursor
-void mdb_cursor_copy(const MDB_cursor *csrc, MDB_cursor *cdst);
+void mdb_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst);

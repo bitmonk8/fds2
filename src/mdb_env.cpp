@@ -20,7 +20,7 @@
 #include "mdb_env.h"
 #include "mdb_page.h"    /* For MDB_page, MDB_node, page macros */
 #include "mdb_node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
-#include "mdb_cursor.h"  /* For MDB_cursor, mdb_cursor_init, mdb_cursor_sibling */
+#include "mdb_cursor.h"  /* For FDS_cursor, mdb_cursor_init, mdb_cursor_sibling */
 #include "mdb_xcursor.h" /* For MDB_xcursor */
 #include "mdb_util.h"    /* For mdb_strerror */
 #include "mdb_scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
@@ -78,7 +78,7 @@ mdb_version(int *major, int *minor, int *patch)
 // Internal: Called via mdb_assert/mdb_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
 void ESECT
-mdb_assert_fail(MDB_env *env, const char *expr_txt,
+mdb_assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line)
 {
 	char buf[400];
@@ -117,7 +117,7 @@ mdb_dbg_pgno(MDB_page *mp)
 // Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
 //           "MDB_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
 char *
-mdb_dkey(MDB_val *key, char *buf)
+mdb_dkey(FDS_val *key, char *buf)
 {
 	if (!key)
 		return (char *)"";
@@ -144,7 +144,7 @@ mdb_dkey(MDB_val *key, char *buf)
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 static char *
-mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf)
+mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & MDB_DUPSORT) {
 		mdb_dkey(data, buf+1);
@@ -202,7 +202,7 @@ mdb_page_list(MDB_page *mp)
 	fprintf(stderr, "%s %" Yu" numkeys %d%s\n", type, pgno, nkeys, state);
 
 	for (unsigned int i = 0; i < nkeys; i++) {
-		MDB_val key;
+		FDS_val key;
 		if (IS_LEAF2(mp)) {	/* LEAF2 pages have no mp_ptrs[] or node headers */
 			const unsigned int nsize = mp->mp_pad;
 			key.mv_size = nsize;
@@ -246,10 +246,10 @@ mdb_page_list(MDB_page *mp)
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when MDB_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
-static void mdb_audit(MDB_txn *txn)
+static void mdb_audit(FDS_txn *txn)
 {
-	MDB_cursor mc;
-	MDB_val key, data;
+	FDS_cursor mc;
+	FDS_val key, data;
 	MDB_ID freecount = 0;
 	int rc;
 
@@ -259,7 +259,7 @@ static void mdb_audit(MDB_txn *txn)
 	mdb_tassert(txn, rc == MDB_NOTFOUND);
 
 	MDB_ID count = 0;
-	for (MDB_dbi i = 0; i < txn->mt_numdbs; i++) {
+	for (FDS_tid i = 0; i < txn->mt_numdbs; i++) {
 		MDB_xcursor mx;
 		if (!(txn->mt_dbflags[i] & DB_VALID))
 			continue;
@@ -312,7 +312,7 @@ static void mdb_audit(MDB_txn *txn)
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
 //           at offset=pid in lockfile. Used by reader slot cleanup (mdb_reader_check).
 int
-mdb_reader_pid(MDB_env *env, enum Pidlock_op op, MDB_PID_T pid)
+mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid)
 {
 #if !(MDB_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 	int ret = 0;
@@ -445,7 +445,7 @@ mdb_fsize(HANDLE fd, mdb_size_t *size)
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
-mdb_fopen(const MDB_env *env, MDB_name *fname,
+mdb_fopen(const FDS_db *env, MDB_name *fname,
 	enum mdb_fopen_type which, mdb_mode_t mode,
 	HANDLE *res)
 {
@@ -547,9 +547,9 @@ mdb_fopen(const MDB_env *env, MDB_name *fname,
 // Internal: Zero-initializes struct, sets me_maxreaders=DEFAULT_READERS, me_maxdbs=CORE_DBS,
 //           file handles to INVALID_HANDLE_VALUE, captures current PID and OS page size.
 int ESECT
-mdb_env_create(MDB_env **env)
+mdb_env_create(FDS_db **env)
 {
-	MDB_env *e = (MDB_env *)calloc(1, sizeof(MDB_env));
+	FDS_db *e = (FDS_db *)calloc(1, sizeof(FDS_db));
 	if (!e)
 		return ENOMEM;
 
@@ -583,7 +583,7 @@ mdb_env_create(MDB_env **env)
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
 //           Sets up env->me_map and env->me_metas[0..1] pointers. MDB_VL32 mode maps only meta pages.
 int ESECT
-mdb_env_map(MDB_env *env, void *addr)
+mdb_env_map(FDS_db *env, void *addr)
 {
 	const unsigned int flags = env->me_flags;
 #ifdef _WIN32
@@ -704,7 +704,7 @@ mdb_env_map(MDB_env *env, void *addr)
 // Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for MDB_VL32).
 //           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
 int ESECT
-mdb_env_set_mapsize(MDB_env *env, mdb_size_t size)
+mdb_env_set_mapsize(FDS_db *env, mdb_size_t size)
 {
 	/* If env is already open, caller is responsible for making
 	 * sure there are no active txns.
@@ -745,7 +745,7 @@ mdb_env_set_mapsize(MDB_env *env, mdb_size_t size)
 //         Value of 0 means only the main unnamed database is available.
 // Internal: Adds CORE_DBS (2) to requested count for internal FREE_DBI and MAIN_DBI.
 int ESECT
-mdb_env_set_maxdbs(MDB_env *env, MDB_dbi dbs)
+mdb_env_set_maxdbs(FDS_db *env, FDS_tid dbs)
 {
 	if (env->me_map)
 		return EINVAL;
@@ -759,7 +759,7 @@ mdb_env_set_maxdbs(MDB_env *env, MDB_dbi dbs)
 //         Default is 126. First process to open env determines actual value stored in lock file.
 // Internal: Affects size of reader table in shared lock file. Larger values use more shared memory.
 int ESECT
-mdb_env_set_maxreaders(MDB_env *env, unsigned int readers)
+mdb_env_set_maxreaders(FDS_db *env, unsigned int readers)
 {
 	if (env->me_map || readers < 1)
 		return EINVAL;
@@ -772,7 +772,7 @@ mdb_env_set_maxreaders(MDB_env *env, unsigned int readers)
 // Public: Returns MDB_SUCCESS or EINVAL (if env or readers is NULL). Can be called at any time.
 // Internal: Simply returns me_maxreaders field. Value reflects lock file setting after open.
 int ESECT
-mdb_env_get_maxreaders(MDB_env *env, unsigned int *readers)
+mdb_env_get_maxreaders(FDS_db *env, unsigned int *readers)
 {
 	if (!env || !readers)
 		return EINVAL;
@@ -785,7 +785,7 @@ mdb_env_get_maxreaders(MDB_env *env, unsigned int *readers)
 //         Changeable flags: MDB_NOSYNC, MDB_NOMETASYNC, MDB_MAPASYNC, MDB_NOMEMINIT.
 // Internal: Directly modifies me_flags. Thread safety: changes are not atomic with transactions.
 int ESECT
-mdb_env_set_flags(MDB_env *env, unsigned int flag, int onoff)
+mdb_env_set_flags(FDS_db *env, unsigned int flag, int onoff)
 {
 	if (flag & ~CHANGEABLE)
 		return EINVAL;
@@ -801,7 +801,7 @@ mdb_env_set_flags(MDB_env *env, unsigned int flag, int onoff)
 //         Returns only user-visible flags (CHANGEABLE|CHANGELESS), not internal flags.
 // Internal: Masks me_flags to exclude internal-only flag bits.
 int ESECT
-mdb_env_get_flags(MDB_env *env, unsigned int *arg)
+mdb_env_get_flags(FDS_db *env, unsigned int *arg)
 {
 	if (!env || !arg)
 		return EINVAL;
@@ -815,7 +815,7 @@ mdb_env_get_flags(MDB_env *env, unsigned int *arg)
 //         Useful for passing application context to comparison functions or callbacks.
 // Internal: Simply stores pointer in me_userctx field. LMDB does not dereference or free this pointer.
 int ESECT
-mdb_env_set_userctx(MDB_env *env, void *ctx)
+mdb_env_set_userctx(FDS_db *env, void *ctx)
 {
 	if (!env)
 		return EINVAL;
@@ -827,7 +827,7 @@ mdb_env_set_userctx(MDB_env *env, void *ctx)
 // Public: Returns the stored pointer, or NULL if env is NULL or no context was set.
 // Internal: Simply returns me_userctx field. No memory management is performed.
 void * ESECT
-mdb_env_get_userctx(MDB_env *env)
+mdb_env_get_userctx(FDS_db *env)
 {
 	return env ? env->me_userctx : nullptr;
 }
@@ -837,7 +837,7 @@ mdb_env_get_userctx(MDB_env *env)
 //         Only effective in debug builds (!NDEBUG). Callback is invoked before abort().
 // Internal: Stores function pointer in me_assert_func. If NDEBUG defined, this is a no-op.
 int ESECT
-mdb_env_set_assert(MDB_env *env, MDB_assert_func *func)
+mdb_env_set_assert(FDS_db *env, FDS_assert_func *func)
 {
 	if (!env)
 		return EINVAL;
@@ -852,7 +852,7 @@ mdb_env_set_assert(MDB_env *env, MDB_assert_func *func)
 //         Returned pointer is valid until mdb_env_close(). Do not modify or free it.
 // Internal: Returns me_path which is a strdup'd copy of the path passed to mdb_env_open.
 int ESECT
-mdb_env_get_path(MDB_env *env, const char **arg)
+mdb_env_get_path(FDS_db *env, const char **arg)
 {
 	if (!env || !arg)
 		return EINVAL;
@@ -866,7 +866,7 @@ mdb_env_get_path(MDB_env *env, const char **arg)
 //         Caller must not close this handle. Useful for flock() or other file operations.
 // Internal: Returns me_fd, the main data file handle opened during mdb_env_open.
 int ESECT
-mdb_env_get_fd(MDB_env *env, mdb_filehandle_t *arg)
+mdb_env_get_fd(FDS_db *env, mdb_filehandle_t *arg)
 {
 	if (!env || !arg)
 		return EINVAL;
@@ -880,7 +880,7 @@ mdb_env_get_fd(MDB_env *env, mdb_filehandle_t *arg)
 //         Default page size (4096) gives max key of 511 bytes. Formula: (pagesize/2) - 42 - sizeof(indx_t).
 // Internal: Uses ENV_MAXKEY macro which depends on me_psize. If env is NULL, uses default page size.
 int ESECT
-mdb_env_get_maxkeysize(MDB_env *env)
+mdb_env_get_maxkeysize(FDS_db *env)
 {
 	return ENV_MAXKEY(env);
 }
@@ -936,7 +936,7 @@ utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
+mdb_env_read_header(FDS_db *env, int prev, MDB_meta *meta)
 {
 	MDB_metabuf pbuf;
 	enum { Size = sizeof(pbuf) };
@@ -996,7 +996,7 @@ mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta)
 // Internal: Sets FREE_DBI flags to MDB_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
 /** Fill in most of the zeroed #MDB_meta for an empty database environment */
 void ESECT
-mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
+mdb_env_init_meta0(FDS_db *env, MDB_meta *meta)
 {
 	meta->mm_magic = MDB_MAGIC;
 	meta->mm_version = MDB_DATA_VERSION;
@@ -1019,7 +1019,7 @@ mdb_env_init_meta0(MDB_env *env, MDB_meta *meta)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
+mdb_env_init_meta(FDS_db *env, MDB_meta *meta)
 {
 #ifdef _WIN32
 	DWORD len;
@@ -1072,13 +1072,13 @@ mdb_env_init_meta(MDB_env *env, MDB_meta *meta)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_env_write_meta(MDB_txn* txn)
+mdb_env_write_meta(FDS_txn* txn)
 {
 	const int toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
 		toggle, txn->mt_dbs[MAIN_DBI].md_root));
 
-	MDB_env* const env = txn->mt_env;
+	FDS_db* const env = txn->mt_env;
 	const unsigned flags = txn->mt_flags | env->me_flags;
 	MDB_meta* const mp = env->me_metas[toggle];
 	mdb_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
@@ -1214,7 +1214,7 @@ mdb_env_write_meta(MDB_txn* txn)
  * @return newest #MDB_meta.
  */
 MDB_meta *
-mdb_env_pick_meta(const MDB_env *env)
+mdb_env_pick_meta(const FDS_db *env)
 {
 	MDB_meta *const *metas = env->me_metas;
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
@@ -1230,7 +1230,7 @@ mdb_env_pick_meta(const MDB_env *env)
 // Internal: WRITEMAP uses msync (MS_ASYNC if MDB_MAPASYNC and !force, else MS_SYNC).
 //   Non-WRITEMAP uses fdatasync. On macOS/Windows, WRITEMAP also needs fdatasync after msync.
 int
-mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs)
+mdb_env_sync0(FDS_db *env, int force, pgno_t numpgs)
 {
 	int rc = 0;
 	if (env->me_flags & MDB_RDONLY)
@@ -1268,7 +1268,7 @@ mdb_env_sync0(MDB_env *env, int force, pgno_t numpgs)
 //         Returns 0 on success, EACCES if read-only. Call after commits if using MDB_NOSYNC.
 // Internal: Delegates to mdb_env_sync0 with page count from current meta page.
 int
-mdb_env_sync(MDB_env *env, int force)
+mdb_env_sync(FDS_db *env, int force)
 {
 	MDB_meta *const m = mdb_env_pick_meta(env);
 	return mdb_env_sync0(env, force, m->mm_last_pg+1);
@@ -1375,7 +1375,7 @@ extern "C" PIMAGE_TLS_CALLBACK mdb_tls_cbp = mdb_tls_callback;
 //   the current transaction ID to the shared lock region for other readers.
 /** Downgrade the exclusive lock on the region back to shared */
 int ESECT
-mdb_env_share_locks(MDB_env *env, int *excl)
+mdb_env_share_locks(FDS_db *env, int *excl)
 {
 	int rc = 0;
 	MDB_meta *const meta = mdb_env_pick_meta(env);
@@ -1425,7 +1425,7 @@ mdb_env_share_locks(MDB_env *env, int *excl)
  *	Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
  */
 int ESECT
-mdb_env_excl_lock(MDB_env *env, int *excl)
+mdb_env_excl_lock(FDS_db *env, int *excl)
 {
 	int rc = 0;
 #ifdef _WIN32
@@ -1559,11 +1559,11 @@ mdb_pack85(unsigned long long l, char *out)
 // Internal: Copies MUTEXNAME_PREFIX then appends base85 encoding of mti_mutexid.
 //   Final character slot reserved for 'r' or 'w' suffix set by MUTEXNAME() macro.
 //   Changes here must update MDB_LOCK_FORMAT to invalidate old lock files.
-/** Init #MDB_env.me_mutexname[] except the char which #MUTEXNAME() will set.
+/** Init #FDS_db.me_mutexname[] except the char which #MUTEXNAME() will set.
  *	Changes to this code must be reflected in #MDB_LOCK_FORMAT.
  */
 static void ESECT
-mdb_env_mname_init(MDB_env *env)
+mdb_env_mname_init(FDS_db *env)
 {
 	char *const nm = env->me_mutexname;
 	memcpy(nm, MUTEXNAME_PREFIX, sizeof(MUTEXNAME_PREFIX));
@@ -1585,7 +1585,7 @@ mdb_env_mname_init(MDB_env *env)
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
 //   2. Creates TLS key for reader slot cleanup (unless MDB_NOTLS)
 //   3. Acquires exclusive lock (first opener) or shared lock (joining existing)
-//   4. Sizes lock file for reader table: sizeof(MDB_txninfo) + (maxreaders-1)*sizeof(MDB_reader)
+//   4. Sizes lock file for reader table: sizeof(FDS_txninfo) + (maxreaders-1)*sizeof(MDB_reader)
 //   5. Memory-maps lock region to me_txns
 //   6. If exclusive: initializes mutexes (platform-specific: Windows named mutex, POSIX sem,
 //      SysV sem, or pshared pthread mutex), sets magic/format/txnid
@@ -1599,7 +1599,7 @@ mdb_env_mname_init(MDB_env *env)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
+mdb_env_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 {
 #ifdef _WIN32
 #	define MDB_ERRCODE_ROFS	ERROR_WRITE_PROTECT
@@ -1645,7 +1645,7 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 	MDB_OFF_T size = lseek(env->me_lfd, 0, SEEK_END);
 	if (size == -1) return ErrCode();
 #endif
-	MDB_OFF_T rsize = static_cast<MDB_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(MDB_txninfo));
+	MDB_OFF_T rsize = static_cast<MDB_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(FDS_txninfo));
 	if (size < rsize && *excl > 0) {
 #ifdef _WIN32
 		if (SetFilePointer(env->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
@@ -1656,7 +1656,7 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 #endif
 	} else {
 		rsize = size;
-		size = rsize - static_cast<MDB_OFF_T>(sizeof(MDB_txninfo));
+		size = rsize - static_cast<MDB_OFF_T>(sizeof(FDS_txninfo));
 		env->me_maxreaders = (unsigned)(size/sizeof(MDB_reader) + 1);
 	}
 	{
@@ -1664,14 +1664,14 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 		HANDLE const mh = CreateFileMapping(env->me_lfd, nullptr, PAGE_READWRITE,
 			0, 0, nullptr);
 		if (!mh) return ErrCode();
-		env->me_txns = (MDB_txninfo *)MapViewOfFileEx(mh, FILE_MAP_WRITE, 0, 0, rsize, nullptr);
+		env->me_txns = (FDS_txninfo *)MapViewOfFileEx(mh, FILE_MAP_WRITE, 0, 0, rsize, nullptr);
 		CloseHandle(mh);
 		if (!env->me_txns) return ErrCode();
 #else
 		void *const m = mmap(NULL, rsize, PROT_READ|PROT_WRITE, MAP_SHARED,
 			env->me_lfd, 0);
 		if (m == MAP_FAILED) return ErrCode();
-		env->me_txns = (MDB_txninfo *)m;
+		env->me_txns = (FDS_txninfo *)m;
 #endif
 	}
 	if (*excl > 0) {
@@ -1849,7 +1849,7 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 /** Further setup required for opening an LMDB environment
  */
 int ESECT
-mdb_env_open2(MDB_env *env, int prev)
+mdb_env_open2(FDS_db *env, int prev)
 {
 	const unsigned int flags = env->me_flags;
 	int newenv = 0;
@@ -2029,10 +2029,10 @@ mdb_env_open2(MDB_env *env, int prev)
 #endif
 
 /* Forward declaration for mdb_env_close0, used by mdb_env_open on error cleanup */
-static void ESECT mdb_env_close0(MDB_env *env, int excl);
+static void ESECT mdb_env_close0(FDS_db *env, int excl);
 #if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED) /* Drop unused excl arg */
 # define mdb_env_close0(env, excl) mdb_env_close1(env)
-static void ESECT mdb_env_close1(MDB_env *env);
+static void ESECT mdb_env_close1(FDS_db *env);
 #endif
 
 // Purpose: Open an LMDB environment at the given path with specified flags and permissions.
@@ -2053,7 +2053,7 @@ static void ESECT mdb_env_close1(MDB_env *env);
 //   10. Allocate write transaction structure (me_txn0) for read-write mode
 //   On error: calls mdb_env_close0 for cleanup before returning
 int ESECT
-mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode)
+mdb_env_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 {
 	if (env->me_fd!=INVALID_HANDLE_VALUE || (flags & ~(CHANGEABLE|CHANGELESS)))
 		return EINVAL;
@@ -2182,18 +2182,18 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 			return rc;
 	}
 	if (!(flags & MDB_RDONLY)) {
-		const int tsize = static_cast<int>(sizeof(MDB_txn));
+		const int tsize = static_cast<int>(sizeof(FDS_txn));
 		const int size = tsize + static_cast<int>(env->me_maxdbs *
-			(sizeof(MDB_db)+sizeof(MDB_cursor *)+sizeof(unsigned int)+1));
+			(sizeof(MDB_db)+sizeof(FDS_cursor *)+sizeof(unsigned int)+1));
 		env->me_pbuf = calloc(1, env->me_psize);
-		MDB_txn* txn = (MDB_txn *)calloc(1, size);
+		FDS_txn* txn = (FDS_txn *)calloc(1, size);
 		if (!(env->me_pbuf && txn)) {
 			free(txn);  /* txn may be non-null even if pbuf failed */
 			rc = ENOMEM;
 			return rc;
 		}
 		txn->mt_dbs = (MDB_db *)((char *)txn + tsize);
-		txn->mt_cursors = (MDB_cursor **)(txn->mt_dbs + env->me_maxdbs);
+		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + env->me_maxdbs);
 		txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + env->me_maxdbs);
 		txn->mt_env = env;
@@ -2234,9 +2234,9 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 /** Destroy resources from mdb_env_open(), clear our readers & DBIs */
 static void ESECT
 #if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED)
-mdb_env_close1(MDB_env *env)
+mdb_env_close1(FDS_db *env)
 #else
-mdb_env_close0(MDB_env *env, int excl)
+mdb_env_close0(FDS_db *env, int excl)
 #endif
 {
 	if (!(env->me_flags & MDB_ENV_ACTIVE))
@@ -2347,7 +2347,7 @@ mdb_env_close0(MDB_env *env, int excl)
 				semctl(env->me_rmutex->semid, 0, IPC_RMID);
 		}
 #endif
-		munmap((void *)env->me_txns, (env->me_maxreaders-1)*sizeof(MDB_reader)+sizeof(MDB_txninfo));
+		munmap((void *)env->me_txns, (env->me_maxreaders-1)*sizeof(MDB_reader)+sizeof(FDS_txninfo));
 	}
 	if (env->me_lfd != INVALID_HANDLE_VALUE) {
 #ifdef _WIN32
@@ -2379,7 +2379,7 @@ mdb_env_close0(MDB_env *env, int excl)
 // Internal: First frees the dirty page cache (me_dpages linked list), then calls
 //           mdb_env_close0() for full cleanup, finally frees the env structure itself.
 void ESECT
-mdb_env_close(MDB_env *env)
+mdb_env_close(FDS_db *env)
 {
 	if (env == nullptr)
 		return;
@@ -2401,7 +2401,7 @@ mdb_env_close(MDB_env *env)
  * Environment Statistics Functions
  *============================================================================*/
 
-// Purpose: Populate MDB_stat structure from environment and database metadata.
+// Purpose: Populate FDS_stat structure from environment and database metadata.
 // Public: Not public API. Used internally by fds_table_stat() and mdb_env_stat().
 //         Always returns MDB_SUCCESS; caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
@@ -2409,11 +2409,11 @@ mdb_env_close(MDB_env *env)
 /** Common code for #fds_table_stat() and #mdb_env_stat().
  * @param[in] env the environment to operate in.
  * @param[in] db the #MDB_db record containing the stats to return.
- * @param[out] arg the address of an #MDB_stat structure to receive the stats.
+ * @param[out] arg the address of an #FDS_stat structure to receive the stats.
  * @return 0, this function always succeeds.
  */
 int ESECT
-fds_table_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
+fds_table_stat0(FDS_db *env, MDB_db *db, FDS_stat *arg)
 {
 	arg->ms_psize = env->me_psize;
 	arg->ms_depth = db->md_depth;
@@ -2426,12 +2426,12 @@ fds_table_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
 }
 
 // Purpose: Return statistics about the main database in the environment.
-// Public: Fills MDB_stat with page size, B-tree depth, page counts, and entry count.
+// Public: Fills FDS_stat with page size, B-tree depth, page counts, and entry count.
 //         Returns EINVAL if env or arg is nullptr. Stats reflect latest committed txn.
 // Internal: Reads from current meta page (mdb_env_pick_meta). No locking - provides
 //           snapshot view. For stats on named databases, use fds_table_stat() instead.
 int ESECT
-mdb_env_stat(MDB_env *env, MDB_stat *arg)
+mdb_env_stat(FDS_db *env, FDS_stat *arg)
 {
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
@@ -2442,13 +2442,13 @@ mdb_env_stat(MDB_env *env, MDB_stat *arg)
 }
 
 // Purpose: Return information about the environment configuration and state.
-// Public: Fills MDB_envinfo with map address, map size, max readers, current readers,
+// Public: Fills FDS_dbinfo with map address, map size, max readers, current readers,
 //         last page number, and last transaction ID. Returns EINVAL if nullptr args.
 // Internal: Reads map size and max readers from env struct. Last page/txnid from
 //           current meta page. Reader count from lock region (0 if no lock region).
 //           No locking - provides snapshot view of environment state.
 int ESECT
-mdb_env_info(MDB_env *env, MDB_envinfo *arg)
+mdb_env_info(FDS_db *env, FDS_dbinfo *arg)
 {
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
@@ -2476,7 +2476,7 @@ mdb_env_info(MDB_env *env, MDB_envinfo *arg)
 //           Shows "(no reader locks)" if no lock region, "(no active readers)" if all empty.
 //           txnid=-1 displayed as "-" (reader between begin/end, hasn't read meta yet).
 int ESECT
-mdb_reader_list(MDB_env *env, MDB_msg_func *func, void *ctx)
+mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx)
 {
 	if (!env || !func)
 		return -1;
@@ -2563,7 +2563,7 @@ mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
 // Internal: Delegates to mdb_reader_check0 with rlocked=0. Returns success immediately
 //           if no lock region (MDB_NOLOCK mode). Uses mdb_reader_pid for liveness check.
 int ESECT
-mdb_reader_check(MDB_env *env, int *dead)
+mdb_reader_check(FDS_db *env, int *dead)
 {
 	if (!env)
 		return EINVAL;
@@ -2585,7 +2585,7 @@ mdb_reader_check(MDB_env *env, int *dead)
 //   Returns count of cleared slots in *dead if non-null.
 /** As #mdb_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
 int ESECT
-mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
+mdb_reader_check0(FDS_db *env, int rlocked, int *dead)
 {
 	const mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
 	unsigned int rdrs = env->me_txns->mti_numreaders;
@@ -2652,7 +2652,7 @@ mdb_reader_check0(MDB_env *env, int rlocked, int *dead)
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
 int ESECT
-mdb_mutex_failed(MDB_env *env, mdb_mutexref_t mutex, int rc)
+mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 {
 	if (rc == MDB_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */

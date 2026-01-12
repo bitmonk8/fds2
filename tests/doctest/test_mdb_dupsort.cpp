@@ -16,13 +16,13 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("MDB_DUPSORT database creation") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
     // Verify we can put multiple data values for the same key
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[] = "testkey";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -46,7 +46,7 @@ TEST_CASE("MDB_DUPSORT database creation") {
 
     // Verify all three values are stored
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 3);
     mdb_txn_abort(txn);
@@ -54,12 +54,12 @@ TEST_CASE("MDB_DUPSORT database creation") {
 
 TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[] = "testkey";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -85,7 +85,7 @@ TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
 
     // Verify only 2 entries exist
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 2);
     mdb_txn_abort(txn);
@@ -93,12 +93,12 @@ TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
 
 TEST_CASE("Sorted duplicate ordering") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[] = "key";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -115,7 +115,7 @@ TEST_CASE("Sorted duplicate ordering") {
 
     // Verify they come out in sorted order
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     const char *expected[] = {"apple", "banana", "mango", "zebra"};
@@ -134,12 +134,12 @@ TEST_CASE("Sorted duplicate ordering") {
 
 TEST_CASE("Deletion with key+data specification") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[] = "key";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -171,7 +171,7 @@ TEST_CASE("Deletion with key+data specification") {
 
     // Verify data2 is gone but data1 and data3 remain
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int rc = mdb_cursor_get(cursor, &key, &data, MDB_FIRST);
@@ -191,12 +191,12 @@ TEST_CASE("Deletion with key+data specification") {
 
 TEST_CASE("Deletion without data deletes all duplicates") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char kbuf[] = "key";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -218,7 +218,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
 
     // Verify all entries are gone
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 0);
     mdb_txn_abort(txn);
@@ -226,12 +226,12 @@ TEST_CASE("Deletion without data deletes all duplicates") {
 
 TEST_CASE("Cursor navigation in DUPSORT database") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
-    MDB_val key, data;
+    FDS_val key, data;
 
     // Create multiple keys with multiple data values each
     for (int k = 0; k < 3; k++) {
@@ -252,7 +252,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
 
     // Navigate with MDB_NEXT (iterates all key+data pairs)
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int total_count = 0;
@@ -280,7 +280,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
 TEST_CASE("Full mtest3.c workflow replication") {
     // Replicate exact sequence from mtest3.c for compatibility verification
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     srand(test_utils::FIXED_SEED);
 
@@ -296,7 +296,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id2", MDB_CREATE | MDB_DUPSORT);
 
-    MDB_val key, data;
+    FDS_val key, data;
     char sval[32];
     char kval[sizeof(int)];
     memset(sval, 0, sizeof(sval));
@@ -322,12 +322,12 @@ TEST_CASE("Full mtest3.c workflow replication") {
     }
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    MDB_stat mst;
+    FDS_stat mst;
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Read all with cursor
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int read_count = 0;
@@ -374,7 +374,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(mdb_env_stat(tenv.env, &mst) == MDB_SUCCESS);
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    MDB_cursor *navCursor = nullptr;
+    FDS_cursor *navCursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &navCursor) == MDB_SUCCESS);
 
     // Forward (MDB_NEXT)

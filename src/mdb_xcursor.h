@@ -5,8 +5,8 @@
  *	record handling, xcursor macros (XCURSOR_INITED, XCURSOR_REFRESH),
  *	and declarations for xcursor initialization functions.
  *
- *	MDB_cursor is included via mdb_cursor.h, which provides the full
- *	struct definition needed since MDB_xcursor contains MDB_cursor as
+ *	FDS_cursor is included via mdb_cursor.h, which provides the full
+ *	struct definition needed since MDB_xcursor contains FDS_cursor as
  *	a full member (not a pointer).
  */
 /*
@@ -24,7 +24,7 @@
 #pragma once
 
 #include "mdb_internal.h"
-#include "mdb_cursor.h"    /* For MDB_cursor, CursorFlags, C_INITIALIZED */
+#include "mdb_cursor.h"    /* For FDS_cursor, CursorFlags, C_INITIALIZED */
 #include "mdb_meta.h"      /* For MDB_db */
 /* mdb_txn.h is included by mdb_cursor.h */
 #include "mdb_page.h"      /* For MDB_page, NUMKEYS, COPY_PGNO, MP_PGNO */
@@ -44,7 +44,7 @@
 // Internal: mx_cursor navigates dup sub-DB; parent's md_dcmp becomes mx_dbx.md_cmp for dup sorting
 struct MDB_xcursor {
 	/** A sub-cursor for traversing the Dup DB */
-	MDB_cursor mx_cursor;
+	FDS_cursor mx_cursor;
 	/** The database record for this Dup DB */
 	MDB_db	mx_db;
 	/**	The auxiliary DB record for this Dup DB */
@@ -87,7 +87,7 @@ struct MDB_xcursor {
  * depend only on the parent DB.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
  */
-void mdb_xcursor_init0(MDB_cursor *mc);
+void mdb_xcursor_init0(FDS_cursor *mc);
 
 /** Final setup of a sorted-dups cursor.
  *	Sets up the fields that depend on the data from the main cursor.
@@ -95,7 +95,7 @@ void mdb_xcursor_init0(MDB_cursor *mc);
  * @param[in] node The data containing the #MDB_db record for the
  * sorted-dup database.
  */
-void mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node);
+void mdb_xcursor_init1(FDS_cursor *mc, MDB_node *node);
 
 /** Fixup a sorted-dups cursor due to underlying update.
  *	Sets up some fields that depend on the data from the main cursor.
@@ -105,4 +105,4 @@ void mdb_xcursor_init1(MDB_cursor *mc, MDB_node *node);
  * @param[in] src_mx The xcursor of an up-to-date cursor.
  * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
  */
-void mdb_xcursor_init2(MDB_cursor *mc, MDB_xcursor *src_mx, int new_dupdata);
+void mdb_xcursor_init2(FDS_cursor *mc, MDB_xcursor *src_mx, int new_dupdata);

@@ -19,9 +19,9 @@
 
 #include "mdb_dbi.h"
 #include "mdb_scope_exit.h"
-#include "mdb_env.h"        /* For MDB_env, fds_table_stat0 */
-#include "mdb_txn.h"        /* For MDB_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
-#include "mdb_cursor.h"     /* For MDB_cursor, cursor functions */
+#include "mdb_env.h"        /* For FDS_db, fds_table_stat0 */
+#include "mdb_txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
+#include "mdb_cursor.h"     /* For FDS_cursor, cursor functions */
 #include "mdb_xcursor.h"    /* For MDB_xcursor, mdb_xcursor_init1 */
 #include "mdb_page.h"       /* For MDB_page, mdb_page_search, mdb_page_get */
 #include "mdb_node.h"       /* For MDB_node, NODEPTR, F_SUBDATA, etc. */
@@ -34,7 +34,7 @@
 /** Format a data item for debug output.
  * Declared in mdb_env.cpp.
  */
-char *mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf);
+char *mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -61,7 +61,7 @@ char *mdb_dval(MDB_txn *txn, MDB_dbi dbi, MDB_val *data, char *buf);
 // Public: Called automatically by mdb_dbi_open; user can override with mdb_set_compare/dupsort
 // Internal: Maps REVERSEKEY->mdb_cmp_memnr, INTEGERKEY->mdb_cmp_cint, default->mdb_cmp_memn
 void
-mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi)
+mdb_default_cmp(FDS_txn *txn, FDS_tid dbi)
 {
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
@@ -83,7 +83,7 @@ mdb_default_cmp(MDB_txn *txn, MDB_dbi dbi)
 // Purpose: Open named database within environment, creating if requested
 // Public: Returns MDB_SUCCESS with *dbi set, or MDB_DBS_FULL, MDB_INCOMPATIBLE, MDB_NOTFOUND
 // Internal: Searches MAIN_DBI for DB record; allocates slot in txn arrays; sets default comparators
-int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *dbi)
+int mdb_dbi_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi)
 {
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
@@ -113,7 +113,7 @@ int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *db
 	/* Is the DB already open? */
 	const size_t len = strlen(name);
 	unsigned int unused = 0;
-	for (MDB_dbi i = CORE_DBS; i < txn->mt_numdbs; i++) {
+	for (FDS_tid i = CORE_DBS; i < txn->mt_numdbs; i++) {
 		if (!txn->mt_dbxs[i].md_name.mv_size) {
 			/* Remember this free slot */
 			if (!unused) unused = i;
@@ -136,12 +136,12 @@ int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *db
 
 	/* Find the DB info */
 	int dbflag = DB_NEW|DB_VALID|DB_USRVALID;
-	MDB_val key;
+	FDS_val key;
 	key.mv_size = len;
 	key.mv_data = (void *)name;
-	MDB_cursor mc;
+	FDS_cursor mc;
 	mdb_cursor_init(&mc, txn, MAIN_DBI, nullptr);
-	MDB_val data;
+	FDS_val data;
 	int exact = 0;
 	int rc = mdb_cursor_set(&mc, &key, &data, MDB_SET, &exact);
 	if (rc == MDB_SUCCESS) {
@@ -204,7 +204,7 @@ int mdb_dbi_open(MDB_txn *txn, const char *name, unsigned int flags, MDB_dbi *db
 // Purpose: Close database handle, invalidating it across all transactions
 // Public: Only for named DBs (dbi >= CORE_DBS); safe to call multiple times
 // Internal: Frees name string, clears dbx entry, increments sequence to invalidate cached handles
-void mdb_dbi_close(MDB_env *env, MDB_dbi dbi)
+void mdb_dbi_close(FDS_db *env, FDS_tid dbi)
 {
 	if (dbi < CORE_DBS || dbi >= env->me_maxdbs)
 		return;
@@ -223,7 +223,7 @@ void mdb_dbi_close(MDB_env *env, MDB_dbi dbi)
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
 // Public: Returns MDB_SUCCESS with *flags set, or EINVAL if DBI invalid
 // Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
-int mdb_dbi_flags(MDB_txn *txn, MDB_dbi dbi, unsigned int *flags)
+int mdb_dbi_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 {
 	/* We could return the flags for the FREE_DBI too but what's the point? */
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -240,7 +240,7 @@ int mdb_dbi_flags(MDB_txn *txn, MDB_dbi dbi, unsigned int *flags)
 // Public: Returns MDB_SUCCESS with arg populated, or EINVAL/MDB_BAD_TXN
 // Internal: Handles stale DBs by re-reading root via cursor; delegates to fds_table_stat0
 int ESECT
-fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
+fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 {
 	if (!arg || !TXN_DBI_EXIST(txn, dbi, DB_VALID))
 		return EINVAL;
@@ -249,7 +249,7 @@ fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
 		return MDB_BAD_TXN;
 
 	if (txn->mt_dbflags[dbi] & DB_STALE) {
-		MDB_cursor mc;
+		FDS_cursor mc;
 		MDB_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		mdb_cursor_init(&mc, txn, dbi, &mx);
@@ -264,7 +264,7 @@ fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
 // Purpose: Set custom key comparison function for database
 // Public: Returns MDB_SUCCESS or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
-int mdb_set_compare(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
+int mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -276,7 +276,7 @@ int mdb_set_compare(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
 // Public: Returns MDB_SUCCESS or EINVAL; only effective for databases with MDB_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
-int mdb_set_dupsort(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
+int mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -288,7 +288,7 @@ int mdb_set_dupsort(MDB_txn *txn, MDB_dbi dbi, MDB_cmp_func *cmp)
 // Purpose: Set relocation callback for fixed-address database items
 // Public: Returns MDB_SUCCESS or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
-int mdb_set_relfunc(MDB_txn *txn, MDB_dbi dbi, MDB_rel_func *rel)
+int mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -300,7 +300,7 @@ int mdb_set_relfunc(MDB_txn *txn, MDB_dbi dbi, MDB_rel_func *rel)
 // Purpose: Set context pointer passed to relocation callback
 // Public: Returns MDB_SUCCESS or EINVAL; used with mdb_set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
-int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx)
+int mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -322,12 +322,12 @@ int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx)
 // Public: Returns MDB_SUCCESS or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
-fds_table_drop0(MDB_cursor *mc, int subs)
+fds_table_drop0(FDS_cursor *mc, int subs)
 {
 	int rc = mdb_page_search(mc, nullptr, MDB_PS_FIRST);
 	if (rc == MDB_SUCCESS) {
-		MDB_txn *const txn = mc->mc_txn;
-		MDB_cursor mx;
+		FDS_txn *const txn = mc->mc_txn;
+		FDS_cursor mx;
 
 		/* DUPSORT sub-DBs have no ovpages/DBs. Omit scanning leaves.
 		 * This also avoids any P_LEAF2 pages, which have no nodes.
@@ -444,7 +444,7 @@ fds_table_drop0(MDB_cursor *mc, int subs)
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns MDB_SUCCESS or error
 // Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_DBI
-int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del)
+int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 {
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -455,7 +455,7 @@ int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 	if (TXN_DBI_CHANGED(txn, dbi))
 		return MDB_BAD_DBI;
 
-	MDB_cursor *mc = nullptr;
+	FDS_cursor *mc = nullptr;
 	int rc = mdb_cursor_open(txn, dbi, &mc);
 	if (rc)
 		return rc;
@@ -467,7 +467,7 @@ int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 	MDB_TRACE(("%u, %d", dbi, del));
 	rc = fds_table_drop0(mc, mc->mc_db->md_flags & MDB_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
-	for (MDB_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
+	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(C_INITIALIZED|C_EOF);
 	if (rc)
 		return rc;
@@ -504,19 +504,19 @@ int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 // Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by mdb_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
-mdb_del0(MDB_txn *txn, MDB_dbi dbi,
-	MDB_val *key, MDB_val *data, unsigned flags)
+mdb_del0(FDS_txn *txn, FDS_tid dbi,
+	FDS_val *key, FDS_val *data, unsigned flags)
 {
 	DKBUF;
 	DPRINTF(("====> delete db %u key [%s]", dbi, DKEY(key)));
 
 	MDB_xcursor mx;
-	MDB_cursor mc;
+	FDS_cursor mc;
 	mdb_cursor_init(&mc, txn, dbi, &mx);
 
-	MDB_val rdata;  /* Must be at function scope - xdata may point to it */
-	MDB_val *xdata = nullptr;
-	MDB_cursor_op op;
+	FDS_val rdata;  /* Must be at function scope - xdata may point to it */
+	FDS_val *xdata = nullptr;
+	FDS_cursor_op op;
 	if (data) {
 		op = MDB_GET_BOTH;
 		rdata = *data;

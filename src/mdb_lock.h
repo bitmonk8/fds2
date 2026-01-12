@@ -115,7 +115,7 @@ struct MDB_txbody {
 	/** The actual reader table definition. */
 // Complete lock file structure - header plus variable-length reader table
 // Memory-mapped and shared across all processes accessing the database
-struct MDB_txninfo {
+struct FDS_txninfo {
 	union {
 		MDB_txbody mtb;
 #define mti_magic	mt1.mtb.mtb_magic

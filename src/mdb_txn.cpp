@@ -40,16 +40,16 @@
 //           for rollback if child aborts.
 /** Back up parent txn's cursors, then grab the originals for tracking */
 int
-mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst)
+mdb_cursor_shadow(FDS_txn *src, FDS_txn *dst)
 {
 	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
-		MDB_cursor *mc = src->mt_cursors[i];
+		FDS_cursor *mc = src->mt_cursors[i];
 		if (mc != nullptr) {
-			size_t size = sizeof(MDB_cursor);
+			size_t size = sizeof(FDS_cursor);
 			if (mc->mc_xcursor)
 				size += sizeof(MDB_xcursor);
 			while (mc) {
-				MDB_cursor *const bk = (MDB_cursor *)malloc(size);
+				FDS_cursor *const bk = (FDS_cursor *)malloc(size);
 				if (!bk)
 					return ENOMEM;
 				*bk = *mc;
@@ -85,14 +85,14 @@ mdb_cursor_shadow(MDB_txn *src, MDB_txn *dst)
  * @return 0 on success, non-zero on failure.
  */
 void
-mdb_cursors_close(MDB_txn *txn, unsigned merge)
+mdb_cursors_close(FDS_txn *txn, unsigned merge)
 {
-	MDB_cursor **const cursors = txn->mt_cursors;
+	FDS_cursor **const cursors = txn->mt_cursors;
 
 	for (unsigned i = txn->mt_numdbs; i-- > 0; ) {
-		for (MDB_cursor *mc = cursors[i]; mc; ) {
-			MDB_cursor *const next = mc->mc_next;
-			MDB_cursor *bk = mc->mc_backup;
+		for (FDS_cursor *mc = cursors[i]; mc; ) {
+			FDS_cursor *const next = mc->mc_next;
+			FDS_cursor *bk = mc->mc_backup;
 			if (bk != nullptr) {
 				if (merge) {
 					/* Commit changes to parent txn */
@@ -136,10 +136,10 @@ mdb_cursors_close(MDB_txn *txn, unsigned merge)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_txn_renew0(MDB_txn *txn)
+mdb_txn_renew0(FDS_txn *txn)
 {
-	MDB_env *const env = txn->mt_env;
-	MDB_txninfo *const ti = env->me_txns;
+	FDS_db *const env = txn->mt_env;
+	FDS_txninfo *const ti = env->me_txns;
 	MDB_meta *meta = nullptr;
 	unsigned int flags = txn->mt_flags;
 	int new_notls = 0;
@@ -287,7 +287,7 @@ mdb_txn_renew0(MDB_txn *txn)
 //         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
 // Internal: Validates txn state flags, then delegates to mdb_txn_renew0() for reinitialization.
 int
-mdb_txn_renew(MDB_txn *txn)
+mdb_txn_renew(FDS_txn *txn)
 {
 	if (!txn || !F_ISSET(txn->mt_flags, MDB_TXN_RDONLY|MDB_TXN_FINISHED))
 		return EINVAL;
@@ -313,9 +313,9 @@ mdb_txn_renew(MDB_txn *txn)
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **ret)
+mdb_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 {
-	MDB_txn *txn = nullptr;
+	FDS_txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
 	flags &= MDB_TXN_BEGIN_FLAGS;
@@ -331,11 +331,11 @@ mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **ret)
 			return (parent->mt_flags & MDB_TXN_RDONLY) ? EINVAL : MDB_BAD_TXN;
 		}
 		/* Child txns save MDB_pgstate and use own copy of cursors */
-		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(MDB_cursor *)+1));
+		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(FDS_cursor *)+1));
 		size += tsize = sizeof(MDB_ntxn);
 	} else if (flags & MDB_RDONLY) {
 		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+1));
-		size += tsize = sizeof(MDB_txn);
+		size += tsize = sizeof(FDS_txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
 		 * mdb_txn_renew0() succeeds, since it currently may be active.
@@ -343,7 +343,7 @@ mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **ret)
 		txn = env->me_txn0;
 		goto renew;
 	}
-	if ((txn = (MDB_txn *)calloc(1, size)) == nullptr) {
+	if ((txn = (FDS_txn *)calloc(1, size)) == nullptr) {
 		DPRINTF(("calloc: %s", strerror(errno)));
 		return ENOMEM;
 	}
@@ -365,7 +365,7 @@ mdb_txn_begin(MDB_env *env, MDB_txn *parent, unsigned int flags, MDB_txn **ret)
 	txn->mt_env = env;
 
 	if (parent) {
-		txn->mt_cursors = (MDB_cursor **)(txn->mt_dbs + env->me_maxdbs);
+		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
 		txn->mt_u.dirty_list = (MDB_ID2L)malloc(sizeof(MDB_ID2)*MDB_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
@@ -436,8 +436,8 @@ renew:
 // Purpose: Get the environment handle associated with a transaction
 // Public: Returns NULL if txn is NULL, otherwise returns txn->mt_env
 // Internal: Simple accessor with null check
-MDB_env *
-mdb_txn_env(MDB_txn *txn)
+FDS_db *
+mdb_txn_env(FDS_txn *txn)
 {
 	if(!txn) return nullptr;
 	return txn->mt_env;
@@ -448,7 +448,7 @@ mdb_txn_env(MDB_txn *txn)
 //         For write txns, this is unique and increments on each successful commit.
 // Internal: Simple accessor with null check
 mdb_size_t
-mdb_txn_id(MDB_txn *txn)
+mdb_txn_id(FDS_txn *txn)
 {
     if(!txn) return 0;
     return txn->mt_txnid;
@@ -465,10 +465,10 @@ mdb_txn_id(MDB_txn *txn)
 //           On abort, clears env's dbx entry, frees name string, bumps sequence number.
 /** Export or close DBI handles opened in this txn. */
 void
-mdb_dbis_update(MDB_txn *txn, int keep)
+mdb_dbis_update(FDS_txn *txn, int keep)
 {
-	const MDB_dbi n = txn->mt_numdbs;
-	MDB_env *const env = txn->mt_env;
+	const FDS_tid n = txn->mt_numdbs;
+	FDS_db *const env = txn->mt_env;
 	unsigned char *const tdbflags = txn->mt_dbflags;
 
 	for (int i = static_cast<int>(n); --i >= CORE_DBS;) {
@@ -507,9 +507,9 @@ mdb_dbis_update(MDB_txn *txn, int keep)
  * @param[in] mode why and how to end the transaction
  */
 void
-mdb_txn_end(MDB_txn *txn, unsigned mode)
+mdb_txn_end(FDS_txn *txn, unsigned mode)
 {
-	MDB_env	*const env = txn->mt_env;
+	FDS_db	*const env = txn->mt_env;
 #if MDB_DEBUG
 	static const char *const names[] = MDB_END_NAMES;
 #endif
@@ -607,7 +607,7 @@ mdb_txn_end(MDB_txn *txn, unsigned mode)
 // Internal: Calls mdb_txn_end() with MDB_END_RESET mode, which releases reader lock but
 //           doesn't free the txn struct.
 void
-mdb_txn_reset(MDB_txn *txn)
+mdb_txn_reset(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return;
@@ -628,7 +628,7 @@ mdb_txn_reset(MDB_txn *txn)
 // Internal: If txn has a child, recursively aborts it first. Then calls mdb_txn_end() with
 //           abort flags to release resources, slots, and free the txn struct.
 void
-mdb_txn_abort_inner(MDB_txn *txn)
+mdb_txn_abort_inner(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return;
@@ -644,7 +644,7 @@ mdb_txn_abort_inner(MDB_txn *txn)
 //         After abort, the txn handle is invalid and must not be reused.
 // Internal: Wrapper that adds tracing, then delegates to mdb_txn_abort_inner().
 void
-mdb_txn_abort(MDB_txn *txn)
+mdb_txn_abort(FDS_txn *txn)
 {
 	MDB_TRACE(("%p", txn));
 	mdb_txn_abort_inner(txn);
@@ -661,7 +661,7 @@ mdb_txn_abort(MDB_txn *txn)
 //           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
 //           Read-only txns just end with no persistence. Calls mdb_txn_abort_inner() on failure.
 int
-mdb_txn_commit_inner(MDB_txn *txn)
+mdb_txn_commit_inner(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return EINVAL;
@@ -677,7 +677,7 @@ mdb_txn_commit_inner(MDB_txn *txn)
 		}
 	}
 
-	MDB_env* env = txn->mt_env;
+	FDS_db* env = txn->mt_env;
 
 	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
 		mdb_txn_end(txn, end_mode);
@@ -693,7 +693,7 @@ mdb_txn_commit_inner(MDB_txn *txn)
 	}
 
 	if (txn->mt_parent) {
-		MDB_txn *const parent = txn->mt_parent;
+		FDS_txn *const parent = txn->mt_parent;
 		MDB_ID2L const dst = parent->mt_u.dirty_list;
 		MDB_ID2L const src = txn->mt_u.dirty_list;
 
@@ -847,11 +847,11 @@ mdb_txn_commit_inner(MDB_txn *txn)
 
 	/* Update DB root pointers */
 	if (txn->mt_numdbs > CORE_DBS) {
-		MDB_cursor mc;
+		FDS_cursor mc;
 		mdb_cursor_init(&mc, txn, MAIN_DBI, nullptr);
-		MDB_val data;
+		FDS_val data;
 		data.mv_size = sizeof(MDB_db);
-		for (MDB_dbi dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
+		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
 					mdb_txn_abort_inner(txn);
@@ -930,7 +930,7 @@ mdb_txn_commit_inner(MDB_txn *txn)
 //         For write txns, flushes to disk and updates meta page. After commit, txn handle is invalid.
 // Internal: Wrapper that adds tracing, then delegates to mdb_txn_commit_inner().
 int
-mdb_txn_commit(MDB_txn *txn)
+mdb_txn_commit(FDS_txn *txn)
 {
 	MDB_TRACE(("%p", txn));
 	return mdb_txn_commit_inner(txn);

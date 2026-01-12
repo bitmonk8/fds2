@@ -73,7 +73,7 @@ static void hex(unsigned char c)
 	putchar(hexc[c & 0xf]);
 }
 
-static void text(MDB_val *v)
+static void text(FDS_val *v)
 {
 	putchar(' ');
 	unsigned char *c = (unsigned char *)v->mv_data;
@@ -92,7 +92,7 @@ static void text(MDB_val *v)
 	putchar('\n');
 }
 
-static void byte(MDB_val *v)
+static void byte(FDS_val *v)
 {
 	putchar(' ');
 	unsigned char *c = (unsigned char *)v->mv_data;
@@ -104,17 +104,17 @@ static void byte(MDB_val *v)
 }
 
 /* Dump in BDB-compatible format */
-static int dumpit(MDB_txn *txn, MDB_dbi dbi, char *name)
+static int dumpit(FDS_txn *txn, FDS_tid dbi, char *name)
 {
 	unsigned int flags = 0;
 	int rc = mdb_dbi_flags(txn, dbi, &flags);
 	if (rc) return rc;
 
-	MDB_stat ms;
+	FDS_stat ms;
 	rc = fds_table_stat(txn, dbi, &ms);
 	if (rc) return rc;
 
-	MDB_envinfo info;
+	FDS_dbinfo info;
 	rc = mdb_env_info(mdb_txn_env(txn), &info);
 	if (rc) return rc;
 
@@ -138,11 +138,11 @@ static int dumpit(MDB_txn *txn, MDB_dbi dbi, char *name)
 	printf("db_pagesize=%d\n", ms.ms_psize);
 	printf("HEADER=END\n");
 
-	MDB_cursor *mc = nullptr;
+	FDS_cursor *mc = nullptr;
 	rc = mdb_cursor_open(txn, dbi, &mc);
 	if (rc) return rc;
 
-	MDB_val key, data;
+	FDS_val key, data;
 	while ((rc = mdb_cursor_get(mc, &key, &data, MDB_NEXT) == MDB_SUCCESS)) {
 		if (gotsig) {
 			rc = EINTR;
@@ -244,9 +244,9 @@ int main(int argc, char *argv[])
 	signal(SIGTERM, dumpsig);
 
 	char *const envname = argv[optind];
-	MDB_env *env = nullptr;
-	MDB_txn *txn = nullptr;
-	MDB_dbi dbi = 0;
+	FDS_db *env = nullptr;
+	FDS_txn *txn = nullptr;
+	FDS_tid dbi = 0;
 
 	int rc = mdb_env_create(&env);
 	if (rc) {
@@ -277,8 +277,8 @@ int main(int argc, char *argv[])
 	}
 
 	if (alldbs) {
-		MDB_cursor *cursor = nullptr;
-		MDB_val key;
+		FDS_cursor *cursor = nullptr;
+		FDS_val key;
 		int count = 0;
 
 		rc = mdb_cursor_open(txn, dbi, &cursor);
@@ -288,7 +288,7 @@ int main(int argc, char *argv[])
 		}
 		while ((rc = mdb_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
 			char *str;
-			MDB_dbi db2;
+			FDS_tid db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			count++;

@@ -5,7 +5,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 
 ## Public
 **Key Types:**
-- `MDB_cursor`: Main cursor structure holding navigation state and transaction context
+- `FDS_cursor`: Main cursor structure holding navigation state and transaction context
 - `CursorFlags`: Enum class for cursor state flags (Initialized, Eof, Sub, Del, Untrack, WriteMap, OrigRdOnly)
 
 **Key Functions (declared in lmdb.h):**

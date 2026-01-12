@@ -23,14 +23,14 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("mdb_cursor_txn returns the cursor's transaction") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_txn *const returned_txn = mdb_cursor_txn(cursor);
+    FDS_txn *const returned_txn = mdb_cursor_txn(cursor);
     CHECK(returned_txn == txn);
 
     mdb_cursor_close(cursor);
@@ -40,14 +40,14 @@ TEST_CASE("mdb_cursor_txn returns the cursor's transaction") {
 TEST_CASE("mdb_cursor_dbi returns the cursor's database handle") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    const MDB_dbi returned_dbi = mdb_cursor_dbi(cursor);
+    const FDS_tid returned_dbi = mdb_cursor_dbi(cursor);
     CHECK(returned_dbi == tenv.dbi);
 
     mdb_cursor_close(cursor);
@@ -63,11 +63,11 @@ TEST_CASE("mdb_cursor_renew reuses cursor in new read-only transaction") {
 
     // Insert some data first
     {
-        MDB_txn *txn = nullptr;
+        FDS_txn *txn = nullptr;
         REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         tenv.open_dbi(txn, nullptr, 0);
 
-        MDB_val key, data;
+        FDS_val key, data;
         const char *k = "key1";
         const char *v = "value1";
         key.mv_size = strlen(k);
@@ -80,15 +80,15 @@ TEST_CASE("mdb_cursor_renew reuses cursor in new read-only transaction") {
     }
 
     // Create a read-only cursor
-    MDB_txn *txn1 = nullptr;
+    FDS_txn *txn1 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn1) == MDB_SUCCESS);
     tenv.open_dbi(txn1, nullptr, 0);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn1, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Read data with first transaction
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
 
@@ -96,7 +96,7 @@ TEST_CASE("mdb_cursor_renew reuses cursor in new read-only transaction") {
     mdb_txn_abort(txn1);
 
     // Start new read-only transaction and renew cursor
-    MDB_txn *txn2 = nullptr;
+    FDS_txn *txn2 = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn2) == MDB_SUCCESS);
 
     REQUIRE(mdb_cursor_renew(txn2, cursor) == MDB_SUCCESS);
@@ -122,7 +122,7 @@ TEST_CASE("mdb_cursor_renew reuses cursor in new read-only transaction") {
 TEST_CASE("mdb_cursor_del deletes current record") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -131,7 +131,7 @@ TEST_CASE("mdb_cursor_del deletes current record") {
         {"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -140,10 +140,10 @@ TEST_CASE("mdb_cursor_del deletes current record") {
     }
 
     // Position cursor on key2 and delete
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "key2";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -179,7 +179,7 @@ TEST_CASE("mdb_cursor_del deletes current record") {
 TEST_CASE("mdb_cursor_del with MDB_NODUPDATA deletes all duplicates") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
@@ -188,7 +188,7 @@ TEST_CASE("mdb_cursor_del with MDB_NODUPDATA deletes all duplicates") {
     std::vector<std::string> values = {"val1", "val2", "val3"};
 
     for (const auto &v : values) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = strlen(k);
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
@@ -197,10 +197,10 @@ TEST_CASE("mdb_cursor_del with MDB_NODUPDATA deletes all duplicates") {
     }
 
     // Position cursor and delete all duplicates with MDB_NODUPDATA
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
+    FDS_val key, data;
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
@@ -224,12 +224,12 @@ TEST_CASE("mdb_cursor_del with MDB_NODUPDATA deletes all duplicates") {
 TEST_CASE("mdb_cursor_del without positioning fails") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a record
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "key1";
     const char *v = "value1";
     key.mv_size = strlen(k);
@@ -239,7 +239,7 @@ TEST_CASE("mdb_cursor_del without positioning fails") {
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     // Open cursor but don't position it
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Delete should fail - cursor not positioned
@@ -257,7 +257,7 @@ TEST_CASE("mdb_cursor_del without positioning fails") {
 TEST_CASE("mdb_cursor_count returns duplicate count for dupsort DB") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
@@ -266,7 +266,7 @@ TEST_CASE("mdb_cursor_count returns duplicate count for dupsort DB") {
     std::vector<std::string> values = {"val1", "val2", "val3", "val4", "val5"};
 
     for (const auto &v : values) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = strlen(k);
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
@@ -275,10 +275,10 @@ TEST_CASE("mdb_cursor_count returns duplicate count for dupsort DB") {
     }
 
     // Count duplicates
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key, data;
+    FDS_val key, data;
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_SET) == MDB_SUCCESS);
@@ -296,12 +296,12 @@ TEST_CASE("mdb_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
     // support sorted duplicate data items #MDB_DUPSORT"
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a single record
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "key1";
     const char *v = "value1";
     key.mv_size = strlen(k);
@@ -310,7 +310,7 @@ TEST_CASE("mdb_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
     data.mv_data = const_cast<char *>(v);
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
 
@@ -325,12 +325,12 @@ TEST_CASE("mdb_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
 TEST_CASE("mdb_cursor_count fails without positioning") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
 
     // Insert a record
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "key1";
     const char *v = "value1";
     key.mv_size = strlen(k);
@@ -340,7 +340,7 @@ TEST_CASE("mdb_cursor_count fails without positioning") {
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     // Open cursor without positioning
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     mdb_size_t count = 0;
@@ -358,7 +358,7 @@ TEST_CASE("mdb_cursor_count fails without positioning") {
 TEST_CASE("MDB_SET positions cursor on exact key match") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -367,7 +367,7 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
         {"aaa", "val_a"}, {"bbb", "val_b"}, {"ccc", "val_c"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -375,11 +375,11 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Find exact key
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -395,12 +395,12 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
 TEST_CASE("MDB_SET returns NOTFOUND for non-existent key") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a record
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "key1";
     const char *v = "value1";
     key.mv_size = strlen(k);
@@ -409,7 +409,7 @@ TEST_CASE("MDB_SET returns NOTFOUND for non-existent key") {
     data.mv_data = const_cast<char *>(v);
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Try to find non-existent key
@@ -430,7 +430,7 @@ TEST_CASE("MDB_SET returns NOTFOUND for non-existent key") {
 TEST_CASE("MDB_SET_KEY positions and returns key") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -439,7 +439,7 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
         {"aaa", "val_a"}, {"bbb", "val_b"}, {"ccc", "val_c"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -447,11 +447,11 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Use MDB_SET_KEY - key is input and output
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -474,7 +474,7 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
 TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -483,7 +483,7 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
         {"aaa", "val_a"}, {"ccc", "val_c"}, {"eee", "val_e"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -491,11 +491,11 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Search for "bbb" - should find "ccc"
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -512,7 +512,7 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
 TEST_CASE("MDB_SET_RANGE finds exact match") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -521,7 +521,7 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
         {"aaa", "val_a"}, {"bbb", "val_b"}, {"ccc", "val_c"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -529,11 +529,11 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Search for exact key
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -550,7 +550,7 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
 TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -559,7 +559,7 @@ TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
         {"aaa", "val_a"}, {"bbb", "val_b"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -567,11 +567,11 @@ TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Search for key larger than all existing
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "zzz";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
@@ -589,7 +589,7 @@ TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
 TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -598,7 +598,7 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
         {"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -606,15 +606,15 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Position cursor
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
 
     // Get current should return same position
-    MDB_val key2{}, data2{};
+    FDS_val key2{}, data2{};
     REQUIRE(mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT) ==
             MDB_SUCCESS);
 
@@ -640,12 +640,12 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
 TEST_CASE("MDB_GET_CURRENT fails without positioning") {
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a record
-    MDB_val key, data;
+    FDS_val key, data;
     const char *k = "key1";
     const char *v = "value1";
     key.mv_size = strlen(k);
@@ -655,10 +655,10 @@ TEST_CASE("MDB_GET_CURRENT fails without positioning") {
     REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     // Open cursor without positioning
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_val key2, data2;
+    FDS_val key2, data2;
     const int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
     CHECK(rc == EINVAL);
 
@@ -671,7 +671,7 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
     // next record (if one exists), so MDB_GET_CURRENT returns that
     TestEnv tenv;
 
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -680,7 +680,7 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
         {"key1", "value1"}, {"key2", "value2"}};
 
     for (const auto &rec : records) {
-        MDB_val key, data;
+        FDS_val key, data;
         key.mv_size = rec.first.size();
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
@@ -688,17 +688,17 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
         REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Position on first record and delete it
-    MDB_val key{}, data{};
+    FDS_val key{}, data{};
     REQUIRE(mdb_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
     REQUIRE(mdb_cursor_del(cursor, 0) == MDB_SUCCESS);
 
     // GET_CURRENT now returns the next record (key2)
-    MDB_val key2{}, data2{};
+    FDS_val key2{}, data2{};
     const int rc = mdb_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
     CHECK(rc == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==

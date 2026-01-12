@@ -16,23 +16,23 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
-    MDB_cursor *cursor = nullptr;
+    FDS_txn *txn = nullptr;
+    FDS_cursor *cursor = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "id6", MDB_CREATE | MDB_INTEGERKEY);
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    MDB_stat mst{};
+    FDS_stat mst{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
 
     char *const sval = static_cast<char *>(calloc(1, mst.ms_psize / 4));
     REQUIRE(sval != nullptr);
 
     long kval = 0;
-    MDB_val key = {sizeof(long), &kval};
-    const MDB_val sdata = {mst.ms_psize / 4 - 30, sval};
-    MDB_val data{};
+    FDS_val key = {sizeof(long), &kval};
+    const FDS_val sdata = {mst.ms_psize / 4 - 30, sval};
+    FDS_val data{};
 
     // Batch 1: keys 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55
     for (int i = 0; i < 12; i++) {
@@ -85,16 +85,16 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
 
 TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
     TestEnv tenv;
-    MDB_txn *txn = nullptr;
+    FDS_txn *txn = nullptr;
 
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "intsort", MDB_CREATE | MDB_INTEGERKEY);
 
     long kval = 0;
-    MDB_val key = {sizeof(long), &kval};
+    FDS_val key = {sizeof(long), &kval};
 
     const char *const val = "test";
-    MDB_val data = {5, const_cast<char *>(val)};
+    FDS_val data = {5, const_cast<char *>(val)};
 
     // Insert keys 1, 10, 2, 20, 3 - would sort as "1","10","2","20","3"
     // lexicographically
@@ -105,7 +105,7 @@ TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
     }
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20
-    MDB_cursor *cursor = nullptr;
+    FDS_cursor *cursor = nullptr;
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     const long expected[] = {1, 2, 3, 10, 20};

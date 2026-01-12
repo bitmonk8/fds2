@@ -8,14 +8,14 @@ Manages transaction lifecycle, state, and nesting for LMDB's ACID guarantees. Tr
 
 ### Key Types
 
-- **`MDB_txn`** - Main transaction structure containing:
+- **`FDS_txn`** - Main transaction structure containing:
   - Transaction ID and environment pointer
   - Dirty page list (write txns) or reader slot (read txns)
   - Per-DB state arrays (`mt_dbs`, `mt_dbflags`, `mt_dbxs`)
   - Nested transaction pointers (`mt_parent`, `mt_child`)
   - Free/loose/spill page lists for memory management
 
-- **`MDB_ntxn`** - Nested transaction wrapper that includes `MDB_txn` plus saved parent freelist state (`MDB_pgstate`) for rollback
+- **`MDB_ntxn`** - Nested transaction wrapper that includes `FDS_txn` plus saved parent freelist state (`MDB_pgstate`) for rollback
 
 - **`MDB_dbx`** - Auxiliary per-database info (static/read-only): database name, key/data comparators, relocation callback
 
@@ -49,19 +49,19 @@ Manages transaction lifecycle, state, and nesting for LMDB's ACID guarantees. Tr
 
 ```cpp
 // Basic read-only transaction
-MDB_txn *txn;
+FDS_txn *txn;
 mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
 // ... read operations ...
 mdb_txn_abort(txn);  // or commit, same effect for read-only
 
 // Basic write transaction
-MDB_txn *txn;
+FDS_txn *txn;
 mdb_txn_begin(env, NULL, 0, &txn);
 // ... write operations ...
 rc = mdb_txn_commit(txn);  // writes to disk
 
 // Read-only transaction reuse (avoids allocation overhead)
-MDB_txn *txn;
+FDS_txn *txn;
 mdb_txn_begin(env, NULL, MDB_RDONLY, &txn);
 // ... read operations ...
 mdb_txn_reset(txn);   // release reader slot, keep handle
@@ -71,7 +71,7 @@ mdb_txn_renew(txn);   // reacquire reader slot
 mdb_txn_abort(txn);   // final cleanup
 
 // Nested write transaction
-MDB_txn *parent, *child;
+FDS_txn *parent, *child;
 mdb_txn_begin(env, NULL, 0, &parent);
 // ... parent writes ...
 mdb_txn_begin(env, parent, 0, &child);  // nested
@@ -100,7 +100,7 @@ mdb_txn_commit(parent); // writes everything to disk
 **Begin (mdb_txn_begin)**:
 1. Validate flags and parent constraints
 2. For top-level write txn: reuse preallocated `env->me_txn0`
-3. For read-only or nested: allocate new `MDB_txn` (or `MDB_ntxn`)
+3. For read-only or nested: allocate new `FDS_txn` (or `MDB_ntxn`)
 4. Call `mdb_txn_renew0()` to initialize state
 
 **Renew0 (mdb_txn_renew0)** - shared initialization:
@@ -182,7 +182,7 @@ Read-only transactions acquire slots in the shared reader table:
 
 | File | Contents |
 |------|----------|
-| `mdb_txn.h` | `MDB_txn`, `MDB_ntxn`, `MDB_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
+| `mdb_txn.h` | `FDS_txn`, `MDB_ntxn`, `MDB_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
 | `mdb_txn.cpp` | All function implementations |
 
 ### Critical Invariants

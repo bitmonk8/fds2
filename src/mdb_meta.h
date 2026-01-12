@@ -55,9 +55,9 @@ struct MDB_db {
 
 // Purpose: Built-in database indices in mm_dbs[] array
 	/** Handle for the DB used to track free pages. */
-constexpr MDB_dbi FREE_DBI = 0;
+constexpr FDS_tid FREE_DBI = 0;
 	/** Handle for the default DB. */
-constexpr MDB_dbi MAIN_DBI = 1;
+constexpr FDS_tid MAIN_DBI = 1;
 	/** Number of DBs in metapage (free and main) - also hardcoded elsewhere */
 constexpr int CORE_DBS = 2;
 
@@ -108,12 +108,12 @@ struct MDB_meta {
  * Meta Page Functions
  *
  * Note: Function implementations remain in mdb.cpp for now as they require
- * access to MDB_env which is not yet extracted. They will be moved to
- * mdb_meta.cpp when MDB_env is extracted to mdb_env.h.
+ * access to FDS_db which is not yet extracted. They will be moved to
+ * mdb_meta.cpp when FDS_db is extracted to mdb_env.h.
  *============================================================================*/
 
 /* Forward declaration - full definition in mdb.cpp */
-struct MDB_env;
+struct FDS_db;
 
 /** Read the environment parameters of a DB environment from the meta pages.
  * @param[in] env the environment handle
@@ -121,23 +121,23 @@ struct MDB_env;
  * @param[out] meta address of where to store the meta information
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_read_header(MDB_env *env, int prev, MDB_meta *meta);
+int ESECT mdb_env_read_header(FDS_db *env, int prev, MDB_meta *meta);
 
 /** Pick the meta page with the newest txnid (or oldest if MDB_PREVSNAPSHOT).
  * @param[in] env the environment handle
  * @return pointer to the chosen meta page
  */
-MDB_meta *mdb_env_pick_meta(const MDB_env *env);
+MDB_meta *mdb_env_pick_meta(const FDS_db *env);
 
 /** Fill in most of the zeroed #MDB_meta for an empty database environment.
  * @param[in] env the environment handle
  * @param[in,out] meta the meta structure to initialize
  */
-void ESECT mdb_env_init_meta0(MDB_env *env, MDB_meta *meta);
+void ESECT mdb_env_init_meta0(FDS_db *env, MDB_meta *meta);
 
 /** Write the environment parameters of a freshly created DB environment.
  * @param[in] env the environment handle
  * @param[in] meta the #MDB_meta to write
  * @return 0 on success, non-zero on failure.
  */
-int ESECT mdb_env_init_meta(MDB_env *env, MDB_meta *meta);
+int ESECT mdb_env_init_meta(FDS_db *env, MDB_meta *meta);

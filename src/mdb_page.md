@@ -37,7 +37,7 @@ Defines page structures, flags, and operations for LMDB's memory-mapped B-tree s
 
 ```cpp
 // Searching for a key's page
-MDB_cursor mc;
+FDS_cursor mc;
 mdb_cursor_init(&mc, txn, dbi, nullptr);
 rc = mdb_page_search(&mc, &key, MDB_PS_MODIFY);
 // mc now points to the leaf page containing or nearest to key

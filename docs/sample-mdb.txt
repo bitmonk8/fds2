@@ -20,11 +20,11 @@
 int main(int argc,char * argv[])
 {
 	int rc;
-	MDB_env *env;
-	MDB_dbi dbi;
-	MDB_val key, data;
-	MDB_txn *txn;
-	MDB_cursor *cursor;
+	FDS_db *env;
+	FDS_tid dbi;
+	FDS_val key, data;
+	FDS_txn *txn;
+	FDS_cursor *cursor;
 	char sval[32];
 
 	/* Note: Most error checking omitted for simplicity */

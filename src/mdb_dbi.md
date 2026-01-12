@@ -5,7 +5,7 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 
 ## Public
 **Key Types:**
-- `MDB_dbi`: Unsigned integer handle identifying a database within the environment
+- `FDS_tid`: Unsigned integer handle identifying a database within the environment
 - Special indices: `MAIN_DBI` (0), `FREE_DBI` (freelist), `CORE_DBS` (first user DB slot)
 
 **Key Functions (declared in lmdb.h):**
@@ -40,13 +40,13 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 ## Internal
 **Database Registry Architecture:**
 ```
-MDB_env (persistent across transactions):
+FDS_db (persistent across transactions):
   me_dbxs[]:     Database extensions (name, comparators)
   me_dbflags[]:  State flags
   me_dbiseqs[]:  Sequence numbers for change detection
   me_maxdbs:     Maximum database count
 
-MDB_txn (transaction-local view):
+FDS_txn (transaction-local view):
   mt_dbs[]:      Database metadata (MDB_db: root, depth, entries)
   mt_dbxs[]:     Copy of me_dbxs for transaction
   mt_dbflags[]:  DB_NEW, DB_VALID, DB_USRVALID, DB_STALE, DB_DIRTY

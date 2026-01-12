@@ -4,12 +4,12 @@
  *	NOTE: The xcursor initialization functions (mdb_xcursor_init0/1/2)
  *	are currently implemented in mdb.cpp, not here. This is because:
  *
- *	1. MDB_xcursor contains MDB_cursor as a full member (not a pointer)
- *	2. The init functions need access to MDB_cursor struct fields
+ *	1. MDB_xcursor contains FDS_cursor as a full member (not a pointer)
+ *	2. The init functions need access to FDS_cursor struct fields
  *	3. The init functions need access to cursor flags (C_SUB, C_INITIALIZED, etc.)
- *	4. MDB_cursor and its flags are currently defined in mdb.cpp
+ *	4. FDS_cursor and its flags are currently defined in mdb.cpp
  *
- *	Once MDB_cursor is extracted to mdb_cursor.h by the sibling extraction
+ *	Once FDS_cursor is extracted to mdb_cursor.h by the sibling extraction
  *	task, the function implementations can be moved here from mdb.cpp.
  *
  *	For now, this file exists as a placeholder and to document the
@@ -29,7 +29,7 @@
  */
 
 /*
- * IMPORTANT: Do not add implementations here until MDB_cursor is extracted
+ * IMPORTANT: Do not add implementations here until FDS_cursor is extracted
  * to mdb_cursor.h. See the header file mdb_xcursor.h for function declarations.
  *
  * The implementations for mdb_xcursor_init0(), mdb_xcursor_init1(), and

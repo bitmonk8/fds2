@@ -62,7 +62,7 @@ int main(int argc,char * argv[])
 	signal(SIGTERM, sighandle);
 
 	const char *act = "opening environment";
-	MDB_env *env = nullptr;
+	FDS_db *env = nullptr;
 	int rc = mdb_env_create(&env);
 	if (rc == MDB_SUCCESS) {
 		rc = mdb_env_open(env, argv[1], flags, 0600);
