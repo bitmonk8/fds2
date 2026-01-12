@@ -41,3 +41,4 @@ epic_state*.json
 
 # Object files
 *.obj
+tmpclaude-*
