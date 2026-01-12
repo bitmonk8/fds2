@@ -287,6 +287,13 @@ Create {subtask_count} subtasks that:
 4. Can each be completed in a single commit
 5. Have EXPLICIT verification criteria that can be checked programmatically
 
+TITLE STYLE (critical for narrow UI display):
+- Keep titles under 50 characters
+- Use action verbs: "Add", "Fix", "Implement", "Update", "Remove"
+- Don't repeat context from the parent problem
+- Bad: "Implement the caching layer for the database connection pooling system"
+- Good: "Add connection pool cache"
+
 IMPORTANT: Order subtasks so that earlier subtasks do NOT depend on later subtasks being completed.
 For example, if task A enables strict error checking and task B fixes errors, task B must come BEFORE task A.
 

@@ -45,7 +45,7 @@ Fixed in `tools/epic/tui/widgets.py:390`. Added `wrap=True` parameter to RichLog
 
 ---
 
-## 3. Verbose Subtask Titles
+## 3. Verbose Subtask Titles ✅ COMPLETED
 
 ### Problem
 Subtask titles repeat parent task context, wasting space in the narrow left panel. Important info may be truncated.
@@ -62,6 +62,11 @@ When generating subtasks in decompose phase:
 
 ### Effort
 Small - prompt guidance + optional post-processing in parse_subtasks().
+
+### Resolution
+Fixed in two places:
+1. `tools/epic/prompts.py`: Added TITLE STYLE section to DECOMPOSE_TASK prompt with 50-char limit guidance and good/bad examples
+2. `tools/epic/phases/decompose.py`: Added `_truncate_title()` helper that truncates titles >50 chars at word boundaries with "..." suffix
 
 ---
 
@@ -310,7 +315,7 @@ Medium-Large - new verification logic and prompts.
 2. ~~**#2 Text Cutoff** - Small, improves usability~~ ✅
 3. ~~**#4 Section Headers** - Small, improves readability~~ ✅
 4. ~~**#1 Agent Briefing** - Small, improves UX~~ ✅
-5. **#3 Subtask Titles** - Small, improves readability
+5. ~~**#3 Subtask Titles** - Small, improves readability~~ ✅
 6. **#5 + #6 Flatten Verify/Execute** - Medium, combine into one change
 7. **#9 Replan on Failure** - Small-Medium, verify existing functionality
 8. **#7 Click-to-Jump** - Medium-Large, significant UX improvement
