@@ -231,8 +231,15 @@ class TaskTreePanel(Widget):
         status: str,
         duration_ms: Optional[int] = None,
     ) -> None:
-        """Update or create a phase node under a subtask."""
+        """Update or create a phase node under a subtask.
+
+        EXECUTE phase is skipped since its sub-phases are shown directly under the subtask.
+        """
         if task_id not in self._task_nodes:
+            return
+
+        # Skip EXECUTE phase node - its sub-phases are flattened directly under subtask
+        if phase == "EXECUTE":
             return
 
         subtask_node = self._task_nodes[task_id]
@@ -275,18 +282,20 @@ class TaskTreePanel(Widget):
         status: str,
         duration_ms: Optional[int] = None,
     ) -> None:
-        """Update or create an execute sub-phase node (Analyze, Implement, Verify, Commit)."""
-        # Find the EXECUTE phase node for this task
-        execute_key = f"{task_id}:EXECUTE"
-        if execute_key not in self._task_nodes:
-            # If no EXECUTE phase node, add under subtask directly
-            if task_id not in self._task_nodes:
-                return
-            parent_node = self._task_nodes[task_id]
-        else:
-            parent_node = self._task_nodes[execute_key]
+        """Update or create an execute sub-phase node (Analyze, Implement, Verify, Commit).
+
+        Sub-phases are shown directly under the subtask node (flattened, no Execute wrapper).
+        Verify sub-phase is renamed to "Review" to distinguish from Build/Lint/Test steps.
+        """
+        # Parent directly under subtask node (flattened structure)
+        if task_id not in self._task_nodes:
+            return
+        parent_node = self._task_nodes[task_id]
 
         sub_phase_key = f"{task_id}:EXECUTE:{sub_phase}"
+
+        # Rename "Verify" to "Review" for display (agent review vs Build/Lint/Test)
+        display_name = "Review" if sub_phase == "Verify" else sub_phase
 
         duration_str = ""
         if duration_ms is not None:
@@ -295,7 +304,7 @@ class TaskTreePanel(Widget):
             secs = seconds % 60
             duration_str = f" [{minutes:02d}:{secs:02d}]"
 
-        label = self._format_status_label(sub_phase, status, duration_str)
+        label = self._format_status_label(display_name, status, duration_str)
 
         if sub_phase_key in self._task_nodes:
             # Update existing sub-phase node
@@ -324,20 +333,14 @@ class TaskTreePanel(Widget):
         status: str,
         duration_ms: Optional[int] = None,
     ) -> None:
-        """Update or create a verification step node (Build, Lint, Test) under Verify sub-phase."""
-        # Find the Verify sub-phase node for this task
-        verify_key = f"{task_id}:EXECUTE:Verify"
-        if verify_key not in self._task_nodes:
-            # If no Verify phase node, add under the task's EXECUTE phase
-            execute_key = f"{task_id}:EXECUTE"
-            if execute_key not in self._task_nodes:
-                if task_id not in self._task_nodes:
-                    return
-                parent_node = self._task_nodes[task_id]
-            else:
-                parent_node = self._task_nodes[execute_key]
-        else:
-            parent_node = self._task_nodes[verify_key]
+        """Update or create a verification step node (Build, Lint, Test).
+
+        Steps are shown directly under the subtask node (flattened, no Verify wrapper).
+        """
+        # Parent directly under subtask node (flattened structure)
+        if task_id not in self._task_nodes:
+            return
+        parent_node = self._task_nodes[task_id]
 
         step_key = f"{task_id}:EXECUTE:Verify:{step_name}"
 

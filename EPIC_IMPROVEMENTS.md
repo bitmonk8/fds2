@@ -94,7 +94,7 @@ Fixed in `tools/epic/tui/widgets.py:403-423`. Enhanced `add_phase_start()` with:
 
 ---
 
-## 5. Flatten Verify Element
+## 5. Flatten Verify Element ✅ COMPLETED
 
 ### Problem
 Left view shows:
@@ -119,9 +119,15 @@ Modify TaskTreePanel to:
 ### Effort
 Medium - tree structure refactoring.
 
+### Resolution
+Fixed in `tools/epic/tui/widgets.py`. Three changes:
+1. `update_execute_sub_phase()`: Rename "Verify" to "Review" for display (agent review step)
+2. `update_verify_step()`: Parent Build/Lint/Test directly under subtask node
+3. Result: Review (agent verification) and Build/Lint/Test appear as siblings of Analyze, Implement, Commit
+
 ---
 
-## 6. Flatten Execute Element
+## 6. Flatten Execute Element ✅ COMPLETED
 
 ### Problem
 Left view shows:
@@ -143,6 +149,12 @@ Modify TaskTreePanel to show execute sub-phases as direct children of the task n
 
 ### Effort
 Medium - tree structure refactoring. Can combine with #5.
+
+### Resolution
+Fixed in `tools/epic/tui/widgets.py`. Two changes:
+1. `update_subtask_phase()`: Skip creating EXECUTE phase node entirely
+2. `update_execute_sub_phase()`: Parent sub-phases directly under subtask node
+3. Result: Analyze, Implement, Build, Lint, Test, Commit appear directly under subtask
 
 ---
 
@@ -326,7 +338,7 @@ Medium-Large - new verification logic and prompts.
 3. ~~**#4 Section Headers** - Small, improves readability~~ ✅
 4. ~~**#1 Agent Briefing** - Small, improves UX~~ ✅
 5. ~~**#3 Subtask Titles** - Small, improves readability~~ ✅
-6. **#5 + #6 Flatten Verify/Execute** - Medium, combine into one change
+6. ~~**#5 + #6 Flatten Verify/Execute** - Medium, combine into one change~~ ✅
 7. ~~**#9 Replan on Failure** - Small-Medium, verify existing functionality~~ ✅
 8. **#7 Click-to-Jump** - Medium-Large, significant UX improvement
 9. **#11 Parent Verification** - Medium-Large, correctness improvement
