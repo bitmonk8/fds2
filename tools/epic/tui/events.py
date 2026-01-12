@@ -227,3 +227,22 @@ class ParentVerifyCompleted(Message):
         self.result = result  # "OBJECTIVES_MET", "GAPS_ADDRESSABLE", "GAPS_UNADDRESSABLE"
         self.gaps_count = gaps_count
         super().__init__()
+
+
+class PlanningSubtask(Message):
+    """Emitted when planning (magnitude + decompose) a subtask before execution."""
+
+    def __init__(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        self.task_id = task_id
+        self.parent_task_id = parent_task_id
+        self.description = description
+        self.index = index
+        self.total = total
+        super().__init__()

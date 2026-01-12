@@ -142,6 +142,7 @@ class TaskTreePanel(Widget):
         """Format a label with color based on status."""
         colors = {
             "pending": "dim",
+            "planning": "cyan",
             "running": "yellow",
             "completed": "green",
             "failed": "red",
@@ -200,6 +201,46 @@ class TaskTreePanel(Widget):
         node = parent_node.add(label, data={
             "task_id": task_id,
             "status": status,
+            "description": description,
+        })
+        parent_node.expand()
+
+        # Track for future nesting
+        self._task_nodes[task_id] = node
+
+        # Auto-scroll to node
+        tree.scroll_to_node(node)
+
+    def add_planning_subtask(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        """Add a subtask node in planning state (before execution)."""
+        tree = self.query_one("#task-tree-inner", Tree)
+
+        # Find parent node (DECOMPOSE phase or parent task)
+        if parent_task_id and parent_task_id in self._task_nodes:
+            parent_node = self._task_nodes[parent_task_id]
+        else:
+            # Default to DECOMPOSE phase for root task's subtasks
+            parent_node = None
+            for node in tree.root.children:
+                node_data = node.data or {}
+                if node_data.get("phase") == "DECOMPOSE":
+                    parent_node = node
+                    break
+            if parent_node is None:
+                parent_node = tree.root
+
+        desc_short = description[:40] + "..." if len(description) > 40 else description
+        label = self._format_status_label(f"[{index + 1}/{total}] {desc_short}", "planning")
+        node = parent_node.add(label, data={
+            "task_id": task_id,
+            "status": "planning",
             "description": description,
         })
         parent_node.expand()

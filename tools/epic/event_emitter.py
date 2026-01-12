@@ -111,6 +111,17 @@ class EventEmitter(ABC):
     def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
         """Emit when parent task verification completes."""
 
+    @abstractmethod
+    def planning_subtask(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        """Emit when planning (magnitude + decompose) a subtask before execution."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -194,6 +205,16 @@ class NullEmitter(EventEmitter):
         pass
 
     def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+        pass
+
+    def planning_subtask(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
         pass
 
 
@@ -323,3 +344,17 @@ class TUIEmitter(EventEmitter):
         from .tui.events import ParentVerifyCompleted
 
         self.app.post_message(ParentVerifyCompleted(task_id, result, gaps_count))
+
+    def planning_subtask(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        from .tui.events import PlanningSubtask
+
+        self.app.post_message(PlanningSubtask(
+            task_id, parent_task_id, description, index, total
+        ))

@@ -201,7 +201,7 @@ Fixed in two files:
 
 ---
 
-## 8. Full Decomposition Before Execution
+## 8. Full Decomposition Before Execution ✅ COMPLETED
 
 ### Problem
 Currently decomposition happens incrementally - only "next" subtask visible. User wants full recursive decomposition upfront to see entire plan.
@@ -238,6 +238,16 @@ for subtask in state.subtasks:
 
 ### Effort
 Large - significant restructuring of decompose phase.
+
+### Resolution
+Implemented in multiple files:
+1. `tools/epic/phases/decompose.py`: Added `_plan_all_recursively()` function that recursively runs magnitude estimation and decomposition for all subtasks before execution begins. Called after `_create_initial_subtasks()` in `run_decompose()`.
+2. `tools/epic/event_emitter.py`: Added `planning_subtask()` method to EventEmitter, NullEmitter, and TUIEmitter
+3. `tools/epic/tui/events.py`: Added `PlanningSubtask` event class
+4. `tools/epic/tui/app.py`: Added `on_planning_subtask()` handler
+5. `tools/epic/tui/widgets.py`: Added `add_planning_subtask()` method to TaskTreePanel and "planning" status color (cyan)
+
+Flow: After creating initial subtasks, `_plan_all_recursively()` iterates each PENDING subtask, runs magnitude estimation, and if LARGE, decomposes it into sub-subtasks and recurses. This builds the entire task tree before any execution begins.
 
 ---
 
@@ -347,4 +357,4 @@ Flow: After all subtasks complete, invoke Claude with PARENT_VERIFY prompt. If O
 7. ~~**#9 Replan on Failure** - Small-Medium, verify existing functionality~~ ✅
 8. ~~**#7 Click-to-Jump** - Medium-Large, significant UX improvement~~ ✅
 9. ~~**#11 Parent Verification** - Medium-Large, correctness improvement~~ ✅
-10. **#8 Full Decomposition** - Large, major architectural change
+10. ~~**#8 Full Decomposition** - Large, major architectural change~~ ✅

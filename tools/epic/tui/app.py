@@ -29,6 +29,7 @@ from .events import (
     ParentVerifyStarted,
     PhaseCompleted,
     PhaseStarted,
+    PlanningSubtask,
     ReplanStarted,
     StateUpdated,
     SubtaskCompleted,
@@ -393,6 +394,29 @@ class EpicApp(App):
         else:
             worklog.add_activity("Parent objectives unaddressable")
         self.call_later(self._take_screenshot)
+
+    def on_planning_subtask(self, event: PlanningSubtask) -> None:
+        """Handle subtask planning (magnitude + decompose) before execution."""
+        worklog = self.query_one("#worklog", WorkLog)
+        tree_panel = self.query_one("#task_tree", TaskTreePanel)
+
+        # Add planning node to tree (similar to subtask but marked as planning)
+        tree_panel.add_planning_subtask(
+            event.task_id,
+            event.parent_task_id,
+            event.description,
+            event.index,
+            event.total,
+        )
+
+        # Log planning activity
+        worklog.add_activity(
+            f"Planning [{event.index + 1}/{event.total}]: {event.description[:50]}..."
+        )
+
+        # Create anchor for navigation
+        anchor_key = f"planning:{event.task_id}"
+        worklog.add_anchor(anchor_key)
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
         """Handle tree node click to jump to that section in WorkLog."""

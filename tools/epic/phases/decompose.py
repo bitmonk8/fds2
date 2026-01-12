@@ -13,7 +13,8 @@ if TYPE_CHECKING:
 from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
 from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, format_requirements
-from ..state import EpicState, SubtaskState, Status, create_subtask_state, save_state
+from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
+from .magnitude import run_magnitude
 
 logger = logging.getLogger("epic")
 
@@ -43,6 +44,11 @@ async def run_decompose(
         await _create_initial_subtasks(state, project_root, claude)
     else:
         logger.info(f"  → Resuming with {len(state.subtasks)} existing subtasks")
+
+    # Plan entire tree before execution (recursive magnitude + decompose)
+    logger.info("  → Planning subtask tree...")
+    await _plan_all_recursively(state, project_root, claude, emitter)
+    logger.info("  → Planning complete, starting execution")
 
     # Execute subtasks sequentially (skip already completed ones)
     while True:
@@ -196,6 +202,52 @@ async def _create_initial_subtasks(
 
     # Save parent state (includes all embedded subtasks)
     save_state(state, project_root)
+
+
+async def _plan_all_recursively(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+    emitter: "EventEmitter",
+) -> None:
+    """
+    Recursively run magnitude + decomposition for all subtasks before execution.
+
+    After this completes:
+    - SMALL subtasks: phase=EXECUTE
+    - LARGE subtasks: phase=DECOMPOSE, subtasks[] populated
+    """
+    for i, sub in enumerate(state.subtasks):
+        if sub.status != Status.PENDING:
+            continue
+        embedded = sub.embedded_state
+        if embedded is None or embedded.magnitude is not None:
+            continue  # Already planned or invalid
+
+        # Emit planning event
+        emitter.planning_subtask(
+            sub.task_id,
+            state.task_id,
+            sub.description,
+            i,
+            len(state.subtasks),
+        )
+
+        # Run magnitude estimation
+        logger.info(f"  → Planning [{i+1}/{len(state.subtasks)}]: {sub.description[:50]}...")
+        await run_magnitude(embedded, project_root, claude)
+        save_state(state, project_root)
+
+        if embedded.magnitude == Magnitude.LARGE:
+            # Decompose this subtask
+            logger.info(f"    → LARGE: decomposing into subtasks")
+            await _create_initial_subtasks(embedded, project_root, claude)
+            save_state(state, project_root)
+
+            # Recurse into children
+            await _plan_all_recursively(embedded, project_root, claude, emitter)
+        else:
+            logger.info(f"    → SMALL: ready for execution")
 
 
 async def _replan_subtasks(
