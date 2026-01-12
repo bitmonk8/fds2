@@ -596,7 +596,7 @@ mdb_page_dirty(MDB_txn *txn, MDB_page *mp)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
+mdb_page_alloc(MDB_cursor* mc, int num, MDB_page** mp)
 {
 #ifdef MDB_PARANOID	/* Seems like we can ignore this now */
 	/* Get at most <Max_retries> more freeDB records once me_pghead
@@ -609,30 +609,28 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 #else
 	enum { Paranoid = 0, Max_retries = INT_MAX /*infinite*/ };
 #endif
+
+	MDB_txn* const txn = mc->mc_txn;
+	MDB_env* const env = txn->mt_env;
+
+	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
+	auto error_guard = mdb::make_scope_exit([txn]{
+		txn->mt_flags |= MDB_TXN_ERROR;
+	});
+
 	int retry = num * 60;
-	MDB_txn *const txn = mc->mc_txn;
-	MDB_env *const env = txn->mt_env;
-	pgno_t *mop = env->me_pghead;
+	pgno_t* mop = env->me_pghead;
 	unsigned mop_len = mop ? static_cast<unsigned>(mop[0]) : 0;
 	const unsigned n2 = num - 1;
-	txnid_t oldest = 0;
-	int found_old = 0;
-
-	/* Variables needed across goto search_done / goto fail */
-	int rc = 0;
-	pgno_t pgno = 0;
-	unsigned i = 0;
-	MDB_page *np = nullptr;
-	txnid_t last = env->me_pglast;
-	MDB_cursor m2;
 
 	/* If there are any loose pages, just use them */
 	if (num == 1 && txn->mt_loose_pgs) {
-		MDB_page *const loosePage = txn->mt_loose_pgs;
+		MDB_page* const loosePage = txn->mt_loose_pgs;
 		txn->mt_loose_pgs = NEXT_LOOSE_PAGE(loosePage);
 		txn->mt_loose_count--;
 		DPRINTF(("db %d use loose page %" Yu, DDBI(mc), loosePage->mp_pgno));
 		*mp = loosePage;
+		error_guard.release();
 		return MDB_SUCCESS;
 	}
 
@@ -640,9 +638,19 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 
 	/* If our dirty list is already full, we can't do anything */
 	if (txn->mt_dirty_room == 0) {
-		rc = MDB_TXN_FULL;
-		goto fail;
+		return MDB_TXN_FULL;
 	}
+
+	/* Track whether we found pages in freelist */
+	bool found_in_freelist = false;
+	unsigned freelist_index = 0;
+	pgno_t alloc_pgno = 0;
+
+	/* Variables for loop (declared before first use) */
+	txnid_t oldest = 0;
+	bool found_old = false;
+	txnid_t last = env->me_pglast;
+	MDB_cursor m2;
 
 	for (MDB_cursor_op op = MDB_FIRST;; op = MDB_NEXT) {
 		MDB_val key, data;
@@ -651,12 +659,20 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 		 * pages at the tail, just truncating the list.
 		 */
 		if (mop_len > n2) {
-			i = mop_len;
+			unsigned i = mop_len;
 			do {
-				pgno = mop[i];
-				if (mop[i - n2] == pgno + n2)
-					goto search_done;
+				pgno_t pgno = mop[i];
+				if (mop[i - n2] == pgno + n2) {
+					found_in_freelist = true;
+					freelist_index = i;
+					alloc_pgno = pgno;
+					break;
+				}
 			} while (--i > n2);
+
+			if (found_in_freelist)
+				break;
+
 			if (--retry < 0)
 				break;
 		}
@@ -690,7 +706,7 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 			if (!found_old) {
 				oldest = mdb_find_oldest(txn);
 				env->me_pgoldest = oldest;
-				found_old = 1;
+				found_old = true;
 			}
 			if (oldest <= last)
 				break;
@@ -699,41 +715,37 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 		if (cursorRc) {
 			if (cursorRc == MDB_NOTFOUND)
 				break;
-			rc = cursorRc;
-			goto fail;
+			return cursorRc;
 		}
 		last = *static_cast<txnid_t*>(key.mv_data);
 		if (oldest <= last) {
 			if (!found_old) {
 				oldest = mdb_find_oldest(txn);
 				env->me_pgoldest = oldest;
-				found_old = 1;
+				found_old = true;
 			}
 			if (oldest <= last)
 				break;
 		}
-		MDB_page *const cursorPage = m2.mc_pg[m2.mc_top];
-		MDB_node *const leaf = NODEPTR(cursorPage, m2.mc_ki[m2.mc_top]);
+		MDB_page* const cursorPage = m2.mc_pg[m2.mc_top];
+		MDB_node* const leaf = NODEPTR(cursorPage, m2.mc_ki[m2.mc_top]);
 		const int readRc = mdb_node_read(&m2, leaf, &data);
 		if (readRc != MDB_SUCCESS) {
-			rc = readRc;
-			goto fail;
+			return readRc;
 		}
 
-		pgno_t *const idl = static_cast<MDB_ID*>(data.mv_data);
+		pgno_t* const idl = static_cast<MDB_ID*>(data.mv_data);
 		const unsigned idlCount = static_cast<unsigned>(idl[0]);
 		if (!mop) {
 			env->me_pghead = mdb_midl_alloc(static_cast<int>(idlCount));
 			if (!env->me_pghead) {
-				rc = ENOMEM;
-				goto fail;
+				return ENOMEM;
 			}
 			mop = env->me_pghead;
 		} else {
 			const int needRc = mdb_midl_need(&env->me_pghead, idlCount);
 			if (needRc != 0) {
-				rc = needRc;
-				goto fail;
+				return needRc;
 			}
 			mop = env->me_pghead;
 		}
@@ -749,54 +761,49 @@ mdb_page_alloc(MDB_cursor *mc, int num, MDB_page **mp)
 		mop_len = static_cast<unsigned>(mop[0]);
 	}
 
-	/* Use new pages from the map when nothing suitable in the freeDB */
-	i = 0;
-	pgno = txn->mt_next_pgno;
-	if (pgno + num >= env->me_maxpg) {
+	/* If not found in freelist, allocate from end of database */
+	if (!found_in_freelist) {
+		alloc_pgno = txn->mt_next_pgno;
+		if (alloc_pgno + num >= env->me_maxpg) {
 			DPUTS("DB size maxed out");
-			rc = MDB_MAP_FULL;
-			goto fail;
-	}
-#if defined(_WIN32) && !defined(MDB_VL32)
-	if (!(env->me_flags & MDB_RDONLY)) {
-		void *p = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * pgno);
-		p = VirtualAlloc(p, env->me_psize * num, MEM_COMMIT,
-			(env->me_flags & MDB_WRITEMAP) ? PAGE_READWRITE : PAGE_READONLY);
-		if (!p) {
-			DPUTS("VirtualAlloc failed");
-			rc = ErrCode();
-			goto fail;
+			return MDB_MAP_FULL;
 		}
-	}
+#if defined(_WIN32) && !defined(MDB_VL32)
+		if (!(env->me_flags & MDB_RDONLY)) {
+			void* p = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * alloc_pgno);
+			p = VirtualAlloc(p, env->me_psize * num, MEM_COMMIT,
+				(env->me_flags & MDB_WRITEMAP) ? PAGE_READWRITE : PAGE_READONLY);
+			if (!p) {
+				DPUTS("VirtualAlloc failed");
+				return ErrCode();
+			}
+		}
 #endif
+	}
 
-search_done:
+	MDB_page* np = nullptr;
 	if (env->me_flags & MDB_WRITEMAP) {
-		np = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * pgno);
+		np = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * alloc_pgno);
 	} else {
 		np = mdb_page_malloc(txn, num);
 		if (!np) {
-			rc = ENOMEM;
-			goto fail;
+			return ENOMEM;
 		}
 	}
-	if (i) {
+	if (found_in_freelist) {
 		mop[0] = mop_len -= num;
 		/* Move any stragglers down */
-		for (unsigned j = i - num; j < mop_len; )
-			mop[++j] = mop[++i];
+		for (unsigned j = freelist_index - num; j < mop_len; )
+			mop[++j] = mop[++freelist_index];
 	} else {
-		txn->mt_next_pgno = pgno + num;
+		txn->mt_next_pgno = alloc_pgno + num;
 	}
-	np->mp_pgno = pgno;
+	np->mp_pgno = alloc_pgno;
 	mdb_page_dirty(txn, np);
 	*mp = np;
 
+	error_guard.release();
 	return MDB_SUCCESS;
-
-fail:
-	txn->mt_flags |= MDB_TXN_ERROR;
-	return rc;
 }
 
 // Purpose: Efficiently copy a non-overflow page, copying only the used portions for performance.
