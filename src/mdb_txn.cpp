@@ -663,34 +663,33 @@ mdb_txn_abort(MDB_txn *txn)
 int
 mdb_txn_commit_inner(MDB_txn *txn)
 {
-	int rc;  /* Must be before goto fail */
-	unsigned int end_mode;  /* Must be before goto done */
-	MDB_env *env;  /* Must be before goto fail */
-
 	if (txn == nullptr)
 		return EINVAL;
 
 	/* mdb_txn_end() mode for a commit which writes nothing */
-	end_mode = MDB_END_EMPTY_COMMIT|MDB_END_UPDATE|MDB_END_SLOT|MDB_END_FREE;
+	unsigned int end_mode = MDB_END_EMPTY_COMMIT|MDB_END_UPDATE|MDB_END_SLOT|MDB_END_FREE;
 
 	if (txn->mt_child) {
-		rc = mdb_txn_commit_inner(txn->mt_child);
-		if (rc)
-			goto fail;
+		int rc = mdb_txn_commit_inner(txn->mt_child);
+		if (rc) {
+			mdb_txn_abort_inner(txn);
+			return rc;
+		}
 	}
 
-	env = txn->mt_env;
+	MDB_env* env = txn->mt_env;
 
 	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
-		goto done;
+		mdb_txn_end(txn, end_mode);
+		return MDB_SUCCESS;
 	}
 
 	if (txn->mt_flags & (MDB_TXN_FINISHED|MDB_TXN_ERROR)) {
 		DPUTS("txn has failed/finished, can't commit");
 		if (txn->mt_parent)
 			txn->mt_parent->mt_flags |= MDB_TXN_ERROR;
-		rc = MDB_BAD_TXN;
-		goto fail;
+		mdb_txn_abort_inner(txn);
+		return MDB_BAD_TXN;
 	}
 
 	if (txn->mt_parent) {
@@ -699,9 +698,11 @@ mdb_txn_commit_inner(MDB_txn *txn)
 		MDB_ID2L const src = txn->mt_u.dirty_list;
 
 		/* Append our free list to parent's */
-		rc = mdb_midl_append_list(&parent->mt_free_pgs, txn->mt_free_pgs);
-		if (rc)
-			goto fail;
+		int rc = mdb_midl_append_list(&parent->mt_free_pgs, txn->mt_free_pgs);
+		if (rc) {
+			mdb_txn_abort_inner(txn);
+			return rc;
+		}
 		mdb_midl_free(txn->mt_free_pgs);
 		/* Failures after this must either undo the changes
 		 * to the parent or set MDB_TXN_ERROR in the parent.
@@ -815,7 +816,7 @@ mdb_txn_commit_inner(MDB_txn *txn)
 		}
 
 		/* Append our loose page list to parent's */
-		MDB_page **lp;
+		MDB_page** lp;
 		for (lp = &parent->mt_loose_pgs; *lp; lp = &NEXT_LOOSE_PAGE(*lp))
 			;
 		*lp = txn->mt_loose_pgs;
@@ -829,15 +830,17 @@ mdb_txn_commit_inner(MDB_txn *txn)
 
 	if (txn != env->me_txn) {
 		DPUTS("attempt to commit unknown transaction");
-		rc = EINVAL;
-		goto fail;
+		mdb_txn_abort_inner(txn);
+		return EINVAL;
 	}
 
 	mdb_cursors_close(txn, 0);
 
 	if (!txn->mt_u.dirty_list[0].mid &&
-		!(txn->mt_flags & (MDB_TXN_DIRTY|MDB_TXN_SPILLS)))
-		goto done;
+		!(txn->mt_flags & (MDB_TXN_DIRTY|MDB_TXN_SPILLS))) {
+		mdb_txn_end(txn, end_mode);
+		return MDB_SUCCESS;
+	}
 
 	DPRINTF(("committing txn %" Yu" %p on mdbenv %p, root page %" Yu,
 	    txn->mt_txnid, (void*)txn, (void*)env, txn->mt_dbs[MAIN_DBI].md_root));
@@ -851,21 +854,27 @@ mdb_txn_commit_inner(MDB_txn *txn)
 		for (MDB_dbi dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
-					rc = MDB_BAD_DBI;
-					goto fail;
+					mdb_txn_abort_inner(txn);
+					return MDB_BAD_DBI;
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
-				rc = mdb_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
+				int rc = mdb_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
 					F_SUBDATA);
-				if (rc)
-					goto fail;
+				if (rc) {
+					mdb_txn_abort_inner(txn);
+					return rc;
+				}
 			}
 		}
 	}
 
-	rc = mdb_freelist_save(txn);
-	if (rc)
-		goto fail;
+	{
+		int rc = mdb_freelist_save(txn);
+		if (rc) {
+			mdb_txn_abort_inner(txn);
+			return rc;
+		}
+	}
 
 	mdb_midl_free(env->me_pghead);
 	env->me_pghead = nullptr;
@@ -875,31 +884,45 @@ mdb_txn_commit_inner(MDB_txn *txn)
 	mdb_audit(txn);
 #endif
 
-	if ((rc = mdb_page_flush(txn, 0)))
-		goto fail;
-	if (!F_ISSET(txn->mt_flags, MDB_TXN_NOSYNC) &&
-		(rc = mdb_env_sync0(env, 0, txn->mt_next_pgno)))
-		goto fail;
-	if ((rc = mdb_env_write_meta(txn)))
-		goto fail;
+	{
+		int rc = mdb_page_flush(txn, 0);
+		if (rc) {
+			mdb_txn_abort_inner(txn);
+			return rc;
+		}
+	}
+
+	if (!F_ISSET(txn->mt_flags, MDB_TXN_NOSYNC)) {
+		int rc = mdb_env_sync0(env, 0, txn->mt_next_pgno);
+		if (rc) {
+			mdb_txn_abort_inner(txn);
+			return rc;
+		}
+	}
+
+	{
+		int rc = mdb_env_write_meta(txn);
+		if (rc) {
+			mdb_txn_abort_inner(txn);
+			return rc;
+		}
+	}
+
 	end_mode = MDB_END_COMMITTED|MDB_END_UPDATE;
 	if (env->me_flags & MDB_PREVSNAPSHOT) {
 		if (!(env->me_flags & MDB_NOLOCK)) {
 			int excl;
-			rc = mdb_env_share_locks(env, &excl);
-			if (rc)
-				goto fail;
+			int rc = mdb_env_share_locks(env, &excl);
+			if (rc) {
+				mdb_txn_abort_inner(txn);
+				return rc;
+			}
 		}
 		env->me_flags ^= MDB_PREVSNAPSHOT;
 	}
 
-done:
 	mdb_txn_end(txn, end_mode);
 	return MDB_SUCCESS;
-
-fail:
-	mdb_txn_abort_inner(txn);
-	return rc;
 }
 
 // Purpose: Commit a transaction, persisting all changes to the database
