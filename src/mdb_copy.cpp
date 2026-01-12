@@ -440,48 +440,52 @@ done2:
 int ESECT
 mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 {
-	MDB_txn *txn = nullptr;
-	mdb_mutexref_t wmutex = nullptr;
-	int rc;
-	mdb_size_t wsize;
-	mdb_size_t w3;
-	char *ptr;
 #ifdef _WIN32
-	DWORD len, w2;
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
 #else
-	ssize_t len;
-	size_t w2;
 #define DO_WRITE(rc, fd, ptr, w2, len)	(len) = write((fd), (ptr), (w2)); (rc) = ((len) >= 0)
 #endif
 
 	/* Do the lock/unlock of the reader mutex before starting the
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
-	rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	MDB_txn* txn = nullptr;
+	int rc = mdb_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc)
 		return rc;
+
+	// RAII guard - abort transaction on any exit path
+	auto txn_guard = mdb::make_scope_exit([txn]{ mdb_txn_abort_inner(txn); });
 
 	if (env->me_txns) {
 		/* We must start the actual read txn after blocking writers */
 		mdb_txn_end(txn, MDB_END_RESET_TMP);
 
 		/* Temporarily block writers until we snapshot the meta pages */
-		wmutex = env->me_wmutex;
+		mdb_mutexref_t wmutex = env->me_wmutex;
 		if (LOCK_MUTEX(rc, env, wmutex))
-			goto leave;
+			return rc;
 
 		rc = mdb_txn_renew0(txn);
 		if (rc) {
 			UNLOCK_MUTEX(wmutex);
-			goto leave;
+			return rc;
 		}
 	}
 
-	wsize = env->me_psize * NUM_METAS;
-	ptr = env->me_map;
-	w2 = (DWORD)wsize;
+	const mdb_size_t meta_size = env->me_psize * NUM_METAS;
+	char* ptr = env->me_map;
+#ifdef _WIN32
+	DWORD w2 = (DWORD)meta_size;
+#else
+	size_t w2 = meta_size;
+#endif
 	while (w2 > 0) {
+#ifdef _WIN32
+		DWORD len;
+#else
+		ssize_t len;
+#endif
 		DO_WRITE(rc, fd, ptr, w2, len);
 		if (!rc) {
 			rc = ErrCode();
@@ -497,22 +501,27 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 			break;
 		}
 	}
-	if (wmutex)
-		UNLOCK_MUTEX(wmutex);
+	if (env->me_txns)
+		UNLOCK_MUTEX(env->me_wmutex);
 
 	if (rc)
-		goto leave;
+		return rc;
 
-	w3 = txn->mt_next_pgno * env->me_psize;
+	mdb_size_t w3 = txn->mt_next_pgno * env->me_psize;
 	{
 		mdb_size_t fsize = 0;
 		if ((rc = mdb_fsize(env->me_fd, &fsize)))
-			goto leave;
+			return rc;
 		if (w3 > fsize)
 			w3 = fsize;
 	}
-	wsize = w3 - wsize;
+	mdb_size_t wsize = w3 - meta_size;
 	while (wsize > 0) {
+#ifdef _WIN32
+		DWORD len;
+#else
+		ssize_t len;
+#endif
 		if (wsize > MAX_WRITE)
 			w2 = MAX_WRITE;
 		else
@@ -532,9 +541,8 @@ mdb_env_copyfd0(MDB_env *env, HANDLE fd)
 		}
 	}
 
-leave:
-	mdb_txn_abort_inner(txn);
 	return rc;
+#undef DO_WRITE
 }
 
 // Purpose: Copy environment to file descriptor with optional compaction
