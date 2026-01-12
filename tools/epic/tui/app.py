@@ -398,7 +398,7 @@ class EpicApp(App):
     def on_planning_subtask(self, event: PlanningSubtask) -> None:
         """Handle subtask planning (magnitude + decompose) before execution."""
         worklog = self.query_one("#worklog", WorkLog)
-        tree_panel = self.query_one("#task_tree", TaskTreePanel)
+        tree_panel = self.query_one("#task-tree", TaskTreePanel)
 
         # Add planning node to tree (similar to subtask but marked as planning)
         tree_panel.add_planning_subtask(
