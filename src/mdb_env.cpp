@@ -1692,16 +1692,16 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 			mdb_all_sa.lpSecurityDescriptor = &mdb_null_sd;
 			mdb_sec_inited = 1;
 		}
-		if (!GetFileInformationByHandle(env->me_lfd, &stbuf)) goto fail_errno;
+		if (!GetFileInformationByHandle(env->me_lfd, &stbuf)) return ErrCode();
 		idbuf.volume = stbuf.dwVolumeSerialNumber;
 		idbuf.nhigh  = stbuf.nFileIndexHigh;
 		idbuf.nlow   = stbuf.nFileIndexLow;
 		env->me_txns->mti_mutexid = mdb_hash(&idbuf, sizeof(idbuf));
 		mdb_env_mname_init(env);
 		env->me_rmutex = CreateMutexA(&mdb_all_sa, FALSE, MUTEXNAME(env, 'r'));
-		if (!env->me_rmutex) goto fail_errno;
+		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = CreateMutexA(&mdb_all_sa, FALSE, MUTEXNAME(env, 'w'));
-		if (!env->me_wmutex) goto fail_errno;
+		if (!env->me_wmutex) return ErrCode();
 #elif defined(MDB_USE_POSIX_SEM)
 		struct stat stbuf;
 		struct {
@@ -1712,7 +1712,7 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 #if defined(__NetBSD__)
 #define	MDB_SHORT_SEMNAMES	1	/* limited to 14 chars */
 #endif
-		if (fstat(env->me_lfd, &stbuf)) goto fail_errno;
+		if (fstat(env->me_lfd, &stbuf)) return ErrCode();
 		memset(&idbuf, 0, sizeof(idbuf));
 		idbuf.dev = stbuf.st_dev;
 		idbuf.ino = stbuf.st_ino;
@@ -1731,26 +1731,24 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 		sem_unlink(MUTEXNAME(env, 'r'));
 		sem_unlink(MUTEXNAME(env, 'w'));
 		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), O_CREAT|O_EXCL, mode, 1);
-		if (env->me_rmutex == SEM_FAILED) goto fail_errno;
+		if (env->me_rmutex == SEM_FAILED) return ErrCode();
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), O_CREAT|O_EXCL, mode, 1);
-		if (env->me_wmutex == SEM_FAILED) goto fail_errno;
+		if (env->me_wmutex == SEM_FAILED) return ErrCode();
 #elif defined(MDB_USE_SYSV_SEM)
 		const unsigned short vals[2] = {1, 1};
 		const key_t key = ftok(fname->mn_val, 'M'); /* fname is lockfile path now */
 		if (key == -1)
-			goto fail_errno;
+			return ErrCode();
 		semid = semget(key, 2, (mode & 0777) | IPC_CREAT);
 		if (semid < 0)
-			goto fail_errno;
+			return ErrCode();
 		semu.array = vals;
 		if (semctl(semid, 0, SETALL, semu) < 0)
-			goto fail_errno;
+			return ErrCode();
 		env->me_txns->mti_semid = semid;
 		env->me_txns->mti_rlocked = 0;
 		env->me_txns->mti_wlocked = 0;
 #else	/* MDB_USE_POSIX_MUTEX: */
-		pthread_mutexattr_t mattr;
-
 		/* Solaris needs this before initing a robust mutex.  Otherwise
 		 * it may skip the init and return EBUSY "seems someone already
 		 * inited" or EINVAL "it was inited differently".
@@ -1758,17 +1756,20 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 		memset(env->me_txns->mti_rmutex, 0, sizeof(*env->me_txns->mti_rmutex));
 		memset(env->me_txns->mti_wmutex, 0, sizeof(*env->me_txns->mti_wmutex));
 
-		if ((rc = pthread_mutexattr_init(&mattr)) != 0)
-			goto fail;
+		pthread_mutexattr_t mattr;
+		int rc = pthread_mutexattr_init(&mattr);
+		if (rc != 0)
+			return rc;
+		auto mattr_guard = mdb::make_scope_exit([&]{ pthread_mutexattr_destroy(&mattr); });
+
 		rc = pthread_mutexattr_setpshared(&mattr, PTHREAD_PROCESS_SHARED);
 #ifdef MDB_ROBUST_SUPPORTED
 		if (!rc) rc = pthread_mutexattr_setrobust(&mattr, PTHREAD_MUTEX_ROBUST);
 #endif
 		if (!rc) rc = pthread_mutex_init(env->me_txns->mti_rmutex, &mattr);
 		if (!rc) rc = pthread_mutex_init(env->me_txns->mti_wmutex, &mattr);
-		pthread_mutexattr_destroy(&mattr);
 		if (rc)
-			goto fail;
+			return rc;
 #endif	/* _WIN32 || ... */
 
 		env->me_txns->mti_magic = MDB_MAGIC;
@@ -1782,40 +1783,38 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 #endif
 		if (env->me_txns->mti_magic != MDB_MAGIC) {
 			DPUTS("lock region has invalid magic");
-			rc = MDB_INVALID;
-			goto fail;
+			return MDB_INVALID;
 		}
 		if (env->me_txns->mti_format != MDB_LOCK_FORMAT) {
 			DPRINTF(("lock region has format+version 0x%x, expected 0x%x",
 				env->me_txns->mti_format, MDB_LOCK_FORMAT));
-			rc = MDB_VERSION_MISMATCH;
-			goto fail;
+			return MDB_VERSION_MISMATCH;
 		}
-		rc = ErrCode();
+		int rc = ErrCode();
 		if (rc && rc != EACCES && rc != EAGAIN) {
-			goto fail;
+			return rc;
 		}
 #ifdef _WIN32
 		mdb_env_mname_init(env);
 		env->me_rmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'r'));
-		if (!env->me_rmutex) goto fail_errno;
+		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'w'));
-		if (!env->me_wmutex) goto fail_errno;
+		if (!env->me_wmutex) return ErrCode();
 #elif defined(MDB_USE_POSIX_SEM)
 		mdb_env_mname_init(env);
 		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), 0);
-		if (env->me_rmutex == SEM_FAILED) goto fail_errno;
+		if (env->me_rmutex == SEM_FAILED) return ErrCode();
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), 0);
-		if (env->me_wmutex == SEM_FAILED) goto fail_errno;
+		if (env->me_wmutex == SEM_FAILED) return ErrCode();
 #elif defined(MDB_USE_SYSV_SEM)
 		semid = env->me_txns->mti_semid;
 		semu.buf = &buf;
 		/* check for read access */
 		if (semctl(semid, 0, IPC_STAT, semu) < 0)
-			goto fail_errno;
+			return ErrCode();
 		/* check for write access */
 		if (semctl(semid, 0, IPC_SET, semu) < 0)
-			goto fail_errno;
+			return ErrCode();
 #endif
 	}
 #ifdef MDB_USE_SYSV_SEM
@@ -1828,11 +1827,6 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 #endif
 
 	return MDB_SUCCESS;
-
-fail_errno:
-	rc = ErrCode();
-fail:
-	return rc;
 }
 
 /*============================================================================
