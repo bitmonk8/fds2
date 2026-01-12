@@ -401,10 +401,26 @@ class WorkLog(Widget):
         return f"{minutes:02d}:{seconds:02d}"
 
     def add_phase_start(self, phase: str) -> None:
-        """Add phase transition marker."""
+        """Add phase transition marker with prominent visual styling."""
         self._phase_start_time = datetime.now()
         display_name = PHASE_DISPLAY.get(phase, phase)
-        self._get_log().write(f"\n[bold]══ {display_name} ══[/bold]")
+        # Phase-specific colors for visual differentiation
+        phase_colors = {
+            "REQUIREMENTS_CAPTURE": "cyan",
+            "SETUP": "blue",
+            "REQUIREMENTS": "green",
+            "RESEARCH": "yellow",
+            "MAGNITUDE": "magenta",
+            "DECOMPOSE": "cyan",
+            "EXECUTE": "red",
+        }
+        color = phase_colors.get(phase, "white")
+        separator = "═" * 40
+        log = self._get_log()
+        log.write("")  # Blank line before
+        log.write(f"[bold {color}]{separator}[/bold {color}]")
+        log.write(f"[bold {color}]  ▶ {display_name}[/bold {color}]")
+        log.write(f"[bold {color}]{separator}[/bold {color}]")
 
     def add_phase_end(self, phase: str, duration_ms: int) -> None:
         """Add phase completion marker with duration."""

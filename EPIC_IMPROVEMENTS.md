@@ -65,7 +65,7 @@ Small - prompt guidance + optional post-processing in parse_subtasks().
 
 ---
 
-## 4. Right View Section Headers
+## 4. Right View Section Headers ✅ COMPLETED
 
 ### Problem
 When a new task/phase starts, there's no clear visual separator in the WorkLog.
@@ -79,6 +79,13 @@ Add prominent section headers when starting tasks. The `add_phase_start()` metho
 
 ### Effort
 Small - styling change.
+
+### Resolution
+Fixed in `tools/epic/tui/widgets.py:403-423`. Enhanced `add_phase_start()` with:
+- Phase-specific color coding (cyan, blue, green, yellow, magenta, red)
+- Full-width separator lines (40 chars)
+- Arrow icon prefix for phase name
+- Blank line before section for spacing
 
 ---
 
@@ -301,7 +308,7 @@ Medium-Large - new verification logic and prompts.
 
 1. ~~**#10 Token Count** - Small, quick fix, improves accuracy~~ ✅
 2. ~~**#2 Text Cutoff** - Small, improves usability~~ ✅
-3. **#4 Section Headers** - Small, improves readability
+3. ~~**#4 Section Headers** - Small, improves readability~~ ✅
 4. ~~**#1 Agent Briefing** - Small, improves UX~~ ✅
 5. **#3 Subtask Titles** - Small, improves readability
 6. **#5 + #6 Flatten Verify/Execute** - Medium, combine into one change
