@@ -1,6 +1,6 @@
 /**
  * @file test_mdb_database.cpp
- * @brief Tests for LMDB database management functions: mdb_drop,
+ * @brief Tests for LMDB database management functions: fds_table_drop,
  *        mdb_dbi_flags, mdb_set_compare, mdb_set_dupsort
  */
 
@@ -21,10 +21,10 @@ constexpr char TEST_DIR[] = "./testdb_database";
 using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 // =============================================================================
-// mdb_drop tests
+// fds_table_drop tests
 // =============================================================================
 
-TEST_CASE("mdb_drop with del=0 empties database") {
+TEST_CASE("fds_table_drop with del=0 empties database") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     MDB_txn *txn = nullptr;
@@ -45,18 +45,18 @@ TEST_CASE("mdb_drop with del=0 empties database") {
     // Verify records exist
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat stat{};
-    REQUIRE(mdb_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 3);
     mdb_txn_abort(txn);
 
     // Drop with del=0 (empty)
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(mdb_drop(txn, tenv.dbi, 0) == MDB_SUCCESS);
+    REQUIRE(fds_table_drop(txn, tenv.dbi, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify database is empty but still exists
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    REQUIRE(mdb_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
     mdb_txn_abort(txn);
 
@@ -70,7 +70,7 @@ TEST_CASE("mdb_drop with del=0 empties database") {
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_drop with del=1 deletes database") {
+TEST_CASE("fds_table_drop with del=1 deletes database") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     MDB_txn *txn = nullptr;
@@ -87,7 +87,7 @@ TEST_CASE("mdb_drop with del=1 deletes database") {
 
     // Drop with del=1 (delete)
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(mdb_drop(txn, tenv.dbi, 1) == MDB_SUCCESS);
+    REQUIRE(fds_table_drop(txn, tenv.dbi, 1) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Database handle is now invalid - trying to open again should create new
@@ -97,13 +97,13 @@ TEST_CASE("mdb_drop with del=1 deletes database") {
 
     // New database should be empty
     MDB_stat stat{};
-    REQUIRE(mdb_stat(txn, new_dbi, &stat) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, new_dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
 
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_drop on main database empties but cannot delete") {
+TEST_CASE("fds_table_drop on main database empties but cannot delete") {
     TestEnv tenv;
 
     MDB_txn *txn = nullptr;
@@ -120,18 +120,18 @@ TEST_CASE("mdb_drop on main database empties but cannot delete") {
 
     // Drop with del=0 (empty) - should succeed
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(mdb_drop(txn, tenv.dbi, 0) == MDB_SUCCESS);
+    REQUIRE(fds_table_drop(txn, tenv.dbi, 0) == MDB_SUCCESS);
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify empty
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat stat{};
-    REQUIRE(mdb_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_drop in read-only transaction fails") {
+TEST_CASE("fds_table_drop in read-only transaction fails") {
     TestEnv tenv;
 
     MDB_txn *txn = nullptr;
@@ -147,7 +147,7 @@ TEST_CASE("mdb_drop in read-only transaction fails") {
 
     // Try drop in read-only transaction
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
-    const int rc = mdb_drop(txn, tenv.dbi, 0);
+    const int rc = fds_table_drop(txn, tenv.dbi, 0);
     CHECK(rc == EACCES);
     mdb_txn_abort(txn);
 }

@@ -39,7 +39,7 @@ TEST_CASE("MDB_DUPFIXED database creation") {
     // Verify all 10 values are stored
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;  // Output parameter
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 10);
     mdb_txn_abort(txn);
 }

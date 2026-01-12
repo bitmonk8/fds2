@@ -2402,18 +2402,18 @@ mdb_env_close(MDB_env *env)
  *============================================================================*/
 
 // Purpose: Populate MDB_stat structure from environment and database metadata.
-// Public: Not public API. Used internally by mdb_stat() and mdb_env_stat().
+// Public: Not public API. Used internally by fds_table_stat() and mdb_env_stat().
 //         Always returns MDB_SUCCESS; caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
-/** Common code for #mdb_stat() and #mdb_env_stat().
+/** Common code for #fds_table_stat() and #mdb_env_stat().
  * @param[in] env the environment to operate in.
  * @param[in] db the #MDB_db record containing the stats to return.
  * @param[out] arg the address of an #MDB_stat structure to receive the stats.
  * @return 0, this function always succeeds.
  */
 int ESECT
-mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
+fds_table_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
 {
 	arg->ms_psize = env->me_psize;
 	arg->ms_depth = db->md_depth;
@@ -2429,7 +2429,7 @@ mdb_stat0(MDB_env *env, MDB_db *db, MDB_stat *arg)
 // Public: Fills MDB_stat with page size, B-tree depth, page counts, and entry count.
 //         Returns EINVAL if env or arg is nullptr. Stats reflect latest committed txn.
 // Internal: Reads from current meta page (mdb_env_pick_meta). No locking - provides
-//           snapshot view. For stats on named databases, use mdb_stat() instead.
+//           snapshot view. For stats on named databases, use fds_table_stat() instead.
 int ESECT
 mdb_env_stat(MDB_env *env, MDB_stat *arg)
 {
@@ -2438,7 +2438,7 @@ mdb_env_stat(MDB_env *env, MDB_stat *arg)
 
 	MDB_meta *const meta = mdb_env_pick_meta(env);
 
-	return mdb_stat0(env, &meta->mm_dbs[MAIN_DBI], arg);
+	return fds_table_stat0(env, &meta->mm_dbs[MAIN_DBI], arg);
 }
 
 // Purpose: Return information about the environment configuration and state.

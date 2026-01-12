@@ -97,7 +97,7 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
     // Verify entry count in the named sub-database
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
     mdb_txn_abort(txn);
 

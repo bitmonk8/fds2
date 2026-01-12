@@ -87,7 +87,7 @@ mdb_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
 // Open/Close
 mdb_dbi_open(txn, name, flags, &dbi)  // Open named database (NULL for default)
 mdb_dbi_close(env, dbi)               // Close handle (usually not needed)
-mdb_drop(txn, dbi, del)               // Empty (del=0) or delete (del=1) database
+fds_table_drop(txn, dbi, del)               // Empty (del=0) or delete (del=1) database
 
 // CRUD
 mdb_get(txn, dbi, &key, &data)        // Read value by key
@@ -95,7 +95,7 @@ mdb_put(txn, dbi, &key, &data, flags) // Write key-value pair
 mdb_del(txn, dbi, &key, &data)        // Delete key (or key+data if DUPSORT)
 
 // Metadata
-mdb_stat(txn, dbi, &stat)             // Get database statistics
+fds_table_stat(txn, dbi, &stat)             // Get database statistics
 mdb_dbi_flags(txn, dbi, &flags)       // Get database flags
 
 // Custom comparators
@@ -152,7 +152,7 @@ mdb_cursor_dbi(cursor)                     // Get database handle
 
 ```cpp
 mdb_cmp(txn, dbi, &a, &b)     // Compare keys using database's comparator
-mdb_dcmp(txn, dbi, &a, &b)    // Compare data using database's comparator (DUPSORT)
+fds_dcmp(txn, dbi, &a, &b)    // Compare data using database's comparator (DUPSORT)
 ```
 
 ### Utility Functions

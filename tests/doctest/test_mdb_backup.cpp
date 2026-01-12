@@ -80,7 +80,7 @@ void verify_copy(const char *copy_path, int expected_count) {
     REQUIRE(mdb_dbi_open(txn, nullptr, 0, &dbi) == MDB_SUCCESS);
 
     MDB_stat stat{};
-    REQUIRE(mdb_stat(txn, dbi, &stat) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == static_cast<size_t>(expected_count));
 
     mdb_txn_abort(txn);

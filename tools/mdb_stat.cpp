@@ -172,9 +172,9 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "mdb_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
-		rc = mdb_stat(txn, dbi, &mst);
+		rc = fds_table_stat(txn, dbi, &mst);
 		if (rc) {
-			fprintf(stderr, "mdb_stat failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, mdb_strerror(rc));
 			goto txn_abort;
 		}
 		prstat(&mst);
@@ -220,9 +220,9 @@ int main(int argc, char *argv[])
 		goto txn_abort;
 	}
 
-	rc = mdb_stat(txn, dbi, &mst);
+	rc = fds_table_stat(txn, dbi, &mst);
 	if (rc) {
-		fprintf(stderr, "mdb_stat failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto txn_abort;
 	}
 	printf("Status of %s\n", subname ? subname : "Main DB");
@@ -248,9 +248,9 @@ int main(int argc, char *argv[])
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
-			rc = mdb_stat(txn, subDb, &mst);
+			rc = fds_table_stat(txn, subDb, &mst);
 			if (rc) {
-				fprintf(stderr, "mdb_stat failed, error %d %s\n", rc, mdb_strerror(rc));
+				fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, mdb_strerror(rc));
 				goto txn_abort;
 			}
 			prstat(&mst);

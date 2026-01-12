@@ -24,7 +24,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     REQUIRE(mdb_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     MDB_stat mst{};
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
 
     char *const sval = static_cast<char *>(calloc(1, mst.ms_psize / 4));
     REQUIRE(sval != nullptr);

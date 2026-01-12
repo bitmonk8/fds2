@@ -57,7 +57,7 @@
  * @param[in] subs If true, free pages from child databases too.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_drop0(MDB_cursor *mc, int subs);
+int fds_table_drop0(MDB_cursor *mc, int subs);
 
 #if MDB_DEBUG
 /** Display a data value in debug output.
@@ -1542,7 +1542,7 @@ mdb_cursor_del_inner(MDB_cursor *mc, unsigned int flags)
 
 		if (leaf->mn_flags & F_SUBDATA) {
 			/* add all the child DB's pages to the free list */
-			rc = mdb_drop0(&mc->mc_xcursor->mx_cursor, 0);
+			rc = fds_table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 			if (rc) {
 				mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
 				return rc;

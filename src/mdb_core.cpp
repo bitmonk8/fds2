@@ -106,7 +106,7 @@
 
 /* cursor function declarations now in mdb_cursor.h */
 
-/* mdb_del0, mdb_drop0, mdb_default_cmp now in mdb_dbi.cpp */
+/* mdb_del0, fds_table_drop0, mdb_default_cmp now in mdb_dbi.cpp */
 /* mdb_cursor_init now declared in mdb_page.h */
 /* mdb_xcursor_init0/1/2 now declared in mdb_xcursor.h */
 /* mdb_reader_check0 now in mdb_env.cpp */
@@ -140,7 +140,7 @@ mdb_cmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
 // Internal: Special handling for MDB_INTEGERDUP: switches to mdb_cmp_clong when data size equals mdb_size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
-mdb_dcmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
+fds_dcmp(MDB_txn *txn, MDB_dbi dbi, const MDB_val *a, const MDB_val *b)
 {
 	MDB_cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
@@ -3079,10 +3079,10 @@ mdb_put(MDB_txn *txn, MDB_dbi dbi,
  * mdb_env_cwalk, mdb_env_copyfd1, mdb_env_copyfd0, mdb_env_copyfd2,
  * mdb_env_copyfd, mdb_env_copy2, mdb_env_copy) now in mdb_copy.cpp */
 
-/* mdb_stat0, mdb_env_stat, mdb_env_info now in mdb_env.cpp */
+/* fds_table_stat0, mdb_env_stat, mdb_env_info now in mdb_env.cpp */
 
-/* DBI functions (mdb_default_cmp, mdb_dbi_open, mdb_stat, mdb_dbi_close,
- * mdb_dbi_flags, mdb_drop0, mdb_drop, mdb_set_compare, mdb_set_dupsort,
+/* DBI functions (mdb_default_cmp, mdb_dbi_open, fds_table_stat, mdb_dbi_close,
+ * mdb_dbi_flags, fds_table_drop0, fds_table_drop, mdb_set_compare, mdb_set_dupsort,
  * mdb_set_relfunc, mdb_set_relctx) now in mdb_dbi.cpp */
 
 /* Reader management functions (mdb_reader_list, mdb_pid_insert, mdb_reader_check,

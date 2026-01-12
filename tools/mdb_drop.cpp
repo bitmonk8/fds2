@@ -115,9 +115,9 @@ int main(int argc, char *argv[])
 		goto txn_abort;
 	}
 
-	rc = mdb_drop(txn, dbi, do_delete);
+	rc = fds_table_drop(txn, dbi, do_delete);
 	if (rc) {
-		fprintf(stderr, "mdb_drop failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_table_drop failed, error %d %s\n", rc, mdb_strerror(rc));
 		goto txn_abort;
 	}
 	rc = mdb_txn_commit(txn);

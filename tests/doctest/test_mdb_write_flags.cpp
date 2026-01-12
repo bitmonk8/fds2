@@ -128,7 +128,7 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         MDB_stat stat{};
-        const int statRc = mdb_stat(txn, te.dbi, &stat);
+        const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 5);
 
@@ -273,7 +273,7 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         MDB_stat stat{};
-        const int statRc = mdb_stat(txn, te.dbi, &stat);
+        const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 3);
 
@@ -450,7 +450,7 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         MDB_stat stat{};
-        const int statRc = mdb_stat(txn, te.dbi, &stat);
+        const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == MDB_SUCCESS);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each
 

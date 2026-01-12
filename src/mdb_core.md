@@ -11,7 +11,7 @@ Central dispatcher for LMDB operations, consolidating core functionality that sp
 | Function | Purpose |
 |----------|---------|
 | `mdb_cmp(txn, dbi, a, b)` | Compare two keys using the database's comparison function |
-| `mdb_dcmp(txn, dbi, a, b)` | Compare two data items using the database's data comparison function |
+| `fds_dcmp(txn, dbi, a, b)` | Compare two data items using the database's data comparison function |
 | `mdb_get(txn, dbi, key, data)` | Retrieve data for a key from a database |
 | `mdb_put(txn, dbi, key, data, flags)` | Store a key/data pair in a database |
 | `mdb_del(txn, dbi, key, data)` | Delete a key/data pair from a database |

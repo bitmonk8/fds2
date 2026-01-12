@@ -38,7 +38,7 @@ TEST_CASE("Cursor put with MDB_NODUPDATA") {
     // Verify entry exists
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 1);
     mdb_txn_abort(txn);
 }
@@ -76,7 +76,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     // Verify only 2 entries exist
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 2);
     mdb_txn_abort(txn);
 }
@@ -121,7 +121,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
     // Verify entries stored (count depends on duplicates)
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries > 0);
     CHECK(mst.ms_entries <= 32);
     mdb_txn_abort(txn);

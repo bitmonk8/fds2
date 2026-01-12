@@ -74,12 +74,12 @@ int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx);
 /** Empty or delete+close a database.
  * See lmdb.h for full documentation.
  */
-int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del);
+int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del);
 
 /** Retrieve statistics for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg);
+int fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg);
 
 /*============================================================================
  * Internal DBI Function Declarations
@@ -90,7 +90,7 @@ int mdb_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg);
  * @param[in] subs non-Zero to check for sub-DBs in this DB.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_drop0(MDB_cursor *mc, int subs);
+int fds_table_drop0(MDB_cursor *mc, int subs);
 
 /** Set default comparison functions for a database.
  * Called after database is opened to set defaults based on database flags.

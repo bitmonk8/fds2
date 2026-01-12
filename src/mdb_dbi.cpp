@@ -19,7 +19,7 @@
 
 #include "mdb_dbi.h"
 #include "mdb_scope_exit.h"
-#include "mdb_env.h"        /* For MDB_env, mdb_stat0 */
+#include "mdb_env.h"        /* For MDB_env, fds_table_stat0 */
 #include "mdb_txn.h"        /* For MDB_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
 #include "mdb_cursor.h"     /* For MDB_cursor, cursor functions */
 #include "mdb_xcursor.h"    /* For MDB_xcursor, mdb_xcursor_init1 */
@@ -238,9 +238,9 @@ int mdb_dbi_flags(MDB_txn *txn, MDB_dbi dbi, unsigned int *flags)
 
 // Purpose: Get database statistics (page counts, depth, entry count)
 // Public: Returns MDB_SUCCESS with arg populated, or EINVAL/MDB_BAD_TXN
-// Internal: Handles stale DBs by re-reading root via cursor; delegates to mdb_stat0
+// Internal: Handles stale DBs by re-reading root via cursor; delegates to fds_table_stat0
 int ESECT
-mdb_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
+fds_table_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
 {
 	if (!arg || !TXN_DBI_EXIST(txn, dbi, DB_VALID))
 		return EINVAL;
@@ -254,7 +254,7 @@ mdb_stat(MDB_txn *txn, MDB_dbi dbi, MDB_stat *arg)
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		mdb_cursor_init(&mc, txn, dbi, &mx);
 	}
-	return mdb_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
+	return fds_table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
 }
 
 /*============================================================================
@@ -319,10 +319,10 @@ int mdb_set_relctx(MDB_txn *txn, MDB_dbi dbi, void *ctx)
  * @return 0 on success, non-zero on failure.
  */
 // Purpose: Traverse database B-tree and add all pages to free list for reuse
-// Public: Returns MDB_SUCCESS or error; used internally by mdb_drop
+// Public: Returns MDB_SUCCESS or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
-mdb_drop0(MDB_cursor *mc, int subs)
+fds_table_drop0(MDB_cursor *mc, int subs)
 {
 	int rc = mdb_page_search(mc, nullptr, MDB_PS_FIRST);
 	if (rc == MDB_SUCCESS) {
@@ -380,7 +380,7 @@ mdb_drop0(MDB_cursor *mc, int subs)
 							break;
 					} else if (subs && (ni->mn_flags & F_SUBDATA)) {
 						mdb_xcursor_init1(mc, ni);
-						rc = mdb_drop0(&mc->mc_xcursor->mx_cursor, 0);
+						rc = fds_table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
 							txn->mt_flags |= MDB_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
@@ -443,8 +443,8 @@ mdb_drop0(MDB_cursor *mc, int subs)
 
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns MDB_SUCCESS or error
-// Internal: Opens cursor, calls mdb_drop0, invalidates cursors; if del=1, removes record from MAIN_DBI
-int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del)
+// Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_DBI
+int fds_table_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 {
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -465,7 +465,7 @@ int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del)
 	});
 
 	MDB_TRACE(("%u, %d", dbi, del));
-	rc = mdb_drop0(mc, mc->mc_db->md_flags & MDB_DUPSORT);
+	rc = fds_table_drop0(mc, mc->mc_db->md_flags & MDB_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
 	for (MDB_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -501,7 +501,7 @@ int mdb_drop(MDB_txn *txn, MDB_dbi dbi, int del)
  *============================================================================*/
 
 // Purpose: Internal delete implementation for single key or key+data deletion
-// Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by mdb_del and mdb_drop
+// Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by mdb_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
 mdb_del0(MDB_txn *txn, MDB_dbi dbi,

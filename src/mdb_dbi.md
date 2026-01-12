@@ -25,9 +25,9 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 - `mdb_set_relfunc(txn, dbi, rel)`: Set relocation callback for fixed-address data
 - `mdb_set_relctx(txn, dbi, ctx)`: Set context for relocation callback
 
-- `mdb_stat(txn, dbi, &stat)`: Get database statistics (depth, pages, entries)
+- `fds_table_stat(txn, dbi, &stat)`: Get database statistics (depth, pages, entries)
 
-- `mdb_drop(txn, dbi, del)`: Empty database; if del=1, also delete and close it
+- `fds_table_drop(txn, dbi, del)`: Empty database; if del=1, also delete and close it
 
 **Persistent Flags:**
 - `MDB_REVERSEKEY`: Reverse string key comparison
@@ -66,7 +66,7 @@ MDB_txn (transaction-local view):
 - Key comparator: `mdb_cmp_memn` (default), `mdb_cmp_memnr` (REVERSEKEY), `mdb_cmp_cint` (INTEGERKEY)
 - Data comparator: NULL if no DUPSORT, else similar pattern for INTEGERDUP/REVERSEDUP
 
-**mdb_drop0() - Internal Page Freeing:**
+**fds_table_drop0() - Internal Page Freeing:**
 - Traverses entire B-tree adding pages to `mt_free_pgs`
 - Handles overflow pages (F_BIGDATA)
 - Recursively processes sub-databases (F_SUBDATA)
@@ -76,7 +76,7 @@ MDB_txn (transaction-local view):
 - Initializes temporary cursor with xcursor for DUPSORT
 - Searches for key (and optional data for GET_BOTH)
 - Links cursor into tracking list during delete+rebalance
-- Used by `mdb_drop()` to delete DB record from MAIN_DBI
+- Used by `fds_table_drop()` to delete DB record from MAIN_DBI
 
 **Sequence Numbers:**
 - Incremented on `mdb_dbi_close()` and when DB is modified

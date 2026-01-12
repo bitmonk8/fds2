@@ -111,7 +111,7 @@ static int dumpit(MDB_txn *txn, MDB_dbi dbi, char *name)
 	if (rc) return rc;
 
 	MDB_stat ms;
-	rc = mdb_stat(txn, dbi, &ms);
+	rc = fds_table_stat(txn, dbi, &ms);
 	if (rc) return rc;
 
 	MDB_envinfo info;

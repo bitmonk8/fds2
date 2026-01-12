@@ -47,7 +47,7 @@ TEST_CASE("MDB_DUPSORT database creation") {
     // Verify all three values are stored
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 3);
     mdb_txn_abort(txn);
 }
@@ -86,7 +86,7 @@ TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
     // Verify only 2 entries exist
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 2);
     mdb_txn_abort(txn);
 }
@@ -219,7 +219,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
     // Verify all entries are gone
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     MDB_stat mst;
-    REQUIRE(mdb_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 0);
     mdb_txn_abort(txn);
 }

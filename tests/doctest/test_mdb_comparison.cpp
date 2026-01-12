@@ -4,7 +4,7 @@
  *
  * Covers:
  * - mdb_cmp() - compare keys according to database comparator
- * - mdb_dcmp() - compare data items in DUPSORT databases
+ * - fds_dcmp() - compare data items in DUPSORT databases
  */
 
 #include "test_utils.h"
@@ -154,7 +154,7 @@ TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_dcmp with default comparator") {
+TEST_CASE("fds_dcmp with default comparator") {
     TestEnv tenv;
 
     MDB_txn *txn = nullptr;
@@ -167,25 +167,25 @@ TEST_CASE("mdb_dcmp with default comparator") {
     SUBCASE("equal data") {
         MDB_val a = {5, const_cast<char *>("value")};
         MDB_val b = {5, const_cast<char *>("value")};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("lexicographic comparison") {
         MDB_val a = {5, const_cast<char *>("alpha")};
         MDB_val b = {4, const_cast<char *>("beta")};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("prefix comparison") {
         MDB_val a = {3, const_cast<char *>("abc")};
         MDB_val b = {5, const_cast<char *>("abcde")};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_dcmp with MDB_REVERSEDUP") {
+TEST_CASE("fds_dcmp with MDB_REVERSEDUP") {
     TestEnv tenv;
 
     MDB_txn *txn = nullptr;
@@ -198,20 +198,20 @@ TEST_CASE("mdb_dcmp with MDB_REVERSEDUP") {
     SUBCASE("equal data") {
         MDB_val a = {5, const_cast<char *>("value")};
         MDB_val b = {5, const_cast<char *>("value")};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("reverse comparison") {
         MDB_val a = {4, const_cast<char *>("abc1")};
         MDB_val b = {4, const_cast<char *>("abc2")};
         // In REVERSEDUP, comparison is from end of values
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_dcmp with MDB_INTEGERDUP") {
+TEST_CASE("fds_dcmp with MDB_INTEGERDUP") {
     TestEnv tenv;
 
     MDB_txn *txn = nullptr;
@@ -227,7 +227,7 @@ TEST_CASE("mdb_dcmp with MDB_INTEGERDUP") {
         unsigned int val2 = 42;
         MDB_val a = {sizeof(unsigned int), &val1};
         MDB_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("less than") {
@@ -235,7 +235,7 @@ TEST_CASE("mdb_dcmp with MDB_INTEGERDUP") {
         unsigned int val2 = 100;
         MDB_val a = {sizeof(unsigned int), &val1};
         MDB_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("greater than") {
@@ -243,7 +243,7 @@ TEST_CASE("mdb_dcmp with MDB_INTEGERDUP") {
         unsigned int val2 = 50;
         MDB_val a = {sizeof(unsigned int), &val1};
         MDB_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_dcmp(txn, tenv.dbi, &a, &b) > 0);
+        CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     mdb_txn_abort(txn);
@@ -293,7 +293,7 @@ TEST_CASE("mdb_cmp matches actual database ordering") {
     mdb_txn_abort(txn);
 }
 
-TEST_CASE("mdb_dcmp matches actual duplicate ordering") {
+TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     TestEnv tenv;
 
     MDB_txn *txn = nullptr;
@@ -310,7 +310,7 @@ TEST_CASE("mdb_dcmp matches actual duplicate ordering") {
 
     REQUIRE(mdb_txn_commit(txn) == MDB_SUCCESS);
 
-    // Read duplicates in order and verify mdb_dcmp agrees
+    // Read duplicates in order and verify fds_dcmp agrees
     REQUIRE(mdb_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     MDB_cursor *cursor = nullptr;
@@ -327,7 +327,7 @@ TEST_CASE("mdb_dcmp matches actual duplicate ordering") {
     do {
         if (prev_val.mv_size > 0) {
             // Previous value should be less than current
-            CHECK(mdb_dcmp(txn, tenv.dbi, &prev_val, &val) < 0);
+            CHECK(fds_dcmp(txn, tenv.dbi, &prev_val, &val) < 0);
         }
         prev_val = val;
         count++;
