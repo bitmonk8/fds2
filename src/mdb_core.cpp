@@ -2345,10 +2345,7 @@ int
 mdb_node_add(MDB_cursor *mc, indx_t indx,
     MDB_val *key, MDB_val *data, pgno_t pgno, unsigned int flags)
 {
-	/* Variables used at goto labels must be declared before any goto */
-	size_t node_size = NODESIZE;
 	MDB_page *const mp = mc->mc_pg[mc->mc_top];
-	MDB_page *ofp = nullptr;		/* overflow page */
 	DKBUF;
 
 	mdb_cassert(mc, MP_UPPER(mp) >= MP_LOWER(mp));
@@ -2362,7 +2359,7 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 	if (IS_LEAF2(mp)) {
 		/* Move higher keys up one slot. */
 		const int ksize = static_cast<int>(mc->mc_db->md_pad);
-		char *ptr = LEAF2KEY(mp, indx, ksize);
+		char* ptr = LEAF2KEY(mp, indx, ksize);
 		const int dif = NUMKEYS(mp) - indx;
 		if (dif > 0)
 			memmove(ptr+ksize, ptr, dif*ksize);
@@ -2376,13 +2373,30 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 	}
 
 	const ssize_t room = (ssize_t)SIZELEFT(mp) - (ssize_t)sizeof(indx_t);
+	size_t node_size = NODESIZE;
 	if (key != nullptr)
 		node_size += key->mv_size;
+
+	/* Helper lambda for page full error - avoids code duplication */
+	auto report_page_full = [&]() -> int {
+		DPRINTF(("not enough room in page %" Yu", got %u ptrs",
+			mdb_dbg_pgno(mp), NUMKEYS(mp)));
+		DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp), MP_LOWER(mp), room));
+		DPRINTF(("node size = %" Z "u", node_size));
+		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+		return MDB_PAGE_FULL;
+	};
+
+	MDB_page* ofp = nullptr;  /* overflow page */
+
 	if (IS_LEAF(mp)) {
 		mdb_cassert(mc, key && data);
 		if (F_ISSET(flags, F_BIGDATA)) {
 			/* Data already on overflow page. */
 			node_size += sizeof(pgno_t);
+			node_size = EVEN(node_size);
+			if ((ssize_t)node_size > room)
+				return report_page_full();
 		} else if (node_size + data->mv_size > mc->mc_txn->mt_env->me_nodemax) {
 			const int ovpages = (int)OVPAGES(data->mv_size, mc->mc_txn->mt_env->me_psize);
 			/* Put data on overflow page. */
@@ -2390,22 +2404,27 @@ mdb_node_add(MDB_cursor *mc, indx_t indx,
 			    data->mv_size, node_size+data->mv_size));
 			node_size = EVEN(node_size + sizeof(pgno_t));
 			if ((ssize_t)node_size > room)
-				goto full;
+				return report_page_full();
 			const int rc = mdb_page_new(mc, P_OVERFLOW, ovpages, &ofp);
 			if (rc)
 				return rc;
 			DPRINTF(("allocated overflow page %" Yu, ofp->mp_pgno));
 			flags |= F_BIGDATA;
-			goto update;
+			/* node_size already finalized, fall through to update block */
 		} else {
 			node_size += data->mv_size;
+			node_size = EVEN(node_size);
+			if ((ssize_t)node_size > room)
+				return report_page_full();
 		}
+	} else {
+		/* Branch node case */
+		node_size = EVEN(node_size);
+		if ((ssize_t)node_size > room)
+			return report_page_full();
 	}
-	node_size = EVEN(node_size);
-	if ((ssize_t)node_size > room)
-		goto full;
 
-update:
+	/* Update block - insert the node */
 	{
 		/* Move higher pointers up one slot. */
 		for (unsigned int i = NUMKEYS(mp); i > indx; i--)
@@ -2431,7 +2450,7 @@ update:
 			memcpy(NODEKEY(node), key->mv_data, key->mv_size);
 
 		if (IS_LEAF(mp)) {
-			void *ndata = NODEDATA(node);
+			void* ndata = NODEDATA(node);
 			if (ofp == nullptr) {
 				if (F_ISSET(flags, F_BIGDATA))
 					memcpy(ndata, data->mv_data, sizeof(pgno_t));
@@ -2451,14 +2470,6 @@ update:
 
 		return MDB_SUCCESS;
 	}
-
-full:
-	DPRINTF(("not enough room in page %" Yu", got %u ptrs",
-		mdb_dbg_pgno(mp), NUMKEYS(mp)));
-	DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp),MP_LOWER(mp),room));
-	DPRINTF(("node size = %" Z "u", node_size));
-	mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
-	return MDB_PAGE_FULL;
 }
 
 // Purpose: Remove a node at the cursor's current position from its page, compacting remaining nodes.
