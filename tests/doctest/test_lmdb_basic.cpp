@@ -23,8 +23,6 @@ TEST_CASE("MDB version info") {
     CHECK(major >= 0);
     CHECK(minor >= 0);
     CHECK(patch >= 0);
-
-    MESSAGE("LMDB version: ", version);
 }
 
 TEST_CASE("MDB error strings") {

@@ -61,7 +61,6 @@ TEST_SUITE("LMDB Error Conditions") {
         }
 
         CHECK(map_full_hit == 1);
-        MESSAGE("MDB_MAP_FULL correctly triggered with small map size");
     }
 
     TEST_CASE("MDB_BAD_VALSIZE - key too large") {
@@ -76,7 +75,6 @@ TEST_SUITE("LMDB Error Conditions") {
         // Get max key size for this environment
         const int maxkeysize = mdb_env_get_maxkeysize(te.env);
         REQUIRE(maxkeysize > 0);
-        MESSAGE("Max key size: ", maxkeysize);
 
         // Create key that exceeds max size
         std::vector<char> oversized_key(static_cast<size_t>(maxkeysize) + 1, 'k');
@@ -215,9 +213,5 @@ TEST_SUITE("LMDB Error Conditions") {
         CHECK(mdb_strerror(MDB_MAP_FULL) != nullptr);
         CHECK(mdb_strerror(MDB_BAD_VALSIZE) != nullptr);
         CHECK(mdb_strerror(MDB_BAD_TXN) != nullptr);
-
-        MESSAGE("MDB_MAP_FULL: ", mdb_strerror(MDB_MAP_FULL));
-        MESSAGE("MDB_BAD_VALSIZE: ", mdb_strerror(MDB_BAD_VALSIZE));
-        MESSAGE("MDB_BAD_TXN: ", mdb_strerror(MDB_BAD_TXN));
     }
 }

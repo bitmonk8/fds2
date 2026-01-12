@@ -107,6 +107,7 @@ def cmd_test(args):
             print(f"SKIP {name}: {exe_path} not found")
             continue
 
+        output_shown = False
         if info["needs_testdb"]:
             # Legacy tests need a testdb directory in their working directory
             with tempfile.TemporaryDirectory(prefix=f"lmdb_{name}_") as temp_dir:
@@ -119,12 +120,20 @@ def cmd_test(args):
                     capture_output=not args.verbose,
                 )
         else:
+            # For doctest, capture output to show summary with test counts
             result = subprocess.run(
                 [str(exe_path)],
                 cwd=BUILD_DIR,
                 env=get_env_with_msvc_first(),
-                capture_output=not args.verbose,
+                capture_output=True,
             )
+            # Filter to show only [doctest] summary lines (skip MESSAGE output and banner)
+            for stream in (result.stdout, result.stderr):
+                if stream:
+                    for line in stream.decode(errors="replace").splitlines():
+                        if line.startswith("[doctest]") and ("test cases:" in line or "assertions:" in line or "Status:" in line):
+                            print(line)
+                            output_shown = True
 
         if result.returncode == 0:
             passed.append(name)
@@ -132,10 +141,11 @@ def cmd_test(args):
         else:
             failed.append(name)
             print(f"FAIL {name} (exit code {result.returncode})")
-            if not args.verbose and result.stdout:
-                print(result.stdout.decode(errors="replace"))
-            if not args.verbose and result.stderr:
-                print(result.stderr.decode(errors="replace"))
+            if not output_shown and not args.verbose:
+                if result.stdout:
+                    print(result.stdout.decode(errors="replace"))
+                if result.stderr:
+                    print(result.stderr.decode(errors="replace"))
 
     # Summary
     print(f"\nPassed: {len(passed)}, Failed: {len(failed)}")
