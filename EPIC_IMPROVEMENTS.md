@@ -158,7 +158,7 @@ Fixed in `tools/epic/tui/widgets.py`. Two changes:
 
 ---
 
-## 7. Click-to-Jump Navigation + Tail Mode
+## 7. Click-to-Jump Navigation + Tail Mode ✅ COMPLETED
 
 ### Problem
 Right view auto-follows tail. Hard to review past output. No way to jump to specific task output.
@@ -183,6 +183,21 @@ Right view auto-follows tail. Hard to review past output. No way to jump to spec
 
 ### Effort
 Medium-Large - requires position tracking, click handlers, scroll control.
+
+### Resolution
+Fixed in two files:
+1. `tools/epic/tui/widgets.py`: Added anchor tracking to WorkLog:
+   - `_anchors: dict[str, float]` stores scroll positions
+   - `_auto_scroll: bool` controls auto-scroll behavior
+   - `add_anchor(key)` records current position
+   - `scroll_to_anchor(key)` jumps to position and disables auto-scroll
+   - `enable_tail_mode()` re-enables auto-scroll
+   - All write methods call `_maybe_auto_scroll()` to scroll when enabled
+2. `tools/epic/tui/app.py`:
+   - Added 't' keybinding with `action_tail_mode()`
+   - Added `on_tree_node_selected()` handler for click-to-jump
+   - Added `_compute_anchor_key()` to map node data to anchor keys
+   - Event handlers create anchors for phases, subtasks, sub-phases, and verify steps
 
 ---
 
@@ -340,6 +355,6 @@ Medium-Large - new verification logic and prompts.
 5. ~~**#3 Subtask Titles** - Small, improves readability~~ ✅
 6. ~~**#5 + #6 Flatten Verify/Execute** - Medium, combine into one change~~ ✅
 7. ~~**#9 Replan on Failure** - Small-Medium, verify existing functionality~~ ✅
-8. **#7 Click-to-Jump** - Medium-Large, significant UX improvement
+8. ~~**#7 Click-to-Jump** - Medium-Large, significant UX improvement~~ ✅
 9. **#11 Parent Verification** - Medium-Large, correctness improvement
 10. **#8 Full Decomposition** - Large, major architectural change

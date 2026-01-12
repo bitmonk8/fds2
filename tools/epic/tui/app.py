@@ -12,7 +12,7 @@ from textual.app import App, ComposeResult
 
 from textual.binding import Binding
 from textual.containers import Horizontal
-from textual.widgets import Footer, Header
+from textual.widgets import Footer, Header, Tree
 
 from .events import (
     ActivityUpdate,
@@ -72,6 +72,7 @@ class EpicApp(App):
     BINDINGS = [
         Binding("q", "quit", "Quit"),
         Binding("ctrl+c", "quit", "Quit"),
+        Binding("t", "tail_mode", "Tail"),
     ]
 
     TITLE = "epic"
@@ -231,6 +232,7 @@ class EpicApp(App):
         )
 
         worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_anchor(f"subtask:{event.task_id}")
         desc_short = event.description[:50] + "..." if len(event.description) > 50 else event.description
         worklog.add_activity(f"Subtask [{event.index}/{event.total}]: {desc_short}")
         self.call_later(self._take_screenshot)
@@ -322,11 +324,13 @@ class EpicApp(App):
         if event.task_id:
             # Subtask phase - update subtask's phase node
             tree.update_subtask_phase(event.task_id, event.phase, "running")
+            worklog.add_anchor(f"taskphase:{event.task_id}:{event.phase}")
         else:
             # Root task phase
             summary = self.query_one("#summary", SummaryPanel)
             summary.current_phase = event.phase
             tree.update_phase_status(event.phase, "running")
+            worklog.add_anchor(f"phase:{event.phase}")
             worklog.add_phase_start(event.phase)
 
     def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
@@ -335,6 +339,7 @@ class EpicApp(App):
         tree.update_execute_sub_phase(event.task_id, event.sub_phase, "running")
 
         worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_anchor(f"subphase:{event.task_id}:{event.sub_phase}")
         worklog.add_activity(f"Execute: {event.sub_phase}")
 
     def on_execute_sub_phase_completed(self, event: ExecuteSubPhaseCompleted) -> None:
@@ -349,6 +354,7 @@ class EpicApp(App):
         tree.update_verify_step(event.task_id, event.step_name, "running")
 
         worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_anchor(f"step:{event.task_id}:{event.step_name}")
         worklog.add_activity(f"Running {event.step_name}...")
 
     def on_verify_step_completed(self, event: VerifyStepCompleted) -> None:
@@ -367,3 +373,33 @@ class EpicApp(App):
         worklog = self.query_one("#worklog", WorkLog)
         worklog.add_replan(event.failed_subtask, event.attempt, event.max_attempts)
         self.call_later(self._take_screenshot)
+
+    def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
+        """Handle tree node click to jump to that section in WorkLog."""
+        node_data = event.node.data or {}
+        anchor_key = self._compute_anchor_key(node_data)
+        if anchor_key:
+            worklog = self.query_one("#worklog", WorkLog)
+            worklog.scroll_to_anchor(anchor_key)
+
+    def _compute_anchor_key(self, node_data: dict) -> str | None:
+        """Compute anchor key from node data."""
+        # Root phase node (no task_id)
+        if "phase" in node_data and "task_id" not in node_data:
+            return f"phase:{node_data['phase']}"
+        # Subtask or sub-node with task_id
+        if "task_id" in node_data:
+            task_id = node_data["task_id"]
+            if "sub_phase" in node_data:
+                return f"subphase:{task_id}:{node_data['sub_phase']}"
+            if "step_name" in node_data:
+                return f"step:{task_id}:{node_data['step_name']}"
+            if "phase" in node_data:
+                return f"taskphase:{task_id}:{node_data['phase']}"
+            return f"subtask:{task_id}"
+        return None
+
+    def action_tail_mode(self) -> None:
+        """Resume tail-follow mode in WorkLog."""
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.enable_tail_mode()

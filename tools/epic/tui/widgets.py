@@ -388,9 +388,12 @@ class WorkLog(Widget):
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
         self._phase_start_time: Optional[datetime] = None
+        self._anchors: dict[str, float] = {}  # anchor_key -> scroll_y position
+        self._auto_scroll: bool = True
 
     def compose(self) -> ComposeResult:
-        yield RichLog(id="worklog", highlight=True, markup=True, auto_scroll=True, wrap=True)
+        # auto_scroll=False - we manage scrolling manually for click-to-jump support
+        yield RichLog(id="worklog", highlight=True, markup=True, auto_scroll=False, wrap=True)
 
     def _get_log(self) -> RichLog:
         return self.query_one("#worklog", RichLog)
@@ -402,6 +405,30 @@ class WorkLog(Widget):
         minutes = total_seconds // 60
         seconds = total_seconds % 60
         return f"{minutes:02d}:{seconds:02d}"
+
+    def _maybe_auto_scroll(self) -> None:
+        """Scroll to bottom if auto-scroll is enabled."""
+        if self._auto_scroll:
+            log = self._get_log()
+            log.scroll_end(animate=False)
+
+    def add_anchor(self, key: str) -> None:
+        """Record current scroll position as an anchor for click-to-jump."""
+        log = self._get_log()
+        self._anchors[key] = log.max_scroll_y
+
+    def scroll_to_anchor(self, key: str) -> None:
+        """Scroll to a previously recorded anchor position."""
+        if key in self._anchors:
+            self._auto_scroll = False
+            log = self._get_log()
+            log.scroll_to(y=self._anchors[key], animate=False)
+
+    def enable_tail_mode(self) -> None:
+        """Re-enable auto-scroll and scroll to end."""
+        self._auto_scroll = True
+        log = self._get_log()
+        log.scroll_end(animate=False)
 
     def add_phase_start(self, phase: str) -> None:
         """Add phase transition marker with prominent visual styling."""
@@ -424,6 +451,7 @@ class WorkLog(Widget):
         log.write(f"[bold {color}]{separator}[/bold {color}]")
         log.write(f"[bold {color}]  ▶ {display_name}[/bold {color}]")
         log.write(f"[bold {color}]{separator}[/bold {color}]")
+        self._maybe_auto_scroll()
 
     def add_phase_end(self, phase: str, duration_ms: int) -> None:
         """Add phase completion marker with duration."""
@@ -432,10 +460,12 @@ class WorkLog(Widget):
         minutes = seconds // 60
         secs = seconds % 60
         self._get_log().write(f"[dim]── {display_name} completed [{minutes:02d}:{secs:02d}] ──[/dim]")
+        self._maybe_auto_scroll()
 
     def add_text(self, text: str) -> None:
         """Add streamed Claude output text."""
         self._get_log().write(text)
+        self._maybe_auto_scroll()
 
     def add_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
         """Add tool invocation with status icon."""
@@ -443,6 +473,7 @@ class WorkLog(Widget):
         color = {"running": "yellow", "completed": "green", "failed": "red"}.get(status, "white")
         detail = self._format_tool_detail(tool_name, tool_input)
         self._get_log().write(f"[{color}]{icon}[/{color}] [cyan]{detail}[/cyan]")
+        self._maybe_auto_scroll()
 
     def _format_tool_detail(self, tool_name: str, tool_input: dict) -> str:
         """Format tool invocation for display."""
@@ -475,6 +506,7 @@ class WorkLog(Widget):
         self._get_log().write(
             f"[dim]Cost: ${cost_usd:.4f} · {seconds}s · In: {in_fmt} · Out: {out_fmt}[/dim]"
         )
+        self._maybe_auto_scroll()
 
     def add_log(self, level: str, message: str) -> None:
         """Add log entry (INFO/WARNING/ERROR only, no DEBUG)."""
@@ -483,14 +515,17 @@ class WorkLog(Widget):
         level_colors = {"ERROR": "red", "WARNING": "yellow", "INFO": "green"}
         color = level_colors.get(level, "white")
         self._get_log().write(f"[{color}]{level}:[/{color}] {escape(message)}")
+        self._maybe_auto_scroll()
 
     def add_activity(self, message: str) -> None:
         """Add activity status update."""
         self._get_log().write(f"[bold]▶[/bold] {escape(message)}")
+        self._maybe_auto_scroll()
 
     def add_separator(self) -> None:
         """Add a visual separator line."""
         self._get_log().write("[dim]────────────────────────────────────────[/dim]")
+        self._maybe_auto_scroll()
 
     def add_replan(self, failed_subtask: str, attempt: int, max_attempts: int) -> None:
         """Add prominent replan notification after subtask failure."""
@@ -500,9 +535,11 @@ class WorkLog(Widget):
         log.write(f"[bold yellow]  ⟳ REPLANNING ({attempt}/{max_attempts})[/bold yellow]")
         log.write(f"[yellow]  Failed: {escape(failed_subtask[:60])}[/yellow]")
         log.write("[bold yellow]════════════════════════════════════════[/bold yellow]")
+        self._maybe_auto_scroll()
 
     def clear(self) -> None:
         """Clear the work log."""
         self._get_log().clear()
+        self._anchors.clear()
 
 
