@@ -1610,8 +1610,6 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 	int semid;
 	union semun semu;
 #endif
-	MDB_OFF_T size;
-	MDB_OFF_T rsize;
 
 	int rc = mdb_fopen(env, fname, MDB_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
@@ -1619,19 +1617,18 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 		if (rc == MDB_ERRCODE_ROFS && (env->me_flags & MDB_RDONLY)) {
 			return MDB_SUCCESS;
 		}
-		goto fail;
+		return rc;
 	}
 
 	if (!(env->me_flags & MDB_NOTLS)) {
 		rc = pthread_key_create(&env->me_txkey, mdb_env_reader_dest);
 		if (rc)
-			goto fail;
+			return rc;
 		env->me_flags |= MDB_ENV_TXKEY;
 #ifdef _WIN32
 		/* Windows TLS callbacks need help finding their TLS info. */
 		if (mdb_tls_nkeys >= MAX_TLS_KEYS) {
-			rc = MDB_TLS_FULL;
-			goto fail;
+			return MDB_TLS_FULL;
 		}
 		mdb_tls_keys[mdb_tls_nkeys++] = env->me_txkey;
 #endif
@@ -1640,22 +1637,22 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 	/* Try to get exclusive lock. If we succeed, then
 	 * nobody is using the lock region and we should initialize it.
 	 */
-	if ((rc = mdb_env_excl_lock(env, excl))) goto fail;
+	if ((rc = mdb_env_excl_lock(env, excl))) return rc;
 
 #ifdef _WIN32
-	size = GetFileSize(env->me_lfd, nullptr);
+	MDB_OFF_T size = GetFileSize(env->me_lfd, nullptr);
 #else
-	size = lseek(env->me_lfd, 0, SEEK_END);
-	if (size == -1) goto fail_errno;
+	MDB_OFF_T size = lseek(env->me_lfd, 0, SEEK_END);
+	if (size == -1) return ErrCode();
 #endif
-	rsize = static_cast<MDB_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(MDB_txninfo));
+	MDB_OFF_T rsize = static_cast<MDB_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(MDB_txninfo));
 	if (size < rsize && *excl > 0) {
 #ifdef _WIN32
 		if (SetFilePointer(env->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
 			|| !SetEndOfFile(env->me_lfd))
-			goto fail_errno;
+			return ErrCode();
 #else
-		if (ftruncate(env->me_lfd, rsize) != 0) goto fail_errno;
+		if (ftruncate(env->me_lfd, rsize) != 0) return ErrCode();
 #endif
 	} else {
 		rsize = size;
@@ -1666,14 +1663,14 @@ mdb_env_setup_locks(MDB_env *env, MDB_name *fname, int mode, int *excl)
 #ifdef _WIN32
 		HANDLE const mh = CreateFileMapping(env->me_lfd, nullptr, PAGE_READWRITE,
 			0, 0, nullptr);
-		if (!mh) goto fail_errno;
+		if (!mh) return ErrCode();
 		env->me_txns = (MDB_txninfo *)MapViewOfFileEx(mh, FILE_MAP_WRITE, 0, 0, rsize, nullptr);
 		CloseHandle(mh);
-		if (!env->me_txns) goto fail_errno;
+		if (!env->me_txns) return ErrCode();
 #else
 		void *const m = mmap(NULL, rsize, PROT_READ|PROT_WRITE, MAP_SHARED,
 			env->me_lfd, 0);
-		if (m == MAP_FAILED) goto fail_errno;
+		if (m == MAP_FAILED) return ErrCode();
 		env->me_txns = (MDB_txninfo *)m;
 #endif
 	}
