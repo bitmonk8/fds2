@@ -25,6 +25,7 @@
 #include "mdb_node.h"
 #include "mdb_meta.h"
 #include "mdb_lock.h"
+#include "mdb_scope_exit.h"
 
 /** Limit of write size per call for copy operations */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
@@ -169,6 +170,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 	char *const buf = (char *)malloc(my->mc_env->me_psize * mc.mc_snum);
 	if (buf == nullptr)
 		return ENOMEM;
+	auto buf_guard = mdb::make_scope_exit([buf]{ free(buf); });
 
 	char *ptr = buf;
 	for (unsigned int i = 0; i < mc.mc_top; i++) {
@@ -204,11 +206,11 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 						MDB_page *omp = nullptr;
 						rc = mdb_page_get(&mc, ovpg, &omp, nullptr);
 						if (rc)
-							goto done;
+							return rc;
 						if (my->mc_wlen[toggle] >= MDB_WBUF) {
 							rc = mdb_env_cthr_toggle(my, 1);
 							if (rc)
-								goto done;
+								return rc;
 							toggle = my->mc_toggle;
 						}
 						MDB_page *const mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
@@ -221,7 +223,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 							my->mc_over[toggle] = (char *)omp + my->mc_env->me_psize;
 							rc = mdb_env_cthr_toggle(my, 1);
 							if (rc)
-								goto done;
+								return rc;
 							toggle = my->mc_toggle;
 						}
 					} else if (ni->mn_flags & F_SUBDATA) {
@@ -239,7 +241,7 @@ mdb_env_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 						my->mc_toggle = toggle;
 						rc = mdb_env_cwalk(my, &db.md_root, ni->mn_flags & F_DUPDATA);
 						if (rc)
-							goto done;
+							return rc;
 						toggle = my->mc_toggle;
 						memcpy(NODEDATA(ni), &db, sizeof(db));
 					}
@@ -253,7 +255,7 @@ again:
 				const pgno_t branchPg = NODEPGNO(branchNode);
 				rc = mdb_page_get(&mc, branchPg, &mp, nullptr);
 				if (rc)
-					goto done;
+					return rc;
 				mc.mc_top++;
 				mc.mc_snum++;
 				mc.mc_ki[mc.mc_top] = 0;
@@ -271,7 +273,7 @@ again:
 		if (my->mc_wlen[toggle] >= MDB_WBUF) {
 			rc = mdb_env_cthr_toggle(my, 1);
 			if (rc)
-				goto done;
+				return rc;
 			toggle = my->mc_toggle;
 		}
 		MDB_page *const mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
@@ -289,8 +291,6 @@ again:
 			break;
 		}
 	}
-done:
-	free(buf);
 	return rc;
 }
 
