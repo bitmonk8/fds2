@@ -25,6 +25,8 @@
 #include "mdb_txn.h"       /* For MDB_txn, MDB_dbx */
 #include "mdb_page.h"      /* For MDB_page */
 
+#include <atomic>
+
 /*============================================================================
  * Environment Structure
  *============================================================================*/
@@ -56,7 +58,7 @@ struct MDB_env {
 	unsigned int	me_os_psize;	/**< OS page size, from #GET_PAGESIZE */
 	unsigned int	me_maxreaders;	/**< size of the reader table */
 	/** Max #MDB_txninfo.%mti_numreaders of interest to #mdb_env_close() */
-	volatile int	me_close_readers;
+	std::atomic<int>	me_close_readers;
 	MDB_dbi		me_numdbs;		/**< number of DBs opened */
 	MDB_dbi		me_maxdbs;		/**< size of the DB table */
 	MDB_PID_T	me_pid;		/**< process ID of this env */

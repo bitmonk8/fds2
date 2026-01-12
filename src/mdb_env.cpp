@@ -2306,7 +2306,7 @@ mdb_env_close0(MDB_env *env, int excl)
 		 * data owned by this process (me_close_readers and
 		 * our readers), and clear each reader atomically.
 		 */
-		for (int i = env->me_close_readers; --i >= 0; )
+		for (int i = env->me_close_readers.load(std::memory_order_relaxed); --i >= 0; )
 			if (env->me_txns->mti_readers[i].mr_pid == pid)
 				env->me_txns->mti_readers[i].mr_pid = 0;
 #ifdef _WIN32

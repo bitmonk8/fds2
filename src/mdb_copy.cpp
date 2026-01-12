@@ -52,7 +52,7 @@ mdb_env_copythr(void *arg)
 	{
 		const int sigmaskRc = pthread_sigmask(SIG_BLOCK, &set, NULL);
 		if (sigmaskRc != 0)
-			my->mc_error = sigmaskRc;
+			my->mc_error.store(sigmaskRc, std::memory_order_relaxed);
 	}
 #endif
 #endif
@@ -67,7 +67,7 @@ mdb_env_copythr(void *arg)
 		char *ptr = my->mc_wbuf[toggle];
 again:
 		int rc = MDB_SUCCESS;
-		while (wsize > 0 && !my->mc_error) {
+		while (wsize > 0 && !my->mc_error.load(std::memory_order_relaxed)) {
 			DO_WRITE(rc, my->mc_fd, ptr, (DWORD)wsize, len);
 			if (!rc) {
 				rc = ErrCode();
@@ -92,7 +92,7 @@ again:
 			}
 		}
 		if (rc) {
-			my->mc_error = rc;
+			my->mc_error.store(rc, std::memory_order_relaxed);
 		}
 		/* If there's an overflow page tail, write it too */
 		if (my->mc_olen[toggle]) {
@@ -133,7 +133,7 @@ mdb_env_cthr_toggle(mdb_copy *my, int adjust)
 	my->mc_toggle ^= (adjust & 1);
 	/* Both threads reset mc_wlen, to be safe from threading errors */
 	my->mc_wlen[my->mc_toggle] = 0;
-	return my->mc_error;
+	return my->mc_error.load(std::memory_order_relaxed);
 }
 
 // Purpose: Traverse B-tree depth-first, copying pages with new sequential page numbers
@@ -413,7 +413,7 @@ mdb_env_copyfd1(MDB_env *env, HANDLE fd)
 
 finish:
 	if (rc)
-		my.mc_error = rc;
+		my.mc_error.store(rc, std::memory_order_relaxed);
 	mdb_env_cthr_toggle(&my, 1 | MDB_EOF);
 	rc = THREAD_FINISH(thr);
 	mdb_txn_abort_inner(txn);
@@ -429,7 +429,7 @@ done:
 done2:
 	pthread_mutex_destroy(&my.mc_mutex);
 #endif
-	return rc ? rc : my.mc_error;
+	return rc ? rc : my.mc_error.load(std::memory_order_relaxed);
 }
 
 // Purpose: Copy environment as-is without compaction, preserving free pages and layout

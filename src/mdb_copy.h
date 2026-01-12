@@ -21,6 +21,8 @@
 #include "mdb_internal.h"
 #include "mdb_platform.h"  /* For pthread_mutex_t, pthread_cond_t on Windows */
 
+#include <atomic>
+
 /*============================================================================
  * Copy Operation Constants
  *============================================================================*/
@@ -56,9 +58,9 @@ struct mdb_copy {
 	int mc_toggle;			/**< Buffer number in provider */
 	int mc_new;				/**< (0-2 buffers to write) | (#MDB_EOF at end) */
 	/** Error code.  Never cleared if set.  Both threads can set nonzero
-	 *	to fail the copy.  Not mutex-protected, LMDB expects atomic int.
+	 *	to fail the copy.  Not mutex-protected, uses std::atomic for thread safety.
 	 */
-	volatile int mc_error;
+	std::atomic<int> mc_error;
 };
 
 /*============================================================================

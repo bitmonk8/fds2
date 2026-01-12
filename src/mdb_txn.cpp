@@ -192,7 +192,7 @@ mdb_txn_renew0(MDB_txn *txn)
 				unsigned int newNr = nr;
 				if (slotIdx == nr)
 					newNr = ++ti->mti_numreaders;
-				env->me_close_readers = static_cast<int>(newNr);
+				env->me_close_readers.store(static_cast<int>(newNr), std::memory_order_relaxed);
 				r->mr_pid = pid;
 				UNLOCK_MUTEX(rmutex);
 
