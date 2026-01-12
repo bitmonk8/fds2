@@ -87,8 +87,8 @@ class SummaryPanel(Static):
             "PENDING": "yellow",
         }.get(self.status, "white")
 
-        # Total input = new input + cached input (for accurate context size)
-        total_input = self.input_tokens + self.cached_tokens
+        # input_tokens from API is total context; cached_tokens shown separately
+        total_input = self.input_tokens
         content = (
             f"[b]EPIC:[/b] {self.branch or '--'} "
             f"[{status_color}][{self.status}][/{status_color}]\n"

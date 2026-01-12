@@ -1,0 +1,305 @@
+# Epic Tool Improvements
+
+## 1. Initial Agent Briefing
+
+### Problem
+The requirements capture agent asks about tests unnecessarily. The epic tool auto-runs build/lint/test via `please build`, `please lint`, `please test`. The agent lacks context about what epic provides.
+
+### Solution
+Update prompts in `tools/epic/prompts.py` (CAPTURE_GREETING, CAPTURE_INITIAL):
+- Remove questions about test availability
+- Add longer greeting explaining epic's capabilities
+- Offer to explain how epic works if user asks
+
+### Files
+- `tools/epic/prompts.py`: Modify CAPTURE_GREETING, CAPTURE_INITIAL
+- `tools/epic/interactive.py`: No changes needed
+
+### Effort
+Small - prompt text changes only.
+
+---
+
+## 2. Right View Text Cutoff
+
+### Problem
+Text in WorkLog (right panel) is truncated horizontally.
+
+### Solution
+Investigate RichLog widget configuration in `tools/epic/tui/widgets.py:374-480`. Options:
+- Enable horizontal scrolling
+- Enable word wrap (preferred)
+- Check `max_width` or `wrap` parameter on RichLog
+
+### Files
+- `tools/epic/tui/widgets.py`: WorkLog class (line 374+)
+
+### Effort
+Small - widget configuration change.
+
+---
+
+## 3. Verbose Subtask Titles
+
+### Problem
+Subtask titles repeat parent task context, wasting space in the narrow left panel. Important info may be truncated.
+
+### Solution
+When generating subtasks in decompose phase:
+- Strip redundant context from subtask names
+- Front-load unique/distinguishing information
+- Optionally: show only leaf task name, rely on tree hierarchy for context
+
+### Files
+- `tools/epic/phases/decompose.py`: `parse_subtasks()` function
+- `tools/epic/prompts.py`: DECOMPOSE_PROMPT - instruct agent to generate concise names
+
+### Effort
+Small - prompt guidance + optional post-processing in parse_subtasks().
+
+---
+
+## 4. Right View Section Headers
+
+### Problem
+When a new task/phase starts, there's no clear visual separator in the WorkLog.
+
+### Solution
+Add prominent section headers when starting tasks. The `add_phase_start()` method exists but may need more visual prominence.
+
+### Files
+- `tools/epic/tui/widgets.py`: `WorkLog.add_phase_start()` method
+- Consider: larger separator, different styling, blank lines
+
+### Effort
+Small - styling change.
+
+---
+
+## 5. Flatten Verify Element
+
+### Problem
+Left view shows:
+```
+└── Verify
+    ├── Build
+    ├── Lint
+    └── Test
+```
+User wants Build/Lint/Test shown directly without "Verify" wrapper. Any hidden Verify work should also be visible.
+
+### Solution
+Modify TaskTreePanel to:
+- Not create "Verify" parent node
+- Show Build, Lint, Test as direct children of Execute
+- Surface any hidden Verify activities as separate visible items
+
+### Files
+- `tools/epic/tui/widgets.py`: `TaskTreePanel.update_verify_step()`, `update_execute_sub_phase()`
+- `tools/epic/event_emitter.py`: May need new event types
+
+### Effort
+Medium - tree structure refactoring.
+
+---
+
+## 6. Flatten Execute Element
+
+### Problem
+Left view shows:
+```
+Task
+└── Execute
+    ├── Analyze
+    ├── Implement
+    └── Verify
+```
+User wants Analyze, Implement, Verify (flattened) shown directly under task, not nested under Execute.
+
+### Solution
+Modify TaskTreePanel to show execute sub-phases as direct children of the task node.
+
+### Files
+- `tools/epic/tui/widgets.py`: `TaskTreePanel.update_execute_sub_phase()`
+- Tree node parent assignment logic
+
+### Effort
+Medium - tree structure refactoring. Can combine with #5.
+
+---
+
+## 7. Click-to-Jump Navigation + Tail Mode
+
+### Problem
+Right view auto-follows tail. Hard to review past output. No way to jump to specific task output.
+
+### Solution
+1. Make left view items clickable
+2. On click: scroll right view to that item's output (need to track output positions)
+3. Add 't' keybinding to resume tail-follow mode
+4. Display "'t' Tail" in footer alongside "'q' Quit"
+
+### Files
+- `tools/epic/tui/widgets.py`:
+  - `TaskTreePanel`: Add click handlers
+  - `WorkLog`: Track anchor positions per phase/task, add `scroll_to_anchor()` method
+- `tools/epic/tui/app.py`: Add 't' keybinding, update footer
+
+### Implementation Details
+- Store line/position markers when `add_phase_start()` is called
+- Map tree nodes to position markers
+- On click: disable auto-scroll, call `scroll_to_anchor()`
+- On 't': re-enable auto-scroll, scroll to end
+
+### Effort
+Medium-Large - requires position tracking, click handlers, scroll control.
+
+---
+
+## 8. Full Decomposition Before Execution
+
+### Problem
+Currently decomposition happens incrementally - only "next" subtask visible. User wants full recursive decomposition upfront to see entire plan.
+
+### Solution
+Change decompose phase to:
+1. Create all subtasks first
+2. Recursively estimate magnitude for each
+3. Recursively decompose LARGE subtasks
+4. Display full tree
+5. Then begin execution
+
+### Files
+- `tools/epic/phases/decompose.py`: `run_decompose()` - separate planning from execution
+- `tools/epic/orchestrator.py`: May need new phase or phase restructuring
+- `tools/epic/tui/widgets.py`: Ensure tree can display pending subtasks
+
+### Current Behavior (decompose.py)
+```python
+for subtask in state.subtasks:
+    # Executes immediately after creation
+    await _run_subtask(subtask, ...)
+```
+
+### New Behavior
+```python
+# Phase 1: Recursive planning
+await _plan_all_subtasks_recursively(state)  # New function
+
+# Phase 2: Sequential execution
+for subtask in state.subtasks:
+    await _run_subtask(subtask, ...)
+```
+
+### Effort
+Large - significant restructuring of decompose phase.
+
+---
+
+## 9. Parent Task Replan on Failure
+
+### Problem
+When a subtask completely fails, parent should evaluate if new approach is needed and replan.
+
+### Solution
+Current code has `_replan_subtasks()` with MAX_REPLAN_ATTEMPTS=2. Verify this works correctly:
+- After subtask failure, does parent evaluate alternatives?
+- Is re-planning triggered automatically?
+- Does the new plan get shown in the UI?
+
+### Files
+- `tools/epic/phases/decompose.py`: `_replan_subtasks()`
+- Review failure handling in subtask execution loop
+
+### Effort
+Small-Medium - may be working, needs verification and possible enhancement.
+
+---
+
+## 10. Fix Token Count Display ✅ COMPLETED
+
+### Problem
+"In" token count shows cached + uncached tokens. User expects "In" to show only uncached (new) tokens.
+
+### Current Code (widgets.py:90-102)
+```python
+total_input = input_tokens + cached_tokens  # BUG: Shows total context, not new tokens
+```
+
+### Solution
+Change to show uncached input tokens only:
+```python
+total_input = input_tokens  # Only new/uncached tokens
+```
+
+Also verify aggregation across sessions is correct in:
+- `tools/epic/state.py`: TokenMetrics.add()
+- `tools/epic/claude_client.py`: Token extraction from response
+
+### Files
+- `tools/epic/tui/widgets.py`: Line 90-102 in SummaryPanel
+- `tools/epic/state.py`: TokenMetrics class (verify aggregation)
+
+### Effort
+Small - arithmetic change + verification.
+
+### Resolution
+Fixed in `tools/epic/tui/widgets.py:90-91`. Changed from `self.input_tokens + self.cached_tokens` to just `self.input_tokens`. Cache hits displayed separately.
+
+---
+
+## 11. Parent Task Verification
+
+### Problem
+When all subtasks complete, parent auto-completes without verifying its own objectives. Wrong assumptions during decomposition aren't caught.
+
+### Solution
+Add parent verification step after all subtasks complete:
+1. After subtasks done, run verification agent
+2. Agent checks if parent task's original goals are met
+3. If not met: amend plan with additional subtasks
+4. If impossible to meet: fail parent (triggers grandparent replan)
+
+### Files
+- `tools/epic/phases/decompose.py`: Add verification step after subtask loop
+- `tools/epic/prompts.py`: Add PARENT_VERIFY prompt
+- `tools/epic/state.py`: May need parent verification state field
+
+### Current Flow
+```python
+for subtask in state.subtasks:
+    await _run_subtask(subtask, ...)
+# Parent auto-completes here - NO VERIFICATION
+```
+
+### New Flow
+```python
+for subtask in state.subtasks:
+    await _run_subtask(subtask, ...)
+
+# NEW: Verify parent objectives
+verified = await _verify_parent_objectives(state)
+if not verified:
+    if can_replan:
+        await _amend_plan_for_missing_objectives(state)
+    else:
+        raise TaskFailedError("Unable to meet parent objectives")
+```
+
+### Effort
+Medium-Large - new verification logic and prompts.
+
+---
+
+## Priority Ordering (by dependency and impact)
+
+1. **#10 Token Count** - Small, quick fix, improves accuracy
+2. **#2 Text Cutoff** - Small, improves usability
+3. **#4 Section Headers** - Small, improves readability
+4. **#1 Agent Briefing** - Small, improves UX
+5. **#3 Subtask Titles** - Small, improves readability
+6. **#5 + #6 Flatten Verify/Execute** - Medium, combine into one change
+7. **#9 Replan on Failure** - Small-Medium, verify existing functionality
+8. **#7 Click-to-Jump** - Medium-Large, significant UX improvement
+9. **#11 Parent Verification** - Medium-Large, correctness improvement
+10. **#8 Full Decomposition** - Large, major architectural change
