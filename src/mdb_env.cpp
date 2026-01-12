@@ -23,6 +23,7 @@
 #include "mdb_cursor.h"  /* For MDB_cursor, mdb_cursor_init, mdb_cursor_sibling */
 #include "mdb_xcursor.h" /* For MDB_xcursor */
 #include "mdb_util.h"    /* For mdb_strerror */
+#include "mdb_scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
 
 #ifdef BROKEN_FDATASYNC
 #include <sys/utsname.h>
@@ -2063,9 +2064,6 @@ static void ESECT mdb_env_close1(MDB_env *env);
 int ESECT
 mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode)
 {
-	int excl = -1;
-	MDB_name fname;
-
 	if (env->me_fd!=INVALID_HANDLE_VALUE || (flags & ~(CHANGEABLE|CHANGELESS)))
 		return EINVAL;
 
@@ -2081,21 +2079,32 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 #endif
 	flags |= env->me_flags;
 
+	MDB_name fname;
 	int rc = mdb_fname_init(path, flags, &fname);
 	if (rc)
 		return rc;
+
+	/* Set up RAII cleanup guard - excl starts at -1, updated by mdb_env_setup_locks */
+	int excl = -1;
+	auto cleanup = mdb::make_scope_exit([&] {
+		MDB_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
+		if (rc) {
+			mdb_env_close0(env, excl);
+		}
+		mdb_fname_destroy(fname);
+	});
 
 #ifdef MDB_VL32
 #ifdef _WIN32
 	env->me_rpmutex = CreateMutex(NULL, FALSE, NULL);
 	if (!env->me_rpmutex) {
 		rc = ErrCode();
-		goto leave;
+		return rc;
 	}
 #else
 	rc = pthread_mutex_init(&env->me_rpmutex, NULL);
 	if (rc)
-		goto leave;
+		return rc;
 #endif
 #endif
 	flags |= MDB_ENV_ACTIVE;	/* tell mdb_env_close0() to clean up */
@@ -2105,20 +2114,20 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 		flags &= ~MDB_WRITEMAP;
 	} else {
 		if (!((env->me_free_pgs = mdb_midl_alloc(MDB_IDL_UM_MAX)) &&
-			  (env->me_dirty_list = (MDB_ID2L)calloc(MDB_IDL_UM_SIZE, sizeof(MDB_ID2)))))
+			  (env->me_dirty_list = (MDB_ID2L)calloc(MDB_IDL_UM_SIZE, sizeof(MDB_ID2))))) {
 			rc = ENOMEM;
+			return rc;
+		}
 	}
 
 	env->me_flags = flags;
-	if (rc)
-		goto leave;
 
 #ifdef MDB_VL32
 	{
 		env->me_rpages = malloc(MDB_ERPAGE_SIZE * sizeof(MDB_ID3));
 		if (!env->me_rpages) {
 			rc = ENOMEM;
-			goto leave;
+			return rc;
 		}
 		env->me_rpages[0].mid = 0;
 		env->me_rpcheck = MDB_ERPAGE_SIZE/2;
@@ -2131,7 +2140,7 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 	env->me_dbiseqs = (unsigned int *)calloc(env->me_maxdbs, sizeof(unsigned int));
 	if (!(env->me_dbxs && env->me_path && env->me_dbflags && env->me_dbiseqs)) {
 		rc = ENOMEM;
-		goto leave;
+		return rc;
 	}
 	env->me_dbxs[FREE_DBI].md_cmp = mdb_cmp_long; /* aligned MDB_INTEGERKEY */
 
@@ -2139,10 +2148,10 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 	if (!(flags & (MDB_RDONLY|MDB_NOLOCK))) {
 		rc = mdb_env_setup_locks(env, &fname, mode, &excl);
 		if (rc)
-			goto leave;
+			return rc;
 		if ((flags & MDB_PREVSNAPSHOT) && !excl) {
 			rc = EAGAIN;
-			goto leave;
+			return rc;
 		}
 	}
 
@@ -2150,72 +2159,69 @@ mdb_env_open(MDB_env *env, const char *path, unsigned int flags, mdb_mode_t mode
 		(flags & MDB_RDONLY) ? MDB_O_RDONLY : MDB_O_RDWR,
 		mode, &env->me_fd);
 	if (rc)
-		goto leave;
+		return rc;
 #ifdef _WIN32
 	rc = mdb_fopen(env, &fname, MDB_O_OVERLAPPED, mode, &env->me_ovfd);
 	if (rc)
-		goto leave;
+		return rc;
 #endif
 
 	if ((flags & (MDB_RDONLY|MDB_NOLOCK)) == MDB_RDONLY) {
 		rc = mdb_env_setup_locks(env, &fname, mode, &excl);
 		if (rc)
-			goto leave;
+			return rc;
 	}
 
-	if ((rc = mdb_env_open2(env, static_cast<int>(flags & MDB_PREVSNAPSHOT))) == MDB_SUCCESS) {
-		/* Synchronous fd for meta writes. Needed even with
-		 * MDB_NOSYNC/MDB_NOMETASYNC, in case these get reset.
-		 */
-		if (!(flags & (MDB_RDONLY|MDB_WRITEMAP))) {
-			rc = mdb_fopen(env, &fname, MDB_O_META, mode, &env->me_mfd);
-			if (rc)
-				goto leave;
+	rc = mdb_env_open2(env, static_cast<int>(flags & MDB_PREVSNAPSHOT));
+	if (rc)
+		return rc;
+
+	/* Synchronous fd for meta writes. Needed even with
+	 * MDB_NOSYNC/MDB_NOMETASYNC, in case these get reset.
+	 */
+	if (!(flags & (MDB_RDONLY|MDB_WRITEMAP))) {
+		rc = mdb_fopen(env, &fname, MDB_O_META, mode, &env->me_mfd);
+		if (rc)
+			return rc;
+	}
+	DPRINTF(("opened dbenv %p", (void *) env));
+	if (excl > 0 && !(flags & MDB_PREVSNAPSHOT)) {
+		rc = mdb_env_share_locks(env, &excl);
+		if (rc)
+			return rc;
+	}
+	if (!(flags & MDB_RDONLY)) {
+		const int tsize = static_cast<int>(sizeof(MDB_txn));
+		const int size = tsize + static_cast<int>(env->me_maxdbs *
+			(sizeof(MDB_db)+sizeof(MDB_cursor *)+sizeof(unsigned int)+1));
+		env->me_pbuf = calloc(1, env->me_psize);
+		MDB_txn* txn = (MDB_txn *)calloc(1, size);
+		if (!(env->me_pbuf && txn)) {
+			free(txn);  /* txn may be non-null even if pbuf failed */
+			rc = ENOMEM;
+			return rc;
 		}
-		DPRINTF(("opened dbenv %p", (void *) env));
-		if (excl > 0 && !(flags & MDB_PREVSNAPSHOT)) {
-			rc = mdb_env_share_locks(env, &excl);
-			if (rc)
-				goto leave;
-		}
-		if (!(flags & MDB_RDONLY)) {
-			const int tsize = static_cast<int>(sizeof(MDB_txn));
-			const int size = tsize + static_cast<int>(env->me_maxdbs *
-				(sizeof(MDB_db)+sizeof(MDB_cursor *)+sizeof(unsigned int)+1));
-			env->me_pbuf = calloc(1, env->me_psize);
-			MDB_txn *const txn = (MDB_txn *)calloc(1, size);
-			if (env->me_pbuf && txn)
-			{
-				txn->mt_dbs = (MDB_db *)((char *)txn + tsize);
-				txn->mt_cursors = (MDB_cursor **)(txn->mt_dbs + env->me_maxdbs);
-				txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + env->me_maxdbs);
-				txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + env->me_maxdbs);
-				txn->mt_env = env;
+		txn->mt_dbs = (MDB_db *)((char *)txn + tsize);
+		txn->mt_cursors = (MDB_cursor **)(txn->mt_dbs + env->me_maxdbs);
+		txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + env->me_maxdbs);
+		txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + env->me_maxdbs);
+		txn->mt_env = env;
 #ifdef MDB_VL32
-				txn->mt_rpages = malloc(MDB_TRPAGE_SIZE * sizeof(MDB_ID3));
-				if (!txn->mt_rpages) {
-					free(txn);
-					rc = ENOMEM;
-					goto leave;
-				}
-				txn->mt_rpages[0].mid = 0;
-				txn->mt_rpcheck = MDB_TRPAGE_SIZE/2;
-#endif
-				txn->mt_dbxs = env->me_dbxs;
-				txn->mt_flags = MDB_TXN_FINISHED;
-				env->me_txn0 = txn;
-			} else {
-				rc = ENOMEM;
-			}
+		txn->mt_rpages = malloc(MDB_TRPAGE_SIZE * sizeof(MDB_ID3));
+		if (!txn->mt_rpages) {
+			free(txn);
+			rc = ENOMEM;
+			return rc;
 		}
+		txn->mt_rpages[0].mid = 0;
+		txn->mt_rpcheck = MDB_TRPAGE_SIZE/2;
+#endif
+		txn->mt_dbxs = env->me_dbxs;
+		txn->mt_flags = MDB_TXN_FINISHED;
+		env->me_txn0 = txn;
 	}
 
-leave:
-	MDB_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
-	if (rc) {
-		mdb_env_close0(env, excl);
-	}
-	mdb_fname_destroy(fname);
+	/* Success - rc is 0, cleanup guard runs but only destroys fname */
 	return rc;
 }
 
