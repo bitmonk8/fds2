@@ -1,7 +1,7 @@
 # mdb_util
 
 ## Purpose
-Provides common utility functions for LMDB: error code to string conversion and comparison functions for B-tree key/data ordering. The comparison functions are the foundation for all database search and insertion operations, while mdb_strerror provides human-readable error messages for the public API.
+Provides common utility functions for LMDB: error code to string conversion and comparison functions for B-tree key/data ordering. The comparison functions are the foundation for all database search and insertion operations, while fds_strerror provides human-readable error messages for the public API.
 
 ## Public
 **Error Handling:**
