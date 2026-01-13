@@ -2,10 +2,10 @@ mtest
 mtest[23456]
 testdb
 mdb_copy
-mdb_stat
+fds_stat
 mdb_dump
 mdb_load
-mdb_drop
+fds_drop
 *.lo
 *.[ao]
 *.so

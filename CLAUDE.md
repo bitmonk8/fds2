@@ -54,8 +54,8 @@ fds2/
 │   ├── mdb_copy.c
 │   ├── mdb_dump.c
 │   ├── mdb_load.c
-│   ├── mdb_drop.c
-│   ├── mdb_stat.c
+│   ├── fds_drop.cpp
+│   ├── fds_stat.cpp
 │   └── mplay.c
 ├── tests/
 │   ├── doctest/         # C++ unit tests
@@ -84,5 +84,5 @@ Located in `build/`:
 
 ## Windows Notes
 
-- Some utilities (mdb_stat, mdb_dump, mdb_load, mdb_drop) excluded on MSVC due to missing getopt
+- Some utilities (fds_stat, mdb_dump, mdb_load, fds_drop) excluded on MSVC due to missing getopt
 - please.py auto-detects MSVC toolchain and fixes PATH to avoid Git's link.exe conflict

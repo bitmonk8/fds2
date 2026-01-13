@@ -118,11 +118,11 @@ lmdb_dep = declare_dependency(
 
 # Utility programs
 utilities = [
-  'mdb_stat',
+  'fds_stat',
   'mdb_copy',
   'mdb_dump',
   'mdb_load',
-  'mdb_drop',
+  'fds_drop',
 ]
 
 foreach util : utilities

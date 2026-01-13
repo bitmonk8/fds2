@@ -5,9 +5,9 @@
 	<filename>mdb_copy.1</filename>
   </compound>
   <compound kind="page">
-    <name>mdb_drop_1</name>
-	<title>mdb_drop - database delete tool</title>
-	<filename>mdb_drop.1</filename>
+    <name>fds_drop_1</name>
+	<title>fds_drop - database delete tool</title>
+	<filename>fds_drop.1</filename>
   </compound>
   <compound kind="page">
     <name>mdb_dump_1</name>
@@ -20,8 +20,8 @@
 	<filename>mdb_load.1</filename>
   </compound>
   <compound kind="page">
-    <name>mdb_stat_1</name>
-	<title>mdb_stat - environment status tool</title>
-	<filename>mdb_stat.1</filename>
+    <name>fds_stat_1</name>
+	<title>fds_stat - environment status tool</title>
+	<filename>fds_stat.1</filename>
   </compound>
 </tagfile>

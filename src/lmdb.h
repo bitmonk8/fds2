@@ -52,7 +52,7 @@
  *	  stale locks can block further operation.
  *
  *	  Fix: Check for stale readers periodically, using the
- *	  #fds_reader_check function or the \ref mdb_stat_1 "mdb_stat" tool.
+ *	  #fds_reader_check function or the \ref fds_stat_1 "fds_stat" tool.
  *	  Stale writers will be cleared automatically on most systems:
  *	  - Windows - automatic
  *	  - BSD, systems using SysV semaphores - automatic
@@ -1712,7 +1712,7 @@ int	fds_reader_check(FDS_db *env, int *dead);
 	\li \ref mdb_copy_1
 	\li \ref mdb_dump_1
 	\li \ref mdb_load_1
-	\li \ref mdb_stat_1
+	\li \ref fds_stat_1
 */
 
 #ifdef __cplusplus
