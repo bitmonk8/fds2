@@ -19,7 +19,7 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
+#include "internal.h"
 
 /*============================================================================
  * Forward Declarations

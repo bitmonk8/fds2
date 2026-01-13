@@ -31,7 +31,7 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_node.h"
+#include "node.h"
 
 /*
  * The implementations for the following functions are in mdb_node.inc:

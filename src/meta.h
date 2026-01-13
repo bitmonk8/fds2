@@ -22,7 +22,7 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
+#include "internal.h"
 
 /*============================================================================
  * Database Info Structure

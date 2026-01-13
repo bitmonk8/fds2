@@ -19,6 +19,6 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_meta.h"
+#include "meta.h"
 
 /* Future: Move meta page operations here when FDS_db is extracted */

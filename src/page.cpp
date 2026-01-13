@@ -19,13 +19,13 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_page.h"
-#include "mdb_node.h"
-#include "mdb_cursor.h"
-#include "mdb_txn.h"
-#include "mdb_env.h"
-#include "mdb_meta.h"
-#include "mdb_util.h"
+#include "page.h"
+#include "node.h"
+#include "cursor.h"
+#include "txn.h"
+#include "env.h"
+#include "meta.h"
+#include "util.h"
 
 // Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
 // Public: Called by fds_page_search() after root is loaded. Cursor stack built on success.

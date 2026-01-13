@@ -28,15 +28,15 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_cursor.h"
-#include "mdb_scope_exit.h"
-#include "mdb_xcursor.h"
-#include "mdb_env.h"
-#include "mdb_page.h"
-#include "mdb_node.h"
-#include "mdb_btree.h"
-#include "mdb_freelist.h"
-#include "mdb_util.h"
+#include "cursor.h"
+#include "scope_exit.h"
+#include "xcursor.h"
+#include "env.h"
+#include "page.h"
+#include "node.h"
+#include "btree.h"
+#include "freelist.h"
+#include "util.h"
 
 /*============================================================================
  * Local Macros

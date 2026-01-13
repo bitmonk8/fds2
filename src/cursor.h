@@ -24,7 +24,7 @@
  */
 #pragma once
 
-#include "mdb_txn.h"       /* For FDS_txn, FDS_dbx, FDS_dbi, TxnFlags, CURSOR_STACK */
+#include "txn.h"       /* For FDS_txn, FDS_dbx, FDS_dbi, TxnFlags, CURSOR_STACK */
 
 /*============================================================================
  * Forward Declarations

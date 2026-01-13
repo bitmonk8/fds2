@@ -17,6 +17,6 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_lock.h"
+#include "lock.h"
 
 /* Future: Move mutex/semaphore operations here */

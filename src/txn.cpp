@@ -21,13 +21,13 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_txn.h"
-#include "mdb_cursor.h"
-#include "mdb_env.h"
-#include "mdb_xcursor.h"
-#include "mdb_freelist.h"
-#include "mdb_dbi.h"
-#include "mdb_util.h"
+#include "txn.h"
+#include "cursor.h"
+#include "env.h"
+#include "xcursor.h"
+#include "freelist.h"
+#include "dbi.h"
+#include "util.h"
 
 /*============================================================================
  * Cursor Management Functions (for transactions)

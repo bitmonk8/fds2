@@ -20,9 +20,9 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_lock.h"
-#include "mdb_meta.h"
+#include "internal.h"
+#include "lock.h"
+#include "meta.h"
 
 /*============================================================================
  * Forward Declarations

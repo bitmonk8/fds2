@@ -18,8 +18,8 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_platform.h"
+#include "internal.h"
+#include "platform.h"
 
 /** @defgroup lock_structures Lock Structures
  *	Structures used for the reader lock table.

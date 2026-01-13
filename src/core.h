@@ -27,7 +27,7 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
+#include "internal.h"
 
 /* Core implementation constants */
 

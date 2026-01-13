@@ -18,8 +18,8 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_platform.h"  /* For pthread_mutex_t, pthread_cond_t on Windows */
+#include "internal.h"
+#include "platform.h"  /* For pthread_mutex_t, pthread_cond_t on Windows */
 
 #include <atomic>
 

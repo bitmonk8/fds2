@@ -32,21 +32,21 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
-#include "mdb_internal.h"
-#include "mdb_platform.h"
-#include "mdb_util.h"
-#include "mdb_lock.h"
-#include "mdb_meta.h"
-#include "mdb_freelist.h"
-#include "mdb_page.h"
-#include "mdb_node.h"
-#include "mdb_btree.h"
-#include "mdb_txn.h"
+#include "internal.h"
+#include "platform.h"
+#include "util.h"
+#include "lock.h"
+#include "meta.h"
+#include "freelist.h"
+#include "page.h"
+#include "node.h"
+#include "btree.h"
+#include "txn.h"
 
-#include "mdb_cursor.h"
-#include "mdb_env.h"
-#include "mdb_dbi.h"
-#include "mdb_scope_exit.h"
+#include "cursor.h"
+#include "env.h"
+#include "dbi.h"
+#include "scope_exit.h"
 /* Page-related definitions (PageFlags, FDS_page, etc.) now in mdb_page.h */
 /* Transaction-related definitions (FDS_txn, FDS_ntxn, etc.) now in mdb_txn.h */
 
@@ -62,7 +62,7 @@
 /* CursorFlags enum, FDS_cursor struct, cursor macros now in mdb_cursor.h */
 
 /* FDS_xcursor struct and macros now in mdb_xcursor.h */
-#include "mdb_xcursor.h"
+#include "xcursor.h"
 
 /* FDS_pgstate struct now in mdb_txn.h */
 

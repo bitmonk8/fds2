@@ -16,7 +16,7 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_util.h"
+#include "util.h"
 
 /*============================================================================
  * Error Strings

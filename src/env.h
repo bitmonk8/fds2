@@ -19,11 +19,11 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_lock.h"      /* For FDS_txninfo, fds_mutex_t */
-#include "mdb_meta.h"      /* For FDS_meta, FDS_pgstate */
-#include "mdb_txn.h"       /* For FDS_txn, FDS_dbx */
-#include "mdb_page.h"      /* For FDS_page */
+#include "internal.h"
+#include "lock.h"      /* For FDS_txninfo, fds_mutex_t */
+#include "meta.h"      /* For FDS_meta, FDS_pgstate */
+#include "txn.h"       /* For FDS_txn, FDS_dbx */
+#include "page.h"      /* For FDS_page */
 
 #include <atomic>
 

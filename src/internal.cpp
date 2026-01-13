@@ -19,7 +19,7 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_internal.h"
+#include "internal.h"
 
 /* This file intentionally has minimal implementation.
  * mdb_internal.h contains macros, constants, and typedefs that

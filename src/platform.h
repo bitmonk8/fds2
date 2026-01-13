@@ -18,7 +18,7 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
+#include "internal.h"
 
 /* Forward declarations needed for platform functions */
 struct FDS_db;

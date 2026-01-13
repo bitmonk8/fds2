@@ -15,7 +15,7 @@
  * top-level directory of the distribution or, alternatively, at
  * <http://www.OpenLDAP.org/license.html>.
  */
-#include "mdb_platform.h"
+#include "platform.h"
 
 /*============================================================================
  * Windows NT API Function Pointers

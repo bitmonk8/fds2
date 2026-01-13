@@ -17,18 +17,18 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_dbi.h"
-#include "mdb_scope_exit.h"
-#include "mdb_env.h"        /* For FDS_db, fds_table_stat0 */
-#include "mdb_txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
-#include "mdb_cursor.h"     /* For FDS_cursor, cursor functions */
-#include "mdb_xcursor.h"    /* For FDS_xcursor, fds_xcursor_init1 */
-#include "mdb_page.h"       /* For FDS_page, fds_page_search, fds_page_get */
-#include "mdb_node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
-#include "mdb_meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
-#include "mdb_util.h"       /* For comparison functions */
-#include "mdb_btree.h"      /* For fds_cursor_copy */
-#include "mdb_freelist.h"   /* For fds_midl_* functions */
+#include "dbi.h"
+#include "scope_exit.h"
+#include "env.h"        /* For FDS_db, fds_table_stat0 */
+#include "txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
+#include "cursor.h"     /* For FDS_cursor, cursor functions */
+#include "xcursor.h"    /* For FDS_xcursor, fds_xcursor_init1 */
+#include "page.h"       /* For FDS_page, fds_page_search, fds_page_get */
+#include "node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
+#include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
+#include "util.h"       /* For comparison functions */
+#include "btree.h"      /* For fds_cursor_copy */
+#include "freelist.h"   /* For fds_midl_* functions */
 
 #if FDS_DEBUG
 /** Format a data item for debug output.

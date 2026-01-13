@@ -17,13 +17,13 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_env.h"
-#include "mdb_page.h"    /* For FDS_page, FDS_node, page macros */
-#include "mdb_node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
-#include "mdb_cursor.h"  /* For FDS_cursor, fds_cursor_init, fds_cursor_sibling */
-#include "mdb_xcursor.h" /* For FDS_xcursor */
-#include "mdb_util.h"    /* For fds_strerror */
-#include "mdb_scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
+#include "env.h"
+#include "page.h"    /* For FDS_page, FDS_node, page macros */
+#include "node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
+#include "cursor.h"  /* For FDS_cursor, fds_cursor_init, fds_cursor_sibling */
+#include "xcursor.h" /* For FDS_xcursor */
+#include "util.h"    /* For fds_strerror */
+#include "scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
 
 #ifdef BROKEN_FDATASYNC
 #include <sys/utsname.h>

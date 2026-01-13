@@ -18,9 +18,9 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_page.h"
-#include "mdb_node.h"
+#include "internal.h"
+#include "page.h"
+#include "node.h"
 
 /*============================================================================
  * B-tree Operation Declarations

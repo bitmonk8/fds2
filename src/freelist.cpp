@@ -18,7 +18,7 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_freelist.h"
+#include "freelist.h"
 
 /*
  * Future: Move these functions here from mdb.cpp:

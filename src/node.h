@@ -19,8 +19,8 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_page.h"
+#include "internal.h"
+#include "page.h"
 
 /*============================================================================
  * Node Flags

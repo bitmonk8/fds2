@@ -16,14 +16,14 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_btree.h"
-#include "mdb_scope_exit.h"
-#include "mdb_cursor.h"
-#include "mdb_txn.h"
-#include "mdb_env.h"
-#include "mdb_freelist.h"
-#include "mdb_xcursor.h"
-#include "mdb_util.h"
+#include "btree.h"
+#include "scope_exit.h"
+#include "cursor.h"
+#include "txn.h"
+#include "env.h"
+#include "freelist.h"
+#include "xcursor.h"
+#include "util.h"
 
 /*============================================================================
  * Cursor Helper Functions

@@ -23,12 +23,12 @@
  */
 #pragma once
 
-#include "mdb_internal.h"
-#include "mdb_cursor.h"    /* For FDS_cursor, CursorFlags, C_INITIALIZED */
-#include "mdb_meta.h"      /* For FDS_dbi */
-/* mdb_txn.h is included by mdb_cursor.h */
-#include "mdb_page.h"      /* For FDS_page, NUMKEYS, COPY_PGNO, MP_PGNO */
-#include "mdb_node.h"      /* For FDS_node, F_DUPDATA, F_SUBDATA, NODEDATA, NODEPTR */
+#include "internal.h"
+#include "cursor.h"    /* For FDS_cursor, CursorFlags, C_INITIALIZED */
+#include "meta.h"      /* For FDS_dbi */
+/* txn.h is included by cursor.h */
+#include "page.h"      /* For FDS_page, NUMKEYS, COPY_PGNO, MP_PGNO */
+#include "node.h"      /* For FDS_node, F_DUPDATA, F_SUBDATA, NODEDATA, NODEPTR */
 
 /*============================================================================
  * XCursor Structure

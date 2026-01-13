@@ -17,15 +17,15 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#include "mdb_copy.h"
-#include "mdb_env.h"
-#include "mdb_txn.h"
-#include "mdb_cursor.h"
-#include "mdb_page.h"
-#include "mdb_node.h"
-#include "mdb_meta.h"
-#include "mdb_lock.h"
-#include "mdb_scope_exit.h"
+#include "copy.h"
+#include "env.h"
+#include "txn.h"
+#include "cursor.h"
+#include "page.h"
+#include "node.h"
+#include "meta.h"
+#include "lock.h"
+#include "scope_exit.h"
 
 /** Limit of write size per call for copy operations */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
