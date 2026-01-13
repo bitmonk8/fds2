@@ -144,7 +144,7 @@ fds_txn_renew0(FDS_txn *txn)
 	unsigned int flags = txn->mt_flags;
 	int new_notls = 0;
 
-	if ((flags &= MDB_TXN_RDONLY) != 0) {
+	if ((flags &= FDS_TXN_RDONLY) != 0) {
 		if (!ti) {
 			meta = fds_db_pick_meta(env);
 			txn->mt_txnid = meta->mm_txnid;
@@ -156,8 +156,8 @@ fds_txn_renew0(FDS_txn *txn)
 				if (r->mr_pid != env->me_pid || r->mr_txnid != (txnid_t)-1)
 					return FDS_BAD_RSLOT;
 			} else {
-				const MDB_PID_T pid = env->me_pid;
-				const MDB_THR_T tid = pthread_self();
+				const FDS_PID_T pid = env->me_pid;
+				const FDS_THR_T tid = pthread_self();
 				const mdb_mutexref_t rmutex = env->me_rmutex;
 
 				if (!env->me_live_reader) {
@@ -231,14 +231,14 @@ fds_txn_renew0(FDS_txn *txn)
 			txn->mt_txnid = meta->mm_txnid;
 		}
 		txn->mt_txnid++;
-#if MDB_DEBUG
+#if FDS_DEBUG
 		if (txn->mt_txnid == mdb_debug_start)
 			mdb_debug = MDB_DBG_INFO;
 #endif
 		txn->mt_child = nullptr;
 		txn->mt_loose_pgs = nullptr;
 		txn->mt_loose_count = 0;
-		txn->mt_dirty_room = MDB_IDL_UM_MAX;
+		txn->mt_dirty_room = FDS_IDL_UM_MAX;
 		txn->mt_u.dirty_list = env->me_dirty_list;
 		txn->mt_u.dirty_list[0].mid = 0;
 		txn->mt_free_pgs = env->me_free_pgs;
@@ -253,7 +253,7 @@ fds_txn_renew0(FDS_txn *txn)
 
 	/* Moved to here to avoid a data race in read TXNs */
 	txn->mt_next_pgno = meta->mm_last_pg+1;
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	txn->mt_last_pgno = txn->mt_next_pgno - 1;
 #endif
 
@@ -264,7 +264,7 @@ fds_txn_renew0(FDS_txn *txn)
 	for (unsigned int dbIdx = CORE_DBS; dbIdx < txn->mt_numdbs; dbIdx++) {
 		const uint16_t dbFlags = env->me_dbflags[dbIdx];
 		txn->mt_dbs[dbIdx].md_flags = dbFlags & PERSISTENT_FLAGS;
-		txn->mt_dbflags[dbIdx] = (dbFlags & MDB_VALID) ? DB_VALID|DB_USRVALID|DB_STALE : 0;
+		txn->mt_dbflags[dbIdx] = (dbFlags & FDS_VALID) ? DB_VALID|DB_USRVALID|DB_STALE : 0;
 	}
 	txn->mt_dbflags[MAIN_TID] = DB_VALID|DB_USRVALID;
 	txn->mt_dbflags[FREE_TID] = DB_VALID;
@@ -278,7 +278,7 @@ fds_txn_renew0(FDS_txn *txn)
 	} else {
 		return FDS_SUCCESS;
 	}
-	fds_txn_end(txn, new_notls /*0 or MDB_END_SLOT*/ | MDB_END_FAIL_BEGIN);
+	fds_txn_end(txn, new_notls /*0 or FDS_END_SLOT*/ | FDS_END_FAIL_BEGIN);
 	return rc;
 }
 
@@ -289,13 +289,13 @@ fds_txn_renew0(FDS_txn *txn)
 int
 fds_txn_renew(FDS_txn *txn)
 {
-	if (!txn || !F_ISSET(txn->mt_flags, MDB_TXN_RDONLY|MDB_TXN_FINISHED))
+	if (!txn || !F_ISSET(txn->mt_flags, FDS_TXN_RDONLY|FDS_TXN_FINISHED))
 		return EINVAL;
 
 	const int rc = fds_txn_renew0(txn);
 	if (rc == FDS_SUCCESS) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
-			txn->mt_txnid, (txn->mt_flags & MDB_TXN_RDONLY) ? 'r' : 'w',
+			txn->mt_txnid, (txn->mt_flags & FDS_TXN_RDONLY) ? 'r' : 'w',
 			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	return rc;
@@ -318,7 +318,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	FDS_txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
-	flags &= MDB_TXN_BEGIN_FLAGS;
+	flags &= FDS_TXN_BEGIN_FLAGS;
 	flags |= env->me_flags & FDS_WRITEMAP;
 
 	if (env->me_flags & FDS_RDONLY & ~flags) /* write txn in RDONLY env */
@@ -327,8 +327,8 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	if (parent) {
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
-		if (flags & (FDS_RDONLY|FDS_WRITEMAP|MDB_TXN_BLOCKED)) {
-			return (parent->mt_flags & MDB_TXN_RDONLY) ? EINVAL : FDS_BAD_TXN;
+		if (flags & (FDS_RDONLY|FDS_WRITEMAP|FDS_TXN_BLOCKED)) {
+			return (parent->mt_flags & FDS_TXN_RDONLY) ? EINVAL : FDS_BAD_TXN;
 		}
 		/* Child txns save MDB_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(FDS_cursor *)+1));
@@ -347,15 +347,15 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		DPRINTF(("calloc: %s", strerror(errno)));
 		return ENOMEM;
 	}
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	if (!parent) {
-		txn->mt_rpages = malloc(MDB_TRPAGE_SIZE * sizeof(MDB_ID3));
+		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(MDB_ID3));
 		if (!txn->mt_rpages) {
 			free(txn);
 			return ENOMEM;
 		}
 		txn->mt_rpages[0].mid = 0;
-		txn->mt_rpcheck = MDB_TRPAGE_SIZE/2;
+		txn->mt_rpcheck = FDS_TRPAGE_SIZE/2;
 	}
 #endif
 	txn->mt_dbxs = env->me_dbxs;	/* static */
@@ -367,9 +367,9 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	if (parent) {
 		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
-		txn->mt_u.dirty_list = (MDB_ID2L)malloc(sizeof(MDB_ID2)*MDB_IDL_UM_SIZE);
+		txn->mt_u.dirty_list = (MDB_ID2L)malloc(sizeof(MDB_ID2)*FDS_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
-			!(txn->mt_free_pgs = mdb_midl_alloc(MDB_IDL_UM_MAX)))
+			!(txn->mt_free_pgs = mdb_midl_alloc(FDS_IDL_UM_MAX)))
 		{
 			free(txn->mt_u.dirty_list);
 			free(txn);
@@ -380,11 +380,11 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		txn->mt_u.dirty_list[0].mid = 0;
 		txn->mt_spill_pgs = nullptr;
 		txn->mt_next_pgno = parent->mt_next_pgno;
-		parent->mt_flags |= MDB_TXN_HAS_CHILD;
+		parent->mt_flags |= FDS_TXN_HAS_CHILD;
 		parent->mt_child = txn;
 		txn->mt_parent = parent;
 		txn->mt_numdbs = parent->mt_numdbs;
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 		txn->mt_rpages = parent->mt_rpages;
 #endif
 		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(MDB_db));
@@ -395,7 +395,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		MDB_ntxn *const ntxn = (MDB_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
 		if (env->me_pghead) {
-			const int pgheadSize = (int)MDB_IDL_SIZEOF(env->me_pghead);
+			const int pgheadSize = (int)FDS_IDL_SIZEOF(env->me_pghead);
 			env->me_pghead = mdb_midl_alloc((int)env->me_pghead[0]);
 			if (env->me_pghead)
 				memcpy(env->me_pghead, ntxn->mnt_pgstate.mf_pghead, pgheadSize);
@@ -405,7 +405,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		if (!rc)
 			rc = fds_cursor_shadow(parent, txn);
 		if (rc)
-			fds_txn_end(txn, MDB_END_FAIL_BEGINCHILD);
+			fds_txn_end(txn, FDS_END_FAIL_BEGINCHILD);
 	} else { /* FDS_RDONLY */
 		txn->mt_dbiseqs = env->me_dbiseqs;
 renew:
@@ -424,7 +424,7 @@ renew:
 			txn->mt_txnid, (flags & FDS_RDONLY) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
-	MDB_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
+	FDS_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
 
 	return rc;
 }
@@ -474,7 +474,7 @@ mdb_dbis_update(FDS_txn *txn, int keep)
 	for (int i = static_cast<int>(n); --i >= CORE_DBS;) {
 		if (tdbflags[i] & DB_NEW) {
 			if (keep) {
-				env->me_dbflags[i] = txn->mt_dbs[i].md_flags | MDB_VALID;
+				env->me_dbflags[i] = txn->mt_dbs[i].md_flags | FDS_VALID;
 			} else {
 				char *const ptr = (char *)env->me_dbxs[i].md_name.mv_data;
 				if (ptr) {
@@ -496,8 +496,8 @@ mdb_dbis_update(FDS_txn *txn, int keep)
  *============================================================================*/
 
 // Purpose: End a transaction with specified cleanup mode
-// Public: Internal function. mode contains operation code (MDB_END_COMMITTED, MDB_END_ABORT, etc.)
-//         plus flags (MDB_END_UPDATE, MDB_END_FREE, MDB_END_SLOT).
+// Public: Internal function. mode contains operation code (FDS_END_COMMITTED, FDS_END_ABORT, etc.)
+//         plus flags (FDS_END_UPDATE, FDS_END_FREE, FDS_END_SLOT).
 // Internal: Calls mdb_dbis_update() first. For read txns: releases reader slot. For write txns:
 //           closes cursors, frees dirty list (non-WRITEMAP), frees spill list, restores parent
 //           state if nested, releases write mutex if root txn. Frees txn struct unless me_txn0.
@@ -510,42 +510,42 @@ void
 fds_txn_end(FDS_txn *txn, unsigned mode)
 {
 	FDS_db	*const env = txn->mt_env;
-#if MDB_DEBUG
-	static const char *const names[] = MDB_END_NAMES;
+#if FDS_DEBUG
+	static const char *const names[] = FDS_END_NAMES;
 #endif
 
 	/* Export or close DBI handles opened in this txn */
-	mdb_dbis_update(txn, static_cast<int>(mode & MDB_END_UPDATE));
+	mdb_dbis_update(txn, static_cast<int>(mode & FDS_END_UPDATE));
 
 	DPRINTF(("%s txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
-		names[mode & MDB_END_OPMASK],
-		txn->mt_txnid, (txn->mt_flags & MDB_TXN_RDONLY) ? 'r' : 'w',
+		names[mode & FDS_END_OPMASK],
+		txn->mt_txnid, (txn->mt_flags & FDS_TXN_RDONLY) ? 'r' : 'w',
 		(void *) txn, (void *)env, txn->mt_dbs[MAIN_TID].md_root));
 
-	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
+	if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY)) {
 		if (txn->mt_u.reader) {
 			txn->mt_u.reader->mr_txnid = (txnid_t)-1;
 			if (!(env->me_flags & FDS_NOTLS)) {
 				txn->mt_u.reader = nullptr; /* txn does not own reader */
-			} else if (mode & MDB_END_SLOT) {
+			} else if (mode & FDS_END_SLOT) {
 				txn->mt_u.reader->mr_pid = 0;
 				txn->mt_u.reader = nullptr;
-			} /* else txn owns the slot until it does MDB_END_SLOT */
+			} /* else txn owns the slot until it does FDS_END_SLOT */
 		}
 		txn->mt_numdbs = 0;		/* prevent further DBI activity */
-		txn->mt_flags |= MDB_TXN_FINISHED;
+		txn->mt_flags |= FDS_TXN_FINISHED;
 
-	} else if (!F_ISSET(txn->mt_flags, MDB_TXN_FINISHED)) {
+	} else if (!F_ISSET(txn->mt_flags, FDS_TXN_FINISHED)) {
 		pgno_t *const pghead = env->me_pghead;
 
-		if (!(mode & MDB_END_UPDATE)) /* !(already closed cursors) */
+		if (!(mode & FDS_END_UPDATE)) /* !(already closed cursors) */
 			mdb_cursors_close(txn, 0);
 		if (!(env->me_flags & FDS_WRITEMAP)) {
 			mdb_dlist_free(txn);
 		}
 
 		txn->mt_numdbs = 0;
-		txn->mt_flags = MDB_TXN_FINISHED;
+		txn->mt_flags = FDS_TXN_FINISHED;
 		mdb_midl_free(txn->mt_spill_pgs);
 
 		if (!txn->mt_parent) {
@@ -563,7 +563,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 				UNLOCK_MUTEX(env->me_wmutex);
 		} else {
 			txn->mt_parent->mt_child = nullptr;
-			txn->mt_parent->mt_flags &= ~MDB_TXN_HAS_CHILD;
+			txn->mt_parent->mt_flags &= ~FDS_TXN_HAS_CHILD;
 			env->me_pgstate = ((MDB_ntxn *)txn)->mnt_pgstate;
 			mdb_midl_free(txn->mt_free_pgs);
 			free(txn->mt_u.dirty_list);
@@ -571,14 +571,14 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 
 		mdb_midl_free(pghead);
 	}
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	if (!txn->mt_parent) {
 		MDB_ID3L const el = env->me_rpages;
 		MDB_ID3L const tl = txn->mt_rpages;
 		const unsigned int pageCount = tl[0].mid;
 		pthread_mutex_lock(&env->me_rpmutex);
 		for (unsigned int pageIdx = 1; pageIdx <= pageCount; pageIdx++) {
-			if (tl[pageIdx].mid & (MDB_RPAGE_CHUNK-1)) {
+			if (tl[pageIdx].mid & (FDS_RPAGE_CHUNK-1)) {
 				/* tmp overflow pages that we didn't share in env */
 				munmap(tl[pageIdx].mptr, tl[pageIdx].mcnt * env->me_psize);
 			} else {
@@ -593,18 +593,18 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 		}
 		pthread_mutex_unlock(&env->me_rpmutex);
 		tl[0].mid = 0;
-		if (mode & MDB_END_FREE)
+		if (mode & FDS_END_FREE)
 			free(tl);
 	}
 #endif
-	if (mode & MDB_END_FREE)
+	if (mode & FDS_END_FREE)
 		free(txn);
 }
 
 // Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
 // Public: Only valid for read-only transactions. After reset, use fds_txn_renew() to reactivate.
 //         No-op if txn is NULL or not read-only.
-// Internal: Calls fds_txn_end() with MDB_END_RESET mode, which releases reader lock but
+// Internal: Calls fds_txn_end() with FDS_END_RESET mode, which releases reader lock but
 //           doesn't free the txn struct.
 void
 fds_txn_reset(FDS_txn *txn)
@@ -613,10 +613,10 @@ fds_txn_reset(FDS_txn *txn)
 		return;
 
 	/* This call is only valid for read-only txns */
-	if (!(txn->mt_flags & MDB_TXN_RDONLY))
+	if (!(txn->mt_flags & FDS_TXN_RDONLY))
 		return;
 
-	fds_txn_end(txn, MDB_END_RESET);
+	fds_txn_end(txn, FDS_END_RESET);
 }
 
 /*============================================================================
@@ -636,7 +636,7 @@ fds_txn_abort_inner(FDS_txn *txn)
 	if (txn->mt_child)
 		fds_txn_abort_inner(txn->mt_child);
 
-	fds_txn_end(txn, MDB_END_ABORT|MDB_END_SLOT|MDB_END_FREE);
+	fds_txn_end(txn, FDS_END_ABORT|FDS_END_SLOT|FDS_END_FREE);
 }
 
 // Purpose: Abort a transaction, discarding all changes
@@ -646,7 +646,7 @@ fds_txn_abort_inner(FDS_txn *txn)
 void
 fds_txn_abort(FDS_txn *txn)
 {
-	MDB_TRACE(("%p", txn));
+	FDS_TRACE(("%p", txn));
 	fds_txn_abort_inner(txn);
 }
 
@@ -667,7 +667,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		return EINVAL;
 
 	/* fds_txn_end() mode for a commit which writes nothing */
-	unsigned int end_mode = MDB_END_EMPTY_COMMIT|MDB_END_UPDATE|MDB_END_SLOT|MDB_END_FREE;
+	unsigned int end_mode = FDS_END_EMPTY_COMMIT|FDS_END_UPDATE|FDS_END_SLOT|FDS_END_FREE;
 
 	if (txn->mt_child) {
 		int rc = fds_txn_commit_inner(txn->mt_child);
@@ -679,15 +679,15 @@ fds_txn_commit_inner(FDS_txn *txn)
 
 	FDS_db* env = txn->mt_env;
 
-	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
+	if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY)) {
 		fds_txn_end(txn, end_mode);
 		return FDS_SUCCESS;
 	}
 
-	if (txn->mt_flags & (MDB_TXN_FINISHED|MDB_TXN_ERROR)) {
+	if (txn->mt_flags & (FDS_TXN_FINISHED|FDS_TXN_ERROR)) {
 		DPUTS("txn has failed/finished, can't commit");
 		if (txn->mt_parent)
-			txn->mt_parent->mt_flags |= MDB_TXN_ERROR;
+			txn->mt_parent->mt_flags |= FDS_TXN_ERROR;
 		fds_txn_abort_inner(txn);
 		return FDS_BAD_TXN;
 	}
@@ -705,7 +705,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		}
 		mdb_midl_free(txn->mt_free_pgs);
 		/* Failures after this must either undo the changes
-		 * to the parent or set MDB_TXN_ERROR in the parent.
+		 * to the parent or set FDS_TXN_ERROR in the parent.
 		 */
 
 		parent->mt_next_pgno = txn->mt_next_pgno;
@@ -786,7 +786,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 				}
 			}
 		} else { /* Simplify the above for single-ancestor case */
-			len = MDB_IDL_UM_MAX - txn->mt_dirty_room;
+			len = FDS_IDL_UM_MAX - txn->mt_dirty_room;
 		}
 		/* Merge our dirty list with parent's */
 		y = (unsigned)src[0].mid;
@@ -807,7 +807,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 				/* TODO: Prevent failure here, so parent does not fail */
 				rc = mdb_midl_append_list(&parent->mt_spill_pgs, txn->mt_spill_pgs);
 				if (rc)
-					parent->mt_flags |= MDB_TXN_ERROR;
+					parent->mt_flags |= FDS_TXN_ERROR;
 				mdb_midl_free(txn->mt_spill_pgs);
 				mdb_midl_sort(parent->mt_spill_pgs);
 			} else {
@@ -837,7 +837,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	mdb_cursors_close(txn, 0);
 
 	if (!txn->mt_u.dirty_list[0].mid &&
-		!(txn->mt_flags & (MDB_TXN_DIRTY|MDB_TXN_SPILLS))) {
+		!(txn->mt_flags & (FDS_TXN_DIRTY|FDS_TXN_SPILLS))) {
 		fds_txn_end(txn, end_mode);
 		return FDS_SUCCESS;
 	}
@@ -880,7 +880,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	env->me_pghead = nullptr;
 	mdb_midl_shrink(&txn->mt_free_pgs);
 
-#if (MDB_DEBUG) > 2
+#if (FDS_DEBUG) > 2
 	mdb_audit(txn);
 #endif
 
@@ -892,7 +892,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		}
 	}
 
-	if (!F_ISSET(txn->mt_flags, MDB_TXN_NOSYNC)) {
+	if (!F_ISSET(txn->mt_flags, FDS_TXN_NOSYNC)) {
 		int rc = fds_db_sync0(env, 0, txn->mt_next_pgno);
 		if (rc) {
 			fds_txn_abort_inner(txn);
@@ -908,7 +908,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		}
 	}
 
-	end_mode = MDB_END_COMMITTED|MDB_END_UPDATE;
+	end_mode = FDS_END_COMMITTED|FDS_END_UPDATE;
 	if (env->me_flags & FDS_PREVSNAPSHOT) {
 		if (!(env->me_flags & FDS_NOLOCK)) {
 			int excl;
@@ -932,6 +932,6 @@ fds_txn_commit_inner(FDS_txn *txn)
 int
 fds_txn_commit(FDS_txn *txn)
 {
-	MDB_TRACE(("%p", txn));
+	FDS_TRACE(("%p", txn));
 	return fds_txn_commit_inner(txn);
 }

@@ -21,7 +21,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 
 **Usage Constraints:**
 - Cursor must be opened within active transaction
-- Write operations require write transaction (not MDB_TXN_RDONLY)
+- Write operations require write transaction (not FDS_TXN_RDONLY)
 - Cursor becomes invalid if transaction is aborted/reset
 - For DUPSORT databases, use FDS_GET_BOTH to position on specific key+data pair
 

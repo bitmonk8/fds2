@@ -105,7 +105,7 @@ This module acts as a coordination hub:
 
 | File | Contents |
 |------|----------|
-| `mdb_core.h` | Constants (`MDB_COMMIT_PAGES`, `MAX_WRITE`), module references |
+| `mdb_core.h` | Constants (`FDS_COMMIT_PAGES`, `MAX_WRITE`), module references |
 | `mdb_core.cpp` | Primary implementations (~2700 lines) |
 
 ### Page Allocation Strategy

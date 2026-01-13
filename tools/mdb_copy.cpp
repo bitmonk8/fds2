@@ -41,7 +41,7 @@ int main(int argc,char * argv[])
 		else if (argv[1][1] == 'c' && argv[1][2] == '\0')
 			cpflags |= FDS_CP_COMPACT;
 		else if (argv[1][1] == 'V' && argv[1][2] == '\0') {
-			printf("%s\n", MDB_VERSION_STRING);
+			printf("%s\n", FDS_VERSION_STRING);
 			exit(0);
 		} else
 			argc = 0;

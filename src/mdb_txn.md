@@ -192,5 +192,5 @@ Read-only transactions acquire slots in the shared reader table:
 - `mt_numdbs` only increases within a transaction; DB handles never shrink
 - Write transactions own the dirty list; read transactions never modify pages
 - Nested transaction's dirty pages must not conflict with parent's spill list
-- `MDB_TXN_BLOCKED` prevents operations when txn is finished, errored, or has child
+- `FDS_TXN_BLOCKED` prevents operations when txn is finished, errored, or has child
 - Reader slots with `mr_txnid != -1` block page reclamation of that snapshot

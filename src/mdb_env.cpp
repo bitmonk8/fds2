@@ -62,10 +62,10 @@ int mdb_sec_inited;
 char * ESECT
 fds_version(int *major, int *minor, int *patch)
 {
-	if (major) *major = MDB_VERSION_MAJOR;
-	if (minor) *minor = MDB_VERSION_MINOR;
-	if (patch) *patch = MDB_VERSION_PATCH;
-	return (char *)MDB_VERSION_STRING;
+	if (major) *major = FDS_VERSION_MAJOR;
+	if (minor) *minor = FDS_VERSION_MINOR;
+	if (patch) *patch = FDS_VERSION_PATCH;
+	return (char *)FDS_VERSION_STRING;
 }
 
 /*============================================================================
@@ -95,11 +95,11 @@ mdb_assert_fail(FDS_db *env, const char *expr_txt,
  * Debug Functions
  *============================================================================*/
 
-#if MDB_DEBUG
+#if FDS_DEBUG
 /** Return the page number of \b mp which may be sub-page, for debug output */
 // Purpose: Extract page number from a page structure for debug output.
 // Internal: Handles both regular pages and sub-pages (which store pgno differently).
-//           Only compiled when MDB_DEBUG is enabled.
+//           Only compiled when FDS_DEBUG is enabled.
 pgno_t
 mdb_dbg_pgno(MDB_page *mp)
 {
@@ -115,7 +115,7 @@ mdb_dbg_pgno(MDB_page *mp)
  */
 // Purpose: Convert a key to hexadecimal string representation for debug output.
 // Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
-//           "MDB_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
+//           "FDS_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
 char *
 mdb_dkey(FDS_val *key, char *buf)
 {
@@ -123,7 +123,7 @@ mdb_dkey(FDS_val *key, char *buf)
 		return (char *)"";
 
 	if (key->mv_size > DKBUF_MAXKEYSIZE)
-		return (char *)"MDB_MAXKEYSIZE";
+		return (char *)"FDS_MAXKEYSIZE";
 
 	char *ptr = buf;
 	const unsigned char *c = (const unsigned char *)key->mv_data;
@@ -234,9 +234,9 @@ mdb_page_list(MDB_page *mp)
 	fprintf(stderr, "Total: header %d + contents %d + unused %d\n",
 		IS_LEAF2(mp) ? PAGEHDRSZ : PAGEBASE + MP_LOWER(mp), total, SIZELEFT(mp));
 }
-#endif /* MDB_DEBUG */
+#endif /* FDS_DEBUG */
 
-#if (MDB_DEBUG) > 2
+#if (FDS_DEBUG) > 2
 /** Count all the pages in each DB and in the freelist
  *  and make sure it matches the actual number of pages
  *  being used.
@@ -244,7 +244,7 @@ mdb_page_list(MDB_page *mp)
  */
 // Purpose: Verify database integrity by counting all pages and comparing to next_pgno.
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
-//           Only compiled when MDB_DEBUG > 2. All named DBs must be open for accurate count.
+//           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
 static void mdb_audit(FDS_txn *txn)
 {
@@ -270,7 +270,7 @@ static void mdb_audit(FDS_txn *txn)
 			txn->mt_dbs[i].md_leaf_pages +
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
-			rc = mdb_page_search(&mc, nullptr, MDB_PS_FIRST);
+			rc = mdb_page_search(&mc, nullptr, FDS_PS_FIRST);
 			for (; rc == FDS_SUCCESS; rc = fds_cursor_sibling(&mc, 1)) {
 				MDB_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
@@ -292,7 +292,7 @@ static void mdb_audit(FDS_txn *txn)
 			freecount+count+NUM_METAS, txn->mt_next_pgno);
 	}
 }
-#endif /* (MDB_DEBUG) > 2 */
+#endif /* (FDS_DEBUG) > 2 */
 
 /*============================================================================
  * PID Lock Operations
@@ -312,9 +312,9 @@ static void mdb_audit(FDS_txn *txn)
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
 //           at offset=pid in lockfile. Used by reader slot cleanup (fds_reader_check).
 int
-mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid)
+mdb_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
 {
-#if !(MDB_PIDLOCK)		/* Currently the same as defined(_WIN32) */
+#if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 	int ret = 0;
 	if (op == Pidcheck) {
 		HANDLE h = OpenProcess(env->me_pidquery, FALSE, pid);
@@ -558,10 +558,10 @@ fds_db_create(FDS_db **env)
 	e->me_fd = INVALID_HANDLE_VALUE;
 	e->me_lfd = INVALID_HANDLE_VALUE;
 	e->me_mfd = INVALID_HANDLE_VALUE;
-#ifdef MDB_USE_POSIX_SEM
+#ifdef FDS_USE_POSIX_SEM
 	e->me_rmutex = SEM_FAILED;
 	e->me_wmutex = SEM_FAILED;
-#elif defined MDB_USE_SYSV_SEM
+#elif defined FDS_USE_SYSV_SEM
 	e->me_rmutex->semid = -1;
 	e->me_wmutex->semid = -1;
 #endif
@@ -569,7 +569,7 @@ fds_db_create(FDS_db **env)
 	GET_PAGESIZE(e->me_os_psize);
 	VGMEMP_CREATE(e,0,0);
 	*env = e;
-	MDB_TRACE(("%p", e));
+	FDS_TRACE(("%p", e));
 	return FDS_SUCCESS;
 }
 
@@ -581,7 +581,7 @@ fds_db_create(FDS_db **env)
 // Public: Returns FDS_SUCCESS or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
 // Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
-//           Sets up env->me_map and env->me_metas[0..1] pointers. MDB_VL32 mode maps only meta pages.
+//           Sets up env->me_map and env->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
 int ESECT
 fds_db_map(FDS_db *env, void *addr)
 {
@@ -626,11 +626,11 @@ fds_db_map(FDS_db *env, void *addr)
 	if (rc)
 		return static_cast<int>(mdb_nt2win32(rc));
 	map = addr;
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	msize = NUM_METAS * env->me_psize;
 #endif
 	rc = NtMapViewOfSection(mh, GetCurrentProcess(), &map, 0, 0, nullptr, &msize, ViewUnmap, alloctype, pageprot);
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	env->me_fmh = mh;
 #else
 	NtClose(mh);
@@ -645,7 +645,7 @@ fds_db_map(FDS_db *env, void *addr)
 	if (flags & FDS_NOSYNC)
 		mmap_flags |= MAP_NOSYNC;
 #endif
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	(void) flags;
 	env->me_map = (char *)mmap(addr, NUM_METAS * env->me_psize, prot, mmap_flags,
 		env->me_fd, 0);
@@ -701,7 +701,7 @@ fds_db_map(FDS_db *env, void *addr)
 // Purpose: Set the memory map size (maximum database size) for the environment.
 // Public: Returns FDS_SUCCESS or EINVAL (if active txn exists). Can be called before or after open.
 //         If called after open with size=0, uses current DB size. Size is silently rounded up to fit existing data.
-// Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for MDB_VL32).
+// Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for FDS_VL32).
 //           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
 int ESECT
 fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
@@ -721,8 +721,8 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 			if (size < minsize)
 				size = minsize;
 		}
-#ifndef MDB_VL32
-		/* For MDB_VL32 this bit is a noop since we dynamically remap
+#ifndef FDS_VL32
+		/* For FDS_VL32 this bit is a noop since we dynamically remap
 		 * chunks of the DB anyway.
 		 */
 		munmap(env->me_map, env->me_mapsize);
@@ -731,12 +731,12 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 		const int rc = fds_db_map(env, old);
 		if (rc)
 			return rc;
-#endif /* !MDB_VL32 */
+#endif /* !FDS_VL32 */
 	}
 	env->me_mapsize = size;
 	if (env->me_psize)
 		env->me_maxpg = env->me_mapsize / env->me_psize;
-	MDB_TRACE(("%p, %" Yu"", env, size));
+	FDS_TRACE(("%p, %" Yu"", env, size));
 	return FDS_SUCCESS;
 }
 
@@ -750,7 +750,7 @@ fds_db_set_max_tables(FDS_db *env, FDS_tid dbs)
 	if (env->me_map)
 		return EINVAL;
 	env->me_maxdbs = dbs + CORE_DBS;
-	MDB_TRACE(("%p, %u", env, dbs));
+	FDS_TRACE(("%p, %u", env, dbs));
 	return FDS_SUCCESS;
 }
 
@@ -764,7 +764,7 @@ fds_db_set_max_readers(FDS_db *env, unsigned int readers)
 	if (env->me_map || readers < 1)
 		return EINVAL;
 	env->me_maxreaders = readers;
-	MDB_TRACE(("%p, %u", env, readers));
+	FDS_TRACE(("%p, %u", env, readers));
 	return FDS_SUCCESS;
 }
 
@@ -974,14 +974,14 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 		}
 
 		MDB_meta *const m = (MDB_meta *)METADATA(p);
-		if (m->mm_magic != MDB_MAGIC) {
+		if (m->mm_magic != FDS_MAGIC) {
 			DPUTS("meta has invalid magic");
 			return FDS_INVALID;
 		}
 
-		if (m->mm_version != MDB_DATA_VERSION) {
+		if (m->mm_version != FDS_DATA_VERSION) {
 			DPRINTF(("database is version %u, expected version %u",
-				m->mm_version, MDB_DATA_VERSION));
+				m->mm_version, FDS_DATA_VERSION));
 			return FDS_VERSION_MISMATCH;
 		}
 
@@ -998,8 +998,8 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 void ESECT
 fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
 {
-	meta->mm_magic = MDB_MAGIC;
-	meta->mm_version = MDB_DATA_VERSION;
+	meta->mm_magic = FDS_MAGIC;
+	meta->mm_version = FDS_DATA_VERSION;
 	meta->mm_mapsize = env->me_mapsize;
 	meta->mm_psize = env->me_psize;
 	meta->mm_last_pg = NUM_METAS-1;
@@ -1124,7 +1124,7 @@ fds_db_write_meta(FDS_txn* txn)
 			const int r2 = (ptr - env->me_map) & (env->me_os_psize - 1);
 			ptr -= r2;
 			meta_size += r2;
-			if (MDB_MSYNC(ptr, meta_size, sync_flags)) {
+			if (FDS_MSYNC(ptr, meta_size, sync_flags)) {
 				return fail_exit(ErrCode());
 			}
 		}
@@ -1144,7 +1144,7 @@ fds_db_write_meta(FDS_txn* txn)
 	meta.mm_last_pg = txn->mt_next_pgno - 1;
 	meta.mm_txnid = txn->mt_txnid;
 
-	MDB_OFF_T off = offsetof(MDB_meta, mm_mapsize);
+	FDS_OFF_T off = offsetof(MDB_meta, mm_mapsize);
 	char* ptr = (char*)&meta + off;
 	const int len = static_cast<int>(sizeof(MDB_meta) - off);
 	off += (char*)mp - env->me_map;
@@ -1243,10 +1243,10 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 		if (env->me_flags & FDS_WRITEMAP) {
 			const int flags = ((env->me_flags & FDS_MAPASYNC) && !force)
 				? MS_ASYNC : MS_SYNC;
-			if (MDB_MSYNC(env->me_map, env->me_psize * numpgs, flags))
+			if (FDS_MSYNC(env->me_map, env->me_psize * numpgs, flags))
 				rc = ErrCode();
 #if defined(_WIN32) || defined(__APPLE__)
-			else if (flags == MS_SYNC && MDB_FDATASYNC(env->me_fd))
+			else if (flags == MS_SYNC && FDS_FDATASYNC(env->me_fd))
 				rc = ErrCode();
 #endif
 		} else {
@@ -1256,7 +1256,7 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 					rc = ErrCode();
 			} else
 #endif
-			if (MDB_FDATASYNC(env->me_fd))
+			if (FDS_FDATASYNC(env->me_fd))
 				rc = ErrCode();
 		}
 	}
@@ -1452,8 +1452,8 @@ fds_db_excl_lock(FDS_db *env, int *excl)
 	if (!rc) {
 		*excl = 1;
 	} else
-# ifndef MDB_USE_POSIX_MUTEX
-	if (*excl < 0) /* always true when MDB_USE_POSIX_MUTEX */
+# ifndef FDS_USE_POSIX_MUTEX
+	if (*excl < 0) /* always true when FDS_USE_POSIX_MUTEX */
 # endif
 	{
 		lock_info.l_type = F_RDLCK;
@@ -1471,7 +1471,7 @@ fds_db_excl_lock(FDS_db *env, int *excl)
  * Hash Functions for Mutex Naming
  *============================================================================*/
 
-#ifdef MDB_USE_HASH
+#ifdef FDS_USE_HASH
 /*
  * hash_64 - 64 bit Fowler/Noll/Vo-0 FNV-1a hash code
  *
@@ -1558,9 +1558,9 @@ mdb_pack85(unsigned long long l, char *out)
 //         Sets up me_mutexname with prefix + base85-encoded hash; MUTEXNAME() macro adds suffix.
 // Internal: Copies MUTEXNAME_PREFIX then appends base85 encoding of mti_mutexid.
 //   Final character slot reserved for 'r' or 'w' suffix set by MUTEXNAME() macro.
-//   Changes here must update MDB_LOCK_FORMAT to invalidate old lock files.
+//   Changes here must update FDS_LOCK_FORMAT to invalidate old lock files.
 /** Init #FDS_db.me_mutexname[] except the char which #MUTEXNAME() will set.
- *	Changes to this code must be reflected in #MDB_LOCK_FORMAT.
+ *	Changes to this code must be reflected in #FDS_LOCK_FORMAT.
  */
 static void ESECT
 fds_db_mname_init(FDS_db *env)
@@ -1570,7 +1570,7 @@ fds_db_mname_init(FDS_db *env)
 	mdb_pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
 }
 
-#endif /* MDB_USE_HASH */
+#endif /* FDS_USE_HASH */
 
 
 /*============================================================================
@@ -1606,7 +1606,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 #else
 #	define MDB_ERRCODE_ROFS	EROFS
 #endif
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 	int semid;
 	union semun semu;
 #endif
@@ -1640,12 +1640,12 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 	if ((rc = fds_db_excl_lock(env, excl))) return rc;
 
 #ifdef _WIN32
-	MDB_OFF_T size = GetFileSize(env->me_lfd, nullptr);
+	FDS_OFF_T size = GetFileSize(env->me_lfd, nullptr);
 #else
-	MDB_OFF_T size = lseek(env->me_lfd, 0, SEEK_END);
+	FDS_OFF_T size = lseek(env->me_lfd, 0, SEEK_END);
 	if (size == -1) return ErrCode();
 #endif
-	MDB_OFF_T rsize = static_cast<MDB_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(FDS_txninfo));
+	FDS_OFF_T rsize = static_cast<FDS_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(FDS_txninfo));
 	if (size < rsize && *excl > 0) {
 #ifdef _WIN32
 		if (SetFilePointer(env->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
@@ -1656,7 +1656,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 #endif
 	} else {
 		rsize = size;
-		size = rsize - static_cast<MDB_OFF_T>(sizeof(FDS_txninfo));
+		size = rsize - static_cast<FDS_OFF_T>(sizeof(FDS_txninfo));
 		env->me_maxreaders = (unsigned)(size/sizeof(MDB_reader) + 1);
 	}
 	{
@@ -1702,7 +1702,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = CreateMutexA(&mdb_all_sa, FALSE, MUTEXNAME(env, 'w'));
 		if (!env->me_wmutex) return ErrCode();
-#elif defined(MDB_USE_POSIX_SEM)
+#elif defined(FDS_USE_POSIX_SEM)
 		struct stat stbuf;
 		struct {
 			dev_t dev;
@@ -1734,7 +1734,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		if (env->me_rmutex == SEM_FAILED) return ErrCode();
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), O_CREAT|O_EXCL, mode, 1);
 		if (env->me_wmutex == SEM_FAILED) return ErrCode();
-#elif defined(MDB_USE_SYSV_SEM)
+#elif defined(FDS_USE_SYSV_SEM)
 		const unsigned short vals[2] = {1, 1};
 		const key_t key = ftok(fname->mn_val, 'M'); /* fname is lockfile path now */
 		if (key == -1)
@@ -1748,7 +1748,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		env->me_txns->mti_semid = semid;
 		env->me_txns->mti_rlocked = 0;
 		env->me_txns->mti_wlocked = 0;
-#else	/* MDB_USE_POSIX_MUTEX: */
+#else	/* FDS_USE_POSIX_MUTEX: */
 		/* Solaris needs this before initing a robust mutex.  Otherwise
 		 * it may skip the init and return EBUSY "seems someone already
 		 * inited" or EINVAL "it was inited differently".
@@ -1763,7 +1763,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		auto mattr_guard = mdb::make_scope_exit([&]{ pthread_mutexattr_destroy(&mattr); });
 
 		rc = pthread_mutexattr_setpshared(&mattr, PTHREAD_PROCESS_SHARED);
-#ifdef MDB_ROBUST_SUPPORTED
+#ifdef FDS_ROBUST_SUPPORTED
 		if (!rc) rc = pthread_mutexattr_setrobust(&mattr, PTHREAD_MUTEX_ROBUST);
 #endif
 		if (!rc) rc = pthread_mutex_init(env->me_txns->mti_rmutex, &mattr);
@@ -1772,22 +1772,22 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 			return rc;
 #endif	/* _WIN32 || ... */
 
-		env->me_txns->mti_magic = MDB_MAGIC;
-		env->me_txns->mti_format = MDB_LOCK_FORMAT;
+		env->me_txns->mti_magic = FDS_MAGIC;
+		env->me_txns->mti_format = FDS_LOCK_FORMAT;
 		env->me_txns->mti_txnid = 0;
 		env->me_txns->mti_numreaders = 0;
 
 	} else {
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 		struct semid_ds buf;
 #endif
-		if (env->me_txns->mti_magic != MDB_MAGIC) {
+		if (env->me_txns->mti_magic != FDS_MAGIC) {
 			DPUTS("lock region has invalid magic");
 			return FDS_INVALID;
 		}
-		if (env->me_txns->mti_format != MDB_LOCK_FORMAT) {
+		if (env->me_txns->mti_format != FDS_LOCK_FORMAT) {
 			DPRINTF(("lock region has format+version 0x%x, expected 0x%x",
-				env->me_txns->mti_format, MDB_LOCK_FORMAT));
+				env->me_txns->mti_format, FDS_LOCK_FORMAT));
 			return FDS_VERSION_MISMATCH;
 		}
 		int rc = ErrCode();
@@ -1800,13 +1800,13 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'w'));
 		if (!env->me_wmutex) return ErrCode();
-#elif defined(MDB_USE_POSIX_SEM)
+#elif defined(FDS_USE_POSIX_SEM)
 		fds_db_mname_init(env);
 		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), 0);
 		if (env->me_rmutex == SEM_FAILED) return ErrCode();
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), 0);
 		if (env->me_wmutex == SEM_FAILED) return ErrCode();
-#elif defined(MDB_USE_SYSV_SEM)
+#elif defined(FDS_USE_SYSV_SEM)
 		semid = env->me_txns->mti_semid;
 		semu.buf = &buf;
 		/* check for read access */
@@ -1817,7 +1817,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 			return ErrCode();
 #endif
 	}
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 	env->me_rmutex->semid = semid;
 	env->me_wmutex->semid = semid;
 	env->me_rmutex->semnum = 0;
@@ -1858,7 +1858,7 @@ fds_db_open2(FDS_db *env, int prev)
 
 #ifdef _WIN32
 	/* Vista+ always use QueryLimited (Windows version > 5) */
-	env->me_pidquery = MDB_PROCESS_QUERY_LIMITED_INFORMATION;
+	env->me_pidquery = FDS_PROCESS_QUERY_LIMITED_INFORMATION;
 	/* Grab functions we need from NTDLL */
 	if (!NtCreateSection) {
 		HMODULE const h = GetModuleHandleW(L"NTDLL.DLL");
@@ -1994,9 +1994,9 @@ fds_db_open2(FDS_db *env, int prev)
 	}
 
 	env->me_maxfree_1pg = static_cast<int>((env->me_psize - PAGEHDRSZ) / sizeof(pgno_t) - 1);
-	env->me_nodemax = (((env->me_psize - PAGEHDRSZ) / MDB_MINKEYS) & -2)
+	env->me_nodemax = (((env->me_psize - PAGEHDRSZ) / FDS_MINKEYS) & -2)
 		- sizeof(indx_t);
-#if !(MDB_MAXKEYSIZE)
+#if !(FDS_MAXKEYSIZE)
 	env->me_maxkey = env->me_nodemax - (NODESIZE + sizeof(MDB_db));
 #endif
 	env->me_maxpg = env->me_mapsize / env->me_psize;
@@ -2004,7 +2004,7 @@ fds_db_open2(FDS_db *env, int prev)
 	if (prev && env->me_txns)
 		env->me_txns->mti_txnid = meta.mm_txnid;
 
-#if MDB_DEBUG
+#if FDS_DEBUG
 	{
 		MDB_meta *const debugMeta = fds_db_pick_meta(env);
 		MDB_db *const db = &debugMeta->mm_dbs[MAIN_TID];
@@ -2030,7 +2030,7 @@ fds_db_open2(FDS_db *env, int prev)
 
 /* Forward declaration for fds_db_close0, used by fds_db_open on error cleanup */
 static void ESECT fds_db_close0(FDS_db *env, int excl);
-#if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED) /* Drop unused excl arg */
+#if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED) /* Drop unused excl arg */
 # define fds_db_close0(env, excl) fds_db_close1(env)
 static void ESECT fds_db_close1(FDS_db *env);
 #endif
@@ -2058,7 +2058,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 	if (env->me_fd!=INVALID_HANDLE_VALUE || (flags & ~(CHANGEABLE|CHANGELESS)))
 		return EINVAL;
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	if (flags & FDS_WRITEMAP) {
 		/* silently ignore WRITEMAP in 32 bit mode */
 		flags ^= FDS_WRITEMAP;
@@ -2078,14 +2078,14 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 	/* Set up RAII cleanup guard - excl starts at -1, updated by fds_db_setup_locks */
 	int excl = -1;
 	auto cleanup = mdb::make_scope_exit([&] {
-		MDB_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
+		FDS_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
 		if (rc) {
 			fds_db_close0(env, excl);
 		}
 		mdb_fname_destroy(fname);
 	});
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 #ifdef _WIN32
 	env->me_rpmutex = CreateMutex(NULL, FALSE, NULL);
 	if (!env->me_rpmutex) {
@@ -2104,8 +2104,8 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		/* silently ignore WRITEMAP when we're only getting read access */
 		flags &= ~FDS_WRITEMAP;
 	} else {
-		if (!((env->me_free_pgs = mdb_midl_alloc(MDB_IDL_UM_MAX)) &&
-			  (env->me_dirty_list = (MDB_ID2L)calloc(MDB_IDL_UM_SIZE, sizeof(MDB_ID2))))) {
+		if (!((env->me_free_pgs = mdb_midl_alloc(FDS_IDL_UM_MAX)) &&
+			  (env->me_dirty_list = (MDB_ID2L)calloc(FDS_IDL_UM_SIZE, sizeof(MDB_ID2))))) {
 			rc = ENOMEM;
 			return rc;
 		}
@@ -2113,15 +2113,15 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 
 	env->me_flags = flags;
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	{
-		env->me_rpages = malloc(MDB_ERPAGE_SIZE * sizeof(MDB_ID3));
+		env->me_rpages = malloc(FDS_ERPAGE_SIZE * sizeof(MDB_ID3));
 		if (!env->me_rpages) {
 			rc = ENOMEM;
 			return rc;
 		}
 		env->me_rpages[0].mid = 0;
-		env->me_rpcheck = MDB_ERPAGE_SIZE/2;
+		env->me_rpcheck = FDS_ERPAGE_SIZE/2;
 	}
 #endif
 
@@ -2197,18 +2197,18 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + env->me_maxdbs);
 		txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + env->me_maxdbs);
 		txn->mt_env = env;
-#ifdef MDB_VL32
-		txn->mt_rpages = malloc(MDB_TRPAGE_SIZE * sizeof(MDB_ID3));
+#ifdef FDS_VL32
+		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(MDB_ID3));
 		if (!txn->mt_rpages) {
 			free(txn);
 			rc = ENOMEM;
 			return rc;
 		}
 		txn->mt_rpages[0].mid = 0;
-		txn->mt_rpcheck = MDB_TRPAGE_SIZE/2;
+		txn->mt_rpcheck = FDS_TRPAGE_SIZE/2;
 #endif
 		txn->mt_dbxs = env->me_dbxs;
-		txn->mt_flags = MDB_TXN_FINISHED;
+		txn->mt_flags = FDS_TXN_FINISHED;
 		env->me_txn0 = txn;
 	}
 
@@ -2233,7 +2233,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 //   11. Clear MDB_ENV_ACTIVE and MDB_ENV_TXKEY flags
 /** Destroy resources from fds_db_open(), clear our readers & DBIs */
 static void ESECT
-#if defined(MDB_USE_POSIX_MUTEX) && !defined(MDB_ROBUST_SUPPORTED)
+#if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED)
 fds_db_close1(FDS_db *env)
 #else
 fds_db_close0(FDS_db *env, int excl)
@@ -2254,7 +2254,7 @@ fds_db_close0(FDS_db *env, int excl)
 	free(env->me_dbflags);
 	free(env->me_path);
 	free(env->me_dirty_list);
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	if (env->me_txn0 && env->me_txn0->mt_rpages)
 		free(env->me_txn0->mt_rpages);
 	if (env->me_rpages) {
@@ -2281,7 +2281,7 @@ fds_db_close0(FDS_db *env, int excl)
 	}
 
 	if (env->me_map) {
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 		munmap(env->me_map, NUM_METAS*env->me_psize);
 #else
 		munmap(env->me_map, env->me_mapsize);
@@ -2302,7 +2302,7 @@ fds_db_close0(FDS_db *env, int excl)
 	if (env->me_fd != INVALID_HANDLE_VALUE)
 		(void) close(env->me_fd);
 	if (env->me_txns) {
-		const MDB_PID_T pid = getpid();
+		const FDS_PID_T pid = getpid();
 		/* Clearing readers is done in this function because
 		 * me_txkey with its destructor must be disabled first.
 		 *
@@ -2321,7 +2321,7 @@ fds_db_close0(FDS_db *env, int excl)
 		/* Windows automatically destroys the mutexes when
 		 * the last handle closes.
 		 */
-#elif defined(MDB_USE_POSIX_SEM)
+#elif defined(FDS_USE_POSIX_SEM)
 		if (env->me_rmutex != SEM_FAILED) {
 			sem_close(env->me_rmutex);
 			if (env->me_wmutex != SEM_FAILED)
@@ -2336,7 +2336,7 @@ fds_db_close0(FDS_db *env, int excl)
 				sem_unlink(MUTEXNAME(env, 'w'));
 			}
 		}
-#elif defined(MDB_USE_SYSV_SEM)
+#elif defined(FDS_USE_SYSV_SEM)
 		if (env->me_rmutex->semid != -1) {
 			/* If we have the filelock:  If we are the
 			 * only remaining user, clean up semaphores.
@@ -2360,7 +2360,7 @@ fds_db_close0(FDS_db *env, int excl)
 #endif
 		(void) close(env->me_lfd);
 	}
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 #ifdef _WIN32
 	if (env->me_fmh) CloseHandle(env->me_fmh);
 	if (env->me_rpmutex) CloseHandle(env->me_rpmutex);
@@ -2384,7 +2384,7 @@ fds_db_close(FDS_db *env)
 	if (env == nullptr)
 		return;
 
-	MDB_TRACE(("%p", env));
+	FDS_TRACE(("%p", env));
 	VGMEMP_DESTROY(env);
 	MDB_page *dp = nullptr;
 	while ((dp = env->me_dpages) != nullptr) {
@@ -2520,7 +2520,7 @@ fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx)
  * return -1 if already present.
  */
 int ESECT
-fds_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
+fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
 {
 	/* binary search of pid in list */
 	unsigned base = 0;
@@ -2589,7 +2589,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 {
 	const mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
 	unsigned int rdrs = env->me_txns->mti_numreaders;
-	MDB_PID_T *const pids = (MDB_PID_T *)malloc((rdrs+1) * sizeof(MDB_PID_T));
+	FDS_PID_T *const pids = (FDS_PID_T *)malloc((rdrs+1) * sizeof(FDS_PID_T));
 	if (!pids)
 		return ENOMEM;
 	pids[0] = 0;
@@ -2597,7 +2597,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 	int rc = FDS_SUCCESS;
 	int count = 0;
 	for (unsigned int i = 0; i < rdrs; i++) {
-		const MDB_PID_T pid = mr[i].mr_pid;
+		const FDS_PID_T pid = mr[i].mr_pid;
 		if (pid && pid != env->me_pid) {
 			if (fds_pid_insert(pids, pid) == 0) {
 				if (!mdb_reader_pid(env, Pidcheck, pid)) {
@@ -2633,11 +2633,11 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 	return rc;
 }
 
-#ifdef MDB_ROBUST_SUPPORTED
+#ifdef FDS_ROBUST_SUPPORTED
 // Purpose: Handle mutex lock failure, particularly EOWNERDEAD from robust mutexes.
 // Public: Not public API. Called when LOCK_MUTEX0() fails (returns non-zero).
 //         On success: returns 0 with mutex still held. On failure: returns error, mutex released.
-// Internal: For MDB_OWNERDEAD (previous owner died holding mutex):
+// Internal: For FDS_OWNERDEAD (previous owner died holding mutex):
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
 //      with MDB_FATAL_ERROR if our own txn was active (it's now invalid)
 //   2. Call fds_reader_check0 to clear dead readers (with rlocked set appropriately)
@@ -2654,7 +2654,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 int ESECT
 fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 {
-	if (rc == MDB_OWNERDEAD) {
+	if (rc == FDS_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
 		rc = FDS_SUCCESS;
 		const int rlocked = (mutex == env->me_rmutex);
@@ -2689,4 +2689,4 @@ fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 
 	return rc;
 }
-#endif	/* MDB_ROBUST_SUPPORTED */
+#endif	/* FDS_ROBUST_SUPPORTED */

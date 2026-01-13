@@ -49,7 +49,7 @@ struct MDB_page;
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
- * When (MDB_DEVEL) & 2, the changes do not affect #mdb_page_alloc(),
+ * When (FDS_DEVEL) & 2, the changes do not affect #mdb_page_alloc(),
  * it then uses the transaction's original snapshot of the freeDB.
  *
  * @param[in] txn the transaction handle
@@ -72,7 +72,7 @@ int mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp);
 // Purpose: Allocate page(s) for writing; reuses free pages or extends file.
 // Public: Returns zeroed page(s) ready for use. num > 1 for overflow pages (contiguous).
 // Internal: Priority: loose pages > me_pghead > freeDB records > extend mt_next_pgno.
-//   Maintains me_pglast cursor into freeDB. Sets MDB_TXN_ERROR on failure.
+//   Maintains me_pglast cursor into freeDB. Sets FDS_TXN_ERROR on failure.
 /** Allocate page numbers and memory for writing.
  * Maintain me_pglast, me_pghead and mt_next_pgno.
  *

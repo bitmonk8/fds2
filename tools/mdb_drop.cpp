@@ -55,7 +55,7 @@ int main(int argc, char *argv[])
 	while ((opt = getopt(argc, argv, "dns:V")) != EOF) {
 		switch(opt) {
 		case 'V':
-			printf("%s\n", MDB_VERSION_STRING);
+			printf("%s\n", FDS_VERSION_STRING);
 			exit(0);
 			break;
 		case 'd':

@@ -58,14 +58,14 @@ typedef MDB_ID *MDB_IDL;
 /* IDL sizes - likely should be even bigger
  *   limiting factors: sizeof(ID), thread stack size
  */
-#ifndef MDB_IDL_LOGN
-constexpr int MDB_IDL_LOGN = 16;  // DB_SIZE is 2^16, UM_SIZE is 2^17
+#ifndef FDS_IDL_LOGN
+constexpr int FDS_IDL_LOGN = 16;  // DB_SIZE is 2^16, UM_SIZE is 2^17
 #endif
-constexpr int MDB_IDL_DB_SIZE = 1 << MDB_IDL_LOGN;
-constexpr int MDB_IDL_UM_SIZE = 1 << (MDB_IDL_LOGN + 1);
+constexpr int FDS_IDL_DB_SIZE = 1 << FDS_IDL_LOGN;
+constexpr int FDS_IDL_UM_SIZE = 1 << (FDS_IDL_LOGN + 1);
 
-constexpr int MDB_IDL_DB_MAX = MDB_IDL_DB_SIZE - 1;
-constexpr int MDB_IDL_UM_MAX = MDB_IDL_UM_SIZE - 1;
+constexpr int FDS_IDL_DB_MAX = FDS_IDL_DB_SIZE - 1;
+constexpr int FDS_IDL_UM_MAX = FDS_IDL_UM_SIZE - 1;
 
 /** Size in bytes of an IDL including the count element */
 inline size_t mdb_idl_sizeof(MDB_IDL ids) {
@@ -104,12 +104,12 @@ inline void mdb_midl_xappend(MDB_IDL idl, MDB_ID id) {
 }
 
 // Backward compatibility macros
-#define MDB_IDL_SIZEOF(ids)      mdb_idl_sizeof(ids)
-#define MDB_IDL_IS_ZERO(ids)     mdb_idl_is_zero(ids)
-#define MDB_IDL_CPY(dst, src)    mdb_idl_cpy(dst, src)
-#define MDB_IDL_FIRST(ids)       mdb_idl_first(ids)
-#define MDB_IDL_LAST(ids)        mdb_idl_last(ids)
-#define MDB_IDL_ALLOCLEN(ids)    mdb_idl_alloclen(ids)
+#define FDS_IDL_SIZEOF(ids)      mdb_idl_sizeof(ids)
+#define FDS_IDL_IS_ZERO(ids)     mdb_idl_is_zero(ids)
+#define FDS_IDL_CPY(dst, src)    mdb_idl_cpy(dst, src)
+#define FDS_IDL_FIRST(ids)       mdb_idl_first(ids)
+#define FDS_IDL_LAST(ids)        mdb_idl_last(ids)
+#define FDS_IDL_ALLOCLEN(ids)    mdb_idl_alloclen(ids)
 
 	/** Search for an ID in an IDL.
 	 * @param[in] ids	The IDL to search.
@@ -211,7 +211,7 @@ int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id );
 	 */
 int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id );
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 struct MDB_ID3 {
 	MDB_ID mid;		/**< The ID */
 	void *mptr;		/**< The pointer */
@@ -224,7 +224,7 @@ typedef MDB_ID3 *MDB_ID3L;
 unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id );
 int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id );
 
-#endif /* MDB_VL32 */
+#endif /* FDS_VL32 */
 /** @} */
 /** @} */
 

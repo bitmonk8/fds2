@@ -17,8 +17,8 @@
 #include "getopt_compat.h"
 #include "lmdb.h"
 
-#define Z	MDB_FMT_Z
-#define Yu	MDB_PRIy(u)
+#define Z	FDS_FMT_Z
+#define Yu	FDS_PRIy(u)
 
 static void prstat(FDS_stat *ms)
 {
@@ -66,7 +66,7 @@ int main(int argc, char *argv[])
 	while ((opt = getopt(argc, argv, "Vaefnrs:v")) != EOF) {
 		switch(opt) {
 		case 'V':
-			printf("%s\n", MDB_VERSION_STRING);
+			printf("%s\n", FDS_VERSION_STRING);
 			exit(0);
 			break;
 		case 'a':

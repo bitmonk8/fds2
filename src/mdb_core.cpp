@@ -71,10 +71,10 @@
 /* MDB_ntxn struct now in mdb_txn.h */
 
 	/** max number of pages to commit in one writev() call */
-#define MDB_COMMIT_PAGES	 64
-#if defined(IOV_MAX) && IOV_MAX < MDB_COMMIT_PAGES
-#undef MDB_COMMIT_PAGES
-#define MDB_COMMIT_PAGES	IOV_MAX
+#define FDS_COMMIT_PAGES	 64
+#if defined(IOV_MAX) && IOV_MAX < FDS_COMMIT_PAGES
+#undef FDS_COMMIT_PAGES
+#define FDS_COMMIT_PAGES	IOV_MAX
 #endif
 
 	/** max bytes to write in one call */
@@ -86,15 +86,15 @@
 /* mdb_page_new now declared in mdb_page.h */
 /* mdb_page_touch now declared in mdb_page.h */
 
-/* MDB_END_* constants and enum now in mdb_txn.h */
+/* FDS_END_* constants and enum now in mdb_txn.h */
 /* fds_txn_end declared in mdb_txn.h */
 
 /* mdb_page_get now declared in mdb_page.h */
 /* mdb_page_search_root now declared in mdb_page.h */
-/* MDB_PS_* macros now in mdb_page.h */
+/* FDS_PS_* macros now in mdb_page.h */
 /* mdb_page_search now declared in mdb_page.h */
 /* mdb_page_merge now declared in mdb_page.h */
-/* MDB_SPLIT_REPLACE now in mdb_page.h */
+/* FDS_SPLIT_REPLACE now in mdb_page.h */
 /* mdb_page_split now declared in mdb_page.h */
 
 /* fds_db_write_meta now in mdb_env.cpp */
@@ -150,10 +150,10 @@ fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 
 // Purpose: Allocate memory buffer for page(s); reuses cached single pages from me_dpages.
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
-// Internal: Initializes memory unless FDS_NOMEMINIT. Sets MDB_TXN_ERROR on malloc failure.
+// Internal: Initializes memory unless FDS_NOMEMINIT. Sets FDS_TXN_ERROR on malloc failure.
 /** Allocate memory for a page.
  * Re-use old malloc'd pages first for singletons, otherwise just malloc.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  */
 MDB_page *
 mdb_page_malloc(FDS_txn *txn, unsigned num)
@@ -187,7 +187,7 @@ mdb_page_malloc(FDS_txn *txn, unsigned num)
 			ret->mp_pad = 0;
 		}
 	} else {
-		txn->mt_flags |= MDB_TXN_ERROR;
+		txn->mt_flags |= FDS_TXN_ERROR;
 	}
 	return ret;
 }
@@ -239,14 +239,14 @@ mdb_dlist_free(FDS_txn *txn)
 	dl[0].mid = 0;
 }
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 void
 mdb_page_unref(FDS_txn *txn, MDB_page *mp)
 {
 	const MDB_ID3L tl = txn->mt_rpages;
 	if (mp->mp_flags & (P_SUBP|P_DIRTY))
 		return;
-	const unsigned rem = mp->mp_pgno & (MDB_RPAGE_CHUNK-1);
+	const unsigned rem = mp->mp_pgno & (FDS_RPAGE_CHUNK-1);
 	const pgno_t pgno = mp->mp_pgno ^ rem;
 	unsigned x = mdb_mid3l_search(tl, pgno);
 	if (x != tl[0].mid && tl[x+1].mid == mp->mp_pgno)
@@ -254,8 +254,8 @@ mdb_page_unref(FDS_txn *txn, MDB_page *mp)
 	if (tl[x].mref)
 		tl[x].mref--;
 }
-#endif /* MDB_VL32 */
-/* MDB_CURSOR_UNREF macro now in mdb_cursor.h */
+#endif /* FDS_VL32 */
+/* FDS_CURSOR_UNREF macro now in mdb_cursor.h */
 
 // Purpose: Mark a freed page as "loose" for immediate reuse within same transaction.
 // Public: Called when deleting nodes. Loose pages bypass freeDB for faster reallocation.
@@ -289,7 +289,7 @@ mdb_page_loose(FDS_cursor *mc, MDB_page *mp)
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					if (mp != dl[x].mptr) { /* bad cursor? */
 						mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
-						txn->mt_flags |= MDB_TXN_ERROR;
+						txn->mt_flags |= FDS_TXN_ERROR;
 						return FDS_PROBLEM;
 					}
 					/* ok, it's ours */
@@ -393,7 +393,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 // Public: Called automatically before operations that may need space. Returns 0 on success.
 // Internal: Estimates needed space, spills 1/8th of dirty pages (empirically optimal tradeoff).
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
-//   Marks txn with MDB_TXN_SPILLS flag on success, MDB_TXN_ERROR on failure.
+//   Marks txn with FDS_TXN_SPILLS flag on success, FDS_TXN_ERROR on failure.
 /**	Spill pages from the dirty list back to disk.
  * This is intended to prevent running into #FDS_TXN_FULL situations,
  * but note that they may still occur in a few cases:
@@ -449,7 +449,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 		return FDS_SUCCESS;
 
 	if (!txn->mt_spill_pgs) {
-		txn->mt_spill_pgs = mdb_midl_alloc(MDB_IDL_UM_MAX);
+		txn->mt_spill_pgs = mdb_midl_alloc(FDS_IDL_UM_MAX);
 		if (!txn->mt_spill_pgs)
 			return ENOMEM;
 	} else {
@@ -467,7 +467,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	/* Set transaction flags on any exit path from this point */
 	int rc = FDS_SUCCESS;
 	auto flag_guard = mdb::make_scope_exit([&]{
-		txn->mt_flags |= rc ? MDB_TXN_ERROR : MDB_TXN_SPILLS;
+		txn->mt_flags |= rc ? FDS_TXN_ERROR : FDS_TXN_SPILLS;
 	});
 
 	/* Preserve pages which may soon be dirtied again */
@@ -482,8 +482,8 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	 * of the dirty pages. Testing revealed this to be a good tradeoff,
 	 * better than 1/2, 1/4, or 1/10.
 	 */
-	if (need < MDB_IDL_UM_MAX / 8)
-		need = MDB_IDL_UM_MAX / 8;
+	if (need < FDS_IDL_UM_MAX / 8)
+		need = FDS_IDL_UM_MAX / 8;
 
 	/* Save the page IDs of all the pages we're flushing */
 	/* flush from the tail forward, this saves a lot of shifting later on. */
@@ -561,7 +561,7 @@ mdb_page_dirty(FDS_txn *txn, MDB_page *mp)
 	insert = mdb_mid2l_insert;
 #else			/* but otherwise with writemaps, we just use msync, we
 				 * don't need the ordering and just append */
-	if (txn->mt_flags & MDB_TXN_WRITEMAP)
+	if (txn->mt_flags & FDS_TXN_WRITEMAP)
 		insert = mdb_mid2l_append;
 	else
 		insert = mdb_mid2l_insert;
@@ -579,14 +579,14 @@ mdb_page_dirty(FDS_txn *txn, MDB_page *mp)
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
 //   Maintains me_pglast cursor. FDS_TXN_FULL if dirty_room exhausted. FDS_MAP_FULL if file at limit.
 /** Allocate page numbers and memory for writing.  Maintain me_pglast,
- * me_pghead and mt_next_pgno.  Set #MDB_TXN_ERROR on failure.
+ * me_pghead and mt_next_pgno.  Set #FDS_TXN_ERROR on failure.
  *
  * If there are free pages available from older transactions, they
  * are re-used first. Otherwise allocate a new page at mt_next_pgno.
  * Do not modify the freedB, just merge freeDB records into me_pghead[]
  * and move me_pglast to say which records were consumed.  Only this
  * function can create me_pghead and move me_pglast/mt_next_pgno.
- * When #MDB_DEVEL & 2, it is not affected by #mdb_freelist_save(): it
+ * When #FDS_DEVEL & 2, it is not affected by #mdb_freelist_save(): it
  * then uses the transaction's original snapshot of the freeDB.
  * @param[in] mc cursor A cursor handle identifying the transaction and
  *	database for which we are allocating.
@@ -615,7 +615,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 
 	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
 	auto error_guard = mdb::make_scope_exit([txn]{
-		txn->mt_flags |= MDB_TXN_ERROR;
+		txn->mt_flags |= FDS_TXN_ERROR;
 	});
 
 	int retry = num * 60;
@@ -681,7 +681,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 			/* Prepare to fetch more and coalesce */
 			oldest = env->me_pgoldest;
 			fds_cursor_init(&m2, txn, FREE_TID, nullptr);
-#if (MDB_DEVEL) & 2	/* "& 2" so MDB_DEVEL=1 won't hide bugs breaking freeDB */
+#if (FDS_DEVEL) & 2	/* "& 2" so FDS_DEVEL=1 won't hide bugs breaking freeDB */
 			/* Use original snapshot. TODO: Should need less care in code
 			 * which modifies the database. Maybe we can delete some code?
 			 */
@@ -750,7 +750,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 			mop = env->me_pghead;
 		}
 		env->me_pglast = last;
-#if (MDB_DEBUG) > 1
+#if (FDS_DEBUG) > 1
 		DPRINTF(("IDL read txn %" Yu" root %" Yu" num %u",
 			last, txn->mt_dbs[FREE_TID].md_root, idlCount));
 		for (unsigned debugJ = idlCount; debugJ; debugJ--)
@@ -768,7 +768,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 			DPUTS("DB size maxed out");
 			return FDS_MAP_FULL;
 		}
-#if defined(_WIN32) && !defined(MDB_VL32)
+#if defined(_WIN32) && !defined(FDS_VL32)
 		if (!(env->me_flags & FDS_RDONLY)) {
 			void* p = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * alloc_pgno);
 			p = VirtualAlloc(p, env->me_psize * num, MEM_COMMIT,
@@ -902,7 +902,7 @@ mdb_page_unspill(FDS_txn *txn, MDB_page *mp, MDB_page **ret)
 // Internal: If clean: allocates new page, copies content, adds old pgno to mt_free_pgs.
 //   If already dirty in parent txn: copies to child's dirty list. Updates all cursors on page.
 /** Touch a page: make it dirty and re-insert into tree with updated pgno.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc cursor pointing to the page to be touched
  * @return 0 on success, non-zero on failure.
  */
@@ -917,7 +917,7 @@ mdb_page_touch(FDS_cursor *mc)
 	FDS_cursor *m2 = nullptr;
 
 	if (!F_ISSET(MP_FLAGS(mp), P_DIRTY)) {
-		if (txn->mt_flags & MDB_TXN_SPILLS) {
+		if (txn->mt_flags & FDS_TXN_SPILLS) {
 			rc = mdb_page_unspill(txn, mp, &np);
 			if (rc)
 				goto fail;
@@ -951,13 +951,13 @@ mdb_page_touch(FDS_cursor *mc)
 			if (x <= dl[0].mid && dl[x].mid == pgno) {
 				if (mp != dl[x].mptr) { /* bad cursor? */
 					mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
-					txn->mt_flags |= MDB_TXN_ERROR;
+					txn->mt_flags |= FDS_TXN_ERROR;
 					return FDS_PROBLEM;
 				}
 				return 0;
 			}
 		}
-		mdb_cassert(mc, dl[0].mid < MDB_IDL_UM_MAX);
+		mdb_cassert(mc, dl[0].mid < FDS_IDL_UM_MAX);
 		/* No - copy it */
 		np = mdb_page_malloc(txn, 1);
 		if (!np)
@@ -997,11 +997,11 @@ done:
 			}
 		}
 	}
-	MDB_PAGE_UNREF(mc->mc_txn, mp);
+	FDS_PAGE_UNREF(mc->mc_txn, mp);
 	return 0;
 
 fail:
-	txn->mt_flags |= MDB_TXN_ERROR;
+	txn->mt_flags |= FDS_TXN_ERROR;
 	return rc;
 }
 
@@ -1031,7 +1031,7 @@ fail:
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
- * When (MDB_DEVEL) & 2, the changes do not affect #mdb_page_alloc(),
+ * When (FDS_DEVEL) & 2, the changes do not affect #mdb_page_alloc(),
  * it then uses the transaction's original snapshot of the freeDB.
  */
 int
@@ -1054,7 +1054,7 @@ mdb_freelist_save(FDS_txn *txn)
 
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
-		rc = mdb_page_search(&mc, nullptr, MDB_PS_FIRST|MDB_PS_MODIFY);
+		rc = mdb_page_search(&mc, nullptr, FDS_PS_FIRST|FDS_PS_MODIFY);
 		if (rc && rc != FDS_NOTFOUND)
 			return rc;
 	}
@@ -1071,7 +1071,7 @@ mdb_freelist_save(FDS_txn *txn)
 		for (; mp; mp = NEXT_LOOSE_PAGE(mp)) {
 			mdb_midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
 			/* must also remove from dirty list */
-			if (txn->mt_flags & MDB_TXN_WRITEMAP) {
+			if (txn->mt_flags & FDS_TXN_WRITEMAP) {
 				for (x=1; x<=dl[0].mid; x++)
 					if (dl[x].mid == mp->mp_pgno)
 						break;
@@ -1132,7 +1132,7 @@ mdb_freelist_save(FDS_txn *txn)
 		if (freecnt < txn->mt_free_pgs[0]) {
 			if (!freecnt) {
 				/* Make sure last page of freeDB is touched and on freelist */
-				rc = mdb_page_search(&mc, nullptr, MDB_PS_LAST|MDB_PS_MODIFY);
+				rc = mdb_page_search(&mc, nullptr, FDS_PS_LAST|FDS_PS_MODIFY);
 				if (rc && rc != FDS_NOTFOUND)
 					return rc;
 			}
@@ -1142,7 +1142,7 @@ mdb_freelist_save(FDS_txn *txn)
 			key.mv_data = &txn->mt_txnid;
 			do {
 				freecnt = free_pgs[0];
-				data.mv_size = MDB_IDL_SIZEOF(free_pgs);
+				data.mv_size = FDS_IDL_SIZEOF(free_pgs);
 				rc = fds_cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
 				if (rc)
 					return rc;
@@ -1151,7 +1151,7 @@ mdb_freelist_save(FDS_txn *txn)
 			} while (freecnt < free_pgs[0]);
 			mdb_midl_sort(free_pgs);
 			memcpy(data.mv_data, free_pgs, data.mv_size);
-#if (MDB_DEBUG) > 1
+#if (FDS_DEBUG) > 1
 			{
 				unsigned int i = free_pgs[0];
 				DPRINTF(("IDL write txn %" Yu" root %" Yu" num %u",
@@ -1215,7 +1215,7 @@ mdb_freelist_save(FDS_txn *txn)
 		if ((rc = mdb_midl_need(&env->me_pghead, 2*count+1)) != 0)
 			return rc;
 		mop = env->me_pghead;
-		loose = mop + MDB_IDL_ALLOCLEN(mop) - count;
+		loose = mop + FDS_IDL_ALLOCLEN(mop) - count;
 		for (count = 0; mp; mp = NEXT_LOOSE_PAGE(mp))
 			loose[ ++count ] = mp->mp_pgno;
 		loose[0] = count;
@@ -1272,7 +1272,7 @@ mdb_page_flush(FDS_txn *txn, int keep)
 	const int pagecount = (int)dl[0].mid;
 	int rc;
 	size_t size = 0;
-	MDB_OFF_T pos = 0;
+	FDS_OFF_T pos = 0;
 	pgno_t pgno = 0;
 	MDB_page *dp = nullptr;
 #ifdef _WIN32
@@ -1281,12 +1281,12 @@ mdb_page_flush(FDS_txn *txn, int keep)
 	int async_i = 0;
 	HANDLE const fd = (env->me_flags & FDS_NOSYNC) ? env->me_fd : env->me_ovfd;
 #else
-	struct iovec iov[MDB_COMMIT_PAGES];
+	struct iovec iov[FDS_COMMIT_PAGES];
 	HANDLE const fd = env->me_fd;
 	ssize_t wres;
 #endif
 	ssize_t wsize = 0;
-	MDB_OFF_T wpos = 0, next_pos = 1; /* impossible pos, so pos != next_pos */
+	FDS_OFF_T wpos = 0, next_pos = 1; /* impossible pos, so pos != next_pos */
 	int n = 0;
 
 	j = i = keep;
@@ -1345,12 +1345,12 @@ mdb_page_flush(FDS_txn *txn, int keep)
 			pgno = dl[i].mid;
 			/* clear dirty flag */
 			dp->mp_flags &= ~P_DIRTY;
-			pos = static_cast<MDB_OFF_T>(pgno * psize);
+			pos = static_cast<FDS_OFF_T>(pgno * psize);
 			size = psize;
 			if (IS_OVERFLOW(dp)) size *= dp->mp_pages;
 		}
-		/* Write up to MDB_COMMIT_PAGES dirty pages at a time. */
-		if (pos!=next_pos || n==MDB_COMMIT_PAGES || wsize+size>MAX_WRITE
+		/* Write up to FDS_COMMIT_PAGES dirty pages at a time. */
+		if (pos!=next_pos || n==FDS_COMMIT_PAGES || wsize+size>MAX_WRITE
 #ifdef _WIN32
 			/* If writemap is enabled, consecutive page positions infer
 			 * contiguous (mapped) memory.
@@ -1395,7 +1395,7 @@ retry_write:
 				}
 				async_i++;
 #else
-#ifdef MDB_USE_PWRITEV
+#ifdef FDS_USE_PWRITEV
 				wres = pwritev(fd, iov, n, wpos);
 #else
 				if (n == 1) {
@@ -1440,11 +1440,11 @@ retry_seek:
 		iov[n].iov_base = (char *)dp;
 #endif	/* _WIN32 */
 		DPRINTF(("committing page %" Yu, pgno));
-		next_pos = pos + static_cast<MDB_OFF_T>(size);
+		next_pos = pos + static_cast<FDS_OFF_T>(size);
 		wsize += static_cast<ssize_t>(size);
 		n++;
 	}
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	if (pgno > txn->mt_last_pgno)
 		txn->mt_last_pgno = pgno;
 #endif
@@ -1577,7 +1577,7 @@ mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 			nodekey.mv_data = NODEKEY(node);
 
 			rc = cmp(key, &nodekey);
-#if MDB_DEBUG
+#if FDS_DEBUG
 			if (IS_LEAF(mp))
 				DPRINTF(("found leaf index %u [%s], rc = %i",
 				    i, DKEY(&nodekey), rc));
@@ -1626,7 +1626,7 @@ fds_cursor_adjust(FDS_cursor *mc, func)
 #endif
 
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 /** RAII guard for pthread_mutex_t to ensure proper unlock on scope exit. */
 namespace {
 class MutexGuard {
@@ -1732,7 +1732,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 	/* remember the offset of the actual page number, so we can
 	 * return the correct pointer at the end.
 	 */
-	const unsigned rem = pg0 & (MDB_RPAGE_CHUNK-1);
+	const unsigned rem = pg0 & (FDS_RPAGE_CHUNK-1);
 	pgno_t pgno = pg0 ^ rem;
 
 	MDB_ID3 id3;
@@ -1742,7 +1742,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 	/* Helper to compute final page pointer and return success */
 	auto return_success = [&]() -> int {
 		MDB_page* p = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
-#if MDB_DEBUG	/* we don't need this check any more */
+#if FDS_DEBUG	/* we don't need this check any more */
 		if (IS_OVERFLOW(p)) {
 			mdb_tassert(txn, p->mp_pages + rem <= id3.mcnt);
 		}
@@ -1810,7 +1810,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 	}
 
 	/* notlocal section: purge and search */
-	if (tl[0].mid >= MDB_TRPAGE_MAX - txn->mt_rpcheck) {
+	if (tl[0].mid >= FDS_TRPAGE_MAX - txn->mt_rpcheck) {
 		/* purge unref'd pages from our list and unref in env */
 		MutexGuard guard(&env->me_rpmutex);
 		guard.lock();
@@ -1820,7 +1820,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 			if (!tl[i].mref) {
 				if (!y) y = i;
 				/* tmp overflow pages don't go to env */
-				if (tl[i].mid & (MDB_RPAGE_CHUNK-1)) {
+				if (tl[i].mid & (FDS_RPAGE_CHUNK-1)) {
 					munmap(tl[i].mptr, tl[i].mcnt * env->me_psize);
 					continue;
 				}
@@ -1834,7 +1834,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 			/* we didn't find any unref'd chunks.
 			 * if we're out of room, fail.
 			 */
-			if (tl[0].mid >= MDB_TRPAGE_MAX)
+			if (tl[0].mid >= FDS_TRPAGE_MAX)
 				return FDS_TXN_FULL;
 			/* otherwise, raise threshold for next time around
 			 * and let this go.
@@ -1849,12 +1849,12 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 			/* decrease the check threshold toward its original value */
 			if (!txn->mt_rpcheck)
 				txn->mt_rpcheck = 1;
-			while (txn->mt_rpcheck < tl[0].mid && txn->mt_rpcheck < MDB_TRPAGE_SIZE/2)
+			while (txn->mt_rpcheck < tl[0].mid && txn->mt_rpcheck < FDS_TRPAGE_SIZE/2)
 				txn->mt_rpcheck *= 2;
 		}
 	}
 
-	if (tl[0].mid < MDB_TRPAGE_SIZE) {
+	if (tl[0].mid < FDS_TRPAGE_SIZE) {
 		id3.mref = 1;
 		if (id3.mid) {
 			/* Already have id3.mid set from overflow handling above */
@@ -1863,10 +1863,10 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 		}
 
 		/* don't map past last written page in read-only envs */
-		if ((env->me_flags & FDS_RDONLY) && pgno + MDB_RPAGE_CHUNK-1 > txn->mt_last_pgno)
+		if ((env->me_flags & FDS_RDONLY) && pgno + FDS_RPAGE_CHUNK-1 > txn->mt_last_pgno)
 			id3.mcnt = txn->mt_last_pgno + 1 - pgno;
 		else
-			id3.mcnt = MDB_RPAGE_CHUNK;
+			id3.mcnt = FDS_RPAGE_CHUNK;
 		len = id3.mcnt * env->me_psize;
 		id3.mid = pgno;
 
@@ -1907,7 +1907,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 
 		/* Retry loop for purging env pages */
 		for (;;) {
-			if (el[0].mid >= MDB_ERPAGE_MAX - env->me_rpcheck) {
+			if (el[0].mid >= FDS_ERPAGE_MAX - env->me_rpcheck) {
 				/* purge unref'd pages */
 				unsigned y = 0;
 				for (unsigned i = 1; i <= el[0].mid; i++) {
@@ -1923,7 +1923,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 						id3.mid = 0;
 						continue;  /* retry loop */
 					}
-					if (el[0].mid >= MDB_ERPAGE_MAX) {
+					if (el[0].mid >= FDS_ERPAGE_MAX) {
 						return FDS_MAP_FULL;  /* guard auto-unlocks */
 					}
 					env->me_rpcheck /= 2;
@@ -1934,7 +1934,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 					el[0].mid = y-1;
 					if (!env->me_rpcheck)
 						env->me_rpcheck = 1;
-					while (env->me_rpcheck < el[0].mid && env->me_rpcheck < MDB_ERPAGE_SIZE/2)
+					while (env->me_rpcheck < el[0].mid && env->me_rpcheck < FDS_ERPAGE_SIZE/2)
 						env->me_rpcheck *= 2;
 				}
 			}
@@ -1973,7 +1973,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 // Internal: Search order: current txn dirty list > parent txn dirty lists > spill lists > mmap.
 //   lvl output indicates where found (0=mmap, >0=dirty list level). Validates pgno bounds.
 /** Find the address of the page corresponding to a given page number.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc the cursor accessing the page.
  * @param[in] pgno the page number for the page to retrieve.
  * @param[out] ret address of a pointer where the page's address will be stored.
@@ -2031,7 +2031,7 @@ mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 	/* Either not found in dirty lists, or found in spill list (load_from_map) */
 	if (!load_from_map && pgno >= txn->mt_next_pgno) {
 		DPRINTF(("page %" Yu" not found", pgno));
-		txn->mt_flags |= MDB_TXN_ERROR;
+		txn->mt_flags |= FDS_TXN_ERROR;
 		return FDS_PAGE_NOTFOUND;
 	}
 
@@ -2040,11 +2040,11 @@ mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 	}
 
 	/* Load page from mmap */
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	{
 		int rc = mdb_rpage_get(txn, pgno, &p);
 		if (rc) {
-			txn->mt_flags |= MDB_TXN_ERROR;
+			txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;
 		}
 	}
@@ -2128,8 +2128,8 @@ mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp)
 				} else {
 					mdb_cassert(mc, x > 1);
 					unsigned j = (unsigned)++(dl[0].mid);
-					dl[j] = ix;		/* Unsorted. OK when MDB_TXN_ERROR. */
-					txn->mt_flags |= MDB_TXN_ERROR;
+					dl[j] = ix;		/* Unsorted. OK when FDS_TXN_ERROR. */
+					txn->mt_flags |= FDS_TXN_ERROR;
 					return FDS_PROBLEM;
 				}
 			}
@@ -2143,7 +2143,7 @@ mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp)
 		if (appendRc)
 			return appendRc;
 	}
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	if (mc->mc_ovpg == mp)
 		mc->mc_ovpg = NULL;
 #endif
@@ -2165,7 +2165,7 @@ int
 mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 {
 	if (MC_OVPG(mc)) {
-		MDB_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
+		FDS_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
 		MC_SET_OVPG(mc, NULL);
 	}
 	if (!F_ISSET(leaf->mn_flags, F_BIGDATA)) {
@@ -2196,7 +2196,7 @@ mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 //   FDS_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
 // Internal: Uses temporary cursor with fds_cursor_set(FDS_SET). Cursor is stack-allocated with xcursor
-//   for dupsort support. MDB_CURSOR_UNREF releases page references for MDB_VL32 mode.
+//   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
 int
 fds_get(FDS_txn *txn, FDS_tid dbi,
     FDS_val *key, FDS_val *data)
@@ -2208,7 +2208,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
 
-	if (txn->mt_flags & MDB_TXN_BLOCKED)
+	if (txn->mt_flags & FDS_TXN_BLOCKED)
 		return FDS_BAD_TXN;
 
 	FDS_cursor mc;
@@ -2216,10 +2216,10 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 	fds_cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
 	const int rc = fds_cursor_set(&mc, key, data, FDS_SET, &exact);
-	/* unref all the pages when MDB_VL32 - caller must copy the data
+	/* unref all the pages when FDS_VL32 - caller must copy the data
 	 * before doing anything else
 	 */
-	MDB_CURSOR_UNREF(&mc, 1);
+	FDS_CURSOR_UNREF(&mc, 1);
 	return rc;
 }
 
@@ -2231,7 +2231,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 // Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
 //   For overflow pages, sets mp_pages count. Updates database page counts.
 /** Allocate and initialize new pages for a database.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc a cursor on the database being added to.
  * @param[in] flags flags defining what type of page is being allocated.
  * @param[in] num the number of pages to allocate. This is usually 1,
@@ -2326,7 +2326,7 @@ mdb_branch_size(FDS_db *env, FDS_val *key)
 //   For large data (> me_nodemax), allocates overflow pages and sets F_BIGDATA flag.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
 /** Add a node to the page pointed to by the cursor.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc The cursor for this operation.
  * @param[in] indx The index on the page where the new node should be added.
  * @param[in] key The key for the new node.
@@ -2383,7 +2383,7 @@ mdb_node_add(FDS_cursor *mc, indx_t indx,
 			mdb_dbg_pgno(mp), NUMKEYS(mp)));
 		DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp), MP_LOWER(mp), room));
 		DPRINTF(("node size = %" Z "u", node_size));
-		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
+		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 		return FDS_PAGE_FULL;
 	};
 
@@ -2692,7 +2692,7 @@ mdb_xcursor_init2(FDS_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
 		mx->mx_cursor.mc_flags |= C_INITIALIZED;
 		mx->mx_cursor.mc_ki[0] = 0;
 		mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
-#if UINT_MAX < MDB_SIZE_MAX	/* matches mdb_xcursor_init1:NEED_CMP_CLONG() */
+#if UINT_MAX < FDS_SIZE_MAX	/* matches mdb_xcursor_init1:NEED_CMP_CLONG() */
 		mx->mx_dbx.md_cmp = src_mx->mx_dbx.md_cmp;
 #endif
 	} else if (!(mx->mx_cursor.mc_flags & C_INITIALIZED)) {
@@ -2710,7 +2710,7 @@ mdb_xcursor_init2(FDS_cursor *mc, MDB_xcursor *src_mx, int new_dupdata)
 // Internal: If EVEN(new size) != EVEN(old size), shifts page content to accommodate. If no room
 //   for larger key, falls back to delete + page split. Updates mn_ksize and copies key data.
 /** Replace the key for a branch node with a new key.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc Cursor pointing to the node to operate on.
  * @param[in] key The new key to use.
  * @return 0 on success, non-zero on failure.
@@ -2724,7 +2724,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 	MDB_page *const mp = mc->mc_pg[mc->mc_top];
 	MDB_node *node = NODEPTR(mp, indx);
 	const indx_t ptr = mp->mp_ptrs[indx];
-#if MDB_DEBUG
+#if FDS_DEBUG
 	{
 		FDS_val	k2;
 		char kbuf2[DKBUF_MAXKEYSIZE*2+1];
@@ -2750,7 +2750,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 			DPRINTF(("Not enough room, delta = %d, splitting...", delta));
 			const pgno_t pgno = NODEPGNO(node);
 			mdb_node_del(mc, 0);
-			return mdb_page_split(mc, key, nullptr, pgno, MDB_SPLIT_REPLACE);
+			return mdb_page_split(mc, key, nullptr, pgno, FDS_SPLIT_REPLACE);
 		}
 
 		const indx_t numkeys = NUMKEYS(mp);
@@ -3023,15 +3023,15 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 	if (!key || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
 
-	if (txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
-		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
+	if (txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
+		return (txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
 	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, FDS_DUPSORT)) {
 		/* must ignore any data */
 		data = nullptr;
 	}
 
-	MDB_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
+	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
 		data ? mdb_dval(txn, dbi, data, dbuf):""));
 	return fds_del0(txn, dbi, key, data, 0);
@@ -3062,10 +3062,10 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 	if (flags & ~(FDS_NOOVERWRITE|FDS_NODUPDATA|FDS_RESERVE|FDS_APPEND|FDS_APPENDDUP))
 		return EINVAL;
 
-	if (txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
-		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
+	if (txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
+		return (txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
-	MDB_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
+	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, mdb_dval(txn, dbi, data, dbuf), flags));
 	fds_cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];

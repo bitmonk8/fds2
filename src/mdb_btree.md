@@ -20,7 +20,7 @@ Implements B-tree structural operations for maintaining tree balance after inser
 - Determines split point (usually middle, biased for sequential inserts)
 - Copies separator key to parent (may trigger recursive parent split)
 - Updates all cursors pointing to affected pages
-- Sets `MDB_TXN_ERROR` on failure
+- Sets `FDS_TXN_ERROR` on failure
 
 *mdb_rebalance:*
 - Branch pages require minimum 2 keys
@@ -38,7 +38,7 @@ Implements B-tree structural operations for maintaining tree balance after inser
 **Flags:**
 - `FDS_APPEND` - Optimizes split for sequential inserts (empties right page)
 - `FDS_RESERVE` - Returns pointer to allocated data area
-- `MDB_SPLIT_REPLACE` - Internal flag for key replacement during split
+- `FDS_SPLIT_REPLACE` - Internal flag for key replacement during split
 
 ## Internal
 

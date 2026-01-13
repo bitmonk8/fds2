@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provides ID List (IDL) data structures for managing sorted arrays of page numbers used throughout LMDB. The module implements memory allocation, searching, sorting, and merging operations for both simple ID lists (MDB_IDL) and ID-pointer pairs (MDB_ID2L). These structures are fundamental to LMDB's freelist management and dirty page tracking.
+Provides ID List (IDL) data structures for managing sorted arrays of page numbers used throughout LMDB. The module implements memory allocation, searching, sorting, and merging operations for both simple ID lists (FDS_IDL) and ID-pointer pairs (FDS_ID2L). These structures are fundamental to LMDB's freelist management and dirty page tracking.
 
 ## Public
 
@@ -10,21 +10,21 @@ Provides ID List (IDL) data structures for managing sorted arrays of page number
 
 | Type | Description |
 |------|-------------|
-| `MDB_ID` | Generic unsigned ID (`mdb_size_t`), typically a page number |
-| `MDB_IDL` | Sorted array of IDs; `ids[0]` is count, `ids[1..n]` are values (descending order) |
-| `MDB_ID2` | ID/pointer pair struct (`mid` = ID, `mptr` = associated pointer) |
-| `MDB_ID2L` | Sorted array of ID2s; `ids[0].mid` is count (ascending order by `mid`) |
+| `FDS_ID` | Generic unsigned ID (`mdb_size_t`), typically a page number |
+| `FDS_IDL` | Sorted array of IDs; `ids[0]` is count, `ids[1..n]` are values (descending order) |
+| `FDS_ID2` | ID/pointer pair struct (`mid` = ID, `mptr` = associated pointer) |
+| `FDS_ID2L` | Sorted array of ID2s; `ids[0].mid` is count (ascending order by `mid`) |
 
 ### Memory Layout
 
 ```
-MDB_IDL allocation:
+FDS_IDL allocation:
   ids[-1] = capacity (max elements)
   ids[0]  = count (current elements)
   ids[1]  = first ID (largest, descending sort)
   ids[n]  = last ID (smallest)
 
-MDB_ID2L allocation:
+FDS_ID2L allocation:
   ids[0].mid = count
   ids[1..n]  = ID2 pairs (ascending by mid)
 ```
@@ -64,7 +64,7 @@ MDB_ID2L allocation:
 - IDLs are sorted **descending** (largest first); ID2Ls are sorted **ascending**
 - Caller must ensure capacity before using `mdb_midl_xappend` or `mdb_midl_xmerge`
 - `mdb_midl_search` returns insertion point even if ID not found
-- Maximum list size: `MDB_IDL_UM_MAX` (131071 elements by default)
+- Maximum list size: `FDS_IDL_UM_MAX` (131071 elements by default)
 
 ## Internal
 
@@ -102,8 +102,8 @@ Both `mdb_midl_search` and `mdb_mid2l_search`:
 - Return 1-based index (not 0-based)
 - If found: returns exact position
 - If not found: returns first position greater than target
-- For MDB_IDL (descending): "greater than" means numerically smaller
-- For MDB_ID2L (ascending): "greater than" means numerically larger
+- For FDS_IDL (descending): "greater than" means numerically smaller
+- For FDS_ID2L (ascending): "greater than" means numerically larger
 
 ### Merge Algorithm
 
@@ -132,21 +132,21 @@ idl[0] = total;
 ### Capacity Constants
 
 ```cpp
-MDB_IDL_LOGN   = 16              // Configurable base
-MDB_IDL_DB_SIZE = 65536          // 2^16, for on-disk lists
-MDB_IDL_UM_SIZE = 131072         // 2^17, for in-memory lists
-MDB_IDL_DB_MAX = 65535           // Max on-disk list size
-MDB_IDL_UM_MAX = 131071          // Max in-memory list size
+FDS_IDL_LOGN   = 16              // Configurable base
+FDS_IDL_DB_SIZE = 65536          // 2^16, for on-disk lists
+FDS_IDL_UM_SIZE = 131072         // 2^17, for in-memory lists
+FDS_IDL_DB_MAX = 65535           // Max on-disk list size
+FDS_IDL_UM_MAX = 131071          // Max in-memory list size
 ```
 
 ### Usage in LMDB
 
 | Consumer | List Type | Purpose |
 |----------|-----------|---------|
-| Freelist (`me_pghead`) | MDB_IDL | Available pages from freeDB |
-| Freed pages (`mt_free_pgs`) | MDB_IDL | Pages to free at commit |
-| Dirty list (`mt_u.dirty_list`) | MDB_ID2L | Page number -> page pointer mapping |
-| Spill list (`mt_spill_pgs`) | MDB_IDL | Pages written during large txns |
+| Freelist (`me_pghead`) | FDS_IDL | Available pages from freeDB |
+| Freed pages (`mt_free_pgs`) | FDS_IDL | Pages to free at commit |
+| Dirty list (`mt_u.dirty_list`) | FDS_ID2L | Page number -> page pointer mapping |
+| Spill list (`mt_spill_pgs`) | FDS_IDL | Pages written during large txns |
 
 ### Files
 
@@ -159,6 +159,6 @@ MDB_IDL_UM_MAX = 131071          // Max in-memory list size
 
 - `ids[0]` always contains accurate count
 - `ids[-1]` (capacity) only valid for `mdb_midl_alloc`'d lists
-- MDB_IDL elements in descending order after sort/merge
-- MDB_ID2L elements in ascending order by `mid` field
+- FDS_IDL elements in descending order after sort/merge
+- FDS_ID2L elements in ascending order by `mid` field
 - Never mix sorted and unsorted operations without re-sorting

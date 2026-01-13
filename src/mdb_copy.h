@@ -28,12 +28,12 @@
  *============================================================================*/
 
 /** Default size of copy buffer */
-#ifndef MDB_WBUF
-constexpr size_t MDB_WBUF = (1024*1024);
+#ifndef FDS_WBUF
+constexpr size_t FDS_WBUF = (1024*1024);
 #endif
 
 /** Flag indicating #fds_db_copyfd1() is done reading */
-#define MDB_EOF		0x10
+#define FDS_EOF		0x10
 
 /*============================================================================
  * Copy State Structure
@@ -56,7 +56,7 @@ struct mdb_copy {
 	pgno_t mc_next_pgno;
 	HANDLE mc_fd;
 	int mc_toggle;			/**< Buffer number in provider */
-	int mc_new;				/**< (0-2 buffers to write) | (#MDB_EOF at end) */
+	int mc_new;				/**< (0-2 buffers to write) | (#FDS_EOF at end) */
 	/** Error code.  Never cleared if set.  Both threads can set nonzero
 	 *	to fail the copy.  Not mutex-protected, uses std::atomic for thread safety.
 	 */
@@ -108,9 +108,9 @@ int ESECT fds_db_copyfd1(FDS_db *env, HANDLE fd);
  */
 int ESECT fds_db_copyfd0(FDS_db *env, HANDLE fd);
 
-/** Give buffer and/or #MDB_EOF to writer thread, await unused buffer.
+/** Give buffer and/or #FDS_EOF to writer thread, await unused buffer.
  * @param[in] my control structure.
- * @param[in] adjust (1 to hand off 1 buffer) | (MDB_EOF when ending).
+ * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
  * @return Error code from writer thread.
  */
 int ESECT fds_db_cthr_toggle(mdb_copy *my, int adjust);

@@ -17,8 +17,8 @@ Defines meta page structures that serve as the root of database snapshots in LMD
   - `md_pad` - Also serves as key size for `LEAF2` pages
 
 - **`MDB_meta`** - Meta page content (stored in pages 0 and 1):
-  - `mm_magic` - Magic number (`MDB_MAGIC`) for file identification
-  - `mm_version` - Data format version (`MDB_DATA_VERSION`)
+  - `mm_magic` - Magic number (`FDS_MAGIC`) for file identification
+  - `mm_version` - Data format version (`FDS_DATA_VERSION`)
   - `mm_address` - Fixed mapping address (or 0)
   - `mm_mapsize` - Size of memory-mapped region
   - `mm_psize` - Page size (via `mm_dbs[FREE_TID].md_pad`)
@@ -35,8 +35,8 @@ Defines meta page structures that serve as the root of database snapshots in LMD
 | `MAIN_TID` | 1 | Database index for default/main database |
 | `CORE_DBS` | 2 | Number of built-in databases |
 | `NUM_METAS` | 2 | Number of meta pages (ping-pong) |
-| `MDB_VALID` | 0x8000 | Flag: DB handle is valid |
-| `PERSISTENT_FLAGS` | 0x7FFF | Flags stored in file (excludes `MDB_VALID`) |
+| `FDS_VALID` | 0x8000 | Flag: DB handle is valid |
+| `PERSISTENT_FLAGS` | 0x7FFF | Flags stored in file (excludes `FDS_VALID`) |
 
 ### Key Functions
 
@@ -125,8 +125,8 @@ Recovery after crash:
 ### Meta Page Initialization
 
 `fds_db_init_meta0()` sets up a fresh meta structure:
-- `mm_magic = MDB_MAGIC`
-- `mm_version = MDB_DATA_VERSION`
+- `mm_magic = FDS_MAGIC`
+- `mm_version = FDS_DATA_VERSION`
 - `mm_psize` from environment or OS page size
 - Both `md_root` set to `P_INVALID` (empty trees)
 
@@ -137,7 +137,7 @@ Recovery after crash:
 
 ### Database Handle Validation
 
-The `MDB_VALID` flag in `md_flags` indicates a DB handle is open:
+The `FDS_VALID` flag in `md_flags` indicates a DB handle is open:
 - Set by `fds_table_open()` in `me_dbflags[]`
 - Cleared on `fds_table_close()`
 - `PERSISTENT_FLAGS` mask strips it before disk storage
@@ -152,8 +152,8 @@ The `MDB_VALID` flag in `md_flags` indicates a DB handle is open:
 
 ### Critical Invariants
 
-- `mm_magic` must equal `MDB_MAGIC` or file is not LMDB format
-- `mm_version` must match `MDB_DATA_VERSION` or file is incompatible
+- `mm_magic` must equal `FDS_MAGIC` or file is not LMDB format
+- `mm_version` must match `FDS_DATA_VERSION` or file is incompatible
 - `mm_txnid` is monotonically increasing; never reused
 - `mm_last_pg >= 1` (meta pages are 0 and 1)
 - `mm_psize` must be power of 2, within [512, 65536]

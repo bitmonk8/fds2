@@ -22,7 +22,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE 1
 #endif
-#if defined(MDB_VL32) || defined(__WIN64__)
+#if defined(FDS_VL32) || defined(__WIN64__)
 #define _FILE_OFFSET_BITS	64
 #endif
 
@@ -41,9 +41,9 @@
  *  don't use it.
  */
 // Platform-specific process ID type - avoids MinGW64's incorrect int64 typedef
-#define MDB_PID_T	int
+#define FDS_PID_T	int
 // Platform-specific thread ID type - DWORD on Windows, pthread_t on POSIX
-#define MDB_THR_T	DWORD
+#define FDS_THR_T	DWORD
 #include <sys/types.h>
 #include <sys/stat.h>
 #ifdef __GNUC__
@@ -57,14 +57,14 @@
 # endif
 #endif
 // Platform-specific file offset type for large file support (64-bit on Windows)
-#define MDB_OFF_T	int64_t
+#define FDS_OFF_T	int64_t
 #else
 #include <sys/types.h>
 #include <sys/stat.h>
 // POSIX process ID type
-#define MDB_PID_T	pid_t
+#define FDS_PID_T	pid_t
 // POSIX thread ID type
-#define MDB_THR_T	pthread_t
+#define FDS_THR_T	pthread_t
 #include <sys/param.h>
 #include <sys/uio.h>
 #include <sys/mman.h>
@@ -73,7 +73,7 @@
 #endif
 #include <fcntl.h>
 // POSIX file offset type (64-bit on most modern systems)
-#define MDB_OFF_T	off_t
+#define FDS_OFF_T	off_t
 #endif
 
 // MIPS cache coherency workaround - explicitly flushes CPU cache on MIPS/Linux
@@ -87,10 +87,10 @@
 #endif
 
 // Linux ext3/ext4 fdatasync bug workaround - kernels < 3.6 may lose data
-#if defined(__linux) && !defined(MDB_FDATASYNC_WORKS)
+#if defined(__linux) && !defined(FDS_FDATASYNC_WORKS)
 /** fdatasync is broken on ext3/ext4fs on older kernels, see
  *	description in #fds_db_open2 comments. You can safely
- *	define MDB_FDATASYNC_WORKS if this code will only be run
+ *	define FDS_FDATASYNC_WORKS if this code will only be run
  *	on kernels 3.6 and newer.
  */
 #define	BROKEN_FDATASYNC
@@ -134,31 +134,31 @@ typedef SSIZE_T	ssize_t;
 // Synchronization primitive and fdatasync selection based on platform capabilities
 #if defined(__FreeBSD__) && defined(__FreeBSD_version) && __FreeBSD_version >= 1100110
 // FreeBSD 11+ has robust POSIX mutexes
-# define MDB_USE_POSIX_MUTEX	1
-# define MDB_USE_ROBUST	1
+# define FDS_USE_POSIX_MUTEX	1
+# define FDS_USE_ROBUST	1
 #elif defined(__APPLE__) || defined (BSD) || defined(__FreeBSD_kernel__)
 // macOS/BSD: System V semaphores (POSIX semaphores unreliable on these platforms)
-# if !(defined(MDB_USE_POSIX_MUTEX) || defined(MDB_USE_POSIX_SEM))
-# define MDB_USE_SYSV_SEM	1
+# if !(defined(FDS_USE_POSIX_MUTEX) || defined(FDS_USE_POSIX_SEM))
+# define FDS_USE_SYSV_SEM	1
 # endif
 # if defined(__APPLE__)
 // macOS: F_FULLFSYNC required for true durability (fsync doesn't flush disk cache)
-# define MDB_FDATASYNC(fd)		fcntl(fd, F_FULLFSYNC)
+# define FDS_FDATASYNC(fd)		fcntl(fd, F_FULLFSYNC)
 # else
-# define MDB_FDATASYNC		fsync
+# define FDS_FDATASYNC		fsync
 # endif
 #elif defined(__ANDROID__)
 // Android lacks robust mutexes; fdatasync works correctly
-# define MDB_FDATASYNC		fsync
+# define FDS_FDATASYNC		fsync
 #endif
 
 #ifndef _WIN32
 #include <pthread.h>
 #include <signal.h>
-#ifdef MDB_USE_POSIX_SEM
-# define MDB_USE_HASH		1
+#ifdef FDS_USE_POSIX_SEM
+# define FDS_USE_HASH		1
 #include <semaphore.h>
-#elif defined(MDB_USE_SYSV_SEM)
+#elif defined(FDS_USE_SYSV_SEM)
 #include <sys/ipc.h>
 #include <sys/sem.h>
 #ifdef _SEM_SEMUN_UNDEFINED
@@ -169,12 +169,12 @@ union semun {
 };
 #endif /* _SEM_SEMUN_UNDEFINED */
 #else
-#define MDB_USE_POSIX_MUTEX	1
-#endif /* MDB_USE_POSIX_SEM */
+#define FDS_USE_POSIX_MUTEX	1
+#endif /* FDS_USE_POSIX_SEM */
 #endif /* !_WIN32 */
 
-#if defined(_WIN32) + defined(MDB_USE_POSIX_SEM) + defined(MDB_USE_SYSV_SEM) \
-	+ defined(MDB_USE_POSIX_MUTEX) != 1
+#if defined(_WIN32) + defined(FDS_USE_POSIX_SEM) + defined(FDS_USE_SYSV_SEM) \
+	+ defined(FDS_USE_POSIX_MUTEX) != 1
 # error "Ambiguous shared-lock implementation"
 #endif
 
@@ -227,7 +227,7 @@ union semun {
 
 #if (BYTE_ORDER == LITTLE_ENDIAN) == (BYTE_ORDER == BIG_ENDIAN)
 # error "Unknown or unsupported endianness (BYTE_ORDER)"
-#elif (-6 & 5) || CHAR_BIT!=8 || UINT_MAX!=0xffffffff || MDB_SIZE_MAX%UINT_MAX
+#elif (-6 & 5) || CHAR_BIT!=8 || UINT_MAX!=0xffffffff || FDS_SIZE_MAX%UINT_MAX
 # error "Two's complement, reasonably sized integer types, please"
 #endif
 
@@ -270,8 +270,8 @@ union semun {
 
 	// Development/debug build flag - non-zero enables experimental features and version 999
 	/** Features under development */
-#ifndef MDB_DEVEL
-#define MDB_DEVEL 0
+#ifndef FDS_DEVEL
+#define FDS_DEVEL 0
 #endif
 
 	// Portable function name macro for debug messages - uses __func__ (C99) or __FUNCTION__
@@ -287,15 +287,15 @@ union semun {
 
 // Internal error codes not exposed in public API
 /* Internal error codes, not exposed outside liblmdb */
-// MDB_NO_ROOT: Database has no root page (empty B-tree)
-#define	MDB_NO_ROOT		(FDS_LAST_ERRCODE + 10)
-// MDB_OWNERDEAD: Lock owner died while holding lock (robust mutex support)
+// FDS_NO_ROOT: Database has no root page (empty B-tree)
+#define	FDS_NO_ROOT		(FDS_LAST_ERRCODE + 10)
+// FDS_OWNERDEAD: Lock owner died while holding lock (robust mutex support)
 #ifdef _WIN32
-#define MDB_OWNERDEAD	((int) WAIT_ABANDONED)
-#elif defined MDB_USE_SYSV_SEM
-#define MDB_OWNERDEAD	(FDS_LAST_ERRCODE + 11)
-#elif defined(MDB_USE_POSIX_MUTEX) && defined(EOWNERDEAD)
-#define MDB_OWNERDEAD	EOWNERDEAD	/**< #LOCK_MUTEX0() result if dead owner */
+#define FDS_OWNERDEAD	((int) WAIT_ABANDONED)
+#elif defined FDS_USE_SYSV_SEM
+#define FDS_OWNERDEAD	(FDS_LAST_ERRCODE + 11)
+#elif defined(FDS_USE_POSIX_MUTEX) && defined(EOWNERDEAD)
+#define FDS_OWNERDEAD	EOWNERDEAD	/**< #LOCK_MUTEX0() result if dead owner */
 #endif
 
 // glibc version encoding for feature detection (major << 16 | minor)
@@ -305,24 +305,24 @@ union semun {
 // Robust mutex support detection - disabled on platforms lacking kernel support
 /** Some platforms define the EOWNERDEAD error code
  * even though they don't support Robust Mutexes.
- * Compile with -DMDB_USE_ROBUST=0, or use some other
- * mechanism like -DMDB_USE_SYSV_SEM instead of
- * -DMDB_USE_POSIX_MUTEX. (SysV semaphores are
+ * Compile with -DFDS_USE_ROBUST=0, or use some other
+ * mechanism like -DFDS_USE_SYSV_SEM instead of
+ * -DFDS_USE_POSIX_MUTEX. (SysV semaphores are
  * also Robust, but some systems don't support them
  * either.)
  */
-#ifndef MDB_USE_ROBUST
+#ifndef FDS_USE_ROBUST
 /* Android currently lacks Robust Mutex support. So does glibc < 2.4. */
-# if defined(MDB_USE_POSIX_MUTEX) && (defined(__ANDROID__) || \
+# if defined(FDS_USE_POSIX_MUTEX) && (defined(__ANDROID__) || \
 	(defined(__GLIBC__) && GLIBC_VER < 0x020004))
-#  define MDB_USE_ROBUST	0
+#  define FDS_USE_ROBUST	0
 # else
-#  define MDB_USE_ROBUST	1
+#  define FDS_USE_ROBUST	1
 # endif
-#endif /* !MDB_USE_ROBUST */
+#endif /* !FDS_USE_ROBUST */
 
 // Compatibility shims for older glibc robust mutex API (glibc < 2.12 used _np suffix)
-#if defined(MDB_USE_POSIX_MUTEX) && (MDB_USE_ROBUST)
+#if defined(FDS_USE_POSIX_MUTEX) && (FDS_USE_ROBUST)
 /* glibc < 2.12 only provided _np API */
 #  if (defined(__GLIBC__) && GLIBC_VER < 0x02000c) || \
 	(defined(PTHREAD_MUTEX_ROBUST_NP) && !defined(PTHREAD_MUTEX_ROBUST))
@@ -330,22 +330,22 @@ union semun {
 #   define pthread_mutexattr_setrobust(attr, flag)	pthread_mutexattr_setrobust_np(attr, flag)
 #   define pthread_mutex_consistent(mutex)	pthread_mutex_consistent_np(mutex)
 #  endif
-#endif /* MDB_USE_POSIX_MUTEX && MDB_USE_ROBUST */
+#endif /* FDS_USE_POSIX_MUTEX && FDS_USE_ROBUST */
 
 // Master flag indicating full robust mutex support is available
-#if defined(MDB_OWNERDEAD) && (MDB_USE_ROBUST)
-#define MDB_ROBUST_SUPPORTED	1
+#if defined(FDS_OWNERDEAD) && (FDS_USE_ROBUST)
+#define FDS_ROBUST_SUPPORTED	1
 #endif
 
 /** @} */
 
 // Printf format macros for portable size_t/mdb_size_t formatting
-#define	Z	MDB_FMT_Z	/**< printf/scanf format modifier for size_t */
-#define	Yu	MDB_PRIy(u)	/**< printf format for #mdb_size_t */
-#define	Yd	MDB_PRIy(d)	/**< printf format for 'signed #mdb_size_t' */
+#define	Z	FDS_FMT_Z	/**< printf/scanf format modifier for size_t */
+#define	Yu	FDS_PRIy(u)	/**< printf format for #mdb_size_t */
+#define	Yd	FDS_PRIy(d)	/**< printf format for 'signed #mdb_size_t' */
 
 // Size of mutex name storage - varies by synchronization primitive type
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 #define MNAME_LEN	(sizeof(int))
 #else
 #define MNAME_LEN	(sizeof(pthread_mutex_t))
@@ -353,11 +353,11 @@ union semun {
 
 // Named mutex prefix for process-shared synchronization objects
 /** Initial part of #FDS_db.me_mutexname[].
- *	Changes to this code must be reflected in #MDB_LOCK_FORMAT.
+ *	Changes to this code must be reflected in #FDS_LOCK_FORMAT.
  */
 #ifdef _WIN32
 #define MUTEXNAME_PREFIX		"Global\\MDB"
-#elif defined MDB_USE_POSIX_SEM
+#elif defined FDS_USE_POSIX_SEM
 #define MUTEXNAME_PREFIX		"/MDB"
 #endif
 
@@ -382,22 +382,22 @@ typedef MDB_ID	txnid_t;
  *	@{
  */
 // Debug verbosity: 0=off (production), 1=info messages, 2=full trace with IDL dumps
-#ifndef MDB_DEBUG
+#ifndef FDS_DEBUG
 	/**	Enable debug output.  Needs variable argument macros (a C99 feature).
 	 *	Set this to 1 for copious tracing. Set to 2 to add dumps of all IDLs
 	 *	read from and written to the database (used for free space management).
 	 */
-#define MDB_DEBUG 0
+#define FDS_DEBUG 0
 #endif
 
 // Debug output level flags for selective message filtering
-#define MDB_DBG_INFO	1
-#define MDB_DBG_TRACE	2
+#define FDS_DBG_INFO	1
+#define FDS_DBG_TRACE	2
 
-// Debug control globals - only defined when MDB_DEBUG > 0
-#if MDB_DEBUG
-// Bitmask selecting active debug levels (MDB_DBG_INFO, MDB_DBG_TRACE)
-inline int mdb_debug = MDB_DBG_TRACE;
+// Debug control globals - only defined when FDS_DEBUG > 0
+#if FDS_DEBUG
+// Bitmask selecting active debug levels (FDS_DBG_INFO, FDS_DBG_TRACE)
+inline int mdb_debug = FDS_DBG_TRACE;
 // Filter debug output to transactions >= this ID (0 = no filter)
 inline txnid_t mdb_debug_start;
 
@@ -405,18 +405,18 @@ inline txnid_t mdb_debug_start;
 	/**	Print a debug message with printf formatting.
 	 *	Requires double parenthesis around 2 or more args.
 	 */
-# define DPRINTF(args) ((void) ((mdb_debug & MDB_DBG_INFO) && DPRINTF0 args))
+# define DPRINTF(args) ((void) ((mdb_debug & FDS_DBG_INFO) && DPRINTF0 args))
 # define DPRINTF0(fmt, ...) \
 	fprintf(stderr, "%s:%d " fmt "\n", mdb_func_, __LINE__, __VA_ARGS__)
 	// Trace output for replay debugging - includes PID for multi-process scenarios
 	/** Trace info for replaying */
-# define MDB_TRACE(args)	((void) ((mdb_debug & MDB_DBG_TRACE) && DPRINTF1 args))
+# define FDS_TRACE(args)	((void) ((mdb_debug & FDS_DBG_TRACE) && DPRINTF1 args))
 # define DPRINTF1(fmt, ...) \
 	fprintf(stderr, ">%d:%s: " fmt "\n", getpid(), mdb_func_, __VA_ARGS__)
 #else
 // No-op when debugging disabled - compiles to nothing in production
 # define DPRINTF(args)	((void) 0)
-# define MDB_TRACE(args)	((void) 0)
+# define FDS_TRACE(args)	((void) 0)
 #endif
 	// Debug print literal string (no format arguments)
 	/**	Print a debug string.
@@ -461,25 +461,25 @@ inline txnid_t mdb_debug_start;
 	 *	value, items larger than 2KB will go into overflow pages, and on
 	 *	average only 1KB will be wasted.
 	 */
-constexpr int MDB_MINKEYS = 2;
+constexpr int FDS_MINKEYS = 2;
 
 	// Database file magic number - detects file format and byte order mismatches
 	/**	A stamp that identifies a file as an LMDB file.
 	 *	There's nothing special about this value other than that it is easily
 	 *	recognizable, and it will reflect any byte order mismatches.
 	 */
-constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
+constexpr uint32_t FDS_MAGIC = 0xBEEFC0DE;
 
 	// File format versions - 999 in development builds, stable values in production
 	/**	The version number for a database's datafile format. */
-#define MDB_DATA_VERSION	 ((MDB_DEVEL) ? 999 : 1)
+#define FDS_DATA_VERSION	 ((FDS_DEVEL) ? 999 : 1)
 	/**	The version number for a database's lockfile format. */
-#define MDB_LOCK_VERSION	 ((MDB_DEVEL) ? 999 : 2)
-	// Bits reserved for lock version in MDB_LOCK_FORMAT - remaining bits for lock descriptor
-	/** Number of bits representing #MDB_LOCK_VERSION in #MDB_LOCK_FORMAT.
+#define FDS_LOCK_VERSION	 ((FDS_DEVEL) ? 999 : 2)
+	// Bits reserved for lock version in FDS_LOCK_FORMAT - remaining bits for lock descriptor
+	/** Number of bits representing #FDS_LOCK_VERSION in #FDS_LOCK_FORMAT.
 	 *	The remaining bits must leave room for #MDB_lock_desc.
 	 */
-#define MDB_LOCK_VERSION_BITS 12
+#define FDS_LOCK_VERSION_BITS 12
 
 	// Maximum key size - 0 means computed from page size, 511 for backwards compatibility
 	/**	@brief The max size of a key we can write, or 0 for computed max.
@@ -487,7 +487,7 @@ constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 	 *	This macro should normally be left alone or set to 0.
 	 *	Note that a database with big keys or dupsort data cannot be
 	 *	reliably modified by a liblmdb which uses a smaller max.
-	 *	The default is 511 for backwards compat, or 0 when #MDB_DEVEL.
+	 *	The default is 511 for backwards compat, or 0 when #FDS_DEVEL.
 	 *
 	 *	Other values are allowed, for backwards compat.  However:
 	 *	A value bigger than the computed max can break if you do not
@@ -498,14 +498,14 @@ constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 	 *	this size, since they're actually keys of a sub-DB.  Keys and
 	 *	#FDS_DUPSORT data items must fit on a node in a regular page.
 	 */
-#ifndef MDB_MAXKEYSIZE
-#define MDB_MAXKEYSIZE	 ((MDB_DEVEL) ? 0 : 511)
+#ifndef FDS_MAXKEYSIZE
+#define FDS_MAXKEYSIZE	 ((FDS_DEVEL) ? 0 : 511)
 #endif
 
 	// Get maximum key size for environment - compile-time constant or per-env value
 	/**	The maximum size of a key we can write to the environment. */
-#if MDB_MAXKEYSIZE
-#define ENV_MAXKEY(env)	((void)(env), (MDB_MAXKEYSIZE))
+#if FDS_MAXKEYSIZE
+#define ENV_MAXKEY(env)	((void)(env), (FDS_MAXKEYSIZE))
 #else
 #define ENV_MAXKEY(env)	((env)->me_maxkey)
 #endif
@@ -518,11 +518,11 @@ constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 
 // Debug key/data buffer macros for hex dump output
-#if MDB_DEBUG
+#if FDS_DEBUG
 	/**	Key size which fits in a #DKBUF.
 	 *	@ingroup debug
 	 */
-#define DKBUF_MAXKEYSIZE ((MDB_MAXKEYSIZE) > 0 ? (MDB_MAXKEYSIZE) : 511)
+#define DKBUF_MAXKEYSIZE ((FDS_MAXKEYSIZE) > 0 ? (FDS_MAXKEYSIZE) : 511)
 	// Buffer for hex-formatted key output (2 hex chars per byte + null)
 	/**	A key buffer.
 	 *	@ingroup debug

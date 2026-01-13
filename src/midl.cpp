@@ -90,7 +90,7 @@ int mdb_midl_insert( MDB_IDL ids, MDB_ID id )
 		return -1;
 	}
 
-	if ( ++ids[0] >= MDB_IDL_DB_MAX ) {
+	if ( ++ids[0] >= FDS_IDL_DB_MAX ) {
 		/* no room */
 		--ids[0];
 		return -2;
@@ -130,15 +130,15 @@ void mdb_midl_free(MDB_IDL ids)
 
 // Purpose: Shrink an oversized ID list back to default maximum capacity
 // Public: Call after large transactions to reclaim excess memory; no-op if already small
-// Internal: Only shrinks if capacity > MDB_IDL_UM_MAX; realloc may fail silently
+// Internal: Only shrinks if capacity > FDS_IDL_UM_MAX; realloc may fail silently
 void mdb_midl_shrink( MDB_IDL *idp )
 {
 	MDB_IDL ids = *idp;
 	MDB_IDL idsm1 = ids - 1;
-	if (*idsm1 > MDB_IDL_UM_MAX) {
-		MDB_IDL newids = (MDB_IDL)realloc(idsm1, (MDB_IDL_UM_MAX+2) * sizeof(MDB_ID));
+	if (*idsm1 > FDS_IDL_UM_MAX) {
+		MDB_IDL newids = (MDB_IDL)realloc(idsm1, (FDS_IDL_UM_MAX+2) * sizeof(MDB_ID));
 		if (newids) {
-			*newids++ = MDB_IDL_UM_MAX;
+			*newids++ = FDS_IDL_UM_MAX;
 			*idp = newids;
 		}
 	}
@@ -177,13 +177,13 @@ int mdb_midl_need( MDB_IDL *idp, unsigned num )
 
 // Purpose: Append a single ID to the list, growing if necessary
 // Public: Returns 0 on success, ENOMEM if growth fails; does NOT maintain sort order
-// Internal: Grows by MDB_IDL_UM_MAX when capacity exhausted
+// Internal: Grows by FDS_IDL_UM_MAX when capacity exhausted
 int mdb_midl_append( MDB_IDL *idp, MDB_ID id )
 {
 	MDB_IDL ids = *idp;
 	/* Too big? */
 	if (ids[0] >= ids[-1]) {
-		if (mdb_midl_grow(idp, MDB_IDL_UM_MAX))
+		if (mdb_midl_grow(idp, FDS_IDL_UM_MAX))
 			return ENOMEM;
 		ids = *idp;
 	}
@@ -217,7 +217,7 @@ int mdb_midl_append_range( MDB_IDL *idp, MDB_ID id, unsigned n )
 	MDB_ID *ids = *idp, len = ids[0];
 	/* Too big? */
 	if (len + n > ids[-1]) {
-		if (mdb_midl_grow(idp, (int)(n | MDB_IDL_UM_MAX)))
+		if (mdb_midl_grow(idp, (int)(n | FDS_IDL_UM_MAX)))
 			return ENOMEM;
 		ids = *idp;
 	}
@@ -362,7 +362,7 @@ int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id )
 		return -1;
 	}
 
-	if ( ids[0].mid >= MDB_IDL_UM_MAX ) {
+	if ( ids[0].mid >= FDS_IDL_UM_MAX ) {
 		/* too big */
 		return -2;
 
@@ -383,7 +383,7 @@ int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id )
 int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id )
 {
 	/* Too big? */
-	if (ids[0].mid >= MDB_IDL_UM_MAX) {
+	if (ids[0].mid >= FDS_IDL_UM_MAX) {
 		return -2;
 	}
 	ids[0].mid++;
@@ -391,7 +391,7 @@ int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id )
 	return 0;
 }
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 // Purpose: Binary search for an ID in an ID3 list (VL32 mode only)
 // Public: Returns 1-based index; if not found, returns insertion point
 // Internal: Same algorithm as mdb_mid2l_search; for 32-bit large database support
@@ -450,7 +450,7 @@ int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id )
 
 	return 0;
 }
-#endif /* MDB_VL32 */
+#endif /* FDS_VL32 */
 
 /** @} */
 /** @} */

@@ -4,7 +4,7 @@
  *	This header contains the FDS_cursor struct definition, CursorFlags
  *	enum class with bitwise operators, cursor macros (C_INITIALIZED, C_EOF,
  *	C_SUB, C_DEL, C_UNTRACK, C_WRITEMAP, C_ORIG_RDONLY, MC_OVPG, MC_SET_OVPG,
- *	MDB_CURSOR_UNREF), and declarations for cursor-related functions.
+ *	FDS_CURSOR_UNREF), and declarations for cursor-related functions.
  *
  *	IMPORTANT: mdb_xcursor.h must be included AFTER this header because
  *	MDB_xcursor contains FDS_cursor as a full member (not a pointer).
@@ -55,7 +55,7 @@ enum class CursorFlags : unsigned {
 	WriteMap    = static_cast<unsigned>(TxnFlags::WriteMap),	/**< Copy of txn flag */
 	/** Read-only cursor into the txn's original snapshot in the map.
 	 *	Set for read-only txns, and in #mdb_page_alloc() for #FREE_TID when
-	 *	#MDB_DEVEL & 2. Only implements code which is necessary for this.
+	 *	#FDS_DEVEL & 2. Only implements code which is necessary for this.
 	 */
 	OrigRdOnly  = static_cast<unsigned>(TxnFlags::RdOnly)
 };
@@ -156,7 +156,7 @@ struct FDS_cursor {
 	unsigned int	mc_flags;	/**< @ref mdb_cursor */
 	MDB_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
 	indx_t		mc_ki[CURSOR_STACK];	/**< stack of page indices */
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	MDB_page	*mc_ovpg;		/**< a referenced overflow page */
 #endif
 };
@@ -166,7 +166,7 @@ struct FDS_cursor {
  *============================================================================*/
 
 /** Get the overflow page from cursor (VL32 only) */
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 #	define MC_OVPG(mc)			((mc)->mc_ovpg)
 #	define MC_SET_OVPG(mc, pg)	((mc)->mc_ovpg = (pg))
 #else
@@ -179,18 +179,18 @@ struct FDS_cursor {
  *============================================================================*/
 
 /** Unref all pages in cursor's stack and reset cursor state.
- * Only has effect when MDB_VL32 is defined.
+ * Only has effect when FDS_VL32 is defined.
  * @param mc cursor to unref
  * @param force if true, always unref; if false, only if cursor is initialized
  */
-#ifdef MDB_VL32
-#define MDB_CURSOR_UNREF(mc, force) \
+#ifdef FDS_VL32
+#define FDS_CURSOR_UNREF(mc, force) \
 	(((force) || ((mc)->mc_flags & C_INITIALIZED)) \
 	 ? fds_cursor_unref(mc) \
 	 : (void)0)
 #else
-#define MDB_CURSOR_UNREF(mc, force) ((void)0)
-#endif /* MDB_VL32 */
+#define FDS_CURSOR_UNREF(mc, force) ((void)0)
+#endif /* FDS_VL32 */
 
 /*============================================================================
  * Internal Cursor Function Declarations
@@ -295,7 +295,7 @@ int fds_cursor_touch(FDS_cursor *mc);
  * Debug Functions
  *============================================================================*/
 
-#if MDB_DEBUG
+#if FDS_DEBUG
 /** Check cursor consistency.
  * Debug function to verify cursor stack integrity.
  * @param[in] mc cursor to check

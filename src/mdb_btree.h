@@ -37,7 +37,7 @@ int mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
 int mdb_rebalance(FDS_cursor *mc);
 
 // Purpose: Split a full page and insert a new node, creating right sibling
-// Public: Updates cursor to new location; sets MDB_TXN_ERROR on failure; returns 0 on success
+// Public: Updates cursor to new location; sets FDS_TXN_ERROR on failure; returns 0 on success
 // Internal: May create new root (increasing depth); split point biased for sequential inserts (FDS_APPEND)
 int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
 				pgno_t newpgno, unsigned int nflags);

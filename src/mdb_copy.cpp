@@ -31,7 +31,7 @@
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
 // Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
-// Public: Internal only; spawned by fds_db_copyfd1, terminates on MDB_EOF signal
+// Public: Internal only; spawned by fds_db_copyfd1, terminates on FDS_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
 //   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
 	/** Dedicated writer thread for compacting copy. */
@@ -62,7 +62,7 @@ fds_db_copythr(void *arg)
 	for(;;) {
 		while (!my->mc_new)
 			pthread_cond_wait(&my->mc_cond, &my->mc_mutex);
-		if (my->mc_new == 0 + MDB_EOF) /* 0 buffers, just EOF */
+		if (my->mc_new == 0 + FDS_EOF) /* 0 buffers, just EOF */
 			break;
 		size_t wsize = my->mc_wlen[toggle];
 		char *ptr = my->mc_wbuf[toggle];
@@ -114,12 +114,12 @@ again:
 }
 
 // Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
-// Public: Called by fds_db_cwalk when buffer full; adjust=1 for buffer handoff, |MDB_EOF to terminate
+// Public: Called by fds_db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate
 // Internal: Increments mc_new, signals mc_cond, waits while both buffers in use, returns mc_error
-	/** Give buffer and/or #MDB_EOF to writer thread, await unused buffer.
+	/** Give buffer and/or #FDS_EOF to writer thread, await unused buffer.
 	 *
 	 * @param[in] my control structure.
-	 * @param[in] adjust (1 to hand off 1 buffer) | (MDB_EOF when ending).
+	 * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
 	 */
 int ESECT
 fds_db_cthr_toggle(mdb_copy *my, int adjust)
@@ -162,7 +162,7 @@ struct CopyfdResources {
 	~CopyfdResources() {
 		// Join thread first - it uses mutex/cond
 		if (thread_started) {
-			fds_db_cthr_toggle(my, 1 | MDB_EOF);
+			fds_db_cthr_toggle(my, 1 | FDS_EOF);
 			THREAD_FINISH(thr);
 		}
 
@@ -204,7 +204,7 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 	int rc = mdb_page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
 	if (rc)
 		return rc;
-	rc = mdb_page_search_root(&mc, nullptr, MDB_PS_FIRST);
+	rc = mdb_page_search_root(&mc, nullptr, FDS_PS_FIRST);
 	if (rc)
 		return rc;
 
@@ -249,7 +249,7 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 						rc = mdb_page_get(&mc, ovpg, &omp, nullptr);
 						if (rc)
 							return rc;
-						if (my->mc_wlen[toggle] >= MDB_WBUF) {
+						if (my->mc_wlen[toggle] >= FDS_WBUF) {
 							rc = fds_db_cthr_toggle(my, 1);
 							if (rc)
 								return rc;
@@ -312,7 +312,7 @@ again:
 				continue;
 			}
 		}
-		if (my->mc_wlen[toggle] >= MDB_WBUF) {
+		if (my->mc_wlen[toggle] >= FDS_WBUF) {
 			rc = fds_db_cthr_toggle(my, 1);
 			if (rc)
 				return rc;
@@ -362,7 +362,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 		return ErrCode();
 	guard.cond_created = true;
 
-	my.mc_wbuf[0] = (char *)_aligned_malloc(MDB_WBUF*2, env->me_os_psize);
+	my.mc_wbuf[0] = (char *)_aligned_malloc(FDS_WBUF*2, env->me_os_psize);
 	if (!my.mc_wbuf[0])
 		return ERROR_NOT_ENOUGH_MEMORY;
 #else
@@ -377,13 +377,13 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	guard.cond_initialized = true;
 
 #ifdef HAVE_MEMALIGN
-	my.mc_wbuf[0] = (char *)memalign(env->me_os_psize, MDB_WBUF*2);
+	my.mc_wbuf[0] = (char *)memalign(env->me_os_psize, FDS_WBUF*2);
 	if (!my.mc_wbuf[0])
 		return errno;
 #else
 	{
 		void* p;
-		rc = posix_memalign(&p, env->me_os_psize, MDB_WBUF*2);
+		rc = posix_memalign(&p, env->me_os_psize, FDS_WBUF*2);
 		if (rc != 0)
 			return rc;
 		my.mc_wbuf[0] = (char *)p;
@@ -391,8 +391,8 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 #endif
 #endif
 
-	memset(my.mc_wbuf[0], 0, MDB_WBUF*2);
-	my.mc_wbuf[1] = my.mc_wbuf[0] + MDB_WBUF;
+	memset(my.mc_wbuf[0], 0, FDS_WBUF*2);
+	my.mc_wbuf[1] = my.mc_wbuf[0] + FDS_WBUF;
 
 #ifdef _WIN32
 	int rc = THREAD_CREATE(guard.thr, fds_db_copythr, &my);
@@ -501,7 +501,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 
 	if (env->me_txns) {
 		/* We must start the actual read txn after blocking writers */
-		fds_txn_end(txn, MDB_END_RESET_TMP);
+		fds_txn_end(txn, FDS_END_RESET_TMP);
 
 		/* Temporarily block writers until we snapshot the meta pages */
 		mdb_mutexref_t wmutex = env->me_wmutex;

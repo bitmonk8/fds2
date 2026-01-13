@@ -44,12 +44,12 @@ rc = mdb_freelist_save(txn);
 
 The free page database (`FREE_TID`, index 0) is a B-tree where:
 - **Key**: Transaction ID (`txnid_t`) that freed the pages
-- **Value**: ID list (`MDB_IDL`) of freed page numbers
+- **Value**: ID list (`FDS_IDL`) of freed page numbers
 
 ```
 FreeDB Entry:
   Key:   txnid_t (transaction that freed these pages)
-  Value: [count, pgno1, pgno2, ..., pgnoN]  (MDB_IDL format)
+  Value: [count, pgno1, pgno2, ..., pgnoN]  (FDS_IDL format)
 ```
 
 ### Page Allocation Algorithm
@@ -125,13 +125,13 @@ return oldest;
 ### Data Structures
 
 **Transaction fields**:
-- `mt_free_pgs` - Pages to free at commit (MDB_IDL)
+- `mt_free_pgs` - Pages to free at commit (FDS_IDL)
 - `mt_loose_pgs` - Loose pages for immediate reuse (linked list)
 - `mt_loose_count` - Count of loose pages
 - `mt_next_pgno` - Next page number if file must grow
 
 **Environment fields**:
-- `me_pghead` - Page numbers available from freeDB (MDB_IDL)
+- `me_pghead` - Page numbers available from freeDB (FDS_IDL)
 - `me_pglast` - Last txnid read from freeDB
 - `me_pgoldest` - Oldest txnid still referenced by readers
 

@@ -65,7 +65,7 @@ enum class DbStateFlags : unsigned char {
 	Dirty    = 0x01,		/**< DB was written in this txn */
 	Stale    = 0x02,		/**< Named-DB record is older than txnID */
 	New      = 0x04,		/**< Named-DB handle opened in this txn */
-	Valid    = 0x08,		/**< DB handle is valid, see also #MDB_VALID */
+	Valid    = 0x08,		/**< DB handle is valid, see also #FDS_VALID */
 	UsrValid = 0x10,		/**< As #DB_VALID, but not set for #FREE_TID */
 	DupData  = 0x20			/**< DB is #FDS_DUPSORT data */
 };
@@ -173,17 +173,17 @@ constexpr bool operator!(TxnFlags a) noexcept {
 	return static_cast<unsigned>(a) == 0;
 }
 /** Backward compatibility macros */
-#define MDB_TXN_BEGIN_FLAGS	static_cast<unsigned>(TxnFlags::BeginFlags)
-#define MDB_TXN_NOMETASYNC	static_cast<unsigned>(TxnFlags::NoMetaSync)
-#define MDB_TXN_NOSYNC		static_cast<unsigned>(TxnFlags::NoSync)
-#define MDB_TXN_RDONLY		static_cast<unsigned>(TxnFlags::RdOnly)
-#define MDB_TXN_WRITEMAP	static_cast<unsigned>(TxnFlags::WriteMap)
-#define MDB_TXN_FINISHED	static_cast<unsigned>(TxnFlags::Finished)
-#define MDB_TXN_ERROR		static_cast<unsigned>(TxnFlags::Error)
-#define MDB_TXN_DIRTY		static_cast<unsigned>(TxnFlags::Dirty)
-#define MDB_TXN_SPILLS		static_cast<unsigned>(TxnFlags::Spills)
-#define MDB_TXN_HAS_CHILD	static_cast<unsigned>(TxnFlags::HasChild)
-#define MDB_TXN_BLOCKED		static_cast<unsigned>(TxnFlags::Blocked)
+#define FDS_TXN_BEGIN_FLAGS	static_cast<unsigned>(TxnFlags::BeginFlags)
+#define FDS_TXN_NOMETASYNC	static_cast<unsigned>(TxnFlags::NoMetaSync)
+#define FDS_TXN_NOSYNC		static_cast<unsigned>(TxnFlags::NoSync)
+#define FDS_TXN_RDONLY		static_cast<unsigned>(TxnFlags::RdOnly)
+#define FDS_TXN_WRITEMAP	static_cast<unsigned>(TxnFlags::WriteMap)
+#define FDS_TXN_FINISHED	static_cast<unsigned>(TxnFlags::Finished)
+#define FDS_TXN_ERROR		static_cast<unsigned>(TxnFlags::Error)
+#define FDS_TXN_DIRTY		static_cast<unsigned>(TxnFlags::Dirty)
+#define FDS_TXN_SPILLS		static_cast<unsigned>(TxnFlags::Spills)
+#define FDS_TXN_HAS_CHILD	static_cast<unsigned>(TxnFlags::HasChild)
+#define FDS_TXN_BLOCKED		static_cast<unsigned>(TxnFlags::Blocked)
 /** @} */
 
 /*============================================================================
@@ -197,10 +197,10 @@ constexpr bool operator!(TxnFlags a) noexcept {
 	 */
 struct FDS_txn {
 	FDS_txn		*mt_parent;		/**< parent of a nested txn */
-	/** Nested txn under this txn, set together with flag #MDB_TXN_HAS_CHILD */
+	/** Nested txn under this txn, set together with flag #FDS_TXN_HAS_CHILD */
 	FDS_txn		*mt_child;
 	pgno_t		mt_next_pgno;	/**< next unallocated page */
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	pgno_t		mt_last_pgno;	/**< last written page */
 #endif
 	/** The ID of this transaction. IDs are integers incrementing from 1.
@@ -239,7 +239,7 @@ struct FDS_txn {
 	FDS_cursor	**mt_cursors;
 	/** Array of flags for each DB */
 	unsigned char	*mt_dbflags;
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	/** List of read-only pages (actually chunks) */
 	MDB_ID3L	mt_rpages;
 	/** We map chunks of 16 pages. Even though Windows uses 4KB pages, all
@@ -247,9 +247,9 @@ struct FDS_txn {
 	 * a chunk boundary. We do the same on Linux for symmetry, and also to
 	 * reduce the frequency of mmap/munmap calls.
 	 */
-#define MDB_RPAGE_CHUNK	16
-#define MDB_TRPAGE_SIZE	4096	/**< size of #mt_rpages array of chunks */
-#define MDB_TRPAGE_MAX	(MDB_TRPAGE_SIZE-1)	/**< maximum chunk index */
+#define FDS_RPAGE_CHUNK	16
+#define FDS_TRPAGE_SIZE	4096	/**< size of #mt_rpages array of chunks */
+#define FDS_TRPAGE_MAX	(FDS_TRPAGE_SIZE-1)	/**< maximum chunk index */
 	unsigned int mt_rpcheck;	/**< threshold for reclaiming unref'd chunks */
 #endif
 	/**	Number of DB records in use, or 0 when the txn is finished.
@@ -306,20 +306,20 @@ struct MDB_ntxn {
 
 // Operation codes and flags for fds_txn_end(): how and why to end a transaction
 /** Names for fds_txn_end() modes (for debug logging) */
-#define MDB_END_NAMES {"committed", "empty-commit", "abort", "reset", \
+#define FDS_END_NAMES {"committed", "empty-commit", "abort", "reset", \
 	"reset-tmp", "fail-begin", "fail-beginchild"}
 
 /** fds_txn_end() operation codes */
 enum {
 	/* fds_txn_end operation number, for logging */
-	MDB_END_COMMITTED, MDB_END_EMPTY_COMMIT, MDB_END_ABORT, MDB_END_RESET,
-	MDB_END_RESET_TMP, MDB_END_FAIL_BEGIN, MDB_END_FAIL_BEGINCHILD
+	FDS_END_COMMITTED, FDS_END_EMPTY_COMMIT, FDS_END_ABORT, FDS_END_RESET,
+	FDS_END_RESET_TMP, FDS_END_FAIL_BEGIN, FDS_END_FAIL_BEGINCHILD
 };
 
-#define MDB_END_OPMASK	0x0F	/**< mask for #fds_txn_end() operation number */
-#define MDB_END_UPDATE	0x10	/**< update env state (DBIs) */
-#define MDB_END_FREE	0x20	/**< free txn unless it is #FDS_db.%me_txn0 */
-#define MDB_END_SLOT FDS_NOTLS	/**< release any reader slot if #FDS_NOTLS */
+#define FDS_END_OPMASK	0x0F	/**< mask for #fds_txn_end() operation number */
+#define FDS_END_UPDATE	0x10	/**< update env state (DBIs) */
+#define FDS_END_FREE	0x20	/**< free txn unless it is #FDS_db.%me_txn0 */
+#define FDS_END_SLOT FDS_NOTLS	/**< release any reader slot if #FDS_NOTLS */
 
 /*============================================================================
  * Transaction DBI Macros
@@ -429,7 +429,7 @@ mdb_size_t fds_txn_id(FDS_txn *txn);
 /** End a transaction, except successful commit of a nested transaction.
  * May be called twice for readonly txns: First reset it, then abort.
  * @param[in] txn the transaction handle to end
- * @param[in] mode mode flags (#MDB_END_OPMASK with #MDB_END_UPDATE, etc.)
+ * @param[in] mode mode flags (#FDS_END_OPMASK with #FDS_END_UPDATE, etc.)
  */
 void fds_txn_end(FDS_txn *txn, unsigned mode);
 

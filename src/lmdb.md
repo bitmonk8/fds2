@@ -259,7 +259,7 @@ The header is organized into sections using Doxygen groups:
 
 - `mdb_mode_t`: Unix permissions type (`mode_t` on POSIX, `int` on Windows)
 - `mdb_filehandle_t`: File handle type (`int` on POSIX, `void*` on Windows)
-- `mdb_size_t`: Size type (normally `size_t`, `uint64_t` with `MDB_VL32`)
+- `mdb_size_t`: Size type (normally `size_t`, `uint64_t` with `FDS_VL32`)
 
 ### Callback Types
 
@@ -275,7 +275,7 @@ LMDB error codes use the range -30799 to -30779 (below BerkeleyDB's -30800 to -3
 ### Compatibility Macros
 
 - `mdb_open` / `mdb_close`: Aliases for `fds_table_open` / `fds_table_close` (pre-0.9.4 compatibility)
-- `MDB_VL32`: Compile-time option for 32-bit systems with large databases (changes `mdb_size_t` to `uint64_t`)
+- `FDS_VL32`: Compile-time option for 32-bit systems with large databases (changes `mdb_size_t` to `uint64_t`)
 
 ### Implementation Notes
 

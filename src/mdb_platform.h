@@ -71,8 +71,8 @@ extern NtCloseFunc *NtClose;
  * Threading Abstractions
  *============================================================================*/
 #ifdef _WIN32
-#define MDB_USE_HASH	1
-#define MDB_PIDLOCK	0
+#define FDS_USE_HASH	1
+#define FDS_PIDLOCK	0
 #define THREAD_RET	DWORD
 // Windows threading compatibility macros - map pthread API to Windows equivalents
 #define pthread_t	HANDLE
@@ -99,16 +99,16 @@ typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 #define UNLOCK_MUTEX(mutex)		ReleaseMutex(mutex)
 #define mdb_mutex_consistent(mutex)	0
 #define getpid()	GetCurrentProcessId()
-#define	MDB_FDATASYNC(fd)	(!FlushFileBuffers(fd))
-#define	MDB_MSYNC(addr,len,flags)	(!FlushViewOfFile(addr,len))
+#define	FDS_FDATASYNC(fd)	(!FlushFileBuffers(fd))
+#define	FDS_MSYNC(addr,len,flags)	(!FlushViewOfFile(addr,len))
 #define	ErrCode()	GetLastError()
 #define GET_PAGESIZE(x) {SYSTEM_INFO si; GetSystemInfo(&si); (x) = si.dwPageSize;}
 #define	close(fd)	(CloseHandle(fd) ? 0 : -1)
 #define	munmap(ptr,len)	UnmapViewOfFile(ptr)
 #ifdef PROCESS_QUERY_LIMITED_INFORMATION
-#define MDB_PROCESS_QUERY_LIMITED_INFORMATION PROCESS_QUERY_LIMITED_INFORMATION
+#define FDS_PROCESS_QUERY_LIMITED_INFORMATION PROCESS_QUERY_LIMITED_INFORMATION
 #else
-#define MDB_PROCESS_QUERY_LIMITED_INFORMATION 0x1000
+#define FDS_PROCESS_QUERY_LIMITED_INFORMATION 0x1000
 #endif
 
 #else /* !_WIN32 - POSIX */
@@ -117,10 +117,10 @@ typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 #define THREAD_CREATE(thr,start,arg)	pthread_create(&thr,NULL,start,arg)
 #define THREAD_FINISH(thr)	pthread_join(thr,NULL)
 
-	/** For MDB_LOCK_FORMAT: True if readers take a pid lock in the lockfile */
-#define MDB_PIDLOCK			1
+	/** For FDS_LOCK_FORMAT: True if readers take a pid lock in the lockfile */
+#define FDS_PIDLOCK			1
 
-#ifdef MDB_USE_POSIX_SEM
+#ifdef FDS_USE_POSIX_SEM
 // POSIX semaphore pointer type - named semaphore for macOS cross-process sync
 typedef sem_t *mdb_mutex_t, *mdb_mutexref_t;
 #define LOCK_MUTEX0(mutex)		mdb_sem_wait(mutex)
@@ -129,7 +129,7 @@ typedef sem_t *mdb_mutex_t, *mdb_mutexref_t;
 /** Wait on a POSIX semaphore, handling EINTR */
 int mdb_sem_wait(sem_t *sem);
 
-#elif defined MDB_USE_SYSV_SEM
+#elif defined FDS_USE_SYSV_SEM
 // SysV semaphore wrapper - tracks semaphore ID, number, and lock state for owner death detection
 struct mdb_mutex {
 	int semid;
@@ -152,7 +152,7 @@ int mdb_sem_wait(mdb_mutexref_t sem);
 
 #define mdb_mutex_consistent(mutex)	0
 
-#else	/* MDB_USE_POSIX_MUTEX: */
+#else	/* FDS_USE_POSIX_MUTEX: */
 	/** Shared mutex/semaphore as the original is stored.
 	 *
 	 *	Not for copies.  Instead it can be assigned to an #mdb_mutexref_t.
@@ -173,7 +173,7 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 	/** Mark mutex-protected data as repaired, after death of previous owner.
 	 */
 #define mdb_mutex_consistent(mutex)	pthread_mutex_consistent(mutex)
-#endif	/* MDB_USE_POSIX_SEM || MDB_USE_SYSV_SEM */
+#endif	/* FDS_USE_POSIX_SEM || FDS_USE_SYSV_SEM */
 
 	/** Get the error code for the last failed system function.
 	 */
@@ -201,7 +201,7 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 /*============================================================================
  * LOCK_MUTEX Macro (with robust mutex support)
  *============================================================================*/
-#ifdef MDB_ROBUST_SUPPORTED
+#ifdef FDS_ROBUST_SUPPORTED
 	/** Lock mutex, handle any error, set rc = result.
 	 *	Return 0 on success, nonzero (not rc) on error.
 	 */
@@ -227,11 +227,11 @@ int fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
  *	@note If O_DSYNC is undefined but exists in /usr/include,
  * preferably set some compiler flag to get the definition.
  */
-#ifndef MDB_DSYNC
+#ifndef FDS_DSYNC
 # ifdef O_DSYNC
-# define MDB_DSYNC	O_DSYNC
+# define FDS_DSYNC	O_DSYNC
 # else
-# define MDB_DSYNC	O_SYNC
+# define FDS_DSYNC	O_SYNC
 # endif
 #endif
 #endif
@@ -239,12 +239,12 @@ int fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
 /** Function for flushing the data of a file. Define this to fsync
  *	if fdatasync() is not supported.
  */
-#ifndef MDB_FDATASYNC
-# define MDB_FDATASYNC	fdatasync
+#ifndef FDS_FDATASYNC
+# define FDS_FDATASYNC	fdatasync
 #endif
 
-#ifndef MDB_MSYNC
-# define MDB_MSYNC(addr,len,flags)	msync(addr,len,flags)
+#ifndef FDS_MSYNC
+# define FDS_MSYNC(addr,len,flags)	msync(addr,len,flags)
 #endif
 
 #ifndef MS_SYNC

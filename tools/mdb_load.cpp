@@ -60,7 +60,7 @@ static FDS_dbinfo info;
 static FDS_val kbuf, dbuf;
 static FDS_val k0buf;
 
-#define Yu	MDB_PRIy(u)
+#define Yu	FDS_PRIy(u)
 
 #define STRLENOF(s)	(sizeof(s)-1)
 
@@ -128,7 +128,7 @@ static void readhdr()
 			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
 			const int scanResult = mdb_sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
-				"%" MDB_SCNy(u), &info.me_mapsize);
+				"%" FDS_SCNy(u), &info.me_mapsize);
 			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid mapsize %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapsize="));
@@ -333,7 +333,7 @@ int main(int argc, char *argv[])
 	while ((opt = getopt(argc, argv, "af:ns:NQTV")) != EOF) {
 		switch(opt) {
 		case 'V':
-			printf("%s\n", MDB_VERSION_STRING);
+			printf("%s\n", FDS_VERSION_STRING);
 			exit(0);
 			break;
 		case 'a':

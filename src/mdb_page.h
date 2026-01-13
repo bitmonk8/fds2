@@ -177,7 +177,7 @@ inline void* METADATA(const MDB_page* p) noexcept {
 }
 
 	/** ITS#7713, change PAGEBASE to handle 65536 byte pages */
-constexpr unsigned PAGEBASE = (MDB_DEVEL) ? PAGEHDRSZ : 0;
+constexpr unsigned PAGEBASE = (FDS_DEVEL) ? PAGEHDRSZ : 0;
 
 	/** Number of nodes on a page */
 #define NUMKEYS(p)	 ((MP_LOWER(p) - (PAGEHDRSZ-PAGEBASE)) >> 1)
@@ -244,7 +244,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 #undef MP_PGNO
 #define MP_PGNO(p)	((p)->mp_pgno)
 #else
-#if MDB_SIZE_MAX > 0xffffffffU
+#if FDS_SIZE_MAX > 0xffffffffU
 #define COPY_PGNO(dst,src)	do { \
 	unsigned short *s, *d;	\
 	s = (unsigned short *)&(src);	\
@@ -270,17 +270,17 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 // Purpose: Flags for mdb_page_search() controlling traversal behavior
-#define MDB_PS_MODIFY	1	// Touch pages for modification (CoW)
-#define MDB_PS_ROOTONLY	2	// Only fetch root page, don't descend
-#define MDB_PS_FIRST	4	// Navigate to first (leftmost) leaf
-#define MDB_PS_LAST		8	// Navigate to last (rightmost) leaf
+#define FDS_PS_MODIFY	1	// Touch pages for modification (CoW)
+#define FDS_PS_ROOTONLY	2	// Only fetch root page, don't descend
+#define FDS_PS_FIRST	4	// Navigate to first (leftmost) leaf
+#define FDS_PS_LAST		8	// Navigate to last (rightmost) leaf
 
 /*============================================================================
  * Page Split Flag
  *============================================================================*/
 
 // Purpose: Flag for mdb_page_split() indicating key replacement rather than insertion
-#define MDB_SPLIT_REPLACE	FDS_APPENDDUP	/**< newkey is not new */
+#define FDS_SPLIT_REPLACE	FDS_APPENDDUP	/**< newkey is not new */
 
 /*============================================================================
  * Page Function Declarations
@@ -357,7 +357,7 @@ void mdb_page_dirty(FDS_txn *txn, MDB_page *mp);
 int mdb_page_new(FDS_cursor *mc, uint32_t flags, int num, MDB_page **mp);
 
 /** Touch a page: make it dirty and re-balance.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc cursor pointing to the page
  * @return 0 on success, non-zero on failure.
  */
@@ -372,7 +372,7 @@ int mdb_page_touch(FDS_cursor *mc);
 int mdb_page_loose(FDS_cursor *mc, MDB_page *mp);
 
 /** Find the address of the page corresponding to a given page number.
- * Set #MDB_TXN_ERROR on failure.
+ * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc cursor for the page
  * @param[in] pgno the page number
  * @param[out] mp address of the found page
@@ -417,7 +417,7 @@ int mdb_page_flush(FDS_txn *txn, int keep);
 /** Search for the page a given key should be in.
  * @param[in] mc cursor for the page
  * @param[in] key the key to search for (NULL for first/last)
- * @param[in] flags search flags (MDB_PS_*)
+ * @param[in] flags search flags (FDS_PS_*)
  * @return 0 on success, non-zero on failure.
  */
 int mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags);
@@ -462,16 +462,16 @@ int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
  * Page Reference Management (VL32 mode)
  *----------------------------------------------------------------------------*/
 
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 /** Unref a page when done with it in VL32 mode.
  * @param[in] txn the transaction handle
  * @param[in] mp the page to unref
  */
 void mdb_page_unref(FDS_txn *txn, MDB_page *mp);
 
-#define MDB_PAGE_UNREF(txn, mp)	mdb_page_unref(txn, mp)
+#define FDS_PAGE_UNREF(txn, mp)	mdb_page_unref(txn, mp)
 #else
-#define MDB_PAGE_UNREF(txn, mp)	((void)0)
+#define FDS_PAGE_UNREF(txn, mp)	((void)0)
 #endif
 
 /** Unref all pages in cursor's stack.
@@ -495,7 +495,7 @@ int mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
  * Debug Helper Functions
  *----------------------------------------------------------------------------*/
 
-#if MDB_DEBUG
+#if FDS_DEBUG
 /** Return the page number of mp which may be sub-page, for debug output.
  * @param[in] mp the page
  * @return the page number
@@ -520,4 +520,4 @@ char *mdb_dkey(FDS_val *key, char *buf);
  * @param[in] mp the page to display
  */
 void mdb_page_list(MDB_page *mp);
-#endif /* MDB_DEBUG */
+#endif /* FDS_DEBUG */

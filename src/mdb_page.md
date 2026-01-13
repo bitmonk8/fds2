@@ -39,7 +39,7 @@ Defines page structures, flags, and operations for LMDB's memory-mapped B-tree s
 // Searching for a key's page
 FDS_cursor mc;
 fds_cursor_init(&mc, txn, dbi, nullptr);
-rc = mdb_page_search(&mc, &key, MDB_PS_MODIFY);
+rc = mdb_page_search(&mc, &key, FDS_PS_MODIFY);
 // mc now points to the leaf page containing or nearest to key
 
 // Making a page writable before modification
@@ -101,7 +101,7 @@ rc = mdb_page_touch(mc);  // CoW if needed, page now in dirty list
 3. Load root page into `mc_pg[0]`
 4. Call `mdb_page_search_root()`:
    - While on branch page: binary search for key, descend to child
-   - Touch pages if `MDB_PS_MODIFY` flag set
+   - Touch pages if `FDS_PS_MODIFY` flag set
    - Push each page onto cursor stack
 5. Return with cursor at leaf page
 

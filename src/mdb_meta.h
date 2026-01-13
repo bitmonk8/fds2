@@ -43,8 +43,8 @@ struct MDB_db {
 	pgno_t		md_root;		/**< the root page of this tree */
 };
 
-#define MDB_VALID	0x8000		/**< DB handle is valid, for me_dbflags */
-#define PERSISTENT_FLAGS	(0xffff & ~(MDB_VALID))
+#define FDS_VALID	0x8000		/**< DB handle is valid, for me_dbflags */
+#define PERSISTENT_FLAGS	(0xffff & ~(FDS_VALID))
 	/** #fds_table_open() flags */
 #define VALID_FLAGS	(FDS_REVERSEKEY|FDS_DUPSORT|FDS_INTEGERKEY|FDS_DUPFIXED|\
 	FDS_INTEGERDUP|FDS_REVERSEDUP|FDS_CREATE)
@@ -78,12 +78,12 @@ constexpr int NUM_METAS = 2;
 	 */
 struct MDB_meta {
 		/** Stamp identifying this as an LMDB file. It must be set
-		 *	to #MDB_MAGIC. */
+		 *	to #FDS_MAGIC. */
 	uint32_t	mm_magic;
-		/** Version number of this file. Must be set to #MDB_DATA_VERSION. */
+		/** Version number of this file. Must be set to #FDS_DATA_VERSION. */
 	uint32_t	mm_version;
-#ifdef MDB_VL32
-	union {		/* always zero since we don't support fixed mapping in MDB_VL32 */
+#ifdef FDS_VL32
+	union {		/* always zero since we don't support fixed mapping in FDS_VL32 */
 		MDB_ID	mmun_ull;
 		void *mmun_address;
 	} mm_un;

@@ -33,7 +33,7 @@ NtCloseFunc *NtClose = nullptr;
  *============================================================================*/
 #ifndef _WIN32
 
-#ifdef MDB_USE_POSIX_SEM
+#ifdef FDS_USE_POSIX_SEM
 // Purpose: Wait on POSIX semaphore with EINTR retry loop
 // Public: Returns 0 on success, errno on failure; caller must hold no locks
 // Internal: Spins on EINTR which can occur from signal delivery
@@ -44,11 +44,11 @@ mdb_sem_wait(sem_t *sem)
    while ((rc = sem_wait(sem)) && (rc = errno) == EINTR) ;
    return rc;
 }
-#endif /* MDB_USE_POSIX_SEM */
+#endif /* FDS_USE_POSIX_SEM */
 
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 // Purpose: Wait on SysV semaphore with owner death detection
-// Public: Returns 0 on success, MDB_OWNERDEAD if previous owner died, errno on error
+// Public: Returns 0 on success, FDS_OWNERDEAD if previous owner died, errno on error
 // Internal: Uses SEM_UNDO for automatic release on process death; tracks lock state
 //           in shared memory to detect orphaned locks
 int
@@ -60,13 +60,13 @@ mdb_sem_wait(mdb_mutexref_t sem)
 	int rc;
 	do {
 		if (!semop(sem->semid, &sb, 1)) {
-			rc = *locked ? MDB_OWNERDEAD : FDS_SUCCESS;
+			rc = *locked ? FDS_OWNERDEAD : FDS_SUCCESS;
 			*locked = 1;
 			break;
 		}
 	} while ((rc = errno) == EINTR);
 	return rc;
 }
-#endif /* MDB_USE_SYSV_SEM */
+#endif /* FDS_USE_SYSV_SEM */
 
 #endif /* !_WIN32 */

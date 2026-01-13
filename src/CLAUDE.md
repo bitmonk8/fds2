@@ -42,7 +42,7 @@ int fds_db_open(...) {
 **Types/Fields/Globals (purpose only):**
 ```cpp
 // Tracks free pages available for reuse in current transaction
-MDB_IDL mf_pghead;
+FDS_IDL mf_pghead;
 ```
 
 ## File Organization
@@ -252,9 +252,9 @@ Skip comments when:
 
 | Type | Windows | POSIX | Defined In |
 |------|---------|-------|------------|
-| `MDB_PID_T` | `int` | `pid_t` | `mdb_internal.h` |
-| `MDB_THR_T` | `DWORD` | `pthread_t` | `mdb_internal.h` |
-| `MDB_OFF_T` | `int64_t` | `off_t` | `mdb_internal.h` |
+| `FDS_PID_T` | `int` | `pid_t` | `mdb_internal.h` |
+| `FDS_THR_T` | `DWORD` | `pthread_t` | `mdb_internal.h` |
+| `FDS_OFF_T` | `int64_t` | `off_t` | `mdb_internal.h` |
 | `HANDLE` | native | `int` (fd) | `mdb_platform.h` |
 | `mdb_mutex_t` | `HANDLE` | `pthread_mutex_t` | `mdb_lock.h` |
 
@@ -262,10 +262,10 @@ Skip comments when:
 
 | Define | Effect |
 |--------|--------|
-| `MDB_VL32` | 32-bit with large file support |
-| `MDB_USE_SYSV_SEM` | Use System V semaphores |
-| `MDB_USE_POSIX_SEM` | Use POSIX semaphores |
-| `MDB_FDATASYNC_WORKS` | Trust fdatasync on ext3/4 |
+| `FDS_VL32` | 32-bit with large file support |
+| `FDS_USE_SYSV_SEM` | Use System V semaphores |
+| `FDS_USE_POSIX_SEM` | Use POSIX semaphores |
+| `FDS_FDATASYNC_WORKS` | Trust fdatasync on ext3/4 |
 
 ## Quick Reference: Where to Look
 
@@ -328,7 +328,7 @@ LMDB maps the entire database file into memory:
 
 ### Debug Output
 
-Enable with `MDB_DEBUG` compile flag:
+Enable with `FDS_DEBUG` compile flag:
 - `DPRINTF((...))` - Debug printf with file/line
 - `DKBUF` - Declare key debug buffer
 - `DKEY(key)` - Format key for debug output

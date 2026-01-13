@@ -46,9 +46,9 @@ struct MDB_rxbody {
 	 */
 	volatile txnid_t		mrb_txnid;
 	/** The process ID of the process owning this reader txn. */
-	volatile MDB_PID_T	mrb_pid;
+	volatile FDS_PID_T	mrb_pid;
 	/** The thread ID of the thread owning this txn. */
-	volatile MDB_THR_T	mrb_tid;
+	volatile FDS_THR_T	mrb_tid;
 };
 
 	/** The actual reader record, with cacheline padding. */
@@ -84,9 +84,9 @@ struct MDB_reader {
 // Layout varies by platform: POSIX embeds mutex, Windows/macOS store mutex name hash
 struct MDB_txbody {
 		/** Stamp identifying this as an LMDB file. It must be set
-		 *	to #MDB_MAGIC. */
+		 *	to #FDS_MAGIC. */
 	uint32_t	mtb_magic;
-		/** Format of this lock file. Must be set to #MDB_LOCK_FORMAT. */
+		/** Format of this lock file. Must be set to #FDS_LOCK_FORMAT. */
 	uint32_t	mtb_format;
 		/**	The ID of the last transaction committed to the database.
 		 *	This is recorded here only for convenience; the value can always
@@ -98,10 +98,10 @@ struct MDB_txbody {
 		 *	when readers release their slots.
 		 */
 	volatile unsigned	mtb_numreaders;
-#if defined(_WIN32) || defined(MDB_USE_POSIX_SEM)
+#if defined(_WIN32) || defined(FDS_USE_POSIX_SEM)
 		/** Binary form of names of the reader/writer locks */
 	mdb_hash_t			mtb_mutexid;
-#elif defined(MDB_USE_SYSV_SEM)
+#elif defined(FDS_USE_SYSV_SEM)
 	int 	mtb_semid;
 	int		mtb_rlocked;
 #else
@@ -124,15 +124,15 @@ struct FDS_txninfo {
 #define mti_txnid	mt1.mtb.mtb_txnid
 #define mti_numreaders	mt1.mtb.mtb_numreaders
 #define mti_mutexid	mt1.mtb.mtb_mutexid
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 #define	mti_semid	mt1.mtb.mtb_semid
 #define	mti_rlocked	mt1.mtb.mtb_rlocked
 #endif
 		char pad[(sizeof(MDB_txbody)+CACHELINE-1) & ~(CACHELINE-1)];
 	} mt1;
-#if !(defined(_WIN32) || defined(MDB_USE_POSIX_SEM))
+#if !(defined(_WIN32) || defined(FDS_USE_POSIX_SEM))
 	union {
-#ifdef MDB_USE_SYSV_SEM
+#ifdef FDS_USE_SYSV_SEM
 		int mt2_wlocked;
 #define mti_wlocked	mt2.mt2_wlocked
 #else
@@ -147,25 +147,25 @@ struct FDS_txninfo {
 
 	/** Lockfile format signature: version, features and field layout */
 // Lock file format signature - encodes version and structural layout for compatibility checking
-#define MDB_LOCK_FORMAT \
+#define FDS_LOCK_FORMAT \
 	((uint32_t)         \
-	 (((MDB_LOCK_VERSION) % (1U << MDB_LOCK_VERSION_BITS)) \
-	  + MDB_lock_desc     * (1U << MDB_LOCK_VERSION_BITS)))
+	 (((FDS_LOCK_VERSION) % (1U << FDS_LOCK_VERSION_BITS)) \
+	  + FDS_lock_desc     * (1U << FDS_LOCK_VERSION_BITS)))
 
-	/** Lock type and layout. Values 0-119. _WIN32 implies #MDB_PIDLOCK.
+	/** Lock type and layout. Values 0-119. _WIN32 implies #FDS_PIDLOCK.
 	 *	Some low values are reserved for future tweaks.
 	 */
 #ifdef _WIN32
-# define MDB_LOCK_TYPE	(0 + ALIGNOF2(mdb_hash_t)/8 % 2)
-#elif defined MDB_USE_POSIX_SEM
-# define MDB_LOCK_TYPE	(4 + ALIGNOF2(mdb_hash_t)/8 % 2)
-#elif defined MDB_USE_SYSV_SEM
-# define MDB_LOCK_TYPE	(8)
-#elif defined MDB_USE_POSIX_MUTEX
+# define FDS_LOCK_TYPE	(0 + ALIGNOF2(mdb_hash_t)/8 % 2)
+#elif defined FDS_USE_POSIX_SEM
+# define FDS_LOCK_TYPE	(4 + ALIGNOF2(mdb_hash_t)/8 % 2)
+#elif defined FDS_USE_SYSV_SEM
+# define FDS_LOCK_TYPE	(8)
+#elif defined FDS_USE_POSIX_MUTEX
 /* We do not know the inside of a POSIX mutex and how to check if mutexes
  * used by two executables are compatible. Just check alignment and size.
  */
-# define MDB_LOCK_TYPE	(10 + \
+# define FDS_LOCK_TYPE	(10 + \
 		LOG2_MOD(ALIGNOF2(pthread_mutex_t), 5) + \
 		sizeof(pthread_mutex_t) / 4U % 22 * 5)
 #endif
@@ -182,21 +182,21 @@ enum {
 	 *
 	 *	The detected ranges are mostly guesswork, or based simply on how
 	 *	big they could be without using more bits.  So we can tweak them
-	 *	in good conscience when updating #MDB_LOCK_VERSION.
+	 *	in good conscience when updating #FDS_LOCK_VERSION.
 	 */
-	MDB_lock_desc =
+	FDS_lock_desc =
 	/* Default CACHELINE=64 vs. other values (have seen mention of 32-256) */
 	(CACHELINE==64 ? 0 : 1 + LOG2_MOD(CACHELINE >> (int)(CACHELINE>64), 5))
-	+ 6  * (sizeof(MDB_PID_T)/4 % 3)    /* legacy(2) to word(4/8)? */
+	+ 6  * (sizeof(FDS_PID_T)/4 % 3)    /* legacy(2) to word(4/8)? */
 	+ 18 * (sizeof(pthread_t)/4 % 5)    /* can be struct{id, active data} */
 	+ 90 * (sizeof(MDB_txbody) / CACHELINE % 3)
-	+ 270 * (MDB_LOCK_TYPE % 120)
+	+ 270 * (FDS_LOCK_TYPE % 120)
 	/* The above is < 270*120 < 2**15 */
 	+ ((int)(sizeof(txnid_t) == 8) << 15)    /* 32bit/64bit */
 	+ ((int)(sizeof(MDB_reader) > CACHELINE) << 16)
-	/* Not really needed - implied by MDB_LOCK_TYPE != (_WIN32 locking) */
-	+ (((MDB_PIDLOCK) != 0)   << 17)
-	/* 18 bits total: Must be <= (32 - MDB_LOCK_VERSION_BITS). */
+	/* Not really needed - implied by FDS_LOCK_TYPE != (_WIN32 locking) */
+	+ (((FDS_PIDLOCK) != 0)   << 17)
+	/* 18 bits total: Must be <= (32 - FDS_LOCK_VERSION_BITS). */
 };
 
 /** @} */

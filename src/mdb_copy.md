@@ -12,7 +12,7 @@ Implements environment copy/backup operations for LMDB databases. Provides two s
 - `fds_db_copyfd(env, fd)`: Copy environment to open file descriptor (no compaction)
 - `fds_db_copyfd2(env, fd, flags)`: Copy to fd with options; `FDS_CP_COMPACT` enables compaction
 
-**Copy Flags (MDB_CP_*):**
+**Copy Flags (FDS_CP_*):**
 - `FDS_CP_COMPACT`: Enable compacting copy (reclaims free space, defragments)
 
 **Usage Constraints:**
@@ -41,14 +41,14 @@ struct mdb_copy {
     FDS_txn *mc_txn;       // Read transaction for consistent snapshot
     pthread_mutex_t mc_mutex;  // Protects buffer handoff
     pthread_cond_t mc_cond;    // Signals buffer availability
-    char *mc_wbuf[2];      // Double-buffered write buffers (MDB_WBUF each)
+    char *mc_wbuf[2];      // Double-buffered write buffers (FDS_WBUF each)
     char *mc_over[2];      // Overflow page tails (for multi-page overflows)
     size_t mc_wlen[2];     // Bytes written to each buffer
     size_t mc_olen[2];     // Overflow tail lengths
     pgno_t mc_next_pgno;   // Next page number to assign (compaction renumbering)
     HANDLE mc_fd;          // Destination file descriptor
     int mc_toggle;         // Current buffer index (0 or 1)
-    int mc_new;            // Buffer handoff state: (0-2 buffers) | MDB_EOF
+    int mc_new;            // Buffer handoff state: (0-2 buffers) | FDS_EOF
     volatile int mc_error; // Error code (atomic, set by either thread)
 };
 ```
@@ -58,7 +58,7 @@ struct mdb_copy {
 2. When buffer full, calls `fds_db_cthr_toggle(my, 1)` to hand off
 3. Writer thread writes buffer, signals completion via `mc_cond`
 4. Provider toggles to other buffer, continues filling
-5. EOF signaled with `fds_db_cthr_toggle(my, MDB_EOF)`
+5. EOF signaled with `fds_db_cthr_toggle(my, FDS_EOF)`
 
 **fds_db_copyfd0 (Direct Copy):**
 1. Begin read transaction
@@ -70,7 +70,7 @@ struct mdb_copy {
 6. Uses MAX_WRITE chunks to avoid platform write size limits
 
 **fds_db_copyfd1 (Compacting Copy):**
-1. Allocate aligned double-buffer (MDB_WBUF * 2, page-aligned)
+1. Allocate aligned double-buffer (FDS_WBUF * 2, page-aligned)
 2. Spawn writer thread (`fds_db_copythr`)
 3. Begin read transaction
 4. Write fresh meta pages to buffer (pages 0 and 1)

@@ -275,7 +275,7 @@ void child()
 		} else if (!strncmp(ptr, SCMP("fds_db_set_mapsize"))) {
 			void *tenv = NULL;
 			mdb_size_t mapsize = 0;
-			sscanf(ptr+SOFF("fds_db_set_mapsize"), "%p, %"MDB_SCNy(u), &tenv, &mapsize);
+			sscanf(ptr+SOFF("fds_db_set_mapsize"), "%p, %"FDS_SCNy(u), &tenv, &mapsize);
 			envpair *const ep = findenv(tenv);
 			E(fds_db_set_mapsize(ep->renv, mapsize));
 		} else if (!strncmp(ptr, SCMP("fds_db_open"))) {
@@ -366,7 +366,7 @@ void child()
 			sscanf(ptr+SOFF("fds_cursor_put"), "%p, ", &tcrs);
 			crspair *const cp = findcrs(tcrs);
 			ptr = strchr(ptr+SOFF("fds_cursor_put"), ',');
-			sscanf(ptr+1, "%"MDB_SCNy(u)",", &key.mv_size);
+			sscanf(ptr+1, "%"FDS_SCNy(u)",", &key.mv_size);
 			if (key.mv_size) {
 				ptr = strchr(ptr, '[');
 				inhex(ptr+1, kbuf);
@@ -374,7 +374,7 @@ void child()
 				ptr += key.mv_size * 2 + 2;
 			}
 			ptr = strchr(ptr+1, ',');
-			sscanf(ptr+1, "%"MDB_SCNy(u)"%n", &data.mv_size, &len);
+			sscanf(ptr+1, "%"FDS_SCNy(u)"%n", &data.mv_size, &len);
 			if (data.mv_size > dbufsize) {
 				dbuf = realloc(dbuf, data.mv_size+2);
 				assert(dbuf != NULL);
@@ -401,13 +401,13 @@ void child()
 			unsigned int tdbi = 0;
 			unsigned int flags = 0;
 			int len = 0;
-			sscanf(ptr+SOFF("fds_put"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
+			sscanf(ptr+SOFF("fds_put"),"%p, %u, %"FDS_SCNy(u), &ttxn, &tdbi, &key.mv_size);
 			txnpair *const tp = findtxn(ttxn);
 			ptr = strchr(ptr+SOFF("fds_put"), '[');
 			inhex(ptr+1, kbuf);
 			key.mv_data = kbuf;
 			ptr += key.mv_size * 2 + 2;
-			sscanf(ptr+1, "%"MDB_SCNy(u)"%n", &data.mv_size, &len);
+			sscanf(ptr+1, "%"FDS_SCNy(u)"%n", &data.mv_size, &len);
 			if (data.mv_size > dbufsize) {
 				dbuf = realloc(dbuf, data.mv_size+2);
 				assert(dbuf != NULL);
@@ -427,13 +427,13 @@ void child()
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;
 			int len = 0;
-			sscanf(ptr+SOFF("fds_del"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
+			sscanf(ptr+SOFF("fds_del"),"%p, %u, %"FDS_SCNy(u), &ttxn, &tdbi, &key.mv_size);
 			txnpair *const tp = findtxn(ttxn);
 			ptr = strchr(ptr+SOFF("fds_del"), '[');
 			inhex(ptr+1, kbuf);
 			key.mv_data = kbuf;
 			ptr += key.mv_size * 2 + 2;
-			sscanf(ptr+1, "%"MDB_SCNy(u)"%n", &data.mv_size, &len);
+			sscanf(ptr+1, "%"FDS_SCNy(u)"%n", &data.mv_size, &len);
 			if (data.mv_size > dbufsize) {
 				dbuf = realloc(dbuf, data.mv_size+2);
 				assert(dbuf != NULL);

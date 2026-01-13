@@ -53,7 +53,7 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 /** True if we need #fds_cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
-	(UINT_MAX < MDB_SIZE_MAX && \
+	(UINT_MAX < FDS_SIZE_MAX && \
 	 (cmp) == fds_cmp_int && (ksize) == sizeof(mdb_size_t))
 
 /*============================================================================

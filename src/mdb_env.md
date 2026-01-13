@@ -111,7 +111,7 @@ The database uses two memory maps:
 
 **Map lifecycle**:
 - Created in `fds_db_map()` after file sizing
-- On Windows with `MDB_VL32`: uses file mapping handle (`me_fmh`)
+- On Windows with `FDS_VL32`: uses file mapping handle (`me_fmh`)
 - Can be resized only by closing and reopening environment
 - WRITEMAP mode allows direct writes; otherwise pages are COW'd
 
@@ -147,10 +147,10 @@ Lock file (`-lock` suffix) contains:
 
 | Handle | Purpose | Open Mode |
 |--------|---------|-----------|
-| `me_fd` | Main data file, memory-mapped | `MDB_O_RDWR` or `MDB_O_RDONLY` |
-| `me_mfd` | Meta page writes with sync | `MDB_O_META` (O_WRONLY\|O_DSYNC) |
-| `me_lfd` | Lock file for reader coordination | `MDB_O_LOCKS` |
-| `me_ovfd` | Windows overlapped I/O (optional) | `MDB_O_OVERLAPPED` |
+| `me_fd` | Main data file, memory-mapped | `FDS_O_RDWR` or `FDS_O_RDONLY` |
+| `me_mfd` | Meta page writes with sync | `FDS_O_META` (O_WRONLY\|O_DSYNC) |
+| `me_lfd` | Lock file for reader coordination | `FDS_O_LOCKS` |
+| `me_ovfd` | Windows overlapped I/O (optional) | `FDS_O_OVERLAPPED` |
 
 ### Platform Abstractions
 
@@ -173,11 +173,11 @@ Lock file (`-lock` suffix) contains:
 
 ### Critical Invariants
 
-- `me_flags & MDB_ENV_ACTIVE` indicates environment is initialized
+- `me_flags & FDS_ENV_ACTIVE` indicates environment is initialized
 - `me_txn` is non-NULL only when a write transaction is active
 - `me_txn0` is preallocated at open time, reused for top-level write txns
 - `me_metas[]` always points to the two meta pages in the map
 - `me_close_readers` tracks max reader index seen, for cleanup
-- `MDB_FATAL_ERROR` flag prevents all operations after I/O failure
+- `FDS_FATAL_ERROR` flag prevents all operations after I/O failure
 - Meta page writes must complete atomically (single page, synced)
 - Lock file format must match between all processes sharing the environment

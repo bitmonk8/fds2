@@ -37,7 +37,7 @@ static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
 #define mdb_freopen freopen
 #endif
 
-#define Yu	MDB_PRIy(u)
+#define Yu	FDS_PRIy(u)
 
 #define PRINT	1
 static int mode;
@@ -194,7 +194,7 @@ int main(int argc, char *argv[])
 	while ((opt = getopt(argc, argv, "af:lnps:vV")) != EOF) {
 		switch(opt) {
 		case 'V':
-			printf("%s\n", MDB_VERSION_STRING);
+			printf("%s\n", FDS_VERSION_STRING);
 			exit(0);
 			break;
 		case 'l':

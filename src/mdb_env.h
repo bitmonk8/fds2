@@ -40,9 +40,9 @@ struct FDS_db {
 	HANDLE		me_lfd;		/**< The lock file */
 	HANDLE		me_mfd;		/**< For writing and syncing the meta pages */
 #ifdef _WIN32
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	HANDLE		me_fmh;		/**< File Mapping handle */
-#endif /* MDB_VL32 */
+#endif /* FDS_VL32 */
 	HANDLE		me_ovfd;	/**< Overlapped/async with write-through file handle */
 #endif /* _WIN32 */
 	/** Failed to update the meta page. Probably an I/O error. */
@@ -61,7 +61,7 @@ struct FDS_db {
 	std::atomic<int>	me_close_readers;
 	FDS_tid		me_numdbs;		/**< number of DBs opened */
 	FDS_tid		me_maxdbs;		/**< size of the DB table */
-	MDB_PID_T	me_pid;		/**< process ID of this env */
+	FDS_PID_T	me_pid;		/**< process ID of this env */
 	char		*me_path;		/**< path to the DB files */
 	char		*me_map;		/**< the memory map of the data file */
 	FDS_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
@@ -70,7 +70,7 @@ struct FDS_db {
 	FDS_txn		*me_txn;		/**< current write transaction */
 	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
 	mdb_size_t	me_mapsize;		/**< size of the data memory map */
-	MDB_OFF_T	me_size;		/**< current file size */
+	FDS_OFF_T	me_size;		/**< current file size */
 	pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
 	MDB_dbx		*me_dbxs;		/**< array of static DB info */
 	uint16_t	*me_dbflags;	/**< array of flags from MDB_db.md_flags */
@@ -83,13 +83,13 @@ struct FDS_db {
 	MDB_page	*me_dpages;		/**< list of malloc'd blocks for re-use */
 	/** IDL of pages that became unused in a write txn */
 	MDB_IDL		me_free_pgs;
-	/** ID2L of pages written during a write txn. Length MDB_IDL_UM_SIZE. */
+	/** ID2L of pages written during a write txn. Length FDS_IDL_UM_SIZE. */
 	MDB_ID2L	me_dirty_list;
 	/** Max number of freelist items that can fit in a single overflow page */
 	int			me_maxfree_1pg;
 	/** Max size of a node on a page */
 	unsigned int	me_nodemax;
-#if !(MDB_MAXKEYSIZE)
+#if !(FDS_MAXKEYSIZE)
 	unsigned int	me_maxkey;	/**< max size of a key */
 #endif
 	int		me_live_reader;		/**< have liveness lock in reader table */
@@ -98,22 +98,22 @@ struct FDS_db {
 	OVERLAPPED	*ov;			/**< Used for for overlapping I/O requests */
 	int		ovs;				/**< Count of OVERLAPPEDs */
 #endif
-#ifdef MDB_USE_POSIX_MUTEX	/* Posix mutexes reside in shared mem */
+#ifdef FDS_USE_POSIX_MUTEX	/* Posix mutexes reside in shared mem */
 #	define		me_rmutex	me_txns->mti_rmutex /**< Shared reader lock */
 #	define		me_wmutex	me_txns->mti_wmutex /**< Shared writer lock */
 #else
 	mdb_mutex_t	me_rmutex;
 	mdb_mutex_t	me_wmutex;
-# if defined(_WIN32) || defined(MDB_USE_POSIX_SEM)
+# if defined(_WIN32) || defined(FDS_USE_POSIX_SEM)
 	/** Half-initialized name of mutexes, to be completed by #MUTEXNAME() */
 	char		me_mutexname[sizeof(MUTEXNAME_PREFIX) + 11];
 # endif
 #endif
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 	MDB_ID3L	me_rpages;	/**< like #mt_rpages, but global to env */
 	pthread_mutex_t	me_rpmutex;	/**< control access to #me_rpages */
-#define MDB_ERPAGE_SIZE	16384
-#define MDB_ERPAGE_MAX	(MDB_ERPAGE_SIZE-1)
+#define FDS_ERPAGE_SIZE	16384
+#define FDS_ERPAGE_MAX	(FDS_ERPAGE_SIZE-1)
 	unsigned int me_rpcheck;
 #endif
 	void		*me_userctx;	 /**< User-settable context */
@@ -157,7 +157,7 @@ extern int mdb_sec_inited;
 // current process, Pidcheck tests if another process still holds its lock.
 // On POSIX, maps to F_SETLK/F_GETLK fcntl operations; on Windows, uses handles.
 /** Operations for mdb_reader_pid() */
-#if !(MDB_PIDLOCK)		/* Currently the same as defined(_WIN32) */
+#if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 enum Pidlock_op {
 	Pidset, Pidcheck
 };
@@ -177,7 +177,7 @@ enum Pidlock_op {
  * @param[in] pid The process ID to set/check.
  * @return 0 on success/process dead, non-zero on error/process alive.
  */
-int mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid);
+int mdb_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 
 /*============================================================================
  * Environment Flags
@@ -239,7 +239,7 @@ enum mdb_fopen_type {
 	/* A comment in mdb_fopen() explains some O_* flag choices. */
 	MDB_O_RDONLY= O_RDONLY,                            /**< for RDONLY me_fd */
 	MDB_O_RDWR  = O_RDWR  |O_CREAT,                    /**< for me_fd */
-	MDB_O_META  = O_WRONLY|MDB_DSYNC     |MDB_CLOEXEC, /**< for me_mfd */
+	MDB_O_META  = O_WRONLY|FDS_DSYNC     |MDB_CLOEXEC, /**< for me_mfd */
 	MDB_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|MDB_CLOEXEC, /**< for #fds_db_copy() */
 	/** Bitmask for open() flags in enum #mdb_fopen_type.  The other bits
 	 * distinguish otherwise-equal MDB_O_* constants from each other.
@@ -352,7 +352,7 @@ int fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl);
  * MUTEXNAME Macro - used by locking functions and fds_db_close
  *============================================================================*/
 
-#ifdef MDB_USE_HASH
+#ifdef FDS_USE_HASH
 /** Return env->me_mutexname after filling in ch ('r'/'w') for convenience */
 #define MUTEXNAME(env, ch) ( \
 		(void) ((env)->me_mutexname[sizeof(MUTEXNAME_PREFIX)-1] = (ch)), \
@@ -412,7 +412,7 @@ int fds_table_stat0(FDS_db *env, MDB_db *db, FDS_stat *arg);
  * @param[in] pid The PID to insert.
  * @return 0 on success, -1 if already present.
  */
-int fds_pid_insert(MDB_PID_T *ids, MDB_PID_T pid);
+int fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
 
 /** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex.
  * @param[in] env The environment handle.
@@ -422,7 +422,7 @@ int fds_pid_insert(MDB_PID_T *ids, MDB_PID_T pid);
  */
 int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
 
-#ifdef MDB_ROBUST_SUPPORTED
+#ifdef FDS_ROBUST_SUPPORTED
 /** Handle #LOCK_MUTEX0() failure.
  * Try to repair the lock file if the mutex owner died.
  * @param[in] env The environment handle.

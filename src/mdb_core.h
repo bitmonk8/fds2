@@ -32,10 +32,10 @@
 /* Core implementation constants */
 
 /** Max number of pages to commit in one writev() call */
-#define MDB_COMMIT_PAGES	 64
-#if defined(IOV_MAX) && IOV_MAX < MDB_COMMIT_PAGES
-#undef MDB_COMMIT_PAGES
-#define MDB_COMMIT_PAGES	IOV_MAX
+#define FDS_COMMIT_PAGES	 64
+#if defined(IOV_MAX) && IOV_MAX < FDS_COMMIT_PAGES
+#undef FDS_COMMIT_PAGES
+#define FDS_COMMIT_PAGES	IOV_MAX
 #endif
 
 /** Max bytes to write in one call */

@@ -60,8 +60,8 @@
  *	  Otherwise just make all programs using the database close it;
  *	  the lockfile is always reset on first open of the environment.
  *
- *	- On BSD systems or others configured with MDB_USE_SYSV_SEM or
- *	  MDB_USE_POSIX_SEM,
+ *	- On BSD systems or others configured with FDS_USE_SYSV_SEM or
+ *	  FDS_USE_POSIX_SEM,
  *	  startup can fail due to semaphores owned by another userid.
  *
  *	  Fix: Open and close the database as the user which owns the
@@ -71,7 +71,7 @@
  *	Restrictions/caveats (in addition to those listed for some functions):
  *
  *	- Only the database owner should normally use the database on
- *	  BSD systems or when otherwise configured with MDB_USE_POSIX_SEM.
+ *	  BSD systems or when otherwise configured with FDS_USE_POSIX_SEM.
  *	  Multiple users can cause startup to fail later, as noted above.
  *
  *	- There is normally no pure read-only mode, since readers need write
@@ -182,28 +182,28 @@ typedef	mode_t	mdb_mode_t;
 #endif
 
 #ifdef _WIN32
-# define MDB_FMT_Z	"I"
+# define FDS_FMT_Z	"I"
 #else
-# define MDB_FMT_Z	"z"			/**< printf/scanf format modifier for size_t */
+# define FDS_FMT_Z	"z"			/**< printf/scanf format modifier for size_t */
 #endif
 
-#ifndef MDB_VL32
+#ifndef FDS_VL32
 /** Unsigned type used for mapsize, entry counts and page/transaction IDs.
  *
- *	It is normally size_t, hence the name. Defining MDB_VL32 makes it
+ *	It is normally size_t, hence the name. Defining FDS_VL32 makes it
  *	uint64_t, but do not try this unless you know what you are doing.
  */
 typedef size_t	mdb_size_t;
-# define MDB_SIZE_MAX	SIZE_MAX	/**< max #mdb_size_t */
+# define FDS_SIZE_MAX	SIZE_MAX	/**< max #mdb_size_t */
 /** #mdb_size_t printf formats, \b t = one of [diouxX] without quotes */
-# define MDB_PRIy(t)	MDB_FMT_Z #t
+# define FDS_PRIy(t)	FDS_FMT_Z #t
 /** #mdb_size_t scanf formats, \b t = one of [dioux] without quotes */
-# define MDB_SCNy(t)	MDB_FMT_Z #t
+# define FDS_SCNy(t)	FDS_FMT_Z #t
 #else
 typedef uint64_t	mdb_size_t;
-# define MDB_SIZE_MAX	UINT64_MAX
-# define MDB_PRIy(t)	PRI##t##64
-# define MDB_SCNy(t)	SCN##t##64
+# define FDS_SIZE_MAX	UINT64_MAX
+# define FDS_PRIy(t)	PRI##t##64
+# define FDS_SCNy(t)	SCN##t##64
 # define fds_db_create	fds_db_create_vl32	/**< Prevent mixing with non-VL32 builds */
 #endif
 
@@ -225,41 +225,41 @@ typedef int mdb_filehandle_t;
  *	@{
  */
 /** Library major version */
-#define MDB_VERSION_MAJOR	0
+#define FDS_VERSION_MAJOR	0
 /** Library minor version */
-#define MDB_VERSION_MINOR	9
+#define FDS_VERSION_MINOR	9
 /** Library patch version */
-#define MDB_VERSION_PATCH	70
+#define FDS_VERSION_PATCH	70
 /** The release date of this library version */
-#define MDB_VERSION_DATE	"December 19, 2015"
+#define FDS_VERSION_DATE	"December 19, 2015"
 
 #ifdef __cplusplus
 /** Library major version (constexpr) */
-constexpr int MDB_VERSION_MAJOR_VAL = MDB_VERSION_MAJOR;
+constexpr int FDS_VERSION_MAJOR_VAL = FDS_VERSION_MAJOR;
 /** Library minor version (constexpr) */
-constexpr int MDB_VERSION_MINOR_VAL = MDB_VERSION_MINOR;
+constexpr int FDS_VERSION_MINOR_VAL = FDS_VERSION_MINOR;
 /** Library patch version (constexpr) */
-constexpr int MDB_VERSION_PATCH_VAL = MDB_VERSION_PATCH;
+constexpr int FDS_VERSION_PATCH_VAL = FDS_VERSION_PATCH;
 /** The release date of this library version (constexpr) */
-constexpr const char* MDB_VERSION_DATE_VAL = MDB_VERSION_DATE;
+constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 #endif
 
 /** Combine args a,b,c into a single integer for easy version comparisons */
-#define MDB_VERINT(a,b,c)	(((a) << 24) | ((b) << 16) | (c))
+#define FDS_VERINT(a,b,c)	(((a) << 24) | ((b) << 16) | (c))
 
 /** The full library version as a single integer */
-#define MDB_VERSION_FULL	\
-	MDB_VERINT(MDB_VERSION_MAJOR,MDB_VERSION_MINOR,MDB_VERSION_PATCH)
+#define FDS_VERSION_FULL	\
+	FDS_VERINT(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH)
 
 /** A stringifier for the version info */
-#define MDB_VERSTR(a,b,c,d)	"LMDB " #a "." #b "." #c ": (" d ")"
+#define FDS_VERSTR(a,b,c,d)	"LMDB " #a "." #b "." #c ": (" d ")"
 
 /** A helper for the stringifier macro */
-#define MDB_VERFOO(a,b,c,d)	MDB_VERSTR(a,b,c,d)
+#define FDS_VERFOO(a,b,c,d)	FDS_VERSTR(a,b,c,d)
 
 /** The full library version as a C string */
-#define	MDB_VERSION_STRING	\
-	MDB_VERFOO(MDB_VERSION_MAJOR,MDB_VERSION_MINOR,MDB_VERSION_PATCH,MDB_VERSION_DATE)
+#define	FDS_VERSION_STRING	\
+	FDS_VERFOO(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH,FDS_VERSION_DATE)
 /**	@} */
 
 /** @brief Opaque structure for a database environment.
@@ -1001,7 +1001,7 @@ int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
 
 	/** @brief Get the maximum size of keys and #FDS_DUPSORT data we can write.
 	 *
-	 * Depends on the compile-time constant #MDB_MAXKEYSIZE. Default 511.
+	 * Depends on the compile-time constant #FDS_MAXKEYSIZE. Default 511.
 	 * See @ref FDS_val.
 	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @return The maximum size of a key we can write

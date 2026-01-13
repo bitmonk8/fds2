@@ -30,7 +30,7 @@
 #include "mdb_btree.h"      /* For fds_cursor_copy */
 #include "mdb_freelist.h"   /* For mdb_midl_* functions */
 
-#if MDB_DEBUG
+#if FDS_DEBUG
 /** Format a data item for debug output.
  * Declared in mdb_env.cpp.
  */
@@ -87,7 +87,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 {
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
-	if (txn->mt_flags & MDB_TXN_BLOCKED)
+	if (txn->mt_flags & FDS_TXN_BLOCKED)
 		return FDS_BAD_TXN;
 
 	/* main DB? */
@@ -98,11 +98,11 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 			/* make sure flag changes get committed */
 			if ((txn->mt_dbs[MAIN_TID].md_flags | f2) != txn->mt_dbs[MAIN_TID].md_flags) {
 				txn->mt_dbs[MAIN_TID].md_flags |= f2;
-				txn->mt_flags |= MDB_TXN_DIRTY;
+				txn->mt_flags |= FDS_TXN_DIRTY;
 			}
 		}
 		fds_default_cmp(txn, MAIN_TID);
-		MDB_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
+		FDS_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
 		return FDS_SUCCESS;
 	}
 
@@ -152,7 +152,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	} else {
 		if (rc != FDS_NOTFOUND || !(flags & FDS_CREATE))
 			return rc;
-		if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
+		if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY))
 			return EACCES;
 	}
 
@@ -195,7 +195,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		if (!unused) {
 			txn->mt_numdbs++;
 		}
-		MDB_TRACE(("%p, %s, %u = %u", txn, name, flags, slot));
+		FDS_TRACE(("%p, %s, %u = %u", txn, name, flags, slot));
 	}
 
 	return rc;
@@ -211,7 +211,7 @@ void fds_table_close(FDS_db *env, FDS_tid dbi)
 	char *const ptr = (char *)env->me_dbxs[dbi].md_name.mv_data;
 	/* If there was no name, this was already closed */
 	if (ptr) {
-		MDB_TRACE(("%p, %u", env, dbi));
+		FDS_TRACE(("%p, %u", env, dbi));
 		env->me_dbxs[dbi].md_name.mv_data = nullptr;
 		env->me_dbxs[dbi].md_name.mv_size = 0;
 		env->me_dbflags[dbi] = 0;
@@ -245,7 +245,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 	if (!arg || !TXN_DBI_EXIST(txn, dbi, DB_VALID))
 		return EINVAL;
 
-	if (txn->mt_flags & MDB_TXN_BLOCKED)
+	if (txn->mt_flags & FDS_TXN_BLOCKED)
 		return FDS_BAD_TXN;
 
 	if (txn->mt_dbflags[dbi] & DB_STALE) {
@@ -324,7 +324,7 @@ int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 int
 fds_table_drop0(FDS_cursor *mc, int subs)
 {
-	int rc = mdb_page_search(mc, nullptr, MDB_PS_FIRST);
+	int rc = mdb_page_search(mc, nullptr, FDS_PS_FIRST);
 	if (rc == FDS_SUCCESS) {
 		FDS_txn *const txn = mc->mc_txn;
 		FDS_cursor mx;
@@ -339,14 +339,14 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 			fds_cursor_pop(mc);
 
 		fds_cursor_copy(mc, &mx);
-#ifdef MDB_VL32
+#ifdef FDS_VL32
 		/* bump refcount for mx's pages */
 		for (unsigned int refIdx = 0; refIdx < mc->mc_snum; refIdx++)
 			mdb_page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
 #endif
 		auto mx_guard = mdb::make_scope_exit([&]{
 			/* drop refcount for mx's pages */
-			MDB_CURSOR_UNREF(&mx, 0);
+			FDS_CURSOR_UNREF(&mx, 0);
 		});
 
 		while (mc->mc_snum > 0) {
@@ -363,7 +363,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 						memcpy(&pg, NODEDATA(ni), sizeof(pg));
 						rc = mdb_page_get(mc, pg, &omp, nullptr);
 						if (rc != 0) {
-							txn->mt_flags |= MDB_TXN_ERROR;
+							txn->mt_flags |= FDS_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
 							return rc;
 						}
@@ -371,7 +371,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 						rc = mdb_midl_append_range(&txn->mt_free_pgs,
 							pg, omp->mp_pages);
 						if (rc) {
-							txn->mt_flags |= MDB_TXN_ERROR;
+							txn->mt_flags |= FDS_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
 							return rc;
 						}
@@ -382,7 +382,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 						mdb_xcursor_init1(mc, ni);
 						rc = fds_table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
-							txn->mt_flags |= MDB_TXN_ERROR;
+							txn->mt_flags |= FDS_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
 							return rc;
 						}
@@ -393,7 +393,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 			} else {
 				rc = mdb_midl_need(&txn->mt_free_pgs, n);
 				if (rc != 0) {
-					txn->mt_flags |= MDB_TXN_ERROR;
+					txn->mt_flags |= FDS_TXN_ERROR;
 					mc->mc_flags &= ~C_INITIALIZED;
 					return rc;
 				}
@@ -411,7 +411,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 				rc = fds_cursor_sibling(mc, 1);
 				if (rc) {
 					if (rc != FDS_NOTFOUND) {
-						txn->mt_flags |= MDB_TXN_ERROR;
+						txn->mt_flags |= FDS_TXN_ERROR;
 						mc->mc_flags &= ~C_INITIALIZED;
 						return rc;
 					}
@@ -433,7 +433,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 		/* free it */
 		rc = mdb_midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
 		if (rc)
-			txn->mt_flags |= MDB_TXN_ERROR;
+			txn->mt_flags |= FDS_TXN_ERROR;
 	} else if (rc == FDS_NOTFOUND) {
 		rc = FDS_SUCCESS;
 	}
@@ -449,7 +449,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
 
-	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
+	if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY))
 		return EACCES;
 
 	if (TXN_DBI_CHANGED(txn, dbi))
@@ -464,7 +464,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 		fds_cursor_close(mc);
 	});
 
-	MDB_TRACE(("%u, %d", dbi, del));
+	FDS_TRACE(("%u, %d", dbi, del));
 	rc = fds_table_drop0(mc, mc->mc_db->md_flags & FDS_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
 	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
@@ -479,7 +479,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 			txn->mt_dbflags[dbi] = DB_STALE;
 			fds_table_close(txn->mt_env, dbi);
 		} else {
-			txn->mt_flags |= MDB_TXN_ERROR;
+			txn->mt_flags |= FDS_TXN_ERROR;
 		}
 	} else {
 		/* reset the DB record, mark it dirty */
@@ -491,7 +491,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 		txn->mt_dbs[dbi].md_entries = 0;
 		txn->mt_dbs[dbi].md_root = P_INVALID;
 
-		txn->mt_flags |= MDB_TXN_DIRTY;
+		txn->mt_flags |= FDS_TXN_DIRTY;
 	}
 	return rc;
 }
