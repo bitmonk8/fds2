@@ -124,6 +124,8 @@ class TaskTreePanel(Widget):
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
         self._task_nodes: dict[str, "TreeNode"] = {}
+        self._tail_mode: bool = True  # Start in tail mode
+        self._current_node_key: str | None = None  # Key of current/active node
 
     def compose(self) -> ComposeResult:
         tree: Tree[dict] = Tree("Task Progress", id="task-tree-inner")
@@ -133,7 +135,9 @@ class TaskTreePanel(Widget):
             label = f"[dim]{display_name}[/dim]"
             # Only EXECUTE and DECOMPOSE can have children (subtasks)
             allow_expand = phase in ("EXECUTE", "DECOMPOSE")
-            tree.root.add(label, data={"phase": phase, "status": "pending"}, allow_expand=allow_expand)
+            node = tree.root.add(label, data={"phase": phase, "status": "pending"}, allow_expand=allow_expand)
+            # Track root phase nodes for tail mode selection
+            self._task_nodes[f"phase:{phase}"] = node
         yield tree
 
     def _format_status_label(self, name: str, status: str, duration_str: str = "") -> str:
@@ -491,6 +495,32 @@ class TaskTreePanel(Widget):
             # Auto-scroll to new node
             tree = self.query_one("#task-tree-inner", Tree)
             tree.scroll_to_node(step_node)
+
+    def enable_tail_mode(self) -> None:
+        """Enable tail mode - follow current task in tree."""
+        self._tail_mode = True
+        self._select_and_reveal_current()
+
+    def disable_tail_mode(self) -> None:
+        """Disable tail mode - stop following current task."""
+        self._tail_mode = False
+
+    def set_current_node(self, key: str) -> None:
+        """Set the current/active node and select it if in tail mode."""
+        self._current_node_key = key
+        if self._tail_mode:
+            self._select_and_reveal_current()
+
+    def _select_and_reveal_current(self) -> None:
+        """Select and scroll to the current node."""
+        if not self._current_node_key:
+            return
+        if self._current_node_key not in self._task_nodes:
+            return
+        node = self._task_nodes[self._current_node_key]
+        tree = self.query_one("#task-tree-inner", Tree)
+        tree.select_node(node)
+        tree.scroll_to_node(node)
 
 
 class WorkLog(Widget):

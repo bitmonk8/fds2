@@ -234,6 +234,8 @@ class EpicApp(App):
             event.description,
             "running",
         )
+        # Track current node for tail mode
+        tree.set_current_node(event.task_id)
 
         worklog = self.query_one("#worklog", WorkLog)
         worklog.add_anchor(f"subtask:{event.task_id}")
@@ -328,6 +330,9 @@ class EpicApp(App):
             # Subtask phase - update subtask's phase node
             tree.update_subtask_phase(event.task_id, event.phase, "running")
             worklog.add_anchor(f"taskphase:{event.task_id}:{event.phase}")
+            # Track current node for tail mode (skip EXECUTE - its sub-phases are tracked)
+            if event.phase != "EXECUTE":
+                tree.set_current_node(f"{event.task_id}:{event.phase}")
         else:
             # Root task phase
             summary = self.query_one("#summary", SummaryPanel)
@@ -335,11 +340,15 @@ class EpicApp(App):
             tree.update_phase_status(event.phase, "running")
             worklog.add_anchor(f"phase:{event.phase}")
             worklog.add_phase_start(event.phase)
+            # Track current node for tail mode
+            tree.set_current_node(f"phase:{event.phase}")
 
     def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
         """Handle execute sub-phase start (Analyze, Implement, Verify, Commit)."""
         tree = self.query_one("#task-tree", TaskTreePanel)
         tree.update_execute_sub_phase(event.task_id, event.sub_phase, "running")
+        # Track current node for tail mode
+        tree.set_current_node(f"{event.task_id}:EXECUTE:{event.sub_phase}")
 
         worklog = self.query_one("#worklog", WorkLog)
         worklog.add_anchor(f"subphase:{event.task_id}:{event.sub_phase}")
@@ -355,6 +364,8 @@ class EpicApp(App):
         """Handle verification step start (Build/Lint/Test)."""
         tree = self.query_one("#task-tree", TaskTreePanel)
         tree.update_verify_step(event.task_id, event.step_name, "running")
+        # Track current node for tail mode
+        tree.set_current_node(f"{event.task_id}:EXECUTE:Verify:{event.step_name}")
 
         worklog = self.query_one("#worklog", WorkLog)
         worklog.add_anchor(f"step:{event.task_id}:{event.step_name}")
@@ -408,6 +419,8 @@ class EpicApp(App):
             event.index,
             event.total,
         )
+        # Track current node for tail mode
+        tree_panel.set_current_node(event.task_id)
 
         # Log planning activity
         worklog.add_activity(
@@ -425,6 +438,10 @@ class EpicApp(App):
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
         """Handle tree node click to jump to that section in WorkLog."""
+        # User clicked - disable tail mode in both panels
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree.disable_tail_mode()
+
         node_data = event.node.data or {}
         anchor_key = self._compute_anchor_key(node_data)
         if anchor_key:
@@ -449,6 +466,8 @@ class EpicApp(App):
         return None
 
     def action_tail_mode(self) -> None:
-        """Resume tail-follow mode in WorkLog."""
+        """Resume tail-follow mode in WorkLog and TaskTree."""
         worklog = self.query_one("#worklog", WorkLog)
         worklog.enable_tail_mode()
+        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree.enable_tail_mode()
