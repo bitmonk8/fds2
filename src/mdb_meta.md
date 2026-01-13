@@ -8,7 +8,7 @@ Defines meta page structures that serve as the root of database snapshots in LMD
 
 ### Key Types
 
-- **`MDB_db`** - Database statistics and root pointer for a single B-tree:
+- **`FDS_dbi`** - Database statistics and root pointer for a single B-tree:
   - `md_root` - Root page number (`P_INVALID` if empty)
   - `md_depth` - Tree depth (1 = root is leaf)
   - `md_branch_pages`, `md_leaf_pages`, `md_overflow_pages` - Page counts
@@ -16,7 +16,7 @@ Defines meta page structures that serve as the root of database snapshots in LMD
   - `md_flags` - Database flags (e.g., `FDS_DUPSORT`, `FDS_INTEGERKEY`)
   - `md_pad` - Also serves as key size for `LEAF2` pages
 
-- **`MDB_meta`** - Meta page content (stored in pages 0 and 1):
+- **`FDS_meta`** - Meta page content (stored in pages 0 and 1):
   - `mm_magic` - Magic number (`FDS_MAGIC`) for file identification
   - `mm_version` - Data format version (`FDS_DATA_VERSION`)
   - `mm_address` - Fixed mapping address (or 0)
@@ -51,7 +51,7 @@ Defines meta page structures that serve as the root of database snapshots in LMD
 
 ```cpp
 // Opening existing database - read and validate meta
-MDB_meta meta;
+FDS_meta meta;
 rc = fds_db_read_header(env, 0, &meta);
 if (rc == ENOENT) {
     // New database, initialize meta
@@ -60,7 +60,7 @@ if (rc == ENOENT) {
 }
 
 // Get current snapshot for reading
-MDB_meta *meta = fds_db_pick_meta(env);
+FDS_meta *meta = fds_db_pick_meta(env);
 txnid_t current_txn = meta->mm_txnid;
 pgno_t root = meta->mm_dbs[MAIN_TID].md_root;
 ```
@@ -146,7 +146,7 @@ The `FDS_VALID` flag in `md_flags` indicates a DB handle is open:
 
 | File | Contents |
 |------|----------|
-| `mdb_meta.h` | `MDB_db`, `MDB_meta`, constants, function declarations |
+| `mdb_meta.h` | `FDS_dbi`, `FDS_meta`, constants, function declarations |
 | `mdb_meta.cpp` | Stub (implementations in `mdb_env.cpp`) |
 | `mdb_env.cpp` | `fds_db_read_header()`, `fds_db_pick_meta()`, `fds_db_init_meta*()` |
 

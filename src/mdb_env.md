@@ -16,9 +16,9 @@ Defines the `FDS_db` structure representing an LMDB database environment—the c
   - Reader table (`me_txns`) for MVCC coordination
   - Meta page pointers and free page state
 
-- **`MDB_metabuf`** - Stack-allocated buffer for meta page I/O, ensuring proper alignment and size for safe page operations
+- **`FDS_metabuf`** - Stack-allocated buffer for meta page I/O, ensuring proper alignment and size for safe page operations
 
-- **`MDB_name`** - Filename wrapper for cross-platform path handling (UTF-8 on Unix, UTF-16 on Windows)
+- **`FDS_name`** - Filename wrapper for cross-platform path handling (UTF-8 on Unix, UTF-16 on Windows)
 
 - **`enum Pidlock_op`** - Reader process ID lock operations: `Pidset` to acquire, `Pidcheck` to verify liveness
 
@@ -168,7 +168,7 @@ Lock file (`-lock` suffix) contains:
 
 | File | Contents |
 |------|----------|
-| `mdb_env.h` | `FDS_db` struct, `MDB_metabuf`, enums, function declarations |
+| `mdb_env.h` | `FDS_db` struct, `FDS_metabuf`, enums, function declarations |
 | `mdb_env.cpp` | All environment function implementations |
 
 ### Critical Invariants

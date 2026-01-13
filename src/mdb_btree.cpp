@@ -62,8 +62,8 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 {
 	FDS_val		 key, data;
 
-	MDB_page *const psrc = csrc->mc_pg[csrc->mc_top];
-	MDB_page *pdst = cdst->mc_pg[cdst->mc_top];
+	FDS_page *const psrc = csrc->mc_pg[csrc->mc_top];
+	FDS_page *pdst = cdst->mc_pg[cdst->mc_top];
 
 	DPRINTF(("merging page %" Yu" into %" Yu, psrc->mp_pgno, pdst->mp_pgno));
 
@@ -88,27 +88,27 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		key.mv_size = csrc->mc_db->md_pad;
 		key.mv_data = METADATA(psrc);
 		for (unsigned int i = 0; i < NUMKEYS(psrc); i++, j++) {
-			const int addRc = mdb_node_add(cdst, j, &key, nullptr, 0, 0);
+			const int addRc = fds_node_add(cdst, j, &key, nullptr, 0, 0);
 			if (addRc != FDS_SUCCESS)
 				return addRc;
 			key.mv_data = (char *)key.mv_data + key.mv_size;
 		}
 	} else {
 		for (unsigned int i = 0; i < NUMKEYS(psrc); i++, j++) {
-			MDB_node *const srcnode = NODEPTR(psrc, i);
+			FDS_node *const srcnode = NODEPTR(psrc, i);
 			if (i == 0 && IS_BRANCH(psrc)) {
 				FDS_cursor mn;
 				fds_cursor_copy(csrc, &mn);
 				mn.mc_xcursor = nullptr;
 				/* must find the lowest key below src */
-				const int searchRc = mdb_page_search_lowest(&mn);
+				const int searchRc = fds_page_search_lowest(&mn);
 				if (searchRc)
 					return searchRc;
 				if (IS_LEAF2(mn.mc_pg[mn.mc_top])) {
 					key.mv_size = mn.mc_db->md_pad;
 					key.mv_data = LEAF2KEY(mn.mc_pg[mn.mc_top], 0, key.mv_size);
 				} else {
-					MDB_node *const s2 = NODEPTR(mn.mc_pg[mn.mc_top], 0);
+					FDS_node *const s2 = NODEPTR(mn.mc_pg[mn.mc_top], 0);
 					key.mv_size = NODEKSZ(s2);
 					key.mv_data = NODEKEY(s2);
 				}
@@ -119,7 +119,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 
 			data.mv_size = NODEDSZ(srcnode);
 			data.mv_data = NODEDATA(srcnode);
-			const int addRc = mdb_node_add(cdst, j, &key, &data, NODEPGNO(srcnode), srcnode->mn_flags);
+			const int addRc = fds_node_add(cdst, j, &key, &data, NODEPGNO(srcnode), srcnode->mn_flags);
 			if (addRc != FDS_SUCCESS)
 				return addRc;
 		}
@@ -132,7 +132,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 	/* Unlink the src page from parent and add to free list.
 	 */
 	csrc->mc_top--;
-	mdb_node_del(csrc, 0);
+	fds_node_del(csrc, 0);
 	if (csrc->mc_ki[csrc->mc_top] == 0) {
 		key.mv_size = 0;
 		const int updateRc = mdb_update_key(csrc, &key);
@@ -143,12 +143,12 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 	}
 	csrc->mc_top++;
 
-	MDB_page *const psrcAfter = csrc->mc_pg[csrc->mc_top];
+	FDS_page *const psrcAfter = csrc->mc_pg[csrc->mc_top];
 	/* If not operating on FreeDB, allow this page to be reused
 	 * in this txn. Otherwise just add to free list.
 	 */
 	{
-		const int looseRc = mdb_page_loose(csrc, psrcAfter);
+		const int looseRc = fds_page_loose(csrc, psrcAfter);
 		if (looseRc)
 			return looseRc;
 	}
@@ -213,18 +213,18 @@ mdb_rebalance(FDS_cursor *mc)
 
 	DPRINTF(("rebalancing %s page %" Yu" (has %u keys, %.1f%% full)",
 	    IS_LEAF(mc->mc_pg[mc->mc_top]) ? "leaf" : "branch",
-	    mdb_dbg_pgno(mc->mc_pg[mc->mc_top]), NUMKEYS(mc->mc_pg[mc->mc_top]),
+	    fds_dbg_pgno(mc->mc_pg[mc->mc_top]), NUMKEYS(mc->mc_pg[mc->mc_top]),
 		(float)PAGEFILL(mc->mc_txn->mt_env, mc->mc_pg[mc->mc_top]) / 10));
 
 	if (PAGEFILL(mc->mc_txn->mt_env, mc->mc_pg[mc->mc_top]) >= thresh &&
 		NUMKEYS(mc->mc_pg[mc->mc_top]) >= minkeys) {
 		DPRINTF(("no need to rebalance page %" Yu", above fill threshold",
-		    mdb_dbg_pgno(mc->mc_pg[mc->mc_top])));
+		    fds_dbg_pgno(mc->mc_pg[mc->mc_top])));
 		return FDS_SUCCESS;
 	}
 
 	if (mc->mc_snum < 2) {
-		MDB_page *const mp = mc->mc_pg[0];
+		FDS_page *const mp = mc->mc_pg[0];
 		if (IS_SUBP(mp)) {
 			DPUTS("Can't rebalance a subpage, ignoring");
 			return FDS_SUCCESS;
@@ -234,7 +234,7 @@ mdb_rebalance(FDS_cursor *mc)
 			mc->mc_db->md_root = P_INVALID;
 			mc->mc_db->md_depth = 0;
 			mc->mc_db->md_leaf_pages = 0;
-			const int appendRc = mdb_midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
+			const int appendRc = fds_midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
 			if (appendRc)
 				return appendRc;
 			/* Adjust cursors pointing to mp */
@@ -261,11 +261,11 @@ mdb_rebalance(FDS_cursor *mc)
 			}
 		} else if (IS_BRANCH(mp) && NUMKEYS(mp) == 1) {
 			DPUTS("collapsing root page!");
-			const int appendRc = mdb_midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
+			const int appendRc = fds_midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
 			if (appendRc)
 				return appendRc;
 			mc->mc_db->md_root = NODEPGNO(NODEPTR(mp, 0));
-			const int getRc = mdb_page_get(mc, mc->mc_db->md_root, &mc->mc_pg[0], nullptr);
+			const int getRc = fds_page_get(mc, mc->mc_db->md_root, &mc->mc_pg[0], nullptr);
 			if (getRc)
 				return getRc;
 			mc->mc_db->md_depth--;
@@ -327,8 +327,8 @@ mdb_rebalance(FDS_cursor *mc)
 		 */
 		DPUTS("reading right neighbor");
 		mn.mc_ki[ptop]++;
-		MDB_node *const node = NODEPTR(mc->mc_pg[ptop], mn.mc_ki[ptop]);
-		rc = mdb_page_get(mc, NODEPGNO(node), &mn.mc_pg[mn.mc_top], nullptr);
+		FDS_node *const node = NODEPTR(mc->mc_pg[ptop], mn.mc_ki[ptop]);
+		rc = fds_page_get(mc, NODEPGNO(node), &mn.mc_pg[mn.mc_top], nullptr);
 		if (rc)
 			return rc;
 		mn.mc_ki[mn.mc_top] = 0;
@@ -339,8 +339,8 @@ mdb_rebalance(FDS_cursor *mc)
 		 */
 		DPUTS("reading left neighbor");
 		mn.mc_ki[ptop]--;
-		MDB_node *const node = NODEPTR(mc->mc_pg[ptop], mn.mc_ki[ptop]);
-		rc = mdb_page_get(mc, NODEPGNO(node), &mn.mc_pg[mn.mc_top], nullptr);
+		FDS_node *const node = NODEPTR(mc->mc_pg[ptop], mn.mc_ki[ptop]);
+		rc = fds_page_get(mc, NODEPGNO(node), &mn.mc_pg[mn.mc_top], nullptr);
 		if (rc)
 			return rc;
 		mn.mc_ki[mn.mc_top] = NUMKEYS(mn.mc_pg[mn.mc_top]) - 1;
@@ -393,7 +393,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	FDS_db *const env = mc->mc_txn->mt_env;
 	DKBUF;
 
-	MDB_page *const mp = mc->mc_pg[mc->mc_top];
+	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	const indx_t newindx = mc->mc_ki[mc->mc_top];
 	int nkeys = NUMKEYS(mp);
 
@@ -402,18 +402,18 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	    DKEY(newkey), mc->mc_ki[mc->mc_top], nkeys));
 
 	/* Create a right sibling. */
-	MDB_page *rp = nullptr;
-	int rc = mdb_page_new(mc, mp->mp_flags, 1, &rp);
+	FDS_page *rp = nullptr;
+	int rc = fds_page_new(mc, mp->mp_flags, 1, &rp);
 	if (rc)
 		return rc;
 	rp->mp_pad = mp->mp_pad;
 	DPRINTF(("new right sibling: page %" Yu, rp->mp_pgno));
 
 	/* Guard for copy page cleanup - will be set later if copy is allocated */
-	MDB_page *copy = nullptr;
+	FDS_page *copy = nullptr;
 	auto copy_guard = mdb::make_scope_exit([&]{
 		if (copy)
-			mdb_page_free(env, copy);
+			fds_page_free(env, copy);
 	});
 
 	/* Usually when splitting the root page, the cursor
@@ -424,8 +424,8 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	int new_root = 0;
 	int ptop = 0;
 	if (mc->mc_top < 1) {
-		MDB_page *pp = nullptr;
-		rc = mdb_page_new(mc, P_BRANCH, 1, &pp);
+		FDS_page *pp = nullptr;
+		rc = fds_page_new(mc, P_BRANCH, 1, &pp);
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;
@@ -442,7 +442,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 		new_root = mc->mc_db->md_depth++;
 
 		/* Add left (implicit) pointer. */
-		rc = mdb_node_add(mc, 0, nullptr, nullptr, mp->mp_pgno, 0);
+		rc = fds_node_add(mc, 0, nullptr, nullptr, mp->mp_pgno, 0);
 		if (rc != FDS_SUCCESS) {
 			/* undo the pre-push */
 			mc->mc_pg[0] = mc->mc_pg[1];
@@ -531,7 +531,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 			nsize = EVEN(nsize);
 
 			/* grab a page to hold a temporary copy */
-			copy = mdb_page_malloc(mc->mc_txn, 1);
+			copy = fds_page_malloc(mc->mc_txn, 1);
 			if (copy == nullptr) {
 				mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 				return ENOMEM;
@@ -551,7 +551,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 
 			/* When items are relatively large the split point needs
 			 * to be checked, because being off-by-one will make the
-			 * difference between success or failure in mdb_node_add.
+			 * difference between success or failure in fds_node_add.
 			 *
 			 * It's also relevant if a page happens to be laid out
 			 * such that one half of its nodes are all "small" and
@@ -579,7 +579,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 					if (i == newindx) {
 						psize += nsize;
 					} else {
-						MDB_node *const node = (MDB_node *)((char *)mp + copy->mp_ptrs[i] + PAGEBASE);
+						FDS_node *const node = (FDS_node *)((char *)mp + copy->mp_ptrs[i] + PAGEBASE);
 						psize += NODESIZE + NODEKSZ(node) + sizeof(indx_t);
 						if (IS_LEAF(mp)) {
 							if (F_ISSET(node->mn_flags, F_BIGDATA))
@@ -599,7 +599,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 				sepkey.mv_size = newkey->mv_size;
 				sepkey.mv_data = newkey->mv_data;
 			} else {
-				MDB_node *const node = (MDB_node *)((char *)mp + copy->mp_ptrs[split_indx] + PAGEBASE);
+				FDS_node *const node = (FDS_node *)((char *)mp + copy->mp_ptrs[split_indx] + PAGEBASE);
 				sepkey.mv_size = node->mn_ksize;
 				sepkey.mv_data = NODEKEY(node);
 			}
@@ -647,7 +647,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 		}
 	} else {
 		mn.mc_top--;
-		rc = mdb_node_add(&mn, mn.mc_ki[ptop], &sepkey, nullptr, rp->mp_pgno, 0);
+		rc = fds_node_add(&mn, mn.mc_ki[ptop], &sepkey, nullptr, rp->mp_pgno, 0);
 		mn.mc_top++;
 	}
 	if (rc != FDS_SUCCESS) {
@@ -659,7 +659,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	if (nflags & FDS_APPEND) {
 		mc->mc_pg[mc->mc_top] = rp;
 		mc->mc_ki[mc->mc_top] = 0;
-		rc = mdb_node_add(mc, 0, newkey, newdata, newpgno, nflags);
+		rc = fds_node_add(mc, 0, newkey, newdata, newpgno, nflags);
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;
@@ -685,7 +685,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 				/* Update index for the new key. */
 				mc->mc_ki[mc->mc_top] = j;
 			} else {
-				MDB_node *const node = (MDB_node *)((char *)mp + copy->mp_ptrs[i] + PAGEBASE);
+				FDS_node *const node = (FDS_node *)((char *)mp + copy->mp_ptrs[i] + PAGEBASE);
 				rkey.mv_data = NODEKEY(node);
 				rkey.mv_size = node->mn_ksize;
 				if (IS_LEAF(mp)) {
@@ -702,7 +702,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 				rkey.mv_size = 0;
 			}
 
-			rc = mdb_node_add(mc, j, &rkey, rdata, pgno, flags);
+			rc = fds_node_add(mc, j, &rkey, rdata, pgno, flags);
 			if (rc) {
 				mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 				return rc;
@@ -742,7 +742,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 			}
 		}
 		if (nflags & FDS_RESERVE) {
-			MDB_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+			FDS_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!(node->mn_flags & F_BIGDATA))
 				newdata->mv_data = NODEDATA(node);
 		}

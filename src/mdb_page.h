@@ -2,7 +2,7 @@
  *	@brief LMDB Page Structures and Operations
  *
  *	This header contains page flag definitions (PageFlags enum),
- *	page structures (MDB_page, MDB_page2), page macros, and
+ *	page structures (FDS_page, FDS_page2), page macros, and
  *	declarations for page allocation/management functions.
  */
 /*
@@ -103,7 +103,7 @@ constexpr bool operator!(PageFlags a) noexcept {
 //   mp_lower/mp_upper track free space; mp_pages used only for overflow page count.
 /** Common header for all page types. The page type depends on #mp_flags.
  *
- * #P_BRANCH and #P_LEAF pages have unsorted '#MDB_node's at the end, with
+ * #P_BRANCH and #P_LEAF pages have unsorted '#FDS_node's at the end, with
  * sorted #mp_ptrs[] entries referring to them. Exception: #P_LEAF2 pages
  * omit mp_ptrs and pack sorted #FDS_DUPFIXED values after the page header.
  *
@@ -114,17 +114,17 @@ constexpr bool operator!(PageFlags a) noexcept {
  * A node with flag #F_DUPDATA but not #F_SUBDATA contains a sub-page.
  * (Duplicate data can also go in sub-databases, which use normal pages.)
  *
- * #P_META pages contain #MDB_meta, the start point of an LMDB snapshot.
+ * #P_META pages contain #FDS_meta, the start point of an LMDB snapshot.
  *
- * Each non-metapage up to #MDB_meta.%mm_last_pg is reachable exactly once
+ * Each non-metapage up to #FDS_meta.%mm_last_pg is reachable exactly once
  * in the snapshot: Either used by a database or listed in a freeDB record.
  */
-struct MDB_page {
+struct FDS_page {
 #define	mp_pgno	mp_p.p_pgno
 #define	mp_next	mp_p.p_next
 	union {
 		pgno_t		p_pgno;	/**< page number */
-		struct MDB_page *p_next; /**< for in-memory list of freed pages */
+		struct FDS_page *p_next; /**< for in-memory list of freed pages */
 	} mp_p;
 	uint16_t	mp_pad;			/**< key size if this is a LEAF2 page */
 	uint16_t	mp_flags;		/**< @ref mdb_page (PageFlags) */
@@ -142,9 +142,9 @@ struct MDB_page {
 };
 
 // Purpose: Alternate page header for safe 2-byte aligned field access on strict-alignment architectures.
-// Internal: Use MP_* macros which cast through MDB_page2 to avoid unaligned access faults.
+// Internal: Use MP_* macros which cast through FDS_page2 to avoid unaligned access faults.
 /** Alternate page header, for 2-byte aligned access */
-struct MDB_page2 {
+struct FDS_page2 {
 	uint16_t	mp2_p[sizeof(pgno_t)/2];
 	uint16_t	mp2_pad;
 	uint16_t	mp2_flags;
@@ -157,22 +157,22 @@ struct MDB_page2 {
  * Page Accessor Macros
  *============================================================================*/
 
-#define MP_PGNO(p)	(((MDB_page2 *)(void *)(p))->mp2_p)
-#define MP_PAD(p)	(((MDB_page2 *)(void *)(p))->mp2_pad)
-#define MP_FLAGS(p)	(((MDB_page2 *)(void *)(p))->mp2_flags)
-#define MP_LOWER(p)	(((MDB_page2 *)(void *)(p))->mp2_lower)
-#define MP_UPPER(p)	(((MDB_page2 *)(void *)(p))->mp2_upper)
-#define MP_PTRS(p)	(((MDB_page2 *)(void *)(p))->mp2_ptrs)
+#define MP_PGNO(p)	(((FDS_page2 *)(void *)(p))->mp2_p)
+#define MP_PAD(p)	(((FDS_page2 *)(void *)(p))->mp2_pad)
+#define MP_FLAGS(p)	(((FDS_page2 *)(void *)(p))->mp2_flags)
+#define MP_LOWER(p)	(((FDS_page2 *)(void *)(p))->mp2_lower)
+#define MP_UPPER(p)	(((FDS_page2 *)(void *)(p))->mp2_upper)
+#define MP_PTRS(p)	(((FDS_page2 *)(void *)(p))->mp2_ptrs)
 
 /*============================================================================
  * Page Size and Structure Constants
  *============================================================================*/
 
 	/** Size of the page header, excluding dynamic data at the end */
-constexpr unsigned PAGEHDRSZ = offsetof(MDB_page, mp_ptrs);
+constexpr unsigned PAGEHDRSZ = offsetof(FDS_page, mp_ptrs);
 
 	/** Address of first usable data byte in a page, after the header */
-inline void* METADATA(const MDB_page* p) noexcept {
+inline void* METADATA(const FDS_page* p) noexcept {
 	return (void*)((char*)(p) + PAGEHDRSZ);
 }
 
@@ -183,7 +183,7 @@ constexpr unsigned PAGEBASE = (FDS_DEVEL) ? PAGEHDRSZ : 0;
 #define NUMKEYS(p)	 ((MP_LOWER(p) - (PAGEHDRSZ-PAGEBASE)) >> 1)
 
 	/** The amount of space remaining in the page */
-inline indx_t SIZELEFT(const MDB_page* p) noexcept {
+inline indx_t SIZELEFT(const FDS_page* p) noexcept {
 	return static_cast<indx_t>(MP_UPPER(p) - MP_LOWER(p));
 }
 
@@ -200,23 +200,23 @@ constexpr int FILL_THRESHOLD = 250;
  *============================================================================*/
 
 	/** Test if a page is a leaf page */
-inline bool IS_LEAF(const MDB_page* p) noexcept {
+inline bool IS_LEAF(const FDS_page* p) noexcept {
 	return F_ISSET(MP_FLAGS(p), P_LEAF);
 }
 	/** Test if a page is a LEAF2 page */
-inline bool IS_LEAF2(const MDB_page* p) noexcept {
+inline bool IS_LEAF2(const FDS_page* p) noexcept {
 	return F_ISSET(MP_FLAGS(p), P_LEAF2);
 }
 	/** Test if a page is a branch page */
-inline bool IS_BRANCH(const MDB_page* p) noexcept {
+inline bool IS_BRANCH(const FDS_page* p) noexcept {
 	return F_ISSET(MP_FLAGS(p), P_BRANCH);
 }
 	/** Test if a page is an overflow page */
-inline bool IS_OVERFLOW(const MDB_page* p) noexcept {
+inline bool IS_OVERFLOW(const FDS_page* p) noexcept {
 	return F_ISSET(MP_FLAGS(p), P_OVERFLOW);
 }
 	/** Test if a page is a sub page */
-inline bool IS_SUBP(const MDB_page* p) noexcept {
+inline bool IS_SUBP(const FDS_page* p) noexcept {
 	return F_ISSET(MP_FLAGS(p), P_SUBP);
 }
 
@@ -232,7 +232,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 	/** Link in #FDS_txn.%mt_loose_pgs list.
 	 *  Kept outside the page header, which is needed when reusing the page.
 	 */
-#define NEXT_LOOSE_PAGE(p)		(*(MDB_page **)((p) + 2))
+#define NEXT_LOOSE_PAGE(p)		(*(FDS_page **)((p) + 2))
 
 /*============================================================================
  * Page Number Copy Macro
@@ -269,7 +269,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  * Page Search Flags
  *============================================================================*/
 
-// Purpose: Flags for mdb_page_search() controlling traversal behavior
+// Purpose: Flags for fds_page_search() controlling traversal behavior
 #define FDS_PS_MODIFY	1	// Touch pages for modification (CoW)
 #define FDS_PS_ROOTONLY	2	// Only fetch root page, don't descend
 #define FDS_PS_FIRST	4	// Navigate to first (leftmost) leaf
@@ -291,13 +291,13 @@ struct FDS_txn;
 struct FDS_cursor;
 struct FDS_db;
 struct FDS_val;
-struct MDB_xcursor;
-struct MDB_node;
+struct FDS_xcursor;
+struct FDS_node;
 
 /* Forward declarations for cursor functions used by page search */
-int fds_cursor_push(FDS_cursor *mc, MDB_page *mp);
-void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, MDB_xcursor *mx);
-/* Note: mdb_node_search and mdb_node_read are declared in mdb_node.h */
+int fds_cursor_push(FDS_cursor *mc, FDS_page *mp);
+void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
+/* Note: fds_node_search and fds_node_read are declared in mdb_node.h */
 
 /*----------------------------------------------------------------------------
  * Page Allocation Functions
@@ -309,19 +309,19 @@ void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, MDB_xcursor *mx)
  * @param[in] num number of pages to allocate
  * @return Address of allocated page, or NULL on failure.
  */
-MDB_page *mdb_page_malloc(FDS_txn *txn, unsigned num);
+FDS_page *fds_page_malloc(FDS_txn *txn, unsigned num);
 
 /** Free a single page.
  * @param[in] env the environment handle
  * @param[in] mp the page to free
  */
-void mdb_page_free(FDS_db *env, MDB_page *mp);
+void fds_page_free(FDS_db *env, FDS_page *mp);
 
 /** Free a dirty page.
  * @param[in] env the environment handle
  * @param[in] dp the dirty page to free
  */
-void mdb_dpage_free(FDS_db *env, MDB_page *dp);
+void fds_dpage_free(FDS_db *env, FDS_page *dp);
 
 /** Free all dirty pages in a transaction's dirty list.
  * @param[in] txn the transaction handle
@@ -333,7 +333,7 @@ void mdb_dlist_free(FDS_txn *txn);
  * @param[in] src the source page
  * @param[in] psize the page size
  */
-void mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize);
+void fds_page_copy(FDS_page *dst, FDS_page *src, unsigned int psize);
 
 /*----------------------------------------------------------------------------
  * Page State Management Functions
@@ -344,7 +344,7 @@ void mdb_page_copy(MDB_page *dst, MDB_page *src, unsigned int psize);
  * @param[in] txn the transaction handle
  * @param[in] mp the page to mark dirty
  */
-void mdb_page_dirty(FDS_txn *txn, MDB_page *mp);
+void fds_page_dirty(FDS_txn *txn, FDS_page *mp);
 
 /** Create a new page.
  * Allocate and initialize a new page.
@@ -354,7 +354,7 @@ void mdb_page_dirty(FDS_txn *txn, MDB_page *mp);
  * @param[out] mp address of the new page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_new(FDS_cursor *mc, uint32_t flags, int num, MDB_page **mp);
+int fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp);
 
 /** Touch a page: make it dirty and re-balance.
  * Set #FDS_TXN_ERROR on failure.
@@ -369,7 +369,7 @@ int mdb_page_touch(FDS_cursor *mc);
  * @param[in] mp the page to free
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_loose(FDS_cursor *mc, MDB_page *mp);
+int fds_page_loose(FDS_cursor *mc, FDS_page *mp);
 
 /** Find the address of the page corresponding to a given page number.
  * Set #FDS_TXN_ERROR on failure.
@@ -379,7 +379,7 @@ int mdb_page_loose(FDS_cursor *mc, MDB_page *mp);
  * @param[out] lvl dirty list level (may be NULL)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **mp, int *lvl);
+int fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
 
 /*----------------------------------------------------------------------------
  * Page Spill/Unspill Functions
@@ -391,7 +391,7 @@ int mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **mp, int *lvl);
  * @param[out] ret address of the writable copy
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_unspill(FDS_txn *txn, MDB_page *mp, MDB_page **ret);
+int fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret);
 
 /** Spill dirty pages to disk when txn's dirty list is too large.
  * Write some dirty pages to disk, and call #mdb_pages_xkeep() to keep
@@ -420,13 +420,13 @@ int mdb_page_flush(FDS_txn *txn, int keep);
  * @param[in] flags search flags (FDS_PS_*)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags);
+int fds_page_search(FDS_cursor *mc, FDS_val *key, int flags);
 
 /** Search for the lowest key under the current branch page.
  * @param[in] mc cursor for the page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_search_lowest(FDS_cursor *mc);
+int fds_page_search_lowest(FDS_cursor *mc);
 
 /** Search for the page a given key should be in, starting at root.
  * @param[in] mc cursor for the page
@@ -434,7 +434,7 @@ int mdb_page_search_lowest(FDS_cursor *mc);
  * @param[in] modify if true, page may be modified
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
+int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
 
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
@@ -467,9 +467,9 @@ int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
  * @param[in] txn the transaction handle
  * @param[in] mp the page to unref
  */
-void mdb_page_unref(FDS_txn *txn, MDB_page *mp);
+void fds_page_unref(FDS_txn *txn, FDS_page *mp);
 
-#define FDS_PAGE_UNREF(txn, mp)	mdb_page_unref(txn, mp)
+#define FDS_PAGE_UNREF(txn, mp)	fds_page_unref(txn, mp)
 #else
 #define FDS_PAGE_UNREF(txn, mp)	((void)0)
 #endif
@@ -500,13 +500,13 @@ int mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
  * @param[in] mp the page
  * @return the page number
  */
-pgno_t mdb_dbg_pgno(MDB_page *mp);
+pgno_t fds_dbg_pgno(FDS_page *mp);
 
 /** Return a string describing the type of a leaf node.
  * @param[in] n the node
  * @return descriptive string
  */
-const char *mdb_leafnode_type(MDB_node *n);
+const char *fds_leafnode_type(FDS_node *n);
 
 /** Display a key in hexadecimal and return the address of the result.
  * @param[in] key the key to display
@@ -519,5 +519,5 @@ char *mdb_dkey(FDS_val *key, char *buf);
  * Debug function to dump page contents to stderr.
  * @param[in] mp the page to display
  */
-void mdb_page_list(MDB_page *mp);
+void fds_page_list(FDS_page *mp);
 #endif /* FDS_DEBUG */

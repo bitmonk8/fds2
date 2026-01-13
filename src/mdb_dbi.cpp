@@ -22,13 +22,13 @@
 #include "mdb_env.h"        /* For FDS_db, fds_table_stat0 */
 #include "mdb_txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
 #include "mdb_cursor.h"     /* For FDS_cursor, cursor functions */
-#include "mdb_xcursor.h"    /* For MDB_xcursor, mdb_xcursor_init1 */
-#include "mdb_page.h"       /* For MDB_page, mdb_page_search, mdb_page_get */
-#include "mdb_node.h"       /* For MDB_node, NODEPTR, F_SUBDATA, etc. */
-#include "mdb_meta.h"       /* For MDB_db, MAIN_TID, CORE_DBS, etc. */
+#include "mdb_xcursor.h"    /* For FDS_xcursor, fds_xcursor_init1 */
+#include "mdb_page.h"       /* For FDS_page, fds_page_search, fds_page_get */
+#include "mdb_node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
+#include "mdb_meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
 #include "mdb_util.h"       /* For comparison functions */
 #include "mdb_btree.h"      /* For fds_cursor_copy */
-#include "mdb_freelist.h"   /* For mdb_midl_* functions */
+#include "mdb_freelist.h"   /* For fds_midl_* functions */
 
 #if FDS_DEBUG
 /** Format a data item for debug output.
@@ -146,7 +146,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	int rc = fds_cursor_set(&mc, &key, &data, FDS_SET, &exact);
 	if (rc == FDS_SUCCESS) {
 		/* make sure this is actually a DB */
-		MDB_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
+		FDS_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
 		if ((node->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
 			return FDS_INCOMPATIBLE;
 	} else {
@@ -163,11 +163,11 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 
 	if (rc) {
 		/* FDS_NOTFOUND and FDS_CREATE: Create new DB */
-		MDB_db dummy;
+		FDS_dbi dummy;
 		memset(&dummy, 0, sizeof(dummy));
 		dummy.md_root = P_INVALID;
 		dummy.md_flags = flags & PERSISTENT_FLAGS;
-		data.mv_size = sizeof(MDB_db);
+		data.mv_size = sizeof(FDS_dbi);
 		data.mv_data = &dummy;
 		WITH_CURSOR_TRACKING(mc,
 			rc = fds_cursor_put_inner(&mc, &key, &data, F_SUBDATA));
@@ -189,7 +189,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		const unsigned int seq = ++txn->mt_env->me_dbiseqs[slot];
 		txn->mt_dbiseqs[slot] = seq;
 
-		memcpy(&txn->mt_dbs[slot], data.mv_data, sizeof(MDB_db));
+		memcpy(&txn->mt_dbs[slot], data.mv_data, sizeof(FDS_dbi));
 		*dbi = slot;
 		fds_default_cmp(txn, slot);
 		if (!unused) {
@@ -250,7 +250,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 
 	if (txn->mt_dbflags[dbi] & DB_STALE) {
 		FDS_cursor mc;
-		MDB_xcursor mx;
+		FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		fds_cursor_init(&mc, txn, dbi, &mx);
 	}
@@ -324,7 +324,7 @@ int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 int
 fds_table_drop0(FDS_cursor *mc, int subs)
 {
-	int rc = mdb_page_search(mc, nullptr, FDS_PS_FIRST);
+	int rc = fds_page_search(mc, nullptr, FDS_PS_FIRST);
 	if (rc == FDS_SUCCESS) {
 		FDS_txn *const txn = mc->mc_txn;
 		FDS_cursor mx;
@@ -342,7 +342,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 #ifdef FDS_VL32
 		/* bump refcount for mx's pages */
 		for (unsigned int refIdx = 0; refIdx < mc->mc_snum; refIdx++)
-			mdb_page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
+			fds_page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
 #endif
 		auto mx_guard = mdb::make_scope_exit([&]{
 			/* drop refcount for mx's pages */
@@ -350,25 +350,25 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 		});
 
 		while (mc->mc_snum > 0) {
-			MDB_page *const mp = mc->mc_pg[mc->mc_top];
+			FDS_page *const mp = mc->mc_pg[mc->mc_top];
 			const unsigned int n = NUMKEYS(mp);
 			unsigned int i = 0;
 			bool do_pop = false;
 			if (IS_LEAF(mp)) {
 				for (i = 0; i < n; i++) {
-					MDB_node *const ni = NODEPTR(mp, i);
+					FDS_node *const ni = NODEPTR(mp, i);
 					if (ni->mn_flags & F_BIGDATA) {
-						MDB_page *omp = nullptr;
+						FDS_page *omp = nullptr;
 						pgno_t pg;
 						memcpy(&pg, NODEDATA(ni), sizeof(pg));
-						rc = mdb_page_get(mc, pg, &omp, nullptr);
+						rc = fds_page_get(mc, pg, &omp, nullptr);
 						if (rc != 0) {
 							txn->mt_flags |= FDS_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
 							return rc;
 						}
 						mdb_cassert(mc, IS_OVERFLOW(omp));
-						rc = mdb_midl_append_range(&txn->mt_free_pgs,
+						rc = fds_midl_append_range(&txn->mt_free_pgs,
 							pg, omp->mp_pages);
 						if (rc) {
 							txn->mt_flags |= FDS_TXN_ERROR;
@@ -379,7 +379,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 						if (!mc->mc_db->md_overflow_pages && !subs)
 							break;
 					} else if (subs && (ni->mn_flags & F_SUBDATA)) {
-						mdb_xcursor_init1(mc, ni);
+						fds_xcursor_init1(mc, ni);
 						rc = fds_table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
 							txn->mt_flags |= FDS_TXN_ERROR;
@@ -391,17 +391,17 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 				if (!subs && !mc->mc_db->md_overflow_pages)
 					do_pop = true;
 			} else {
-				rc = mdb_midl_need(&txn->mt_free_pgs, n);
+				rc = fds_midl_need(&txn->mt_free_pgs, n);
 				if (rc != 0) {
 					txn->mt_flags |= FDS_TXN_ERROR;
 					mc->mc_flags &= ~C_INITIALIZED;
 					return rc;
 				}
 				for (i = 0; i < n; i++) {
-					MDB_node *const ni = NODEPTR(mp, i);
+					FDS_node *const ni = NODEPTR(mp, i);
 					const pgno_t pg = NODEPGNO(ni);
 					/* free it */
-					mdb_midl_xappend(txn->mt_free_pgs, pg);
+					fds_midl_xappend(txn->mt_free_pgs, pg);
 				}
 			}
 			if (!mc->mc_top)
@@ -431,7 +431,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 			}
 		}
 		/* free it */
-		rc = mdb_midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
+		rc = fds_midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
 		if (rc)
 			txn->mt_flags |= FDS_TXN_ERROR;
 	} else if (rc == FDS_NOTFOUND) {
@@ -510,7 +510,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 	DKBUF;
 	DPRINTF(("====> delete db %u key [%s]", dbi, DKEY(key)));
 
-	MDB_xcursor mx;
+	FDS_xcursor mx;
 	FDS_cursor mc;
 	fds_cursor_init(&mc, txn, dbi, &mx);
 

@@ -18,10 +18,10 @@
  */
 
 #include "mdb_env.h"
-#include "mdb_page.h"    /* For MDB_page, MDB_node, page macros */
+#include "mdb_page.h"    /* For FDS_page, FDS_node, page macros */
 #include "mdb_node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
 #include "mdb_cursor.h"  /* For FDS_cursor, fds_cursor_init, fds_cursor_sibling */
-#include "mdb_xcursor.h" /* For MDB_xcursor */
+#include "mdb_xcursor.h" /* For FDS_xcursor */
 #include "mdb_util.h"    /* For fds_strerror */
 #include "mdb_scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
 
@@ -31,7 +31,7 @@
 #endif
 
 /*============================================================================
- * MDB_metabuf Union
+ * FDS_metabuf Union
  *============================================================================*/
 
 /** Buffer for a stack-allocated meta page.
@@ -39,7 +39,7 @@
  *	aliasing warnings.  They are not used directly; that could
  *	mean incorrectly using several union members in parallel.
  */
-/* MDB_metabuf is defined in mdb_env.h */
+/* FDS_metabuf is defined in mdb_env.h */
 
 /*============================================================================
  * Windows Security Globals
@@ -101,7 +101,7 @@ mdb_assert_fail(FDS_db *env, const char *expr_txt,
 // Internal: Handles both regular pages and sub-pages (which store pgno differently).
 //           Only compiled when FDS_DEBUG is enabled.
 pgno_t
-mdb_dbg_pgno(MDB_page *mp)
+fds_dbg_pgno(FDS_page *mp)
 {
 	pgno_t ret = 0;
 	COPY_PGNO(ret, MP_PGNO(mp));
@@ -159,7 +159,7 @@ mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 // Internal: Returns ": overflow page", ": DB", ": sub-page", ": sub-DB", or empty string
 //           based on node flags (F_BIGDATA, F_DUPDATA, F_SUBDATA combinations).
 const char *
-mdb_leafnode_type(MDB_node *n)
+fds_leafnode_type(FDS_node *n)
 {
 	static char *const tp[2][2] = {{"", ": DB"}, {": sub-page", ": sub-DB"}};
 	return F_ISSET(n->mn_flags, F_BIGDATA) ? ": overflow page" :
@@ -171,9 +171,9 @@ mdb_leafnode_type(MDB_node *n)
 // Internal: Handles all page types: branch, leaf, LEAF2, overflow, meta, sub-pages.
 //           Shows page number, type, state (dirty), key count, and individual key details.
 void
-mdb_page_list(MDB_page *mp)
+fds_page_list(FDS_page *mp)
 {
-	const pgno_t pgno = mdb_dbg_pgno(mp);
+	const pgno_t pgno = fds_dbg_pgno(mp);
 	const char *const state = (MP_FLAGS(mp) & P_DIRTY) ? ", dirty" : "";
 	const char *type = nullptr;
 	unsigned int total = 0;
@@ -191,7 +191,7 @@ mdb_page_list(MDB_page *mp)
 		return;
 	case P_META:
 		fprintf(stderr, "Meta-page %" Yu" txnid %" Yu"\n",
-			pgno, ((MDB_meta *)METADATA(mp))->mm_txnid);
+			pgno, ((FDS_meta *)METADATA(mp))->mm_txnid);
 		return;
 	default:
 		fprintf(stderr, "Bad page %" Yu" flags 0x%X\n", pgno, MP_FLAGS(mp));
@@ -211,7 +211,7 @@ mdb_page_list(MDB_page *mp)
 			fprintf(stderr, "key %d: nsize %d, %s\n", i, nsize, DKEY(&key));
 			continue;
 		}
-		MDB_node *const node = NODEPTR(mp, i);
+		FDS_node *const node = NODEPTR(mp, i);
 		key.mv_size = node->mn_ksize;
 		key.mv_data = node->mn_data;
 		unsigned int nsize = NODESIZE + key.mv_size;
@@ -227,7 +227,7 @@ mdb_page_list(MDB_page *mp)
 			total += nsize;
 			nsize += sizeof(indx_t);
 			fprintf(stderr, "key %d: nsize %d, %s%s\n",
-				i, nsize, DKEY(&key), mdb_leafnode_type(node));
+				i, nsize, DKEY(&key), fds_leafnode_type(node));
 		}
 		total = EVEN(total);
 	}
@@ -250,17 +250,17 @@ static void mdb_audit(FDS_txn *txn)
 {
 	FDS_cursor mc;
 	FDS_val key, data;
-	MDB_ID freecount = 0;
+	FDS_ID freecount = 0;
 	int rc;
 
 	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 	while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
-		freecount += *(MDB_ID *)data.mv_data;
+		freecount += *(FDS_ID *)data.mv_data;
 	mdb_tassert(txn, rc == FDS_NOTFOUND);
 
-	MDB_ID count = 0;
+	FDS_ID count = 0;
 	for (FDS_tid i = 0; i < txn->mt_numdbs; i++) {
-		MDB_xcursor mx;
+		FDS_xcursor mx;
 		if (!(txn->mt_dbflags[i] & DB_VALID))
 			continue;
 		fds_cursor_init(&mc, txn, i, &mx);
@@ -270,13 +270,13 @@ static void mdb_audit(FDS_txn *txn)
 			txn->mt_dbs[i].md_leaf_pages +
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
-			rc = mdb_page_search(&mc, nullptr, FDS_PS_FIRST);
+			rc = fds_page_search(&mc, nullptr, FDS_PS_FIRST);
 			for (; rc == FDS_SUCCESS; rc = fds_cursor_sibling(&mc, 1)) {
-				MDB_page *const mp = mc.mc_pg[mc.mc_top];
+				FDS_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
-					MDB_node *const leaf = NODEPTR(mp, j);
+					FDS_node *const leaf = NODEPTR(mp, j);
 					if (leaf->mn_flags & F_SUBDATA) {
-						MDB_db db;
+						FDS_dbi db;
 						memcpy(&db, NODEDATA(leaf), sizeof(db));
 						count += db.md_branch_pages + db.md_leaf_pages +
 							db.md_overflow_pages;
@@ -381,9 +381,9 @@ static void mdb_name_cpy(mdb_nchar_t *dst, const mdb_nchar_t *src) {
 #endif
 
 /** Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR] */
-static const mdb_nchar_t *const mdb_suffixes[2][2] = {
-	{ MDB_NAME("/data.mdb"), MDB_NAME("")      },
-	{ MDB_NAME("/lock.mdb"), MDB_NAME("-lock") }
+static const mdb_nchar_t *const fds_suffixes[2][2] = {
+	{ FDS_FNAME("/data.mdb"), FDS_FNAME("")      },
+	{ FDS_FNAME("/lock.mdb"), FDS_FNAME("-lock") }
 };
 
 // Purpose: Initialize filename structure from user-provided path, optionally allocating space for suffix.
@@ -391,17 +391,17 @@ static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 // Internal: With FDS_NOSUBDIR|FDS_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
 //           with space for suffix ("/data.mdb", "/lock.mdb", "-lock"). Windows version converts UTF-8 to UTF-16.
 int ESECT
-mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
+fds_fname_init(const char *path, unsigned envflags, FDS_name *fname)
 {
 	const int no_suffix = F_ISSET(envflags, FDS_NOSUBDIR|FDS_NOLOCK);
 	fname->mn_alloced = 0;
 #ifdef _WIN32
-	return utf8_to_utf16(path, fname, no_suffix ? 0 : MDB_SUFFLEN);
+	return utf8_to_utf16(path, fname, no_suffix ? 0 : FDS_SUFFLEN);
 #else
 	fname->mn_len = strlen(path);
 	if (no_suffix)
 		fname->mn_val = (char *) path;
-	else if ((fname->mn_val = (char *)malloc(fname->mn_len + MDB_SUFFLEN+1)) != NULL) {
+	else if ((fname->mn_val = (char *)malloc(fname->mn_len + FDS_SUFFLEN+1)) != NULL) {
 		fname->mn_alloced = 1;
 		strcpy(fname->mn_val, path);
 	}
@@ -445,8 +445,8 @@ mdb_fsize(HANDLE fd, mdb_size_t *size)
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
-mdb_fopen(const FDS_db *env, MDB_name *fname,
-	enum mdb_fopen_type which, mdb_mode_t mode,
+fds_fopen(const FDS_db *env, FDS_name *fname,
+	enum fds_fopen_type which, mdb_mode_t mode,
 	HANDLE *res)
 {
 	int rc = FDS_SUCCESS;
@@ -462,13 +462,13 @@ mdb_fopen(const FDS_db *env, MDB_name *fname,
 
 	if (fname->mn_alloced)		/* modifiable copy */
 		mdb_name_cpy(fname->mn_val + fname->mn_len,
-			mdb_suffixes[which==MDB_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
+			fds_suffixes[which==FDS_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
 
 	/* The directory must already exist.  Usually the file need not.
-	 * MDB_O_META requires the file because we already created it using
-	 * MDB_O_RDWR.  MDB_O_COPY must not overwrite an existing file.
+	 * FDS_O_META requires the file because we already created it using
+	 * FDS_O_RDWR.  FDS_O_COPY must not overwrite an existing file.
 	 *
-	 * With MDB_O_COPY we do not want the OS to cache the writes, since
+	 * With FDS_O_COPY we do not want the OS to cache the writes, since
 	 * the source data is already in the OS cache.
 	 *
 	 * The lockfile needs FD_CLOEXEC (close file descriptor on exec*())
@@ -480,21 +480,21 @@ mdb_fopen(const FDS_db *env, MDB_name *fname,
 
 #ifdef _WIN32
 	switch (which) {
-	case MDB_O_OVERLAPPED: 	/* for unbuffered asynchronous writes (write-through mode)*/
+	case FDS_O_OVERLAPPED: 	/* for unbuffered asynchronous writes (write-through mode)*/
 		acc = GENERIC_WRITE;
 		disp = OPEN_EXISTING;
 		attrs = FILE_FLAG_OVERLAPPED|FILE_FLAG_WRITE_THROUGH;
 		break;
-	case MDB_O_RDONLY:			/* read-only datafile */
+	case FDS_O_RDONLY:			/* read-only datafile */
 		acc = GENERIC_READ;
 		disp = OPEN_EXISTING;
 		break;
-	case MDB_O_META:			/* for writing metapages */
+	case FDS_O_META:			/* for writing metapages */
 		acc = GENERIC_WRITE;
 		disp = OPEN_EXISTING;
 		attrs = FILE_ATTRIBUTE_NORMAL|FILE_FLAG_WRITE_THROUGH;
 		break;
-	case MDB_O_COPY:			/* fds_db_copy() & co */
+	case FDS_O_COPY:			/* fds_db_copy() & co */
 		acc = GENERIC_WRITE;
 		share = 0;
 		disp = CREATE_NEW;
@@ -504,19 +504,19 @@ mdb_fopen(const FDS_db *env, MDB_name *fname,
 	}
 	HANDLE fd = CreateFileW(fname->mn_val, acc, share, nullptr, disp, attrs, nullptr);
 #else
-	HANDLE fd = open(fname->mn_val, which & MDB_O_MASK, mode);
+	HANDLE fd = open(fname->mn_val, which & FDS_O_MASK, mode);
 #endif
 
 	if (fd == INVALID_HANDLE_VALUE)
 		rc = ErrCode();
 #ifndef _WIN32
 	else {
-		if (which != MDB_O_RDONLY && which != MDB_O_RDWR) {
+		if (which != FDS_O_RDONLY && which != FDS_O_RDWR) {
 			/* Set CLOEXEC if we could not pass it to open() */
-			if (!MDB_CLOEXEC && (flags = fcntl(fd, F_GETFD)) != -1)
+			if (!FDS_CLOEXEC && (flags = fcntl(fd, F_GETFD)) != -1)
 				(void) fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
 		}
-		if (which == MDB_O_COPY && env->me_psize >= env->me_os_psize) {
+		if (which == FDS_O_COPY && env->me_psize >= env->me_os_psize) {
 			/* This may require buffer alignment.  There is no portable
 			 * way to ask how much, so we require OS pagesize alignment.
 			 */
@@ -615,7 +615,7 @@ fds_db_map(FDS_db *env, void *addr)
 	 * But that has a large performance impact, so give the option of
 	 * allocating the file up front.
 	 */
-#ifdef MDB_FIXEDSIZE
+#ifdef FDS_FIXEDSIZE
 	LARGE_INTEGER fsize = {};
 	fsize.LowPart = msize & 0xffffffff;
 	fsize.HighPart = msize >> 16 >> 16;
@@ -684,12 +684,12 @@ fds_db_map(FDS_db *env, void *addr)
 	 * instead unmap existing pages to make room for the new map.
 	 */
 	if (addr && env->me_map != addr)
-		return EBUSY;	/* TODO: Make a new MDB_* error code? */
+		return EBUSY;	/* TODO: Make a new FDS_* error code? */
 #endif
 
-	MDB_page *const p = (MDB_page *)env->me_map;
-	env->me_metas[0] = (MDB_meta *)METADATA(p);
-	env->me_metas[1] = (MDB_meta *)((char *)env->me_metas[0] + env->me_psize);
+	FDS_page *const p = (FDS_page *)env->me_map;
+	env->me_metas[0] = (FDS_meta *)METADATA(p);
+	env->me_metas[1] = (FDS_meta *)((char *)env->me_metas[0] + env->me_psize);
 
 	return FDS_SUCCESS;
 }
@@ -712,7 +712,7 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 	if (env->me_map) {
 		if (env->me_txn)
 			return EINVAL;
-		MDB_meta *const meta = fds_db_pick_meta(env);
+		FDS_meta *const meta = fds_db_pick_meta(env);
 		if (!size)
 			size = meta->mm_mapsize;
 		{
@@ -896,7 +896,7 @@ fds_db_get_max_keysize(FDS_db *env)
 // Internal: Two-pass: first call gets required length, second fills allocated buffer.
 /** Convert \b src to new wchar_t[] string with room for \b xtra extra chars */
 int ESECT
-utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
+utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
 {
 	int need = 0;
 	wchar_t *result = nullptr;
@@ -936,9 +936,9 @@ utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
+fds_db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 {
-	MDB_metabuf pbuf;
+	FDS_metabuf pbuf;
 	enum { Size = sizeof(pbuf) };
 
 	/* We don't know the page size yet, so use a minimum value.
@@ -966,14 +966,14 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 			return rc;
 		}
 
-		MDB_page *const p = (MDB_page *)&pbuf;
+		FDS_page *const p = (FDS_page *)&pbuf;
 
 		if (!F_ISSET(p->mp_flags, P_META)) {
 			DPRINTF(("page %" Yu" not a meta page", p->mp_pgno));
 			return FDS_INVALID;
 		}
 
-		MDB_meta *const m = (MDB_meta *)METADATA(p);
+		FDS_meta *const m = (FDS_meta *)METADATA(p);
 		if (m->mm_magic != FDS_MAGIC) {
 			DPUTS("meta has invalid magic");
 			return FDS_INVALID;
@@ -994,9 +994,9 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 // Purpose: Initialize meta page structure with default values for a new database.
 // Public: Called when creating new database file. Sets magic, version, page size, empty roots.
 // Internal: Sets FREE_TID flags to FDS_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
-/** Fill in most of the zeroed #MDB_meta for an empty database environment */
+/** Fill in most of the zeroed #FDS_meta for an empty database environment */
 void ESECT
-fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
+fds_db_init_meta0(FDS_db *env, FDS_meta *meta)
 {
 	meta->mm_magic = FDS_MAGIC;
 	meta->mm_version = FDS_DATA_VERSION;
@@ -1015,11 +1015,11 @@ fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
 //   Page 1 gets mm_txnid=1 so it becomes the "current" meta page.
 /** Write the environment parameters of a freshly created DB environment.
  * @param[in] env the environment handle
- * @param[in] meta the #MDB_meta to write
+ * @param[in] meta the #FDS_meta to write
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-fds_db_init_meta(FDS_db *env, MDB_meta *meta)
+fds_db_init_meta(FDS_db *env, FDS_meta *meta)
 {
 #ifdef _WIN32
 	DWORD len;
@@ -1039,17 +1039,17 @@ fds_db_init_meta(FDS_db *env, MDB_meta *meta)
 
 	const unsigned int psize = env->me_psize;
 
-	MDB_page *const p = (MDB_page *)calloc(NUM_METAS, psize);
+	FDS_page *const p = (FDS_page *)calloc(NUM_METAS, psize);
 	if (!p)
 		return ENOMEM;
 	p->mp_pgno = 0;
 	p->mp_flags = P_META;
-	*(MDB_meta *)METADATA(p) = *meta;
+	*(FDS_meta *)METADATA(p) = *meta;
 
-	MDB_page *const q = (MDB_page *)((char *)p + psize);
+	FDS_page *const q = (FDS_page *)((char *)p + psize);
 	q->mp_pgno = 1;
 	q->mp_flags = P_META;
-	*(MDB_meta *)METADATA(q) = *meta;
+	*(FDS_meta *)METADATA(q) = *meta;
 
 	int rc;
 	DO_PWRITE(rc, env->me_fd, p, psize * NUM_METAS, len, 0);
@@ -1064,7 +1064,7 @@ fds_db_init_meta(FDS_db *env, MDB_meta *meta)
 }
 
 // Purpose: Persist transaction commit by writing updated meta page to disk.
-// Public: Called internally at end of fds_txn_commit(). Returns 0 on success, sets MDB_FATAL_ERROR on failure.
+// Public: Called internally at end of fds_txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
 // Internal: Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 /** Update the environment info to commit a transaction.
@@ -1080,7 +1080,7 @@ fds_db_write_meta(FDS_txn* txn)
 
 	FDS_db* const env = txn->mt_env;
 	const unsigned flags = txn->mt_flags | env->me_flags;
-	MDB_meta* const mp = env->me_metas[toggle];
+	FDS_meta* const mp = env->me_metas[toggle];
 	mdb_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
 	/* Persist any increases of mapsize config */
 	if (mapsize < env->me_mapsize)
@@ -1100,7 +1100,7 @@ fds_db_write_meta(FDS_txn* txn)
 	};
 
 	auto fail_exit = [&](int rc) {
-		env->me_flags |= MDB_FATAL_ERROR;
+		env->me_flags |= FDS_FATAL_ERROR;
 		return rc;
 	};
 
@@ -1133,20 +1133,20 @@ fds_db_write_meta(FDS_txn* txn)
 #endif
 
 	/* Save old meta values for rollback on failure */
-	MDB_meta metab;
+	FDS_meta metab;
 	metab.mm_txnid = mp->mm_txnid;
 	metab.mm_last_pg = mp->mm_last_pg;
 
-	MDB_meta meta;
+	FDS_meta meta;
 	meta.mm_mapsize = mapsize;
 	meta.mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
 	meta.mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
 	meta.mm_last_pg = txn->mt_next_pgno - 1;
 	meta.mm_txnid = txn->mt_txnid;
 
-	FDS_OFF_T off = offsetof(MDB_meta, mm_mapsize);
+	FDS_OFF_T off = offsetof(FDS_meta, mm_mapsize);
 	char* ptr = (char*)&meta + off;
-	const int len = static_cast<int>(sizeof(MDB_meta) - off);
+	const int len = static_cast<int>(sizeof(FDS_meta) - off);
 	off += (char*)mp - env->me_map;
 
 	/* Write to the SYNC fd unless FDS_NOSYNC/FDS_NOMETASYNC.
@@ -1211,12 +1211,12 @@ fds_db_write_meta(FDS_txn* txn)
 //   for recovery tools that need to access the previous snapshot.
 /** Check both meta pages to see which one is newer.
  * @param[in] env the environment handle
- * @return newest #MDB_meta.
+ * @return newest #FDS_meta.
  */
-MDB_meta *
+FDS_meta *
 fds_db_pick_meta(const FDS_db *env)
 {
-	MDB_meta *const *metas = env->me_metas;
+	FDS_meta *const *metas = env->me_metas;
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
 		((env->me_flags & FDS_PREVSNAPSHOT) != 0) ];
 }
@@ -1251,7 +1251,7 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 #endif
 		} else {
 #ifdef BROKEN_FDATASYNC
-			if (env->me_flags & MDB_FSYNCONLY) {
+			if (env->me_flags & FDS_FSYNCONLY) {
 				if (fsync(env->me_fd))
 					rc = ErrCode();
 			} else
@@ -1270,7 +1270,7 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 int
 fds_db_sync(FDS_db *env, int force)
 {
-	MDB_meta *const m = fds_db_pick_meta(env);
+	FDS_meta *const m = fds_db_pick_meta(env);
 	return fds_db_sync0(env, force, m->mm_last_pg+1);
 }
 
@@ -1290,7 +1290,7 @@ fds_db_sync(FDS_db *env, int force)
 void
 fds_db_reader_dest(void *ptr)
 {
-	MDB_reader *reader = (MDB_reader *)ptr;
+	FDS_reader *reader = (FDS_reader *)ptr;
 
 #ifndef _WIN32
 	if (reader->mr_pid == getpid()) /* catch pthread_exit() in child process */
@@ -1309,7 +1309,7 @@ fds_db_reader_dest(void *ptr)
  *	to 1088 keys. Let's assume nobody opens more than 64 environments
  *	in a single process, for now. They can override this if needed.
  */
-pthread_key_t mdb_tls_keys[MAX_TLS_KEYS];
+pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
 int mdb_tls_nkeys;
 
 // Purpose: Windows TLS callback to clean up reader slots when threads exit.
@@ -1325,7 +1325,7 @@ static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 	case DLL_THREAD_ATTACH: break;
 	case DLL_THREAD_DETACH:
 		for (int i = 0; i < mdb_tls_nkeys; i++) {
-			MDB_reader *const r = (MDB_reader *)pthread_getspecific(mdb_tls_keys[i]);
+			FDS_reader *const r = (FDS_reader *)pthread_getspecific(fds_tls_keys[i]);
 			if (r) {
 				fds_db_reader_dest(r);
 			}
@@ -1378,7 +1378,7 @@ int ESECT
 fds_db_share_locks(FDS_db *env, int *excl)
 {
 	int rc = 0;
-	MDB_meta *const meta = fds_db_pick_meta(env);
+	FDS_meta *const meta = fds_db_pick_meta(env);
 
 	env->me_txns->mti_txnid = meta->mm_txnid;
 
@@ -1578,14 +1578,14 @@ fds_db_mname_init(FDS_db *env)
  *============================================================================*/
 
 // Purpose: Open/create the lock file and initialize or validate the shared lock region.
-// Public: Called from fds_db_open before opening the data file. Requires MDB_name from
-//         mdb_fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
+// Public: Called from fds_db_open before opening the data file. Requires FDS_name from
+//         fds_fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
 //         Returns 0 on success, FDS_INVALID if magic mismatch, FDS_VERSION_MISMATCH if format differs.
 // Internal: Complex platform-specific logic:
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
 //   2. Creates TLS key for reader slot cleanup (unless FDS_NOTLS)
 //   3. Acquires exclusive lock (first opener) or shared lock (joining existing)
-//   4. Sizes lock file for reader table: sizeof(FDS_txninfo) + (maxreaders-1)*sizeof(MDB_reader)
+//   4. Sizes lock file for reader table: sizeof(FDS_txninfo) + (maxreaders-1)*sizeof(FDS_reader)
 //   5. Memory-maps lock region to me_txns
 //   6. If exclusive: initializes mutexes (platform-specific: Windows named mutex, POSIX sem,
 //      SysV sem, or pshared pthread mutex), sets magic/format/txnid
@@ -1593,28 +1593,28 @@ fds_db_mname_init(FDS_db *env)
 //   Reader table allows up to me_maxreaders concurrent read transactions.
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
- * @param[in] fname Filename + scratch area, from #mdb_fname_init().
+ * @param[in] fname Filename + scratch area, from #fds_fname_init().
  * @param[in] mode The Unix permissions for the file, if we create it.
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
+fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 {
 #ifdef _WIN32
-#	define MDB_ERRCODE_ROFS	ERROR_WRITE_PROTECT
+#	define FDS_ERRCODE_ROFS	ERROR_WRITE_PROTECT
 #else
-#	define MDB_ERRCODE_ROFS	EROFS
+#	define FDS_ERRCODE_ROFS	EROFS
 #endif
 #ifdef FDS_USE_SYSV_SEM
 	int semid;
 	union semun semu;
 #endif
 
-	int rc = mdb_fopen(env, fname, MDB_O_LOCKS, mode, &env->me_lfd);
+	int rc = fds_fopen(env, fname, FDS_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
-		if (rc == MDB_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
+		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
 			return FDS_SUCCESS;
 		}
 		return rc;
@@ -1624,13 +1624,13 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		rc = pthread_key_create(&env->me_txkey, fds_db_reader_dest);
 		if (rc)
 			return rc;
-		env->me_flags |= MDB_ENV_TXKEY;
+		env->me_flags |= FDS_ENV_TXKEY;
 #ifdef _WIN32
 		/* Windows TLS callbacks need help finding their TLS info. */
 		if (mdb_tls_nkeys >= MAX_TLS_KEYS) {
 			return FDS_TLS_FULL;
 		}
-		mdb_tls_keys[mdb_tls_nkeys++] = env->me_txkey;
+		fds_tls_keys[mdb_tls_nkeys++] = env->me_txkey;
 #endif
 	}
 
@@ -1645,7 +1645,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 	FDS_OFF_T size = lseek(env->me_lfd, 0, SEEK_END);
 	if (size == -1) return ErrCode();
 #endif
-	FDS_OFF_T rsize = static_cast<FDS_OFF_T>((env->me_maxreaders-1) * sizeof(MDB_reader) + sizeof(FDS_txninfo));
+	FDS_OFF_T rsize = static_cast<FDS_OFF_T>((env->me_maxreaders-1) * sizeof(FDS_reader) + sizeof(FDS_txninfo));
 	if (size < rsize && *excl > 0) {
 #ifdef _WIN32
 		if (SetFilePointer(env->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
@@ -1657,7 +1657,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 	} else {
 		rsize = size;
 		size = rsize - static_cast<FDS_OFF_T>(sizeof(FDS_txninfo));
-		env->me_maxreaders = (unsigned)(size/sizeof(MDB_reader) + 1);
+		env->me_maxreaders = (unsigned)(size/sizeof(FDS_reader) + 1);
 	}
 	{
 #ifdef _WIN32
@@ -1710,14 +1710,14 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 		} idbuf;
 
 #if defined(__NetBSD__)
-#define	MDB_SHORT_SEMNAMES	1	/* limited to 14 chars */
+#define	FDS_SHORT_SEMNAMES	1	/* limited to 14 chars */
 #endif
 		if (fstat(env->me_lfd, &stbuf)) return ErrCode();
 		memset(&idbuf, 0, sizeof(idbuf));
 		idbuf.dev = stbuf.st_dev;
 		idbuf.ino = stbuf.st_ino;
 		env->me_txns->mti_mutexid = mdb_hash(&idbuf, sizeof(idbuf))
-#ifdef MDB_SHORT_SEMNAMES
+#ifdef FDS_SHORT_SEMNAMES
 			/* Max 9 base85-digits.  We truncate here instead of in
 			 * fds_db_mname_init() to keep the latter portable.
 			 */
@@ -1838,7 +1838,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 //         Returns 0 on success, or error code (ENOENT for new env if read-only, FDS_PROBLEM on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
-//   2. Linux ext3/4: checks kernel version for broken fdatasync, sets MDB_FSYNCONLY if needed
+//   2. Linux ext3/4: checks kernel version for broken fdatasync, sets FDS_FSYNCONLY if needed
 //   3. Reads meta page header (fds_db_read_header); if ENOENT, initializes new environment
 //   4. Validates/sets me_mapsize: config value, meta value, or minimum for committed data
 //   5. For new env without FIXEDMAP: writes initial meta pages before mapping (crash safety)
@@ -1854,7 +1854,7 @@ fds_db_open2(FDS_db *env, int prev)
 	const unsigned int flags = env->me_flags;
 	int newenv = 0;
 	int rc;
-	MDB_meta meta;
+	FDS_meta meta;
 
 #ifdef _WIN32
 	/* Vista+ always use QueryLimited (Windows version > 5) */
@@ -1919,7 +1919,7 @@ fds_db_open2(FDS_db *env, int prev)
 			} else {	/* 4.x and newer is OK */
 				break;
 			}
-			env->me_flags |= MDB_FSYNCONLY;
+			env->me_flags |= FDS_FSYNCONLY;
 			break;
 		}
 	}
@@ -1997,7 +1997,7 @@ fds_db_open2(FDS_db *env, int prev)
 	env->me_nodemax = (((env->me_psize - PAGEHDRSZ) / FDS_MINKEYS) & -2)
 		- sizeof(indx_t);
 #if !(FDS_MAXKEYSIZE)
-	env->me_maxkey = env->me_nodemax - (NODESIZE + sizeof(MDB_db));
+	env->me_maxkey = env->me_nodemax - (NODESIZE + sizeof(FDS_dbi));
 #endif
 	env->me_maxpg = env->me_mapsize / env->me_psize;
 
@@ -2006,8 +2006,8 @@ fds_db_open2(FDS_db *env, int prev)
 
 #if FDS_DEBUG
 	{
-		MDB_meta *const debugMeta = fds_db_pick_meta(env);
-		MDB_db *const db = &debugMeta->mm_dbs[MAIN_TID];
+		FDS_meta *const debugMeta = fds_db_pick_meta(env);
+		FDS_dbi *const db = &debugMeta->mm_dbs[MAIN_TID];
 
 		DPRINTF(("opened database version %u, pagesize %u",
 			debugMeta->mm_version, env->me_psize));
@@ -2039,14 +2039,14 @@ static void ESECT fds_db_close1(FDS_db *env);
 // Public: Primary entry point for opening a database. Call fds_db_create() first to allocate env.
 //         path is either a directory (will contain data.mdb/lock.mdb) or the datafile path itself.
 //         flags: FDS_RDONLY, FDS_NOLOCK, FDS_NOSYNC, FDS_WRITEMAP, FDS_PREVSNAPSHOT, etc.
-//         mode: Unix file permissions (ignored on Windows). Returns 0 on success, or errno/MDB_ error.
+//         mode: Unix file permissions (ignored on Windows). Returns 0 on success, or errno/FDS_ error.
 // Internal: Sequence:
 //   1. Validate env not already open and flags valid; merge with existing env->me_flags
-//   2. Initialize filename structures (mdb_fname_init)
+//   2. Initialize filename structures (fds_fname_init)
 //   3. For read-write: allocate free page list and dirty page list
 //   4. Allocate path copy, db arrays (me_dbxs, me_dbflags, me_dbiseqs)
 //   5. Set up lock region (fds_db_setup_locks) - order differs for RDONLY vs read-write
-//   6. Open data file (mdb_fopen); Windows also opens overlapped I/O handle
+//   6. Open data file (fds_fopen); Windows also opens overlapped I/O handle
 //   7. Call fds_db_open2 for meta/map setup
 //   8. Open meta file handle for synchronous meta writes (unless RDONLY or WRITEMAP)
 //   9. Downgrade exclusive lock to shared (fds_db_share_locks)
@@ -2070,8 +2070,8 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 #endif
 	flags |= env->me_flags;
 
-	MDB_name fname;
-	int rc = mdb_fname_init(path, flags, &fname);
+	FDS_name fname;
+	int rc = fds_fname_init(path, flags, &fname);
 	if (rc)
 		return rc;
 
@@ -2098,14 +2098,14 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		return rc;
 #endif
 #endif
-	flags |= MDB_ENV_ACTIVE;	/* tell fds_db_close0() to clean up */
+	flags |= FDS_ENV_ACTIVE;	/* tell fds_db_close0() to clean up */
 
 	if (flags & FDS_RDONLY) {
 		/* silently ignore WRITEMAP when we're only getting read access */
 		flags &= ~FDS_WRITEMAP;
 	} else {
-		if (!((env->me_free_pgs = mdb_midl_alloc(FDS_IDL_UM_MAX)) &&
-			  (env->me_dirty_list = (MDB_ID2L)calloc(FDS_IDL_UM_SIZE, sizeof(MDB_ID2))))) {
+		if (!((env->me_free_pgs = fds_midl_alloc(FDS_IDL_UM_MAX)) &&
+			  (env->me_dirty_list = (FDS_ID2L)calloc(FDS_IDL_UM_SIZE, sizeof(FDS_ID2))))) {
 			rc = ENOMEM;
 			return rc;
 		}
@@ -2115,7 +2115,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 
 #ifdef FDS_VL32
 	{
-		env->me_rpages = malloc(FDS_ERPAGE_SIZE * sizeof(MDB_ID3));
+		env->me_rpages = malloc(FDS_ERPAGE_SIZE * sizeof(FDS_ID3));
 		if (!env->me_rpages) {
 			rc = ENOMEM;
 			return rc;
@@ -2126,7 +2126,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 #endif
 
 	env->me_path = mdb_strdup(path);
-	env->me_dbxs = (MDB_dbx *)calloc(env->me_maxdbs, sizeof(MDB_dbx));
+	env->me_dbxs = (FDS_dbx *)calloc(env->me_maxdbs, sizeof(FDS_dbx));
 	env->me_dbflags = (uint16_t *)calloc(env->me_maxdbs, sizeof(uint16_t));
 	env->me_dbiseqs = (unsigned int *)calloc(env->me_maxdbs, sizeof(unsigned int));
 	if (!(env->me_dbxs && env->me_path && env->me_dbflags && env->me_dbiseqs)) {
@@ -2146,13 +2146,13 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		}
 	}
 
-	rc = mdb_fopen(env, &fname,
-		(flags & FDS_RDONLY) ? MDB_O_RDONLY : MDB_O_RDWR,
+	rc = fds_fopen(env, &fname,
+		(flags & FDS_RDONLY) ? FDS_O_RDONLY : FDS_O_RDWR,
 		mode, &env->me_fd);
 	if (rc)
 		return rc;
 #ifdef _WIN32
-	rc = mdb_fopen(env, &fname, MDB_O_OVERLAPPED, mode, &env->me_ovfd);
+	rc = fds_fopen(env, &fname, FDS_O_OVERLAPPED, mode, &env->me_ovfd);
 	if (rc)
 		return rc;
 #endif
@@ -2171,7 +2171,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 	 * FDS_NOSYNC/FDS_NOMETASYNC, in case these get reset.
 	 */
 	if (!(flags & (FDS_RDONLY|FDS_WRITEMAP))) {
-		rc = mdb_fopen(env, &fname, MDB_O_META, mode, &env->me_mfd);
+		rc = fds_fopen(env, &fname, FDS_O_META, mode, &env->me_mfd);
 		if (rc)
 			return rc;
 	}
@@ -2184,7 +2184,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 	if (!(flags & FDS_RDONLY)) {
 		const int tsize = static_cast<int>(sizeof(FDS_txn));
 		const int size = tsize + static_cast<int>(env->me_maxdbs *
-			(sizeof(MDB_db)+sizeof(FDS_cursor *)+sizeof(unsigned int)+1));
+			(sizeof(FDS_dbi)+sizeof(FDS_cursor *)+sizeof(unsigned int)+1));
 		env->me_pbuf = calloc(1, env->me_psize);
 		FDS_txn* txn = (FDS_txn *)calloc(1, size);
 		if (!(env->me_pbuf && txn)) {
@@ -2192,13 +2192,13 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 			rc = ENOMEM;
 			return rc;
 		}
-		txn->mt_dbs = (MDB_db *)((char *)txn + tsize);
+		txn->mt_dbs = (FDS_dbi *)((char *)txn + tsize);
 		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + env->me_maxdbs);
 		txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + env->me_maxdbs);
 		txn->mt_env = env;
 #ifdef FDS_VL32
-		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(MDB_ID3));
+		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(FDS_ID3));
 		if (!txn->mt_rpages) {
 			free(txn);
 			rc = ENOMEM;
@@ -2219,7 +2219,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 // Purpose: Internal cleanup of environment resources allocated by fds_db_open().
 // Public: Not public API. Called by fds_db_close() and on fds_db_open() error paths.
 //         excl indicates if caller holds exclusive lock: -1=unknown, 0=shared, >0=exclusive.
-// Internal: Cleanup sequence (only if MDB_ENV_ACTIVE set):
+// Internal: Cleanup sequence (only if FDS_ENV_ACTIVE set):
 //   1. Free DB metadata arrays (me_dbxs with db names, me_dbflags, me_dbiseqs)
 //   2. Free page buffer, dirty list, path string
 //   3. VL32 mode: unmap remote pages, free page tracking arrays
@@ -2230,7 +2230,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 //   8. Clear reader slots owned by this process (atomically, without mutex)
 //   9. Close/cleanup mutexes: Windows CloseHandle, POSIX sem_close + optional sem_unlink
 //   10. Unmap lock region (me_txns), close lock file (me_lfd)
-//   11. Clear MDB_ENV_ACTIVE and MDB_ENV_TXKEY flags
+//   11. Clear FDS_ENV_ACTIVE and FDS_ENV_TXKEY flags
 /** Destroy resources from fds_db_open(), clear our readers & DBIs */
 static void ESECT
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED)
@@ -2239,7 +2239,7 @@ fds_db_close1(FDS_db *env)
 fds_db_close0(FDS_db *env, int excl)
 #endif
 {
-	if (!(env->me_flags & MDB_ENV_ACTIVE))
+	if (!(env->me_flags & FDS_ENV_ACTIVE))
 		return;
 
 	/* Doing this here since me_dbxs may not exist during fds_db_close */
@@ -2258,22 +2258,22 @@ fds_db_close0(FDS_db *env, int excl)
 	if (env->me_txn0 && env->me_txn0->mt_rpages)
 		free(env->me_txn0->mt_rpages);
 	if (env->me_rpages) {
-		MDB_ID3L const el = env->me_rpages;
+		FDS_ID3L const el = env->me_rpages;
 		for (unsigned int x = 1; x <= el[0].mid; x++)
 			munmap(el[x].mptr, el[x].mcnt * env->me_psize);
 		free(el);
 	}
 #endif
 	free(env->me_txn0);
-	mdb_midl_free(env->me_free_pgs);
+	fds_midl_free(env->me_free_pgs);
 
-	if (env->me_flags & MDB_ENV_TXKEY) {
+	if (env->me_flags & FDS_ENV_TXKEY) {
 		pthread_key_delete(env->me_txkey);
 #ifdef _WIN32
 		/* Delete our key from the global list */
 		for (int i=0; i<mdb_tls_nkeys; i++)
-			if (mdb_tls_keys[i] == env->me_txkey) {
-				mdb_tls_keys[i] = mdb_tls_keys[mdb_tls_nkeys-1];
+			if (fds_tls_keys[i] == env->me_txkey) {
+				fds_tls_keys[i] = fds_tls_keys[mdb_tls_nkeys-1];
 				mdb_tls_nkeys--;
 				break;
 			}
@@ -2347,7 +2347,7 @@ fds_db_close0(FDS_db *env, int excl)
 				semctl(env->me_rmutex->semid, 0, IPC_RMID);
 		}
 #endif
-		munmap((void *)env->me_txns, (env->me_maxreaders-1)*sizeof(MDB_reader)+sizeof(FDS_txninfo));
+		munmap((void *)env->me_txns, (env->me_maxreaders-1)*sizeof(FDS_reader)+sizeof(FDS_txninfo));
 	}
 	if (env->me_lfd != INVALID_HANDLE_VALUE) {
 #ifdef _WIN32
@@ -2369,7 +2369,7 @@ fds_db_close0(FDS_db *env, int excl)
 #endif
 #endif
 
-	env->me_flags &= ~(MDB_ENV_ACTIVE|MDB_ENV_TXKEY);
+	env->me_flags &= ~(FDS_ENV_ACTIVE|FDS_ENV_TXKEY);
 }
 
 // Purpose: Close the environment and release all associated resources.
@@ -2386,7 +2386,7 @@ fds_db_close(FDS_db *env)
 
 	FDS_TRACE(("%p", env));
 	VGMEMP_DESTROY(env);
-	MDB_page *dp = nullptr;
+	FDS_page *dp = nullptr;
 	while ((dp = env->me_dpages) != nullptr) {
 		VGMEMP_DEFINED(&dp->mp_next, sizeof(dp->mp_next));
 		env->me_dpages = dp->mp_next;
@@ -2408,12 +2408,12 @@ fds_db_close(FDS_db *env)
 //           No locking - caller responsible for consistent db snapshot.
 /** Common code for #fds_table_stat() and #fds_db_stat().
  * @param[in] env the environment to operate in.
- * @param[in] db the #MDB_db record containing the stats to return.
+ * @param[in] db the #FDS_dbi record containing the stats to return.
  * @param[out] arg the address of an #FDS_stat structure to receive the stats.
  * @return 0, this function always succeeds.
  */
 int ESECT
-fds_table_stat0(FDS_db *env, MDB_db *db, FDS_stat *arg)
+fds_table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
 {
 	arg->ms_psize = env->me_psize;
 	arg->ms_depth = db->md_depth;
@@ -2436,7 +2436,7 @@ fds_db_stat(FDS_db *env, FDS_stat *arg)
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
 
-	MDB_meta *const meta = fds_db_pick_meta(env);
+	FDS_meta *const meta = fds_db_pick_meta(env);
 
 	return fds_table_stat0(env, &meta->mm_dbs[MAIN_TID], arg);
 }
@@ -2453,7 +2453,7 @@ fds_db_info(FDS_db *env, FDS_dbinfo *arg)
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
 
-	MDB_meta *const meta = fds_db_pick_meta(env);
+	FDS_meta *const meta = fds_db_pick_meta(env);
 	arg->me_mapaddr = meta->mm_address;
 	arg->me_last_pgno = meta->mm_last_pg;
 	arg->me_last_txnid = meta->mm_txnid;
@@ -2484,7 +2484,7 @@ fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx)
 		return func("(no reader locks)\n", ctx);
 	}
 	const unsigned int rdrs = env->me_txns->mti_numreaders;
-	MDB_reader *const mr = env->me_txns->mti_readers;
+	FDS_reader *const mr = env->me_txns->mti_readers;
 	char buf[64];
 	int rc = 0;
 	int first = 1;
@@ -2593,7 +2593,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 	if (!pids)
 		return ENOMEM;
 	pids[0] = 0;
-	MDB_reader *const mr = env->me_txns->mti_readers;
+	FDS_reader *const mr = env->me_txns->mti_readers;
 	int rc = FDS_SUCCESS;
 	int count = 0;
 	for (unsigned int i = 0; i < rdrs; i++) {
@@ -2639,7 +2639,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 //         On success: returns 0 with mutex still held. On failure: returns error, mutex released.
 // Internal: For FDS_OWNERDEAD (previous owner died holding mutex):
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
-//      with MDB_FATAL_ERROR if our own txn was active (it's now invalid)
+//      with FDS_FATAL_ERROR if our own txn was active (it's now invalid)
 //   2. Call fds_reader_check0 to clear dead readers (with rlocked set appropriately)
 //   3. Call mdb_mutex_consistent to mark mutex recovered
 //   4. On any recovery failure, unlock mutex and return error
@@ -2662,11 +2662,11 @@ fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 			/* Keep mti_txnid updated, otherwise next writer can
 			 * overwrite data which latest meta page refers to.
 			 */
-			MDB_meta *const meta = fds_db_pick_meta(env);
+			FDS_meta *const meta = fds_db_pick_meta(env);
 			env->me_txns->mti_txnid = meta->mm_txnid;
 			/* env is hosed if the dead thread was ours */
 			if (env->me_txn) {
-				env->me_flags |= MDB_FATAL_ERROR;
+				env->me_flags |= FDS_FATAL_ERROR;
 				env->me_txn = nullptr;
 				rc = FDS_PANIC;
 			}

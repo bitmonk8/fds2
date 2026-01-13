@@ -2,7 +2,7 @@
  *	@brief LMDB Node Structures and Operations
  *
  *	This header contains node flag definitions (NodeFlags enum),
- *	node structures (MDB_node), node macros, and declarations
+ *	node structures (FDS_node), node macros, and declarations
  *	for node manipulation functions.
  */
 /*
@@ -82,7 +82,7 @@ constexpr bool operator!(NodeFlags a) noexcept {
 #define F_SUBDATA  static_cast<uint16_t>(NodeFlags::SubData)
 #define F_DUPDATA  static_cast<uint16_t>(NodeFlags::DupData)
 
-/** valid flags for #mdb_node_add() */
+/** valid flags for #fds_node_add() */
 #define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|FDS_RESERVE|FDS_APPEND)
 /** @} */
 
@@ -92,7 +92,7 @@ constexpr bool operator!(NodeFlags a) noexcept {
 
 	/** Header for a single key/data pair within a page.
 	 * Used in pages of type #P_BRANCH and #P_LEAF without #P_LEAF2.
-	 * We guarantee 2-byte alignment for 'MDB_node's.
+	 * We guarantee 2-byte alignment for 'FDS_node's.
 	 *
 	 * #mn_lo and #mn_hi are used for data size on leaf nodes, and for child
 	 * pgno on branch nodes.  On 64 bit platforms, #mn_flags is also used
@@ -107,7 +107,7 @@ constexpr bool operator!(NodeFlags a) noexcept {
 // Purpose: Header for a single key/data pair within a B-tree page (8 bytes)
 // Public: Access via NODEKEY(), NODEDATA(), NODEKSZ(), NODEDSZ(), NODEPGNO() macros
 // Internal: mn_lo/mn_hi store data size (leaf) or child pgno (branch); layout is endian-dependent
-struct MDB_node {
+struct FDS_node {
 	/** part of data size or pgno
 	 *	@{ */
 #if BYTE_ORDER == LITTLE_ENDIAN
@@ -126,7 +126,7 @@ struct MDB_node {
  *============================================================================*/
 
 // Purpose: Size of node header in bytes (8), excludes key and data
-#define NODESIZE	 offsetof(MDB_node, mn_data)
+#define NODESIZE	 offsetof(FDS_node, mn_data)
 
 // Purpose: Bit position for upper 32 bits of 64-bit page numbers (0 on 32-bit systems)
 constexpr int PGNO_TOPWORD = (static_cast<pgno_t>(-1) > 0xffffffffu) ? 32 : 0;
@@ -142,22 +142,22 @@ inline size_t LEAFSIZE(const FDS_val* k, const FDS_val* d) noexcept {
 }
 
 // Purpose: Get pointer to node at index i within page p
-inline MDB_node* NODEPTR(const MDB_page* p, unsigned i) noexcept {
-	return (MDB_node*)((char*)(p) + MP_PTRS(p)[i] + PAGEBASE);
+inline FDS_node* NODEPTR(const FDS_page* p, unsigned i) noexcept {
+	return (FDS_node*)((char*)(p) + MP_PTRS(p)[i] + PAGEBASE);
 }
 
 // Purpose: Get pointer to the key data stored in node (starts at mn_data)
-inline void* NODEKEY(const MDB_node* node) noexcept {
+inline void* NODEKEY(const FDS_node* node) noexcept {
 	return (void*)(node->mn_data);
 }
 
 // Purpose: Get pointer to the value data in a leaf node (follows key)
-inline void* NODEDATA(const MDB_node* node) noexcept {
+inline void* NODEDATA(const FDS_node* node) noexcept {
 	return (void*)((char*)(node->mn_data) + node->mn_ksize);
 }
 
 // Purpose: Extract child page number from a branch node (mn_lo, mn_hi, and mn_flags on 64-bit)
-inline pgno_t NODEPGNO(const MDB_node* node) noexcept {
+inline pgno_t NODEPGNO(const FDS_node* node) noexcept {
 	return node->mn_lo | (static_cast<pgno_t>(node->mn_hi) << 16) |
 	       (PGNO_TOPWORD ? (static_cast<pgno_t>(node->mn_flags) << PGNO_TOPWORD) : 0);
 }
@@ -167,24 +167,24 @@ inline pgno_t NODEPGNO(const MDB_node* node) noexcept {
 	if (PGNO_TOPWORD) (node)->mn_flags = (unsigned short)((pgno) >> PGNO_TOPWORD); } while(0)
 
 // Purpose: Get data size from a leaf node (stored in mn_lo and mn_hi)
-inline unsigned NODEDSZ(const MDB_node* node) noexcept {
+inline unsigned NODEDSZ(const FDS_node* node) noexcept {
 	return node->mn_lo | (static_cast<unsigned>(node->mn_hi) << 16);
 }
 // Purpose: Store data size into leaf node fields (mn_lo and mn_hi)
 #define SETDSZ(node,size)	do { \
 	(node)->mn_lo = (unsigned)(size) & 0xffff; (node)->mn_hi = (unsigned)(size) >> 16;} while(0)
 // Purpose: Get key size from node header (mn_ksize field)
-inline unsigned short NODEKSZ(const MDB_node* node) noexcept {
+inline unsigned short NODEKSZ(const FDS_node* node) noexcept {
 	return node->mn_ksize;
 }
 
 // Purpose: Get key pointer in LEAF2 page (FDS_DUPFIXED, no node headers, contiguous fixed-size keys)
-inline char* LEAF2KEY(const MDB_page* p, size_t i, size_t ks) noexcept {
+inline char* LEAF2KEY(const FDS_page* p, size_t i, size_t ks) noexcept {
 	return (char*)(p) + PAGEHDRSZ + (i * ks);
 }
 
 // Purpose: Copy node's key size and pointer into FDS_val if keyptr is not null
-inline void MDB_GET_KEY(const MDB_node* node, FDS_val* keyptr) noexcept {
+inline void FDS_GET_KEY(const FDS_node* node, FDS_val* keyptr) noexcept {
 	if (keyptr != nullptr) {
 		keyptr->mv_size = NODEKSZ(node);
 		keyptr->mv_data = NODEKEY(node);
@@ -192,7 +192,7 @@ inline void MDB_GET_KEY(const MDB_node* node, FDS_val* keyptr) noexcept {
 }
 
 // Purpose: Copy node's key size and pointer into FDS_val reference (always sets)
-inline void MDB_GET_KEY2(const MDB_node* node, FDS_val& key) noexcept {
+inline void FDS_GET_KEY2(const FDS_node* node, FDS_val& key) noexcept {
 	key.mv_size = NODEKSZ(node);
 	key.mv_data = NODEKEY(node);
 }
@@ -213,7 +213,7 @@ inline void MDB_GET_KEY2(const MDB_node* node, FDS_val& key) noexcept {
  * @param[out] exactp Set to 1 if an exact match was found, 0 otherwise.
  * @return The node containing the key, or nullptr if not found.
  */
-MDB_node *mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
+FDS_node *fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
 
 /** Return the data associated with a given node.
  * @param[in] mc The cursor for this operation.
@@ -221,7 +221,7 @@ MDB_node *mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
  * @param[out] data Updated to point to the node's data.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data);
+int fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
 
 /*----------------------------------------------------------------------------
  * Node Size Calculation Functions
@@ -255,7 +255,7 @@ size_t mdb_branch_size(FDS_db *env, FDS_val *key);
  * @param[in] flags Flags for the node.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_node_add(FDS_cursor *mc, indx_t indx,
+int fds_node_add(FDS_cursor *mc, indx_t indx,
     FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags);
 
 /** Delete the specified node from a page.
@@ -263,13 +263,13 @@ int mdb_node_add(FDS_cursor *mc, indx_t indx,
  * @param[in] ksize The size of a node. Only used if the page is
  * part of a #FDS_DUPFIXED database.
  */
-void mdb_node_del(FDS_cursor *mc, int ksize);
+void fds_node_del(FDS_cursor *mc, int ksize);
 
 /** Compact the main page after deleting a node on a subpage.
  * @param[in] mp The main page to operate on.
  * @param[in] indx The index of the subpage on the main page.
  */
-void mdb_node_shrink(MDB_page *mp, indx_t indx);
+void fds_node_shrink(FDS_page *mp, indx_t indx);
 
 /** Move a node from csrc to cdst.
  * @param[in] csrc Cursor pointing to the source node.

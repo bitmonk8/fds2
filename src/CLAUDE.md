@@ -162,12 +162,12 @@ Foundation Layer:
 | `FDS_db` | `mdb_env.h` | Database environment - handles, page size, flags |
 | `FDS_txn` | `mdb_txn.h` | Transaction state (read-only or read-write) |
 | `FDS_cursor` | `mdb_cursor.h` | Iterator for database traversal |
-| `MDB_xcursor` | `mdb_xcursor.h` | Nested cursor for sorted duplicates |
-| `MDB_page` | `mdb_page.h` | In-memory page structure |
-| `MDB_node` | `mdb_node.h` | B-tree node within a page |
-| `MDB_db` | `mdb_meta.h` | Database statistics and root page |
-| `MDB_dbx` | `mdb_txn.h` | Auxiliary DB info (name, comparators) |
-| `MDB_reader` | `mdb_lock.h` | Reader table entry for MVCC |
+| `FDS_xcursor` | `mdb_xcursor.h` | Nested cursor for sorted duplicates |
+| `FDS_page` | `mdb_page.h` | In-memory page structure |
+| `FDS_node` | `mdb_node.h` | B-tree node within a page |
+| `FDS_dbi` | `mdb_meta.h` | Database statistics and root page |
+| `FDS_dbx` | `mdb_txn.h` | Auxiliary DB info (name, comparators) |
+| `FDS_reader` | `mdb_lock.h` | Reader table entry for MVCC |
 | `FDS_txninfo` | `mdb_lock.h` | Shared lock file header |
 
 ### Flag Enums (C++ enum classes)
@@ -279,7 +279,7 @@ Skip comments when:
 | Platform specifics | `mdb_platform.md`, `mdb_platform.h` |
 | Lock management | `mdb_lock.md`, `mdb_lock.h` |
 | Free page handling | `mdb_freelist.md`, `mdb_freelist.h` |
-| Error codes | `lmdb.h` (MDB_* error defines) |
+| Error codes | `lmdb.h` (FDS_* error defines) |
 | Debugging macros | `mdb_internal.h` (DPRINTF, DKBUF) |
 
 ## Code Architecture Overview

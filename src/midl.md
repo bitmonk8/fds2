@@ -72,7 +72,7 @@ FDS_ID2L allocation:
 
 ```cpp
 // mdb_midl_alloc(num) allocates:
-//   (num + 2) * sizeof(MDB_ID)
+//   (num + 2) * sizeof(FDS_ID)
 // Layout: [capacity][count][id1][id2]...[idn]
 //         ^ids[-1]  ^ids[0] ^ids[1]
 

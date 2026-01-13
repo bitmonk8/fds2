@@ -2,9 +2,9 @@
  *	@brief LMDB Page Module - Page search implementations
  *
  *	This file contains page search implementations for LMDB:
- *	- mdb_page_search_root() - B-tree traversal from root to leaf
- *	- mdb_page_search_lowest() - Navigate to leftmost leaf
- *	- mdb_page_search() - Main entry point for page search
+ *	- fds_page_search_root() - B-tree traversal from root to leaf
+ *	- fds_page_search_lowest() - Navigate to leftmost leaf
+ *	- fds_page_search() - Main entry point for page search
  */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -28,20 +28,20 @@
 #include "mdb_util.h"
 
 // Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
-// Public: Called by mdb_page_search() after root is loaded. Cursor stack built on success.
+// Public: Called by fds_page_search() after root is loaded. Cursor stack built on success.
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
 //   FDS_PS_FIRST/LAST optimize for min/max key access. Returns FDS_CORRUPTED if leaf not found.
-/** Finish #mdb_page_search() / #mdb_page_search_lowest().
+/** Finish #fds_page_search() / #fds_page_search_lowest().
  *	The cursor is at the root page, set up the rest of it.
  */
 int
-mdb_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
+fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 {
-	MDB_page	*mp = mc->mc_pg[mc->mc_top];
+	FDS_page	*mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
 
 	while (IS_BRANCH(mp)) {
-		MDB_node	*node = nullptr;
+		FDS_node	*node = nullptr;
 		indx_t		i = 0;
 
 		DPRINTF(("branch page %" Yu" has %u keys", mp->mp_pgno, NUMKEYS(mp)));
@@ -67,7 +67,7 @@ mdb_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 			}
 		} else {
 			int exact = 0;
-			node = mdb_node_search(mc, key, &exact);
+			node = fds_node_search(mc, key, &exact);
 			if (node == nullptr)
 				i = NUMKEYS(mp) - 1;
 			else {
@@ -84,7 +84,7 @@ mdb_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 		node = NODEPTR(mp, i);
 
 		{
-			const int rc = mdb_page_get(mc, NODEPGNO(node), &mp, nullptr);
+			const int rc = fds_page_get(mc, NODEPGNO(node), &mp, nullptr);
 			if (rc != 0)
 				return rc;
 		}
@@ -125,18 +125,18 @@ ready:
 // Internal: Bypasses NUMKEYS validation since callers know page is underfilled during rebalance.
 /** Search for the lowest key under the current branch page.
  * This just bypasses a NUMKEYS check in the current page
- * before calling mdb_page_search_root(), because the callers
+ * before calling fds_page_search_root(), because the callers
  * are all in situations where the current page is known to
  * be underfilled.
  */
 int
-mdb_page_search_lowest(FDS_cursor *mc)
+fds_page_search_lowest(FDS_cursor *mc)
 {
-	MDB_page	*mp = mc->mc_pg[mc->mc_top];
-	MDB_node *const node = NODEPTR(mp, 0);
+	FDS_page	*mp = mc->mc_pg[mc->mc_top];
+	FDS_node *const node = NODEPTR(mp, 0);
 
 	{
-		const int rc = mdb_page_get(mc, NODEPGNO(node), &mp, nullptr);
+		const int rc = fds_page_get(mc, NODEPGNO(node), &mp, nullptr);
 		if (rc != 0)
 			return rc;
 	}
@@ -147,13 +147,13 @@ mdb_page_search_lowest(FDS_cursor *mc)
 		if (rc)
 			return rc;
 	}
-	return mdb_page_search_root(mc, nullptr, FDS_PS_FIRST);
+	return fds_page_search_root(mc, nullptr, FDS_PS_FIRST);
 }
 
 // Purpose: Main entry point for B-tree page search; initializes cursor and finds target leaf.
 // Public: Call with cursor, key (or NULL for first/last), and FDS_PS_* flags. Builds cursor stack.
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
-//   mdb_page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
+//   fds_page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
 /** Search for the page a given key should be in.
  * Push it and its parent pages on the cursor stack.
  * @param[in,out] mc the cursor for this operation.
@@ -166,7 +166,7 @@ mdb_page_search_lowest(FDS_cursor *mc)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
+fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 {
 	/* Make sure the txn is still viable, then find the root from
 	 * the txn's db table and set it as the root of the cursor's stack.
@@ -181,30 +181,30 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return FDS_BAD_DBI;
 				fds_cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
-				const int searchRc = mdb_page_search(&mc2, &mc->mc_dbx->md_name, 0);
+				const int searchRc = fds_page_search(&mc2, &mc->mc_dbx->md_name, 0);
 				if (searchRc)
 					return searchRc;
 				{
 					FDS_val data;
 					int exact = 0;
-					MDB_node *const leaf = mdb_node_search(&mc2,
+					FDS_node *const leaf = fds_node_search(&mc2,
 						&mc->mc_dbx->md_name, &exact);
 					if (!exact)
 						return FDS_BAD_DBI;
 					if ((leaf->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
 						return FDS_INCOMPATIBLE; /* not a named DB */
-					const int readRc = mdb_node_read(&mc2, leaf, &data);
+					const int readRc = fds_node_read(&mc2, leaf, &data);
 					if (readRc)
 						return readRc;
 					uint16_t dbFlags = 0;
-					memcpy(&dbFlags, ((char *) data.mv_data + offsetof(MDB_db, md_flags)),
+					memcpy(&dbFlags, ((char *) data.mv_data + offsetof(FDS_dbi, md_flags)),
 						sizeof(uint16_t));
 					/* The txn may not know this DBI, or another process may
 					 * have dropped and recreated the DB with other flags.
 					 */
 					if ((mc->mc_db->md_flags & PERSISTENT_FLAGS) != dbFlags)
 						return FDS_INCOMPATIBLE;
-					memcpy(mc->mc_db, data.mv_data, sizeof(MDB_db));
+					memcpy(mc->mc_db, data.mv_data, sizeof(FDS_dbi));
 				}
 				*mc->mc_dbflag &= ~DB_STALE;
 		}
@@ -221,7 +221,7 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 			if (mc->mc_pg[0])
 				FDS_PAGE_UNREF(mc->mc_txn, mc->mc_pg[0]);
 #endif
-			const int getRc = mdb_page_get(mc, root, &mc->mc_pg[0], nullptr);
+			const int getRc = fds_page_get(mc, root, &mc->mc_pg[0], nullptr);
 			if (getRc != 0)
 				return getRc;
 		}
@@ -247,6 +247,6 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 		if (flags & FDS_PS_ROOTONLY)
 			return FDS_SUCCESS;
 
-		return mdb_page_search_root(mc, key, flags);
+		return fds_page_search_root(mc, key, flags);
 	}
 }

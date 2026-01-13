@@ -201,10 +201,10 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 	mc.mc_txn = my->mc_txn;
 	mc.mc_flags = my->mc_txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
 
-	int rc = mdb_page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
+	int rc = fds_page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
 	if (rc)
 		return rc;
-	rc = mdb_page_search_root(&mc, nullptr, FDS_PS_FIRST);
+	rc = fds_page_search_root(&mc, nullptr, FDS_PS_FIRST);
 	if (rc)
 		return rc;
 
@@ -216,28 +216,28 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 
 	char *ptr = buf;
 	for (unsigned int i = 0; i < mc.mc_top; i++) {
-		mdb_page_copy((MDB_page *)ptr, mc.mc_pg[i], my->mc_env->me_psize);
-		mc.mc_pg[i] = (MDB_page *)ptr;
+		fds_page_copy((FDS_page *)ptr, mc.mc_pg[i], my->mc_env->me_psize);
+		mc.mc_pg[i] = (FDS_page *)ptr;
 		ptr += my->mc_env->me_psize;
 	}
 
 	/* This is writable space for a leaf page. Usually not needed. */
-	MDB_page *const leaf = (MDB_page *)ptr;
+	FDS_page *const leaf = (FDS_page *)ptr;
 
 	int toggle = my->mc_toggle;
 	while (mc.mc_snum > 0) {
-		MDB_page *mp = mc.mc_pg[mc.mc_top];
+		FDS_page *mp = mc.mc_pg[mc.mc_top];
 		const unsigned int n = NUMKEYS(mp);
 
 		if (IS_LEAF(mp)) {
 			if (!IS_LEAF2(mp) && !(flags & F_DUPDATA)) {
 				for (unsigned int i = 0; i < n; i++) {
-					MDB_node *ni = NODEPTR(mp, i);
+					FDS_node *ni = NODEPTR(mp, i);
 					if (ni->mn_flags & F_BIGDATA) {
 						/* Need writable leaf */
 						if (mp != leaf) {
 							mc.mc_pg[mc.mc_top] = leaf;
-							mdb_page_copy(leaf, mp, my->mc_env->me_psize);
+							fds_page_copy(leaf, mp, my->mc_env->me_psize);
 							mp = leaf;
 							ni = NODEPTR(mp, i);
 						}
@@ -245,8 +245,8 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 						pgno_t ovpg;
 						memcpy(&ovpg, NODEDATA(ni), sizeof(ovpg));
 						memcpy(NODEDATA(ni), &my->mc_next_pgno, sizeof(pgno_t));
-						MDB_page *omp = nullptr;
-						rc = mdb_page_get(&mc, ovpg, &omp, nullptr);
+						FDS_page *omp = nullptr;
+						rc = fds_page_get(&mc, ovpg, &omp, nullptr);
 						if (rc)
 							return rc;
 						if (my->mc_wlen[toggle] >= FDS_WBUF) {
@@ -255,7 +255,7 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 								return rc;
 							toggle = my->mc_toggle;
 						}
-						MDB_page *const mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
+						FDS_page *const mo = (FDS_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
 						memcpy(mo, omp, my->mc_env->me_psize);
 						mo->mp_pgno = my->mc_next_pgno;
 						my->mc_next_pgno += omp->mp_pages;
@@ -269,12 +269,12 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 							toggle = my->mc_toggle;
 						}
 					} else if (ni->mn_flags & F_SUBDATA) {
-						MDB_db db;
+						FDS_dbi db;
 
 						/* Need writable leaf */
 						if (mp != leaf) {
 							mc.mc_pg[mc.mc_top] = leaf;
-							mdb_page_copy(leaf, mp, my->mc_env->me_psize);
+							fds_page_copy(leaf, mp, my->mc_env->me_psize);
 							mp = leaf;
 							ni = NODEPTR(mp, i);
 						}
@@ -293,9 +293,9 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 			mc.mc_ki[mc.mc_top]++;
 			if (mc.mc_ki[mc.mc_top] < n) {
 again:
-				MDB_node *const branchNode = NODEPTR(mp, mc.mc_ki[mc.mc_top]);
+				FDS_node *const branchNode = NODEPTR(mp, mc.mc_ki[mc.mc_top]);
 				const pgno_t branchPg = NODEPGNO(branchNode);
-				rc = mdb_page_get(&mc, branchPg, &mp, nullptr);
+				rc = fds_page_get(&mc, branchPg, &mp, nullptr);
 				if (rc)
 					return rc;
 				mc.mc_top++;
@@ -305,7 +305,7 @@ again:
 					/* Whenever we advance to a sibling branch page,
 					 * we must proceed all the way down to its first leaf.
 					 */
-					mdb_page_copy(mc.mc_pg[mc.mc_top], mp, my->mc_env->me_psize);
+					fds_page_copy(mc.mc_pg[mc.mc_top], mp, my->mc_env->me_psize);
 					goto again;
 				} else
 					mc.mc_pg[mc.mc_top] = mp;
@@ -318,13 +318,13 @@ again:
 				return rc;
 			toggle = my->mc_toggle;
 		}
-		MDB_page *const mo = (MDB_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
-		mdb_page_copy(mo, mp, my->mc_env->me_psize);
+		FDS_page *const mo = (FDS_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
+		fds_page_copy(mo, mp, my->mc_env->me_psize);
 		mo->mp_pgno = my->mc_next_pgno++;
 		my->mc_wlen[toggle] += my->mc_env->me_psize;
 		if (mc.mc_top) {
 			/* Update parent if there is one */
-			MDB_node *const parentNode = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
+			FDS_node *const parentNode = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
 			SETPGNO(parentNode, mo->mp_pgno);
 			fds_cursor_pop(&mc);
 		} else {
@@ -412,19 +412,19 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	auto txn_guard = mdb::make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
 	my.mc_txn = txn;
 
-	MDB_page* mp = (MDB_page *)my.mc_wbuf[0];
+	FDS_page* mp = (FDS_page *)my.mc_wbuf[0];
 	memset(mp, 0, NUM_METAS * env->me_psize);
 	mp->mp_pgno = 0;
 	mp->mp_flags = P_META;
-	MDB_meta* mm = (MDB_meta *)METADATA(mp);
+	FDS_meta* mm = (FDS_meta *)METADATA(mp);
 	fds_db_init_meta0(env, mm);
 	mm->mm_address = env->me_metas[0]->mm_address;
 
-	mp = (MDB_page *)(my.mc_wbuf[0] + env->me_psize);
+	mp = (FDS_page *)(my.mc_wbuf[0] + env->me_psize);
 	mp->mp_pgno = 1;
 	mp->mp_flags = P_META;
-	*(MDB_meta *)METADATA(mp) = *mm;
-	mm = (MDB_meta *)METADATA(mp);
+	*(FDS_meta *)METADATA(mp) = *mm;
+	mm = (FDS_meta *)METADATA(mp);
 
 	/* Set metapage 1 with current main DB */
 	pgno_t root = txn->mt_dbs[MAIN_TID].md_root;
@@ -433,13 +433,13 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 		/* Count free pages + freeDB pages.  Subtract from last_pg
 		 * to find the new last_pg, which also becomes the new root.
 		 */
-		MDB_ID freecount = 0;
+		FDS_ID freecount = 0;
 		FDS_cursor mc;
 		FDS_val key = {};
 		FDS_val data = {};
 		fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 		while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
-			freecount += *(MDB_ID *)data.mv_data;
+			freecount += *(FDS_ID *)data.mv_data;
 		if (rc != FDS_NOTFOUND) {
 			my.mc_error.store(rc, std::memory_order_relaxed);
 			return rc;
@@ -614,12 +614,12 @@ fds_db_copyfd(FDS_db *env, HANDLE fd)
 int ESECT
 fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 {
-	MDB_name fname;
+	FDS_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
-	int rc = mdb_fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
+	int rc = fds_fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
 	if (rc == FDS_SUCCESS) {
-		rc = mdb_fopen(env, &fname, MDB_O_COPY, 0666, &newfd);
+		rc = fds_fopen(env, &fname, FDS_O_COPY, 0666, &newfd);
 		mdb_fname_destroy(fname);
 	}
 	if (rc == FDS_SUCCESS) {

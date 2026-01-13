@@ -24,8 +24,8 @@
  * <http://www.OpenLDAP.org/license.html>.
  */
 
-#ifndef _MDB_MIDL_H_
-#define _MDB_MIDL_H_
+#ifndef _FDS_MIDL_H_
+#define _FDS_MIDL_H_
 
 #include "lmdb.h"
 
@@ -45,7 +45,7 @@ extern "C" {
 	/** A generic unsigned ID number. These were entryIDs in back-bdb.
 	 *	Preferably it should have the same size as a pointer.
 	 */
-typedef mdb_size_t MDB_ID;
+typedef mdb_size_t FDS_ID;
 
 	/** An IDL is an ID List, a sorted array of IDs. The first
 	 * element of the array is a counter for how many actual
@@ -53,7 +53,7 @@ typedef mdb_size_t MDB_ID;
 	 * sorted in ascending order. For libmdb IDLs are sorted in
 	 * descending order.
 	 */
-typedef MDB_ID *MDB_IDL;
+typedef FDS_ID *FDS_IDL;
 
 /* IDL sizes - likely should be even bigger
  *   limiting factors: sizeof(ID), thread stack size
@@ -68,93 +68,93 @@ constexpr int FDS_IDL_DB_MAX = FDS_IDL_DB_SIZE - 1;
 constexpr int FDS_IDL_UM_MAX = FDS_IDL_UM_SIZE - 1;
 
 /** Size in bytes of an IDL including the count element */
-inline size_t mdb_idl_sizeof(MDB_IDL ids) {
-	return (static_cast<size_t>(ids[0]) + 1) * sizeof(MDB_ID);
+inline size_t fds_idl_sizeof(FDS_IDL ids) {
+	return (static_cast<size_t>(ids[0]) + 1) * sizeof(FDS_ID);
 }
 
 /** Check if IDL is empty */
-inline bool mdb_idl_is_zero(MDB_IDL ids) {
+inline bool fds_idl_is_zero(FDS_IDL ids) {
 	return ids[0] == 0;
 }
 
 /** Copy an IDL */
-inline void mdb_idl_cpy(MDB_IDL dst, MDB_IDL src) {
-	memcpy(dst, src, mdb_idl_sizeof(src));
+inline void fds_idl_cpy(FDS_IDL dst, FDS_IDL src) {
+	memcpy(dst, src, fds_idl_sizeof(src));
 }
 
 /** Get first ID in IDL */
-inline MDB_ID mdb_idl_first(MDB_IDL ids) {
+inline FDS_ID fds_idl_first(FDS_IDL ids) {
 	return ids[1];
 }
 
 /** Get last ID in IDL */
-inline MDB_ID mdb_idl_last(MDB_IDL ids) {
+inline FDS_ID fds_idl_last(FDS_IDL ids) {
 	return ids[ids[0]];
 }
 
-/** Current max length of an #mdb_midl_alloc()ed IDL */
-inline MDB_ID mdb_idl_alloclen(MDB_IDL ids) {
+/** Current max length of an #fds_midl_alloc()ed IDL */
+inline FDS_ID fds_idl_alloclen(FDS_IDL ids) {
 	return ids[-1];
 }
 
 /** Append ID to IDL. The IDL must be big enough. */
-inline void mdb_midl_xappend(MDB_IDL idl, MDB_ID id) {
-	const MDB_ID len = ++idl[0];
+inline void fds_midl_xappend(FDS_IDL idl, FDS_ID id) {
+	const FDS_ID len = ++idl[0];
 	idl[len] = id;
 }
 
 // Backward compatibility macros
-#define FDS_IDL_SIZEOF(ids)      mdb_idl_sizeof(ids)
-#define FDS_IDL_IS_ZERO(ids)     mdb_idl_is_zero(ids)
-#define FDS_IDL_CPY(dst, src)    mdb_idl_cpy(dst, src)
-#define FDS_IDL_FIRST(ids)       mdb_idl_first(ids)
-#define FDS_IDL_LAST(ids)        mdb_idl_last(ids)
-#define FDS_IDL_ALLOCLEN(ids)    mdb_idl_alloclen(ids)
+#define FDS_IDL_SIZEOF(ids)      fds_idl_sizeof(ids)
+#define FDS_IDL_IS_ZERO(ids)     fds_idl_is_zero(ids)
+#define FDS_IDL_CPY(dst, src)    fds_idl_cpy(dst, src)
+#define FDS_IDL_FIRST(ids)       fds_idl_first(ids)
+#define FDS_IDL_LAST(ids)        fds_idl_last(ids)
+#define FDS_IDL_ALLOCLEN(ids)    fds_idl_alloclen(ids)
 
 	/** Search for an ID in an IDL.
 	 * @param[in] ids	The IDL to search.
 	 * @param[in] id	The ID to search for.
 	 * @return	The index of the first ID greater than or equal to \b id.
 	 */
-unsigned mdb_midl_search( MDB_IDL ids, MDB_ID id );
+unsigned fds_midl_search( FDS_IDL ids, FDS_ID id );
 
 	/** Allocate an IDL.
 	 * Allocates memory for an IDL of the given size.
 	 * @return	IDL on success, NULL on failure.
 	 */
-MDB_IDL mdb_midl_alloc(int num);
+FDS_IDL fds_midl_alloc(int num);
 
 	/** Free an IDL.
 	 * @param[in] ids	The IDL to free.
 	 */
-void mdb_midl_free(MDB_IDL ids);
+void fds_midl_free(FDS_IDL ids);
 
 	/** Shrink an IDL.
 	 * Return the IDL to the default size if it has grown larger.
 	 * @param[in,out] idp	Address of the IDL to shrink.
 	 */
-void mdb_midl_shrink(MDB_IDL *idp);
+void fds_midl_shrink(FDS_IDL *idp);
 
 	/** Make room for num additional elements in an IDL.
 	 * @param[in,out] idp	Address of the IDL.
 	 * @param[in] num	Number of elements to make room for.
 	 * @return	0 on success, ENOMEM on failure.
 	 */
-int mdb_midl_need(MDB_IDL *idp, unsigned num);
+int fds_midl_need(FDS_IDL *idp, unsigned num);
 
 	/** Append an ID onto an IDL.
 	 * @param[in,out] idp	Address of the IDL to append to.
 	 * @param[in] id	The ID to append.
 	 * @return	0 on success, ENOMEM if the IDL is too large.
 	 */
-int mdb_midl_append( MDB_IDL *idp, MDB_ID id );
+int fds_midl_append( FDS_IDL *idp, FDS_ID id );
 
 	/** Append an IDL onto an IDL.
 	 * @param[in,out] idp	Address of the IDL to append to.
 	 * @param[in] app	The IDL to append.
 	 * @return	0 on success, ENOMEM if the IDL is too large.
 	 */
-int mdb_midl_append_list( MDB_IDL *idp, MDB_IDL app );
+int fds_midl_append_list( FDS_IDL *idp, FDS_IDL app );
 
 	/** Append an ID range onto an IDL.
 	 * @param[in,out] idp	Address of the IDL to append to.
@@ -162,23 +162,23 @@ int mdb_midl_append_list( MDB_IDL *idp, MDB_IDL app );
 	 * @param[in] n		Number of IDs to append.
 	 * @return	0 on success, ENOMEM if the IDL is too large.
 	 */
-int mdb_midl_append_range( MDB_IDL *idp, MDB_ID id, unsigned n );
+int fds_midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n );
 
 	/** Merge an IDL onto an IDL. The destination IDL must be big enough.
 	 * @param[in] idl	The IDL to merge into.
 	 * @param[in] merge	The IDL to merge.
 	 */
-void mdb_midl_xmerge( MDB_IDL idl, MDB_IDL merge );
+void fds_midl_xmerge( FDS_IDL idl, FDS_IDL merge );
 
 	/** Sort an IDL.
 	 * @param[in,out] ids	The IDL to sort.
 	 */
-void mdb_midl_sort( MDB_IDL ids );
+void fds_midl_sort( FDS_IDL ids );
 
 	/** An ID2 is an ID/pointer pair.
 	 */
-struct MDB_ID2 {
-	MDB_ID mid;		/**< The ID */
+struct FDS_ID2 {
+	FDS_ID mid;		/**< The ID */
 	void *mptr;		/**< The pointer */
 };
 
@@ -187,14 +187,14 @@ struct MDB_ID2 {
 	 * elements are in the array. The \b mptr member of the first element is unused.
 	 * The array is sorted in ascending order by \b mid.
 	 */
-typedef MDB_ID2 *MDB_ID2L;
+typedef FDS_ID2 *FDS_ID2L;
 
 	/** Search for an ID in an ID2L.
 	 * @param[in] ids	The ID2L to search.
 	 * @param[in] id	The ID to search for.
 	 * @return	The index of the first ID2 whose \b mid member is greater than or equal to \b id.
 	 */
-unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id );
+unsigned fds_mid2l_search( FDS_ID2L ids, FDS_ID id );
 
 
 	/** Insert an ID2 into a ID2L.
@@ -202,27 +202,27 @@ unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id );
 	 * @param[in] id	The ID2 to insert.
 	 * @return	0 on success, -1 if the ID was already present in the ID2L.
 	 */
-int mdb_mid2l_insert( MDB_ID2L ids, MDB_ID2 *id );
+int fds_mid2l_insert( FDS_ID2L ids, FDS_ID2 *id );
 
 	/** Append an ID2 into a ID2L.
 	 * @param[in,out] ids	The ID2L to append into.
 	 * @param[in] id	The ID2 to append.
 	 * @return	0 on success, -2 if the ID2L is too big.
 	 */
-int mdb_mid2l_append( MDB_ID2L ids, MDB_ID2 *id );
+int fds_mid2l_append( FDS_ID2L ids, FDS_ID2 *id );
 
 #ifdef FDS_VL32
-struct MDB_ID3 {
-	MDB_ID mid;		/**< The ID */
+struct FDS_ID3 {
+	FDS_ID mid;		/**< The ID */
 	void *mptr;		/**< The pointer */
 	unsigned int mcnt;		/**< Number of pages */
 	unsigned int mref;		/**< Refcounter */
 };
 
-typedef MDB_ID3 *MDB_ID3L;
+typedef FDS_ID3 *FDS_ID3L;
 
-unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id );
-int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id );
+unsigned fds_mid3l_search( FDS_ID3L ids, FDS_ID id );
+int fds_mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
 
 #endif /* FDS_VL32 */
 /** @} */
@@ -232,4 +232,4 @@ int mdb_mid3l_insert( MDB_ID3L ids, MDB_ID3 *id );
 }
 #endif
 
-#endif	/* _MDB_MIDL_H_ */
+#endif	/* _FDS_MIDL_H_ */

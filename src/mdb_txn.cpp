@@ -47,7 +47,7 @@ fds_cursor_shadow(FDS_txn *src, FDS_txn *dst)
 		if (mc != nullptr) {
 			size_t size = sizeof(FDS_cursor);
 			if (mc->mc_xcursor)
-				size += sizeof(MDB_xcursor);
+				size += sizeof(FDS_xcursor);
 			while (mc) {
 				FDS_cursor *const bk = (FDS_cursor *)malloc(size);
 				if (!bk)
@@ -61,9 +61,9 @@ fds_cursor_shadow(FDS_txn *src, FDS_txn *dst)
 				 */
 				mc->mc_txn    = dst;
 				mc->mc_dbflag = &dst->mt_dbflags[i];
-				MDB_xcursor *const mx = mc->mc_xcursor;
+				FDS_xcursor *const mx = mc->mc_xcursor;
 				if (mx != nullptr) {
-					*(MDB_xcursor *)(bk+1) = *mx;
+					*(FDS_xcursor *)(bk+1) = *mx;
 					mx->mx_cursor.mc_txn = dst;
 				}
 				mc->mc_next = dst->mt_cursors[i];
@@ -101,15 +101,15 @@ mdb_cursors_close(FDS_txn *txn, unsigned merge)
 					mc->mc_txn = bk->mc_txn;
 					mc->mc_db = bk->mc_db;
 					mc->mc_dbflag = bk->mc_dbflag;
-					MDB_xcursor *const mx = mc->mc_xcursor;
+					FDS_xcursor *const mx = mc->mc_xcursor;
 					if (mx != nullptr)
 						mx->mx_cursor.mc_txn = bk->mc_txn;
 				} else {
 					/* Abort nested txn */
 					*mc = *bk;
-					MDB_xcursor *const mx = mc->mc_xcursor;
+					FDS_xcursor *const mx = mc->mc_xcursor;
 					if (mx != nullptr)
-						*mx = *(MDB_xcursor *)(bk+1);
+						*mx = *(FDS_xcursor *)(bk+1);
 				}
 				mc = bk;
 			}
@@ -140,7 +140,7 @@ fds_txn_renew0(FDS_txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_txninfo *const ti = env->me_txns;
-	MDB_meta *meta = nullptr;
+	FDS_meta *meta = nullptr;
 	unsigned int flags = txn->mt_flags;
 	int new_notls = 0;
 
@@ -150,8 +150,8 @@ fds_txn_renew0(FDS_txn *txn)
 			txn->mt_txnid = meta->mm_txnid;
 			txn->mt_u.reader = nullptr;
 		} else {
-			MDB_reader *r = (env->me_flags & FDS_NOTLS) ? txn->mt_u.reader :
-				(MDB_reader *)pthread_getspecific(env->me_txkey);
+			FDS_reader *r = (env->me_flags & FDS_NOTLS) ? txn->mt_u.reader :
+				(FDS_reader *)pthread_getspecific(env->me_txkey);
 			if (r) {
 				if (r->mr_pid != env->me_pid || r->mr_txnid != (txnid_t)-1)
 					return FDS_BAD_RSLOT;
@@ -232,8 +232,8 @@ fds_txn_renew0(FDS_txn *txn)
 		}
 		txn->mt_txnid++;
 #if FDS_DEBUG
-		if (txn->mt_txnid == mdb_debug_start)
-			mdb_debug = MDB_DBG_INFO;
+		if (txn->mt_txnid == fds_debug_start)
+			fds_debug = FDS_DBG_INFO;
 #endif
 		txn->mt_child = nullptr;
 		txn->mt_loose_pgs = nullptr;
@@ -249,7 +249,7 @@ fds_txn_renew0(FDS_txn *txn)
 	}
 
 	/* Copy the DB info and flags */
-	memcpy(txn->mt_dbs, meta->mm_dbs, CORE_DBS * sizeof(MDB_db));
+	memcpy(txn->mt_dbs, meta->mm_dbs, CORE_DBS * sizeof(FDS_dbi));
 
 	/* Moved to here to avoid a data race in read TXNs */
 	txn->mt_next_pgno = meta->mm_last_pg+1;
@@ -270,7 +270,7 @@ fds_txn_renew0(FDS_txn *txn)
 	txn->mt_dbflags[FREE_TID] = DB_VALID;
 
 	int rc;
-	if (env->me_flags & MDB_FATAL_ERROR) {
+	if (env->me_flags & FDS_FATAL_ERROR) {
 		DPUTS("environment had fatal error, must shutdown!");
 		rc = FDS_PANIC;
 	} else if (env->me_maxpg < txn->mt_next_pgno) {
@@ -309,7 +309,7 @@ fds_txn_renew(FDS_txn *txn)
 // Public: parent=NULL for top-level txn, non-NULL for nested. flags: FDS_RDONLY for read-only.
 //         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/FDS_BAD_TXN for
 //         invalid nested txn attempts, ENOMEM on allocation failure.
-// Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate MDB_ntxn,
+// Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate FDS_ntxn,
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
@@ -330,11 +330,11 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		if (flags & (FDS_RDONLY|FDS_WRITEMAP|FDS_TXN_BLOCKED)) {
 			return (parent->mt_flags & FDS_TXN_RDONLY) ? EINVAL : FDS_BAD_TXN;
 		}
-		/* Child txns save MDB_pgstate and use own copy of cursors */
-		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(FDS_cursor *)+1));
-		size += tsize = sizeof(MDB_ntxn);
+		/* Child txns save FDS_pgstate and use own copy of cursors */
+		size = static_cast<int>(env->me_maxdbs * (sizeof(FDS_dbi)+sizeof(FDS_cursor *)+1));
+		size += tsize = sizeof(FDS_ntxn);
 	} else if (flags & FDS_RDONLY) {
-		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+1));
+		size = static_cast<int>(env->me_maxdbs * (sizeof(FDS_dbi)+1));
 		size += tsize = sizeof(FDS_txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
@@ -349,7 +349,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	}
 #ifdef FDS_VL32
 	if (!parent) {
-		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(MDB_ID3));
+		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(FDS_ID3));
 		if (!txn->mt_rpages) {
 			free(txn);
 			return ENOMEM;
@@ -359,7 +359,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	}
 #endif
 	txn->mt_dbxs = env->me_dbxs;	/* static */
-	txn->mt_dbs = (MDB_db *) ((char *)txn + tsize);
+	txn->mt_dbs = (FDS_dbi *) ((char *)txn + tsize);
 	txn->mt_dbflags = (unsigned char *)txn + size - env->me_maxdbs;
 	txn->mt_flags = flags;
 	txn->mt_env = env;
@@ -367,9 +367,9 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	if (parent) {
 		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
-		txn->mt_u.dirty_list = (MDB_ID2L)malloc(sizeof(MDB_ID2)*FDS_IDL_UM_SIZE);
+		txn->mt_u.dirty_list = (FDS_ID2L)malloc(sizeof(FDS_ID2)*FDS_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
-			!(txn->mt_free_pgs = mdb_midl_alloc(FDS_IDL_UM_MAX)))
+			!(txn->mt_free_pgs = fds_midl_alloc(FDS_IDL_UM_MAX)))
 		{
 			free(txn->mt_u.dirty_list);
 			free(txn);
@@ -387,16 +387,16 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 #ifdef FDS_VL32
 		txn->mt_rpages = parent->mt_rpages;
 #endif
-		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(MDB_db));
+		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
 		/* Copy parent's mt_dbflags, but clear DB_NEW */
 		for (unsigned int dbIdx = 0; dbIdx < txn->mt_numdbs; dbIdx++)
 			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~DB_NEW;
 		rc = 0;
-		MDB_ntxn *const ntxn = (MDB_ntxn *)txn;
+		FDS_ntxn *const ntxn = (FDS_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
 		if (env->me_pghead) {
 			const int pgheadSize = (int)FDS_IDL_SIZEOF(env->me_pghead);
-			env->me_pghead = mdb_midl_alloc((int)env->me_pghead[0]);
+			env->me_pghead = fds_midl_alloc((int)env->me_pghead[0]);
 			if (env->me_pghead)
 				memcpy(env->me_pghead, ntxn->mnt_pgstate.mf_pghead, pgheadSize);
 			else
@@ -546,10 +546,10 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 
 		txn->mt_numdbs = 0;
 		txn->mt_flags = FDS_TXN_FINISHED;
-		mdb_midl_free(txn->mt_spill_pgs);
+		fds_midl_free(txn->mt_spill_pgs);
 
 		if (!txn->mt_parent) {
-			mdb_midl_shrink(&txn->mt_free_pgs);
+			fds_midl_shrink(&txn->mt_free_pgs);
 			env->me_free_pgs = txn->mt_free_pgs;
 			/* me_pgstate: */
 			env->me_pghead = nullptr;
@@ -564,17 +564,17 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 		} else {
 			txn->mt_parent->mt_child = nullptr;
 			txn->mt_parent->mt_flags &= ~FDS_TXN_HAS_CHILD;
-			env->me_pgstate = ((MDB_ntxn *)txn)->mnt_pgstate;
-			mdb_midl_free(txn->mt_free_pgs);
+			env->me_pgstate = ((FDS_ntxn *)txn)->mnt_pgstate;
+			fds_midl_free(txn->mt_free_pgs);
 			free(txn->mt_u.dirty_list);
 		}
 
-		mdb_midl_free(pghead);
+		fds_midl_free(pghead);
 	}
 #ifdef FDS_VL32
 	if (!txn->mt_parent) {
-		MDB_ID3L const el = env->me_rpages;
-		MDB_ID3L const tl = txn->mt_rpages;
+		FDS_ID3L const el = env->me_rpages;
+		FDS_ID3L const tl = txn->mt_rpages;
 		const unsigned int pageCount = tl[0].mid;
 		pthread_mutex_lock(&env->me_rpmutex);
 		for (unsigned int pageIdx = 1; pageIdx <= pageCount; pageIdx++) {
@@ -582,7 +582,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 				/* tmp overflow pages that we didn't share in env */
 				munmap(tl[pageIdx].mptr, tl[pageIdx].mcnt * env->me_psize);
 			} else {
-				const unsigned int searchIdx = mdb_mid3l_search(el, tl[pageIdx].mid);
+				const unsigned int searchIdx = fds_mid3l_search(el, tl[pageIdx].mid);
 				if (tl[pageIdx].mptr == el[searchIdx].mptr) {
 					el[searchIdx].mref--;
 				} else {
@@ -694,16 +694,16 @@ fds_txn_commit_inner(FDS_txn *txn)
 
 	if (txn->mt_parent) {
 		FDS_txn *const parent = txn->mt_parent;
-		MDB_ID2L const dst = parent->mt_u.dirty_list;
-		MDB_ID2L const src = txn->mt_u.dirty_list;
+		FDS_ID2L const dst = parent->mt_u.dirty_list;
+		FDS_ID2L const src = txn->mt_u.dirty_list;
 
 		/* Append our free list to parent's */
-		int rc = mdb_midl_append_list(&parent->mt_free_pgs, txn->mt_free_pgs);
+		int rc = fds_midl_append_list(&parent->mt_free_pgs, txn->mt_free_pgs);
 		if (rc) {
 			fds_txn_abort_inner(txn);
 			return rc;
 		}
-		mdb_midl_free(txn->mt_free_pgs);
+		fds_midl_free(txn->mt_free_pgs);
 		/* Failures after this must either undo the changes
 		 * to the parent or set FDS_TXN_ERROR in the parent.
 		 */
@@ -715,7 +715,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		mdb_cursors_close(txn, 1);
 
 		/* Update parent's DB table. */
-		memcpy(parent->mt_dbs, txn->mt_dbs, txn->mt_numdbs * sizeof(MDB_db));
+		memcpy(parent->mt_dbs, txn->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
 		parent->mt_numdbs = txn->mt_numdbs;
 		parent->mt_dbflags[FREE_TID] = txn->mt_dbflags[FREE_TID];
 		parent->mt_dbflags[MAIN_TID] = txn->mt_dbflags[MAIN_TID];
@@ -727,7 +727,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 
 		/* Variables for dirty/spill list merging - complex interdependencies */
 		unsigned x, y, len, ps_len;
-		MDB_IDL pspill;
+		FDS_IDL pspill;
 
 		/* Remove anything in our dirty list from parent's spill list */
 		if ((pspill = parent->mt_spill_pgs) && (ps_len = (unsigned)pspill[0])) {
@@ -736,7 +736,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 			/* Mark our dirty pages as deleted in parent spill list */
 			unsigned int srcLen = (unsigned)src[0].mid;
 			for (unsigned int srcIdx = 1; srcIdx <= srcLen; srcIdx++) {
-				const MDB_ID pn = src[srcIdx].mid << 1;
+				const FDS_ID pn = src[srcIdx].mid << 1;
 				while (pn > pspill[x])
 					x--;
 				if (pn == pspill[x]) {
@@ -754,11 +754,11 @@ fds_txn_commit_inner(FDS_txn *txn)
 		/* Remove anything in our spill list from parent's dirty list */
 		if (txn->mt_spill_pgs && txn->mt_spill_pgs[0]) {
 			for (unsigned int spillIdx = 1; spillIdx <= txn->mt_spill_pgs[0]; spillIdx++) {
-				MDB_ID pn = txn->mt_spill_pgs[spillIdx];
+				FDS_ID pn = txn->mt_spill_pgs[spillIdx];
 				if (pn & 1)
 					continue;	/* deleted spillpg */
 				pn >>= 1;
-				unsigned int dstIdx = mdb_mid2l_search(dst, pn);
+				unsigned int dstIdx = fds_mid2l_search(dst, pn);
 				if (dstIdx <= dst[0].mid && dst[dstIdx].mid == pn) {
 					free(dst[dstIdx].mptr);
 					while (dstIdx < dst[0].mid) {
@@ -775,7 +775,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		dst[0].mid = 0;		/* simplify loops */
 		if (parent->mt_parent) {
 			len = x + (unsigned)src[0].mid;
-			y = mdb_mid2l_search(src, dst[x].mid + 1) - 1;
+			y = fds_mid2l_search(src, dst[x].mid + 1) - 1;
 			for (unsigned int mergeIdx = x; y && mergeIdx; y--) {
 				const pgno_t yp = src[y].mid;
 				while (yp < dst[mergeIdx].mid)
@@ -805,25 +805,25 @@ fds_txn_commit_inner(FDS_txn *txn)
 		if (txn->mt_spill_pgs) {
 			if (parent->mt_spill_pgs) {
 				/* TODO: Prevent failure here, so parent does not fail */
-				rc = mdb_midl_append_list(&parent->mt_spill_pgs, txn->mt_spill_pgs);
+				rc = fds_midl_append_list(&parent->mt_spill_pgs, txn->mt_spill_pgs);
 				if (rc)
 					parent->mt_flags |= FDS_TXN_ERROR;
-				mdb_midl_free(txn->mt_spill_pgs);
-				mdb_midl_sort(parent->mt_spill_pgs);
+				fds_midl_free(txn->mt_spill_pgs);
+				fds_midl_sort(parent->mt_spill_pgs);
 			} else {
 				parent->mt_spill_pgs = txn->mt_spill_pgs;
 			}
 		}
 
 		/* Append our loose page list to parent's */
-		MDB_page** lp;
+		FDS_page** lp;
 		for (lp = &parent->mt_loose_pgs; *lp; lp = &NEXT_LOOSE_PAGE(*lp))
 			;
 		*lp = txn->mt_loose_pgs;
 		parent->mt_loose_count += txn->mt_loose_count;
 
 		parent->mt_child = nullptr;
-		mdb_midl_free(((MDB_ntxn *)txn)->mnt_pgstate.mf_pghead);
+		fds_midl_free(((FDS_ntxn *)txn)->mnt_pgstate.mf_pghead);
 		free(txn);
 		return rc;
 	}
@@ -850,7 +850,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		FDS_cursor mc;
 		fds_cursor_init(&mc, txn, MAIN_TID, nullptr);
 		FDS_val data;
-		data.mv_size = sizeof(MDB_db);
+		data.mv_size = sizeof(FDS_dbi);
 		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
@@ -876,9 +876,9 @@ fds_txn_commit_inner(FDS_txn *txn)
 		}
 	}
 
-	mdb_midl_free(env->me_pghead);
+	fds_midl_free(env->me_pghead);
 	env->me_pghead = nullptr;
-	mdb_midl_shrink(&txn->mt_free_pgs);
+	fds_midl_shrink(&txn->mt_free_pgs);
 
 #if (FDS_DEBUG) > 2
 	mdb_audit(txn);

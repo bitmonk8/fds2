@@ -1,11 +1,11 @@
 /** @file mdb_meta.h
  *	@brief LMDB Meta Page Structures and Operations
  *
- *	This header contains the database info structures (MDB_db),
- *	meta page structures (MDB_meta), database index constants,
+ *	This header contains the database info structures (FDS_dbi),
+ *	meta page structures (FDS_meta), database index constants,
  *	and declarations for meta page functions.
  *
- *	Note: MDB_metabuf remains in mdb.cpp as it depends on MDB_page
+ *	Note: FDS_metabuf remains in mdb.cpp as it depends on FDS_page
  *	which will be extracted in a later phase (mdb_page.h).
  */
 /*
@@ -30,9 +30,9 @@
 
 // Purpose: Stores B-tree statistics and root pointer for a single database (sub-tree).
 // Public: Read md_entries for record count, md_root for root page (P_INVALID if empty).
-// Internal: Embedded in MDB_meta for FREE_TID and MAIN_TID; stored as node data for named DBs.
+// Internal: Embedded in FDS_meta for FREE_TID and MAIN_TID; stored as node data for named DBs.
 	/** Information about a single database in the environment. */
-struct MDB_db {
+struct FDS_dbi {
 	uint32_t	md_pad;		/**< also ksize for LEAF2 pages */
 	uint16_t	md_flags;	/**< @ref fds_table_open */
 	uint16_t	md_depth;	/**< depth of this tree */
@@ -76,7 +76,7 @@ constexpr int NUM_METAS = 2;
 	 *	A meta page is the start point for accessing a database snapshot.
 	 *	Pages 0-1 are meta pages. Transaction N writes meta page #(N % 2).
 	 */
-struct MDB_meta {
+struct FDS_meta {
 		/** Stamp identifying this as an LMDB file. It must be set
 		 *	to #FDS_MAGIC. */
 	uint32_t	mm_magic;
@@ -84,7 +84,7 @@ struct MDB_meta {
 	uint32_t	mm_version;
 #ifdef FDS_VL32
 	union {		/* always zero since we don't support fixed mapping in FDS_VL32 */
-		MDB_ID	mmun_ull;
+		FDS_ID	mmun_ull;
 		void *mmun_address;
 	} mm_un;
 #define	mm_address mm_un.mmun_address
@@ -92,7 +92,7 @@ struct MDB_meta {
 	void		*mm_address;		/**< address for fixed mapping */
 #endif
 	mdb_size_t	mm_mapsize;			/**< size of mmap region */
-	MDB_db		mm_dbs[CORE_DBS];	/**< first is free space, 2nd is main db */
+	FDS_dbi		mm_dbs[CORE_DBS];	/**< first is free space, 2nd is main db */
 	/** The size of pages used in this DB */
 #define	mm_psize	mm_dbs[FREE_TID].md_pad
 	/** Any persistent environment flags. @ref mdb_env */
@@ -121,23 +121,23 @@ struct FDS_db;
  * @param[out] meta address of where to store the meta information
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta);
+int ESECT fds_db_read_header(FDS_db *env, int prev, FDS_meta *meta);
 
 /** Pick the meta page with the newest txnid (or oldest if FDS_PREVSNAPSHOT).
  * @param[in] env the environment handle
  * @return pointer to the chosen meta page
  */
-MDB_meta *fds_db_pick_meta(const FDS_db *env);
+FDS_meta *fds_db_pick_meta(const FDS_db *env);
 
-/** Fill in most of the zeroed #MDB_meta for an empty database environment.
+/** Fill in most of the zeroed #FDS_meta for an empty database environment.
  * @param[in] env the environment handle
  * @param[in,out] meta the meta structure to initialize
  */
-void ESECT fds_db_init_meta0(FDS_db *env, MDB_meta *meta);
+void ESECT fds_db_init_meta0(FDS_db *env, FDS_meta *meta);
 
 /** Write the environment parameters of a freshly created DB environment.
  * @param[in] env the environment handle
- * @param[in] meta the #MDB_meta to write
+ * @param[in] meta the #FDS_meta to write
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_init_meta(FDS_db *env, MDB_meta *meta);
+int ESECT fds_db_init_meta(FDS_db *env, FDS_meta *meta);

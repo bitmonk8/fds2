@@ -7,8 +7,8 @@
  *	FDS_CURSOR_UNREF), and declarations for cursor-related functions.
  *
  *	IMPORTANT: mdb_xcursor.h must be included AFTER this header because
- *	MDB_xcursor contains FDS_cursor as a full member (not a pointer).
- *	This header only forward-declares MDB_xcursor.
+ *	FDS_xcursor contains FDS_cursor as a full member (not a pointer).
+ *	This header only forward-declares FDS_xcursor.
  */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -24,14 +24,14 @@
  */
 #pragma once
 
-#include "mdb_txn.h"       /* For FDS_txn, MDB_dbx, MDB_db, TxnFlags, CURSOR_STACK */
+#include "mdb_txn.h"       /* For FDS_txn, FDS_dbx, FDS_dbi, TxnFlags, CURSOR_STACK */
 
 /*============================================================================
  * Forward Declarations
  *============================================================================*/
 
-struct MDB_xcursor;
-struct MDB_page;
+struct FDS_xcursor;
+struct FDS_page;
 
 /*============================================================================
  * Cursor State Flags
@@ -54,7 +54,7 @@ enum class CursorFlags : unsigned {
 	Untrack     = 0x40,						/**< Un-track cursor when closing */
 	WriteMap    = static_cast<unsigned>(TxnFlags::WriteMap),	/**< Copy of txn flag */
 	/** Read-only cursor into the txn's original snapshot in the map.
-	 *	Set for read-only txns, and in #mdb_page_alloc() for #FREE_TID when
+	 *	Set for read-only txns, and in #fds_page_alloc() for #FREE_TID when
 	 *	#FDS_DEVEL & 2. Only implements code which is necessary for this.
 	 */
 	OrigRdOnly  = static_cast<unsigned>(TxnFlags::RdOnly)
@@ -108,7 +108,7 @@ constexpr bool operator!(CursorFlags a) noexcept {
 	FDS_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
 	if ((mn).mc_flags & C_SUB) { \
 		dummy.mc_flags =  C_INITIALIZED; \
-		dummy.mc_xcursor = (MDB_xcursor *)&(mn);	\
+		dummy.mc_xcursor = (FDS_xcursor *)&(mn);	\
 		tracked = &dummy; \
 	} else { \
 		tracked = &(mn); \
@@ -140,24 +140,24 @@ struct FDS_cursor {
 	/** Backup of the original cursor if this cursor is a shadow */
 	FDS_cursor	*mc_backup;
 	/** Context used for databases with #FDS_DUPSORT, otherwise NULL */
-	struct MDB_xcursor	*mc_xcursor;
+	struct FDS_xcursor	*mc_xcursor;
 	/** The transaction that owns this cursor */
 	FDS_txn		*mc_txn;
 	/** The database handle this cursor operates on */
 	FDS_tid		mc_dbi;
 	/** The database record for this cursor */
-	MDB_db		*mc_db;
+	FDS_dbi		*mc_db;
 	/** The database auxiliary record for this cursor */
-	MDB_dbx		*mc_dbx;
+	FDS_dbx		*mc_dbx;
 	/** The @ref mt_dbflag for this database */
 	unsigned char	*mc_dbflag;
 	unsigned short 	mc_snum;	/**< number of pushed pages */
 	unsigned short	mc_top;		/**< index of top page, normally mc_snum-1 */
 	unsigned int	mc_flags;	/**< @ref mdb_cursor */
-	MDB_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
+	FDS_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
 	indx_t		mc_ki[CURSOR_STACK];	/**< stack of page indices */
 #ifdef FDS_VL32
-	MDB_page	*mc_ovpg;		/**< a referenced overflow page */
+	FDS_page	*mc_ovpg;		/**< a referenced overflow page */
 #endif
 };
 
@@ -170,7 +170,7 @@ struct FDS_cursor {
 #	define MC_OVPG(mc)			((mc)->mc_ovpg)
 #	define MC_SET_OVPG(mc, pg)	((mc)->mc_ovpg = (pg))
 #else
-#	define MC_OVPG(mc)			((MDB_page *)0)
+#	define MC_OVPG(mc)			((FDS_page *)0)
 #	define MC_SET_OVPG(mc, pg)	((void)0)
 #endif
 

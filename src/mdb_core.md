@@ -228,7 +228,7 @@ The loop handles instability: writing to freeDB may allocate pages, changing the
 - Dirty pages are either in dirty list OR on disk, never both active
 - `mt_dirty_room` accurately tracks available dirty list slots
 - Loose pages must be consumed or returned to pghead before commit
-- Node operations maintain 2-byte alignment for `MDB_node` headers
+- Node operations maintain 2-byte alignment for `FDS_node` headers
 - Branch page index 0 has null key; binary search starts at index 1
 
 ### Dependencies

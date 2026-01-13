@@ -14,13 +14,13 @@ Defines page structures, flags, and operations for LMDB's memory-mapped B-tree s
   - `Subp` - Sub-page embedded in a node for `FDS_DUPSORT`
   - `Dirty`, `Loose`, `Keep` - Transaction state flags
 
-- **`MDB_page`** - Common page header (12-16 bytes depending on architecture):
+- **`FDS_page`** - Common page header (12-16 bytes depending on architecture):
   - `mp_pgno` / `mp_next` - Page number or next pointer in free list
   - `mp_flags` - `PageFlags` cast to uint16_t
   - `mp_lower` / `mp_upper` - Free space bounds (or `mp_pages` for overflow count)
   - `mp_ptrs[]` - Zero-length array; node pointers grow down from here
 
-- **`MDB_page2`** - Alternate header for 2-byte aligned access on strict-alignment platforms
+- **`FDS_page2`** - Alternate header for 2-byte aligned access on strict-alignment platforms
 
 ### Key Functions
 
@@ -134,7 +134,7 @@ If spilled page needs modification:
 
 | File | Contents |
 |------|----------|
-| `mdb_page.h` | `PageFlags`, `MDB_page`, accessor macros, function declarations |
+| `mdb_page.h` | `PageFlags`, `FDS_page`, accessor macros, function declarations |
 | `mdb_page.cpp` | `mdb_page_search()`, `mdb_page_search_root()`, `mdb_page_search_lowest()` |
 | `mdb_core.cpp` | Most page function implementations |
 

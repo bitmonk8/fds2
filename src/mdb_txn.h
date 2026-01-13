@@ -1,9 +1,9 @@
 /** @file mdb_txn.h
  *	@brief LMDB Transaction Structures and Operations
  *
- *	This header contains the transaction structures (FDS_txn, MDB_ntxn),
+ *	This header contains the transaction structures (FDS_txn, FDS_ntxn),
  *	transaction state flags (DbStateFlags, TxnFlags), the auxiliary
- *	database info structure (MDB_dbx), transaction end constants,
+ *	database info structure (FDS_dbx), transaction end constants,
  *	and declarations for all transaction-related functions.
  */
 /*
@@ -29,8 +29,8 @@
  *============================================================================*/
 
 struct FDS_cursor;
-struct MDB_xcursor;
-struct MDB_page;
+struct FDS_xcursor;
+struct FDS_page;
 struct FDS_db;
 
 /*============================================================================
@@ -42,7 +42,7 @@ struct FDS_db;
 	 *	The information here is mostly static/read-only. There is
 	 *	only a single copy of this record in the environment.
 	 */
-struct MDB_dbx {
+struct FDS_dbx {
 	FDS_val		md_name;		/**< name of the database */
 	FDS_cmp_func	*md_cmp;	/**< function for comparing keys */
 	FDS_cmp_func	*md_dcmp;	/**< function for comparing data items */
@@ -211,28 +211,28 @@ struct FDS_txn {
 	FDS_db		*mt_env;		/**< the DB environment */
 	/** The list of pages that became unused during this transaction.
 	 */
-	MDB_IDL		mt_free_pgs;
+	FDS_IDL		mt_free_pgs;
 	/** The list of loose pages that became unused and may be reused
 	 *	in this transaction, linked through #NEXT_LOOSE_PAGE(page).
 	 */
-	MDB_page	*mt_loose_pgs;
+	FDS_page	*mt_loose_pgs;
 	/** Number of loose pages (#mt_loose_pgs) */
 	int			mt_loose_count;
 	/** The sorted list of dirty pages we temporarily wrote to disk
 	 *	because the dirty list was full. page numbers in here are
 	 *	shifted left by 1, deleted slots have the LSB set.
 	 */
-	MDB_IDL		mt_spill_pgs;
+	FDS_IDL		mt_spill_pgs;
 	union {
 		/** For write txns: Modified pages. Sorted when not FDS_WRITEMAP. */
-		MDB_ID2L	dirty_list;
+		FDS_ID2L	dirty_list;
 		/** For read txns: This thread/txn's reader table slot, or NULL. */
-		MDB_reader	*reader;
+		FDS_reader	*reader;
 	} mt_u;
 	/** Array of records for each DB known in the environment. */
-	MDB_dbx		*mt_dbxs;
-	/** Array of MDB_db records for each known DB */
-	MDB_db		*mt_dbs;
+	FDS_dbx		*mt_dbxs;
+	/** Array of FDS_dbi records for each known DB */
+	FDS_dbi		*mt_dbs;
 	/** Array of sequence numbers for each DB handle */
 	unsigned int	*mt_dbiseqs;
 	/** In write txns, array of cursors for each DB */
@@ -241,7 +241,7 @@ struct FDS_txn {
 	unsigned char	*mt_dbflags;
 #ifdef FDS_VL32
 	/** List of read-only pages (actually chunks) */
-	MDB_ID3L	mt_rpages;
+	FDS_ID3L	mt_rpages;
 	/** We map chunks of 16 pages. Even though Windows uses 4KB pages, all
 	 * mappings must begin on 64KB boundaries. So we round off all pgnos to
 	 * a chunk boundary. We do the same on Linux for symmetry, and also to
@@ -284,7 +284,7 @@ constexpr int CURSOR_STACK = 32;
 
 // Saved freelist state for nested transaction rollback: reclaimed pages and last-used ID
 	/** State of FreeDB old pages, stored in the FDS_db */
-struct MDB_pgstate {
+struct FDS_pgstate {
 	pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
 	txnid_t		mf_pglast;	/**< ID of last used record, or 0 if !mf_pghead */
 };
@@ -295,9 +295,9 @@ struct MDB_pgstate {
 
 // Nested transaction wrapper: contains FDS_txn plus saved parent freelist state for rollback
 	/** Nested transaction */
-struct MDB_ntxn {
+struct FDS_ntxn {
 	FDS_txn		mnt_txn;		/**< the transaction */
-	MDB_pgstate	mnt_pgstate;	/**< parent transaction's saved freestate */
+	FDS_pgstate	mnt_pgstate;	/**< parent transaction's saved freestate */
 };
 
 /*============================================================================

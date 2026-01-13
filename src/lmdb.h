@@ -163,8 +163,8 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
-#ifndef _LMDB_H_
-#define _LMDB_H_
+#ifndef _FDS_H_
+#define _FDS_H_
 
 #include <sys/types.h>
 #include <inttypes.h>
@@ -1840,4 +1840,4 @@ constexpr MdbWriteFlags& operator^=(MdbWriteFlags& a, MdbWriteFlags b) noexcept 
 /** @} */
 #endif /* __cplusplus */
 
-#endif /* _LMDB_H_ */
+#endif /* _FDS_H_ */

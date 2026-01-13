@@ -19,7 +19,7 @@ Manages the free page list (freeDB) that tracks pages available for reuse in LMD
 
 ```cpp
 // Allocating pages (internal, called by mdb_page_new)
-MDB_page *np;
+FDS_page *np;
 rc = mdb_page_alloc(mc, 1, &np);  // Single page
 rc = mdb_page_alloc(mc, num, &np); // Overflow pages (contiguous)
 

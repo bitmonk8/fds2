@@ -1,12 +1,12 @@
 /** @file mdb_xcursor.h
  *	@brief LMDB XCursor (Sorted-Duplicate Cursor) Structures and Operations
  *
- *	This header contains the MDB_xcursor struct definition for sorted-dup
+ *	This header contains the FDS_xcursor struct definition for sorted-dup
  *	record handling, xcursor macros (XCURSOR_INITED, XCURSOR_REFRESH),
  *	and declarations for xcursor initialization functions.
  *
  *	FDS_cursor is included via mdb_cursor.h, which provides the full
- *	struct definition needed since MDB_xcursor contains FDS_cursor as
+ *	struct definition needed since FDS_xcursor contains FDS_cursor as
  *	a full member (not a pointer).
  */
 /*
@@ -25,10 +25,10 @@
 
 #include "mdb_internal.h"
 #include "mdb_cursor.h"    /* For FDS_cursor, CursorFlags, C_INITIALIZED */
-#include "mdb_meta.h"      /* For MDB_db */
+#include "mdb_meta.h"      /* For FDS_dbi */
 /* mdb_txn.h is included by mdb_cursor.h */
-#include "mdb_page.h"      /* For MDB_page, NUMKEYS, COPY_PGNO, MP_PGNO */
-#include "mdb_node.h"      /* For MDB_node, F_DUPDATA, F_SUBDATA, NODEDATA, NODEPTR */
+#include "mdb_page.h"      /* For FDS_page, NUMKEYS, COPY_PGNO, MP_PGNO */
+#include "mdb_node.h"      /* For FDS_node, F_DUPDATA, F_SUBDATA, NODEDATA, NODEPTR */
 
 /*============================================================================
  * XCursor Structure
@@ -42,13 +42,13 @@
 // Purpose: Container for nested cursor state when navigating sorted duplicate values
 // Public: Access via mc_xcursor from parent cursor; use XCURSOR_INITED macro to check validity
 // Internal: mx_cursor navigates dup sub-DB; parent's md_dcmp becomes mx_dbx.md_cmp for dup sorting
-struct MDB_xcursor {
+struct FDS_xcursor {
 	/** A sub-cursor for traversing the Dup DB */
 	FDS_cursor mx_cursor;
 	/** The database record for this Dup DB */
-	MDB_db	mx_db;
+	FDS_dbi	mx_db;
 	/**	The auxiliary DB record for this Dup DB */
-	MDB_dbx	mx_dbx;
+	FDS_dbx	mx_dbx;
 	/** The @ref mt_dbflag for this Dup DB */
 	unsigned char mx_dbflag;
 };
@@ -66,12 +66,12 @@ struct MDB_xcursor {
 	 *	with leaf page \b mp = mc->mc_pg[\b top].
 	 */
 #define XCURSOR_REFRESH(mc, top, mp) do { \
-	MDB_page *xr_pg = (mp); \
-	MDB_node *xr_node; \
+	FDS_page *xr_pg = (mp); \
+	FDS_node *xr_node; \
 	if (!XCURSOR_INITED(mc) || (mc)->mc_ki[top] >= NUMKEYS(xr_pg)) break; \
 	xr_node = NODEPTR(xr_pg, (mc)->mc_ki[top]); \
 	if ((xr_node->mn_flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA) \
-		(mc)->mc_xcursor->mx_cursor.mc_pg[0] = (MDB_page *)NODEDATA(xr_node); \
+		(mc)->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(xr_node); \
 } while (0)
 
 /*============================================================================
@@ -92,10 +92,10 @@ void mdb_xcursor_init0(FDS_cursor *mc);
 /** Final setup of a sorted-dups cursor.
  *	Sets up the fields that depend on the data from the main cursor.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
- * @param[in] node The data containing the #MDB_db record for the
+ * @param[in] node The data containing the #FDS_dbi record for the
  * sorted-dup database.
  */
-void mdb_xcursor_init1(FDS_cursor *mc, MDB_node *node);
+void fds_xcursor_init1(FDS_cursor *mc, FDS_node *node);
 
 /** Fixup a sorted-dups cursor due to underlying update.
  *	Sets up some fields that depend on the data from the main cursor.
@@ -105,4 +105,4 @@ void mdb_xcursor_init1(FDS_cursor *mc, MDB_node *node);
  * @param[in] src_mx The xcursor of an up-to-date cursor.
  * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
  */
-void mdb_xcursor_init2(FDS_cursor *mc, MDB_xcursor *src_mx, int new_dupdata);
+void fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);

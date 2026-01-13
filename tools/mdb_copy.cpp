@@ -13,9 +13,9 @@
  */
 #ifdef _WIN32
 #include <windows.h>
-#define	MDB_STDOUT	GetStdHandle(STD_OUTPUT_HANDLE)
+#define	FDS_STDOUT	GetStdHandle(STD_OUTPUT_HANDLE)
 #else
-#define	MDB_STDOUT	1
+#define	FDS_STDOUT	1
 #endif
 #include <cstdio>
 #include <cstdlib>
@@ -70,7 +70,7 @@ int main(int argc,char * argv[])
 	if (rc == FDS_SUCCESS) {
 		act = "copying";
 		if (argc == 2)
-			rc = fds_db_copyfd2(env, MDB_STDOUT, cpflags);
+			rc = fds_db_copyfd2(env, FDS_STDOUT, cpflags);
 		else
 			rc = fds_db_copy2(env, argv[2], cpflags);
 	}

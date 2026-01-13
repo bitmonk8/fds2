@@ -15,9 +15,9 @@ Manages transaction lifecycle, state, and nesting for LMDB's ACID guarantees. Tr
   - Nested transaction pointers (`mt_parent`, `mt_child`)
   - Free/loose/spill page lists for memory management
 
-- **`MDB_ntxn`** - Nested transaction wrapper that includes `FDS_txn` plus saved parent freelist state (`MDB_pgstate`) for rollback
+- **`FDS_ntxn`** - Nested transaction wrapper that includes `FDS_txn` plus saved parent freelist state (`FDS_pgstate`) for rollback
 
-- **`MDB_dbx`** - Auxiliary per-database info (static/read-only): database name, key/data comparators, relocation callback
+- **`FDS_dbx`** - Auxiliary per-database info (static/read-only): database name, key/data comparators, relocation callback
 
 - **`DbStateFlags`** - Per-DB state within a transaction:
   - `Dirty` - DB was modified in this txn
@@ -100,7 +100,7 @@ fds_txn_commit(parent); // writes everything to disk
 **Begin (fds_txn_begin)**:
 1. Validate flags and parent constraints
 2. For top-level write txn: reuse preallocated `env->me_txn0`
-3. For read-only or nested: allocate new `FDS_txn` (or `MDB_ntxn`)
+3. For read-only or nested: allocate new `FDS_txn` (or `FDS_ntxn`)
 4. Call `fds_txn_renew0()` to initialize state
 
 **Renew0 (fds_txn_renew0)** - shared initialization:
@@ -138,7 +138,7 @@ fds_txn_commit(parent); // writes everything to disk
 Nested transactions provide savepoint semantics within a write transaction:
 
 **Creation**:
-1. Allocate `MDB_ntxn` with separate dirty list and cursor array
+1. Allocate `FDS_ntxn` with separate dirty list and cursor array
 2. Save parent's freelist state in `mnt_pgstate`
 3. Copy parent's `me_pghead` (freelist) to new allocation
 4. Call `fds_cursor_shadow()` to backup parent's cursors
@@ -152,11 +152,11 @@ Nested transactions provide savepoint semantics within a write transaction:
 - Merge child's free pages to parent's list
 - Merge dirty lists (complex: handle spill list conflicts)
 - Call `mdb_cursors_close(merge=1)` to restore cursors with updated positions
-- Free child's `MDB_ntxn`, restore parent's freelist state
+- Free child's `FDS_ntxn`, restore parent's freelist state
 
 **Abort**:
 - Call `mdb_cursors_close(merge=0)` to restore original cursor state
-- Free child's dirty list and `MDB_ntxn`
+- Free child's dirty list and `FDS_ntxn`
 - Restore parent's freelist state from saved `mnt_pgstate`
 
 ### Reader Slot Management
@@ -182,7 +182,7 @@ Read-only transactions acquire slots in the shared reader table:
 
 | File | Contents |
 |------|----------|
-| `mdb_txn.h` | `FDS_txn`, `MDB_ntxn`, `MDB_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
+| `mdb_txn.h` | `FDS_txn`, `FDS_ntxn`, `FDS_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
 | `mdb_txn.cpp` | All function implementations |
 
 ### Critical Invariants

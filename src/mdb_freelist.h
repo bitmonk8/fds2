@@ -32,13 +32,13 @@
 /* Full definitions in mdb.cpp (will be extracted later) */
 struct FDS_txn;
 struct FDS_cursor;
-struct MDB_page;
+struct FDS_page;
 
 /*============================================================================
  * Freelist Functions
  *
  * Note: Function implementations remain in mdb_core.cpp for now as they require
- * access to FDS_cursor, FDS_txn, MDB_page, and FDS_db internals which are
+ * access to FDS_cursor, FDS_txn, FDS_page, and FDS_db internals which are
  * not yet extracted. They will be moved to mdb_freelist.cpp when the page
  * and cursor modules are extracted.
  *============================================================================*/
@@ -49,7 +49,7 @@ struct MDB_page;
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
- * When (FDS_DEVEL) & 2, the changes do not affect #mdb_page_alloc(),
+ * When (FDS_DEVEL) & 2, the changes do not affect #fds_page_alloc(),
  * it then uses the transaction's original snapshot of the freeDB.
  *
  * @param[in] txn the transaction handle
@@ -67,7 +67,7 @@ int mdb_freelist_save(FDS_txn *txn);
  * @param[in] mp the overflow page to free
  * @return 0 on success, non-zero on failure.
  */
-int mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp);
+int fds_ovpage_free(FDS_cursor *mc, FDS_page *mp);
 
 // Purpose: Allocate page(s) for writing; reuses free pages or extends file.
 // Public: Returns zeroed page(s) ready for use. num > 1 for overflow pages (contiguous).
@@ -84,7 +84,7 @@ int mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp);
  * @param[out] mp Address of the allocated page(s)
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_alloc(FDS_cursor *mc, int num, MDB_page **mp);
+int fds_page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
 
 // Purpose: Determine which freeDB records can be safely recycled.
 // Public: Returns minimum txnid from reader table. Pages freed before this are reusable.

@@ -36,7 +36,7 @@
 	 */
 // Reader slot body - records which transaction version a reader is using
 // Volatile fields ensure cross-process visibility without explicit memory barriers
-struct MDB_rxbody {
+struct FDS_rxbody {
 	/**	Current Transaction ID when this transaction began, or (txnid_t)-1.
 	 *	Multiple readers that start at the same time will probably have the
 	 *	same ID here. Again, it's not important to exclude them from
@@ -54,15 +54,15 @@ struct MDB_rxbody {
 	/** The actual reader record, with cacheline padding. */
 // Cache-aligned reader slot - prevents false sharing between reader threads
 // Each slot is owned by exactly one thread; no locking needed for slot access
-struct MDB_reader {
+struct FDS_reader {
 	union {
-		MDB_rxbody mrx;
+		FDS_rxbody mrx;
 		/** shorthand for mrb_txnid */
 #define	mr_txnid	mru.mrx.mrb_txnid
 #define	mr_pid	mru.mrx.mrb_pid
 #define	mr_tid	mru.mrx.mrb_tid
 		/** cache line alignment */
-		char pad[(sizeof(MDB_rxbody)+CACHELINE-1) & ~(CACHELINE-1)];
+		char pad[(sizeof(FDS_rxbody)+CACHELINE-1) & ~(CACHELINE-1)];
 	} mru;
 };
 
@@ -82,7 +82,7 @@ struct MDB_reader {
 	 */
 // Lock file header body - contains magic, version, and synchronization primitives
 // Layout varies by platform: POSIX embeds mutex, Windows/macOS store mutex name hash
-struct MDB_txbody {
+struct FDS_txbody {
 		/** Stamp identifying this as an LMDB file. It must be set
 		 *	to #FDS_MAGIC. */
 	uint32_t	mtb_magic;
@@ -117,7 +117,7 @@ struct MDB_txbody {
 // Memory-mapped and shared across all processes accessing the database
 struct FDS_txninfo {
 	union {
-		MDB_txbody mtb;
+		FDS_txbody mtb;
 #define mti_magic	mt1.mtb.mtb_magic
 #define mti_format	mt1.mtb.mtb_format
 #define mti_rmutex	mt1.mtb.mtb_rmutex
@@ -128,7 +128,7 @@ struct FDS_txninfo {
 #define	mti_semid	mt1.mtb.mtb_semid
 #define	mti_rlocked	mt1.mtb.mtb_rlocked
 #endif
-		char pad[(sizeof(MDB_txbody)+CACHELINE-1) & ~(CACHELINE-1)];
+		char pad[(sizeof(FDS_txbody)+CACHELINE-1) & ~(CACHELINE-1)];
 	} mt1;
 #if !(defined(_WIN32) || defined(FDS_USE_POSIX_SEM))
 	union {
@@ -142,7 +142,7 @@ struct FDS_txninfo {
 		char pad[(MNAME_LEN+CACHELINE-1) & ~(CACHELINE-1)];
 	} mt2;
 #endif
-	MDB_reader	mti_readers[1];
+	FDS_reader	mti_readers[1];
 };
 
 	/** Lockfile format signature: version, features and field layout */
@@ -189,11 +189,11 @@ enum {
 	(CACHELINE==64 ? 0 : 1 + LOG2_MOD(CACHELINE >> (int)(CACHELINE>64), 5))
 	+ 6  * (sizeof(FDS_PID_T)/4 % 3)    /* legacy(2) to word(4/8)? */
 	+ 18 * (sizeof(pthread_t)/4 % 5)    /* can be struct{id, active data} */
-	+ 90 * (sizeof(MDB_txbody) / CACHELINE % 3)
+	+ 90 * (sizeof(FDS_txbody) / CACHELINE % 3)
 	+ 270 * (FDS_LOCK_TYPE % 120)
 	/* The above is < 270*120 < 2**15 */
 	+ ((int)(sizeof(txnid_t) == 8) << 15)    /* 32bit/64bit */
-	+ ((int)(sizeof(MDB_reader) > CACHELINE) << 16)
+	+ ((int)(sizeof(FDS_reader) > CACHELINE) << 16)
 	/* Not really needed - implied by FDS_LOCK_TYPE != (_WIN32 locking) */
 	+ (((FDS_PIDLOCK) != 0)   << 17)
 	/* 18 bits total: Must be <= (32 - FDS_LOCK_VERSION_BITS). */

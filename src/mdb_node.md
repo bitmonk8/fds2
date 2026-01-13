@@ -8,7 +8,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 
 **Key Types:**
 - `NodeFlags` - Enum flags for node type: `None`, `BigData` (overflow), `SubData` (sub-database), `DupData` (duplicates)
-- `MDB_node` - Node structure with `mn_lo`/`mn_hi` (data size or pgno), `mn_flags`, `mn_ksize`, `mn_data[]`
+- `FDS_node` - Node structure with `mn_lo`/`mn_hi` (data size or pgno), `mn_flags`, `mn_ksize`, `mn_data[]`
 
 **Key Macros:**
 - `NODESIZE` - Size of node header (8 bytes), excludes key/data
@@ -61,7 +61,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 
 **Dependencies:**
 - `mdb_internal.h` - Core types (`FDS_val`, `pgno_t`, `indx_t`)
-- `mdb_page.h` - Page structures (`MDB_page`, `NUMKEYS`, `IS_LEAF`, etc.)
+- `mdb_page.h` - Page structures (`FDS_page`, `NUMKEYS`, `IS_LEAF`, etc.)
 - Uses: `mdb_page_get()`, `fds_cmp_*()` comparison functions
 
 **Invariants:**

@@ -367,16 +367,16 @@ union semun {
 	 *	already represent 12-13 bits of addressable memory, and the OS will
 	 *	always limit applications to a maximum of 63 bits of address space.
 	 *
-	 *	@note In the #MDB_node structure, we only store 48 bits of this value,
+	 *	@note In the #FDS_node structure, we only store 48 bits of this value,
 	 *	which thus limits us to only 60 bits of addressable data.
 	 */
-typedef MDB_ID	pgno_t;
+typedef FDS_ID	pgno_t;
 
 	// Transaction ID type - monotonically increasing, used for MVCC versioning
 	/** A transaction ID.
 	 *	See struct FDS_txn.mt_txnid for details.
 	 */
-typedef MDB_ID	txnid_t;
+typedef FDS_ID	txnid_t;
 
 /** @defgroup debug	Debug Macros
  *	@{
@@ -397,20 +397,20 @@ typedef MDB_ID	txnid_t;
 // Debug control globals - only defined when FDS_DEBUG > 0
 #if FDS_DEBUG
 // Bitmask selecting active debug levels (FDS_DBG_INFO, FDS_DBG_TRACE)
-inline int mdb_debug = FDS_DBG_TRACE;
+inline int fds_debug = FDS_DBG_TRACE;
 // Filter debug output to transactions >= this ID (0 = no filter)
-inline txnid_t mdb_debug_start;
+inline txnid_t fds_debug_start;
 
 	// Debug printf with function name and line number context
 	/**	Print a debug message with printf formatting.
 	 *	Requires double parenthesis around 2 or more args.
 	 */
-# define DPRINTF(args) ((void) ((mdb_debug & FDS_DBG_INFO) && DPRINTF0 args))
+# define DPRINTF(args) ((void) ((fds_debug & FDS_DBG_INFO) && DPRINTF0 args))
 # define DPRINTF0(fmt, ...) \
 	fprintf(stderr, "%s:%d " fmt "\n", mdb_func_, __LINE__, __VA_ARGS__)
 	// Trace output for replay debugging - includes PID for multi-process scenarios
 	/** Trace info for replaying */
-# define FDS_TRACE(args)	((void) ((mdb_debug & FDS_DBG_TRACE) && DPRINTF1 args))
+# define FDS_TRACE(args)	((void) ((fds_debug & FDS_DBG_TRACE) && DPRINTF1 args))
 # define DPRINTF1(fmt, ...) \
 	fprintf(stderr, ">%d:%s: " fmt "\n", getpid(), mdb_func_, __VA_ARGS__)
 #else
@@ -433,7 +433,7 @@ inline txnid_t mdb_debug_start;
 	/**	@brief The maximum size of a database page.
 	 *
 	 *	It is 32k or 64k, since value-PAGEBASE must fit in
-	 *	#MDB_page.%mp_upper.
+	 *	#FDS_page.%mp_upper.
 	 *
 	 *	LMDB will use database pages < OS pages if needed.
 	 *	That causes more I/O in write transactions: The OS must
@@ -477,7 +477,7 @@ constexpr uint32_t FDS_MAGIC = 0xBEEFC0DE;
 #define FDS_LOCK_VERSION	 ((FDS_DEVEL) ? 999 : 2)
 	// Bits reserved for lock version in FDS_LOCK_FORMAT - remaining bits for lock descriptor
 	/** Number of bits representing #FDS_LOCK_VERSION in #FDS_LOCK_FORMAT.
-	 *	The remaining bits must leave room for #MDB_lock_desc.
+	 *	The remaining bits must leave room for #FDS_lock_desc.
 	 */
 #define FDS_LOCK_VERSION_BITS 12
 
@@ -667,17 +667,17 @@ constexpr int CACHELINE = 64;
 struct FDS_db;      // Database environment - file handles, map address, config
 struct FDS_txn;      // Transaction state - read-only or read-write
 struct FDS_cursor;   // Database iterator for key/value traversal
-struct MDB_xcursor;  // Nested cursor for DUPSORT sub-databases
-struct MDB_page;     // Memory-mapped page structure
-struct MDB_page2;    // Alternative page layout
-struct MDB_node;     // B-tree node within a page
-struct MDB_db;       // Database statistics and B-tree root
-struct MDB_meta;     // Metadata page structure
-struct MDB_reader;   // Reader table entry for MVCC
-struct MDB_rxbody;   // Reader slot body (cache-aligned)
-struct MDB_txbody;   // Transaction info body
+struct FDS_xcursor;  // Nested cursor for DUPSORT sub-databases
+struct FDS_page;     // Memory-mapped page structure
+struct FDS_page2;    // Alternative page layout
+struct FDS_node;     // B-tree node within a page
+struct FDS_dbi;       // Database statistics and B-tree root
+struct FDS_meta;     // Metadata page structure
+struct FDS_reader;   // Reader table entry for MVCC
+struct FDS_rxbody;   // Reader slot body (cache-aligned)
+struct FDS_txbody;   // Transaction info body
 struct FDS_txninfo;  // Shared lock file header
-struct MDB_dbx;      // Auxiliary DB info (name, comparators)
-struct MDB_ntxn;     // Nested transaction tracking
-struct MDB_pgstate;  // Page allocation state
-union MDB_metabuf;   // Meta page buffer union
+struct FDS_dbx;      // Auxiliary DB info (name, comparators)
+struct FDS_ntxn;     // Nested transaction tracking
+struct FDS_pgstate;  // Page allocation state
+union FDS_metabuf;   // Meta page buffer union

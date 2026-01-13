@@ -47,7 +47,7 @@ FDS_db (persistent across transactions):
   me_maxdbs:     Maximum database count
 
 FDS_txn (transaction-local view):
-  mt_dbs[]:      Database metadata (MDB_db: root, depth, entries)
+  mt_dbs[]:      Database metadata (FDS_dbi: root, depth, entries)
   mt_dbxs[]:     Copy of me_dbxs for transaction
   mt_dbflags[]:  DB_NEW, DB_VALID, DB_USRVALID, DB_STALE, DB_DIRTY
   mt_dbiseqs[]:  Copy for detecting changes
@@ -58,7 +58,7 @@ FDS_txn (transaction-local view):
 1. If name=NULL, return MAIN_TID with updated flags
 2. Check if already open by scanning `mt_dbxs[].md_name`
 3. Search MAIN_TID for database record (stored as F_SUBDATA node)
-4. If FDS_CREATE and not found: create new MDB_db record
+4. If FDS_CREATE and not found: create new FDS_dbi record
 5. Register in first available slot, set default comparators
 
 **fds_default_cmp():**

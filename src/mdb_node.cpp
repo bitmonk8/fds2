@@ -8,13 +8,13 @@
  *	from mdb.cpp to give it access to internal struct definitions.
  *
  *	Node functions provided:
- *	- mdb_node_search() - binary search for key in page
- *	- mdb_node_read() - read data from node, handle overflow
+ *	- fds_node_search() - binary search for key in page
+ *	- fds_node_read() - read data from node, handle overflow
  *	- mdb_leaf_size() - calculate leaf node size
  *	- mdb_branch_size() - calculate branch node size
- *	- mdb_node_add() - add node to page
- *	- mdb_node_del() - delete node from page
- *	- mdb_node_shrink() - compact page after subpage deletion
+ *	- fds_node_add() - add node to page
+ *	- fds_node_del() - delete node from page
+ *	- fds_node_shrink() - compact page after subpage deletion
  *	- mdb_update_key() - replace branch node key
  *	- mdb_node_move() - move node between pages
  */
@@ -36,14 +36,14 @@
 /*
  * The implementations for the following functions are in mdb_node.inc:
  *
- * MDB_node *mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
- * int mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data);
+ * FDS_node *fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
+ * int fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
  * size_t mdb_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
  * size_t mdb_branch_size(FDS_db *env, FDS_val *key);
- * int mdb_node_add(FDS_cursor *mc, indx_t indx, FDS_val *key, FDS_val *data,
+ * int fds_node_add(FDS_cursor *mc, indx_t indx, FDS_val *key, FDS_val *data,
  *                  pgno_t pgno, unsigned int flags);
- * void mdb_node_del(FDS_cursor *mc, int ksize);
- * void mdb_node_shrink(MDB_page *mp, indx_t indx);
+ * void fds_node_del(FDS_cursor *mc, int ksize);
+ * void fds_node_shrink(FDS_page *mp, indx_t indx);
  * int mdb_update_key(FDS_cursor *mc, FDS_val *key);
  * int mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
  *

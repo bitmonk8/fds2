@@ -119,7 +119,7 @@ fds_cmp_long(const FDS_val *a, const FDS_val *b)
 
 /** Compare two items pointing at aligned unsigned int's.
  *
- *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #MDB_dbx.%md_dcmp,
+ *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
  *	but #fds_cmp_clong() is called instead if the data type is #mdb_size_t.
  */
 // Purpose: Compare two aligned unsigned int values for B-tree ordering

@@ -5,7 +5,7 @@ Implements nested cursor support for DUPSORT databases, enabling navigation thro
 
 ## Public
 **Key Types:**
-- `MDB_xcursor`: Container holding sub-cursor state for duplicate value navigation
+- `FDS_xcursor`: Container holding sub-cursor state for duplicate value navigation
   - `mx_cursor`: Embedded FDS_cursor for traversing the duplicate sub-database
   - `mx_db`: Database metadata (root, depth, entry count) for duplicates
   - `mx_dbx`: Auxiliary info with comparator (uses parent's md_dcmp as key comparator)
@@ -53,7 +53,7 @@ Level 3: Duplicate Sub-Database (xcursor's mx_cursor)
   - Fast access, no additional page reads
 
 - **Sub-database**: Large number of duplicates in separate B-tree
-  - F_SUBDATA flag set, node contains MDB_db metadata
+  - F_SUBDATA flag set, node contains FDS_dbi metadata
   - Full multi-level tree navigation
   - Grows automatically when inline sub-page overflows
 

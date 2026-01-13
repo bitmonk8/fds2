@@ -9,8 +9,8 @@ This module is **internal only** - not part of the public LMDB API. Other intern
 **Key Types:**
 | Type | Description |
 |------|-------------|
-| `pgno_t` | Page number type (alias for `MDB_ID`) |
-| `txnid_t` | Transaction ID type (alias for `MDB_ID`) |
+| `pgno_t` | Page number type (alias for `FDS_ID`) |
+| `txnid_t` | Transaction ID type (alias for `FDS_ID`) |
 | `indx_t` | 16-bit offset within a page |
 | `mdb_hash_t` | Hash type for file/environment identification |
 
@@ -145,12 +145,12 @@ The header includes static assertions that fail compilation if:
 
 **Forward Declarations:**
 All major internal structures are forward-declared to minimize header dependencies:
-- `FDS_db`, `FDS_txn`, `FDS_cursor`, `MDB_xcursor`
-- `MDB_page`, `MDB_page2`, `MDB_node`
-- `MDB_db`, `MDB_meta`, `MDB_dbx`
-- `MDB_reader`, `MDB_rxbody`, `MDB_txbody`, `FDS_txninfo`
-- `MDB_ntxn`, `MDB_pgstate`
-- `MDB_metabuf` (union)
+- `FDS_db`, `FDS_txn`, `FDS_cursor`, `FDS_xcursor`
+- `FDS_page`, `FDS_page2`, `FDS_node`
+- `FDS_dbi`, `FDS_meta`, `FDS_dbx`
+- `FDS_reader`, `FDS_rxbody`, `FDS_txbody`, `FDS_txninfo`
+- `FDS_ntxn`, `FDS_pgstate`
+- `FDS_metabuf` (union)
 
 **Gotchas:**
 1. **Include order matters** - This header defines feature test macros that must come before system headers
@@ -167,7 +167,7 @@ All major internal structures are forward-declared to minimize header dependenci
 | `FDS_LOCK_VERSION_BITS` | 12 | 12 | Bits for version in lock format |
 
 **Related Files:**
-- `lmdb.h` - Public API types (`MDB_ID`, `mdb_size_t`, error codes)
+- `lmdb.h` - Public API types (`FDS_ID`, `mdb_size_t`, error codes)
 - `midl.h` - ID list types (`FDS_IDL`)
 - `mdb_platform.h` - Higher-level platform abstractions
 - `mdb_lock.h` - Lock table structures and operations

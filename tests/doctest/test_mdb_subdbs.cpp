@@ -1,5 +1,5 @@
 /* test_mdb_subdbs.cpp - doctest conversion of mtest2.c
- * Tests: named sub-databases with FDS_CREATE flag, MDB_MAXDBS environment option,
+ * Tests: named sub-databases with FDS_CREATE flag, FDS_MAXDBS environment option,
  * cursor navigation in sub-databases.
  */
 #include "test_utils.h"
@@ -305,7 +305,7 @@ TEST_CASE("Multiple named sub-databases") {
     tenv.dbi = 0;  // Prevent double-close in destructor
 }
 
-TEST_CASE("MDB_MAXDBS limit enforcement") {
+TEST_CASE("FDS_MAXDBS limit enforcement") {
     TestEnv tenv(2, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
                  1);  // Only allow 2 named databases
     FDS_txn *txn = nullptr;

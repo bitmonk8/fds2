@@ -23,13 +23,13 @@
 /*
  * Future: Move these functions here from mdb.cpp:
  * - mdb_freelist_save()
- * - mdb_ovpage_free()
- * - mdb_page_alloc() (freelist portion)
+ * - fds_ovpage_free()
+ * - fds_page_alloc() (freelist portion)
  * - mdb_find_oldest()
  *
  * These functions depend on:
  * - FDS_cursor (fds_cursor_init, fds_cursor_first, fds_cursor_next, etc.)
- * - MDB_page operations (mdb_page_dirty, mdb_dpage_free, mdb_page_malloc)
+ * - FDS_page operations (fds_page_dirty, fds_dpage_free, fds_page_malloc)
  * - Full FDS_txn and FDS_db definitions
  *
  * They will be moved when the cursor and page modules are extracted.
