@@ -163,7 +163,7 @@ int main(int argc, char *argv[])
 	if (freinfo) {
 		FDS_val key;
 		FDS_val data;
-		mdb_size_t pages = 0;
+		fds_size_t pages = 0;
 
 		printf("Freelist Status\n");
 		FDS_cursor *cursor = nullptr;
@@ -179,15 +179,15 @@ int main(int argc, char *argv[])
 		}
 		prstat(&mst);
 		while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == 0) {
-			mdb_size_t *iptr = static_cast<mdb_size_t *>(data.mv_data);
+			fds_size_t *iptr = static_cast<fds_size_t *>(data.mv_data);
 			pages += *iptr;
 			if (freinfo > 1) {
 				const char *bad = "";
-				mdb_size_t prev = 1;
+				fds_size_t prev = 1;
 				ssize_t span = 0;
 				ssize_t count = static_cast<ssize_t>(*iptr++);
 				for (ssize_t idx = count; --idx >= 0; ) {
-					mdb_size_t pg = iptr[idx];
+					fds_size_t pg = iptr[idx];
 					if (pg <= prev)
 						bad = " [bad sequence]";
 					prev = pg;
@@ -195,10 +195,10 @@ int main(int argc, char *argv[])
 					for (; idx >= span && iptr[idx-span] == pg; span++, pg++) ;
 				}
 				printf("    Transaction %" Yu ", %" Z "d pages, maxspan %" Z "d%s\n",
-					*static_cast<mdb_size_t *>(key.mv_data), count, span, bad);
+					*static_cast<fds_size_t *>(key.mv_data), count, span, bad);
 				if (freinfo > 2) {
 					for (--count; count >= 0; ) {
-						mdb_size_t pg = iptr[count];
+						fds_size_t pg = iptr[count];
 						for (span=1; ; span++) {
 							--count;
 							if (count < 0 || iptr[count] != pg+span)

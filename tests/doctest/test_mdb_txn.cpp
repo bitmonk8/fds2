@@ -47,7 +47,7 @@ TEST_CASE("fds_txn_id returns unique transaction IDs") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn1) == FDS_SUCCESS);
     tenv.open_dbi(txn1);
 
-    const mdb_size_t id1 = fds_txn_id(txn1);
+    const fds_size_t id1 = fds_txn_id(txn1);
     CHECK(id1 > 0);
 
     char kbuf[] = "key1";
@@ -61,7 +61,7 @@ TEST_CASE("fds_txn_id returns unique transaction IDs") {
     FDS_txn *txn2 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn2) == FDS_SUCCESS);
 
-    const mdb_size_t id2 = fds_txn_id(txn2);
+    const fds_size_t id2 = fds_txn_id(txn2);
     CHECK(id2 > id1);
 
     fds_txn_abort(txn2);
@@ -73,8 +73,8 @@ TEST_CASE("fds_txn_id is consistent within a transaction") {
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
-    const mdb_size_t id_first = fds_txn_id(txn);
-    const mdb_size_t id_second = fds_txn_id(txn);
+    const fds_size_t id_first = fds_txn_id(txn);
+    const fds_size_t id_second = fds_txn_id(txn);
 
     CHECK(id_first == id_second);
 
@@ -170,11 +170,11 @@ TEST_CASE("nested transaction shares ID with parent") {
 
     FDS_txn *parent = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &parent) == FDS_SUCCESS);
-    const mdb_size_t parent_id = fds_txn_id(parent);
+    const fds_size_t parent_id = fds_txn_id(parent);
 
     FDS_txn *child = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, parent, 0, &child) == FDS_SUCCESS);
-    const mdb_size_t child_id = fds_txn_id(child);
+    const fds_size_t child_id = fds_txn_id(child);
 
     CHECK(child_id == parent_id);
 
@@ -275,9 +275,9 @@ TEST_CASE("multiple nested transaction levels share same ID") {
     CHECK(fds_txn_db(t1) == tenv.env);
     CHECK(fds_txn_db(t2) == tenv.env);
 
-    const mdb_size_t id0 = fds_txn_id(t0);
-    const mdb_size_t id1 = fds_txn_id(t1);
-    const mdb_size_t id2 = fds_txn_id(t2);
+    const fds_size_t id0 = fds_txn_id(t0);
+    const fds_size_t id1 = fds_txn_id(t1);
+    const fds_size_t id2 = fds_txn_id(t2);
 
     CHECK(id0 == id1);
     CHECK(id1 == id2);

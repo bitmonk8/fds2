@@ -176,9 +176,9 @@ extern "C" {
 
 /** Unix permissions for creating files, or dummy definition for Windows */
 #ifdef _MSC_VER
-typedef	int	mdb_mode_t;
+typedef	int	fds_mode_t;
 #else
-typedef	mode_t	mdb_mode_t;
+typedef	mode_t	fds_mode_t;
 #endif
 
 #ifdef _WIN32
@@ -193,14 +193,14 @@ typedef	mode_t	mdb_mode_t;
  *	It is normally size_t, hence the name. Defining FDS_VL32 makes it
  *	uint64_t, but do not try this unless you know what you are doing.
  */
-typedef size_t	mdb_size_t;
-# define FDS_SIZE_MAX	SIZE_MAX	/**< max #mdb_size_t */
-/** #mdb_size_t printf formats, \b t = one of [diouxX] without quotes */
+typedef size_t	fds_size_t;
+# define FDS_SIZE_MAX	SIZE_MAX	/**< max #fds_size_t */
+/** #fds_size_t printf formats, \b t = one of [diouxX] without quotes */
 # define FDS_PRIy(t)	FDS_FMT_Z #t
-/** #mdb_size_t scanf formats, \b t = one of [dioux] without quotes */
+/** #fds_size_t scanf formats, \b t = one of [dioux] without quotes */
 # define FDS_SCNy(t)	FDS_FMT_Z #t
 #else
-typedef uint64_t	mdb_size_t;
+typedef uint64_t	fds_size_t;
 # define FDS_SIZE_MAX	UINT64_MAX
 # define FDS_PRIy(t)	PRI##t##64
 # define FDS_SCNy(t)	SCN##t##64
@@ -212,9 +212,9 @@ typedef uint64_t	mdb_size_t;
  *	they're opaque pointers.
  */
 #ifdef _WIN32
-typedef	void *mdb_filehandle_t;
+typedef	void *fds_filehandle_t;
 #else
-typedef int mdb_filehandle_t;
+typedef int fds_filehandle_t;
 #endif
 
 /** @defgroup mdb LMDB API
@@ -353,8 +353,8 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
 #define FDS_REVERSEKEY	0x02
 	/** use sorted duplicates */
 #define FDS_DUPSORT		0x04
-	/** numeric keys in native byte order, either unsigned int or #mdb_size_t.
-	 *	(lmdb expects 32-bit int <= size_t <= 32/64-bit mdb_size_t.)
+	/** numeric keys in native byte order, either unsigned int or #fds_size_t.
+	 *	(lmdb expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
 	 *  The keys must all be of the same size. */
 #define FDS_INTEGERKEY	0x08
 	/** with #FDS_DUPSORT, sorted dup items have fixed size */
@@ -555,18 +555,18 @@ struct FDS_stat {
 	unsigned int	ms_psize;			/**< Size of a database page.
 											This is currently the same for all databases. */
 	unsigned int	ms_depth;			/**< Depth (height) of the B-tree */
-	mdb_size_t		ms_branch_pages;	/**< Number of internal (non-leaf) pages */
-	mdb_size_t		ms_leaf_pages;		/**< Number of leaf pages */
-	mdb_size_t		ms_overflow_pages;	/**< Number of overflow pages */
-	mdb_size_t		ms_entries;			/**< Number of data items */
+	fds_size_t		ms_branch_pages;	/**< Number of internal (non-leaf) pages */
+	fds_size_t		ms_leaf_pages;		/**< Number of leaf pages */
+	fds_size_t		ms_overflow_pages;	/**< Number of overflow pages */
+	fds_size_t		ms_entries;			/**< Number of data items */
 };
 
 /** @brief Information about the environment */
 struct FDS_dbinfo {
 	void	*me_mapaddr;			/**< Address of map, if fixed */
-	mdb_size_t	me_mapsize;				/**< Size of the data memory map */
-	mdb_size_t	me_last_pgno;			/**< ID of the last used page */
-	mdb_size_t	me_last_txnid;			/**< ID of the last committed transaction */
+	fds_size_t	me_mapsize;				/**< Size of the data memory map */
+	fds_size_t	me_last_pgno;			/**< ID of the last used page */
+	fds_size_t	me_last_txnid;			/**< ID of the last committed transaction */
 	unsigned int me_maxreaders;		/**< max reader slots in the environment */
 	unsigned int me_numreaders;		/**< max reader slots used in the environment */
 };
@@ -732,7 +732,7 @@ int  fds_db_create(FDS_db **env);
 	 *	<li>EAGAIN - the environment was locked by another process.
 	 * </ul>
 	 */
-int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode);
+int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode);
 
 	/** @brief Copy an LMDB environment to the specified path.
 	 *
@@ -763,7 +763,7 @@ int  fds_db_copy(FDS_db *env, const char *path);
 	 * have already been opened for Write access.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_copyfd(FDS_db *env, mdb_filehandle_t fd);
+int  fds_db_copyfd(FDS_db *env, fds_filehandle_t fd);
 
 	/** @brief Copy an LMDB environment to the specified path, with options.
 	 *
@@ -807,7 +807,7 @@ int  fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 	 * See #fds_db_copy2() for options.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_copyfd2(FDS_db *env, mdb_filehandle_t fd, unsigned int flags);
+int  fds_db_copyfd2(FDS_db *env, fds_filehandle_t fd, unsigned int flags);
 
 	/** @brief Return statistics about the LMDB environment.
 	 *
@@ -905,14 +905,14 @@ int  fds_db_get_path(FDS_db *env, const char **path);
 	 * (Until LMDB 0.9.18, only the lockfile had that.)
 	 *
 	 * @param[in] env An environment handle returned by #fds_db_create()
-	 * @param[out] fd Address of a mdb_filehandle_t to contain the descriptor.
+	 * @param[out] fd Address of a fds_filehandle_t to contain the descriptor.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_db_get_fd(FDS_db *env, mdb_filehandle_t *fd);
+int  fds_db_get_fd(FDS_db *env, fds_filehandle_t *fd);
 
 	/** @brief Set the size of the memory map to use for this environment.
 	 *
@@ -946,7 +946,7 @@ int  fds_db_get_fd(FDS_db *env, mdb_filehandle_t *fd);
 	 *   	an active write transaction.
 	 * </ul>
 	 */
-int  fds_db_set_mapsize(FDS_db *env, mdb_size_t size);
+int  fds_db_set_mapsize(FDS_db *env, fds_size_t size);
 
 	/** @brief Set the maximum number of threads/reader slots for the environment.
 	 *
@@ -1095,7 +1095,7 @@ FDS_db *fds_txn_db(FDS_txn *txn);
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @return A transaction ID, valid if input is an active transaction.
 	 */
-mdb_size_t fds_txn_id(FDS_txn *txn);
+fds_size_t fds_txn_id(FDS_txn *txn);
 
 	/** @brief Commit all the operations of a transaction into the database.
 	 *
@@ -1205,8 +1205,8 @@ int  fds_txn_renew(FDS_txn *txn);
 	 *		keys must be unique and may have only a single data item.
 	 *	<li>#FDS_INTEGERKEY
 	 *		Keys are binary integers in native byte order, either unsigned int
-	 *		or #mdb_size_t, and will be sorted as such.
-	 *		(lmdb expects 32-bit int <= size_t <= 32/64-bit mdb_size_t.)
+	 *		or #fds_size_t, and will be sorted as such.
+	 *		(lmdb expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
 	 *		The keys must all be of the same size.
 	 *	<li>#FDS_DUPFIXED
 	 *		This flag may only be used in combination with #FDS_DUPSORT. This option
@@ -1651,7 +1651,7 @@ int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
 	 *	<li>EINVAL - cursor is not initialized, or an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_count(FDS_cursor *cursor, mdb_size_t *countp);
+int  fds_cursor_count(FDS_cursor *cursor, fds_size_t *countp);
 
 	/** @brief Compare two data items according to a particular database.
 	 *

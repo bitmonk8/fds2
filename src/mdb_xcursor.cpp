@@ -1,7 +1,7 @@
 /** @file mdb_xcursor.cpp
  *	@brief LMDB XCursor Implementation - Stub File
  *
- *	NOTE: The xcursor initialization functions (mdb_xcursor_init0/1/2)
+ *	NOTE: The xcursor initialization functions (fds_xcursor_init0/1/2)
  *	are currently implemented in mdb.cpp, not here. This is because:
  *
  *	1. FDS_xcursor contains FDS_cursor as a full member (not a pointer)
@@ -32,6 +32,6 @@
  * IMPORTANT: Do not add implementations here until FDS_cursor is extracted
  * to mdb_cursor.h. See the header file mdb_xcursor.h for function declarations.
  *
- * The implementations for mdb_xcursor_init0(), fds_xcursor_init1(), and
+ * The implementations for fds_xcursor_init0(), fds_xcursor_init1(), and
  * fds_xcursor_init2() are in mdb.cpp.
  */

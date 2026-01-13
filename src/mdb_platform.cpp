@@ -38,7 +38,7 @@ NtCloseFunc *NtClose = nullptr;
 // Public: Returns 0 on success, errno on failure; caller must hold no locks
 // Internal: Spins on EINTR which can occur from signal delivery
 int
-mdb_sem_wait(sem_t *sem)
+fds_sem_wait(sem_t *sem)
 {
    int rc;
    while ((rc = sem_wait(sem)) && (rc = errno) == EINTR) ;
@@ -52,7 +52,7 @@ mdb_sem_wait(sem_t *sem)
 // Internal: Uses SEM_UNDO for automatic release on process death; tracks lock state
 //           in shared memory to detect orphaned locks
 int
-mdb_sem_wait(mdb_mutexref_t sem)
+fds_sem_wait(fds_mutexref_t sem)
 {
 	int *const locked = sem->locked;
 	struct sembuf sb = { 0, -1, SEM_UNDO };

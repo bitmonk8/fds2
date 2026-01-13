@@ -85,7 +85,7 @@ fds_cursor_shadow(FDS_txn *src, FDS_txn *dst)
  * @return 0 on success, non-zero on failure.
  */
 void
-mdb_cursors_close(FDS_txn *txn, unsigned merge)
+fds_cursors_close(FDS_txn *txn, unsigned merge)
 {
 	FDS_cursor **const cursors = txn->mt_cursors;
 
@@ -158,7 +158,7 @@ fds_txn_renew0(FDS_txn *txn)
 			} else {
 				const FDS_PID_T pid = env->me_pid;
 				const FDS_THR_T tid = pthread_self();
-				const mdb_mutexref_t rmutex = env->me_rmutex;
+				const fds_mutexref_t rmutex = env->me_rmutex;
 
 				if (!env->me_live_reader) {
 					const int readerRc = fds_reader_pid(env, Pidset, pid);
@@ -447,7 +447,7 @@ fds_txn_db(FDS_txn *txn)
 // Public: Returns 0 if txn is NULL. For read txns, this is the snapshot ID (may be shared).
 //         For write txns, this is unique and increments on each successful commit.
 // Internal: Simple accessor with null check
-mdb_size_t
+fds_size_t
 fds_txn_id(FDS_txn *txn)
 {
     if(!txn) return 0;
@@ -465,7 +465,7 @@ fds_txn_id(FDS_txn *txn)
 //           On abort, clears env's dbx entry, frees name string, bumps sequence number.
 /** Export or close DBI handles opened in this txn. */
 void
-mdb_dbis_update(FDS_txn *txn, int keep)
+fds_dbis_update(FDS_txn *txn, int keep)
 {
 	const FDS_tid n = txn->mt_numdbs;
 	FDS_db *const env = txn->mt_env;
@@ -498,7 +498,7 @@ mdb_dbis_update(FDS_txn *txn, int keep)
 // Purpose: End a transaction with specified cleanup mode
 // Public: Internal function. mode contains operation code (FDS_END_COMMITTED, FDS_END_ABORT, etc.)
 //         plus flags (FDS_END_UPDATE, FDS_END_FREE, FDS_END_SLOT).
-// Internal: Calls mdb_dbis_update() first. For read txns: releases reader slot. For write txns:
+// Internal: Calls fds_dbis_update() first. For read txns: releases reader slot. For write txns:
 //           closes cursors, frees dirty list (non-WRITEMAP), frees spill list, restores parent
 //           state if nested, releases write mutex if root txn. Frees txn struct unless me_txn0.
 /** End a transaction, except successful commit of a nested transaction.
@@ -515,7 +515,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 #endif
 
 	/* Export or close DBI handles opened in this txn */
-	mdb_dbis_update(txn, static_cast<int>(mode & FDS_END_UPDATE));
+	fds_dbis_update(txn, static_cast<int>(mode & FDS_END_UPDATE));
 
 	DPRINTF(("%s txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 		names[mode & FDS_END_OPMASK],
@@ -539,9 +539,9 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 		pgno_t *const pghead = env->me_pghead;
 
 		if (!(mode & FDS_END_UPDATE)) /* !(already closed cursors) */
-			mdb_cursors_close(txn, 0);
+			fds_cursors_close(txn, 0);
 		if (!(env->me_flags & FDS_WRITEMAP)) {
-			mdb_dlist_free(txn);
+			fds_dlist_free(txn);
 		}
 
 		txn->mt_numdbs = 0;
@@ -712,7 +712,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		parent->mt_flags = txn->mt_flags;
 
 		/* Merge our cursors into parent's and close them */
-		mdb_cursors_close(txn, 1);
+		fds_cursors_close(txn, 1);
 
 		/* Update parent's DB table. */
 		memcpy(parent->mt_dbs, txn->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
@@ -798,7 +798,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 			if (yp == dst[x].mid)
 				free(dst[x--].mptr);
 		}
-		mdb_tassert(txn, i == x);
+		fds_tassert(txn, i == x);
 		dst[0].mid = len;
 		free(txn->mt_u.dirty_list);
 		parent->mt_dirty_room = txn->mt_dirty_room;
@@ -834,7 +834,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		return EINVAL;
 	}
 
-	mdb_cursors_close(txn, 0);
+	fds_cursors_close(txn, 0);
 
 	if (!txn->mt_u.dirty_list[0].mid &&
 		!(txn->mt_flags & (FDS_TXN_DIRTY|FDS_TXN_SPILLS))) {
@@ -869,7 +869,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	}
 
 	{
-		int rc = mdb_freelist_save(txn);
+		int rc = fds_freelist_save(txn);
 		if (rc) {
 			fds_txn_abort_inner(txn);
 			return rc;
@@ -881,11 +881,11 @@ fds_txn_commit_inner(FDS_txn *txn)
 	fds_midl_shrink(&txn->mt_free_pgs);
 
 #if (FDS_DEBUG) > 2
-	mdb_audit(txn);
+	fds_audit(txn);
 #endif
 
 	{
-		int rc = mdb_page_flush(txn, 0);
+		int rc = fds_page_flush(txn, 0);
 		if (rc) {
 			fds_txn_abort_inner(txn);
 			return rc;

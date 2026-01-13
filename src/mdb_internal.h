@@ -34,7 +34,7 @@
 #include <windows.h>
 #include <cwchar>				/* get wcscpy() */
 // Platform wrapper for string duplication - maps to _strdup on Windows
-#define mdb_strdup _strdup
+#define fds_strdup _strdup
 
 /** getpid() returns int; MinGW defines pid_t but MinGW64 typedefs it
  *  as int64 which is wrong. MSVC doesn't define it at all, so just
@@ -105,8 +105,8 @@
 #include <cstring>
 #include <ctime>
 
-#ifndef mdb_strdup
-#define mdb_strdup strdup
+#ifndef fds_strdup
+#define fds_strdup strdup
 #endif
 
 #ifdef _MSC_VER
@@ -277,12 +277,12 @@ union semun {
 	// Portable function name macro for debug messages - uses __func__ (C99) or __FUNCTION__
 	/** Wrapper around __func__, which is a C99 feature */
 #if __STDC_VERSION__ >= 199901L
-# define mdb_func_	__func__
+# define fds_func_	__func__
 #elif __GNUC__ >= 2 || _MSC_VER >= 1300
-# define mdb_func_	__FUNCTION__
+# define fds_func_	__FUNCTION__
 #else
-/* If a debug message says <mdb_unknown>(), update the #if statements above */
-# define mdb_func_	"<mdb_unknown>"
+/* If a debug message says <fds_unknown>(), update the #if statements above */
+# define fds_func_	"<fds_unknown>"
 #endif
 
 // Internal error codes not exposed in public API
@@ -339,10 +339,10 @@ union semun {
 
 /** @} */
 
-// Printf format macros for portable size_t/mdb_size_t formatting
+// Printf format macros for portable size_t/fds_size_t formatting
 #define	Z	FDS_FMT_Z	/**< printf/scanf format modifier for size_t */
-#define	Yu	FDS_PRIy(u)	/**< printf format for #mdb_size_t */
-#define	Yd	FDS_PRIy(d)	/**< printf format for 'signed #mdb_size_t' */
+#define	Yu	FDS_PRIy(u)	/**< printf format for #fds_size_t */
+#define	Yd	FDS_PRIy(d)	/**< printf format for 'signed #fds_size_t' */
 
 // Size of mutex name storage - varies by synchronization primitive type
 #ifdef FDS_USE_SYSV_SEM
@@ -407,12 +407,12 @@ inline txnid_t fds_debug_start;
 	 */
 # define DPRINTF(args) ((void) ((fds_debug & FDS_DBG_INFO) && DPRINTF0 args))
 # define DPRINTF0(fmt, ...) \
-	fprintf(stderr, "%s:%d " fmt "\n", mdb_func_, __LINE__, __VA_ARGS__)
+	fprintf(stderr, "%s:%d " fmt "\n", fds_func_, __LINE__, __VA_ARGS__)
 	// Trace output for replay debugging - includes PID for multi-process scenarios
 	/** Trace info for replaying */
 # define FDS_TRACE(args)	((void) ((fds_debug & FDS_DBG_TRACE) && DPRINTF1 args))
 # define DPRINTF1(fmt, ...) \
-	fprintf(stderr, ">%d:%s: " fmt "\n", getpid(), mdb_func_, __VA_ARGS__)
+	fprintf(stderr, ">%d:%s: " fmt "\n", getpid(), fds_func_, __VA_ARGS__)
 #else
 // No-op when debugging disabled - compiles to nothing in production
 # define DPRINTF(args)	((void) 0)
@@ -540,7 +540,7 @@ constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 	 *	@ingroup debug
 	 *	Invoke a function to display a key in hex.
 	 */
-#define	DKEY(x)	mdb_dkey(x, kbuf)
+#define	DKEY(x)	fds_dkey(x, kbuf)
 #else
 // No-op debug buffer macros in production
 #define	DKBUF
@@ -592,7 +592,7 @@ inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
 typedef uint16_t	 indx_t;
 
 // Hash type for environment/file identification
-typedef unsigned long long	mdb_hash_t;
+typedef unsigned long long	fds_hash_t;
 
 	// Default memory map size (1MB) - applications should set explicitly via fds_db_set_mapsize()
 	/**	Default size of memory map.

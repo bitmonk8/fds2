@@ -38,7 +38,7 @@
 static THREAD_RET ESECT CALL_CONV
 fds_db_copythr(void *arg)
 {
-	mdb_copy *const my = (mdb_copy *)arg;
+	fds_copy *const my = (fds_copy *)arg;
 	int toggle = 0;
 #ifdef _WIN32
 	DWORD len;
@@ -122,7 +122,7 @@ again:
 	 * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
 	 */
 int ESECT
-fds_db_cthr_toggle(mdb_copy *my, int adjust)
+fds_db_cthr_toggle(fds_copy *my, int adjust)
 {
 	pthread_mutex_lock(&my->mc_mutex);
 	my->mc_new += adjust;
@@ -146,7 +146,7 @@ namespace {
 // RAII helper for fds_db_copyfd1 platform-specific resource cleanup.
 // Handles thread join and platform resources (mutex, condvar, buffer).
 struct CopyfdResources {
-	mdb_copy* my;
+	fds_copy* my;
 	pthread_t thr{};
 	bool thread_started = false;
 #ifdef _WIN32
@@ -157,7 +157,7 @@ struct CopyfdResources {
 	bool cond_initialized = false;
 #endif
 
-	explicit CopyfdResources(mdb_copy* copy_state) : my(copy_state) {}
+	explicit CopyfdResources(fds_copy* copy_state) : my(copy_state) {}
 
 	~CopyfdResources() {
 		// Join thread first - it uses mutex/cond
@@ -189,7 +189,7 @@ struct CopyfdResources {
 	 * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
 	 */
 int ESECT
-fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
+fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 {
 	FDS_cursor mc = {};
 
@@ -344,7 +344,7 @@ again:
 int ESECT
 fds_db_copyfd1(FDS_db *env, HANDLE fd)
 {
-	mdb_copy my = {};
+	fds_copy my = {};
 	my.mc_env = env;
 	my.mc_fd = fd;
 	my.mc_next_pgno = NUM_METAS;
@@ -504,7 +504,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 		fds_txn_end(txn, FDS_END_RESET_TMP);
 
 		/* Temporarily block writers until we snapshot the meta pages */
-		mdb_mutexref_t wmutex = env->me_wmutex;
+		fds_mutexref_t wmutex = env->me_wmutex;
 		if (LOCK_MUTEX(rc, env, wmutex))
 			return rc;
 
@@ -515,7 +515,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 		}
 	}
 
-	const mdb_size_t meta_size = env->me_psize * NUM_METAS;
+	const fds_size_t meta_size = env->me_psize * NUM_METAS;
 	char* ptr = env->me_map;
 #ifdef _WIN32
 	DWORD w2 = (DWORD)meta_size;
@@ -549,15 +549,15 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 	if (rc)
 		return rc;
 
-	mdb_size_t w3 = txn->mt_next_pgno * env->me_psize;
+	fds_size_t w3 = txn->mt_next_pgno * env->me_psize;
 	{
-		mdb_size_t fsize = 0;
-		if ((rc = mdb_fsize(env->me_fd, &fsize)))
+		fds_size_t fsize = 0;
+		if ((rc = fds_fsize(env->me_fd, &fsize)))
 			return rc;
 		if (w3 > fsize)
 			w3 = fsize;
 	}
-	mdb_size_t wsize = w3 - meta_size;
+	fds_size_t wsize = w3 - meta_size;
 	while (wsize > 0) {
 #ifdef _WIN32
 		DWORD len;
@@ -620,7 +620,7 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 	int rc = fds_fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
 	if (rc == FDS_SUCCESS) {
 		rc = fds_fopen(env, &fname, FDS_O_COPY, 0666, &newfd);
-		mdb_fname_destroy(fname);
+		fds_fname_destroy(fname);
 	}
 	if (rc == FDS_SUCCESS) {
 		rc = fds_db_copyfd2(env, newfd, flags);

@@ -21,20 +21,20 @@
 #include "lmdb.h"
 
 #ifdef _WIN32
-static char *mdb_c_strerror(int errnum) {
+static char *fds_c_strerror(int errnum) {
 	static char buf[256];
 	strerror_s(buf, sizeof(buf), errnum);
 	return buf;
 }
-static FILE *mdb_freopen(const char *filename, const char *mode, FILE *stream) {
+static FILE *fds_freopen(const char *filename, const char *mode, FILE *stream) {
 	FILE *result = nullptr;
 	if (freopen_s(&result, filename, mode, stream) != 0)
 		return nullptr;
 	return result;
 }
 #else
-#define mdb_c_strerror strerror
-#define mdb_freopen freopen
+#define fds_c_strerror strerror
+#define fds_freopen freopen
 #endif
 
 #define Yu	FDS_PRIy(u)
@@ -206,9 +206,9 @@ int main(int argc, char *argv[])
 			alldbs++;
 			break;
 		case 'f':
-			if (mdb_freopen(optarg, "w", stdout) == nullptr) {
+			if (fds_freopen(optarg, "w", stdout) == nullptr) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
-					prog, optarg, mdb_c_strerror(errno));
+					prog, optarg, fds_c_strerror(errno));
 				exit(EXIT_FAILURE);
 			}
 			break;

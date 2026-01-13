@@ -283,7 +283,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
     key.mv_data = const_cast<char *>(k);
     REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET) == FDS_SUCCESS);
 
-    mdb_size_t count = 0;
+    fds_size_t count = 0;
     REQUIRE(fds_cursor_count(cursor, &count) == FDS_SUCCESS);
     CHECK(count == 5);
 
@@ -314,7 +314,7 @@ TEST_CASE("fds_cursor_count returns FDS_INCOMPATIBLE for non-dupsort DB") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
     REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == FDS_SUCCESS);
 
-    mdb_size_t count = 0;
+    fds_size_t count = 0;
     const int rc = fds_cursor_count(cursor, &count);
     CHECK(rc == FDS_INCOMPATIBLE);
 
@@ -343,7 +343,7 @@ TEST_CASE("fds_cursor_count fails without positioning") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    mdb_size_t count = 0;
+    fds_size_t count = 0;
     const int rc = fds_cursor_count(cursor, &count);
     CHECK(rc == EINVAL);
 

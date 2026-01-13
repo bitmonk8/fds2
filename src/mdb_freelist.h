@@ -55,7 +55,7 @@ struct FDS_page;
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int mdb_freelist_save(FDS_txn *txn);
+int fds_freelist_save(FDS_txn *txn);
 
 // Purpose: Return multi-page overflow record to the free page pool.
 // Public: Called when deleting large data nodes. mp must be overflow page header.
@@ -95,4 +95,4 @@ int fds_page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
  * @param[in] txn the transaction handle
  * @return the oldest transaction ID still in use
  */
-txnid_t mdb_find_oldest(FDS_txn *txn);
+txnid_t fds_find_oldest(FDS_txn *txn);

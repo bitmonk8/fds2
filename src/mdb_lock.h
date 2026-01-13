@@ -100,7 +100,7 @@ struct FDS_txbody {
 	volatile unsigned	mtb_numreaders;
 #if defined(_WIN32) || defined(FDS_USE_POSIX_SEM)
 		/** Binary form of names of the reader/writer locks */
-	mdb_hash_t			mtb_mutexid;
+	fds_hash_t			mtb_mutexid;
 #elif defined(FDS_USE_SYSV_SEM)
 	int 	mtb_semid;
 	int		mtb_rlocked;
@@ -108,7 +108,7 @@ struct FDS_txbody {
 		/** Mutex protecting access to this table.
 		 *	This is the reader table lock used with LOCK_MUTEX().
 		 */
-	mdb_mutex_t	mtb_rmutex;
+	fds_mutex_t	mtb_rmutex;
 #endif
 };
 
@@ -136,7 +136,7 @@ struct FDS_txninfo {
 		int mt2_wlocked;
 #define mti_wlocked	mt2.mt2_wlocked
 #else
-		mdb_mutex_t	mt2_wmutex;
+		fds_mutex_t	mt2_wmutex;
 #define mti_wmutex	mt2.mt2_wmutex
 #endif
 		char pad[(MNAME_LEN+CACHELINE-1) & ~(CACHELINE-1)];
@@ -156,9 +156,9 @@ struct FDS_txninfo {
 	 *	Some low values are reserved for future tweaks.
 	 */
 #ifdef _WIN32
-# define FDS_LOCK_TYPE	(0 + ALIGNOF2(mdb_hash_t)/8 % 2)
+# define FDS_LOCK_TYPE	(0 + ALIGNOF2(fds_hash_t)/8 % 2)
 #elif defined FDS_USE_POSIX_SEM
-# define FDS_LOCK_TYPE	(4 + ALIGNOF2(mdb_hash_t)/8 % 2)
+# define FDS_LOCK_TYPE	(4 + ALIGNOF2(fds_hash_t)/8 % 2)
 #elif defined FDS_USE_SYSV_SEM
 # define FDS_LOCK_TYPE	(8)
 #elif defined FDS_USE_POSIX_MUTEX

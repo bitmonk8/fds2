@@ -39,7 +39,7 @@ struct FDS_dbi {
 	pgno_t		md_branch_pages;	/**< number of internal pages */
 	pgno_t		md_leaf_pages;		/**< number of leaf pages */
 	pgno_t		md_overflow_pages;	/**< number of overflow pages */
-	mdb_size_t	md_entries;		/**< number of data items */
+	fds_size_t	md_entries;		/**< number of data items */
 	pgno_t		md_root;		/**< the root page of this tree */
 };
 
@@ -91,7 +91,7 @@ struct FDS_meta {
 #else
 	void		*mm_address;		/**< address for fixed mapping */
 #endif
-	mdb_size_t	mm_mapsize;			/**< size of mmap region */
+	fds_size_t	mm_mapsize;			/**< size of mmap region */
 	FDS_dbi		mm_dbs[CORE_DBS];	/**< first is free space, 2nd is main db */
 	/** The size of pages used in this DB */
 #define	mm_psize	mm_dbs[FREE_TID].md_pad

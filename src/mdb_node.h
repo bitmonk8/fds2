@@ -233,14 +233,14 @@ int fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
  * @param[in] data The data for the node.
  * @return The number of bytes needed to store the node.
  */
-size_t mdb_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
+size_t fds_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
 
 /** Calculate the size of a branch node.
  * @param[in] env The environment handle.
  * @param[in] key The key for the node.
  * @return The number of bytes needed to store the node.
  */
-size_t mdb_branch_size(FDS_db *env, FDS_val *key);
+size_t fds_branch_size(FDS_db *env, FDS_val *key);
 
 /*----------------------------------------------------------------------------
  * Node Manipulation Functions
@@ -277,11 +277,11 @@ void fds_node_shrink(FDS_page *mp, indx_t indx);
  * @param[in] fromleft True if moving from left sibling.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
+int fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
 
 /** Replace the key for a branch node with a new key.
  * @param[in] mc Cursor pointing to the node to operate on.
  * @param[in] key The new key to use.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_update_key(FDS_cursor *mc, FDS_val *key);
+int fds_update_key(FDS_cursor *mc, FDS_val *key);

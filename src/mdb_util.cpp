@@ -23,7 +23,7 @@
  *============================================================================*/
 
 /** Table of descriptions for LMDB @ref errors */
-static const char *const mdb_errstr[] = {
+static const char *const fds_errstr[] = {
 	"FDS_KEYEXIST: Key/data pair already exists",
 	"FDS_NOTFOUND: No matching key/data pair found",
 	"FDS_PAGE_NOTFOUND: Requested page not found",
@@ -49,7 +49,7 @@ static const char *const mdb_errstr[] = {
 
 // Purpose: Convert LMDB or system error code to human-readable string
 // Public: Thread-safe on POSIX; Windows uses static buffer (4KB stack padding hack)
-// Internal: LMDB errors from mdb_errstr table; system errors via strerror/FormatMessageA
+// Internal: LMDB errors from fds_errstr table; system errors via strerror/FormatMessageA
 char *
 fds_strerror(int err)
 {
@@ -68,7 +68,7 @@ fds_strerror(int err)
 
 	if (err >= FDS_KEYEXIST && err <= FDS_LAST_ERRCODE) {
 		const int i = err - FDS_KEYEXIST;
-		return (char *)mdb_errstr[i];
+		return (char *)fds_errstr[i];
 	}
 
 #ifdef _WIN32
@@ -106,21 +106,21 @@ fds_strerror(int err)
  * Comparison Functions
  *============================================================================*/
 
-/** Compare two items pointing at aligned #mdb_size_t's */
-// Purpose: Compare two aligned mdb_size_t values for B-tree ordering
-// Public: Used for FDS_INTEGERKEY databases with sizeof(mdb_size_t) keys
+/** Compare two items pointing at aligned #fds_size_t's */
+// Purpose: Compare two aligned fds_size_t values for B-tree ordering
+// Public: Used for FDS_INTEGERKEY databases with sizeof(fds_size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
 fds_cmp_long(const FDS_val *a, const FDS_val *b)
 {
-	return (*(mdb_size_t *)a->mv_data < *(mdb_size_t *)b->mv_data) ? -1 :
-		*(mdb_size_t *)a->mv_data > *(mdb_size_t *)b->mv_data;
+	return (*(fds_size_t *)a->mv_data < *(fds_size_t *)b->mv_data) ? -1 :
+		*(fds_size_t *)a->mv_data > *(fds_size_t *)b->mv_data;
 }
 
 /** Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #fds_cmp_clong() is called instead if the data type is #mdb_size_t.
+ *	but #fds_cmp_clong() is called instead if the data type is #fds_size_t.
  */
 // Purpose: Compare two aligned unsigned int values for B-tree ordering
 // Public: Used for FDS_INTEGERKEY (int-sized) and FDS_INTEGERDUP|FDS_DUPFIXED databases
@@ -207,8 +207,8 @@ fds_cmp_memnr(const FDS_val *a, const FDS_val *b)
 /*============================================================================
  * Assertion Handling
  *
- * mdb_assert_fail() remains in mdb.cpp because it requires access to
+ * fds_assert_fail() remains in mdb.cpp because it requires access to
  * the full FDS_db struct definition (for me_assert_func callback).
  * The assert macros are defined in mdb_util.h and expand to calls to
- * mdb_assert_fail() which is declared in this header.
+ * fds_assert_fail() which is declared in this header.
  *============================================================================*/

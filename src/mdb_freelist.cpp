@@ -22,10 +22,10 @@
 
 /*
  * Future: Move these functions here from mdb.cpp:
- * - mdb_freelist_save()
+ * - fds_freelist_save()
  * - fds_ovpage_free()
  * - fds_page_alloc() (freelist portion)
- * - mdb_find_oldest()
+ * - fds_find_oldest()
  *
  * These functions depend on:
  * - FDS_cursor (fds_cursor_init, fds_cursor_first, fds_cursor_next, etc.)

@@ -420,7 +420,7 @@ FDS_db *fds_txn_db(FDS_txn *txn);
  * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @return A transaction ID, valid if input is an active transaction.
  */
-mdb_size_t fds_txn_id(FDS_txn *txn);
+fds_size_t fds_txn_id(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
@@ -458,7 +458,7 @@ void fds_txn_abort_inner(FDS_txn *txn);
  * @param[in] txn the transaction handle
  * @param[in] keep if non-zero, export handles; if zero, close them
  */
-void mdb_dbis_update(FDS_txn *txn, int keep);
+void fds_dbis_update(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Cursor Management Functions (for transactions)
@@ -475,4 +475,4 @@ int fds_cursor_shadow(FDS_txn *src, FDS_txn *dst);
  * @param[in] txn the transaction handle
  * @param[in] merge if non-zero, merge cursor state back to parent
  */
-void mdb_cursors_close(FDS_txn *txn, unsigned merge);
+void fds_cursors_close(FDS_txn *txn, unsigned merge);

@@ -84,7 +84,7 @@
 
 /* fds_page_alloc declared in mdb_freelist.h */
 /* fds_page_new now declared in mdb_page.h */
-/* mdb_page_touch now declared in mdb_page.h */
+/* fds_page_touch now declared in mdb_page.h */
 
 /* FDS_END_* constants and enum now in mdb_txn.h */
 /* fds_txn_end declared in mdb_txn.h */
@@ -93,37 +93,37 @@
 /* fds_page_search_root now declared in mdb_page.h */
 /* FDS_PS_* macros now in mdb_page.h */
 /* fds_page_search now declared in mdb_page.h */
-/* mdb_page_merge now declared in mdb_page.h */
+/* fds_page_merge now declared in mdb_page.h */
 /* FDS_SPLIT_REPLACE now in mdb_page.h */
-/* mdb_page_split now declared in mdb_page.h */
+/* fds_page_split now declared in mdb_page.h */
 
 /* fds_db_write_meta now in mdb_env.cpp */
 /* fds_db_open2, fds_db_open, fds_db_close0, fds_db_close now in mdb_env.cpp */
 
 /* Node function declarations are in mdb_node.h */
 
-/* mdb_rebalance now declared in mdb_btree.h */
+/* fds_rebalance now declared in mdb_btree.h */
 
 /* cursor function declarations now in mdb_cursor.h */
 
 /* fds_del0, fds_table_drop0, fds_default_cmp now in mdb_dbi.cpp */
 /* fds_cursor_init now declared in mdb_page.h */
-/* mdb_xcursor_init0/1/2 now declared in mdb_xcursor.h */
+/* fds_xcursor_init0/1/2 now declared in mdb_xcursor.h */
 /* fds_reader_check0 now in mdb_env.cpp */
 
 /* Comparison functions are in mdb_util.h/cpp */
 
-/* Windows security globals (mdb_null_sd, mdb_all_sa, mdb_sec_inited) now in mdb_env.cpp */
+/* Windows security globals (fds_null_sd, fds_all_sa, fds_sec_inited) now in mdb_env.cpp */
 
 /* fds_version() now in mdb_env.cpp */
 
 /* Error strings and fds_strerror() are in mdb_util.cpp */
 
 /* Assert macros are in mdb_util.h */
-/* mdb_assert_fail() now in mdb_env.cpp */
+/* fds_assert_fail() now in mdb_env.cpp */
 
-/* Debug functions (fds_dbg_pgno, mdb_dkey, mdb_dval, fds_leafnode_type, fds_page_list) now in mdb_env.cpp */
-/* mdb_audit() now in mdb_env.cpp */
+/* Debug functions (fds_dbg_pgno, fds_dkey, fds_dval, fds_leafnode_type, fds_page_list) now in mdb_env.cpp */
+/* fds_audit() now in mdb_env.cpp */
 
 // Purpose: Compare two key values using the database's configured key comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via fds_set_compare() or default.
@@ -137,7 +137,7 @@ fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 // Purpose: Compare two data values using the database's configured data comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have FDS_DUPSORT flag. Uses custom comparator
 //   set via fds_set_dupsort() or default lexicographic.
-// Internal: Special handling for FDS_INTEGERDUP: switches to fds_cmp_clong when data size equals mdb_size_t
+// Internal: Special handling for FDS_INTEGERDUP: switches to fds_cmp_clong when data size equals fds_size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
@@ -227,7 +227,7 @@ fds_dpage_free(FDS_db *env, FDS_page *dp)
 // Internal: Iterates dirty_list, calling fds_dpage_free() for each entry.
 /**	Return all dirty pages to dpage list */
 void
-mdb_dlist_free(FDS_txn *txn)
+fds_dlist_free(FDS_txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	const FDS_ID2L dl = txn->mt_u.dirty_list;
@@ -323,11 +323,11 @@ fds_page_loose(FDS_cursor *mc, FDS_page *mp)
  * @param[in] mc A cursor handle for the current operation.
  * @param[in] pflags Flags of the pages to update:
  * P_DIRTY to set P_KEEP, P_DIRTY|P_KEEP to clear it.
- * @param[in] all No shortcuts. Needed except after a full #mdb_page_flush().
+ * @param[in] all No shortcuts. Needed except after a full #fds_page_flush().
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
+fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 {
 	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
 	FDS_txn *const txn = mc->mc_txn;
@@ -387,7 +387,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 	return rc;
 }
 
-/* mdb_page_flush forward declaration now in mdb_page.h */
+/* fds_page_flush forward declaration now in mdb_page.h */
 
 // Purpose: Write dirty pages to disk to prevent FDS_TXN_FULL errors during large transactions.
 // Public: Called automatically before operations that may need space. Returns 0 on success.
@@ -410,7 +410,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  * If the txn never references them again, they can be left alone.
  * If the txn only reads them, they can be used without any fuss.
  * If the txn writes them again, they can be dirtied immediately without
- * going thru all of the work of #mdb_page_touch(). Such references are
+ * going thru all of the work of #fds_page_touch(). Such references are
  * handled by #fds_page_unspill().
  *
  * Also note, we never spill DB root pages, nor pages of active cursors,
@@ -427,7 +427,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
+fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 {
 	FDS_txn *const txn = m0->mc_txn;
 
@@ -471,7 +471,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	});
 
 	/* Preserve pages which may soon be dirtied again */
-	rc = mdb_pages_xkeep(m0, P_DIRTY, 1);
+	rc = fds_pages_xkeep(m0, P_DIRTY, 1);
 	if (rc != FDS_SUCCESS)
 		return rc;
 
@@ -518,12 +518,12 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	fds_midl_sort(txn->mt_spill_pgs);
 
 	/* Flush the spilled part of dirty list */
-	rc = mdb_page_flush(txn, static_cast<int>(i));
+	rc = fds_page_flush(txn, static_cast<int>(i));
 	if (rc != FDS_SUCCESS)
 		return rc;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
-	rc = mdb_pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
+	rc = fds_pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
 	return rc;
 }
 
@@ -532,7 +532,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
 /** Find oldest txnid still referenced. Expects txn->mt_txnid > 0. */
 txnid_t
-mdb_find_oldest(FDS_txn *txn)
+fds_find_oldest(FDS_txn *txn)
 {
 	txnid_t oldest = txn->mt_txnid - 1;
 	if (txn->mt_env->me_txns) {
@@ -570,7 +570,7 @@ fds_page_dirty(FDS_txn *txn, FDS_page *mp)
 	mid.mid = mp->mp_pgno;
 	mid.mptr = mp;
 	const int rc = insert(txn->mt_u.dirty_list, &mid);
-	mdb_tassert(txn, rc == 0);
+	fds_tassert(txn, rc == 0);
 	txn->mt_dirty_room--;
 }
 
@@ -586,7 +586,7 @@ fds_page_dirty(FDS_txn *txn, FDS_page *mp)
  * Do not modify the freedB, just merge freeDB records into me_pghead[]
  * and move me_pglast to say which records were consumed.  Only this
  * function can create me_pghead and move me_pglast/mt_next_pgno.
- * When #FDS_DEVEL & 2, it is not affected by #mdb_freelist_save(): it
+ * When #FDS_DEVEL & 2, it is not affected by #fds_freelist_save(): it
  * then uses the transaction's original snapshot of the freeDB.
  * @param[in] mc cursor A cursor handle identifying the transaction and
  *	database for which we are allocating.
@@ -704,7 +704,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		/* Do not fetch more if the record will be too recent */
 		if (oldest <= last) {
 			if (!found_old) {
-				oldest = mdb_find_oldest(txn);
+				oldest = fds_find_oldest(txn);
 				env->me_pgoldest = oldest;
 				found_old = true;
 			}
@@ -720,7 +720,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		last = *static_cast<txnid_t*>(key.mv_data);
 		if (oldest <= last) {
 			if (!found_old) {
-				oldest = mdb_find_oldest(txn);
+				oldest = fds_find_oldest(txn);
 				env->me_pgoldest = oldest;
 				found_old = true;
 			}
@@ -907,7 +907,7 @@ fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_page_touch(FDS_cursor *mc)
+fds_page_touch(FDS_cursor *mc)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	FDS_txn *const txn = mc->mc_txn;
@@ -930,7 +930,7 @@ mdb_page_touch(FDS_cursor *mc)
 		pgno = np->mp_pgno;
 		DPRINTF(("touched db %d page %" Yu" -> %" Yu, DDBI(mc),
 			mp->mp_pgno, pgno));
-		mdb_cassert(mc, mp->mp_pgno != pgno);
+		fds_cassert(mc, mp->mp_pgno != pgno);
 		fds_midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
 		/* Update the parent page, if any, to point to the new page */
 		if (mc->mc_top) {
@@ -957,7 +957,7 @@ mdb_page_touch(FDS_cursor *mc)
 				return 0;
 			}
 		}
-		mdb_cassert(mc, dl[0].mid < FDS_IDL_UM_MAX);
+		fds_cassert(mc, dl[0].mid < FDS_IDL_UM_MAX);
 		/* No - copy it */
 		np = fds_page_malloc(txn, 1);
 		if (!np)
@@ -966,7 +966,7 @@ mdb_page_touch(FDS_cursor *mc)
 		mid.mid = pgno;
 		mid.mptr = np;
 		const int insertRc = fds_mid2l_insert(dl, &mid);
-		mdb_cassert(mc, insertRc == 0);
+		fds_cassert(mc, insertRc == 0);
 	} else {
 		return 0;
 	}
@@ -1009,7 +1009,7 @@ fail:
 /* fds_db_sync now in mdb_env.cpp */
 
 /* fds_cursor_shadow now in mdb_txn.cpp */
-/* mdb_cursors_close now in mdb_txn.cpp */
+/* fds_cursors_close now in mdb_txn.cpp */
 
 /* Pidlock_op enum and fds_reader_pid() now in mdb_env.h/cpp */
 
@@ -1018,7 +1018,7 @@ fail:
 /* fds_txn_begin now in mdb_txn.cpp */
 /* fds_txn_db now in mdb_txn.cpp */
 /* fds_txn_id now in mdb_txn.cpp */
-/* mdb_dbis_update now in mdb_txn.cpp */
+/* fds_dbis_update now in mdb_txn.cpp */
 /* fds_txn_end now in mdb_txn.cpp */
 /* fds_txn_reset now in mdb_txn.cpp */
 /* fds_txn_abort_inner now in mdb_txn.cpp */
@@ -1035,7 +1035,7 @@ fail:
  * it then uses the transaction's original snapshot of the freeDB.
  */
 int
-mdb_freelist_save(FDS_txn *txn)
+fds_freelist_save(FDS_txn *txn)
 {
 	/* env->me_pghead[] can grow and shrink during this call.
 	 * env->me_pglast and txn->mt_free_pgs[] can only grow.
@@ -1075,10 +1075,10 @@ mdb_freelist_save(FDS_txn *txn)
 				for (x=1; x<=dl[0].mid; x++)
 					if (dl[x].mid == mp->mp_pgno)
 						break;
-				mdb_tassert(txn, x <= dl[0].mid);
+				fds_tassert(txn, x <= dl[0].mid);
 			} else {
 				x = fds_mid2l_search(dl, mp->mp_pgno);
-				mdb_tassert(txn, dl[x].mid == mp->mp_pgno);
+				fds_tassert(txn, dl[x].mid == mp->mp_pgno);
 				fds_dpage_free(env, mp);
 			}
 			dl[x].mptr = nullptr;
@@ -1122,7 +1122,7 @@ mdb_freelist_save(FDS_txn *txn)
 				return rc;
 			pglast = head_id = *(txnid_t *)key.mv_data;
 			total_room = head_room = 0;
-			mdb_tassert(txn, pglast <= env->me_pglast);
+			fds_tassert(txn, pglast <= env->me_pglast);
 			rc = fds_cursor_del_inner(&mc, 0);
 			if (rc)
 				return rc;
@@ -1238,7 +1238,7 @@ mdb_freelist_save(FDS_txn *txn)
 			ssize_t	len = (ssize_t)(data.mv_size / sizeof(FDS_ID)) - 1;
 			FDS_ID save;
 
-			mdb_tassert(txn, len >= 0 && id <= env->me_pglast);
+			fds_tassert(txn, len >= 0 && id <= env->me_pglast);
 			key.mv_data = &id;
 			if (len > mop_len) {
 				len = mop_len;
@@ -1262,7 +1262,7 @@ mdb_freelist_save(FDS_txn *txn)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_page_flush(FDS_txn *txn, int keep)
+fds_page_flush(FDS_txn *txn, int keep)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_ID2L const dl = txn->mt_u.dirty_list;
@@ -1546,7 +1546,7 @@ fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 	 * alignment is guaranteed. Use faster fds_cmp_int.
 	 */
 	if (cmp == fds_cmp_cint && IS_BRANCH(mp)) {
-		if (NODEPTR(mp, 1)->mn_ksize == sizeof(mdb_size_t))
+		if (NODEPTR(mp, 1)->mn_ksize == sizeof(fds_size_t))
 			cmp = fds_cmp_long;
 		else
 			cmp = fds_cmp_int;
@@ -1719,7 +1719,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 	addr = NULL; \
 	rc = NtMapViewOfSection(env->me_fmh, GetCurrentProcess(), &addr, 0, \
 		len, &off, &len, ViewUnmap, (env->me_flags & FDS_RDONLY) ? 0 : MEM_RESERVE, PAGE_READONLY); \
-	if (rc) rc = mdb_nt2win32(rc)
+	if (rc) rc = fds_nt2win32(rc)
 #else
 	off_t off;
 	size_t len;
@@ -1744,7 +1744,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		FDS_page* p = (FDS_page *)((char *)id3.mptr + rem * env->me_psize);
 #if FDS_DEBUG	/* we don't need this check any more */
 		if (IS_OVERFLOW(p)) {
-			mdb_tassert(txn, p->mp_pages + rem <= id3.mcnt);
+			fds_tassert(txn, p->mp_pages + rem <= id3.mcnt);
 		}
 #endif
 		*ret = p;
@@ -1767,7 +1767,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 				return rc;
 			/* check for local-only page */
 			if (rem) {
-				mdb_tassert(txn, tl[x].mid != pg0);
+				fds_tassert(txn, tl[x].mid != pg0);
 				/* hope there's room to insert this locally.
 				 * setting mid here tells later code to just insert
 				 * this id3 instead of searching for a match.
@@ -2126,7 +2126,7 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 					dl[x] = ix;
 					ix = iy;
 				} else {
-					mdb_cassert(mc, x > 1);
+					fds_cassert(mc, x > 1);
 					unsigned j = (unsigned)++(dl[0].mid);
 					dl[j] = ix;		/* Unsorted. OK when FDS_TXN_ERROR. */
 					txn->mt_flags |= FDS_TXN_ERROR;
@@ -2281,7 +2281,7 @@ fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
  * @return The number of bytes needed to store the node.
  */
 size_t
-mdb_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
+fds_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
 {
 	size_t sz = LEAFSIZE(key, data);
 	if (sz > env->me_nodemax) {
@@ -2307,7 +2307,7 @@ mdb_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
  * @return The number of bytes needed to store the node.
  */
 size_t
-mdb_branch_size(FDS_db *env, FDS_val *key)
+fds_branch_size(FDS_db *env, FDS_val *key)
 {
 	const size_t sz = INDXSIZE(key);
 	if (sz > env->me_nodemax) {
@@ -2348,7 +2348,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
 
-	mdb_cassert(mc, MP_UPPER(mp) >= MP_LOWER(mp));
+	fds_cassert(mc, MP_UPPER(mp) >= MP_LOWER(mp));
 
 	DPRINTF(("add to %s %spage %" Yu" index %i, data size %" Z "u key size %" Z "u [%s]",
 	    IS_LEAF(mp) ? "leaf" : "branch",
@@ -2390,7 +2390,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
 	FDS_page* ofp = nullptr;  /* overflow page */
 
 	if (IS_LEAF(mp)) {
-		mdb_cassert(mc, key && data);
+		fds_cassert(mc, key && data);
 		if (F_ISSET(flags, F_BIGDATA)) {
 			/* Data already on overflow page. */
 			node_size += sizeof(pgno_t);
@@ -2432,7 +2432,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
 
 		/* Adjust free space offsets. */
 		const indx_t ofs = (indx_t)(MP_UPPER(mp) - node_size);
-		mdb_cassert(mc, ofs >= MP_LOWER(mp) + sizeof(indx_t));
+		fds_cassert(mc, ofs >= MP_LOWER(mp) + sizeof(indx_t));
 		MP_PTRS(mp)[indx] = ofs;
 		MP_UPPER(mp) = ofs;
 		MP_LOWER(mp) += sizeof(indx_t);
@@ -2490,7 +2490,7 @@ fds_node_del(FDS_cursor *mc, int ksize)
 	DPRINTF(("delete node %u on %s page %" Yu, indx,
 	    IS_LEAF(mp) ? "leaf" : "branch", fds_dbg_pgno(mp)));
 	const indx_t numkeys = NUMKEYS(mp);
-	mdb_cassert(mc, indx < numkeys);
+	fds_cassert(mc, indx < numkeys);
 
 	if (IS_LEAF2(mp)) {
 		const int x = numkeys - 1 - indx;
@@ -2590,7 +2590,7 @@ fds_node_shrink(FDS_page *mp, indx_t indx)
  * because it requires access to FDS_cursor struct and cursor flags.
  */
 void
-mdb_xcursor_init0(FDS_cursor *mc)
+fds_xcursor_init0(FDS_cursor *mc)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -2716,7 +2716,7 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
  * @return 0 on success, non-zero on failure.
  */
 int
-mdb_update_key(FDS_cursor *mc, FDS_val *key)
+fds_update_key(FDS_cursor *mc, FDS_val *key)
 {
 	DKBUF;
 
@@ -2732,7 +2732,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 		k2.mv_size = node->mn_ksize;
 		DPRINTF(("update key %u (ofs %u) [%s] to [%s] on page %" Yu,
 			indx, ptr,
-			mdb_dkey(&k2, kbuf2),
+			fds_dkey(&k2, kbuf2),
 			DKEY(key),
 			mp->mp_pgno));
 	}
@@ -2750,7 +2750,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 			DPRINTF(("Not enough room, delta = %d, splitting...", delta));
 			const pgno_t pgno = NODEPGNO(node);
 			fds_node_del(mc, 0);
-			return mdb_page_split(mc, key, nullptr, pgno, FDS_SPLIT_REPLACE);
+			return fds_page_split(mc, key, nullptr, pgno, FDS_SPLIT_REPLACE);
 		}
 
 		const indx_t numkeys = NUMKEYS(mp);
@@ -2788,7 +2788,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 /** Move a node from csrc to cdst.
  */
 int
-mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
+fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 {
 	FDS_val key, data;    // Key/data pair being moved (reused across function)
 	FDS_cursor mn;        // Temp cursor for separator key updates (reused)
@@ -2796,9 +2796,9 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	DKBUF;
 
 	/* Mark src and dst as dirty. */
-	int rc = mdb_page_touch(csrc);
+	int rc = fds_page_touch(csrc);
 	if (rc == FDS_SUCCESS)
-		rc = mdb_page_touch(cdst);
+		rc = fds_page_touch(cdst);
 	if (rc != FDS_SUCCESS)
 		return rc;
 
@@ -2814,7 +2814,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		// srcpg and flags already initialized to 0
 	} else {
 		srcnode = NODEPTR(csrc->mc_pg[csrc->mc_top], csrc->mc_ki[csrc->mc_top]);
-		mdb_cassert(csrc, !((size_t)srcnode & 1));
+		fds_cassert(csrc, !((size_t)srcnode & 1));
 		srcpg = NODEPGNO(srcnode);
 		flags = srcnode->mn_flags;
 		if (csrc->mc_ki[csrc->mc_top] == 0 && IS_BRANCH(csrc->mc_pg[csrc->mc_top])) {
@@ -2860,7 +2860,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		mn.mc_snum = snum--;
 		mn.mc_top = snum;
 		mn.mc_ki[snum] = 0;
-		const int updateRc = mdb_update_key(&mn, &bkey);
+		const int updateRc = fds_update_key(&mn, &bkey);
 		if (updateRc)
 			return updateRc;
 	}
@@ -2955,10 +2955,10 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			fds_cursor_copy(csrc, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
-			/* We want mdb_rebalance to find mn when doing fixups */
+			/* We want fds_rebalance to find mn when doing fixups */
 			int srcSepRc;
 			WITH_CURSOR_TRACKING(mn,
-				srcSepRc = mdb_update_key(&mn, &key));
+				srcSepRc = fds_update_key(&mn, &key));
 			if (srcSepRc)
 				return srcSepRc;
 		}
@@ -2966,9 +2966,9 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			FDS_val nullkey = {0, nullptr};
 			const indx_t ix = csrc->mc_ki[csrc->mc_top];
 			csrc->mc_ki[csrc->mc_top] = 0;
-			const int nullRc = mdb_update_key(csrc, &nullkey);
+			const int nullRc = fds_update_key(csrc, &nullkey);
 			csrc->mc_ki[csrc->mc_top] = ix;
-			mdb_cassert(csrc, nullRc == FDS_SUCCESS);
+			fds_cassert(csrc, nullRc == FDS_SUCCESS);
 		}
 	}
 
@@ -2986,10 +2986,10 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			fds_cursor_copy(cdst, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
-			/* We want mdb_rebalance to find mn when doing fixups */
+			/* We want fds_rebalance to find mn when doing fixups */
 			int dstSepRc;
 			WITH_CURSOR_TRACKING(mn,
-				dstSepRc = mdb_update_key(&mn, &key));
+				dstSepRc = fds_update_key(&mn, &key));
 			if (dstSepRc)
 				return dstSepRc;
 		}
@@ -2997,9 +2997,9 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			FDS_val nullkey = {0, nullptr};
 			const indx_t ix = cdst->mc_ki[cdst->mc_top];
 			cdst->mc_ki[cdst->mc_top] = 0;
-			const int nullRc = mdb_update_key(cdst, &nullkey);
+			const int nullRc = fds_update_key(cdst, &nullkey);
 			cdst->mc_ki[cdst->mc_top] = ix;
-			mdb_cassert(cdst, nullRc == FDS_SUCCESS);
+			fds_cassert(cdst, nullRc == FDS_SUCCESS);
 		}
 	}
 
@@ -3033,7 +3033,7 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
-		data ? mdb_dval(txn, dbi, data, dbuf):""));
+		data ? fds_dval(txn, dbi, data, dbuf):""));
 	return fds_del0(txn, dbi, key, data, 0);
 }
 
@@ -3066,7 +3066,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 		return (txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
-		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, mdb_dval(txn, dbi, data, dbuf), flags));
+		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, fds_dval(txn, dbi, data, dbuf), flags));
 	fds_cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];
 	txn->mt_cursors[dbi] = &mc;
@@ -3075,7 +3075,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 	return rc;
 }
 
-/* Copy functions (mdb_copy struct, fds_db_copythr, fds_db_cthr_toggle,
+/* Copy functions (fds_copy struct, fds_db_copythr, fds_db_cthr_toggle,
  * fds_db_cwalk, fds_db_copyfd1, fds_db_copyfd0, fds_db_copyfd2,
  * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in mdb_copy.cpp */
 

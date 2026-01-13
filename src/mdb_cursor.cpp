@@ -67,7 +67,7 @@ int fds_table_drop0(FDS_cursor *mc, int subs);
  * @param[in] buf Buffer for the output string.
  * @return The buffer containing the formatted string.
  */
-char *mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
+char *fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -192,7 +192,7 @@ fds_cursor_sibling(FDS_cursor *mc, int move_right)
 		DPRINTF(("just moving to %s index key %u",
 		    move_right ? "right" : "left", mc->mc_ki[mc->mc_top]));
 	}
-	mdb_cassert(mc, IS_BRANCH(mc->mc_pg[mc->mc_top]));
+	fds_cassert(mc, IS_BRANCH(mc->mc_pg[mc->mc_top]));
 
 	FDS_PAGE_UNREF(mc->mc_txn, op);
 
@@ -283,7 +283,7 @@ skip:
 		return FDS_SUCCESS;
 	}
 
-	mdb_cassert(mc, IS_LEAF(mp));
+	fds_cassert(mc, IS_LEAF(mp));
 	FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
@@ -507,7 +507,7 @@ fds_cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		return rc;
 
 	mp = mc->mc_pg[mc->mc_top];
-	mdb_cassert(mc, IS_LEAF(mp));
+	fds_cassert(mc, IS_LEAF(mp));
 
 set2:
 	leaf = fds_node_search(mc, key, exactp);
@@ -523,7 +523,7 @@ set2:
 			return rc;		/* no entries matched */
 		}
 		mp = mc->mc_pg[mc->mc_top];
-		mdb_cassert(mc, IS_LEAF(mp));
+		fds_cassert(mc, IS_LEAF(mp));
 		leaf = NODEPTR(mp, 0);
 	}
 
@@ -599,7 +599,7 @@ fds_cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 		if (searchRc != FDS_SUCCESS)
 			return searchRc;
 	}
-	mdb_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
+	fds_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
 
 	FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], 0);
 	mc->mc_flags |= C_INITIALIZED;
@@ -647,7 +647,7 @@ fds_cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 		if (searchRc != FDS_SUCCESS)
 			return searchRc;
 	}
-	mdb_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
+	fds_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
 
 	mc->mc_ki[mc->mc_top] = NUMKEYS(mc->mc_pg[mc->mc_top]) - 1;
 	mc->mc_flags |= C_INITIALIZED|C_EOF;
@@ -881,7 +881,7 @@ fetchm:
  */
 // Purpose: Ensure all pages in cursor stack are writable before modification
 // Public: Returns FDS_SUCCESS or error; called internally before put/del
-// Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via mdb_page_touch
+// Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via fds_page_touch
 int
 fds_cursor_touch(FDS_cursor *mc)
 {
@@ -902,7 +902,7 @@ fds_cursor_touch(FDS_cursor *mc)
 	mc->mc_top = 0;
 	if (mc->mc_snum) {
 		do {
-			rc = mdb_page_touch(mc);
+			rc = fds_page_touch(mc);
 		} while (!rc && ++(mc->mc_top) < mc->mc_snum);
 		mc->mc_top = mc->mc_snum-1;
 	}
@@ -1019,7 +1019,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		} else {
 			rdata = data;
 		}
-		if ((rc2 = mdb_page_spill(mc, key, rdata)))
+		if ((rc2 = fds_page_spill(mc, key, rdata)))
 			return rc2;
 	}
 
@@ -1085,7 +1085,7 @@ fix_parent:
 					dtop++;
 				}
 				if (mc->mc_ki[mc->mc_top])
-					rc2 = mdb_update_key(mc, key);
+					rc2 = fds_update_key(mc, key);
 				else
 					rc2 = FDS_SUCCESS;
 				mc->mc_top += dtop;
@@ -1272,7 +1272,7 @@ current:
 					id2.mptr = np;
 					/* Note - this page is already counted in parent's dirty_room */
 					rc2 = fds_mid2l_insert(mc->mc_txn->mt_u.dirty_list, &id2);
-					mdb_cassert(mc, rc2 == 0);
+					fds_cassert(mc, rc2 == 0);
 					/* Currently we make the page look as with put() in the
 					 * parent txn, in case the user peeks at FDS_RESERVEd
 					 * or unused parts. Some users treat ovpages specially.
@@ -1325,13 +1325,13 @@ new_ksize:
 
 new_sub:
 	nflags = flags & NODE_ADD_FLAGS;
-	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : mdb_leaf_size(env, key, rdata);
+	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : fds_leaf_size(env, key, rdata);
 	if (SIZELEFT(mc->mc_pg[mc->mc_top]) < nsize) {
 		if (( flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA )
 			nflags &= ~FDS_APPEND; /* sub-page may need room to grow */
 		if (!insert_key)
 			nflags |= FDS_SPLIT_REPLACE;
-		rc = mdb_page_split(mc, key, rdata, P_INVALID, nflags);
+		rc = fds_page_split(mc, key, rdata, P_INVALID, nflags);
 	} else {
 		/* There is room already in this leaf page. */
 		rc = fds_node_add(mc, mc->mc_ki[mc->mc_top], key, rdata, 0, nflags);
@@ -1364,7 +1364,7 @@ new_sub:
 		 */
 		if (do_sub) {
 			int xflags, new_dupdata;
-			mdb_size_t ecount;
+			fds_size_t ecount;
 put_sub:
 			xdata.mv_size = 0;
 			xdata.mv_data = (void *)"";
@@ -1461,7 +1461,7 @@ fds_cursor_put(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	int rc = fds_cursor_put_inner(mc, key, data, flags);
 	FDS_TRACE(("%p, %" Z "u[%s], %" Z "u%s, %u",
 		mc, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
-			data ? mdb_dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
+			data ? fds_dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
 	return rc;
 }
 
@@ -1485,7 +1485,7 @@ fds_cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 		return FDS_NOTFOUND;
 
 	int rc = 0;
-	if (!(flags & FDS_NOSPILL) && (rc = mdb_page_spill(mc, nullptr, nullptr)))
+	if (!(flags & FDS_NOSPILL) && (rc = fds_page_spill(mc, nullptr, nullptr)))
 		return rc;
 
 	rc = fds_cursor_touch(mc);
@@ -1589,7 +1589,7 @@ fds_cursor_del(FDS_cursor *mc, unsigned int flags)
 /** Complete a delete operation started by #fds_cursor_del(). */
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
 // Public: Returns FDS_SUCCESS or error; sets C_DEL flag on affected cursors
-// Internal: Calls fds_node_del then mdb_rebalance; updates sibling cursor positions
+// Internal: Calls fds_node_del then fds_rebalance; updates sibling cursor positions
 int
 fds_cursor_del0(FDS_cursor *mc)
 {
@@ -1621,7 +1621,7 @@ fds_cursor_del0(FDS_cursor *mc)
 			}
 		}
 	}
-	int rc = mdb_rebalance(mc);
+	int rc = fds_rebalance(mc);
 	if (rc) {
 		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 		return rc;
@@ -1629,7 +1629,7 @@ fds_cursor_del0(FDS_cursor *mc)
 
 	/* DB is totally empty now, just bail out.
 	 * Other cursors adjustments were already done
-	 * by mdb_rebalance and aren't needed here.
+	 * by fds_rebalance and aren't needed here.
 	 */
 	if (!mc->mc_snum) {
 		mc->mc_flags |= C_EOF;
@@ -1716,9 +1716,9 @@ fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 	MC_SET_OVPG(mc, NULL);
 	mc->mc_flags = txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
-		mdb_tassert(txn, mx != nullptr);
+		fds_tassert(txn, mx != nullptr);
 		mc->mc_xcursor = mx;
-		mdb_xcursor_init0(mc);
+		fds_xcursor_init0(mc);
 	} else {
 		mc->mc_xcursor = nullptr;
 	}
@@ -1789,7 +1789,7 @@ fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 // Public: Returns FDS_SUCCESS with *countp set, or FDS_INCOMPATIBLE if not DUPSORT
 // Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
 int
-fds_cursor_count(FDS_cursor *mc, mdb_size_t *countp)
+fds_cursor_count(FDS_cursor *mc, fds_size_t *countp)
 {
 	if (mc == nullptr || countp == nullptr)
 		return EINVAL;

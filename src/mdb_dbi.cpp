@@ -34,7 +34,7 @@
 /** Format a data item for debug output.
  * Declared in mdb_env.cpp.
  */
-char *mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
+char *fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -157,7 +157,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	}
 
 	/* Done here so we cannot fail after creating a new DB */
-	char *const namedup = mdb_strdup(name);
+	char *const namedup = fds_strdup(name);
 	if (namedup == nullptr)
 		return ENOMEM;
 
@@ -367,7 +367,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 							mc->mc_flags &= ~C_INITIALIZED;
 							return rc;
 						}
-						mdb_cassert(mc, IS_OVERFLOW(omp));
+						fds_cassert(mc, IS_OVERFLOW(omp));
 						rc = fds_midl_append_range(&txn->mt_free_pgs,
 							pg, omp->mp_pages);
 						if (rc) {
@@ -529,7 +529,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 	int exact = 0;
 	const int searchRc = fds_cursor_set(&mc, key, xdata, op, &exact);
 	if (searchRc == 0) {
-		/* let mdb_page_split know about this cursor if needed:
+		/* let fds_page_split know about this cursor if needed:
 		 * delete will trigger a rebalance; if it needs to move
 		 * a node from one page to another, it will have to
 		 * update the parent's separator key(s). If the new sepkey

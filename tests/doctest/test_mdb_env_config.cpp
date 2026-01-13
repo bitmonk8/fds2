@@ -109,7 +109,7 @@ TEST_CASE("fds_db_get_path returns environment path") {
 TEST_CASE("fds_db_get_fd returns valid file descriptor") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    mdb_filehandle_t fd;
+    fds_filehandle_t fd;
     REQUIRE(fds_db_get_fd(tenv.env, &fd) == FDS_SUCCESS);
 
 #ifdef _WIN32

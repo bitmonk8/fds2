@@ -79,7 +79,7 @@ extern NtCloseFunc *NtClose;
 #define pthread_mutex_t	HANDLE
 #define pthread_cond_t	HANDLE
 // Windows mutex handle type - kernel object for cross-process synchronization
-typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
+typedef HANDLE fds_mutex_t, fds_mutexref_t;
 #define pthread_key_t	DWORD
 #define pthread_self()	GetCurrentThreadId()
 #define pthread_key_create(x,y)	\
@@ -97,7 +97,7 @@ typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 	(WaitForSingleObject(thr, INFINITE) ? ErrCode() : 0)
 #define LOCK_MUTEX0(mutex)		WaitForSingleObject(mutex, INFINITE)
 #define UNLOCK_MUTEX(mutex)		ReleaseMutex(mutex)
-#define mdb_mutex_consistent(mutex)	0
+#define fds_mutex_consistent(mutex)	0
 #define getpid()	GetCurrentProcessId()
 #define	FDS_FDATASYNC(fd)	(!FlushFileBuffers(fd))
 #define	FDS_MSYNC(addr,len,flags)	(!FlushViewOfFile(addr,len))
@@ -122,24 +122,24 @@ typedef HANDLE mdb_mutex_t, mdb_mutexref_t;
 
 #ifdef FDS_USE_POSIX_SEM
 // POSIX semaphore pointer type - named semaphore for macOS cross-process sync
-typedef sem_t *mdb_mutex_t, *mdb_mutexref_t;
-#define LOCK_MUTEX0(mutex)		mdb_sem_wait(mutex)
+typedef sem_t *fds_mutex_t, *fds_mutexref_t;
+#define LOCK_MUTEX0(mutex)		fds_sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		sem_post(mutex)
 
 /** Wait on a POSIX semaphore, handling EINTR */
-int mdb_sem_wait(sem_t *sem);
+int fds_sem_wait(sem_t *sem);
 
 #elif defined FDS_USE_SYSV_SEM
 // SysV semaphore wrapper - tracks semaphore ID, number, and lock state for owner death detection
-struct mdb_mutex {
+struct fds_mutex {
 	int semid;
 	int semnum;
 	int *locked;
 };
-typedef mdb_mutex mdb_mutex_t[1];
-typedef mdb_mutex *mdb_mutexref_t;
+typedef fds_mutex fds_mutex_t[1];
+typedef fds_mutex *fds_mutexref_t;
 
-#define LOCK_MUTEX0(mutex)		mdb_sem_wait(mutex)
+#define LOCK_MUTEX0(mutex)		fds_sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		do { \
 	struct sembuf sb = { 0, 1, SEM_UNDO }; \
 	sb.sem_num = (mutex)->semnum; \
@@ -148,21 +148,21 @@ typedef mdb_mutex *mdb_mutexref_t;
 } while(0)
 
 /** Wait on a SysV semaphore, handling EINTR and owner death */
-int mdb_sem_wait(mdb_mutexref_t sem);
+int fds_sem_wait(fds_mutexref_t sem);
 
-#define mdb_mutex_consistent(mutex)	0
+#define fds_mutex_consistent(mutex)	0
 
 #else	/* FDS_USE_POSIX_MUTEX: */
 	/** Shared mutex/semaphore as the original is stored.
 	 *
-	 *	Not for copies.  Instead it can be assigned to an #mdb_mutexref_t.
-	 *	When mdb_mutexref_t is a pointer and mdb_mutex_t is not, then it
+	 *	Not for copies.  Instead it can be assigned to an #fds_mutexref_t.
+	 *	When fds_mutexref_t is a pointer and fds_mutex_t is not, then it
 	 *	is array[size 1] so it can be assigned to the pointer.
 	 */
 // POSIX mutex array type - allows assignment to pointer for consistent API across platforms
-typedef pthread_mutex_t mdb_mutex_t[1];
-	/** Reference to an #mdb_mutex_t */
-typedef pthread_mutex_t *mdb_mutexref_t;
+typedef pthread_mutex_t fds_mutex_t[1];
+	/** Reference to an #fds_mutex_t */
+typedef pthread_mutex_t *fds_mutexref_t;
 	/** Lock the reader or writer mutex.
 	 *	Returns 0 or a code to give #fds_mutex_failed(), as in #LOCK_MUTEX().
 	 */
@@ -172,7 +172,7 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 #define UNLOCK_MUTEX(mutex)	pthread_mutex_unlock(mutex)
 	/** Mark mutex-protected data as repaired, after death of previous owner.
 	 */
-#define mdb_mutex_consistent(mutex)	pthread_mutex_consistent(mutex)
+#define fds_mutex_consistent(mutex)	pthread_mutex_consistent(mutex)
 #endif	/* FDS_USE_POSIX_SEM || FDS_USE_SYSV_SEM */
 
 	/** Get the error code for the last failed system function.
@@ -209,7 +209,7 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 	(((rc) = LOCK_MUTEX0(mutex)) && \
 	 ((rc) = fds_mutex_failed(env, mutex, rc)))
 // Purpose: Handle robust mutex failure (EOWNERDEAD) by recovering or aborting
-int fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
+int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))
 #define fds_mutex_failed(env, mutex, rc) (rc)

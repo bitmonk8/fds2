@@ -58,7 +58,7 @@ fds_cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
 // Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
 // Internal: For branch pages, finds lowest key in subtree for node 0; adjusts all cursors in txn
 int
-mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
+fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 {
 	FDS_val		 key, data;
 
@@ -67,12 +67,12 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 
 	DPRINTF(("merging page %" Yu" into %" Yu, psrc->mp_pgno, pdst->mp_pgno));
 
-	mdb_cassert(csrc, csrc->mc_snum > 1);	/* can't merge root page */
-	mdb_cassert(csrc, cdst->mc_snum > 1);
+	fds_cassert(csrc, csrc->mc_snum > 1);	/* can't merge root page */
+	fds_cassert(csrc, cdst->mc_snum > 1);
 
 	/* Mark dst as dirty. */
 	{
-		const int touchRc = mdb_page_touch(cdst);
+		const int touchRc = fds_page_touch(cdst);
 		if (touchRc)
 			return touchRc;
 	}
@@ -135,7 +135,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 	fds_node_del(csrc, 0);
 	if (csrc->mc_ki[csrc->mc_top] == 0) {
 		key.mv_size = 0;
-		const int updateRc = mdb_update_key(csrc, &key);
+		const int updateRc = fds_update_key(csrc, &key);
 		if (updateRc) {
 			csrc->mc_top++;
 			return updateRc;
@@ -185,7 +185,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		const unsigned int snum = cdst->mc_snum;
 		const uint16_t depth = cdst->mc_db->md_depth;
 		fds_cursor_pop(cdst);
-		const int rebalanceRc = mdb_rebalance(cdst);
+		const int rebalanceRc = fds_rebalance(cdst);
 		/* Did the tree height change? */
 		unsigned int newSnum = snum;
 		if (depth != cdst->mc_db->md_depth)
@@ -204,7 +204,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 // Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
 // Internal: Empty root clears tree; single-child branch root collapses; underfilled pages merge/borrow
 int
-mdb_rebalance(FDS_cursor *mc)
+fds_rebalance(FDS_cursor *mc)
 {
 	FDS_cursor	mn;
 
@@ -307,7 +307,7 @@ mdb_rebalance(FDS_cursor *mc)
 	 * otherwise the tree is invalid.
 	 */
 	const unsigned int ptop = mc->mc_top - 1;
-	mdb_cassert(mc, NUMKEYS(mc->mc_pg[ptop]) > 1);
+	fds_cassert(mc, NUMKEYS(mc->mc_pg[ptop]) > 1);
 
 	/* Leaf page fill factor is below the threshold.
 	 * Try to move keys from left or right neighbor, or
@@ -357,20 +357,20 @@ mdb_rebalance(FDS_cursor *mc)
 	 * (A branch page must never have less than 2 keys.)
 	 */
 	if (PAGEFILL(mc->mc_txn->mt_env, mn.mc_pg[mn.mc_top]) >= thresh && NUMKEYS(mn.mc_pg[mn.mc_top]) > minkeys) {
-		rc = mdb_node_move(&mn, mc, fromleft);
+		rc = fds_node_move(&mn, mc, fromleft);
 		if (fromleft) {
 			/* if we inserted on left, bump position up */
 			oldki++;
 		}
 	} else {
 		if (!fromleft) {
-			rc = mdb_page_merge(&mn, mc);
+			rc = fds_page_merge(&mn, mc);
 		} else {
 			oldki += NUMKEYS(mn.mc_pg[mn.mc_top]);
 			mn.mc_ki[mn.mc_top] += mc->mc_ki[mn.mc_top] + 1;
-			/* We want mdb_rebalance to find mn when doing fixups */
+			/* We want fds_rebalance to find mn when doing fixups */
 			WITH_CURSOR_TRACKING(mn,
-				rc = mdb_page_merge(mc, &mn));
+				rc = fds_page_merge(mc, &mn));
 			fds_cursor_copy(&mn, mc);
 		}
 		mc->mc_flags &= ~C_EOF;
@@ -387,7 +387,7 @@ mdb_rebalance(FDS_cursor *mc)
 // Public: Updates cursor to new location after split; sets FDS_TXN_ERROR on failure
 // Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
-mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
+fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
 	FDS_db *const env = mc->mc_txn->mt_env;
@@ -417,7 +417,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	});
 
 	/* Usually when splitting the root page, the cursor
-	 * height is 1. But when called from mdb_update_key,
+	 * height is 1. But when called from fds_update_key,
 	 * the cursor height may be greater because it walks
 	 * up the stack while finding the branch slot to update.
 	 */
@@ -525,9 +525,9 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 
 			int nsize = 0;
 			if (IS_LEAF(mp))
-				nsize = (int)mdb_leaf_size(env, newkey, newdata);
+				nsize = (int)fds_leaf_size(env, newkey, newdata);
 			else
-				nsize = (int)mdb_branch_size(env, newkey);
+				nsize = (int)fds_branch_size(env, newkey);
 			nsize = EVEN(nsize);
 
 			/* grab a page to hold a temporary copy */
@@ -610,14 +610,14 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 
 	/* Copy separator key to the parent.
 	 */
-	if (SIZELEFT(mn.mc_pg[ptop]) < mdb_branch_size(env, &sepkey)) {
+	if (SIZELEFT(mn.mc_pg[ptop]) < fds_branch_size(env, &sepkey)) {
 		const int snum = mc->mc_snum;
 		mn.mc_snum--;
 		mn.mc_top--;
 		did_split = 1;
 		/* We want other splits to find mn when doing fixups */
 		WITH_CURSOR_TRACKING(mn,
-			rc = mdb_page_split(&mn, &sepkey, nullptr, rp->mp_pgno, 0));
+			rc = fds_page_split(&mn, &sepkey, nullptr, rp->mp_pgno, 0));
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;

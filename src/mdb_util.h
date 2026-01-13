@@ -23,13 +23,13 @@
  * Comparison Functions
  *============================================================================*/
 
-/** @brief Compare two items pointing at aligned #mdb_size_t's */
+/** @brief Compare two items pointing at aligned #fds_size_t's */
 int fds_cmp_long(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #fds_cmp_clong() is called instead if the data type is #mdb_size_t.
+ *	but #fds_cmp_clong() is called instead if the data type is #fds_size_t.
  */
 int fds_cmp_int(const FDS_val *a, const FDS_val *b);
 
@@ -44,7 +44,7 @@ int fds_cmp_memn(const FDS_val *a, const FDS_val *b);
 /** @brief Compare two items in reverse byte order */
 int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
-/** Compare two items pointing at '#mdb_size_t's of unknown alignment. */
+/** Compare two items pointing at '#fds_size_t's of unknown alignment. */
 #ifdef MISALIGNED_OK
 # define fds_cmp_clong fds_cmp_long
 #else
@@ -54,7 +54,7 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 /** True if we need #fds_cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < FDS_SIZE_MAX && \
-	 (cmp) == fds_cmp_int && (ksize) == sizeof(mdb_size_t))
+	 (cmp) == fds_cmp_int && (ksize) == sizeof(fds_size_t))
 
 /*============================================================================
  * Error Strings
@@ -65,20 +65,20 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 /*============================================================================
  * Assertion Macros
  *
- * These macros expand to calls to mdb_assert_fail() which is defined in
+ * These macros expand to calls to fds_assert_fail() which is defined in
  * mdb.cpp (because it needs access to the full FDS_db struct).
  *============================================================================*/
 
 /** assert(3) variant in cursor context */
-#define mdb_cassert(mc, expr)	mdb_assert0((mc)->mc_txn->mt_env, expr, #expr)
+#define fds_cassert(mc, expr)	fds_assert0((mc)->mc_txn->mt_env, expr, #expr)
 /** assert(3) variant in transaction context */
-#define mdb_tassert(txn, expr)	mdb_assert0((txn)->mt_env, expr, #expr)
+#define fds_tassert(txn, expr)	fds_assert0((txn)->mt_env, expr, #expr)
 /** assert(3) variant in environment context */
-#define mdb_eassert(env, expr)	mdb_assert0(env, expr, #expr)
+#define fds_eassert(env, expr)	fds_assert0(env, expr, #expr)
 
 #ifndef NDEBUG
-# define mdb_assert0(env, expr, expr_txt) ((expr) ? (void)0 : \
-		mdb_assert_fail(env, expr_txt, mdb_func_, __FILE__, __LINE__))
+# define fds_assert0(env, expr, expr_txt) ((expr) ? (void)0 : \
+		fds_assert_fail(env, expr_txt, fds_func_, __FILE__, __LINE__))
 
 /** @brief Handle assertion failure.
  *	@param[in] env The environment.
@@ -90,8 +90,8 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
  *	This function is defined in mdb.cpp because it requires access to
  *	the full FDS_db struct definition (for me_assert_func callback).
  */
-void mdb_assert_fail(FDS_db *env, const char *expr_txt,
+void fds_assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
 #else
-# define mdb_assert0(env, expr, expr_txt) ((void) 0)
+# define fds_assert0(env, expr, expr_txt) ((void) 0)
 #endif /* NDEBUG */

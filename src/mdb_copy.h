@@ -44,7 +44,7 @@ struct FDS_db;
 struct FDS_txn;
 
 	/** State needed for a double-buffering compacting copy. */
-struct mdb_copy {
+struct fds_copy {
 	FDS_db *mc_env;
 	FDS_txn *mc_txn;
 	pthread_mutex_t mc_mutex;
@@ -113,7 +113,7 @@ int ESECT fds_db_copyfd0(FDS_db *env, HANDLE fd);
  * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
  * @return Error code from writer thread.
  */
-int ESECT fds_db_cthr_toggle(mdb_copy *my, int adjust);
+int ESECT fds_db_cthr_toggle(fds_copy *my, int adjust);
 
 /** Depth-first tree traversal for compacting copy.
  * @param[in] my control structure.
@@ -121,4 +121,4 @@ int ESECT fds_db_cthr_toggle(mdb_copy *my, int adjust);
  * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags);
+int ESECT fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags);

@@ -29,17 +29,17 @@
 // Purpose: Merge source page into destination page during tree rebalancing after deletion
 // Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
 // Internal: Handles LEAF2 specially; finds lowest key for branch node 0; recursively rebalances parent
-int mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
+int fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
 
 // Purpose: Rebalance B-tree after deletion when page fill drops below threshold
 // Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
 // Internal: Branch pages need min 2 keys; leaf pages need min 1 key; prefers key movement over merge
-int mdb_rebalance(FDS_cursor *mc);
+int fds_rebalance(FDS_cursor *mc);
 
 // Purpose: Split a full page and insert a new node, creating right sibling
 // Public: Updates cursor to new location; sets FDS_TXN_ERROR on failure; returns 0 on success
 // Internal: May create new root (increasing depth); split point biased for sequential inserts (FDS_APPEND)
-int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
+int fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
 				pgno_t newpgno, unsigned int nflags);
 
 /*============================================================================

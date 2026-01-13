@@ -46,9 +46,9 @@
  *============================================================================*/
 
 #ifdef _WIN32
-SECURITY_DESCRIPTOR mdb_null_sd;
-SECURITY_ATTRIBUTES mdb_all_sa;
-int mdb_sec_inited;
+SECURITY_DESCRIPTOR fds_null_sd;
+SECURITY_ATTRIBUTES fds_all_sa;
+int fds_sec_inited;
 #endif
 
 /*============================================================================
@@ -75,10 +75,10 @@ fds_version(int *major, int *minor, int *patch)
 #ifndef NDEBUG
 
 // Purpose: Handle assertion failures by formatting message, calling user callback, and aborting.
-// Internal: Called via mdb_assert/mdb_tassert macros when assertions are enabled (!NDEBUG).
+// Internal: Called via mdb_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
 void ESECT
-mdb_assert_fail(FDS_db *env, const char *expr_txt,
+fds_assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line)
 {
 	char buf[400];
@@ -117,7 +117,7 @@ fds_dbg_pgno(FDS_page *mp)
 // Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
 //           "FDS_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
 char *
-mdb_dkey(FDS_val *key, char *buf)
+fds_dkey(FDS_val *key, char *buf)
 {
 	if (!key)
 		return (char *)"";
@@ -144,10 +144,10 @@ mdb_dkey(FDS_val *key, char *buf)
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 static char *
-mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
+fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
-		mdb_dkey(data, buf+1);
+		fds_dkey(data, buf+1);
 		*buf = '[';
 		strcpy(buf + data->mv_size * 2 + 1, "]");
 	} else
@@ -246,7 +246,7 @@ fds_page_list(FDS_page *mp)
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
-static void mdb_audit(FDS_txn *txn)
+static void fds_audit(FDS_txn *txn)
 {
 	FDS_cursor mc;
 	FDS_val key, data;
@@ -256,7 +256,7 @@ static void mdb_audit(FDS_txn *txn)
 	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 	while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
 		freecount += *(FDS_ID *)data.mv_data;
-	mdb_tassert(txn, rc == FDS_NOTFOUND);
+	fds_tassert(txn, rc == FDS_NOTFOUND);
 
 	FDS_ID count = 0;
 	for (FDS_tid i = 0; i < txn->mt_numdbs; i++) {
@@ -283,7 +283,7 @@ static void mdb_audit(FDS_txn *txn)
 					}
 				}
 			}
-			mdb_tassert(txn, rc == FDS_NOTFOUND);
+			fds_tassert(txn, rc == FDS_NOTFOUND);
 		}
 	}
 	if (freecount + count + NUM_METAS != txn->mt_next_pgno) {
@@ -355,7 +355,7 @@ fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
 // Internal: Uses GetOverlappedResult trick to leverage OS's internal conversion.
 //           Called after NtCreateSection/NtMapViewOfSection failures.
 DWORD
-mdb_nt2win32(NTSTATUS st)
+fds_nt2win32(NTSTATUS st)
 {
 	OVERLAPPED o = {};
 	DWORD br;
@@ -372,16 +372,16 @@ mdb_nt2win32(NTSTATUS st)
 #ifdef _WIN32
 // Purpose: Copy a wide-character filename string (Windows-only).
 // Internal: Wrapper around wmemcpy that includes null terminator. POSIX uses strcpy directly.
-static void mdb_name_cpy(mdb_nchar_t *dst, const mdb_nchar_t *src) {
+static void fds_name_cpy(fds_nchar_t *dst, const fds_nchar_t *src) {
 	const size_t len = wcslen(src) + 1;
 	wmemcpy(dst, src, len);
 }
 #else
-# define mdb_name_cpy	strcpy	/**< Copy name (#mdb_nchar_t string) */
+# define fds_name_cpy	strcpy	/**< Copy name (#fds_nchar_t string) */
 #endif
 
 /** Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR] */
-static const mdb_nchar_t *const fds_suffixes[2][2] = {
+static const fds_nchar_t *const fds_suffixes[2][2] = {
 	{ FDS_FNAME("/data.mdb"), FDS_FNAME("")      },
 	{ FDS_FNAME("/lock.mdb"), FDS_FNAME("-lock") }
 };
@@ -419,7 +419,7 @@ fds_fname_init(const char *path, unsigned envflags, FDS_name *fname)
 // Public: Returns FDS_SUCCESS or system error code. Size returned via output parameter.
 // Internal: Uses GetFileSizeEx on Windows, fstat on POSIX.
 int ESECT
-mdb_fsize(HANDLE fd, mdb_size_t *size)
+fds_fsize(HANDLE fd, fds_size_t *size)
 {
 #ifdef _WIN32
 	LARGE_INTEGER fsize = {};
@@ -446,7 +446,7 @@ mdb_fsize(HANDLE fd, mdb_size_t *size)
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
 fds_fopen(const FDS_db *env, FDS_name *fname,
-	enum fds_fopen_type which, mdb_mode_t mode,
+	enum fds_fopen_type which, fds_mode_t mode,
 	HANDLE *res)
 {
 	int rc = FDS_SUCCESS;
@@ -461,7 +461,7 @@ fds_fopen(const FDS_db *env, FDS_name *fname,
 #endif
 
 	if (fname->mn_alloced)		/* modifiable copy */
-		mdb_name_cpy(fname->mn_val + fname->mn_len,
+		fds_name_cpy(fname->mn_val + fname->mn_len,
 			fds_suffixes[which==FDS_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
 
 	/* The directory must already exist.  Usually the file need not.
@@ -624,7 +624,7 @@ fds_db_map(FDS_db *env, void *addr)
 	rc = NtCreateSection(&mh, access, nullptr, nullptr, secprot, SEC_RESERVE, env->me_fd);
 #endif
 	if (rc)
-		return static_cast<int>(mdb_nt2win32(rc));
+		return static_cast<int>(fds_nt2win32(rc));
 	map = addr;
 #ifdef FDS_VL32
 	msize = NUM_METAS * env->me_psize;
@@ -636,7 +636,7 @@ fds_db_map(FDS_db *env, void *addr)
 	NtClose(mh);
 #endif
 	if (rc)
-		return static_cast<int>(mdb_nt2win32(rc));
+		return static_cast<int>(fds_nt2win32(rc));
 	env->me_map = (char *)map;
 #else
 	int mmap_flags = MAP_SHARED;
@@ -704,7 +704,7 @@ fds_db_map(FDS_db *env, void *addr)
 // Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for FDS_VL32).
 //           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
 int ESECT
-fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
+fds_db_set_mapsize(FDS_db *env, fds_size_t size)
 {
 	/* If env is already open, caller is responsible for making
 	 * sure there are no active txns.
@@ -717,7 +717,7 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 			size = meta->mm_mapsize;
 		{
 			/* Silently round up to minimum if the size is too small */
-			const mdb_size_t minsize = (meta->mm_last_pg + 1) * env->me_psize;
+			const fds_size_t minsize = (meta->mm_last_pg + 1) * env->me_psize;
 			if (size < minsize)
 				size = minsize;
 		}
@@ -866,7 +866,7 @@ fds_db_get_path(FDS_db *env, const char **arg)
 //         Caller must not close this handle. Useful for flock() or other file operations.
 // Internal: Returns me_fd, the main data file handle opened during fds_db_open.
 int ESECT
-fds_db_get_fd(FDS_db *env, mdb_filehandle_t *arg)
+fds_db_get_fd(FDS_db *env, fds_filehandle_t *arg)
 {
 	if (!env || !arg)
 		return EINVAL;
@@ -1081,7 +1081,7 @@ fds_db_write_meta(FDS_txn* txn)
 	FDS_db* const env = txn->mt_env;
 	const unsigned flags = txn->mt_flags | env->me_flags;
 	FDS_meta* const mp = env->me_metas[toggle];
-	mdb_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
+	fds_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
 	/* Persist any increases of mapsize config */
 	if (mapsize < env->me_mapsize)
 		mapsize = env->me_mapsize;
@@ -1310,13 +1310,13 @@ fds_db_reader_dest(void *ptr)
  *	in a single process, for now. They can override this if needed.
  */
 pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
-int mdb_tls_nkeys;
+int fds_tls_nkeys;
 
 // Purpose: Windows TLS callback to clean up reader slots when threads exit.
 // Public: Not called directly; registered in PE TLS directory via .CRT$XLB section.
 // Internal: On DLL_THREAD_DETACH, iterates all registered TLS keys and calls fds_db_reader_dest
 //   for each reader slot. Mimics pthread_key_create destructor behavior missing on Windows.
-static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
+static void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
 	(void)module;
 	(void)ptr;
@@ -1324,7 +1324,7 @@ static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 	case DLL_PROCESS_ATTACH: break;
 	case DLL_THREAD_ATTACH: break;
 	case DLL_THREAD_DETACH:
-		for (int i = 0; i < mdb_tls_nkeys; i++) {
+		for (int i = 0; i < fds_tls_nkeys; i++) {
 			FDS_reader *const r = (FDS_reader *)pthread_getspecific(fds_tls_keys[i]);
 			if (r) {
 				fds_db_reader_dest(r);
@@ -1337,27 +1337,27 @@ static void NTAPI mdb_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 }
 #ifdef __GNUC__
 #ifdef _WIN64
-const PIMAGE_TLS_CALLBACK mdb_tls_cbp __attribute__((section (".CRT$XLB"))) = mdb_tls_callback;
+const PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = fds_tls_callback;
 #else
-PIMAGE_TLS_CALLBACK mdb_tls_cbp __attribute__((section (".CRT$XLB"))) = mdb_tls_callback;
+PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = fds_tls_callback;
 #endif
 #else
 #ifdef _WIN64
 /* Force some symbol references.
  *	_tls_used forces the linker to create the TLS directory if not already done
- *	mdb_tls_cbp prevents whole-program-optimizer from dropping the symbol.
+ *	fds_tls_cbp prevents whole-program-optimizer from dropping the symbol.
  */
 #pragma comment(linker, "/INCLUDE:_tls_used")
-#pragma comment(linker, "/INCLUDE:mdb_tls_cbp")
+#pragma comment(linker, "/INCLUDE:fds_tls_cbp")
 #pragma const_seg(".CRT$XLB")
-extern "C" const PIMAGE_TLS_CALLBACK mdb_tls_cbp;
-extern "C" const PIMAGE_TLS_CALLBACK mdb_tls_cbp = mdb_tls_callback;
+extern "C" const PIMAGE_TLS_CALLBACK fds_tls_cbp;
+extern "C" const PIMAGE_TLS_CALLBACK fds_tls_cbp = fds_tls_callback;
 #pragma const_seg()
 #else	/* _WIN32 */
 #pragma comment(linker, "/INCLUDE:__tls_used")
-#pragma comment(linker, "/INCLUDE:_mdb_tls_cbp")
+#pragma comment(linker, "/INCLUDE:_fds_tls_cbp")
 #pragma data_seg(".CRT$XLB")
-extern "C" PIMAGE_TLS_CALLBACK mdb_tls_cbp = mdb_tls_callback;
+extern "C" PIMAGE_TLS_CALLBACK fds_tls_cbp = fds_tls_callback;
 #pragma data_seg()
 #endif	/* WIN 32/64 */
 #endif	/* !__GNUC__ */
@@ -1511,12 +1511,12 @@ fds_db_excl_lock(FDS_db *env, int *excl)
  * @param[in] len	length of value
  * @return 64 bit hash
  */
-static mdb_hash_t
-mdb_hash(const void *val, size_t len)
+static fds_hash_t
+fds_hash(const void *val, size_t len)
 {
 	const unsigned char *s = (const unsigned char *) val;
 	const unsigned char *const end = s + len;
-	mdb_hash_t hval = 0xcbf29ce484222325ULL;
+	fds_hash_t hval = 0xcbf29ce484222325ULL;
 	/*
 	 * FNV-1a hash each octet of the buffer
 	 */
@@ -1541,13 +1541,13 @@ mdb_hash(const void *val, size_t len)
  * @param[in] str string to hash
  * @param[out] encbuf an array of 11 chars to hold the hash
  */
-static const char mdb_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
+static const char fds_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
 
 static void ESECT
-mdb_pack85(unsigned long long l, char *out)
+fds_pack85(unsigned long long l, char *out)
 {
 	for (int i = 0; i < 10 && l; i++) {
-		*out++ = mdb_a85[l % 85];
+		*out++ = fds_a85[l % 85];
 		l /= 85;
 	}
 	*out = '\0';
@@ -1567,7 +1567,7 @@ fds_db_mname_init(FDS_db *env)
 {
 	char *const nm = env->me_mutexname;
 	memcpy(nm, MUTEXNAME_PREFIX, sizeof(MUTEXNAME_PREFIX));
-	mdb_pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
+	fds_pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
 }
 
 #endif /* FDS_USE_HASH */
@@ -1627,10 +1627,10 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 		env->me_flags |= FDS_ENV_TXKEY;
 #ifdef _WIN32
 		/* Windows TLS callbacks need help finding their TLS info. */
-		if (mdb_tls_nkeys >= MAX_TLS_KEYS) {
+		if (fds_tls_nkeys >= MAX_TLS_KEYS) {
 			return FDS_TLS_FULL;
 		}
-		fds_tls_keys[mdb_tls_nkeys++] = env->me_txkey;
+		fds_tls_keys[fds_tls_nkeys++] = env->me_txkey;
 #endif
 	}
 
@@ -1683,24 +1683,24 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 			DWORD nlow;
 		} idbuf;
 
-		if (!mdb_sec_inited) {
-			InitializeSecurityDescriptor(&mdb_null_sd,
+		if (!fds_sec_inited) {
+			InitializeSecurityDescriptor(&fds_null_sd,
 				SECURITY_DESCRIPTOR_REVISION);
-			SetSecurityDescriptorDacl(&mdb_null_sd, TRUE, nullptr, FALSE);
-			mdb_all_sa.nLength = sizeof(SECURITY_ATTRIBUTES);
-			mdb_all_sa.bInheritHandle = FALSE;
-			mdb_all_sa.lpSecurityDescriptor = &mdb_null_sd;
-			mdb_sec_inited = 1;
+			SetSecurityDescriptorDacl(&fds_null_sd, TRUE, nullptr, FALSE);
+			fds_all_sa.nLength = sizeof(SECURITY_ATTRIBUTES);
+			fds_all_sa.bInheritHandle = FALSE;
+			fds_all_sa.lpSecurityDescriptor = &fds_null_sd;
+			fds_sec_inited = 1;
 		}
 		if (!GetFileInformationByHandle(env->me_lfd, &stbuf)) return ErrCode();
 		idbuf.volume = stbuf.dwVolumeSerialNumber;
 		idbuf.nhigh  = stbuf.nFileIndexHigh;
 		idbuf.nlow   = stbuf.nFileIndexLow;
-		env->me_txns->mti_mutexid = mdb_hash(&idbuf, sizeof(idbuf));
+		env->me_txns->mti_mutexid = fds_hash(&idbuf, sizeof(idbuf));
 		fds_db_mname_init(env);
-		env->me_rmutex = CreateMutexA(&mdb_all_sa, FALSE, MUTEXNAME(env, 'r'));
+		env->me_rmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'r'));
 		if (!env->me_rmutex) return ErrCode();
-		env->me_wmutex = CreateMutexA(&mdb_all_sa, FALSE, MUTEXNAME(env, 'w'));
+		env->me_wmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'w'));
 		if (!env->me_wmutex) return ErrCode();
 #elif defined(FDS_USE_POSIX_SEM)
 		struct stat stbuf;
@@ -1716,12 +1716,12 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 		memset(&idbuf, 0, sizeof(idbuf));
 		idbuf.dev = stbuf.st_dev;
 		idbuf.ino = stbuf.st_ino;
-		env->me_txns->mti_mutexid = mdb_hash(&idbuf, sizeof(idbuf))
+		env->me_txns->mti_mutexid = fds_hash(&idbuf, sizeof(idbuf))
 #ifdef FDS_SHORT_SEMNAMES
 			/* Max 9 base85-digits.  We truncate here instead of in
 			 * fds_db_mname_init() to keep the latter portable.
 			 */
-			% ((mdb_hash_t)85*85*85*85*85*85*85*85*85)
+			% ((fds_hash_t)85*85*85*85*85*85*85*85*85)
 #endif
 			;
 		fds_db_mname_init(env);
@@ -1949,7 +1949,7 @@ fds_db_open2(FDS_db *env, int prev)
 		/* Make sure mapsize >= committed data size.  Even when using
 		 * mm_mapsize, which could be broken in old files (ITS#7789).
 		 */
-		const mdb_size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
+		const fds_size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
 		if (env->me_mapsize < minsize)
 			env->me_mapsize = minsize;
 	}
@@ -2053,7 +2053,7 @@ static void ESECT fds_db_close1(FDS_db *env);
 //   10. Allocate write transaction structure (me_txn0) for read-write mode
 //   On error: calls fds_db_close0 for cleanup before returning
 int ESECT
-fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
+fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode)
 {
 	if (env->me_fd!=INVALID_HANDLE_VALUE || (flags & ~(CHANGEABLE|CHANGELESS)))
 		return EINVAL;
@@ -2082,7 +2082,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		if (rc) {
 			fds_db_close0(env, excl);
 		}
-		mdb_fname_destroy(fname);
+		fds_fname_destroy(fname);
 	});
 
 #ifdef FDS_VL32
@@ -2125,7 +2125,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 	}
 #endif
 
-	env->me_path = mdb_strdup(path);
+	env->me_path = fds_strdup(path);
 	env->me_dbxs = (FDS_dbx *)calloc(env->me_maxdbs, sizeof(FDS_dbx));
 	env->me_dbflags = (uint16_t *)calloc(env->me_maxdbs, sizeof(uint16_t));
 	env->me_dbiseqs = (unsigned int *)calloc(env->me_maxdbs, sizeof(unsigned int));
@@ -2271,10 +2271,10 @@ fds_db_close0(FDS_db *env, int excl)
 		pthread_key_delete(env->me_txkey);
 #ifdef _WIN32
 		/* Delete our key from the global list */
-		for (int i=0; i<mdb_tls_nkeys; i++)
+		for (int i=0; i<fds_tls_nkeys; i++)
 			if (fds_tls_keys[i] == env->me_txkey) {
-				fds_tls_keys[i] = fds_tls_keys[mdb_tls_nkeys-1];
-				mdb_tls_nkeys--;
+				fds_tls_keys[i] = fds_tls_keys[fds_tls_nkeys-1];
+				fds_tls_nkeys--;
 				break;
 			}
 #endif
@@ -2587,7 +2587,7 @@ fds_reader_check(FDS_db *env, int *dead)
 int ESECT
 fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 {
-	const mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
+	const fds_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
 	unsigned int rdrs = env->me_txns->mti_numreaders;
 	FDS_PID_T *const pids = (FDS_PID_T *)malloc((rdrs+1) * sizeof(FDS_PID_T));
 	if (!pids)
@@ -2641,7 +2641,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
 //      with FDS_FATAL_ERROR if our own txn was active (it's now invalid)
 //   2. Call fds_reader_check0 to clear dead readers (with rlocked set appropriately)
-//   3. Call mdb_mutex_consistent to mark mutex recovered
+//   3. Call fds_mutex_consistent to mark mutex recovered
 //   4. On any recovery failure, unlock mutex and return error
 //   For other errors: just log and return the error code.
 /** Handle #LOCK_MUTEX0() failure.
@@ -2652,7 +2652,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
 int ESECT
-fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
+fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 {
 	if (rc == FDS_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
@@ -2675,7 +2675,7 @@ fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 			(rc ? "this process' env is hosed" : "recovering")));
 		int rc2 = fds_reader_check0(env, rlocked, nullptr);
 		if (rc2 == 0)
-			rc2 = mdb_mutex_consistent(mutex);
+			rc2 = fds_mutex_consistent(mutex);
 		if (rc || (rc = rc2)) {
 			DPRINTF(("LOCK_MUTEX recovery failed, %s", fds_strerror(rc)));
 			UNLOCK_MUTEX(mutex);

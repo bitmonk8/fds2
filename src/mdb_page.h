@@ -279,7 +279,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  * Page Split Flag
  *============================================================================*/
 
-// Purpose: Flag for mdb_page_split() indicating key replacement rather than insertion
+// Purpose: Flag for fds_page_split() indicating key replacement rather than insertion
 #define FDS_SPLIT_REPLACE	FDS_APPENDDUP	/**< newkey is not new */
 
 /*============================================================================
@@ -326,7 +326,7 @@ void fds_dpage_free(FDS_db *env, FDS_page *dp);
 /** Free all dirty pages in a transaction's dirty list.
  * @param[in] txn the transaction handle
  */
-void mdb_dlist_free(FDS_txn *txn);
+void fds_dlist_free(FDS_txn *txn);
 
 /** Copy a page.
  * @param[in] dst the destination page
@@ -361,7 +361,7 @@ int fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp);
  * @param[in] mc cursor pointing to the page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_touch(FDS_cursor *mc);
+int fds_page_touch(FDS_cursor *mc);
 
 /** Return a page to the free list.
  * Mark page as loosely dirty, for reuse in this txn.
@@ -394,21 +394,21 @@ int fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
 int fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret);
 
 /** Spill dirty pages to disk when txn's dirty list is too large.
- * Write some dirty pages to disk, and call #mdb_pages_xkeep() to keep
+ * Write some dirty pages to disk, and call #fds_pages_xkeep() to keep
  * pages that should remain dirty.
  * @param[in] m0 cursor
  * @param[in] key if non-NULL, key being added
  * @param[in] data if non-NULL, data being added
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
+int fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
 
 /** Flush (write to disk) a sorted list of dirty pages.
  * @param[in] txn the transaction handle
  * @param[in] keep number of pages to keep in dirty list
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_flush(FDS_txn *txn, int keep);
+int fds_page_flush(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Page Search Functions
@@ -445,7 +445,7 @@ int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
  * @param[in] cdst cursor pointing to destination page
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
+int fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
 
 /** Split a page.
  * @param[in] mc cursor for the page
@@ -455,7 +455,7 @@ int mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
  * @param[in] nflags flags for the new node
  * @return 0 on success, non-zero on failure.
  */
-int mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
+int fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
 				pgno_t newpgno, unsigned int nflags);
 
 /*----------------------------------------------------------------------------
@@ -489,7 +489,7 @@ void fds_cursor_unref(FDS_cursor *mc);
  * @param[in] all if true, mark all matching pages
  * @return 0 on success, non-zero on failure.
  */
-int mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
+int fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
 
 /*----------------------------------------------------------------------------
  * Debug Helper Functions
@@ -513,7 +513,7 @@ const char *fds_leafnode_type(FDS_node *n);
  * @param[in] buf the buffer to write into. Should always be #DKBUF.
  * @return The key in hexadecimal form.
  */
-char *mdb_dkey(FDS_val *key, char *buf);
+char *fds_dkey(FDS_val *key, char *buf);
 
 /** Display all the keys in the page.
  * Debug function to dump page contents to stderr.

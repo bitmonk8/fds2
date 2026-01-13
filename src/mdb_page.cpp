@@ -49,7 +49,7 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 		 * while in the process of rebalancing a FreeDB branch page; we must
 		 * let that proceed. ITS#8336
 		 */
-		mdb_cassert(mc, !mc->mc_dbi || NUMKEYS(mp) > 1);
+		fds_cassert(mc, !mc->mc_dbi || NUMKEYS(mp) > 1);
 		DPRINTF(("found index 0 to page %" Yu, NODEPGNO(NODEPTR(mp, 0))));
 
 		if (flags & (FDS_PS_FIRST|FDS_PS_LAST)) {
@@ -73,14 +73,14 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 			else {
 				i = mc->mc_ki[mc->mc_top];
 				if (!exact) {
-					mdb_cassert(mc, i > 0);
+					fds_cassert(mc, i > 0);
 					i--;
 				}
 			}
 			DPRINTF(("following index %u for key [%s]", i, DKEY(key)));
 		}
 
-		mdb_cassert(mc, i < NUMKEYS(mp));
+		fds_cassert(mc, i < NUMKEYS(mp));
 		node = NODEPTR(mp, i);
 
 		{
@@ -98,7 +98,7 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 
 ready:
 		if (flags & FDS_PS_MODIFY) {
-			const int rc = mdb_page_touch(mc);
+			const int rc = fds_page_touch(mc);
 			if (rc != 0)
 				return rc;
 			mp = mc->mc_pg[mc->mc_top];
@@ -215,7 +215,7 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 			return FDS_NOTFOUND;
 		}
 
-		mdb_cassert(mc, root > 1);
+		fds_cassert(mc, root > 1);
 		if (!mc->mc_pg[0] || mc->mc_pg[0]->mp_pgno != root) {
 #ifdef FDS_VL32
 			if (mc->mc_pg[0])
@@ -239,7 +239,7 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 			DDBI(mc), root, mc->mc_pg[0]->mp_flags));
 
 		if (flags & FDS_PS_MODIFY) {
-			const int touchRc = mdb_page_touch(mc);
+			const int touchRc = fds_page_touch(mc);
 			if (touchRc)
 				return touchRc;
 		}

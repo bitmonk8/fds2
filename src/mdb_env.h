@@ -20,7 +20,7 @@
 #pragma once
 
 #include "mdb_internal.h"
-#include "mdb_lock.h"      /* For FDS_txninfo, mdb_mutex_t */
+#include "mdb_lock.h"      /* For FDS_txninfo, fds_mutex_t */
 #include "mdb_meta.h"      /* For FDS_meta, FDS_pgstate */
 #include "mdb_txn.h"       /* For FDS_txn, FDS_dbx */
 #include "mdb_page.h"      /* For FDS_page */
@@ -69,7 +69,7 @@ struct FDS_db {
 	void		*me_pbuf;		/**< scratch area for DUPSORT put() */
 	FDS_txn		*me_txn;		/**< current write transaction */
 	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
-	mdb_size_t	me_mapsize;		/**< size of the data memory map */
+	fds_size_t	me_mapsize;		/**< size of the data memory map */
 	FDS_OFF_T	me_size;		/**< current file size */
 	pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
 	FDS_dbx		*me_dbxs;		/**< array of static DB info */
@@ -102,8 +102,8 @@ struct FDS_db {
 #	define		me_rmutex	me_txns->mti_rmutex /**< Shared reader lock */
 #	define		me_wmutex	me_txns->mti_wmutex /**< Shared writer lock */
 #else
-	mdb_mutex_t	me_rmutex;
-	mdb_mutex_t	me_wmutex;
+	fds_mutex_t	me_rmutex;
+	fds_mutex_t	me_wmutex;
 # if defined(_WIN32) || defined(FDS_USE_POSIX_SEM)
 	/** Half-initialized name of mutexes, to be completed by #MUTEXNAME() */
 	char		me_mutexname[sizeof(MUTEXNAME_PREFIX) + 11];
@@ -144,9 +144,9 @@ union FDS_metabuf {
  *============================================================================*/
 
 #ifdef _WIN32
-extern SECURITY_DESCRIPTOR mdb_null_sd;
-extern SECURITY_ATTRIBUTES mdb_all_sa;
-extern int mdb_sec_inited;
+extern SECURITY_DESCRIPTOR fds_null_sd;
+extern SECURITY_ATTRIBUTES fds_all_sa;
+extern int fds_sec_inited;
 #endif
 
 /*============================================================================
@@ -197,29 +197,29 @@ int fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 // Native filename character type: wchar_t on Windows (UTF-16), char on Unix.
 // Used by FDS_name and fds_fopen for cross-platform file operations.
 #ifdef _WIN32
-typedef wchar_t	mdb_nchar_t;
+typedef wchar_t	fds_nchar_t;
 # define FDS_FNAME(str)	L##str
 #else
 /** Character type for file names: char on Unix, wchar_t on Windows */
-typedef char	mdb_nchar_t;
-# define FDS_FNAME(str)	str		/**< #mdb_nchar_t[] string literal */
+typedef char	fds_nchar_t;
+# define FDS_FNAME(str)	str		/**< #fds_nchar_t[] string literal */
 #endif
 
 // Filename wrapper for cross-platform path handling. Stores the base path
 // with room for suffix appending (e.g., "-lock"). On Windows, converts
-// UTF-8 to UTF-16; on Unix, stores char* directly. Free with mdb_fname_destroy().
-/** Filename - string of #mdb_nchar_t[] */
+// UTF-8 to UTF-16; on Unix, stores char* directly. Free with fds_fname_destroy().
+/** Filename - string of #fds_nchar_t[] */
 struct FDS_name {
 	int mn_len;					/**< Length  */
 	int mn_alloced;				/**< True if #mn_val was malloced */
-	mdb_nchar_t	*mn_val;		/**< Contents */
+	fds_nchar_t	*mn_val;		/**< Contents */
 };
 
 /** Max string length in #fds_suffixes[] */
 constexpr int FDS_SUFFLEN = 9;
 
 /** Destroy \b fname from #fds_fname_init() */
-#define mdb_fname_destroy(fname) \
+#define fds_fname_destroy(fname) \
 	do { if ((fname).mn_alloced) free((fname).mn_val); } while (0)
 
 #ifdef O_CLOEXEC /* POSIX.1-2008: Set FD_CLOEXEC atomically at open() */
@@ -254,7 +254,7 @@ enum fds_fopen_type {
  *============================================================================*/
 
 /** Set up filename + scratch area for filename suffix, for opening files.
- * It should be freed with #mdb_fname_destroy().
+ * It should be freed with #fds_fname_destroy().
  * On Windows, paths are converted from char *UTF-8 to wchar_t *UTF-16.
  */
 int fds_fname_init(const char *path, unsigned envflags, FDS_name *fname);
@@ -269,7 +269,7 @@ int fds_fname_init(const char *path, unsigned envflags, FDS_name *fname);
  * @return 0 on success, non-zero on failure.
  */
 int fds_fopen(const FDS_db *env, FDS_name *fname,
-	enum fds_fopen_type which, mdb_mode_t mode,
+	enum fds_fopen_type which, fds_mode_t mode,
 	HANDLE *res);
 
 /** Get the size of an open file.
@@ -277,7 +277,7 @@ int fds_fopen(const FDS_db *env, FDS_name *fname,
  * @param[out] size The size of the file.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_fsize(HANDLE fd, mdb_size_t *size);
+int fds_fsize(HANDLE fd, fds_size_t *size);
 
 /** Map the database file.
  * @param[in] env The environment handle.
@@ -288,7 +288,7 @@ int fds_db_map(FDS_db *env, void *addr);
 
 #ifdef _WIN32
 /** @brief Map a result from an NTAPI call to WIN32. */
-DWORD mdb_nt2win32(NTSTATUS st);
+DWORD fds_nt2win32(NTSTATUS st);
 
 /** Convert UTF-8 to UTF-16 (Windows only) */
 int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
@@ -388,7 +388,7 @@ int fds_db_open2(FDS_db *env, int prev);
 extern pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
 
 /** Number of active TLS keys. */
-extern int mdb_tls_nkeys;
+extern int fds_tls_nkeys;
 #endif /* _WIN32 */
 
 /*============================================================================
@@ -430,5 +430,5 @@ int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
  * @param[in] rc LOCK_MUTEX0() error (nonzero).
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
-int fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
+int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 #endif

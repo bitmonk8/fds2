@@ -274,7 +274,7 @@ void child()
 			E(fds_db_set_max_tables(ep->renv, maxdbs));
 		} else if (!strncmp(ptr, SCMP("fds_db_set_mapsize"))) {
 			void *tenv = NULL;
-			mdb_size_t mapsize = 0;
+			fds_size_t mapsize = 0;
 			sscanf(ptr+SOFF("fds_db_set_mapsize"), "%p, %"FDS_SCNy(u), &tenv, &mapsize);
 			envpair *const ep = findenv(tenv);
 			E(fds_db_set_mapsize(ep->renv, mapsize));

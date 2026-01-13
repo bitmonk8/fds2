@@ -87,7 +87,7 @@ struct FDS_xcursor {
  * depend only on the parent DB.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
  */
-void mdb_xcursor_init0(FDS_cursor *mc);
+void fds_xcursor_init0(FDS_cursor *mc);
 
 /** Final setup of a sorted-dups cursor.
  *	Sets up the fields that depend on the data from the main cursor.
