@@ -1,4 +1,4 @@
-/* mdb_load.c - memory-mapped database load tool */
+/* load.cpp - database load tool */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

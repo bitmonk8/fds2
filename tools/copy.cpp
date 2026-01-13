@@ -1,4 +1,4 @@
-/* mdb_copy.c - memory-mapped database backup tool */
+/* copy.cpp - database backup tool */
 /*
  * Copyright 2012-2021 Howard Chu, Symas Corp.
  * All rights reserved.

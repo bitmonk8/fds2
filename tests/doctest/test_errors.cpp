@@ -1,5 +1,5 @@
 /**
- * @file test_mdb_errors.cpp
+ * @file test_errors.cpp
  * @brief Tests for LMDB error conditions: FDS_MAP_FULL, FDS_BAD_VALSIZE, FDS_BAD_TXN
  */
 

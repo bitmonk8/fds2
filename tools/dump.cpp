@@ -1,4 +1,4 @@
-/* mdb_dump.c - memory-mapped database dump tool */
+/* dump.cpp - database dump tool */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

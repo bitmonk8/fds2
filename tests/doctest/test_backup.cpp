@@ -1,5 +1,5 @@
 /**
- * @file test_mdb_backup.cpp
+ * @file test_backup.cpp
  * @brief Tests for LMDB backup and sync operations
  *
  * Covers:

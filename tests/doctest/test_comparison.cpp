@@ -1,5 +1,5 @@
 /**
- * @file test_mdb_comparison.cpp
+ * @file test_comparison.cpp
  * @brief Tests for LMDB comparison functions
  *
  * Covers:

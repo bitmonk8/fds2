@@ -119,9 +119,9 @@ lmdb_dep = declare_dependency(
 # Utility programs
 utilities = [
   'fds_stat',
-  'mdb_copy',
-  'mdb_dump',
-  'mdb_load',
+  'copy',
+  'dump',
+  'load',
   'fds_drop',
 ]
 
@@ -153,22 +153,22 @@ doctest_inc = include_directories('include', src_dir)
 
 doctest_sources = files(
   tests_dir / 'doctest' / 'test_main.cpp',
-  tests_dir / 'doctest' / 'test_lmdb_basic.cpp',
-  tests_dir / 'doctest' / 'test_mdb_basic_ops.cpp',
-  tests_dir / 'doctest' / 'test_mdb_subdbs.cpp',
-  tests_dir / 'doctest' / 'test_mdb_dupsort.cpp',
-  tests_dir / 'doctest' / 'test_mdb_dupfixed.cpp',
-  tests_dir / 'doctest' / 'test_mdb_cursor_put.cpp',
-  tests_dir / 'doctest' / 'test_mdb_integerkey.cpp',
-  tests_dir / 'doctest' / 'test_mdb_env_config.cpp',
-  tests_dir / 'doctest' / 'test_mdb_txn.cpp',
-  tests_dir / 'doctest' / 'test_mdb_cursor_ops.cpp',
-  tests_dir / 'doctest' / 'test_mdb_database.cpp',
-  tests_dir / 'doctest' / 'test_mdb_backup.cpp',
-  tests_dir / 'doctest' / 'test_mdb_comparison.cpp',
-  tests_dir / 'doctest' / 'test_mdb_readers.cpp',
-  tests_dir / 'doctest' / 'test_mdb_errors.cpp',
-  tests_dir / 'doctest' / 'test_mdb_write_flags.cpp',
+  tests_dir / 'doctest' / 'test_basic.cpp',
+  tests_dir / 'doctest' / 'test_basic_ops.cpp',
+  tests_dir / 'doctest' / 'test_subdbs.cpp',
+  tests_dir / 'doctest' / 'test_dupsort.cpp',
+  tests_dir / 'doctest' / 'test_dupfixed.cpp',
+  tests_dir / 'doctest' / 'test_cursor_put.cpp',
+  tests_dir / 'doctest' / 'test_integerkey.cpp',
+  tests_dir / 'doctest' / 'test_env_config.cpp',
+  tests_dir / 'doctest' / 'test_txn.cpp',
+  tests_dir / 'doctest' / 'test_cursor_ops.cpp',
+  tests_dir / 'doctest' / 'test_database.cpp',
+  tests_dir / 'doctest' / 'test_backup.cpp',
+  tests_dir / 'doctest' / 'test_comparison.cpp',
+  tests_dir / 'doctest' / 'test_readers.cpp',
+  tests_dir / 'doctest' / 'test_errors.cpp',
+  tests_dir / 'doctest' / 'test_write_flags.cpp',
 )
 
 executable('doctest_runner',

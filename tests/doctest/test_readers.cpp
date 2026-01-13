@@ -1,5 +1,5 @@
 /**
- * @file test_mdb_readers.cpp
+ * @file test_readers.cpp
  * @brief Tests for LMDB reader management functions
  *
  * Covers:

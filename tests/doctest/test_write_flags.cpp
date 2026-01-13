@@ -1,5 +1,5 @@
 /**
- * @file test_mdb_write_flags.cpp
+ * @file test_write_flags.cpp
  * @brief Tests for LMDB write flags: FDS_RESERVE, FDS_APPEND, FDS_APPENDDUP, FDS_MULTIPLE
  */
 

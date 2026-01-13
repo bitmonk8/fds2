@@ -1,5 +1,5 @@
 /**
- * @file test_mdb_database.cpp
+ * @file test_database.cpp
  * @brief Tests for LMDB database management functions: fds_table_drop,
  *        fds_table_flags, fds_set_compare, fds_set_dupsort
  */
