@@ -50,7 +50,7 @@ TEST_CASE("fds_db_info tracks transaction ID after writes") {
     FDS_val key = {sizeof(kbuf), kbuf};
     FDS_val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     FDS_dbinfo info_after{};

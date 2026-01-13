@@ -22,7 +22,7 @@
 #include "mdb_node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
 #include "mdb_cursor.h"  /* For FDS_cursor, fds_cursor_init, fds_cursor_sibling */
 #include "mdb_xcursor.h" /* For MDB_xcursor */
-#include "mdb_util.h"    /* For mdb_strerror */
+#include "mdb_util.h"    /* For fds_strerror */
 #include "mdb_scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
 
 #ifdef BROKEN_FDATASYNC
@@ -60,7 +60,7 @@ int mdb_sec_inited;
 // Public: Output params may be NULL if not needed. Returns pointer to static version string.
 //         Thread-safe, can be called at any time without an environment.
 char * ESECT
-mdb_version(int *major, int *minor, int *patch)
+fds_version(int *major, int *minor, int *patch)
 {
 	if (major) *major = MDB_VERSION_MAJOR;
 	if (minor) *minor = MDB_VERSION_MINOR;
@@ -310,7 +310,7 @@ static void mdb_audit(FDS_txn *txn)
 // Public: op=Pidset acquires lock (returns 0 on success). op=Pidcheck tests if process alive
 //         (returns 0 if dead, nonzero if alive or unknown).
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
-//           at offset=pid in lockfile. Used by reader slot cleanup (mdb_reader_check).
+//           at offset=pid in lockfile. Used by reader slot cleanup (fds_reader_check).
 int
 mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid)
 {
@@ -962,7 +962,7 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 			if (rc == 0 && off == 0)
 				return ENOENT;
 			rc = rc < 0 ? (int)ErrCode() : MDB_INVALID;
-			DPRINTF(("read: %s", mdb_strerror(rc)));
+			DPRINTF(("read: %s", fds_strerror(rc)));
 			return rc;
 		}
 
@@ -2133,7 +2133,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		rc = ENOMEM;
 		return rc;
 	}
-	env->me_dbxs[FREE_DBI].md_cmp = mdb_cmp_long; /* aligned MDB_INTEGERKEY */
+	env->me_dbxs[FREE_DBI].md_cmp = fds_cmp_long; /* aligned MDB_INTEGERKEY */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (MDB_RDONLY|MDB_NOLOCK))) {
@@ -2476,7 +2476,7 @@ fds_db_info(FDS_db *env, FDS_dbinfo *arg)
 //           Shows "(no reader locks)" if no lock region, "(no active readers)" if all empty.
 //           txnid=-1 displayed as "-" (reader between begin/end, hasn't read meta yet).
 int ESECT
-mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx)
+fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx)
 {
 	if (!env || !func)
 		return -1;
@@ -2512,7 +2512,7 @@ mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx)
 }
 
 // Purpose: Insert a PID into a sorted array if not already present.
-// Public: Not public API. Used by mdb_reader_check0 to track already-checked PIDs.
+// Public: Not public API. Used by fds_reader_check0 to track already-checked PIDs.
 //         Returns 0 on success (inserted), -1 if pid already in list (duplicate).
 // Internal: Binary search for insertion point. ids[0] holds count, ids[1..n] are sorted PIDs.
 //           Shifts elements right to make room for new pid. O(n) insertion, O(log n) search.
@@ -2520,7 +2520,7 @@ mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx)
  * return -1 if already present.
  */
 int ESECT
-mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
+fds_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
 {
 	/* binary search of pid in list */
 	unsigned base = 0;
@@ -2560,20 +2560,20 @@ mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
 // Public: Call periodically to reclaim reader slots from dead processes.
 //         *dead receives count of cleared slots (if non-null). Returns EINVAL if env null.
 //         Safe to call concurrently; acquires reader mutex internally.
-// Internal: Delegates to mdb_reader_check0 with rlocked=0. Returns success immediately
+// Internal: Delegates to fds_reader_check0 with rlocked=0. Returns success immediately
 //           if no lock region (MDB_NOLOCK mode). Uses mdb_reader_pid for liveness check.
 int ESECT
-mdb_reader_check(FDS_db *env, int *dead)
+fds_reader_check(FDS_db *env, int *dead)
 {
 	if (!env)
 		return EINVAL;
 	if (dead)
 		*dead = 0;
-	return env->me_txns ? mdb_reader_check0(env, 0, dead) : MDB_SUCCESS;
+	return env->me_txns ? fds_reader_check0(env, 0, dead) : MDB_SUCCESS;
 }
 
-// Purpose: Internal worker for mdb_reader_check() with optional pre-acquired lock.
-// Public: Not public API. Called by mdb_reader_check() and mdb_mutex_failed().
+// Purpose: Internal worker for fds_reader_check() with optional pre-acquired lock.
+// Public: Not public API. Called by fds_reader_check() and fds_mutex_failed().
 //         rlocked=1 if caller already holds reader mutex, 0 otherwise.
 // Internal: Algorithm:
 //   1. Allocate array to track unique PIDs already checked (avoids redundant OS calls)
@@ -2581,11 +2581,11 @@ mdb_reader_check(FDS_db *env, int *dead)
 //      a. If PID not yet checked, call mdb_reader_pid(Pidcheck) to test if alive
 //      b. If dead: acquire mutex (unless rlocked), recheck PID (process may have recycled),
 //         then clear all slots with that PID (mr_pid=0)
-//   3. On mutex failure, calls mdb_mutex_failed() for robust mutex recovery
+//   3. On mutex failure, calls fds_mutex_failed() for robust mutex recovery
 //   Returns count of cleared slots in *dead if non-null.
-/** As #mdb_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
+/** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
 int ESECT
-mdb_reader_check0(FDS_db *env, int rlocked, int *dead)
+fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 {
 	const mdb_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
 	unsigned int rdrs = env->me_txns->mti_numreaders;
@@ -2599,13 +2599,13 @@ mdb_reader_check0(FDS_db *env, int rlocked, int *dead)
 	for (unsigned int i = 0; i < rdrs; i++) {
 		const MDB_PID_T pid = mr[i].mr_pid;
 		if (pid && pid != env->me_pid) {
-			if (mdb_pid_insert(pids, pid) == 0) {
+			if (fds_pid_insert(pids, pid) == 0) {
 				if (!mdb_reader_pid(env, Pidcheck, pid)) {
 					/* Stale reader found */
 					unsigned int j = i;
 					if (rmutex) {
 						if ((rc = LOCK_MUTEX0(rmutex)) != 0) {
-							if ((rc = mdb_mutex_failed(env, rmutex, rc)))
+							if ((rc = fds_mutex_failed(env, rmutex, rc)))
 								break;
 							rdrs = 0; /* the above checked all readers */
 						} else {
@@ -2640,7 +2640,7 @@ mdb_reader_check0(FDS_db *env, int rlocked, int *dead)
 // Internal: For MDB_OWNERDEAD (previous owner died holding mutex):
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
 //      with MDB_FATAL_ERROR if our own txn was active (it's now invalid)
-//   2. Call mdb_reader_check0 to clear dead readers (with rlocked set appropriately)
+//   2. Call fds_reader_check0 to clear dead readers (with rlocked set appropriately)
 //   3. Call mdb_mutex_consistent to mark mutex recovered
 //   4. On any recovery failure, unlock mutex and return error
 //   For other errors: just log and return the error code.
@@ -2652,7 +2652,7 @@ mdb_reader_check0(FDS_db *env, int rlocked, int *dead)
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
 int ESECT
-mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
+fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 {
 	if (rc == MDB_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
@@ -2673,18 +2673,18 @@ mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 		}
 		DPRINTF(("%cmutex owner died, %s", (rlocked ? 'r' : 'w'),
 			(rc ? "this process' env is hosed" : "recovering")));
-		int rc2 = mdb_reader_check0(env, rlocked, nullptr);
+		int rc2 = fds_reader_check0(env, rlocked, nullptr);
 		if (rc2 == 0)
 			rc2 = mdb_mutex_consistent(mutex);
 		if (rc || (rc = rc2)) {
-			DPRINTF(("LOCK_MUTEX recovery failed, %s", mdb_strerror(rc)));
+			DPRINTF(("LOCK_MUTEX recovery failed, %s", fds_strerror(rc)));
 			UNLOCK_MUTEX(mutex);
 		}
 	} else {
 #ifdef _WIN32
 		rc = ErrCode();
 #endif
-		DPRINTF(("LOCK_MUTEX failed, %s", mdb_strerror(rc)));
+		DPRINTF(("LOCK_MUTEX failed, %s", fds_strerror(rc)));
 	}
 
 	return rc;

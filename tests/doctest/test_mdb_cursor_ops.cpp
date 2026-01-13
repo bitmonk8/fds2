@@ -75,7 +75,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
         data.mv_size = strlen(v);
         data.mv_data = const_cast<char *>(v);
 
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
         REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
     }
 
@@ -136,7 +136,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Position cursor on key2 and delete
@@ -160,18 +160,18 @@ TEST_CASE("fds_cursor_del deletes current record") {
 
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    CHECK(mdb_get(txn, tenv.dbi, &key, &data) == MDB_NOTFOUND);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == MDB_NOTFOUND);
 
     // key1 and key3 should still exist
     const char *k1 = "key1";
     key.mv_size = strlen(k1);
     key.mv_data = const_cast<char *>(k1);
-    CHECK(mdb_get(txn, tenv.dbi, &key, &data) == MDB_SUCCESS);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == MDB_SUCCESS);
 
     const char *k3 = "key3";
     key.mv_size = strlen(k3);
     key.mv_data = const_cast<char *>(k3);
-    CHECK(mdb_get(txn, tenv.dbi, &key, &data) == MDB_SUCCESS);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == MDB_SUCCESS);
 
     fds_txn_abort(txn);
 }
@@ -193,7 +193,7 @@ TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
         data.mv_data = const_cast<char *>(v.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Position cursor and delete all duplicates with MDB_NODUPDATA
@@ -216,7 +216,7 @@ TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
 
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    CHECK(mdb_get(txn, tenv.dbi, &key, &data) == MDB_NOTFOUND);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == MDB_NOTFOUND);
 
     fds_txn_abort(txn);
 }
@@ -236,7 +236,7 @@ TEST_CASE("fds_cursor_del without positioning fails") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     // Open cursor but don't position it
     FDS_cursor *cursor = nullptr;
@@ -271,7 +271,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
         data.mv_data = const_cast<char *>(v.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Count duplicates
@@ -308,7 +308,7 @@ TEST_CASE("fds_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
@@ -337,7 +337,7 @@ TEST_CASE("fds_cursor_count fails without positioning") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     // Open cursor without positioning
     FDS_cursor *cursor = nullptr;
@@ -372,7 +372,7 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;
@@ -407,7 +407,7 @@ TEST_CASE("MDB_SET returns NOTFOUND for non-existent key") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
@@ -444,7 +444,7 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;
@@ -488,7 +488,7 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;
@@ -526,7 +526,7 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;
@@ -564,7 +564,7 @@ TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;
@@ -603,7 +603,7 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;
@@ -652,7 +652,7 @@ TEST_CASE("MDB_GET_CURRENT fails without positioning") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     // Open cursor without positioning
     FDS_cursor *cursor = nullptr;
@@ -685,7 +685,7 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     FDS_cursor *cursor = nullptr;

@@ -54,22 +54,22 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 /** Set a custom key comparison function for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
+int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 /** Set a custom duplicate sort function for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
+int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 /** Set a relocation function for a database.
  * See lmdb.h for full documentation.
  */
-int mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
+int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 
 /** Set a context pointer for the relocation function.
  * See lmdb.h for full documentation.
  */
-int mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
+int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 
 /** Empty or delete+close a database.
  * See lmdb.h for full documentation.
@@ -94,12 +94,12 @@ int fds_table_drop0(FDS_cursor *mc, int subs);
 
 /** Set default comparison functions for a database.
  * Called after database is opened to set defaults based on database flags.
- * The user can then override them with #mdb_set_compare() or
- * #mdb_set_dupsort().
+ * The user can then override them with #fds_set_compare() or
+ * #fds_set_dupsort().
  * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @param[in] dbi A database handle returned by #fds_table_open()
  */
-void mdb_default_cmp(FDS_txn *txn, FDS_tid dbi);
+void fds_default_cmp(FDS_txn *txn, FDS_tid dbi);
 
 /** Internal delete operation.
  * @param[in] txn A transaction handle.
@@ -109,4 +109,4 @@ void mdb_default_cmp(FDS_txn *txn, FDS_tid dbi);
  * @param[in] flags Delete operation flags.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);
+int fds_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);

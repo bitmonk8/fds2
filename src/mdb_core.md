@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Central dispatcher for LMDB operations, consolidating core functionality that spans multiple subsystems. Contains implementations for key/value comparison dispatch, page memory management (allocation, deallocation, copy-on-write), node operations within pages (search, add, delete), cursor support for duplicate keys (xcursor initialization), and the public API entry points (`mdb_get`, `mdb_put`, `mdb_del`). This module coordinates page management, node manipulation, and B-tree operations by delegating to specialized modules while maintaining the core execution flow.
+Central dispatcher for LMDB operations, consolidating core functionality that spans multiple subsystems. Contains implementations for key/value comparison dispatch, page memory management (allocation, deallocation, copy-on-write), node operations within pages (search, add, delete), cursor support for duplicate keys (xcursor initialization), and the public API entry points (`fds_get`, `fds_put`, `fds_del`). This module coordinates page management, node manipulation, and B-tree operations by delegating to specialized modules while maintaining the core execution flow.
 
 ## Public
 
@@ -10,11 +10,11 @@ Central dispatcher for LMDB operations, consolidating core functionality that sp
 
 | Function | Purpose |
 |----------|---------|
-| `mdb_cmp(txn, dbi, a, b)` | Compare two keys using the database's comparison function |
+| `fds_cmp(txn, dbi, a, b)` | Compare two keys using the database's comparison function |
 | `fds_dcmp(txn, dbi, a, b)` | Compare two data items using the database's data comparison function |
-| `mdb_get(txn, dbi, key, data)` | Retrieve data for a key from a database |
-| `mdb_put(txn, dbi, key, data, flags)` | Store a key/data pair in a database |
-| `mdb_del(txn, dbi, key, data)` | Delete a key/data pair from a database |
+| `fds_get(txn, dbi, key, data)` | Retrieve data for a key from a database |
+| `fds_put(txn, dbi, key, data, flags)` | Store a key/data pair in a database |
+| `fds_del(txn, dbi, key, data)` | Delete a key/data pair from a database |
 
 ### Page Operations
 
@@ -60,15 +60,15 @@ Central dispatcher for LMDB operations, consolidating core functionality that sp
 FDS_val key, data;
 key.mv_data = "mykey";
 key.mv_size = 5;
-rc = mdb_get(txn, dbi, &key, &data);
+rc = fds_get(txn, dbi, &key, &data);
 
 // Insert key/value
 data.mv_data = "myvalue";
 data.mv_size = 7;
-rc = mdb_put(txn, dbi, &key, &data, 0);
+rc = fds_put(txn, dbi, &key, &data, 0);
 
 // Delete entry
-rc = mdb_del(txn, dbi, &key, NULL);
+rc = fds_del(txn, dbi, &key, NULL);
 ```
 
 ### Return Values

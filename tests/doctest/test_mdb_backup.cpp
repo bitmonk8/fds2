@@ -57,7 +57,7 @@ void populate_db(FDS_db *env, FDS_tid dbi, int count) {
 
         FDS_val key = {strlen(key_buf), key_buf};
         FDS_val val = {strlen(val_buf), val_buf};
-        REQUIRE(mdb_put(txn, dbi, &key, &val, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -120,7 +120,7 @@ TEST_CASE("fds_db_sync basic") {
 
             FDS_val key = {strlen(key_buf), key_buf};
             FDS_val val = {strlen(val_buf), val_buf};
-            REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
+            REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
             REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
         }
 
@@ -176,7 +176,7 @@ TEST_CASE("fds_db_copy2 with flags") {
         char key_buf[32];
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
         FDS_val key = {strlen(key_buf), key_buf};
-        mdb_del(txn, tenv.dbi, &key, nullptr);
+        fds_del(txn, tenv.dbi, &key, nullptr);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 

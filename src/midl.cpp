@@ -34,7 +34,7 @@
 // Purpose: Compare two values for ordering (internal template helper)
 // Internal: Returns -1 if x < y, 1 if x > y, 0 if equal; used by search functions
 template<typename T>
-constexpr int mdb_cmp(T x, T y) {
+constexpr int fds_cmp(T x, T y) {
 	return (x < y) ? -1 : (x > y);
 }
 
@@ -51,7 +51,7 @@ unsigned mdb_midl_search( MDB_IDL ids, MDB_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = mdb_cmp(ids[cursor], id);
+		val = fds_cmp(ids[cursor], id);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -325,7 +325,7 @@ unsigned mdb_mid2l_search( MDB_ID2L ids, MDB_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = mdb_cmp(id, ids[cursor].mid);
+		val = fds_cmp(id, ids[cursor].mid);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -405,7 +405,7 @@ unsigned mdb_mid3l_search( MDB_ID3L ids, MDB_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = mdb_cmp(id, ids[cursor].mid);
+		val = fds_cmp(id, ids[cursor].mid);
 
 		if( val < 0 ) {
 			n = pivot;

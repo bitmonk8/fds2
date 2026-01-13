@@ -43,7 +43,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 
 **Binary Search Algorithm (`mdb_node_search`):**
 - `low` starts at 0 for leaf pages, 1 for branch pages (branch has implicit left pointer)
-- For integer keys on branch pages, uses optimized `mdb_cmp_int`/`mdb_cmp_long` instead of `mdb_cmp_cint`
+- For integer keys on branch pages, uses optimized `fds_cmp_int`/`fds_cmp_long` instead of `fds_cmp_cint`
 - Returns NULL if no entry >= search key exists
 - Sets `mc_ki[mc_top]` to the found/insertion index
 - LEAF2 pages: keys accessed via `LEAF2KEY()`, node pointer is fake
@@ -62,7 +62,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 **Dependencies:**
 - `mdb_internal.h` - Core types (`FDS_val`, `pgno_t`, `indx_t`)
 - `mdb_page.h` - Page structures (`MDB_page`, `NUMKEYS`, `IS_LEAF`, etc.)
-- Uses: `mdb_page_get()`, `mdb_cmp_*()` comparison functions
+- Uses: `mdb_page_get()`, `fds_cmp_*()` comparison functions
 
 **Invariants:**
 - All cursors in transaction must be adjusted when nodes move

@@ -106,7 +106,7 @@ int main(int argc, char *argv[])
 	FDS_db *env = nullptr;
 	int rc = fds_db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
 		return EXIT_FAILURE;
 	}
 
@@ -121,7 +121,7 @@ int main(int argc, char *argv[])
 
 	rc = fds_db_open(env, envname, envflags | MDB_RDONLY, 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
@@ -143,12 +143,12 @@ int main(int argc, char *argv[])
 
 	if (rdrinfo) {
 		printf("Reader Table Status\n");
-		rc = mdb_reader_list(env, (MDB_msg_func *)fputs, stdout);
+		rc = fds_reader_list(env, (FDS_msg_func *)fputs, stdout);
 		if (rdrinfo > 1) {
 			int dead = 0;
-			mdb_reader_check(env, &dead);
+			fds_reader_check(env, &dead);
 			printf("  %d stale readers cleared.\n", dead);
-			rc = mdb_reader_list(env, (MDB_msg_func *)fputs, stdout);
+			rc = fds_reader_list(env, (FDS_msg_func *)fputs, stdout);
 		}
 		if (!(subname || alldbs || freinfo))
 			goto env_close;
@@ -156,7 +156,7 @@ int main(int argc, char *argv[])
 
 	rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
@@ -169,12 +169,12 @@ int main(int argc, char *argv[])
 		FDS_cursor *cursor = nullptr;
 		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
 		}
 		rc = fds_table_stat(txn, dbi, &mst);
 		if (rc) {
-			fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
 		}
 		prstat(&mst);
@@ -216,13 +216,13 @@ int main(int argc, char *argv[])
 
 	rc = mdb_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 
 	rc = fds_table_stat(txn, dbi, &mst);
 	if (rc) {
-		fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 	printf("Status of %s\n", subname ? subname : "Main DB");
@@ -233,7 +233,7 @@ int main(int argc, char *argv[])
 		FDS_cursor *cursor = nullptr;
 		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
 		}
 		while ((rc = fds_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
@@ -250,7 +250,7 @@ int main(int argc, char *argv[])
 			if (rc) continue;
 			rc = fds_table_stat(txn, subDb, &mst);
 			if (rc) {
-				fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, mdb_strerror(rc));
+				fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, fds_strerror(rc));
 				goto txn_abort;
 			}
 			prstat(&mst);

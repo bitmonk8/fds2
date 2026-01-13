@@ -3,7 +3,7 @@
  * @brief Tests for LMDB comparison functions
  *
  * Covers:
- * - mdb_cmp() - compare keys according to database comparator
+ * - fds_cmp() - compare keys according to database comparator
  * - fds_dcmp() - compare data items in DUPSORT databases
  */
 
@@ -16,7 +16,7 @@ constexpr char TEST_DIR[] = "./testdb_comparison";
 
 using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
-TEST_CASE("mdb_cmp with default comparator") {
+TEST_CASE("fds_cmp with default comparator") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -24,50 +24,50 @@ TEST_CASE("mdb_cmp with default comparator") {
     tenv.open_dbi(txn, nullptr, MDB_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    // Need a read txn to use mdb_cmp
+    // Need a read txn to use fds_cmp
     REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal strings") {
         FDS_val a = {5, const_cast<char *>("hello")};
         FDS_val b = {5, const_cast<char *>("hello")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("lexicographic less than") {
         FDS_val a = {5, const_cast<char *>("apple")};
         FDS_val b = {6, const_cast<char *>("banana")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("lexicographic greater than") {
         FDS_val a = {5, const_cast<char *>("zebra")};
         FDS_val b = {5, const_cast<char *>("apple")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) > 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     SUBCASE("prefix comparison - shorter is less") {
         FDS_val a = {3, const_cast<char *>("abc")};
         FDS_val b = {6, const_cast<char *>("abcdef")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("prefix comparison - longer is greater") {
         FDS_val a = {6, const_cast<char *>("abcdef")};
         FDS_val b = {3, const_cast<char *>("abc")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) > 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     SUBCASE("empty vs non-empty") {
         FDS_val a = {0, const_cast<char *>("")};
         FDS_val b = {3, const_cast<char *>("abc")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
-        CHECK(mdb_cmp(txn, tenv.dbi, &b, &a) > 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &b, &a) > 0);
     }
 
     SUBCASE("both empty") {
         FDS_val a = {0, nullptr};
         FDS_val b = {0, nullptr};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("binary data comparison") {
@@ -75,13 +75,13 @@ TEST_CASE("mdb_cmp with default comparator") {
         unsigned char data_b[] = {0x00, 0x01, 0x03};
         FDS_val a = {3, data_a};
         FDS_val b = {3, data_b};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     fds_txn_abort(txn);
 }
 
-TEST_CASE("mdb_cmp with MDB_REVERSEKEY") {
+TEST_CASE("fds_cmp with MDB_REVERSEKEY") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -95,20 +95,20 @@ TEST_CASE("mdb_cmp with MDB_REVERSEKEY") {
     SUBCASE("equal strings") {
         FDS_val a = {5, const_cast<char *>("hello")};
         FDS_val b = {5, const_cast<char *>("hello")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("reverse comparison - suffix differs") {
         // "abc1" vs "abc2" - suffix comparison means '1' < '2'
         FDS_val a = {4, const_cast<char *>("abc1")};
         FDS_val b = {4, const_cast<char *>("abc2")};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     fds_txn_abort(txn);
 }
 
-TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
+TEST_CASE("fds_cmp with MDB_INTEGERKEY") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -123,7 +123,7 @@ TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
         unsigned int val2 = 42;
         FDS_val a = {sizeof(unsigned int), &val1};
         FDS_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) == 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("less than") {
@@ -131,7 +131,7 @@ TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
         unsigned int val2 = 100;
         FDS_val a = {sizeof(unsigned int), &val1};
         FDS_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("greater than") {
@@ -139,7 +139,7 @@ TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
         unsigned int val2 = 100;
         FDS_val a = {sizeof(unsigned int), &val1};
         FDS_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) > 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     SUBCASE("boundary values") {
@@ -147,8 +147,8 @@ TEST_CASE("mdb_cmp with MDB_INTEGERKEY") {
         unsigned int val2 = UINT_MAX;
         FDS_val a = {sizeof(unsigned int), &val1};
         FDS_val b = {sizeof(unsigned int), &val2};
-        CHECK(mdb_cmp(txn, tenv.dbi, &a, &b) < 0);
-        CHECK(mdb_cmp(txn, tenv.dbi, &b, &a) > 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
+        CHECK(fds_cmp(txn, tenv.dbi, &b, &a) > 0);
     }
 
     fds_txn_abort(txn);
@@ -249,7 +249,7 @@ TEST_CASE("fds_dcmp with MDB_INTEGERDUP") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("mdb_cmp matches actual database ordering") {
+TEST_CASE("fds_cmp matches actual database ordering") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -261,12 +261,12 @@ TEST_CASE("mdb_cmp matches actual database ordering") {
     for (const char *k : keys) {
         FDS_val key = {strlen(k), const_cast<char *>(k)};
         FDS_val val = {4, const_cast<char *>("data")};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    // Read in order and verify mdb_cmp agrees
+    // Read in order and verify fds_cmp agrees
     REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
@@ -281,7 +281,7 @@ TEST_CASE("mdb_cmp matches actual database ordering") {
            == MDB_SUCCESS) {
         if (prev_key.mv_size > 0) {
             // Previous key should be less than current
-            CHECK(mdb_cmp(txn, tenv.dbi, &prev_key, &key) < 0);
+            CHECK(fds_cmp(txn, tenv.dbi, &prev_key, &key) < 0);
         }
         prev_key = key;
         count++;
@@ -305,7 +305,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     FDS_val key = {4, const_cast<char *>("key1")};
     for (const char *v : dups) {
         FDS_val val = {strlen(v), const_cast<char *>(v)};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == MDB_SUCCESS);
     }
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);

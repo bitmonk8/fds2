@@ -90,17 +90,17 @@ fds_table_close(env, dbi)               // Close handle (usually not needed)
 fds_table_drop(txn, dbi, del)               // Empty (del=0) or delete (del=1) database
 
 // CRUD
-mdb_get(txn, dbi, &key, &data)        // Read value by key
-mdb_put(txn, dbi, &key, &data, flags) // Write key-value pair
-mdb_del(txn, dbi, &key, &data)        // Delete key (or key+data if DUPSORT)
+fds_get(txn, dbi, &key, &data)        // Read value by key
+fds_put(txn, dbi, &key, &data, flags) // Write key-value pair
+fds_del(txn, dbi, &key, &data)        // Delete key (or key+data if DUPSORT)
 
 // Metadata
 fds_table_stat(txn, dbi, &stat)             // Get database statistics
 fds_table_flags(txn, dbi, &flags)       // Get database flags
 
 // Custom comparators
-mdb_set_compare(txn, dbi, cmp)        // Set key comparison function
-mdb_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT only)
+fds_set_compare(txn, dbi, cmp)        // Set key comparison function
+fds_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT only)
 ```
 
 **Database Flags** (`fds_table_open`):
@@ -112,7 +112,7 @@ mdb_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT o
 - `MDB_REVERSEKEY` - Compare keys in reverse order
 - `MDB_REVERSEDUP` - Compare data in reverse order
 
-**Write Flags** (`mdb_put`):
+**Write Flags** (`fds_put`):
 - `MDB_NOOVERWRITE` - Don't replace existing key
 - `MDB_NODUPDATA` - Don't add duplicate key+data (DUPSORT only)
 - `MDB_RESERVE` - Reserve space, return pointer (caller fills in data)
@@ -151,18 +151,18 @@ fds_cursor_tid(cursor)                     // Get database handle
 ### Comparison Functions
 
 ```cpp
-mdb_cmp(txn, dbi, &a, &b)     // Compare keys using database's comparator
+fds_cmp(txn, dbi, &a, &b)     // Compare keys using database's comparator
 fds_dcmp(txn, dbi, &a, &b)    // Compare data using database's comparator (DUPSORT)
 ```
 
 ### Utility Functions
 
 ```cpp
-mdb_version(&major, &minor, &patch)  // Get library version
-mdb_strerror(err)                     // Error code to string
+fds_version(&major, &minor, &patch)  // Get library version
+fds_strerror(err)                     // Error code to string
 fds_db_get_max_keysize(env)           // Max key size (default 511)
-mdb_reader_list(env, func, ctx)       // Dump reader lock table
-mdb_reader_check(env, &dead)          // Clear stale reader locks
+fds_reader_list(env, func, ctx)       // Dump reader lock table
+fds_reader_check(env, &dead)          // Clear stale reader locks
 ```
 
 ### Error Codes
@@ -215,12 +215,12 @@ fds_txn_begin(env, NULL, 0, &txn);
 fds_table_open(txn, NULL, 0, &dbi);
 key.mv_data = "hello"; key.mv_size = 5;
 data.mv_data = "world"; data.mv_size = 5;
-mdb_put(txn, dbi, &key, &data, 0);
+fds_put(txn, dbi, &key, &data, 0);
 fds_txn_commit(txn);
 
 // Read
 fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
-mdb_get(txn, dbi, &key, &data);  // data.mv_data points into mmap
+fds_get(txn, dbi, &key, &data);  // data.mv_data points into mmap
 fds_txn_abort(txn);
 
 // Cleanup
@@ -229,7 +229,7 @@ fds_db_close(env);
 
 ### Critical Constraints
 
-1. **Memory ownership**: Values returned by `mdb_get` and `fds_cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
+1. **Memory ownership**: Values returned by `fds_get` and `fds_cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
 
 2. **Thread safety**: One thread per transaction. Use `MDB_NOTLS` to allow multiple read transactions per thread.
 
@@ -265,7 +265,7 @@ The header is organized into sections using Doxygen groups:
 
 - `FDS_cmp_func`: Key/data comparison callback `int(const FDS_val*, const FDS_val*)`
 - `FDS_rel_func`: Relocation callback (unimplemented)
-- `MDB_msg_func`: Message printing callback for `mdb_reader_list`
+- `FDS_msg_func`: Message printing callback for `fds_reader_list`
 - `FDS_assert_func`: Custom assert handler
 
 ### Error Code Range
@@ -285,6 +285,6 @@ All functions in this header are declarations only. Implementations reside in:
 - `mdb_cursor.cpp` - Cursor operations
 - `mdb_core.cpp` - Core database operations, comparison functions
 - `mdb_copy.cpp` - Environment copy operations
-- `mdb_util.cpp` - Utility functions (mdb_strerror, mdb_version)
+- `mdb_util.cpp` - Utility functions (fds_strerror, fds_version)
 
 The opaque types (`FDS_db`, `FDS_txn`, `FDS_cursor`) are defined in `mdb_internal.h` with their full structure layouts.

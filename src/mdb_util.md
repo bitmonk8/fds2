@@ -5,21 +5,21 @@ Provides common utility functions for LMDB: error code to string conversion and 
 
 ## Public
 **Error Handling:**
-- `mdb_strerror(err)`: Convert error code to descriptive string
+- `fds_strerror(err)`: Convert error code to descriptive string
   - Returns static string for LMDB errors (MDB_KEYEXIST through MDB_PROBLEM)
   - Delegates to strerror/FormatMessageA for system errors
   - Thread-safe on POSIX; Windows uses static buffer with 4KB stack padding
 
-**Comparison Functions (used via mdb_set_compare/mdb_set_dupsort):**
-- `mdb_cmp_long(a, b)`: Compare aligned `mdb_size_t` values
-- `mdb_cmp_int(a, b)`: Compare aligned `unsigned int` values
-- `mdb_cmp_cint(a, b)`: Compare integers with unknown alignment (safe for 2-byte aligned data)
-- `mdb_cmp_memn(a, b)`: Lexicographic byte comparison (default for string keys)
-- `mdb_cmp_memnr(a, b)`: Reverse-order byte comparison (MDB_REVERSEKEY/MDB_REVERSEDUP)
+**Comparison Functions (used via fds_set_compare/fds_set_dupsort):**
+- `fds_cmp_long(a, b)`: Compare aligned `mdb_size_t` values
+- `fds_cmp_int(a, b)`: Compare aligned `unsigned int` values
+- `fds_cmp_cint(a, b)`: Compare integers with unknown alignment (safe for 2-byte aligned data)
+- `fds_cmp_memn(a, b)`: Lexicographic byte comparison (default for string keys)
+- `fds_cmp_memnr(a, b)`: Reverse-order byte comparison (MDB_REVERSEKEY/MDB_REVERSEDUP)
 
 **Comparison Macros (mdb_util.h):**
-- `mdb_cmp_clong`: Aliases to `mdb_cmp_long` or `mdb_cmp_cint` based on MISALIGNED_OK
-- `NEED_CMP_CLONG(cmp, ksize)`: True if `mdb_cmp_clong` needed instead of `cmp` for MDB_INTEGERDUP
+- `fds_cmp_clong`: Aliases to `fds_cmp_long` or `fds_cmp_cint` based on MISALIGNED_OK
+- `NEED_CMP_CLONG(cmp, ksize)`: True if `fds_cmp_clong` needed instead of `cmp` for MDB_INTEGERDUP
 
 **Assertion Macros (mdb_util.h):**
 - `mdb_cassert(mc, expr)`: Assert in cursor context
@@ -35,7 +35,7 @@ static const char *const mdb_errstr[] = { ... };
 - Maps MDB error codes (MDB_KEYEXIST=−30799 through MDB_PROBLEM=−30779) to descriptions
 - Index calculated as `err - MDB_KEYEXIST`
 
-**mdb_strerror() Platform Differences:**
+**fds_strerror() Platform Differences:**
 - POSIX: Simply calls `strerror()` for system errors
 - Windows: Complex handling due to C-runtime vs Win32 error code mapping
   - Static buffer with 4KB stack padding hack (relies on caller not using >4KB stack)
@@ -47,22 +47,22 @@ All return: negative if a<b, zero if a==b, positive if a>b
 
 | Function | Data Type | Alignment Requirement | Used By |
 |----------|-----------|----------------------|---------|
-| `mdb_cmp_long` | `mdb_size_t` | Aligned | INTEGERKEY (size_t) |
-| `mdb_cmp_int` | `unsigned int` | Aligned | INTEGERKEY (int), INTEGERDUP+DUPFIXED |
-| `mdb_cmp_cint` | variable | 2-byte | INTEGERKEY unaligned, via `mdb_cmp_clong` |
-| `mdb_cmp_memn` | bytes | None | Default key/data comparison |
-| `mdb_cmp_memnr` | bytes | None | REVERSEKEY, REVERSEDUP |
+| `fds_cmp_long` | `mdb_size_t` | Aligned | INTEGERKEY (size_t) |
+| `fds_cmp_int` | `unsigned int` | Aligned | INTEGERKEY (int), INTEGERDUP+DUPFIXED |
+| `fds_cmp_cint` | variable | 2-byte | INTEGERKEY unaligned, via `fds_cmp_clong` |
+| `fds_cmp_memn` | bytes | None | Default key/data comparison |
+| `fds_cmp_memnr` | bytes | None | REVERSEKEY, REVERSEDUP |
 
-**mdb_cmp_cint() Byte Order Handling:**
+**fds_cmp_cint() Byte Order Handling:**
 - LITTLE_ENDIAN: Compares from end of buffer backward (MSB first for numeric comparison)
 - BIG_ENDIAN: Compares from start forward
 - Uses 2-byte (`unsigned short`) increments; nodes/keys guaranteed 2-byte aligned
 
-**mdb_cmp_memn() Algorithm:**
+**fds_cmp_memn() Algorithm:**
 1. Compare common prefix with `memcmp()`
 2. If equal, shorter string < longer string (prefix ordering)
 
-**mdb_cmp_memnr() Algorithm:**
+**fds_cmp_memnr() Algorithm:**
 1. Compare from end of both buffers backward
 2. Stops at length difference offset
 3. Shorter string < longer string if all compared bytes equal

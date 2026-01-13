@@ -52,7 +52,7 @@
  *	  stale locks can block further operation.
  *
  *	  Fix: Check for stale readers periodically, using the
- *	  #mdb_reader_check function or the \ref mdb_stat_1 "mdb_stat" tool.
+ *	  #fds_reader_check function or the \ref mdb_stat_1 "mdb_stat" tool.
  *	  Stale writers will be cleared automatically on most systems:
  *	  - Windows - automatic
  *	  - BSD, systems using SysV semaphores - automatic
@@ -312,7 +312,7 @@ typedef int  (FDS_cmp_func)(const FDS_val *a, const FDS_val *b);
  * @param[in,out] item The item that is to be relocated.
  * @param[in] oldptr The previous address.
  * @param[in] newptr The new address to relocate to.
- * @param[in] relctx An application-provided context, set by #mdb_set_relctx().
+ * @param[in] relctx An application-provided context, set by #fds_set_relctx().
  * @todo This feature is currently unimplemented.
  */
 typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *relctx);
@@ -367,7 +367,7 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
 #define MDB_CREATE		0x40000
 /** @} */
 
-/**	@defgroup mdb_put	Write Flags
+/**	@defgroup fds_put	Write Flags
  *	@{
  */
 /** For put: Don't write if the key already exists. */
@@ -578,7 +578,7 @@ struct FDS_dbinfo {
 	 * @param[out] patch if non-NULL, the library patch version number is copied here
 	 * @retval "version string" The library version as a string
 	 */
-char *mdb_version(int *major, int *minor, int *patch);
+char *fds_version(int *major, int *minor, int *patch);
 
 	/** @brief Return a string describing a given error code.
 	 *
@@ -590,7 +590,7 @@ char *mdb_version(int *major, int *minor, int *patch);
 	 * @param[in] err The error code
 	 * @retval "error message" The description of the error
 	 */
-char *mdb_strerror(int err);
+char *fds_strerror(int err);
 
 	/** @brief Create an LMDB environment handle.
 	 *
@@ -1307,7 +1307,7 @@ int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
+int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 	/** @brief Set a custom data comparison function for a #MDB_DUPSORT database.
 	 *
@@ -1330,7 +1330,7 @@ int  mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
+int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 	/** @brief Set a relocation function for a #MDB_FIXEDMAP database.
 	 *
@@ -1350,15 +1350,15 @@ int  mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
+int  fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 
 	/** @brief Set a context pointer for a #MDB_FIXEDMAP database's relocation function.
 	 *
-	 * See #mdb_set_relfunc and #FDS_rel_func for more details.
+	 * See #fds_set_relfunc and #FDS_rel_func for more details.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
-	 * It will be passed to the callback function set by #mdb_set_relfunc
+	 * It will be passed to the callback function set by #fds_set_relfunc
 	 * as its \b relctx parameter whenever the callback is invoked.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1366,7 +1366,7 @@ int  mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
+int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 
 	/** @brief Get items from a database.
 	 *
@@ -1394,7 +1394,7 @@ int  mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
+int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 
 	/** @brief Store items into a database.
 	 *
@@ -1443,7 +1443,7 @@ int  mdb_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
+int  fds_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 			    unsigned int flags);
 
 	/** @brief Delete items from a database.
@@ -1468,7 +1468,7 @@ int  mdb_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  mdb_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
+int  fds_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 
 	/** @brief Create a cursor handle.
 	 *
@@ -1539,7 +1539,7 @@ FDS_tid fds_cursor_tid(FDS_cursor *cursor);
 	 * case of the #MDB_SET option, in which the \b key object is unchanged), and
 	 * the address and length of the data are returned in the object to which \b data
 	 * refers.
-	 * See #mdb_get() for restrictions on using the output values.
+	 * See #fds_get() for restrictions on using the output values.
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[in,out] key The key for a retrieved item
 	 * @param[in,out] data The data of a retrieved item
@@ -1663,7 +1663,7 @@ int  fds_cursor_count(FDS_cursor *cursor, mdb_size_t *countp);
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
 	 */
-int  mdb_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
+int  fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 
 	/** @brief Compare two data items according to a particular database.
 	 *
@@ -1683,16 +1683,16 @@ int  fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 	 * @param[in] ctx An arbitrary context pointer for the callback.
 	 * @return < 0 on failure, >= 0 on success.
 	 */
-typedef int (MDB_msg_func)(const char *msg, void *ctx);
+typedef int (FDS_msg_func)(const char *msg, void *ctx);
 
 	/** @brief Dump the entries in the reader lock table.
 	 *
 	 * @param[in] env An environment handle returned by #fds_db_create()
-	 * @param[in] func A #MDB_msg_func function
+	 * @param[in] func A #FDS_msg_func function
 	 * @param[in] ctx Anything the message function needs
 	 * @return < 0 on failure, >= 0 on success.
 	 */
-int	mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx);
+int	fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx);
 
 	/** @brief Check for stale entries in the reader lock table.
 	 *
@@ -1700,7 +1700,7 @@ int	mdb_reader_list(FDS_db *env, MDB_msg_func *func, void *ctx);
 	 * @param[out] dead Number of stale slots that were cleared
 	 * @return 0 on success, non-zero on failure.
 	 */
-int	mdb_reader_check(FDS_db *env, int *dead);
+int	fds_reader_check(FDS_db *env, int *dead);
 /**	@} */
 
 #ifdef __cplusplus

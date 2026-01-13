@@ -39,8 +39,8 @@ Defines the `FDS_db` structure representing an LMDB database environment—the c
 | `fds_db_stat()` | Get database statistics |
 | `fds_db_info()` | Get environment information |
 | `fds_db_copy()` | Create a backup copy of the database |
-| `mdb_reader_list()` | List active readers |
-| `mdb_reader_check()` | Clear stale reader slots |
+| `fds_reader_list()` | List active readers |
+| `fds_reader_check()` | Clear stale reader slots |
 
 ### Usage Patterns
 

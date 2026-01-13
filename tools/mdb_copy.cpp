@@ -76,7 +76,7 @@ int main(int argc,char * argv[])
 	}
 	if (rc)
 		fprintf(stderr, "%s: %s failed, error %d (%s)\n",
-			progname, act, rc, mdb_strerror(rc));
+			progname, act, rc, fds_strerror(rc));
 	fds_db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;

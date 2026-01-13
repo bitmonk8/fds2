@@ -40,7 +40,7 @@ TEST_SUITE("LMDB Error Conditions") {
             FDS_val key = {sizeof(i), &i};
             FDS_val val = {large_value.size(), large_value.data()};
 
-            rc = mdb_put(txn, te.dbi, &key, &val, 0);
+            rc = fds_put(txn, te.dbi, &key, &val, 0);
 
             if (rc == MDB_MAP_FULL) {
                 map_full_hit = 1;
@@ -83,7 +83,7 @@ TEST_SUITE("LMDB Error Conditions") {
         FDS_val key = {oversized_key.size(), oversized_key.data()};
         FDS_val val = {strlen(value), const_cast<char*>(value)};
 
-        const int putRc = mdb_put(txn, te.dbi, &key, &val, 0);
+        const int putRc = fds_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == MDB_BAD_VALSIZE);
 
         fds_txn_abort(txn);
@@ -108,7 +108,7 @@ TEST_SUITE("LMDB Error Conditions") {
         FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
         FDS_val val = {oversized_data.size(), oversized_data.data()};
 
-        const int putRc = mdb_put(txn, te.dbi, &key, &val, 0);
+        const int putRc = fds_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == MDB_BAD_VALSIZE);
 
         fds_txn_abort(txn);
@@ -162,7 +162,7 @@ TEST_SUITE("LMDB Error Conditions") {
         FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
         FDS_val val = {strlen(val_str), const_cast<char*>(val_str)};
 
-        const int putRc = mdb_put(read_txn, te.dbi, &key, &val, 0);
+        const int putRc = fds_put(read_txn, te.dbi, &key, &val, 0);
         CHECK(putRc == EACCES); // EACCES is returned for write in read-only txn
 
         fds_txn_abort(read_txn);
@@ -183,7 +183,7 @@ TEST_SUITE("LMDB Error Conditions") {
         FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
         FDS_val val = {strlen(val_str), const_cast<char*>(val_str)};
 
-        const int putRc = mdb_put(setup_txn, te.dbi, &key, &val, 0);
+        const int putRc = fds_put(setup_txn, te.dbi, &key, &val, 0);
         REQUIRE(putRc == MDB_SUCCESS);
         const int setupCommitRc = fds_txn_commit(setup_txn);
         REQUIRE(setupCommitRc == MDB_SUCCESS);
@@ -210,8 +210,8 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("Error messages are available") {
-        CHECK(mdb_strerror(MDB_MAP_FULL) != nullptr);
-        CHECK(mdb_strerror(MDB_BAD_VALSIZE) != nullptr);
-        CHECK(mdb_strerror(MDB_BAD_TXN) != nullptr);
+        CHECK(fds_strerror(MDB_MAP_FULL) != nullptr);
+        CHECK(fds_strerror(MDB_BAD_VALSIZE) != nullptr);
+        CHECK(fds_strerror(MDB_BAD_TXN) != nullptr);
     }
 }

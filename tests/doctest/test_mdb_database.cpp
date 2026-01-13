@@ -1,7 +1,7 @@
 /**
  * @file test_mdb_database.cpp
  * @brief Tests for LMDB database management functions: fds_table_drop,
- *        fds_table_flags, mdb_set_compare, mdb_set_dupsort
+ *        fds_table_flags, fds_set_compare, fds_set_dupsort
  */
 
 // Prevent Windows min/max macros from interfering with std::min/std::max
@@ -38,7 +38,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
     for (const auto &rec : records) {
         FDS_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
         FDS_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -66,7 +66,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
     const char *const newValue = "new_value";
     FDS_val key{strlen(newKey), const_cast<char *>(newKey)};
     FDS_val data{strlen(newValue), const_cast<char *>(newValue)};
-    CHECK(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    CHECK(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     fds_txn_abort(txn);
 }
 
@@ -82,7 +82,7 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
     const char *const v = "value1";
     FDS_val key{strlen(k), const_cast<char *>(k)};
     FDS_val data{strlen(v), const_cast<char *>(v)};
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Drop with del=1 (delete)
@@ -115,7 +115,7 @@ TEST_CASE("fds_table_drop on main database empties but cannot delete") {
     const char *const v = "value1";
     FDS_val key{strlen(k), const_cast<char *>(k)};
     FDS_val data{strlen(v), const_cast<char *>(v)};
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Drop with del=0 (empty) - should succeed
@@ -142,7 +142,7 @@ TEST_CASE("fds_table_drop in read-only transaction fails") {
     const char *const v = "value1";
     FDS_val key{strlen(k), const_cast<char *>(k)};
     FDS_val data{strlen(v), const_cast<char *>(v)};
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Try drop in read-only transaction
@@ -239,7 +239,7 @@ TEST_CASE("fds_table_flags in read-only transaction") {
 }
 
 // =============================================================================
-// mdb_set_compare tests
+// fds_set_compare tests
 // =============================================================================
 
 // Custom comparison: reverse lexicographic order
@@ -257,7 +257,7 @@ static int reverse_compare(const FDS_val *a, const FDS_val *b) {
     return -cmp; // Reverse the comparison
 }
 
-TEST_CASE("mdb_set_compare sets custom key comparison") {
+TEST_CASE("fds_set_compare sets custom key comparison") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
@@ -265,7 +265,7 @@ TEST_CASE("mdb_set_compare sets custom key comparison") {
     tenv.open_dbi(txn, "custom_cmp_db", MDB_CREATE);
 
     // Set custom comparison before any data
-    REQUIRE(mdb_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
+    REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
 
     // Insert keys - will be stored in reverse order
     const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
@@ -273,7 +273,7 @@ TEST_CASE("mdb_set_compare sets custom key comparison") {
         FDS_val key{k.size(), const_cast<char *>(k.c_str())};
         const char *const v = "val";
         FDS_val data{strlen(v), const_cast<char *>(v)};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Iterate - should be in reverse order (ccc, bbb, aaa)
@@ -317,14 +317,14 @@ static int case_insensitive_compare(const FDS_val *a, const FDS_val *b) {
     return 0;
 }
 
-TEST_CASE("mdb_set_compare with case-insensitive comparison") {
+TEST_CASE("fds_set_compare with case-insensitive comparison") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "case_insensitive_db", MDB_CREATE);
 
-    REQUIRE(mdb_set_compare(txn, tenv.dbi, case_insensitive_compare) ==
+    REQUIRE(fds_set_compare(txn, tenv.dbi, case_insensitive_compare) ==
             MDB_SUCCESS);
 
     // Insert mixed case keys
@@ -334,7 +334,7 @@ TEST_CASE("mdb_set_compare with case-insensitive comparison") {
     for (const auto &rec : records) {
         FDS_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
         FDS_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Keys should be sorted case-insensitively: Apple, BANANA, cherry
@@ -359,7 +359,7 @@ TEST_CASE("mdb_set_compare with case-insensitive comparison") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("mdb_set_compare must be set on each database open") {
+TEST_CASE("fds_set_compare must be set on each database open") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     // Create database with custom compare and insert data
@@ -367,14 +367,14 @@ TEST_CASE("mdb_set_compare must be set on each database open") {
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         tenv.open_dbi(txn, "custom_db", MDB_CREATE);
-        REQUIRE(mdb_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
+        REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
 
         const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
         for (const auto &k : keys) {
             FDS_val key{k.size(), const_cast<char *>(k.c_str())};
             const char *const v = "val";
             FDS_val data{strlen(v), const_cast<char *>(v)};
-            REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+            REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
         }
         REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
     }
@@ -387,7 +387,7 @@ TEST_CASE("mdb_set_compare must be set on each database open") {
         FDS_tid dbi{};
         REQUIRE(fds_table_open(txn, "custom_db", 0, &dbi) == MDB_SUCCESS);
         // Must set compare before accessing
-        REQUIRE(mdb_set_compare(txn, dbi, reverse_compare) == MDB_SUCCESS);
+        REQUIRE(fds_set_compare(txn, dbi, reverse_compare) == MDB_SUCCESS);
 
         FDS_cursor *cursor = nullptr;
         REQUIRE(fds_cursor_open(txn, dbi, &cursor) == MDB_SUCCESS);
@@ -403,7 +403,7 @@ TEST_CASE("mdb_set_compare must be set on each database open") {
 }
 
 // =============================================================================
-// mdb_set_dupsort tests
+// fds_set_dupsort tests
 // =============================================================================
 
 // Custom duplicate sort: reverse order
@@ -420,14 +420,14 @@ static int reverse_dupsort(const FDS_val *a, const FDS_val *b) {
     return -cmp;
 }
 
-TEST_CASE("mdb_set_dupsort sets custom duplicate value comparison") {
+TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_custom_db", MDB_CREATE | MDB_DUPSORT);
 
-    REQUIRE(mdb_set_dupsort(txn, tenv.dbi, reverse_dupsort) == MDB_SUCCESS);
+    REQUIRE(fds_set_dupsort(txn, tenv.dbi, reverse_dupsort) == MDB_SUCCESS);
 
     // Insert duplicate values - will be stored in reverse order
     const char *const k = "key1";
@@ -436,7 +436,7 @@ TEST_CASE("mdb_set_dupsort sets custom duplicate value comparison") {
     for (const auto &v : values) {
         FDS_val key{strlen(k), const_cast<char *>(k)};
         FDS_val data{v.size(), const_cast<char *>(v.c_str())};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Iterate duplicates - should be reverse order (ccc, bbb, aaa)
@@ -479,14 +479,14 @@ static int numeric_dupsort(const FDS_val *a, const FDS_val *b) {
     return 0;
 }
 
-TEST_CASE("mdb_set_dupsort with numeric comparison") {
+TEST_CASE("fds_set_dupsort with numeric comparison") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "numeric_dup_db", MDB_CREATE | MDB_DUPSORT);
 
-    REQUIRE(mdb_set_dupsort(txn, tenv.dbi, numeric_dupsort) == MDB_SUCCESS);
+    REQUIRE(fds_set_dupsort(txn, tenv.dbi, numeric_dupsort) == MDB_SUCCESS);
 
     // Insert integers as duplicates (in random order)
     const char *const k = "numbers";
@@ -495,7 +495,7 @@ TEST_CASE("mdb_set_dupsort with numeric comparison") {
     for (int n : nums) {
         FDS_val key{strlen(k), const_cast<char *>(k)};
         FDS_val data{sizeof(int), &n};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Read back - should be sorted numerically
@@ -527,7 +527,7 @@ TEST_CASE("mdb_set_dupsort with numeric comparison") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("mdb_set_dupsort on non-DUPSORT database returns error") {
+TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
@@ -536,7 +536,7 @@ TEST_CASE("mdb_set_dupsort on non-DUPSORT database returns error") {
 
     // set_dupsort on non-dupsort DB - may succeed but has no effect
     // LMDB doesn't error, it just ignores for non-dupsort DBs
-    const int rc = mdb_set_dupsort(txn, tenv.dbi, reverse_dupsort);
+    const int rc = fds_set_dupsort(txn, tenv.dbi, reverse_dupsort);
     CHECK(rc == MDB_SUCCESS);
 
     fds_txn_abort(txn);
@@ -546,7 +546,7 @@ TEST_CASE("mdb_set_dupsort on non-DUPSORT database returns error") {
 // Combined comparison function tests
 // =============================================================================
 
-TEST_CASE("mdb_set_compare and mdb_set_dupsort together") {
+TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
 
     FDS_txn *txn = nullptr;
@@ -554,7 +554,7 @@ TEST_CASE("mdb_set_compare and mdb_set_dupsort together") {
     tenv.open_dbi(txn, "both_custom_db", MDB_CREATE | MDB_DUPSORT);
 
     // Reverse key order, normal duplicate order
-    REQUIRE(mdb_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
+    REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
     // Don't set dupsort - use default
 
     // Insert data
@@ -567,7 +567,7 @@ TEST_CASE("mdb_set_compare and mdb_set_dupsort together") {
     for (const auto &rec : records) {
         FDS_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
         FDS_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Iterate - keys in reverse order (key2, key1), values in normal order

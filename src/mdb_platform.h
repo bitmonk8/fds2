@@ -164,7 +164,7 @@ typedef pthread_mutex_t mdb_mutex_t[1];
 	/** Reference to an #mdb_mutex_t */
 typedef pthread_mutex_t *mdb_mutexref_t;
 	/** Lock the reader or writer mutex.
-	 *	Returns 0 or a code to give #mdb_mutex_failed(), as in #LOCK_MUTEX().
+	 *	Returns 0 or a code to give #fds_mutex_failed(), as in #LOCK_MUTEX().
 	 */
 #define LOCK_MUTEX0(mutex)	pthread_mutex_lock(mutex)
 	/** Unlock the reader or writer mutex.
@@ -207,12 +207,12 @@ typedef pthread_mutex_t *mdb_mutexref_t;
 	 */
 #define LOCK_MUTEX(rc, env, mutex) \
 	(((rc) = LOCK_MUTEX0(mutex)) && \
-	 ((rc) = mdb_mutex_failed(env, mutex, rc)))
+	 ((rc) = fds_mutex_failed(env, mutex, rc)))
 // Purpose: Handle robust mutex failure (EOWNERDEAD) by recovering or aborting
-int mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
+int fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))
-#define mdb_mutex_failed(env, mutex, rc) (rc)
+#define fds_mutex_failed(env, mutex, rc) (rc)
 #endif
 
 /*============================================================================

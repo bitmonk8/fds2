@@ -43,7 +43,7 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int putRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int putRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (putRc == MDB_KEYEXIST) {
             duplicates++;
             // Reset data after MDB_KEYEXIST (may have been modified)
@@ -83,7 +83,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT)") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -123,7 +123,7 @@ TEST_CASE("Cursor backward navigation (MDB_LAST, MDB_PREV)") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -169,7 +169,7 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -188,7 +188,7 @@ TEST_CASE("Cursor MDB_FIRST navigation") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Deletion with mdb_del") {
+TEST_CASE("Deletion with fds_del") {
     TestEnv tenv(0, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -206,7 +206,7 @@ TEST_CASE("Deletion with mdb_del") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -219,7 +219,7 @@ TEST_CASE("Deletion with mdb_del") {
         key.mv_size = strlen(kbuf) + 1;
         key.mv_data = kbuf;
 
-        const int delRc = mdb_del(txn, tenv.dbi, &key, nullptr);
+        const int delRc = fds_del(txn, tenv.dbi, &key, nullptr);
         REQUIRE(delRc == MDB_SUCCESS);
         deleted++;
 
@@ -232,7 +232,7 @@ TEST_CASE("Deletion with mdb_del") {
     snprintf(kbuf, sizeof(kbuf), "key%03d", 0);
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
-    const int verifyDelRc = mdb_del(txn, tenv.dbi, &key, nullptr);
+    const int verifyDelRc = fds_del(txn, tenv.dbi, &key, nullptr);
     CHECK(verifyDelRc == MDB_NOTFOUND);
     fds_txn_abort(txn);
 
@@ -261,7 +261,7 @@ TEST_CASE("Cursor deletion") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -278,7 +278,7 @@ TEST_CASE("Cursor deletion") {
             break;
         REQUIRE(rc == MDB_SUCCESS);
 
-        rc = mdb_del(txn, tenv.dbi, &key, nullptr);
+        rc = fds_del(txn, tenv.dbi, &key, nullptr);
         REQUIRE(rc == MDB_SUCCESS);
         deleted++;
     }
@@ -312,7 +312,7 @@ TEST_CASE("Cursor restart within transaction") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -328,7 +328,7 @@ TEST_CASE("Cursor restart within transaction") {
         if (rc == MDB_NOTFOUND)
             break;
         REQUIRE(rc == MDB_SUCCESS);
-        REQUIRE(mdb_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
     }
 
     // Restart cursor from beginning within same transaction
@@ -369,7 +369,7 @@ TEST_CASE("Cursor restart outside transaction") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -384,7 +384,7 @@ TEST_CASE("Cursor restart outside transaction") {
         if (rc == MDB_NOTFOUND)
             break;
         REQUIRE(rc == MDB_SUCCESS);
-        REQUIRE(mdb_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
     }
 
     fds_cursor_close(cursor);
@@ -447,7 +447,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -485,7 +485,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
-        rc = mdb_del(txn, tenv.dbi, &key, nullptr);
+        rc = fds_del(txn, tenv.dbi, &key, nullptr);
         if (rc == MDB_NOTFOUND) {
             deletedCount--;
             fds_txn_abort(txn);
@@ -537,7 +537,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         if (rc == MDB_NOTFOUND)
             break;
         REQUIRE(rc == MDB_SUCCESS);
-        REQUIRE(mdb_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
     }
 
     // Phase 6: Restart cursor within txn

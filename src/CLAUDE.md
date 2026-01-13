@@ -341,4 +341,4 @@ Enable with `MDB_DEBUG` compile flag:
 | `MDB_TXN_FULL` | Too many dirty pages | Commit more frequently |
 | `MDB_READERS_FULL` | Reader table exhausted | Check for leaked read txns |
 | `MDB_BAD_TXN` | Using aborted/committed txn | Transaction lifecycle |
-| Stale readers | Crashed process left reader slot | Run `mdb_reader_check()` |
+| Stale readers | Crashed process left reader slot | Run `fds_reader_check()` |

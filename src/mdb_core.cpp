@@ -106,18 +106,18 @@
 
 /* cursor function declarations now in mdb_cursor.h */
 
-/* mdb_del0, fds_table_drop0, mdb_default_cmp now in mdb_dbi.cpp */
+/* fds_del0, fds_table_drop0, fds_default_cmp now in mdb_dbi.cpp */
 /* fds_cursor_init now declared in mdb_page.h */
 /* mdb_xcursor_init0/1/2 now declared in mdb_xcursor.h */
-/* mdb_reader_check0 now in mdb_env.cpp */
+/* fds_reader_check0 now in mdb_env.cpp */
 
 /* Comparison functions are in mdb_util.h/cpp */
 
 /* Windows security globals (mdb_null_sd, mdb_all_sa, mdb_sec_inited) now in mdb_env.cpp */
 
-/* mdb_version() now in mdb_env.cpp */
+/* fds_version() now in mdb_env.cpp */
 
-/* Error strings and mdb_strerror() are in mdb_util.cpp */
+/* Error strings and fds_strerror() are in mdb_util.cpp */
 
 /* Assert macros are in mdb_util.h */
 /* mdb_assert_fail() now in mdb_env.cpp */
@@ -126,25 +126,25 @@
 /* mdb_audit() now in mdb_env.cpp */
 
 // Purpose: Compare two key values using the database's configured key comparison function.
-// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via mdb_set_compare() or default.
+// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via fds_set_compare() or default.
 // Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
 int
-mdb_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
+fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 {
 	return txn->mt_dbxs[dbi].md_cmp(a, b);
 }
 
 // Purpose: Compare two data values using the database's configured data comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have MDB_DUPSORT flag. Uses custom comparator
-//   set via mdb_set_dupsort() or default lexicographic.
-// Internal: Special handling for MDB_INTEGERDUP: switches to mdb_cmp_clong when data size equals mdb_size_t
+//   set via fds_set_dupsort() or default lexicographic.
+// Internal: Special handling for MDB_INTEGERDUP: switches to fds_cmp_clong when data size equals mdb_size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 {
 	FDS_cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
-		dcmp = mdb_cmp_clong;
+		dcmp = fds_cmp_clong;
 	return dcmp(a, b);
 }
 
@@ -1513,7 +1513,7 @@ done:
 // Purpose: Binary search for a key within a B-tree page, returning the matching or next-larger node.
 // Public: Updates mc->mc_ki with found index. Returns node pointer, or NULL if key > all entries.
 //   If exactp non-null, *exactp indicates exact match (1) or not (0).
-// Internal: Optimizes for integer keys on branch pages using mdb_cmp_int/long. LEAF2 pages use
+// Internal: Optimizes for integer keys on branch pages using fds_cmp_int/long. LEAF2 pages use
 //   fixed-size key layout. Updates cursor key index regardless of match result.
 /** Search for key within a page, using binary search.
  * Returns the smallest entry larger or equal to the key.
@@ -1543,13 +1543,13 @@ mdb_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 	FDS_cmp_func *cmp = mc->mc_dbx->md_cmp;
 
 	/* Branch pages have no data, so if using integer keys,
-	 * alignment is guaranteed. Use faster mdb_cmp_int.
+	 * alignment is guaranteed. Use faster fds_cmp_int.
 	 */
-	if (cmp == mdb_cmp_cint && IS_BRANCH(mp)) {
+	if (cmp == fds_cmp_cint && IS_BRANCH(mp)) {
 		if (NODEPTR(mp, 1)->mn_ksize == sizeof(mdb_size_t))
-			cmp = mdb_cmp_long;
+			cmp = fds_cmp_long;
 		else
-			cmp = mdb_cmp_int;
+			cmp = fds_cmp_int;
 	}
 
 	if (IS_LEAF2(mp)) {
@@ -2198,7 +2198,7 @@ mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 // Internal: Uses temporary cursor with fds_cursor_set(MDB_SET). Cursor is stack-allocated with xcursor
 //   for dupsort support. MDB_CURSOR_UNREF releases page references for MDB_VL32 mode.
 int
-mdb_get(FDS_txn *txn, FDS_tid dbi,
+fds_get(FDS_txn *txn, FDS_tid dbi,
     FDS_val *key, FDS_val *data)
 {
 	DKBUF;
@@ -2662,7 +2662,7 @@ mdb_xcursor_init1(FDS_cursor *mc, MDB_node *node)
 		mx->mx_db.md_root));
 	mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
 	if (NEED_CMP_CLONG(mx->mx_dbx.md_cmp, mx->mx_db.md_pad))
-		mx->mx_dbx.md_cmp = mdb_cmp_clong;
+		mx->mx_dbx.md_cmp = fds_cmp_clong;
 }
 
 
@@ -3012,10 +3012,10 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 // Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key/data not found, EINVAL for invalid params,
 //   EACCES for read-only txn, MDB_BAD_TXN if txn blocked. For non-DUPSORT databases, data param is ignored.
 //   For DUPSORT: if data is NULL, deletes all duplicates for key; if non-NULL, deletes specific data item.
-// Internal: Validates params and txn state, then delegates to mdb_del0. For non-DUPSORT, forces data=nullptr
+// Internal: Validates params and txn state, then delegates to fds_del0. For non-DUPSORT, forces data=nullptr
 //   to ensure data param is ignored regardless of what caller passed.
 int
-mdb_del(FDS_txn *txn, FDS_tid dbi,
+fds_del(FDS_txn *txn, FDS_tid dbi,
     FDS_val *key, FDS_val *data)
 {
 	DKBUF;
@@ -3034,10 +3034,10 @@ mdb_del(FDS_txn *txn, FDS_tid dbi,
 	MDB_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
 		data ? mdb_dval(txn, dbi, data, dbuf):""));
-	return mdb_del0(txn, dbi, key, data, 0);
+	return fds_del0(txn, dbi, key, data, 0);
 }
 
-/* mdb_del0 now in mdb_dbi.cpp */
+/* fds_del0 now in mdb_dbi.cpp */
 
 // Purpose: Store a key/data pair in a database.
 // Public: Returns MDB_SUCCESS on success, MDB_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
@@ -3048,7 +3048,7 @@ mdb_del(FDS_txn *txn, FDS_tid dbi,
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
 //   delegates to fds_cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
-mdb_put(FDS_txn *txn, FDS_tid dbi,
+fds_put(FDS_txn *txn, FDS_tid dbi,
     FDS_val *key, FDS_val *data, unsigned int flags)
 {
 	FDS_cursor mc;
@@ -3081,11 +3081,11 @@ mdb_put(FDS_txn *txn, FDS_tid dbi,
 
 /* fds_table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
 
-/* DBI functions (mdb_default_cmp, fds_table_open, fds_table_stat, fds_table_close,
- * fds_table_flags, fds_table_drop0, fds_table_drop, mdb_set_compare, mdb_set_dupsort,
- * mdb_set_relfunc, mdb_set_relctx) now in mdb_dbi.cpp */
+/* DBI functions (fds_default_cmp, fds_table_open, fds_table_stat, fds_table_close,
+ * fds_table_flags, fds_table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
+ * fds_set_relfunc, fds_set_relctx) now in mdb_dbi.cpp */
 
-/* Reader management functions (mdb_reader_list, mdb_pid_insert, mdb_reader_check,
- * mdb_reader_check0, mdb_mutex_failed) now in mdb_env.cpp */
+/* Reader management functions (fds_reader_list, fds_pid_insert, fds_reader_check,
+ * fds_reader_check0, fds_mutex_failed) now in mdb_env.cpp */
 
 /** @} */

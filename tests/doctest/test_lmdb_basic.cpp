@@ -17,7 +17,7 @@ TEST_CASE("MDB environment creation and destruction") {
 
 TEST_CASE("MDB version info") {
     int major = 0, minor = 0, patch = 0;
-    const char *const version = mdb_version(&major, &minor, &patch);
+    const char *const version = fds_version(&major, &minor, &patch);
 
     CHECK(version != nullptr);
     CHECK(major >= 0);
@@ -27,18 +27,18 @@ TEST_CASE("MDB version info") {
 
 TEST_CASE("MDB error strings") {
     SUBCASE("MDB_SUCCESS returns success message") {
-        const char *msg = mdb_strerror(MDB_SUCCESS);
+        const char *msg = fds_strerror(MDB_SUCCESS);
         CHECK(msg != nullptr);
     }
 
     SUBCASE("MDB_NOTFOUND returns meaningful message") {
-        const char *msg = mdb_strerror(MDB_NOTFOUND);
+        const char *msg = fds_strerror(MDB_NOTFOUND);
         CHECK(msg != nullptr);
         CHECK(std::strlen(msg) > 0);
     }
 
     SUBCASE("MDB_KEYEXIST returns meaningful message") {
-        const char *msg = mdb_strerror(MDB_KEYEXIST);
+        const char *msg = fds_strerror(MDB_KEYEXIST);
         CHECK(msg != nullptr);
     }
 }

@@ -28,13 +28,13 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
     FDS_val key = {strlen(kbuf) + 1, kbuf};
     FDS_val data = {strlen(dbuf) + 1, dbuf};
 
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify data persists
     REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
     FDS_val rdata{};
-    REQUIRE(mdb_get(txn, tenv.dbi, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, tenv.dbi, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "testdata") == 0);
     fds_txn_abort(txn);
 }
@@ -82,7 +82,7 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicates++;
             data.mv_size = sizeof(sval);
@@ -120,7 +120,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
         FDS_val key = {strlen(kbuf) + 1, kbuf};
         FDS_val data = {strlen(dbuf) + 1, dbuf};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -159,7 +159,7 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
         FDS_val key = {strlen(kbuf) + 1, kbuf};
         FDS_val data = {strlen(dbuf) + 1, dbuf};
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -215,7 +215,7 @@ TEST_CASE("Deletion in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -237,7 +237,7 @@ TEST_CASE("Deletion in named sub-database") {
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
-        const int rc = mdb_del(txn, tenv.dbi, &delKey, nullptr);
+        const int rc = fds_del(txn, tenv.dbi, &delKey, nullptr);
         if (rc == MDB_NOTFOUND) {
             deleted--;
             fds_txn_abort(txn);
@@ -271,15 +271,15 @@ TEST_CASE("Multiple named sub-databases") {
 
     char dbuf1[] = "data_from_db1";
     FDS_val data1 = {strlen(dbuf1) + 1, dbuf1};
-    REQUIRE(mdb_put(txn, dbi1, &key, &data1, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, dbi1, &key, &data1, 0) == MDB_SUCCESS);
 
     char dbuf2[] = "data_from_db2";
     FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(mdb_put(txn, dbi2, &key, &data2, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, dbi2, &key, &data2, 0) == MDB_SUCCESS);
 
     char dbuf3[] = "data_from_db3";
     FDS_val data3 = {strlen(dbuf3) + 1, dbuf3};
-    REQUIRE(mdb_put(txn, dbi3, &key, &data3, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, dbi3, &key, &data3, 0) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -287,13 +287,13 @@ TEST_CASE("Multiple named sub-databases") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_val rdata{};
-    REQUIRE(mdb_get(txn, dbi1, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, dbi1, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db1") == 0);
 
-    REQUIRE(mdb_get(txn, dbi2, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, dbi2, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db2") == 0);
 
-    REQUIRE(mdb_get(txn, dbi3, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, dbi3, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db3") == 0);
 
     fds_txn_abort(txn);
@@ -359,7 +359,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -398,7 +398,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
-        const int delRc = mdb_del(txn, tenv.dbi, &delKey, nullptr);
+        const int delRc = fds_del(txn, tenv.dbi, &delKey, nullptr);
         if (delRc == MDB_NOTFOUND) {
             deleteCount--;
             fds_txn_abort(txn);

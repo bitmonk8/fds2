@@ -101,7 +101,7 @@ TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
     const long keys[] = {1, 10, 2, 20, 3};
     for (int i = 0; i < 5; i++) {
         kval = keys[i];
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20

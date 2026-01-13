@@ -412,15 +412,15 @@ int fds_table_stat0(FDS_db *env, MDB_db *db, FDS_stat *arg);
  * @param[in] pid The PID to insert.
  * @return 0 on success, -1 if already present.
  */
-int mdb_pid_insert(MDB_PID_T *ids, MDB_PID_T pid);
+int fds_pid_insert(MDB_PID_T *ids, MDB_PID_T pid);
 
-/** As #mdb_reader_check(). \b rlocked is set if caller locked #me_rmutex.
+/** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex.
  * @param[in] env The environment handle.
  * @param[in] rlocked Whether caller already holds the reader mutex.
  * @param[out] dead Number of stale readers cleared.
  * @return 0 on success, non-zero on failure.
  */
-int mdb_reader_check0(FDS_db *env, int rlocked, int *dead);
+int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
 
 #ifdef MDB_ROBUST_SUPPORTED
 /** Handle #LOCK_MUTEX0() failure.
@@ -430,5 +430,5 @@ int mdb_reader_check0(FDS_db *env, int rlocked, int *dead);
  * @param[in] rc LOCK_MUTEX0() error (nonzero).
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
-int mdb_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
+int fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc);
 #endif

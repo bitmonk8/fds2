@@ -24,43 +24,43 @@
  *============================================================================*/
 
 /** @brief Compare two items pointing at aligned #mdb_size_t's */
-int mdb_cmp_long(const FDS_val *a, const FDS_val *b);
+int fds_cmp_long(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #MDB_INTEGERDUP|#MDB_DUPFIXED's #MDB_dbx.%md_dcmp,
- *	but #mdb_cmp_clong() is called instead if the data type is #mdb_size_t.
+ *	but #fds_cmp_clong() is called instead if the data type is #mdb_size_t.
  */
-int mdb_cmp_int(const FDS_val *a, const FDS_val *b);
+int fds_cmp_int(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at unsigned ints of unknown alignment.
  *	Nodes and keys are guaranteed to be 2-byte aligned.
  */
-int mdb_cmp_cint(const FDS_val *a, const FDS_val *b);
+int fds_cmp_cint(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items lexically */
-int mdb_cmp_memn(const FDS_val *a, const FDS_val *b);
+int fds_cmp_memn(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items in reverse byte order */
-int mdb_cmp_memnr(const FDS_val *a, const FDS_val *b);
+int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 /** Compare two items pointing at '#mdb_size_t's of unknown alignment. */
 #ifdef MISALIGNED_OK
-# define mdb_cmp_clong mdb_cmp_long
+# define fds_cmp_clong fds_cmp_long
 #else
-# define mdb_cmp_clong mdb_cmp_cint
+# define fds_cmp_clong fds_cmp_cint
 #endif
 
-/** True if we need #mdb_cmp_clong() instead of \b cmp for #MDB_INTEGERDUP */
+/** True if we need #fds_cmp_clong() instead of \b cmp for #MDB_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < MDB_SIZE_MAX && \
-	 (cmp) == mdb_cmp_int && (ksize) == sizeof(mdb_size_t))
+	 (cmp) == fds_cmp_int && (ksize) == sizeof(mdb_size_t))
 
 /*============================================================================
  * Error Strings
  *============================================================================*/
 
-/* mdb_strerror() is declared in lmdb.h as part of the public API */
+/* fds_strerror() is declared in lmdb.h as part of the public API */
 
 /*============================================================================
  * Assertion Macros

@@ -51,11 +51,11 @@ static const char *const mdb_errstr[] = {
 // Public: Thread-safe on POSIX; Windows uses static buffer (4KB stack padding hack)
 // Internal: LMDB errors from mdb_errstr table; system errors via strerror/FormatMessageA
 char *
-mdb_strerror(int err)
+fds_strerror(int err)
 {
 #ifdef _WIN32
 	/** HACK: pad 4KB on stack over the buf. Return system msgs in buf.
-	 *	This works as long as no function between the call to mdb_strerror
+	 *	This works as long as no function between the call to fds_strerror
 	 *	and the actual use of the message uses more than 4K of stack.
 	 */
 #define MSGSIZE	1024
@@ -111,7 +111,7 @@ mdb_strerror(int err)
 // Public: Used for MDB_INTEGERKEY databases with sizeof(mdb_size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-mdb_cmp_long(const FDS_val *a, const FDS_val *b)
+fds_cmp_long(const FDS_val *a, const FDS_val *b)
 {
 	return (*(mdb_size_t *)a->mv_data < *(mdb_size_t *)b->mv_data) ? -1 :
 		*(mdb_size_t *)a->mv_data > *(mdb_size_t *)b->mv_data;
@@ -120,13 +120,13 @@ mdb_cmp_long(const FDS_val *a, const FDS_val *b)
 /** Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #MDB_INTEGERDUP|#MDB_DUPFIXED's #MDB_dbx.%md_dcmp,
- *	but #mdb_cmp_clong() is called instead if the data type is #mdb_size_t.
+ *	but #fds_cmp_clong() is called instead if the data type is #mdb_size_t.
  */
 // Purpose: Compare two aligned unsigned int values for B-tree ordering
 // Public: Used for MDB_INTEGERKEY (int-sized) and MDB_INTEGERDUP|MDB_DUPFIXED databases
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-mdb_cmp_int(const FDS_val *a, const FDS_val *b)
+fds_cmp_int(const FDS_val *a, const FDS_val *b)
 {
 	return (*(unsigned int *)a->mv_data < *(unsigned int *)b->mv_data) ? -1 :
 		*(unsigned int *)a->mv_data > *(unsigned int *)b->mv_data;
@@ -136,10 +136,10 @@ mdb_cmp_int(const FDS_val *a, const FDS_val *b)
  *	Nodes and keys are guaranteed to be 2-byte aligned.
  */
 // Purpose: Compare integers with potentially unknown alignment, safe for 2-byte aligned data
-// Public: Used via mdb_cmp_clong macro for MDB_INTEGERKEY when alignment not guaranteed
+// Public: Used via fds_cmp_clong macro for MDB_INTEGERKEY when alignment not guaranteed
 // Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
 int
-mdb_cmp_cint(const FDS_val *a, const FDS_val *b)
+fds_cmp_cint(const FDS_val *a, const FDS_val *b)
 {
 #if BYTE_ORDER == LITTLE_ENDIAN
 	unsigned short *u = (unsigned short *) ((char *) a->mv_data + a->mv_size);
@@ -166,7 +166,7 @@ mdb_cmp_cint(const FDS_val *a, const FDS_val *b)
 // Public: Default comparison for non-integer keys; shorter prefix < longer string
 // Internal: Uses memcmp on common prefix, then length comparison for tie-breaking
 int
-mdb_cmp_memn(const FDS_val *a, const FDS_val *b)
+fds_cmp_memn(const FDS_val *a, const FDS_val *b)
 {
 	unsigned int len = (unsigned int)a->mv_size;
 	ssize_t len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
@@ -184,7 +184,7 @@ mdb_cmp_memn(const FDS_val *a, const FDS_val *b)
 // Public: Used with MDB_REVERSEKEY and MDB_REVERSEDUP database flags
 // Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches
 int
-mdb_cmp_memnr(const FDS_val *a, const FDS_val *b)
+fds_cmp_memnr(const FDS_val *a, const FDS_val *b)
 {
 	const unsigned char *p1_lim = (const unsigned char *)a->mv_data;
 	const unsigned char *p1 = (const unsigned char *)a->mv_data + a->mv_size;

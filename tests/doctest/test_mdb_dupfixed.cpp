@@ -31,7 +31,7 @@ TEST_CASE("MDB_DUPFIXED database creation") {
 
     for (int i = 0; i < 10; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -60,15 +60,15 @@ TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
 
     // Same data again should return MDB_KEYEXIST
-    const int duplicatePutRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int duplicatePutRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     CHECK(duplicatePutRc == MDB_KEYEXIST);
 
     // Different data should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 200);
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 }
@@ -90,7 +90,7 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     // Insert 20 fixed-size values
     for (int i = 0; i < 20; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -145,7 +145,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
         if (insertRc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {
@@ -162,21 +162,21 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     // Phase 2: Test split branch 1 - new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    const int lowerHalfSplitRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int lowerHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     CHECK((lowerHalfSplitRc == MDB_SUCCESS || lowerHalfSplitRc == MDB_KEYEXIST));
     fds_txn_abort(txn);
 
     // Phase 3: Test split branch 2 - new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    const int splitPointRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int splitPointRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     CHECK((splitPointRc == MDB_SUCCESS || splitPointRc == MDB_KEYEXIST));
     fds_txn_abort(txn);
 
     // Phase 4: Test split branch 3 - new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    const int upperHalfSplitRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int upperHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     CHECK((upperHalfSplitRc == MDB_SUCCESS || upperHalfSplitRc == MDB_KEYEXIST));
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -210,7 +210,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
         CHECK((insertRc == MDB_SUCCESS || insertRc == MDB_KEYEXIST));
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -228,7 +228,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int deleteRc = mdb_del(txn, tenv.dbi, &key, &data);
+        const int deleteRc = fds_del(txn, tenv.dbi, &key, &data);
         if (deleteRc == MDB_NOTFOUND) {
             deletedCount--;
             fds_txn_abort(txn);
@@ -297,7 +297,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
         if (insertRc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {
@@ -333,19 +333,19 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Branch 1: new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    (void)mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    (void)fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     fds_txn_abort(txn);
 
     // Branch 2: new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    (void)mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    (void)fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     fds_txn_abort(txn);
 
     // Branch 3: new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    (void)mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    (void)fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Phase 4: MDB_NEXT_MULTIPLE test
@@ -379,7 +379,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int deleteRc = mdb_del(txn, tenv.dbi, &key, &data);
+        const int deleteRc = fds_del(txn, tenv.dbi, &key, &data);
         if (deleteRc == MDB_NOTFOUND) {
             deletedCount--;
             fds_txn_abort(txn);

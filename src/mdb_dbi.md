@@ -20,10 +20,10 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 
 - `fds_table_flags(txn, dbi, &flags)`: Get persistent database flags
 
-- `mdb_set_compare(txn, dbi, cmp)`: Set custom key comparison function
-- `mdb_set_dupsort(txn, dbi, cmp)`: Set custom duplicate value comparison
-- `mdb_set_relfunc(txn, dbi, rel)`: Set relocation callback for fixed-address data
-- `mdb_set_relctx(txn, dbi, ctx)`: Set context for relocation callback
+- `fds_set_compare(txn, dbi, cmp)`: Set custom key comparison function
+- `fds_set_dupsort(txn, dbi, cmp)`: Set custom duplicate value comparison
+- `fds_set_relfunc(txn, dbi, rel)`: Set relocation callback for fixed-address data
+- `fds_set_relctx(txn, dbi, ctx)`: Set context for relocation callback
 
 - `fds_table_stat(txn, dbi, &stat)`: Get database statistics (depth, pages, entries)
 
@@ -61,9 +61,9 @@ FDS_txn (transaction-local view):
 4. If MDB_CREATE and not found: create new MDB_db record
 5. Register in first available slot, set default comparators
 
-**mdb_default_cmp():**
+**fds_default_cmp():**
 - Sets comparison functions based on database flags
-- Key comparator: `mdb_cmp_memn` (default), `mdb_cmp_memnr` (REVERSEKEY), `mdb_cmp_cint` (INTEGERKEY)
+- Key comparator: `fds_cmp_memn` (default), `fds_cmp_memnr` (REVERSEKEY), `fds_cmp_cint` (INTEGERKEY)
 - Data comparator: NULL if no DUPSORT, else similar pattern for INTEGERDUP/REVERSEDUP
 
 **fds_table_drop0() - Internal Page Freeing:**
@@ -72,7 +72,7 @@ FDS_txn (transaction-local view):
 - Recursively processes sub-databases (F_SUBDATA)
 - Optimization: Skips leaf scanning for DUPSORT sub-DBs (no overflow/sub-DBs)
 
-**mdb_del0() - Internal Delete:**
+**fds_del0() - Internal Delete:**
 - Initializes temporary cursor with xcursor for DUPSORT
 - Searches for key (and optional data for GET_BOTH)
 - Links cursor into tracking list during delete+rebalance

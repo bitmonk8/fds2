@@ -91,7 +91,7 @@ int main(int argc, char *argv[])
 
 	int rc = fds_db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
 		return EXIT_FAILURE;
 	}
 
@@ -99,30 +99,30 @@ int main(int argc, char *argv[])
 
 	rc = fds_db_open(env, envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
 	rc = fds_txn_begin(env, nullptr, 0, &txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
 	rc = mdb_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 
 	rc = fds_table_drop(txn, dbi, do_delete);
 	if (rc) {
-		fprintf(stderr, "fds_table_drop failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_table_drop failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 	rc = fds_txn_commit(txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_commit failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_commit failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 	txn = nullptr;

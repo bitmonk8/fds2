@@ -26,7 +26,7 @@
 #define E(expr) CHECK((rc = (expr)) == MDB_SUCCESS, #expr)
 #define RES(err, expr) ((rc = expr) == (err) || (CHECK(!rc, #expr), 0))
 #define CHECK(test, msg) ((test) ? (void)0 : ((void)fprintf(stderr, \
-	"%s:%d: %s: %s\n", __FILE__, __LINE__, msg, mdb_strerror(rc)), abort()))
+	"%s:%d: %s: %s\n", __FILE__, __LINE__, msg, fds_strerror(rc)), abort()))
 
 #define SCMP(s)	s, (sizeof(s)-1)
 char inbuf[8192];
@@ -396,14 +396,14 @@ void child()
 			sscanf(ptr+SOFF("fds_cursor_del"), "%p, %u", &tcrs, &flags);
 			crspair *const cp = findcrs(tcrs);
 			E(fds_cursor_del(cp->rcrs, flags));
-		} else if (!strncmp(ptr, SCMP("mdb_put"))) {
+		} else if (!strncmp(ptr, SCMP("fds_put"))) {
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;
 			unsigned int flags = 0;
 			int len = 0;
-			sscanf(ptr+SOFF("mdb_put"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
+			sscanf(ptr+SOFF("fds_put"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
 			txnpair *const tp = findtxn(ttxn);
-			ptr = strchr(ptr+SOFF("mdb_put"), '[');
+			ptr = strchr(ptr+SOFF("fds_put"), '[');
 			inhex(ptr+1, kbuf);
 			key.mv_data = kbuf;
 			ptr += key.mv_size * 2 + 2;
@@ -422,14 +422,14 @@ void child()
 			}
 			data.mv_data = dbuf;
 			sscanf(ptr+1, "%u", &flags);
-			RES(MDB_KEYEXIST,mdb_put(tp->rtxn, tdbi, &key, &data, flags));
-		} else if (!strncmp(ptr, SCMP("mdb_del"))) {
+			RES(MDB_KEYEXIST,fds_put(tp->rtxn, tdbi, &key, &data, flags));
+		} else if (!strncmp(ptr, SCMP("fds_del"))) {
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;
 			int len = 0;
-			sscanf(ptr+SOFF("mdb_del"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
+			sscanf(ptr+SOFF("fds_del"),"%p, %u, %"MDB_SCNy(u), &ttxn, &tdbi, &key.mv_size);
 			txnpair *const tp = findtxn(ttxn);
-			ptr = strchr(ptr+SOFF("mdb_del"), '[');
+			ptr = strchr(ptr+SOFF("fds_del"), '[');
 			inhex(ptr+1, kbuf);
 			key.mv_data = kbuf;
 			ptr += key.mv_size * 2 + 2;
@@ -446,7 +446,7 @@ void child()
 				sprintf(dbuf, "%09ld", (long)fds_txn_id(tp->rtxn));
 			}
 			data.mv_data = dbuf;
-			RES(MDB_NOTFOUND,mdb_del(tp->rtxn, tdbi, &key, &data));
+			RES(MDB_NOTFOUND,fds_del(tp->rtxn, tdbi, &key, &data));
 		}
 		write(1, "\n", 1);
 	}

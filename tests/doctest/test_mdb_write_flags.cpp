@@ -33,7 +33,7 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val val = {data_size, nullptr}; // Data pointer is nullptr, size specifies reservation
 
         // MDB_RESERVE returns a pointer to the reserved space
-        rc = mdb_put(txn, te.dbi, &key, &val, MDB_RESERVE);
+        rc = fds_put(txn, te.dbi, &key, &val, MDB_RESERVE);
         REQUIRE(rc == MDB_SUCCESS);
         REQUIRE(val.mv_data != nullptr);
         CHECK(val.mv_size == data_size);
@@ -50,7 +50,7 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         FDS_val read_val{};
-        rc = mdb_get(txn, te.dbi, &key, &read_val);
+        rc = fds_get(txn, te.dbi, &key, &read_val);
         CHECK(rc == MDB_SUCCESS);
         CHECK(read_val.mv_size == data_size);
 
@@ -116,7 +116,7 @@ TEST_SUITE("LMDB Write Flags") {
             FDS_val key = {strlen(k), const_cast<char*>(k)};
             FDS_val val = {strlen(value), const_cast<char*>(value)};
 
-            rc = mdb_put(txn, te.dbi, &key, &val, MDB_APPEND);
+            rc = fds_put(txn, te.dbi, &key, &val, MDB_APPEND);
             CHECK(rc == MDB_SUCCESS);
         }
 
@@ -150,7 +150,7 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val k1 = {strlen(key1), const_cast<char*>(key1)};
         FDS_val v1 = {strlen(value), const_cast<char*>(value)};
 
-        rc = mdb_put(txn, te.dbi, &k1, &v1, MDB_APPEND);
+        rc = fds_put(txn, te.dbi, &k1, &v1, MDB_APPEND);
         REQUIRE(rc == MDB_SUCCESS);
 
         // Now try to append a key that sorts before the previous one
@@ -158,7 +158,7 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val k2 = {strlen(key2), const_cast<char*>(key2)};
         FDS_val v2 = {strlen(value), const_cast<char*>(value)};
 
-        rc = mdb_put(txn, te.dbi, &k2, &v2, MDB_APPEND);
+        rc = fds_put(txn, te.dbi, &k2, &v2, MDB_APPEND);
         CHECK(rc == MDB_KEYEXIST); // Returns KEYEXIST when append order violated
 
         fds_txn_abort(txn);
@@ -181,7 +181,7 @@ TEST_SUITE("LMDB Write Flags") {
             FDS_val k = {strlen(key), const_cast<char*>(key)};
             FDS_val val = {strlen(v), const_cast<char*>(v)};
 
-            rc = mdb_put(txn, te.dbi, &k, &val, MDB_APPENDDUP);
+            rc = fds_put(txn, te.dbi, &k, &val, MDB_APPENDDUP);
             CHECK(rc == MDB_SUCCESS);
         }
 
@@ -226,14 +226,14 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val k = {strlen(key), const_cast<char*>(key)};
         FDS_val v1 = {strlen(val1), const_cast<char*>(val1)};
 
-        rc = mdb_put(txn, te.dbi, &k, &v1, MDB_APPENDDUP);
+        rc = fds_put(txn, te.dbi, &k, &v1, MDB_APPENDDUP);
         REQUIRE(rc == MDB_SUCCESS);
 
         // Try to append a value that sorts before
         const char* val2 = "aaa"; // "aaa" < "bbb"
         FDS_val v2 = {strlen(val2), const_cast<char*>(val2)};
 
-        rc = mdb_put(txn, te.dbi, &k, &v2, MDB_APPENDDUP);
+        rc = fds_put(txn, te.dbi, &k, &v2, MDB_APPENDDUP);
         CHECK(rc == MDB_KEYEXIST); // Returns KEYEXIST when append order violated
 
         fds_txn_abort(txn);
@@ -261,7 +261,7 @@ TEST_SUITE("LMDB Write Flags") {
             FDS_val k = {strlen(e[0]), const_cast<char*>(e[0])};
             FDS_val v = {strlen(e[1]), const_cast<char*>(e[1])};
 
-            rc = mdb_put(txn, te.dbi, &k, &v, MDB_APPEND);
+            rc = fds_put(txn, te.dbi, &k, &v, MDB_APPEND);
             CHECK(rc == MDB_SUCCESS);
         }
 
@@ -471,13 +471,13 @@ TEST_SUITE("LMDB Write Flags") {
 
         // First write
         FDS_val val1 = {10, nullptr};
-        rc = mdb_put(txn, te.dbi, &key, &val1, MDB_RESERVE);
+        rc = fds_put(txn, te.dbi, &key, &val1, MDB_RESERVE);
         REQUIRE(rc == MDB_SUCCESS);
         memset(val1.mv_data, '1', 10);
 
         // Update with same size using RESERVE
         FDS_val val2 = {10, nullptr};
-        rc = mdb_put(txn, te.dbi, &key, &val2, MDB_RESERVE);
+        rc = fds_put(txn, te.dbi, &key, &val2, MDB_RESERVE);
         REQUIRE(rc == MDB_SUCCESS);
         memset(val2.mv_data, '2', 10);
 
@@ -489,7 +489,7 @@ TEST_SUITE("LMDB Write Flags") {
         REQUIRE(rc == MDB_SUCCESS);
 
         FDS_val read_val{};
-        rc = mdb_get(txn, te.dbi, &key, &read_val);
+        rc = fds_get(txn, te.dbi, &key, &read_val);
         CHECK(rc == MDB_SUCCESS);
 
         const char* const ptr = static_cast<const char*>(read_val.mv_data);

@@ -55,7 +55,7 @@ TEST_CASE("fds_txn_id returns unique transaction IDs") {
     FDS_val key = {sizeof(kbuf), kbuf};
     FDS_val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(mdb_put(txn1, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn1, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn1) == MDB_SUCCESS);
 
     FDS_txn *txn2 = nullptr;
@@ -93,21 +93,21 @@ TEST_CASE("fds_txn_reset and fds_txn_renew for read-only transactions") {
     FDS_val key = {sizeof(kbuf), kbuf};
     FDS_val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(mdb_put(write_txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(write_txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == MDB_SUCCESS);
 
     FDS_txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) == MDB_SUCCESS);
 
     FDS_val retrieved{};
-    REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
+    REQUIRE(fds_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
     fds_txn_reset(read_txn);
 
     REQUIRE(fds_txn_renew(read_txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
+    REQUIRE(fds_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
     fds_txn_abort(read_txn);
@@ -125,14 +125,14 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
     FDS_val key = {sizeof(kbuf), kbuf};
     FDS_val data = {sizeof(dbuf1), dbuf1};
 
-    REQUIRE(mdb_put(write_txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(write_txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == MDB_SUCCESS);
 
     FDS_txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) == MDB_SUCCESS);
 
     FDS_val retrieved{};
-    REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
+    REQUIRE(fds_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
     fds_txn_reset(read_txn);
@@ -140,12 +140,12 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &write_txn) == MDB_SUCCESS);
     char dbuf2[] = "value2_updated";
     FDS_val updatedData = {sizeof(dbuf2), dbuf2};
-    REQUIRE(mdb_put(write_txn, tenv.dbi, &key, &updatedData, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(write_txn, tenv.dbi, &key, &updatedData, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_renew(read_txn) == MDB_SUCCESS);
 
-    REQUIRE(mdb_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
+    REQUIRE(fds_get(read_txn, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf2, sizeof(dbuf2)) == 0);
 
     fds_txn_abort(read_txn);
@@ -213,11 +213,11 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
     FDS_val key = {sizeof(kbuf), kbuf};
     FDS_val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(mdb_put(child, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(child, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(child) == MDB_SUCCESS);
 
     FDS_val retrieved{};
-    REQUIRE(mdb_get(parent, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
+    REQUIRE(fds_get(parent, tenv.dbi, &key, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
     fds_txn_abort(parent);
@@ -235,7 +235,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
     FDS_val key1 = {sizeof(kbuf1), kbuf1};
     FDS_val data1 = {sizeof(dbuf1), dbuf1};
 
-    REQUIRE(mdb_put(parent, tenv.dbi, &key1, &data1, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(parent, tenv.dbi, &key1, &data1, 0) == MDB_SUCCESS);
 
     FDS_txn *child = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, parent, 0, &child) == MDB_SUCCESS);
@@ -245,14 +245,14 @@ TEST_CASE("nested transaction abort does not affect parent") {
     FDS_val key2 = {sizeof(kbuf2), kbuf2};
     FDS_val data2 = {sizeof(dbuf2), dbuf2};
 
-    REQUIRE(mdb_put(child, tenv.dbi, &key2, &data2, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(child, tenv.dbi, &key2, &data2, 0) == MDB_SUCCESS);
     fds_txn_abort(child);
 
     FDS_val retrieved{};
-    REQUIRE(mdb_get(parent, tenv.dbi, &key1, &retrieved) == MDB_SUCCESS);
+    REQUIRE(fds_get(parent, tenv.dbi, &key1, &retrieved) == MDB_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
-    CHECK(mdb_get(parent, tenv.dbi, &key2, &retrieved) == MDB_NOTFOUND);
+    CHECK(fds_get(parent, tenv.dbi, &key2, &retrieved) == MDB_NOTFOUND);
 
     fds_txn_abort(parent);
 }

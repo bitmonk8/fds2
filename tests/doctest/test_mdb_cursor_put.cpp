@@ -158,7 +158,7 @@ TEST_CASE("Deletion of specific duplicates") {
     // Delete only data2 by specifying both key and data
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     FDS_val delData = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(mdb_del(txn, tenv.dbi, &key, &delData) == MDB_SUCCESS);
+    REQUIRE(fds_del(txn, tenv.dbi, &key, &delData) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify data2 is gone but data1 and data3 remain
@@ -213,7 +213,7 @@ TEST_CASE("Cursor navigation after deletion") {
     FDS_val delKey = {strlen(delKbuf) + 1, delKbuf};
     char delDbuf[] = "data1_2";
     FDS_val delData = {strlen(delDbuf) + 1, delDbuf};
-    REQUIRE(mdb_del(txn, tenv.dbi, &delKey, &delData) == MDB_SUCCESS);
+    REQUIRE(fds_del(txn, tenv.dbi, &delKey, &delData) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Navigate forward (MDB_NEXT) and backward (MDB_PREV)
@@ -324,7 +324,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
         FDS_val delKey = {sizeof(int), kval};
         FDS_val delData = {sizeof(sval), sval};
 
-        const int delRc = mdb_del(txn, tenv.dbi, &delKey, &delData);
+        const int delRc = fds_del(txn, tenv.dbi, &delKey, &delData);
         if (delRc == MDB_NOTFOUND) {
             deleteCount--;
             fds_txn_abort(txn);

@@ -30,17 +30,17 @@ TEST_CASE("MDB_DUPSORT database creation") {
     char dbuf1[] = "data1";
     data.mv_size = strlen(dbuf1) + 1;
     data.mv_data = dbuf1;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     char dbuf2[] = "data2";
     data.mv_size = strlen(dbuf2) + 1;
     data.mv_data = dbuf2;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     char dbuf3[] = "data3";
     data.mv_size = strlen(dbuf3) + 1;
     data.mv_data = dbuf3;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -69,17 +69,17 @@ TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
     data.mv_data = dbuf;
 
     // First insert should succeed
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
 
     // Second insert with same data should return MDB_KEYEXIST
-    const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
     CHECK(rc == MDB_KEYEXIST);
 
     // Different data should succeed
     char dbuf2[] = "different";
     data.mv_size = strlen(dbuf2) + 1;
     data.mv_data = dbuf2;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -108,7 +108,7 @@ TEST_CASE("Sorted duplicate ordering") {
     for (int i = 0; i < 4; i++) {
         data.mv_size = strlen(values[i]) + 1;
         data.mv_data = const_cast<char *>(values[i]);
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -148,17 +148,17 @@ TEST_CASE("Deletion with key+data specification") {
     char dbuf1[] = "data1";
     data.mv_size = strlen(dbuf1) + 1;
     data.mv_data = dbuf1;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     char dbuf2[] = "data2";
     data.mv_size = strlen(dbuf2) + 1;
     data.mv_data = dbuf2;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     char dbuf3[] = "data3";
     data.mv_size = strlen(dbuf3) + 1;
     data.mv_data = dbuf3;
-    REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -166,7 +166,7 @@ TEST_CASE("Deletion with key+data specification") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     data.mv_size = strlen(dbuf2) + 1;
     data.mv_data = dbuf2;
-    REQUIRE(mdb_del(txn, tenv.dbi, &key, &data) == MDB_SUCCESS);
+    REQUIRE(fds_del(txn, tenv.dbi, &key, &data) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify data2 is gone but data1 and data3 remain
@@ -207,13 +207,13 @@ TEST_CASE("Deletion without data deletes all duplicates") {
         snprintf(dbuf, sizeof(dbuf), "data%d", i);
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Delete with key only (nullptr for data) removes all duplicates
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(mdb_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+    REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify all entries are gone
@@ -245,7 +245,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
             snprintf(dbuf, sizeof(dbuf), "data%d_%d", k, d);
             data.mv_size = strlen(dbuf) + 1;
             data.mv_data = dbuf;
-            REQUIRE(mdb_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+            REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
         }
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -313,7 +313,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = mdb_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {
@@ -360,7 +360,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int delRc = mdb_del(txn, tenv.dbi, &key, &data);
+        const int delRc = fds_del(txn, tenv.dbi, &key, &data);
         if (delRc == MDB_NOTFOUND) {
             deleteCount--;
             fds_txn_abort(txn);

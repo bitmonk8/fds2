@@ -250,7 +250,7 @@ int main(int argc, char *argv[])
 
 	int rc = fds_db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
 		return EXIT_FAILURE;
 	}
 
@@ -260,19 +260,19 @@ int main(int argc, char *argv[])
 
 	rc = fds_db_open(env, envname, envflags | MDB_RDONLY, 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
 	rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
 	rc = mdb_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, mdb_strerror(rc));
+		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 
@@ -283,7 +283,7 @@ int main(int argc, char *argv[])
 
 		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, mdb_strerror(rc));
+			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
 		}
 		while ((rc = fds_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
@@ -321,7 +321,7 @@ int main(int argc, char *argv[])
 		rc = dumpit(txn, dbi, subname);
 	}
 	if (rc && rc != MDB_NOTFOUND)
-		fprintf(stderr, "%s: %s: %s\n", prog, envname, mdb_strerror(rc));
+		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds_strerror(rc));
 
 	mdb_close(env, dbi);
 txn_abort:

@@ -52,28 +52,28 @@ char *mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 
 /** Set the default comparison functions for a database.
  * Called immediately after a database is opened to set the defaults.
- * The user can then override them with #mdb_set_compare() or
- * #mdb_set_dupsort().
+ * The user can then override them with #fds_set_compare() or
+ * #fds_set_dupsort().
  * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @param[in] dbi A database handle returned by #fds_table_open()
  */
 // Purpose: Initialize key and data comparison functions based on database flags
-// Public: Called automatically by fds_table_open; user can override with mdb_set_compare/dupsort
-// Internal: Maps REVERSEKEY->mdb_cmp_memnr, INTEGERKEY->mdb_cmp_cint, default->mdb_cmp_memn
+// Public: Called automatically by fds_table_open; user can override with fds_set_compare/dupsort
+// Internal: Maps REVERSEKEY->fds_cmp_memnr, INTEGERKEY->fds_cmp_cint, default->fds_cmp_memn
 void
-mdb_default_cmp(FDS_txn *txn, FDS_tid dbi)
+fds_default_cmp(FDS_txn *txn, FDS_tid dbi)
 {
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
 	txn->mt_dbxs[dbi].md_cmp =
-		(f & MDB_REVERSEKEY) ? mdb_cmp_memnr :
-		(f & MDB_INTEGERKEY) ? mdb_cmp_cint  : mdb_cmp_memn;
+		(f & MDB_REVERSEKEY) ? fds_cmp_memnr :
+		(f & MDB_INTEGERKEY) ? fds_cmp_cint  : fds_cmp_memn;
 
 	txn->mt_dbxs[dbi].md_dcmp =
 		!(f & MDB_DUPSORT) ? nullptr :
 		((f & MDB_INTEGERDUP)
-		 ? ((f & MDB_DUPFIXED)   ? mdb_cmp_int   : mdb_cmp_cint)
-		 : ((f & MDB_REVERSEDUP) ? mdb_cmp_memnr : mdb_cmp_memn));
+		 ? ((f & MDB_DUPFIXED)   ? fds_cmp_int   : fds_cmp_cint)
+		 : ((f & MDB_REVERSEDUP) ? fds_cmp_memnr : fds_cmp_memn));
 }
 
 /*============================================================================
@@ -101,13 +101,13 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 				txn->mt_flags |= MDB_TXN_DIRTY;
 			}
 		}
-		mdb_default_cmp(txn, MAIN_DBI);
+		fds_default_cmp(txn, MAIN_DBI);
 		MDB_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_DBI));
 		return MDB_SUCCESS;
 	}
 
 	if (txn->mt_dbxs[MAIN_DBI].md_cmp == nullptr) {
-		mdb_default_cmp(txn, MAIN_DBI);
+		fds_default_cmp(txn, MAIN_DBI);
 	}
 
 	/* Is the DB already open? */
@@ -191,7 +191,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 
 		memcpy(&txn->mt_dbs[slot], data.mv_data, sizeof(MDB_db));
 		*dbi = slot;
-		mdb_default_cmp(txn, slot);
+		fds_default_cmp(txn, slot);
 		if (!unused) {
 			txn->mt_numdbs++;
 		}
@@ -264,7 +264,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 // Purpose: Set custom key comparison function for database
 // Public: Returns MDB_SUCCESS or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
-int mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
+int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -276,7 +276,7 @@ int mdb_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
 // Public: Returns MDB_SUCCESS or EINVAL; only effective for databases with MDB_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
-int mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
+int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -288,7 +288,7 @@ int mdb_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 // Purpose: Set relocation callback for fixed-address database items
 // Public: Returns MDB_SUCCESS or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
-int mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
+int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -298,9 +298,9 @@ int mdb_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 }
 
 // Purpose: Set context pointer passed to relocation callback
-// Public: Returns MDB_SUCCESS or EINVAL; used with mdb_set_relfunc
+// Public: Returns MDB_SUCCESS or EINVAL; used with fds_set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
-int mdb_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
+int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
@@ -474,7 +474,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 
 	/* Can't delete the main DB */
 	if (del && dbi >= CORE_DBS) {
-		rc = mdb_del0(txn, MAIN_DBI, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
+		rc = fds_del0(txn, MAIN_DBI, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
 		if (!rc) {
 			txn->mt_dbflags[dbi] = DB_STALE;
 			fds_table_close(txn->mt_env, dbi);
@@ -501,10 +501,10 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
  *============================================================================*/
 
 // Purpose: Internal delete implementation for single key or key+data deletion
-// Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by mdb_del and fds_table_drop
+// Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by fds_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
-mdb_del0(FDS_txn *txn, FDS_tid dbi,
+fds_del0(FDS_txn *txn, FDS_tid dbi,
 	FDS_val *key, FDS_val *data, unsigned flags)
 {
 	DKBUF;
