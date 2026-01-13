@@ -22,6 +22,23 @@ MAX_REPLAN_ATTEMPTS = 2  # How many times to try re-planning after failures
 MAX_PARENT_VERIFY_ATTEMPTS = 2  # How many times to amend plan before failing
 
 
+def _collect_all_subtasks(
+    state: EpicState,
+    parent_id: str | None = None,
+) -> List[Tuple[str, str | None, str]]:
+    """Recursively collect all subtasks as (task_id, parent_task_id, description) tuples."""
+    result: List[Tuple[str, str | None, str]] = []
+    actual_parent = parent_id if parent_id is not None else state.task_id
+
+    for sub in state.subtasks:
+        result.append((sub.task_id, actual_parent, sub.description))
+        # Recurse into nested subtasks if this is a LARGE task
+        if sub.embedded_state and sub.embedded_state.subtasks:
+            result.extend(_collect_all_subtasks(sub.embedded_state, sub.task_id))
+
+    return result
+
+
 async def run_decompose(
     state: EpicState,
     project_root: Path,
@@ -49,6 +66,10 @@ async def run_decompose(
     logger.info("  → Planning subtask tree...")
     await _plan_all_recursively(state, project_root, claude, emitter)
     logger.info("  → Planning complete, starting execution")
+
+    # Emit all planned subtasks so tree view can populate EXECUTE section
+    all_subtasks = _collect_all_subtasks(state)
+    emitter.subtasks_ready(all_subtasks)
 
     # Execute subtasks sequentially (skip already completed ones)
     while True:

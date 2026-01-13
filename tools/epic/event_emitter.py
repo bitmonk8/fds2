@@ -122,6 +122,13 @@ class EventEmitter(ABC):
     ) -> None:
         """Emit when planning (magnitude + decompose) a subtask before execution."""
 
+    @abstractmethod
+    def subtasks_ready(
+        self,
+        subtasks: list[tuple[str, str | None, str]],  # (task_id, parent_task_id, description)
+    ) -> None:
+        """Emit when all subtasks are planned and ready for execution."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -214,6 +221,12 @@ class NullEmitter(EventEmitter):
         description: str,
         index: int,
         total: int,
+    ) -> None:
+        pass
+
+    def subtasks_ready(
+        self,
+        subtasks: list[tuple[str, str | None, str]],
     ) -> None:
         pass
 
@@ -358,3 +371,11 @@ class TUIEmitter(EventEmitter):
         self.app.post_message(PlanningSubtask(
             task_id, parent_task_id, description, index, total
         ))
+
+    def subtasks_ready(
+        self,
+        subtasks: list[tuple[str, str | None, str]],
+    ) -> None:
+        from .tui.events import SubtasksReady
+
+        self.app.post_message(SubtasksReady(subtasks))

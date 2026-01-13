@@ -246,3 +246,14 @@ class PlanningSubtask(Message):
         self.index = index
         self.total = total
         super().__init__()
+
+
+class SubtasksReady(Message):
+    """Emitted when all subtasks are planned and ready for execution."""
+
+    def __init__(
+        self,
+        subtasks: list[tuple[str, str | None, str]],  # (task_id, parent_task_id, description)
+    ) -> None:
+        self.subtasks = subtasks
+        super().__init__()

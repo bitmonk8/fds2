@@ -206,6 +206,11 @@ class TaskTreePanel(Widget):
         status: str = "pending",
     ) -> None:
         """Add a subtask, nesting under parent if provided."""
+        # If task already exists (pre-populated), just update its status
+        if task_id in self._task_nodes:
+            self.update_subtask_status(task_id, status)
+            return
+
         tree = self.query_one("#task-tree-inner", Tree)
 
         # Find parent node
@@ -278,6 +283,49 @@ class TaskTreePanel(Widget):
 
         # Auto-scroll to node
         tree.scroll_to_node(node)
+
+    def populate_execute_subtasks(
+        self,
+        subtasks: list[tuple[str, str | None, str]],  # (task_id, parent_task_id, description)
+    ) -> None:
+        """Populate EXECUTE phase with all planned subtasks in pending state."""
+        tree = self.query_one("#task-tree-inner", Tree)
+
+        # Find EXECUTE phase node
+        execute_node = None
+        for node in tree.root.children:
+            node_data = node.data or {}
+            if node_data.get("phase") == "EXECUTE":
+                execute_node = node
+                break
+
+        if execute_node is None:
+            return
+
+        # Add each subtask under its parent (or EXECUTE if root-level)
+        for task_id, parent_task_id, description in subtasks:
+            # Skip if already added
+            if task_id in self._task_nodes:
+                continue
+
+            # Find parent node
+            if parent_task_id and parent_task_id in self._task_nodes:
+                parent_node = self._task_nodes[parent_task_id]
+            else:
+                parent_node = execute_node
+
+            desc_short = self._truncate_for_tree(description, parent_node)
+            label = self._format_status_label(desc_short, "pending")
+            node = parent_node.add(label, data={
+                "task_id": task_id,
+                "status": "pending",
+                "description": description,
+            })
+
+            self._task_nodes[task_id] = node
+
+        # Expand EXECUTE to show subtasks
+        execute_node.expand()
 
     def update_subtask_status(self, task_id: str, status: str) -> None:
         """Update a subtask's status with color coding."""

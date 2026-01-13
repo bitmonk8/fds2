@@ -34,6 +34,7 @@ from .events import (
     StateUpdated,
     SubtaskCompleted,
     SubtaskStarted,
+    SubtasksReady,
     VerifyStepCompleted,
     VerifyStepStarted,
 )
@@ -416,6 +417,11 @@ class EpicApp(App):
         # Create anchor for navigation
         anchor_key = f"planning:{event.task_id}"
         worklog.add_anchor(anchor_key)
+
+    def on_subtasks_ready(self, event: SubtasksReady) -> None:
+        """Handle all subtasks planned and ready for execution."""
+        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+        tree_panel.populate_execute_subtasks(event.subtasks)
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
         """Handle tree node click to jump to that section in WorkLog."""
