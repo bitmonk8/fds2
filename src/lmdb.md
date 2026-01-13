@@ -192,9 +192,9 @@ fds_reader_check(env, &dead)          // Clear stale reader locks
 When compiled as C++, additional type-safe constructs are available:
 
 - `MdbError` enum class - Strongly typed error codes
-- `MdbEnvFlags` enum class - Type-safe environment flags with bitwise operators
-- `MdbDbFlags` enum class - Type-safe database flags
-- `MdbWriteFlags` enum class - Type-safe write flags
+- `FdsDbFlags` enum class - Type-safe database flags with bitwise operators
+- `FdsTableFlags` enum class - Type-safe table flags
+- `FdsWriteFlags` enum class - Type-safe write flags
 - `constexpr` version constants
 
 ### Usage Pattern

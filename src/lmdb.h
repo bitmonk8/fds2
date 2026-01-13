@@ -1727,7 +1727,7 @@ int	fds_reader_check(FDS_db *env, int *dead);
 /** @brief Database flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
-enum class MdbEnvFlags : unsigned int {
+enum class FdsDbFlags : unsigned int {
 	None         = 0,
 	FixedMap     = 0x01,       /**< mmap at a fixed address (experimental) */
 	NoSubDir     = 0x4000,     /**< no database directory */
@@ -1743,32 +1743,32 @@ enum class MdbEnvFlags : unsigned int {
 	PrevSnapshot = 0x2000000   /**< use the previous snapshot rather than the latest one */
 };
 
-constexpr MdbEnvFlags operator|(MdbEnvFlags a, MdbEnvFlags b) noexcept {
-	return static_cast<MdbEnvFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr FdsDbFlags operator|(FdsDbFlags a, FdsDbFlags b) noexcept {
+	return static_cast<FdsDbFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr MdbEnvFlags operator&(MdbEnvFlags a, MdbEnvFlags b) noexcept {
-	return static_cast<MdbEnvFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr FdsDbFlags operator&(FdsDbFlags a, FdsDbFlags b) noexcept {
+	return static_cast<FdsDbFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr MdbEnvFlags operator^(MdbEnvFlags a, MdbEnvFlags b) noexcept {
-	return static_cast<MdbEnvFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr FdsDbFlags operator^(FdsDbFlags a, FdsDbFlags b) noexcept {
+	return static_cast<FdsDbFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr MdbEnvFlags operator~(MdbEnvFlags a) noexcept {
-	return static_cast<MdbEnvFlags>(~static_cast<unsigned>(a));
+constexpr FdsDbFlags operator~(FdsDbFlags a) noexcept {
+	return static_cast<FdsDbFlags>(~static_cast<unsigned>(a));
 }
-constexpr MdbEnvFlags& operator|=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
+constexpr FdsDbFlags& operator|=(FdsDbFlags& a, FdsDbFlags b) noexcept {
 	return a = a | b;
 }
-constexpr MdbEnvFlags& operator&=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
+constexpr FdsDbFlags& operator&=(FdsDbFlags& a, FdsDbFlags b) noexcept {
 	return a = a & b;
 }
-constexpr MdbEnvFlags& operator^=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
+constexpr FdsDbFlags& operator^=(FdsDbFlags& a, FdsDbFlags b) noexcept {
 	return a = a ^ b;
 }
 
 /** @brief Table flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
-enum class MdbDbFlags : unsigned int {
+enum class FdsTableFlags : unsigned int {
 	None       = 0,
 	ReverseKey = 0x02,    /**< use reverse string keys */
 	DupSort    = 0x04,    /**< use sorted duplicates */
@@ -1779,32 +1779,32 @@ enum class MdbDbFlags : unsigned int {
 	Create     = 0x40000  /**< create table if not already existing */
 };
 
-constexpr MdbDbFlags operator|(MdbDbFlags a, MdbDbFlags b) noexcept {
-	return static_cast<MdbDbFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr FdsTableFlags operator|(FdsTableFlags a, FdsTableFlags b) noexcept {
+	return static_cast<FdsTableFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr MdbDbFlags operator&(MdbDbFlags a, MdbDbFlags b) noexcept {
-	return static_cast<MdbDbFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr FdsTableFlags operator&(FdsTableFlags a, FdsTableFlags b) noexcept {
+	return static_cast<FdsTableFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr MdbDbFlags operator^(MdbDbFlags a, MdbDbFlags b) noexcept {
-	return static_cast<MdbDbFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr FdsTableFlags operator^(FdsTableFlags a, FdsTableFlags b) noexcept {
+	return static_cast<FdsTableFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr MdbDbFlags operator~(MdbDbFlags a) noexcept {
-	return static_cast<MdbDbFlags>(~static_cast<unsigned>(a));
+constexpr FdsTableFlags operator~(FdsTableFlags a) noexcept {
+	return static_cast<FdsTableFlags>(~static_cast<unsigned>(a));
 }
-constexpr MdbDbFlags& operator|=(MdbDbFlags& a, MdbDbFlags b) noexcept {
+constexpr FdsTableFlags& operator|=(FdsTableFlags& a, FdsTableFlags b) noexcept {
 	return a = a | b;
 }
-constexpr MdbDbFlags& operator&=(MdbDbFlags& a, MdbDbFlags b) noexcept {
+constexpr FdsTableFlags& operator&=(FdsTableFlags& a, FdsTableFlags b) noexcept {
 	return a = a & b;
 }
-constexpr MdbDbFlags& operator^=(MdbDbFlags& a, MdbDbFlags b) noexcept {
+constexpr FdsTableFlags& operator^=(FdsTableFlags& a, FdsTableFlags b) noexcept {
 	return a = a ^ b;
 }
 
 /** @brief Write flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
-enum class MdbWriteFlags : unsigned int {
+enum class FdsWriteFlags : unsigned int {
 	None        = 0,
 	NoOverwrite = 0x10,    /**< For put: Don't write if the key already exists */
 	NoDupData   = 0x20,    /**< For put: don't write if key/data pair exists; For del: remove all dups */
@@ -1815,25 +1815,25 @@ enum class MdbWriteFlags : unsigned int {
 	Multiple    = 0x80000  /**< Store multiple data items in one call. Only for DupFixed */
 };
 
-constexpr MdbWriteFlags operator|(MdbWriteFlags a, MdbWriteFlags b) noexcept {
-	return static_cast<MdbWriteFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr FdsWriteFlags operator|(FdsWriteFlags a, FdsWriteFlags b) noexcept {
+	return static_cast<FdsWriteFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr MdbWriteFlags operator&(MdbWriteFlags a, MdbWriteFlags b) noexcept {
-	return static_cast<MdbWriteFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr FdsWriteFlags operator&(FdsWriteFlags a, FdsWriteFlags b) noexcept {
+	return static_cast<FdsWriteFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr MdbWriteFlags operator^(MdbWriteFlags a, MdbWriteFlags b) noexcept {
-	return static_cast<MdbWriteFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr FdsWriteFlags operator^(FdsWriteFlags a, FdsWriteFlags b) noexcept {
+	return static_cast<FdsWriteFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr MdbWriteFlags operator~(MdbWriteFlags a) noexcept {
-	return static_cast<MdbWriteFlags>(~static_cast<unsigned>(a));
+constexpr FdsWriteFlags operator~(FdsWriteFlags a) noexcept {
+	return static_cast<FdsWriteFlags>(~static_cast<unsigned>(a));
 }
-constexpr MdbWriteFlags& operator|=(MdbWriteFlags& a, MdbWriteFlags b) noexcept {
+constexpr FdsWriteFlags& operator|=(FdsWriteFlags& a, FdsWriteFlags b) noexcept {
 	return a = a | b;
 }
-constexpr MdbWriteFlags& operator&=(MdbWriteFlags& a, MdbWriteFlags b) noexcept {
+constexpr FdsWriteFlags& operator&=(FdsWriteFlags& a, FdsWriteFlags b) noexcept {
 	return a = a & b;
 }
-constexpr MdbWriteFlags& operator^=(MdbWriteFlags& a, MdbWriteFlags b) noexcept {
+constexpr FdsWriteFlags& operator^=(FdsWriteFlags& a, FdsWriteFlags b) noexcept {
 	return a = a ^ b;
 }
 
