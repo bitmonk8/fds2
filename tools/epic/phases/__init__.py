@@ -6,7 +6,7 @@ from .requirements import run_requirements
 from .research import run_research
 from .magnitude import run_magnitude
 from .decompose import run_decompose
-from .execute import run_execute
+from .execute import run_execute, rollback_changes
 
 __all__ = [
     "run_requirements_capture",
@@ -16,4 +16,5 @@ __all__ = [
     "run_magnitude",
     "run_decompose",
     "run_execute",
+    "rollback_changes",
 ]

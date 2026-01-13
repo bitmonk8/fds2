@@ -30,6 +30,41 @@ from ..state import EpicState, Status
 logger = logging.getLogger("epic")
 
 
+def rollback_changes(project_root: Path) -> None:
+    """Discard all uncommitted changes to restore working directory to last commit.
+
+    This is called when execution fails to prevent broken changes from affecting
+    subsequent tasks.
+    """
+    logger.info("  → Rolling back uncommitted changes...")
+
+    # Discard all changes to tracked files
+    result = subprocess.run(
+        ["git", "checkout", "."],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    log_subprocess(["git", "checkout", "."], result.returncode, result.stdout, result.stderr)
+
+    if result.returncode != 0:
+        logger.warning(f"  → git checkout failed: {result.stderr}")
+
+    # Remove untracked files (but not ignored ones)
+    result = subprocess.run(
+        ["git", "clean", "-fd"],
+        capture_output=True,
+        text=True,
+        cwd=project_root,
+    )
+    log_subprocess(["git", "clean", "-fd"], result.returncode, result.stdout, result.stderr)
+
+    if result.returncode != 0:
+        logger.warning(f"  → git clean failed: {result.stderr}")
+
+    logger.info("  → Rollback complete")
+
+
 async def run_execute(
     state: EpicState,
     project_root: Path,
@@ -45,6 +80,9 @@ async def run_execute(
     5d: Verify project requirements (build, lint, test)
     5e: Fix if verification fails, re-verify
     5f: Generate commit message, perform commit
+
+    On failure, all uncommitted changes are rolled back to prevent broken code
+    from affecting subsequent tasks.
     """
     logger.info("Phase 5: Execution")
     task_id = state.task_id
@@ -57,115 +95,124 @@ async def run_execute(
         state.sibling_descriptions,
     )
 
-    # 5a: Analysis and solution documentation
-    logger.info("  → 5a: Analyzing and documenting solution...")
-    sub_phase_start = datetime.now()
-    if emitter:
-        emitter.execute_sub_phase_started(task_id, "Analyze")
-    prompt = EXECUTE_ANALYZE.format(
-        context_section=context_section,
-        problem_description=state.problem.description,
-        requirements=requirements_text,
-        solution_approach=state.research.solution_approach,
-    )
-    response = await claude.invoke(prompt, continue_session=False)
-    state.execution.solution_document = response.result
-    if emitter:
-        duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
-        emitter.execute_sub_phase_completed(task_id, "Analyze", duration_ms)
-    implementation_summary = ""
-
-    while state.execution.verification_attempts < state.execution.max_verification_attempts:
-        state.execution.verification_attempts += 1
-        attempt = state.execution.verification_attempts
-        logger.info(f"  → Attempt {attempt}/{state.execution.max_verification_attempts}")
-
-        # 5b: Implementation
-        logger.info("  → 5b: Implementing solution...")
+    # Wrap execution in try/except to rollback on failure
+    try:
+        # 5a: Analysis and solution documentation
+        logger.info("  → 5a: Analyzing and documenting solution...")
         sub_phase_start = datetime.now()
         if emitter:
-            emitter.execute_sub_phase_started(task_id, "Implement")
-        prompt = EXECUTE_IMPLEMENT.format(solution_document=state.execution.solution_document)
-        response = await claude.invoke(prompt, continue_session=True)
-        implementation_summary = response.result
+            emitter.execute_sub_phase_started(task_id, "Analyze")
+        prompt = EXECUTE_ANALYZE.format(
+            context_section=context_section,
+            problem_description=state.problem.description,
+            requirements=requirements_text,
+            solution_approach=state.research.solution_approach,
+        )
+        response = await claude.invoke(prompt, continue_session=False)
+        state.execution.solution_document = response.result
         if emitter:
             duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
-            emitter.execute_sub_phase_completed(task_id, "Implement", duration_ms)
+            emitter.execute_sub_phase_completed(task_id, "Analyze", duration_ms)
+        implementation_summary = ""
 
-        # 5c: Verify task requirements
-        logger.info("  → 5c: Verifying task requirements...")
+        while state.execution.verification_attempts < state.execution.max_verification_attempts:
+            state.execution.verification_attempts += 1
+            attempt = state.execution.verification_attempts
+            logger.info(f"  → Attempt {attempt}/{state.execution.max_verification_attempts}")
+
+            # 5b: Implementation
+            logger.info("  → 5b: Implementing solution...")
+            sub_phase_start = datetime.now()
+            if emitter:
+                emitter.execute_sub_phase_started(task_id, "Implement")
+            prompt = EXECUTE_IMPLEMENT.format(solution_document=state.execution.solution_document)
+            response = await claude.invoke(prompt, continue_session=True)
+            implementation_summary = response.result
+            if emitter:
+                duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
+                emitter.execute_sub_phase_completed(task_id, "Implement", duration_ms)
+
+            # 5c: Verify task requirements
+            logger.info("  → 5c: Verifying task requirements...")
+            sub_phase_start = datetime.now()
+            if emitter:
+                emitter.execute_sub_phase_started(task_id, "Verify")
+            verification_criteria = state.verification_criteria or "(none specified)"
+            prompt = EXECUTE_VERIFY_TASK.format(
+                requirements=requirements_text,
+                verification_criteria=verification_criteria,
+                implementation_summary=implementation_summary,
+            )
+            response = await claude.invoke(prompt, continue_session=True)
+            task_verification = response.result
+
+            # Check if VERIFIED appears anywhere in response (Claude may include preamble)
+            if "VERIFIED" not in task_verification.upper():
+                logger.warning(f"  → Task verification failed: {task_verification[:100]}...")
+                if attempt < state.execution.max_verification_attempts:
+                    logger.info("  → 5e: Fixing issues...")
+                    prompt = EXECUTE_FIX.format(
+                        failures=task_verification,
+                        implementation_summary=implementation_summary,
+                    )
+                    response = await claude.invoke(prompt, continue_session=True)
+                    implementation_summary = response.result
+                    continue
+                else:
+                    raise ExecuteError(f"Task verification failed after {attempt} attempts: {task_verification}")
+
+            # 5d: Verify project requirements
+            logger.info("  → 5d: Verifying project requirements...")
+            project_failures = verify_project_requirements(project_root, task_id, emitter)
+
+            if project_failures:
+                logger.warning(f"  → Project verification failed: {project_failures}")
+                if attempt < state.execution.max_verification_attempts:
+                    logger.info("  → 5e: Fixing project issues...")
+                    prompt = EXECUTE_FIX.format(
+                        failures=project_failures,
+                        implementation_summary=implementation_summary,
+                    )
+                    response = await claude.invoke(prompt, continue_session=True)
+                    implementation_summary = response.result
+                    continue
+                else:
+                    raise ExecuteError(f"Project verification failed after {attempt} attempts: {project_failures}")
+
+            # All verification passed
+            if emitter:
+                duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
+                emitter.execute_sub_phase_completed(task_id, "Verify", duration_ms)
+            break
+
+        # 5f: Commit
+        logger.info("  → 5f: Generating commit message...")
         sub_phase_start = datetime.now()
         if emitter:
-            emitter.execute_sub_phase_started(task_id, "Verify")
-        verification_criteria = state.verification_criteria or "(none specified)"
-        prompt = EXECUTE_VERIFY_TASK.format(
-            requirements=requirements_text,
-            verification_criteria=verification_criteria,
+            emitter.execute_sub_phase_started(task_id, "Commit")
+        prompt = EXECUTE_COMMIT_MESSAGE.format(
+            problem_description=state.problem.description,
             implementation_summary=implementation_summary,
         )
         response = await claude.invoke(prompt, continue_session=True)
-        task_verification = response.result
+        commit_message = parse_commit_message(response.result)
 
-        # Check if VERIFIED appears anywhere in response (Claude may include preamble)
-        if "VERIFIED" not in task_verification.upper():
-            logger.warning(f"  → Task verification failed: {task_verification[:100]}...")
-            if attempt < state.execution.max_verification_attempts:
-                logger.info("  → 5e: Fixing issues...")
-                prompt = EXECUTE_FIX.format(
-                    failures=task_verification,
-                    implementation_summary=implementation_summary,
-                )
-                response = await claude.invoke(prompt, continue_session=True)
-                implementation_summary = response.result
-                continue
-            else:
-                raise ExecuteError(f"Task verification failed after {attempt} attempts: {task_verification}")
-
-        # 5d: Verify project requirements
-        logger.info("  → 5d: Verifying project requirements...")
-        project_failures = verify_project_requirements(project_root, task_id, emitter)
-
-        if project_failures:
-            logger.warning(f"  → Project verification failed: {project_failures}")
-            if attempt < state.execution.max_verification_attempts:
-                logger.info("  → 5e: Fixing project issues...")
-                prompt = EXECUTE_FIX.format(
-                    failures=project_failures,
-                    implementation_summary=implementation_summary,
-                )
-                response = await claude.invoke(prompt, continue_session=True)
-                implementation_summary = response.result
-                continue
-            else:
-                raise ExecuteError(f"Project verification failed after {attempt} attempts: {project_failures}")
-
-        # All verification passed
+        logger.info("  → Committing changes...")
+        commit_hash = perform_commit(commit_message, project_root)
+        state.execution.commit_hash = commit_hash
         if emitter:
             duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
-            emitter.execute_sub_phase_completed(task_id, "Verify", duration_ms)
-        break
+            emitter.execute_sub_phase_completed(task_id, "Commit", duration_ms)
 
-    # 5f: Commit
-    logger.info("  → 5f: Generating commit message...")
-    sub_phase_start = datetime.now()
-    if emitter:
-        emitter.execute_sub_phase_started(task_id, "Commit")
-    prompt = EXECUTE_COMMIT_MESSAGE.format(
-        problem_description=state.problem.description,
-        implementation_summary=implementation_summary,
-    )
-    response = await claude.invoke(prompt, continue_session=True)
-    commit_message = parse_commit_message(response.result)
+        state.status = Status.COMPLETED
+        logger.info(f"  → Committed: {commit_hash[:8]}")
 
-    logger.info("  → Committing changes...")
-    commit_hash = perform_commit(commit_message, project_root)
-    state.execution.commit_hash = commit_hash
-    if emitter:
-        duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
-        emitter.execute_sub_phase_completed(task_id, "Commit", duration_ms)
-
-    state.status = Status.COMPLETED
-    logger.info(f"  → Committed: {commit_hash[:8]}")
+    except Exception as e:
+        # Rollback uncommitted changes to prevent broken code from affecting
+        # subsequent tasks when this one fails
+        logger.warning(f"  → Execution failed: {e}")
+        rollback_changes(project_root)
+        raise
 
 
 def verify_project_requirements(
