@@ -408,7 +408,9 @@ def parse_subtasks(
 
     for line in response.split("\n"):
         line = line.strip()
-        if line.upper().startswith(section_marker.upper()):
+        # Strip markdown formatting (bold, headers) before checking section marker
+        clean_line = line.lstrip("*#").rstrip("*").strip()
+        if clean_line.upper().startswith(section_marker.upper()):
             in_subtasks = True
             continue
         if in_subtasks:
