@@ -6,11 +6,11 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 ## Public
 **Key Types:**
 - `FDS_tid`: Unsigned integer handle identifying a database within the environment
-- Special indices: `MAIN_DBI` (0), `FREE_DBI` (freelist), `CORE_DBS` (first user DB slot)
+- Special indices: `MAIN_TID` (0), `FREE_TID` (freelist), `CORE_DBS` (first user DB slot)
 
 **Key Functions (declared in lmdb.h):**
 - `fds_table_open(txn, name, flags, &dbi)`: Open/create named database
-  - `name=NULL` returns MAIN_DBI
+  - `name=NULL` returns MAIN_TID
   - `flags`: MDB_CREATE (create if missing), MDB_DUPSORT, MDB_INTEGERKEY, etc.
   - Returns MDB_DBS_FULL if max databases reached
 
@@ -55,9 +55,9 @@ FDS_txn (transaction-local view):
 ```
 
 **fds_table_open() Flow:**
-1. If name=NULL, return MAIN_DBI with updated flags
+1. If name=NULL, return MAIN_TID with updated flags
 2. Check if already open by scanning `mt_dbxs[].md_name`
-3. Search MAIN_DBI for database record (stored as F_SUBDATA node)
+3. Search MAIN_TID for database record (stored as F_SUBDATA node)
 4. If MDB_CREATE and not found: create new MDB_db record
 5. Register in first available slot, set default comparators
 
@@ -76,7 +76,7 @@ FDS_txn (transaction-local view):
 - Initializes temporary cursor with xcursor for DUPSORT
 - Searches for key (and optional data for GET_BOTH)
 - Links cursor into tracking list during delete+rebalance
-- Used by `fds_table_drop()` to delete DB record from MAIN_DBI
+- Used by `fds_table_drop()` to delete DB record from MAIN_TID
 
 **Sequence Numbers:**
 - Incremented on `fds_table_close()` and when DB is modified
@@ -84,6 +84,6 @@ FDS_txn (transaction-local view):
 - Prevents use of stale DBI handles across transactions
 
 **Key Invariants:**
-- Named DBs stored in MAIN_DBI as F_SUBDATA nodes
-- MAIN_DBI cannot be deleted (only emptied)
+- Named DBs stored in MAIN_TID as F_SUBDATA nodes
+- MAIN_TID cannot be deleted (only emptied)
 - Custom comparators must be set before any data access

@@ -30,7 +30,7 @@
 
 // Purpose: Stores B-tree statistics and root pointer for a single database (sub-tree).
 // Public: Read md_entries for record count, md_root for root page (P_INVALID if empty).
-// Internal: Embedded in MDB_meta for FREE_DBI and MAIN_DBI; stored as node data for named DBs.
+// Internal: Embedded in MDB_meta for FREE_TID and MAIN_TID; stored as node data for named DBs.
 	/** Information about a single database in the environment. */
 struct MDB_db {
 	uint32_t	md_pad;		/**< also ksize for LEAF2 pages */
@@ -55,9 +55,9 @@ struct MDB_db {
 
 // Purpose: Built-in database indices in mm_dbs[] array
 	/** Handle for the DB used to track free pages. */
-constexpr FDS_tid FREE_DBI = 0;
+constexpr FDS_tid FREE_TID = 0;
 	/** Handle for the default DB. */
-constexpr FDS_tid MAIN_DBI = 1;
+constexpr FDS_tid MAIN_TID = 1;
 	/** Number of DBs in metapage (free and main) - also hardcoded elsewhere */
 constexpr int CORE_DBS = 2;
 
@@ -69,9 +69,9 @@ constexpr int NUM_METAS = 2;
  *============================================================================*/
 
 // Purpose: Root of database snapshot stored in pages 0 and 1 (ping-pong commit).
-// Public: mm_txnid identifies snapshot version; mm_dbs[] contains FREE_DBI and MAIN_DBI roots.
+// Public: mm_txnid identifies snapshot version; mm_dbs[] contains FREE_TID and MAIN_TID roots.
 // Internal: Transaction N commits to page N%2. mm_last_pg bounds valid page range.
-//   mm_psize/mm_flags are aliased through mm_dbs[FREE_DBI].md_pad/md_flags.
+//   mm_psize/mm_flags are aliased through mm_dbs[FREE_TID].md_pad/md_flags.
 	/** Meta page content.
 	 *	A meta page is the start point for accessing a database snapshot.
 	 *	Pages 0-1 are meta pages. Transaction N writes meta page #(N % 2).
@@ -94,9 +94,9 @@ struct MDB_meta {
 	mdb_size_t	mm_mapsize;			/**< size of mmap region */
 	MDB_db		mm_dbs[CORE_DBS];	/**< first is free space, 2nd is main db */
 	/** The size of pages used in this DB */
-#define	mm_psize	mm_dbs[FREE_DBI].md_pad
+#define	mm_psize	mm_dbs[FREE_TID].md_pad
 	/** Any persistent environment flags. @ref mdb_env */
-#define	mm_flags	mm_dbs[FREE_DBI].md_flags
+#define	mm_flags	mm_dbs[FREE_TID].md_flags
 	/** Last used page in the datafile.
 	 *	Actually the file may be shorter if the freeDB lists the final pages.
 	 */

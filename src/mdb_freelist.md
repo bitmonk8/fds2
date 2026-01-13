@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Manages the free page list (freeDB) that tracks pages available for reuse in LMDB. When pages are freed during transactions, they cannot be immediately reused because older read transactions may still reference them. The freelist module maintains a B-tree database (`FREE_DBI`) that records which pages were freed by which transaction, enabling safe page recycling once all readers have moved past the freeing transaction.
+Manages the free page list (freeDB) that tracks pages available for reuse in LMDB. When pages are freed during transactions, they cannot be immediately reused because older read transactions may still reference them. The freelist module maintains a B-tree database (`FREE_TID`) that records which pages were freed by which transaction, enabling safe page recycling once all readers have moved past the freeing transaction.
 
 ## Public
 
@@ -42,7 +42,7 @@ rc = mdb_freelist_save(txn);
 
 ### FreeDB Structure
 
-The free page database (`FREE_DBI`, index 0) is a B-tree where:
+The free page database (`FREE_TID`, index 0) is a B-tree where:
 - **Key**: Transaction ID (`txnid_t`) that freed the pages
 - **Value**: ID list (`MDB_IDL`) of freed page numbers
 

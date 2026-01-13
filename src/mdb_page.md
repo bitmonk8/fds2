@@ -97,7 +97,7 @@ rc = mdb_page_touch(mc);  // CoW if needed, page now in dirty list
 `mdb_page_search()` builds cursor stack from root to leaf:
 
 1. Validate transaction not blocked
-2. Refresh stale DB root from MAIN_DBI if needed
+2. Refresh stale DB root from MAIN_TID if needed
 3. Load root page into `mc_pg[0]`
 4. Call `mdb_page_search_root()`:
    - While on branch page: binary search for key, descend to child

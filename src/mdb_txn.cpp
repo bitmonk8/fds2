@@ -266,8 +266,8 @@ fds_txn_renew0(FDS_txn *txn)
 		txn->mt_dbs[dbIdx].md_flags = dbFlags & PERSISTENT_FLAGS;
 		txn->mt_dbflags[dbIdx] = (dbFlags & MDB_VALID) ? DB_VALID|DB_USRVALID|DB_STALE : 0;
 	}
-	txn->mt_dbflags[MAIN_DBI] = DB_VALID|DB_USRVALID;
-	txn->mt_dbflags[FREE_DBI] = DB_VALID;
+	txn->mt_dbflags[MAIN_TID] = DB_VALID|DB_USRVALID;
+	txn->mt_dbflags[FREE_TID] = DB_VALID;
 
 	int rc;
 	if (env->me_flags & MDB_FATAL_ERROR) {
@@ -296,7 +296,7 @@ fds_txn_renew(FDS_txn *txn)
 	if (rc == MDB_SUCCESS) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 			txn->mt_txnid, (txn->mt_flags & MDB_TXN_RDONLY) ? 'r' : 'w',
-			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_DBI].md_root));
+			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	return rc;
 }
@@ -422,7 +422,7 @@ renew:
 		*ret = txn;
 		DPRINTF(("begin txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 			txn->mt_txnid, (flags & MDB_RDONLY) ? 'r' : 'w',
-			(void *) txn, (void *) env, txn->mt_dbs[MAIN_DBI].md_root));
+			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	MDB_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
 
@@ -520,7 +520,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 	DPRINTF(("%s txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 		names[mode & MDB_END_OPMASK],
 		txn->mt_txnid, (txn->mt_flags & MDB_TXN_RDONLY) ? 'r' : 'w',
-		(void *) txn, (void *)env, txn->mt_dbs[MAIN_DBI].md_root));
+		(void *) txn, (void *)env, txn->mt_dbs[MAIN_TID].md_root));
 
 	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
 		if (txn->mt_u.reader) {
@@ -657,7 +657,7 @@ fds_txn_abort(FDS_txn *txn)
 // Purpose: Internal commit implementation - persist transaction changes to database
 // Public: Internal function called by fds_txn_commit()
 // Internal: For nested txns: merges dirty list, free pages, cursors, and DB state to parent,
-//           then frees child. For root write txns: closes cursors, updates DB roots in MAIN_DBI,
+//           then frees child. For root write txns: closes cursors, updates DB roots in MAIN_TID,
 //           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
 //           Read-only txns just end with no persistence. Calls fds_txn_abort_inner() on failure.
 int
@@ -717,8 +717,8 @@ fds_txn_commit_inner(FDS_txn *txn)
 		/* Update parent's DB table. */
 		memcpy(parent->mt_dbs, txn->mt_dbs, txn->mt_numdbs * sizeof(MDB_db));
 		parent->mt_numdbs = txn->mt_numdbs;
-		parent->mt_dbflags[FREE_DBI] = txn->mt_dbflags[FREE_DBI];
-		parent->mt_dbflags[MAIN_DBI] = txn->mt_dbflags[MAIN_DBI];
+		parent->mt_dbflags[FREE_TID] = txn->mt_dbflags[FREE_TID];
+		parent->mt_dbflags[MAIN_TID] = txn->mt_dbflags[MAIN_TID];
 		for (unsigned int dbIdx = CORE_DBS; dbIdx < txn->mt_numdbs; dbIdx++) {
 			/* preserve parent's DB_NEW status */
 			const unsigned int preservedNew = parent->mt_dbflags[dbIdx] & DB_NEW;
@@ -843,12 +843,12 @@ fds_txn_commit_inner(FDS_txn *txn)
 	}
 
 	DPRINTF(("committing txn %" Yu" %p on mdbenv %p, root page %" Yu,
-	    txn->mt_txnid, (void*)txn, (void*)env, txn->mt_dbs[MAIN_DBI].md_root));
+	    txn->mt_txnid, (void*)txn, (void*)env, txn->mt_dbs[MAIN_TID].md_root));
 
 	/* Update DB root pointers */
 	if (txn->mt_numdbs > CORE_DBS) {
 		FDS_cursor mc;
-		fds_cursor_init(&mc, txn, MAIN_DBI, nullptr);
+		fds_cursor_init(&mc, txn, MAIN_TID, nullptr);
 		FDS_val data;
 		data.mv_size = sizeof(MDB_db);
 		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {

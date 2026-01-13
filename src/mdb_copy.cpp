@@ -427,7 +427,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	mm = (MDB_meta *)METADATA(mp);
 
 	/* Set metapage 1 with current main DB */
-	pgno_t root = txn->mt_dbs[MAIN_DBI].md_root;
+	pgno_t root = txn->mt_dbs[MAIN_TID].md_root;
 	pgno_t new_root = root;
 	if (root != P_INVALID) {
 		/* Count free pages + freeDB pages.  Subtract from last_pg
@@ -437,28 +437,28 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 		FDS_cursor mc;
 		FDS_val key = {};
 		FDS_val data = {};
-		fds_cursor_init(&mc, txn, FREE_DBI, nullptr);
+		fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 		while ((rc = fds_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 			freecount += *(MDB_ID *)data.mv_data;
 		if (rc != MDB_NOTFOUND) {
 			my.mc_error.store(rc, std::memory_order_relaxed);
 			return rc;
 		}
-		freecount += txn->mt_dbs[FREE_DBI].md_branch_pages +
-			txn->mt_dbs[FREE_DBI].md_leaf_pages +
-			txn->mt_dbs[FREE_DBI].md_overflow_pages;
+		freecount += txn->mt_dbs[FREE_TID].md_branch_pages +
+			txn->mt_dbs[FREE_TID].md_leaf_pages +
+			txn->mt_dbs[FREE_TID].md_overflow_pages;
 
 		new_root = txn->mt_next_pgno - 1 - freecount;
 		mm->mm_last_pg = new_root;
-		mm->mm_dbs[MAIN_DBI] = txn->mt_dbs[MAIN_DBI];
-		mm->mm_dbs[MAIN_DBI].md_root = new_root;
+		mm->mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
+		mm->mm_dbs[MAIN_TID].md_root = new_root;
 	} else {
 		/* When the DB is empty, handle it specially to
 		 * fix any breakage like page leaks from ITS#8174.
 		 */
-		mm->mm_dbs[MAIN_DBI].md_flags = txn->mt_dbs[MAIN_DBI].md_flags;
+		mm->mm_dbs[MAIN_TID].md_flags = txn->mt_dbs[MAIN_TID].md_flags;
 	}
-	if (root != P_INVALID || mm->mm_dbs[MAIN_DBI].md_flags) {
+	if (root != P_INVALID || mm->mm_dbs[MAIN_TID].md_flags) {
 		mm->mm_txnid = 1;		/* use metapage 1 */
 	}
 

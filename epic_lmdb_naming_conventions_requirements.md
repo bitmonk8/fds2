@@ -34,8 +34,8 @@ Implement all naming convention changes specified in NAMING.md:
 - Prefix change: `MDB_*` → `FDS_*` (e.g., `MDB_RDONLY` → `FDS_RDONLY`)
 
 ### Internal Constants
-- `FREE_DBI` → `FREE_TID`
-- `MAIN_DBI` → `MAIN_TID`
+- `FREE_TID` → `FREE_TID`
+- `MAIN_TID` → `MAIN_TID`
 
 ### Scope
 - All source code files
@@ -55,7 +55,7 @@ Implement all naming convention changes specified in NAMING.md:
 - [ ] All `mdb_get/put/del/cmp/dcmp` renamed to `fds_*`
 - [ ] All utility functions (`mdb_version`, `mdb_strerror`, `mdb_reader_*`) renamed to `fds_*`
 - [ ] All `MDB_*` constants/flags renamed to `FDS_*`
-- [ ] Internal constants `FREE_DBI` and `MAIN_DBI` renamed to `FREE_TID` and `MAIN_TID`
+- [ ] Internal constants `FREE_TID` and `MAIN_TID` renamed to `FREE_TID` and `MAIN_TID`
 - [ ] No remaining references to old `MDB_*` or `mdb_*` names in source, headers, comments, or documentation (except where new name is identical)
 - [ ] Project builds successfully
 - [ ] All tests pass

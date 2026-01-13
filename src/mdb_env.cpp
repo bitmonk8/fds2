@@ -253,7 +253,7 @@ static void mdb_audit(FDS_txn *txn)
 	MDB_ID freecount = 0;
 	int rc;
 
-	fds_cursor_init(&mc, txn, FREE_DBI, nullptr);
+	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 	while ((rc = fds_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
 		freecount += *(MDB_ID *)data.mv_data;
 	mdb_tassert(txn, rc == MDB_NOTFOUND);
@@ -743,7 +743,7 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 // Purpose: Set the maximum number of named databases allowed in the environment.
 // Public: Returns MDB_SUCCESS or EINVAL (if env already open). Must be called before fds_db_open().
 //         Value of 0 means only the main unnamed database is available.
-// Internal: Adds CORE_DBS (2) to requested count for internal FREE_DBI and MAIN_DBI.
+// Internal: Adds CORE_DBS (2) to requested count for internal FREE_TID and MAIN_TID.
 int ESECT
 fds_db_set_max_tables(FDS_db *env, FDS_tid dbs)
 {
@@ -993,7 +993,7 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 
 // Purpose: Initialize meta page structure with default values for a new database.
 // Public: Called when creating new database file. Sets magic, version, page size, empty roots.
-// Internal: Sets FREE_DBI flags to MDB_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
+// Internal: Sets FREE_TID flags to MDB_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
 /** Fill in most of the zeroed #MDB_meta for an empty database environment */
 void ESECT
 fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
@@ -1004,9 +1004,9 @@ fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
 	meta->mm_psize = env->me_psize;
 	meta->mm_last_pg = NUM_METAS-1;
 	meta->mm_flags = env->me_flags & 0xffff;
-	meta->mm_flags |= MDB_INTEGERKEY; /* this is mm_dbs[FREE_DBI].md_flags */
-	meta->mm_dbs[FREE_DBI].md_root = P_INVALID;
-	meta->mm_dbs[MAIN_DBI].md_root = P_INVALID;
+	meta->mm_flags |= MDB_INTEGERKEY; /* this is mm_dbs[FREE_TID].md_flags */
+	meta->mm_dbs[FREE_TID].md_root = P_INVALID;
+	meta->mm_dbs[MAIN_TID].md_root = P_INVALID;
 }
 
 // Purpose: Write initial meta pages to a newly created database file.
@@ -1076,7 +1076,7 @@ fds_db_write_meta(FDS_txn* txn)
 {
 	const int toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
-		toggle, txn->mt_dbs[MAIN_DBI].md_root));
+		toggle, txn->mt_dbs[MAIN_TID].md_root));
 
 	FDS_db* const env = txn->mt_env;
 	const unsigned flags = txn->mt_flags | env->me_flags;
@@ -1107,8 +1107,8 @@ fds_db_write_meta(FDS_txn* txn)
 #ifndef _WIN32 /* We don't want to ever use MSYNC/FlushViewOfFile in Windows */
 	if (flags & MDB_WRITEMAP) {
 		mp->mm_mapsize = mapsize;
-		mp->mm_dbs[FREE_DBI] = txn->mt_dbs[FREE_DBI];
-		mp->mm_dbs[MAIN_DBI] = txn->mt_dbs[MAIN_DBI];
+		mp->mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
+		mp->mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
 		mp->mm_last_pg = txn->mt_next_pgno - 1;
 #if (__GNUC__ * 100 + __GNUC_MINOR__ >= 404) && /* TODO: portability */	\
 	!(defined(__i386__) || defined(__x86_64__))
@@ -1139,8 +1139,8 @@ fds_db_write_meta(FDS_txn* txn)
 
 	MDB_meta meta;
 	meta.mm_mapsize = mapsize;
-	meta.mm_dbs[FREE_DBI] = txn->mt_dbs[FREE_DBI];
-	meta.mm_dbs[MAIN_DBI] = txn->mt_dbs[MAIN_DBI];
+	meta.mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
+	meta.mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
 	meta.mm_last_pg = txn->mt_next_pgno - 1;
 	meta.mm_txnid = txn->mt_txnid;
 
@@ -2007,7 +2007,7 @@ fds_db_open2(FDS_db *env, int prev)
 #if MDB_DEBUG
 	{
 		MDB_meta *const debugMeta = fds_db_pick_meta(env);
-		MDB_db *const db = &debugMeta->mm_dbs[MAIN_DBI];
+		MDB_db *const db = &debugMeta->mm_dbs[MAIN_TID];
 
 		DPRINTF(("opened database version %u, pagesize %u",
 			debugMeta->mm_version, env->me_psize));
@@ -2133,7 +2133,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		rc = ENOMEM;
 		return rc;
 	}
-	env->me_dbxs[FREE_DBI].md_cmp = fds_cmp_long; /* aligned MDB_INTEGERKEY */
+	env->me_dbxs[FREE_TID].md_cmp = fds_cmp_long; /* aligned MDB_INTEGERKEY */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (MDB_RDONLY|MDB_NOLOCK))) {
@@ -2438,7 +2438,7 @@ fds_db_stat(FDS_db *env, FDS_stat *arg)
 
 	MDB_meta *const meta = fds_db_pick_meta(env);
 
-	return fds_table_stat0(env, &meta->mm_dbs[MAIN_DBI], arg);
+	return fds_table_stat0(env, &meta->mm_dbs[MAIN_TID], arg);
 }
 
 // Purpose: Return information about the environment configuration and state.

@@ -164,6 +164,6 @@ Examples:
 
 | Old | New | Meaning |
 |-----|-----|---------|
-| `FREE_DBI` | `FREE_TID` | Internal table tracking free pages (index 0) |
-| `MAIN_DBI` | `MAIN_TID` | Default unnamed table (index 1) |
+| `FREE_TID` | `FREE_TID` | Internal table tracking free pages (index 0) |
+| `MAIN_TID` | `MAIN_TID` | Default unnamed table (index 1) |
 

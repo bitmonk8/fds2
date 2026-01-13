@@ -84,7 +84,7 @@ fds_db_close(env);
 **fds_db_create()**:
 1. Allocate zeroed FDS_db
 2. Initialize sizes to defaults (1MB mapsize, 126 maxreaders)
-3. Set `me_maxdbs=2` (MAIN_DBI + FREE_DBI minimum)
+3. Set `me_maxdbs=2` (MAIN_TID + FREE_TID minimum)
 4. Initialize mutexes if not using POSIX_MUTEX
 5. Platform-specific setup (Windows security descriptors)
 

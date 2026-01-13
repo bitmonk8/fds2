@@ -115,7 +115,7 @@ fds_txn_commit(parent); // writes everything to disk
 2. For nested txn: merge dirty list, cursors, DB state to parent; return
 3. For root write txn:
    - Close cursors
-   - Update DB root pointers in MAIN_DBI
+   - Update DB root pointers in MAIN_TID
    - Save freelist (`mdb_freelist_save`)
    - Flush dirty pages (`mdb_page_flush`)
    - Sync if required

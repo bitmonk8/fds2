@@ -25,7 +25,7 @@
 #include "mdb_xcursor.h"    /* For MDB_xcursor, mdb_xcursor_init1 */
 #include "mdb_page.h"       /* For MDB_page, mdb_page_search, mdb_page_get */
 #include "mdb_node.h"       /* For MDB_node, NODEPTR, F_SUBDATA, etc. */
-#include "mdb_meta.h"       /* For MDB_db, MAIN_DBI, CORE_DBS, etc. */
+#include "mdb_meta.h"       /* For MDB_db, MAIN_TID, CORE_DBS, etc. */
 #include "mdb_util.h"       /* For comparison functions */
 #include "mdb_btree.h"      /* For fds_cursor_copy */
 #include "mdb_freelist.h"   /* For mdb_midl_* functions */
@@ -82,7 +82,7 @@ fds_default_cmp(FDS_txn *txn, FDS_tid dbi)
 
 // Purpose: Open named database within environment, creating if requested
 // Public: Returns MDB_SUCCESS with *dbi set, or MDB_DBS_FULL, MDB_INCOMPATIBLE, MDB_NOTFOUND
-// Internal: Searches MAIN_DBI for DB record; allocates slot in txn arrays; sets default comparators
+// Internal: Searches MAIN_TID for DB record; allocates slot in txn arrays; sets default comparators
 int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi)
 {
 	if (flags & ~VALID_FLAGS)
@@ -92,22 +92,22 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 
 	/* main DB? */
 	if (!name) {
-		*dbi = MAIN_DBI;
+		*dbi = MAIN_TID;
 		if (flags & PERSISTENT_FLAGS) {
 			const uint16_t f2 = flags & PERSISTENT_FLAGS;
 			/* make sure flag changes get committed */
-			if ((txn->mt_dbs[MAIN_DBI].md_flags | f2) != txn->mt_dbs[MAIN_DBI].md_flags) {
-				txn->mt_dbs[MAIN_DBI].md_flags |= f2;
+			if ((txn->mt_dbs[MAIN_TID].md_flags | f2) != txn->mt_dbs[MAIN_TID].md_flags) {
+				txn->mt_dbs[MAIN_TID].md_flags |= f2;
 				txn->mt_flags |= MDB_TXN_DIRTY;
 			}
 		}
-		fds_default_cmp(txn, MAIN_DBI);
-		MDB_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_DBI));
+		fds_default_cmp(txn, MAIN_TID);
+		MDB_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
 		return MDB_SUCCESS;
 	}
 
-	if (txn->mt_dbxs[MAIN_DBI].md_cmp == nullptr) {
-		fds_default_cmp(txn, MAIN_DBI);
+	if (txn->mt_dbxs[MAIN_TID].md_cmp == nullptr) {
+		fds_default_cmp(txn, MAIN_TID);
 	}
 
 	/* Is the DB already open? */
@@ -131,7 +131,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		return MDB_DBS_FULL;
 
 	/* Cannot mix named databases with some mainDB flags */
-	if (txn->mt_dbs[MAIN_DBI].md_flags & (MDB_DUPSORT|MDB_INTEGERKEY))
+	if (txn->mt_dbs[MAIN_TID].md_flags & (MDB_DUPSORT|MDB_INTEGERKEY))
 		return (flags & MDB_CREATE) ? MDB_INCOMPATIBLE : MDB_NOTFOUND;
 
 	/* Find the DB info */
@@ -140,7 +140,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	key.mv_size = len;
 	key.mv_data = (void *)name;
 	FDS_cursor mc;
-	fds_cursor_init(&mc, txn, MAIN_DBI, nullptr);
+	fds_cursor_init(&mc, txn, MAIN_TID, nullptr);
 	FDS_val data;
 	int exact = 0;
 	int rc = fds_cursor_set(&mc, &key, &data, MDB_SET, &exact);
@@ -225,7 +225,7 @@ void fds_table_close(FDS_db *env, FDS_tid dbi)
 // Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
 int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 {
-	/* We could return the flags for the FREE_DBI too but what's the point? */
+	/* We could return the flags for the FREE_TID too but what's the point? */
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
 	*flags = txn->mt_dbs[dbi].md_flags & PERSISTENT_FLAGS;
@@ -443,7 +443,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns MDB_SUCCESS or error
-// Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_DBI
+// Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
 int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 {
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -474,7 +474,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 
 	/* Can't delete the main DB */
 	if (del && dbi >= CORE_DBS) {
-		rc = fds_del0(txn, MAIN_DBI, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
+		rc = fds_del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
 		if (!rc) {
 			txn->mt_dbflags[dbi] = DB_STALE;
 			fds_table_close(txn->mt_env, dbi);

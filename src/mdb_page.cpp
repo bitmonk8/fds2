@@ -152,7 +152,7 @@ mdb_page_search_lowest(FDS_cursor *mc)
 
 // Purpose: Main entry point for B-tree page search; initializes cursor and finds target leaf.
 // Public: Call with cursor, key (or NULL for first/last), and MDB_PS_* flags. Builds cursor stack.
-// Internal: Validates txn, refreshes stale DB root from MAIN_DBI, loads root page, then calls
+// Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
 //   mdb_page_search_root() for traversal. Returns MDB_NOTFOUND for empty tree, MDB_BAD_TXN if blocked.
 /** Search for the page a given key should be in.
  * Push it and its parent pages on the cursor stack.
@@ -180,7 +180,7 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 				FDS_cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return MDB_BAD_DBI;
-				fds_cursor_init(&mc2, mc->mc_txn, MAIN_DBI, nullptr);
+				fds_cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
 				const int searchRc = mdb_page_search(&mc2, &mc->mc_dbx->md_name, 0);
 				if (searchRc)
 					return searchRc;

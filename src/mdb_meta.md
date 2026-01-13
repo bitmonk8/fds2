@@ -21,9 +21,9 @@ Defines meta page structures that serve as the root of database snapshots in LMD
   - `mm_version` - Data format version (`MDB_DATA_VERSION`)
   - `mm_address` - Fixed mapping address (or 0)
   - `mm_mapsize` - Size of memory-mapped region
-  - `mm_psize` - Page size (via `mm_dbs[FREE_DBI].md_pad`)
-  - `mm_flags` - Environment flags (via `mm_dbs[FREE_DBI].md_flags`)
-  - `mm_dbs[CORE_DBS]` - Built-in databases: `FREE_DBI` (free list), `MAIN_DBI` (default)
+  - `mm_psize` - Page size (via `mm_dbs[FREE_TID].md_pad`)
+  - `mm_flags` - Environment flags (via `mm_dbs[FREE_TID].md_flags`)
+  - `mm_dbs[CORE_DBS]` - Built-in databases: `FREE_TID` (free list), `MAIN_TID` (default)
   - `mm_last_pg` - Highest page number in use
   - `mm_txnid` - Transaction ID that committed this meta page
 
@@ -31,8 +31,8 @@ Defines meta page structures that serve as the root of database snapshots in LMD
 
 | Constant | Value | Description |
 |----------|-------|-------------|
-| `FREE_DBI` | 0 | Database index for free page list |
-| `MAIN_DBI` | 1 | Database index for default/main database |
+| `FREE_TID` | 0 | Database index for free page list |
+| `MAIN_TID` | 1 | Database index for default/main database |
 | `CORE_DBS` | 2 | Number of built-in databases |
 | `NUM_METAS` | 2 | Number of meta pages (ping-pong) |
 | `MDB_VALID` | 0x8000 | Flag: DB handle is valid |
@@ -62,14 +62,14 @@ if (rc == ENOENT) {
 // Get current snapshot for reading
 MDB_meta *meta = fds_db_pick_meta(env);
 txnid_t current_txn = meta->mm_txnid;
-pgno_t root = meta->mm_dbs[MAIN_DBI].md_root;
+pgno_t root = meta->mm_dbs[MAIN_TID].md_root;
 ```
 
 ### Constraints
 
 - Meta pages must pass magic number and version validation
 - `mm_txnid` must be non-zero for valid snapshots
-- Named databases are stored as sub-trees in `MAIN_DBI`
+- Named databases are stored as sub-trees in `MAIN_TID`
 - `mm_last_pg` defines the valid page range; pages beyond are unallocated
 
 ## Internal
@@ -89,7 +89,7 @@ Page 0 or 1:
 +------------------+
 | mm_mapsize       |  mmap region size
 +------------------+
-| mm_dbs[0]        |  FREE_DBI: free list database
+| mm_dbs[0]        |  FREE_TID: free list database
 |   .md_pad        |  (Also mm_psize: page size)
 |   .md_flags      |  (Also mm_flags: env flags)
 |   .md_depth      |
@@ -97,7 +97,7 @@ Page 0 or 1:
 |   .md_entries    |
 |   .md_root       |  Root of free list B-tree
 +------------------+
-| mm_dbs[1]        |  MAIN_DBI: main database
+| mm_dbs[1]        |  MAIN_TID: main database
 |   ...            |
 |   .md_root       |  Root of main B-tree
 +------------------+

@@ -881,7 +881,7 @@ fetchm:
  */
 // Purpose: Ensure all pages in cursor stack are writable before modification
 // Public: Returns MDB_SUCCESS or error; called internally before put/del
-// Internal: For named DBs, touches DB record in MAIN_DBI; copies pages from parent txn via mdb_page_touch
+// Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via mdb_page_touch
 int
 fds_cursor_touch(FDS_cursor *mc)
 {
@@ -893,7 +893,7 @@ fds_cursor_touch(FDS_cursor *mc)
 		MDB_xcursor mcx;
 		if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 			return MDB_BAD_DBI;
-		fds_cursor_init(&mc2, mc->mc_txn, MAIN_DBI, &mcx);
+		fds_cursor_init(&mc2, mc->mc_txn, MAIN_TID, &mcx);
 		rc = mdb_page_search(&mc2, &mc->mc_dbx->md_name, MDB_PS_MODIFY);
 		if (rc)
 			 return rc;
@@ -1742,7 +1742,7 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 	if (txn->mt_flags & MDB_TXN_BLOCKED)
 		return MDB_BAD_TXN;
 
-	if (dbi == FREE_DBI && !F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
+	if (dbi == FREE_TID && !F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
 		return EINVAL;
 
 	if (txn->mt_dbs[dbi].md_flags & MDB_DUPSORT)

@@ -278,7 +278,7 @@ mdb_page_loose(FDS_cursor *mc, MDB_page *mp)
 	const pgno_t pgno = mp->mp_pgno;
 	FDS_txn *const txn = mc->mc_txn;
 
-	if ((mp->mp_flags & P_DIRTY) && mc->mc_dbi != FREE_DBI) {
+	if ((mp->mp_flags & P_DIRTY) && mc->mc_dbi != FREE_TID) {
 		if (txn->mt_parent) {
 			MDB_ID2 *const dl = txn->mt_u.dirty_list;
 			/* If txn has a parent, make sure the page is in our
@@ -438,7 +438,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	unsigned i = m0->mc_db->md_depth;
 	/* Named DBs also dirty the main DB */
 	if (m0->mc_dbi >= CORE_DBS)
-		i += txn->mt_dbs[MAIN_DBI].md_depth;
+		i += txn->mt_dbs[MAIN_TID].md_depth;
 	/* For puts, roughly factor in the key+data size */
 	if (key)
 		i += (unsigned)((LEAFSIZE(key, data) + txn->mt_env->me_psize) / txn->mt_env->me_psize);
@@ -680,13 +680,13 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		if (op == MDB_FIRST) {	/* 1st iteration */
 			/* Prepare to fetch more and coalesce */
 			oldest = env->me_pgoldest;
-			fds_cursor_init(&m2, txn, FREE_DBI, nullptr);
+			fds_cursor_init(&m2, txn, FREE_TID, nullptr);
 #if (MDB_DEVEL) & 2	/* "& 2" so MDB_DEVEL=1 won't hide bugs breaking freeDB */
 			/* Use original snapshot. TODO: Should need less care in code
 			 * which modifies the database. Maybe we can delete some code?
 			 */
 			m2.mc_flags |= C_ORIG_RDONLY;
-			m2.mc_db = &env->me_metas[(txn->mt_txnid-1) & 1]->mm_dbs[FREE_DBI];
+			m2.mc_db = &env->me_metas[(txn->mt_txnid-1) & 1]->mm_dbs[FREE_TID];
 			m2.mc_dbflag = (unsigned char *)""; /* probably unnecessary */
 #endif
 			if (last) {
@@ -694,7 +694,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 				key.mv_data = &last; /* will look up last+1 */
 				key.mv_size = sizeof(last);
 			}
-			if (Paranoid && mc->mc_dbi == FREE_DBI)
+			if (Paranoid && mc->mc_dbi == FREE_TID)
 				retry = -1;
 		}
 		if (Paranoid && retry < 0 && mop_len)
@@ -752,7 +752,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		env->me_pglast = last;
 #if (MDB_DEBUG) > 1
 		DPRINTF(("IDL read txn %" Yu" root %" Yu" num %u",
-			last, txn->mt_dbs[FREE_DBI].md_root, idlCount));
+			last, txn->mt_dbs[FREE_TID].md_root, idlCount));
 		for (unsigned debugJ = idlCount; debugJ; debugJ--)
 			DPRINTF(("IDL %" Yu, idl[debugJ]));
 #endif
@@ -1050,7 +1050,7 @@ mdb_freelist_save(FDS_txn *txn)
 	pgno_t freecnt = 0, *mop;
 	ssize_t head_room = 0, total_room = 0, mop_len;
 
-	fds_cursor_init(&mc, txn, FREE_DBI, nullptr);
+	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
@@ -1155,7 +1155,7 @@ mdb_freelist_save(FDS_txn *txn)
 			{
 				unsigned int i = free_pgs[0];
 				DPRINTF(("IDL write txn %" Yu" root %" Yu" num %u",
-					txn->mt_txnid, txn->mt_dbs[FREE_DBI].md_root, i));
+					txn->mt_txnid, txn->mt_dbs[FREE_TID].md_root, i));
 				for (; i; i--)
 					DPRINTF(("IDL %" Yu, free_pgs[i]));
 			}
