@@ -76,9 +76,7 @@ class SummaryPanel(Static):
             total_seconds = int(delta.total_seconds())
             elapsed = self._format_duration(total_seconds)
 
-        problem_display = self.problem[:60]
-        if len(self.problem) > 60:
-            problem_display += "..."
+        problem_display = self.problem
 
         status_color = {
             "RUNNING": "green",
@@ -606,7 +604,7 @@ class WorkLog(Widget):
         log.write("")
         log.write("[bold yellow]════════════════════════════════════════[/bold yellow]")
         log.write(f"[bold yellow]  ⟳ REPLANNING ({attempt}/{max_attempts})[/bold yellow]")
-        log.write(f"[yellow]  Failed: {escape(failed_subtask[:60])}[/yellow]")
+        log.write(f"[yellow]  Failed: {escape(failed_subtask)}[/yellow]")
         log.write("[bold yellow]════════════════════════════════════════[/bold yellow]")
         self._maybe_auto_scroll()
 

@@ -236,8 +236,7 @@ class EpicApp(App):
 
         worklog = self.query_one("#worklog", WorkLog)
         worklog.add_anchor(f"subtask:{event.task_id}")
-        desc_short = event.description[:50] + "..." if len(event.description) > 50 else event.description
-        worklog.add_activity(f"Subtask [{event.index}/{event.total}]: {desc_short}")
+        worklog.add_activity(f"Subtask [{event.index}/{event.total}]: {event.description}")
         self.call_later(self._take_screenshot)
 
     def on_subtask_completed(self, event: SubtaskCompleted) -> None:
@@ -411,7 +410,7 @@ class EpicApp(App):
 
         # Log planning activity
         worklog.add_activity(
-            f"Planning [{event.index + 1}/{event.total}]: {event.description[:50]}..."
+            f"Planning [{event.index + 1}/{event.total}]: {event.description}"
         )
 
         # Create anchor for navigation
