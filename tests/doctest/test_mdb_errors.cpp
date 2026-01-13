@@ -19,7 +19,7 @@ TEST_SUITE("LMDB Error Conditions") {
     TEST_CASE("MDB_MAP_FULL - mapsize exhaustion") {
         // Use very small map size to trigger MAP_FULL quickly
         constexpr size_t TINY_MAP_SIZE = 32768; // 32KB - minimum practical size
-        TestEnv te(1, MDB_NOSYNC, TINY_MAP_SIZE);
+        TestEnv te(1, FDS_NOSYNC, TINY_MAP_SIZE);
 
         FDS_txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
@@ -64,7 +64,7 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("MDB_BAD_VALSIZE - key too large") {
-        TestEnv te(1, MDB_NOSYNC);
+        TestEnv te(1, FDS_NOSYNC);
 
         FDS_txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
@@ -90,7 +90,7 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("MDB_BAD_VALSIZE - data too large for DUPSORT") {
-        TestEnv te(1, MDB_NOSYNC);
+        TestEnv te(1, FDS_NOSYNC);
 
         FDS_txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
@@ -117,7 +117,7 @@ TEST_SUITE("LMDB Error Conditions") {
     // BUG-001: Skipped - fds_txn_commit returns MDB_SUCCESS instead of MDB_BAD_TXN
     // See docs/KNOWN_BUGS.md for details
     TEST_CASE("MDB_BAD_TXN - child transaction still open" * doctest::skip(true)) {
-        TestEnv te(1, MDB_NOSYNC);
+        TestEnv te(1, FDS_NOSYNC);
 
         FDS_txn* parent_txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &parent_txn);
@@ -140,7 +140,7 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("MDB_BAD_TXN - write operation in read-only transaction") {
-        TestEnv te(1, MDB_NOSYNC);
+        TestEnv te(1, FDS_NOSYNC);
 
         // First create database in write transaction
         FDS_txn* write_txn = nullptr;
@@ -153,7 +153,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // Now open read-only transaction
         FDS_txn* read_txn = nullptr;
-        const int readBeginRc = fds_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
+        const int readBeginRc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &read_txn);
         REQUIRE(readBeginRc == MDB_SUCCESS);
 
         // Attempt write in read-only transaction
@@ -169,7 +169,7 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("MDB_BAD_TXN - cursor on reset transaction") {
-        TestEnv te(1, MDB_NOSYNC);
+        TestEnv te(1, FDS_NOSYNC);
 
         // Setup: create db and add data
         FDS_txn* setup_txn = nullptr;
@@ -190,7 +190,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // Create read-only transaction and cursor
         FDS_txn* read_txn = nullptr;
-        const int readBeginRc = fds_txn_begin(te.env, nullptr, MDB_RDONLY, &read_txn);
+        const int readBeginRc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &read_txn);
         REQUIRE(readBeginRc == MDB_SUCCESS);
 
         FDS_cursor* cursor = nullptr;

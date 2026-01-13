@@ -30,14 +30,14 @@ sighandle(int /*sig*/)
 int main(int argc,char * argv[])
 {
 	const char *const progname = argv[0];
-	unsigned flags = MDB_RDONLY;
+	unsigned flags = FDS_RDONLY;
 	unsigned cpflags = 0;
 
 	for (; argc > 1 && argv[1][0] == '-'; argc--, argv++) {
 		if (argv[1][1] == 'n' && argv[1][2] == '\0')
-			flags |= MDB_NOSUBDIR;
+			flags |= FDS_NOSUBDIR;
 		else if (argv[1][1] == 'v' && argv[1][2] == '\0')
-			flags |= MDB_PREVSNAPSHOT;
+			flags |= FDS_PREVSNAPSHOT;
 		else if (argv[1][1] == 'c' && argv[1][2] == '\0')
 			cpflags |= MDB_CP_COMPACT;
 		else if (argv[1][1] == 'V' && argv[1][2] == '\0') {

@@ -15,7 +15,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 }  // namespace
 
 TEST_CASE("Named sub-database creation with MDB_CREATE") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -32,7 +32,7 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify data persists
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_val rdata{};
     REQUIRE(fds_get(txn, tenv.dbi, &key, &rdata) == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "testdata") == 0);
@@ -40,7 +40,7 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
 }
 
 TEST_CASE("Opening sub-database without MDB_CREATE fails") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
     FDS_tid dbi = 0;
@@ -55,7 +55,7 @@ TEST_CASE("Opening sub-database without MDB_CREATE fails") {
 }
 
 TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -95,7 +95,7 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify entry count in the named sub-database
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
@@ -105,7 +105,7 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
 }
 
 TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -124,7 +124,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
@@ -144,7 +144,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
 }
 
 TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -163,7 +163,7 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
@@ -187,7 +187,7 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
 }
 
 TEST_CASE("Deletion in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -253,7 +253,7 @@ TEST_CASE("Deletion in named sub-database") {
 }
 
 TEST_CASE("Multiple named sub-databases") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
     FDS_tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
@@ -284,7 +284,7 @@ TEST_CASE("Multiple named sub-databases") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify each database has its own data
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_val rdata{};
     REQUIRE(fds_get(txn, dbi1, &key, &rdata) == MDB_SUCCESS);
@@ -306,7 +306,7 @@ TEST_CASE("Multiple named sub-databases") {
 }
 
 TEST_CASE("MDB_MAXDBS limit enforcement") {
-    TestEnv tenv(2, MDB_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
+    TestEnv tenv(2, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
                  1);  // Only allow 2 named databases
     FDS_txn *txn = nullptr;
     FDS_tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
@@ -330,7 +330,7 @@ TEST_CASE("MDB_MAXDBS limit enforcement") {
 
 TEST_CASE("Full mtest2.c workflow replication") {
     // Replicate exact sequence from mtest2.c for compatibility verification
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, MDB_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
     FDS_cursor *cursor = nullptr;
@@ -374,7 +374,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int read_count = 0;
@@ -411,7 +411,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Forward (MDB_NEXT)

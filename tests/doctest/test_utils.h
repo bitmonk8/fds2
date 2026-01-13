@@ -113,12 +113,12 @@ struct TestEnv {
      * Create and configure LMDB environment.
      *
      * @param maxdbs      Maximum number of named databases
-     * @param env_flags   Environment flags (e.g., MDB_FIXEDMAP | MDB_NOSYNC)
+     * @param env_flags   Environment flags (e.g., FDS_FIXEDMAP | FDS_NOSYNC)
      * @param map_size    Map size in bytes
      * @param maxreaders  Maximum readers (0 = don't set, use default)
      */
     explicit TestEnv(unsigned int maxdbs = DEFAULT_MAX_DBS,
-                     unsigned int env_flags = MDB_FIXEDMAP | MDB_NOSYNC,
+                     unsigned int env_flags = FDS_FIXEDMAP | FDS_NOSYNC,
                      size_t map_size = DEFAULT_MAP_SIZE,
                      unsigned int maxreaders = 0) {
         remove_directory_recursive(test_dir);

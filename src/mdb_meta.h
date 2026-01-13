@@ -123,7 +123,7 @@ struct FDS_db;
  */
 int ESECT fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta);
 
-/** Pick the meta page with the newest txnid (or oldest if MDB_PREVSNAPSHOT).
+/** Pick the meta page with the newest txnid (or oldest if FDS_PREVSNAPSHOT).
  * @param[in] env the environment handle
  * @return pointer to the chosen meta page
  */

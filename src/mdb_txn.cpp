@@ -127,7 +127,7 @@ mdb_cursors_close(FDS_txn *txn, unsigned merge)
 
 // Purpose: Initialize transaction state - shared code for fds_txn_begin() and fds_txn_renew()
 // Public: Internal function, not part of public API
-// Internal: For read txns: acquires reader slot from mti_readers[], handles MDB_NOTLS mode.
+// Internal: For read txns: acquires reader slot from mti_readers[], handles FDS_NOTLS mode.
 //           For write txns: acquires write mutex, increments txn ID, sets up dirty list.
 //           Both: copies DB metadata from current meta page, initializes per-DB state arrays.
 //           Returns error and calls fds_txn_end() on failure.
@@ -150,7 +150,7 @@ fds_txn_renew0(FDS_txn *txn)
 			txn->mt_txnid = meta->mm_txnid;
 			txn->mt_u.reader = nullptr;
 		} else {
-			MDB_reader *r = (env->me_flags & MDB_NOTLS) ? txn->mt_u.reader :
+			MDB_reader *r = (env->me_flags & FDS_NOTLS) ? txn->mt_u.reader :
 				(MDB_reader *)pthread_getspecific(env->me_txkey);
 			if (r) {
 				if (r->mr_pid != env->me_pid || r->mr_txnid != (txnid_t)-1)
@@ -196,7 +196,7 @@ fds_txn_renew0(FDS_txn *txn)
 				r->mr_pid = pid;
 				UNLOCK_MUTEX(rmutex);
 
-				new_notls = static_cast<int>(env->me_flags & MDB_NOTLS);
+				new_notls = static_cast<int>(env->me_flags & FDS_NOTLS);
 				if (!new_notls) {
 					const int setspecificRc = pthread_setspecific(env->me_txkey, r);
 					if (setspecificRc) {
@@ -208,7 +208,7 @@ fds_txn_renew0(FDS_txn *txn)
 			do /* LY: Retry on a race, ITS#7970. */
 				r->mr_txnid = ti->mti_txnid;
 			while(r->mr_txnid != ti->mti_txnid);
-			if (!r->mr_txnid && (env->me_flags & MDB_RDONLY)) {
+			if (!r->mr_txnid && (env->me_flags & FDS_RDONLY)) {
 				meta = fds_db_pick_meta(env);
 				r->mr_txnid = meta->mm_txnid;
 			} else {
@@ -306,7 +306,7 @@ fds_txn_renew(FDS_txn *txn)
  *============================================================================*/
 
 // Purpose: Create a new transaction for database operations
-// Public: parent=NULL for top-level txn, non-NULL for nested. flags: MDB_RDONLY for read-only.
+// Public: parent=NULL for top-level txn, non-NULL for nested. flags: FDS_RDONLY for read-only.
 //         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/MDB_BAD_TXN for
 //         invalid nested txn attempts, ENOMEM on allocation failure.
 // Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate MDB_ntxn,
@@ -319,21 +319,21 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
 	flags &= MDB_TXN_BEGIN_FLAGS;
-	flags |= env->me_flags & MDB_WRITEMAP;
+	flags |= env->me_flags & FDS_WRITEMAP;
 
-	if (env->me_flags & MDB_RDONLY & ~flags) /* write txn in RDONLY env */
+	if (env->me_flags & FDS_RDONLY & ~flags) /* write txn in RDONLY env */
 		return EACCES;
 
 	if (parent) {
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
-		if (flags & (MDB_RDONLY|MDB_WRITEMAP|MDB_TXN_BLOCKED)) {
+		if (flags & (FDS_RDONLY|FDS_WRITEMAP|MDB_TXN_BLOCKED)) {
 			return (parent->mt_flags & MDB_TXN_RDONLY) ? EINVAL : MDB_BAD_TXN;
 		}
 		/* Child txns save MDB_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(FDS_cursor *)+1));
 		size += tsize = sizeof(MDB_ntxn);
-	} else if (flags & MDB_RDONLY) {
+	} else if (flags & FDS_RDONLY) {
 		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+1));
 		size += tsize = sizeof(FDS_txn);
 	} else {
@@ -406,7 +406,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 			rc = fds_cursor_shadow(parent, txn);
 		if (rc)
 			fds_txn_end(txn, MDB_END_FAIL_BEGINCHILD);
-	} else { /* MDB_RDONLY */
+	} else { /* FDS_RDONLY */
 		txn->mt_dbiseqs = env->me_dbiseqs;
 renew:
 		rc = fds_txn_renew0(txn);
@@ -421,7 +421,7 @@ renew:
 		txn->mt_flags |= flags;	/* could not change txn=me_txn0 earlier */
 		*ret = txn;
 		DPRINTF(("begin txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
-			txn->mt_txnid, (flags & MDB_RDONLY) ? 'r' : 'w',
+			txn->mt_txnid, (flags & FDS_RDONLY) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	MDB_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
@@ -525,7 +525,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
 		if (txn->mt_u.reader) {
 			txn->mt_u.reader->mr_txnid = (txnid_t)-1;
-			if (!(env->me_flags & MDB_NOTLS)) {
+			if (!(env->me_flags & FDS_NOTLS)) {
 				txn->mt_u.reader = nullptr; /* txn does not own reader */
 			} else if (mode & MDB_END_SLOT) {
 				txn->mt_u.reader->mr_pid = 0;
@@ -540,7 +540,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 
 		if (!(mode & MDB_END_UPDATE)) /* !(already closed cursors) */
 			mdb_cursors_close(txn, 0);
-		if (!(env->me_flags & MDB_WRITEMAP)) {
+		if (!(env->me_flags & FDS_WRITEMAP)) {
 			mdb_dlist_free(txn);
 		}
 
@@ -909,8 +909,8 @@ fds_txn_commit_inner(FDS_txn *txn)
 	}
 
 	end_mode = MDB_END_COMMITTED|MDB_END_UPDATE;
-	if (env->me_flags & MDB_PREVSNAPSHOT) {
-		if (!(env->me_flags & MDB_NOLOCK)) {
+	if (env->me_flags & FDS_PREVSNAPSHOT) {
+		if (!(env->me_flags & FDS_NOLOCK)) {
 			int excl;
 			int rc = fds_db_share_locks(env, &excl);
 			if (rc) {
@@ -918,7 +918,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 				return rc;
 			}
 		}
-		env->me_flags ^= MDB_PREVSNAPSHOT;
+		env->me_flags ^= FDS_PREVSNAPSHOT;
 	}
 
 	fds_txn_end(txn, end_mode);

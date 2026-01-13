@@ -76,7 +76,7 @@
  *
  *	- There is normally no pure read-only mode, since readers need write
  *	  access to locks and lock file. Exceptions: On read-only filesystems
- *	  or with the #MDB_NOLOCK flag described under #fds_db_open().
+ *	  or with the #FDS_NOLOCK flag described under #fds_db_open().
  *
  *	- An LMDB configuration will often reserve considerable \b unused
  *	  memory address space and maybe file size for future growth.
@@ -85,17 +85,17 @@
  *
  *	- By default, in versions before 0.9.10, unused portions of the data
  *	  file might receive garbage data from memory freed by other code.
- *	  (This does not happen when using the #MDB_WRITEMAP flag.) As of
+ *	  (This does not happen when using the #FDS_WRITEMAP flag.) As of
  *	  0.9.10 the default behavior is to initialize such memory before
  *	  writing to the data file. Since there may be a slight performance
  *	  cost due to this initialization, applications may disable it using
- *	  the #MDB_NOMEMINIT flag. Applications handling sensitive data
+ *	  the #FDS_NOMEMINIT flag. Applications handling sensitive data
  *	  which must not be written should not use this flag. This flag is
- *	  irrelevant when using #MDB_WRITEMAP.
+ *	  irrelevant when using #FDS_WRITEMAP.
  *
  *	- A thread can only use one transaction at a time, plus any child
  *	  transactions.  Each transaction belongs to one thread.  See below.
- *	  The #MDB_NOTLS flag changes this for read-only transactions.
+ *	  The #FDS_NOTLS flag changes this for read-only transactions.
  *
  *	- Use an FDS_db* in the process which opened it, not after fork().
  *
@@ -321,29 +321,29 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
  *	@{
  */
 	/** mmap at a fixed address (experimental) */
-#define MDB_FIXEDMAP	0x01
+#define FDS_FIXEDMAP	0x01
 	/** no environment directory */
-#define MDB_NOSUBDIR	0x4000
+#define FDS_NOSUBDIR	0x4000
 	/** don't fsync after commit */
-#define MDB_NOSYNC		0x10000
+#define FDS_NOSYNC		0x10000
 	/** read only */
-#define MDB_RDONLY		0x20000
+#define FDS_RDONLY		0x20000
 	/** don't fsync metapage after commit */
-#define MDB_NOMETASYNC		0x40000
+#define FDS_NOMETASYNC		0x40000
 	/** use writable mmap */
-#define MDB_WRITEMAP		0x80000
-	/** use asynchronous msync when #MDB_WRITEMAP is used */
-#define MDB_MAPASYNC		0x100000
+#define FDS_WRITEMAP		0x80000
+	/** use asynchronous msync when #FDS_WRITEMAP is used */
+#define FDS_MAPASYNC		0x100000
 	/** tie reader locktable slots to #FDS_txn objects instead of to threads */
-#define MDB_NOTLS		0x200000
+#define FDS_NOTLS		0x200000
 	/** don't do any locking, caller must manage their own locks */
-#define MDB_NOLOCK		0x400000
+#define FDS_NOLOCK		0x400000
 	/** don't do readahead (no effect on Windows) */
-#define MDB_NORDAHEAD	0x800000
+#define FDS_NORDAHEAD	0x800000
 	/** don't initialize malloc'd memory before writing to datafile */
-#define MDB_NOMEMINIT	0x1000000
+#define FDS_NOMEMINIT	0x1000000
 	/** use the previous snapshot rather than the latest one */
-#define MDB_PREVSNAPSHOT	0x2000000
+#define FDS_PREVSNAPSHOT	0x2000000
 /** @} */
 
 /**	@defgroup	fds_table_open	Database Flags
@@ -616,7 +616,7 @@ int  fds_db_create(FDS_db **env);
 	 * values described here.
 	 * Flags set by fds_db_set_flags() are also used.
 	 * <ul>
-	 *	<li>#MDB_FIXEDMAP
+	 *	<li>#FDS_FIXEDMAP
 	 *      use a fixed address for the mmap region. This flag must be specified
 	 *      when creating the environment, and is stored persistently in the environment.
 	 *		If successful, the memory map will always reside at the same virtual address
@@ -624,54 +624,54 @@ int  fds_db_create(FDS_db **env);
 	 *		across multiple invocations. This option may not always work, depending on
 	 *		how the operating system has allocated memory to shared libraries and other uses.
 	 *		The feature is highly experimental.
-	 *	<li>#MDB_NOSUBDIR
+	 *	<li>#FDS_NOSUBDIR
 	 *		By default, LMDB creates its environment in a directory whose
 	 *		pathname is given in \b path, and creates its data and lock files
 	 *		under that directory. With this option, \b path is used as-is for
 	 *		the database main data file. The database lock file is the \b path
 	 *		with "-lock" appended.
-	 *	<li>#MDB_RDONLY
+	 *	<li>#FDS_RDONLY
 	 *		Open the environment in read-only mode. No write operations will be
 	 *		allowed. LMDB will still modify the lock file - except on read-only
 	 *		filesystems, where LMDB does not use locks.
-	 *	<li>#MDB_WRITEMAP
-	 *		Use a writeable memory map unless MDB_RDONLY is set. This uses
+	 *	<li>#FDS_WRITEMAP
+	 *		Use a writeable memory map unless FDS_RDONLY is set. This uses
 	 *		fewer mallocs but loses protection from application bugs
 	 *		like wild pointer writes and other bad updates into the database.
 	 *		This may be slightly faster for DBs that fit entirely in RAM, but
 	 *		is slower for DBs larger than RAM.
 	 *		Incompatible with nested transactions.
-	 *		Do not mix processes with and without MDB_WRITEMAP on the same
+	 *		Do not mix processes with and without FDS_WRITEMAP on the same
 	 *		environment.  This can defeat durability (#fds_db_sync etc).
-	 *	<li>#MDB_NOMETASYNC
+	 *	<li>#FDS_NOMETASYNC
 	 *		Flush system buffers to disk only once per transaction, omit the
 	 *		metadata flush. Defer that until the system flushes files to disk,
-	 *		or next non-MDB_RDONLY commit or #fds_db_sync(). This optimization
+	 *		or next non-FDS_RDONLY commit or #fds_db_sync(). This optimization
 	 *		maintains database integrity, but a system crash may undo the last
 	 *		committed transaction. I.e. it preserves the ACI (atomicity,
 	 *		consistency, isolation) but not D (durability) database property.
 	 *		This flag may be changed at any time using #fds_db_set_flags().
-	 *	<li>#MDB_NOSYNC
+	 *	<li>#FDS_NOSYNC
 	 *		Don't flush system buffers to disk when committing a transaction.
 	 *		This optimization means a system crash can corrupt the database or
 	 *		lose the last transactions if buffers are not yet flushed to disk.
 	 *		The risk is governed by how often the system flushes dirty buffers
 	 *		to disk and how often #fds_db_sync() is called.  However, if the
-	 *		filesystem preserves write order and the #MDB_WRITEMAP flag is not
+	 *		filesystem preserves write order and the #FDS_WRITEMAP flag is not
 	 *		used, transactions exhibit ACI (atomicity, consistency, isolation)
 	 *		properties and only lose D (durability).  I.e. database integrity
 	 *		is maintained, but a system crash may undo the final transactions.
-	 *		Note that (#MDB_NOSYNC | #MDB_WRITEMAP) leaves the system with no
+	 *		Note that (#FDS_NOSYNC | #FDS_WRITEMAP) leaves the system with no
 	 *		hint for when to write transactions to disk, unless #fds_db_sync()
-	 *		is called. (#MDB_MAPASYNC | #MDB_WRITEMAP) may be preferable.
+	 *		is called. (#FDS_MAPASYNC | #FDS_WRITEMAP) may be preferable.
 	 *		This flag may be changed at any time using #fds_db_set_flags().
-	 *	<li>#MDB_MAPASYNC
-	 *		When using #MDB_WRITEMAP, use asynchronous flushes to disk.
-	 *		As with #MDB_NOSYNC, a system crash can then corrupt the
+	 *	<li>#FDS_MAPASYNC
+	 *		When using #FDS_WRITEMAP, use asynchronous flushes to disk.
+	 *		As with #FDS_NOSYNC, a system crash can then corrupt the
 	 *		database or lose the last transactions. Calling #fds_db_sync()
 	 *		ensures on-disk database integrity until next commit.
 	 *		This flag may be changed at any time using #fds_db_set_flags().
-	 *	<li>#MDB_NOTLS
+	 *	<li>#FDS_NOTLS
 	 *		Don't use Thread-Local Storage. Tie reader locktable slots to
 	 *		#FDS_txn objects instead of to threads. I.e. #fds_txn_reset() keeps
 	 *		the slot reserved for the #FDS_txn object. A thread may use parallel
@@ -680,20 +680,20 @@ int  fds_db_create(FDS_db **env);
 	 *		user threads over individual OS threads need this option. Such an
 	 *		application must also serialize the write transactions in an OS
 	 *		thread, since LMDB's write locking is unaware of the user threads.
-	 *	<li>#MDB_NOLOCK
+	 *	<li>#FDS_NOLOCK
 	 *		Don't do any locking. If concurrent access is anticipated, the
 	 *		caller must manage all concurrency itself. For proper operation
 	 *		the caller must enforce single-writer semantics, and must ensure
 	 *		that no readers are using old transactions while a writer is
 	 *		active. The simplest approach is to use an exclusive lock so that
 	 *		no readers may be active at all when a writer begins.
-	 *	<li>#MDB_NORDAHEAD
+	 *	<li>#FDS_NORDAHEAD
 	 *		Turn off readahead. Most operating systems perform readahead on
 	 *		read requests by default. This option turns it off if the OS
 	 *		supports it. Turning it off may help random read performance
 	 *		when the DB is larger than RAM and system RAM is full.
 	 *		The option is not implemented on Windows.
-	 *	<li>#MDB_NOMEMINIT
+	 *	<li>#FDS_NOMEMINIT
 	 *		Don't initialize malloc'd memory before writing to unused spaces
 	 *		in the data file. By default, memory for pages written to the data
 	 *		file is obtained using malloc. While these pages may be reused in
@@ -706,13 +706,13 @@ int  fds_db_create(FDS_db **env);
 	 *		modest performance cost so some applications may want to disable
 	 *		it using this flag. This option can be a problem for applications
 	 *		which handle sensitive data like passwords, and it makes memory
-	 *		checkers like Valgrind noisy. This flag is not needed with #MDB_WRITEMAP,
+	 *		checkers like Valgrind noisy. This flag is not needed with #FDS_WRITEMAP,
 	 *		which writes directly to the mmap instead of using malloc for pages. The
 	 *		initialization is also skipped if #MDB_RESERVE is used; the
 	 *		caller is expected to overwrite all of the memory that was
 	 *		reserved in that case.
 	 *		This flag may be changed at any time using #fds_db_set_flags().
-	 *	<li>#MDB_PREVSNAPSHOT
+	 *	<li>#FDS_PREVSNAPSHOT
 	 *		Open the environment with the previous snapshot rather than the latest
 	 *		one. This loses the latest transaction, but may help work around some
 	 *		types of corruption. If opened with write access, this must be the
@@ -830,12 +830,12 @@ int  fds_db_info(FDS_db *env, FDS_dbinfo *stat);
 	 * Data is always written to disk when #fds_txn_commit() is called,
 	 * but the operating system may keep it buffered. LMDB always flushes
 	 * the OS buffers upon commit as well, unless the environment was
-	 * opened with #MDB_NOSYNC or in part #MDB_NOMETASYNC. This call is
-	 * not valid if the environment was opened with #MDB_RDONLY.
+	 * opened with #FDS_NOSYNC or in part #FDS_NOMETASYNC. This call is
+	 * not valid if the environment was opened with #FDS_RDONLY.
 	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] force If non-zero, force a synchronous flush.  Otherwise
-	 *  if the environment has the #MDB_NOSYNC flag set the flushes
-	 *	will be omitted, and with #MDB_MAPASYNC they will be asynchronous.
+	 *  if the environment has the #FDS_NOSYNC flag set the flushes
+	 *	will be omitted, and with #FDS_MAPASYNC they will be asynchronous.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
@@ -954,7 +954,7 @@ int  fds_db_set_mapsize(FDS_db *env, mdb_size_t size);
 	 * the environment. The default is 126.
 	 * Starting a read-only transaction normally ties a lock table slot to the
 	 * current thread until the environment closes or the thread exits. If
-	 * MDB_NOTLS is in use, #fds_txn_begin() instead ties the slot to the
+	 * FDS_NOTLS is in use, #fds_txn_begin() instead ties the slot to the
 	 * FDS_txn object until it or the #FDS_db object is destroyed.
 	 * This function may only be called after #fds_db_create() and before #fds_db_open().
 	 * @param[in] env An environment handle returned by #fds_db_create()
@@ -1045,7 +1045,7 @@ int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 	 * The transaction handle may be discarded using #fds_txn_abort() or #fds_txn_commit().
 	 * @note A transaction and its cursors must only be used by a single
 	 * thread, and a thread may only have a single transaction at a time.
-	 * If #MDB_NOTLS is in use, this does not apply to read-only transactions.
+	 * If #FDS_NOTLS is in use, this does not apply to read-only transactions.
 	 * @note Cursors may not span transactions.
 	 * @param[in] env An environment handle returned by #fds_db_create()
 	 * @param[in] parent If this parameter is non-NULL, the new transaction
@@ -1057,11 +1057,11 @@ int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * <ul>
-	 *	<li>#MDB_RDONLY
+	 *	<li>#FDS_RDONLY
 	 *		This transaction will not perform any write operations.
-	 *	<li>#MDB_NOSYNC
+	 *	<li>#FDS_NOSYNC
 	 *		Don't flush system buffers to disk when committing this transaction.
-	 *	<li>#MDB_NOMETASYNC
+	 *	<li>#FDS_NOMETASYNC
 	 *		Flush system buffers but omit metadata flush when committing this transaction.
 	 * </ul>
 	 * @param[out] txn Address where the new #FDS_txn handle will be stored
@@ -1130,10 +1130,10 @@ void fds_txn_abort(FDS_txn *txn);
 	 * Abort the transaction like #fds_txn_abort(), but keep the transaction
 	 * handle. #fds_txn_renew() may reuse the handle. This saves allocation
 	 * overhead if the process will start a new read-only transaction soon,
-	 * and also locking overhead if #MDB_NOTLS is in use. The reader table
+	 * and also locking overhead if #FDS_NOTLS is in use. The reader table
 	 * lock is released, but the table slot stays tied to its thread or
 	 * #FDS_txn. Use fds_txn_abort() to discard a reset handle, and to free
-	 * its lock table slot if MDB_NOTLS is in use.
+	 * its lock table slot if FDS_NOTLS is in use.
 	 * Cursors opened within the transaction must not be used
 	 * again after this call, except with #fds_cursor_renew().
 	 * Reader locks generally don't interfere with writers, but they keep old
@@ -1332,13 +1332,13 @@ int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 */
 int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
-	/** @brief Set a relocation function for a #MDB_FIXEDMAP database.
+	/** @brief Set a relocation function for a #FDS_FIXEDMAP database.
 	 *
 	 * @todo The relocation function is called whenever it is necessary to move the data
 	 * of an item to a different position in the database (e.g. through tree
 	 * balancing operations, shifts as a result of adds or deletes, etc.). It is
 	 * intended to allow address/position-dependent data items to be stored in
-	 * a database in an environment opened with the #MDB_FIXEDMAP option.
+	 * a database in an environment opened with the #FDS_FIXEDMAP option.
 	 * Currently the relocation feature is unimplemented and setting
 	 * this function has no effect.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
@@ -1352,7 +1352,7 @@ int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 */
 int  fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 
-	/** @brief Set a context pointer for a #MDB_FIXEDMAP database's relocation function.
+	/** @brief Set a context pointer for a #FDS_FIXEDMAP database's relocation function.
 	 *
 	 * See #fds_set_relfunc and #FDS_rel_func for more details.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()

@@ -213,10 +213,10 @@ int main(int argc, char *argv[])
 			}
 			break;
 		case 'n':
-			envflags |= MDB_NOSUBDIR;
+			envflags |= FDS_NOSUBDIR;
 			break;
 		case 'v':
-			envflags |= MDB_PREVSNAPSHOT;
+			envflags |= FDS_PREVSNAPSHOT;
 			break;
 		case 'p':
 			mode |= PRINT;
@@ -258,13 +258,13 @@ int main(int argc, char *argv[])
 		fds_db_set_max_tables(env, 2);
 	}
 
-	rc = fds_db_open(env, envname, envflags | MDB_RDONLY, 0664);
+	rc = fds_db_open(env, envname, envflags | FDS_RDONLY, 0664);
 	if (rc) {
 		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
-	rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	rc = fds_txn_begin(env, nullptr, FDS_RDONLY, &txn);
 	if (rc) {
 		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;

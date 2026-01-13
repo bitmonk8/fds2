@@ -156,7 +156,7 @@ return oldest;
 - Large `me_pghead` reduces freeDB reads but uses memory
 - Frequent `mdb_find_oldest()` calls are expensive; cached in `me_pgoldest`
 - Contiguous page allocation scans `me_pghead` for runs
-- `MDB_NOSYNC` mode may accumulate large freelists
+- `FDS_NOSYNC` mode may accumulate large freelists
 
 ### Interaction with Nested Transactions
 

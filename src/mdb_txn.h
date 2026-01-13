@@ -125,11 +125,11 @@ constexpr bool operator!(DbStateFlags a) noexcept {
 enum class TxnFlags : unsigned {
 	None       = 0,
 	/** #fds_txn_begin() flags - combined mask */
-	BeginFlags = MDB_NOMETASYNC|MDB_NOSYNC|MDB_RDONLY,
-	NoMetaSync = MDB_NOMETASYNC,	/**< don't sync meta for this txn on commit */
-	NoSync     = MDB_NOSYNC,		/**< don't sync this txn on commit */
-	RdOnly     = MDB_RDONLY,		/**< read-only transaction */
-	WriteMap   = MDB_WRITEMAP,		/**< copy of #FDS_db flag in writers */
+	BeginFlags = FDS_NOMETASYNC|FDS_NOSYNC|FDS_RDONLY,
+	NoMetaSync = FDS_NOMETASYNC,	/**< don't sync meta for this txn on commit */
+	NoSync     = FDS_NOSYNC,		/**< don't sync this txn on commit */
+	RdOnly     = FDS_RDONLY,		/**< read-only transaction */
+	WriteMap   = FDS_WRITEMAP,		/**< copy of #FDS_db flag in writers */
 	Finished   = 0x01,				/**< txn is finished or never began */
 	Error      = 0x02,				/**< txn is unusable after an error */
 	Dirty      = 0x04,				/**< must write, even if dirty list is empty */
@@ -224,7 +224,7 @@ struct FDS_txn {
 	 */
 	MDB_IDL		mt_spill_pgs;
 	union {
-		/** For write txns: Modified pages. Sorted when not MDB_WRITEMAP. */
+		/** For write txns: Modified pages. Sorted when not FDS_WRITEMAP. */
 		MDB_ID2L	dirty_list;
 		/** For read txns: This thread/txn's reader table slot, or NULL. */
 		MDB_reader	*reader;
@@ -319,7 +319,7 @@ enum {
 #define MDB_END_OPMASK	0x0F	/**< mask for #fds_txn_end() operation number */
 #define MDB_END_UPDATE	0x10	/**< update env state (DBIs) */
 #define MDB_END_FREE	0x20	/**< free txn unless it is #FDS_db.%me_txn0 */
-#define MDB_END_SLOT MDB_NOTLS	/**< release any reader slot if #MDB_NOTLS */
+#define MDB_END_SLOT FDS_NOTLS	/**< release any reader slot if #FDS_NOTLS */
 
 /*============================================================================
  * Transaction DBI Macros
@@ -387,10 +387,10 @@ void fds_txn_abort(FDS_txn *txn);
  * Abort the transaction like #fds_txn_abort(), but keep the transaction
  * handle. #fds_txn_renew() may reuse the handle. This saves allocation
  * overhead if the process will start a new read-only transaction soon,
- * and also locking overhead if #MDB_NOTLS is in use. The reader table
+ * and also locking overhead if #FDS_NOTLS is in use. The reader table
  * lock is released, but the table slot stays tied to its thread or
  * #FDS_txn. Use #fds_txn_abort() to discard a reset handle, and to free
- * its lock table slot if MDB_NOTLS is in use.
+ * its lock table slot if FDS_NOTLS is in use.
  * @param[in] txn A transaction handle returned by #fds_txn_begin()
  */
 void fds_txn_reset(FDS_txn *txn);

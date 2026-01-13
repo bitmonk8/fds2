@@ -120,7 +120,7 @@ Recovery after crash:
 - Use one with higher valid `mm_txnid`
 - Incomplete writes leave old meta intact
 
-`MDB_PREVSNAPSHOT` flag inverts selection to read older snapshot (for recovery tools).
+`FDS_PREVSNAPSHOT` flag inverts selection to read older snapshot (for recovery tools).
 
 ### Meta Page Initialization
 

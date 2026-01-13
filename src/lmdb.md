@@ -42,16 +42,16 @@ fds_db_info(env, &info)      // Get environment info
 ```
 
 **Environment Flags** (`fds_db_open`):
-- `MDB_RDONLY` - Read-only mode
-- `MDB_NOSUBDIR` - Path is file, not directory
-- `MDB_WRITEMAP` - Use writable mmap (faster but less safe)
-- `MDB_NOSYNC` - Don't fsync after commit (risk data loss)
-- `MDB_NOMETASYNC` - Don't fsync metapage (safer than NOSYNC)
-- `MDB_NOTLS` - Allow multiple read transactions per thread
-- `MDB_NOLOCK` - Caller manages locking
-- `MDB_NORDAHEAD` - Disable OS readahead
-- `MDB_NOMEMINIT` - Skip zeroing malloc'd pages
-- `MDB_PREVSNAPSHOT` - Open previous snapshot (recovery mode)
+- `FDS_RDONLY` - Read-only mode
+- `FDS_NOSUBDIR` - Path is file, not directory
+- `FDS_WRITEMAP` - Use writable mmap (faster but less safe)
+- `FDS_NOSYNC` - Don't fsync after commit (risk data loss)
+- `FDS_NOMETASYNC` - Don't fsync metapage (safer than NOSYNC)
+- `FDS_NOTLS` - Allow multiple read transactions per thread
+- `FDS_NOLOCK` - Caller manages locking
+- `FDS_NORDAHEAD` - Disable OS readahead
+- `FDS_NOMEMINIT` - Skip zeroing malloc'd pages
+- `FDS_PREVSNAPSHOT` - Open previous snapshot (recovery mode)
 
 ### Transaction Operations
 
@@ -71,15 +71,15 @@ fds_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
 ```
 
 **Transaction Flags** (`fds_txn_begin`):
-- `MDB_RDONLY` - Read-only transaction
-- `MDB_NOSYNC` - Don't sync on commit
-- `MDB_NOMETASYNC` - Don't sync metapage on commit
+- `FDS_RDONLY` - Read-only transaction
+- `FDS_NOSYNC` - Don't sync on commit
+- `FDS_NOMETASYNC` - Don't sync metapage on commit
 
 **Constraints**:
 - One write transaction at a time per environment (serialized)
 - Read transactions see a consistent snapshot
 - Nested transactions supported (pass parent to `fds_txn_begin`)
-- Thread owns its transactions (unless `MDB_NOTLS`)
+- Thread owns its transactions (unless `FDS_NOTLS`)
 
 ### Database Operations
 
@@ -219,7 +219,7 @@ fds_put(txn, dbi, &key, &data, 0);
 fds_txn_commit(txn);
 
 // Read
-fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
+fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
 fds_get(txn, dbi, &key, &data);  // data.mv_data points into mmap
 fds_txn_abort(txn);
 
@@ -231,7 +231,7 @@ fds_db_close(env);
 
 1. **Memory ownership**: Values returned by `fds_get` and `fds_cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
 
-2. **Thread safety**: One thread per transaction. Use `MDB_NOTLS` to allow multiple read transactions per thread.
+2. **Thread safety**: One thread per transaction. Use `FDS_NOTLS` to allow multiple read transactions per thread.
 
 3. **Long-lived transactions**: Avoid keeping read transactions open; they prevent page reclamation and cause database growth.
 

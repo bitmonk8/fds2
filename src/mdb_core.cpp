@@ -150,7 +150,7 @@ fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 
 // Purpose: Allocate memory buffer for page(s); reuses cached single pages from me_dpages.
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
-// Internal: Initializes memory unless MDB_NOMEMINIT. Sets MDB_TXN_ERROR on malloc failure.
+// Internal: Initializes memory unless FDS_NOMEMINIT. Sets MDB_TXN_ERROR on malloc failure.
 /** Allocate memory for a page.
  * Re-use old malloc'd pages first for singletons, otherwise just malloc.
  * Set #MDB_TXN_ERROR on failure.
@@ -163,7 +163,7 @@ mdb_page_malloc(FDS_txn *txn, unsigned num)
 	size_t psize = env->me_psize;
 	size_t sz = psize;
 	size_t off = 0;
-	/* For ! #MDB_NOMEMINIT, psize counts how much to init.
+	/* For ! #FDS_NOMEMINIT, psize counts how much to init.
 	 * For a single page alloc, we init everything after the page header.
 	 * For multi-page, we init the final page; if the caller needed that
 	 * many pages they will be filling in at least up to the last page.
@@ -182,7 +182,7 @@ mdb_page_malloc(FDS_txn *txn, unsigned num)
 	}
 	if ((ret = (MDB_page *)malloc(sz)) != nullptr) {
 		VGMEMP_ALLOC(env, ret, sz);
-		if (!(env->me_flags & MDB_NOMEMINIT)) {
+		if (!(env->me_flags & FDS_NOMEMINIT)) {
 			memset((char *)ret + off, 0, psize);
 			ret->mp_pad = 0;
 		}
@@ -769,10 +769,10 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 			return MDB_MAP_FULL;
 		}
 #if defined(_WIN32) && !defined(MDB_VL32)
-		if (!(env->me_flags & MDB_RDONLY)) {
+		if (!(env->me_flags & FDS_RDONLY)) {
 			void* p = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * alloc_pgno);
 			p = VirtualAlloc(p, env->me_psize * num, MEM_COMMIT,
-				(env->me_flags & MDB_WRITEMAP) ? PAGE_READWRITE : PAGE_READONLY);
+				(env->me_flags & FDS_WRITEMAP) ? PAGE_READWRITE : PAGE_READONLY);
 			if (!p) {
 				DPUTS("VirtualAlloc failed");
 				return ErrCode();
@@ -782,7 +782,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 	}
 
 	MDB_page* np = nullptr;
-	if (env->me_flags & MDB_WRITEMAP) {
+	if (env->me_flags & FDS_WRITEMAP) {
 		np = reinterpret_cast<MDB_page*>(env->me_map + env->me_psize * alloc_pgno);
 	} else {
 		np = mdb_page_malloc(txn, num);
@@ -864,7 +864,7 @@ mdb_page_unspill(FDS_txn *txn, MDB_page *mp, MDB_page **ret)
 				return MDB_TXN_FULL;
 			const int num = IS_OVERFLOW(mp) ? static_cast<int>(mp->mp_pages) : 1;
 			MDB_page *np = nullptr;
-			if (env->me_flags & MDB_WRITEMAP) {
+			if (env->me_flags & FDS_WRITEMAP) {
 				np = mp;
 			} else {
 				np = mdb_page_malloc(txn, num);
@@ -1104,7 +1104,7 @@ mdb_freelist_save(FDS_txn *txn)
 	}
 
 	/* MDB_RESERVE cancels meminit in ovpage malloc (when no WRITEMAP) */
-	const ssize_t clean_limit = (env->me_flags & (MDB_NOMEMINIT|MDB_WRITEMAP))
+	const ssize_t clean_limit = (env->me_flags & (FDS_NOMEMINIT|FDS_WRITEMAP))
 		? SSIZE_MAX : maxfree_1pg;
 
 	for (;;) {
@@ -1279,7 +1279,7 @@ mdb_page_flush(FDS_txn *txn, int keep)
 	OVERLAPPED *ov = env->ov;
 	MDB_page *wdp = nullptr;
 	int async_i = 0;
-	HANDLE const fd = (env->me_flags & MDB_NOSYNC) ? env->me_fd : env->me_ovfd;
+	HANDLE const fd = (env->me_flags & FDS_NOSYNC) ? env->me_fd : env->me_ovfd;
 #else
 	struct iovec iov[MDB_COMMIT_PAGES];
 	HANDLE const fd = env->me_fd;
@@ -1290,11 +1290,11 @@ mdb_page_flush(FDS_txn *txn, int keep)
 	int n = 0;
 
 	j = i = keep;
-	if (env->me_flags & MDB_WRITEMAP
+	if (env->me_flags & FDS_WRITEMAP
 #ifdef _WIN32
 		/* In windows, we still do writes to the file (with write-through enabled in sync mode),
 		 * as this is faster than FlushViewOfFile/FlushFileBuffers */
-		&& (env->me_flags & MDB_NOSYNC)
+		&& (env->me_flags & FDS_NOSYNC)
 #endif
 		) {
 		/* Clear dirty flags */
@@ -1362,7 +1362,7 @@ mdb_page_flush(FDS_txn *txn, int keep)
 			 * the write offset, to at least save the overhead of a Seek
 			 * system call.
 			 */
-			|| !(env->me_flags & MDB_WRITEMAP)
+			|| !(env->me_flags & FDS_WRITEMAP)
 #endif
 			) {
 			if (n) {
@@ -1377,7 +1377,7 @@ retry_write:
 				this_ov->Internal = 0;
 				this_ov->Offset = (DWORD)(wpos & 0xffffffff);
 				this_ov->OffsetHigh = (DWORD)(wpos >> 16 >> 16);
-				if (!F_ISSET(env->me_flags, MDB_NOSYNC) && !this_ov->hEvent) {
+				if (!F_ISSET(env->me_flags, FDS_NOSYNC) && !this_ov->hEvent) {
 					HANDLE const event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 					if (!event) {
 						rc = ErrCode();
@@ -1450,7 +1450,7 @@ retry_seek:
 #endif
 
 #ifdef _WIN32
-	if (!F_ISSET(env->me_flags, MDB_NOSYNC)) {
+	if (!F_ISSET(env->me_flags, FDS_NOSYNC)) {
 		/* Now wait for all the asynchronous/overlapped sync/write-through writes to complete.
 		* We start with the last one so that all the others should already be complete and
 		* we reduce thread suspend/resuming (in practice, typically about 99.5% of writes are
@@ -1471,7 +1471,7 @@ retry_seek:
 	}
 #endif	/* _WIN32 */
 
-	if (!(env->me_flags & MDB_WRITEMAP)) {
+	if (!(env->me_flags & FDS_WRITEMAP)) {
 		/* Don't free pages when using writemap (can only get here in NOSYNC mode in Windows)
 		 * MIPS has cache coherency issues, this is a no-op everywhere else
 		 * Note: for any size >= on-chip cache size, entire on-chip cache is
@@ -1718,7 +1718,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 #define MAP(rc,env,addr,len,off)	\
 	addr = NULL; \
 	rc = NtMapViewOfSection(env->me_fmh, GetCurrentProcess(), &addr, 0, \
-		len, &off, &len, ViewUnmap, (env->me_flags & MDB_RDONLY) ? 0 : MEM_RESERVE, PAGE_READONLY); \
+		len, &off, &len, ViewUnmap, (env->me_flags & FDS_RDONLY) ? 0 : MEM_RESERVE, PAGE_READONLY); \
 	if (rc) rc = mdb_nt2win32(rc)
 #else
 	off_t off;
@@ -1863,7 +1863,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 		}
 
 		/* don't map past last written page in read-only envs */
-		if ((env->me_flags & MDB_RDONLY) && pgno + MDB_RPAGE_CHUNK-1 > txn->mt_last_pgno)
+		if ((env->me_flags & FDS_RDONLY) && pgno + MDB_RPAGE_CHUNK-1 > txn->mt_last_pgno)
 			id3.mcnt = txn->mt_last_pgno + 1 - pgno;
 		else
 			id3.mcnt = MDB_RPAGE_CHUNK;
@@ -2134,7 +2134,7 @@ mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp)
 				}
 			}
 			txn->mt_dirty_room++;
-			if (!(env->me_flags & MDB_WRITEMAP))
+			if (!(env->me_flags & FDS_WRITEMAP))
 				mdb_dpage_free(env, mp);
 			insert_into_pghead();
 		}

@@ -404,7 +404,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	guard.thread_started = true;
 
 	FDS_txn* txn = nullptr;
-	rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	rc = fds_txn_begin(env, nullptr, FDS_RDONLY, &txn);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
@@ -492,7 +492,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
 	FDS_txn* txn = nullptr;
-	int rc = fds_txn_begin(env, nullptr, MDB_RDONLY, &txn);
+	int rc = fds_txn_begin(env, nullptr, FDS_RDONLY, &txn);
 	if (rc)
 		return rc;
 
@@ -617,7 +617,7 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 	MDB_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
-	int rc = mdb_fname_init(path, env->me_flags | MDB_NOLOCK, &fname);
+	int rc = mdb_fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
 	if (rc == MDB_SUCCESS) {
 		rc = mdb_fopen(env, &fname, MDB_O_COPY, 0666, &newfd);
 		mdb_fname_destroy(fname);

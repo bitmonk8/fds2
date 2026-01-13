@@ -184,11 +184,11 @@ int mdb_reader_pid(FDS_db *env, enum Pidlock_op op, MDB_PID_T pid);
  *============================================================================*/
 
 /** Flags changeable at runtime with fds_db_set_flags() */
-#define	CHANGEABLE	(MDB_NOSYNC|MDB_NOMETASYNC|MDB_MAPASYNC|MDB_NOMEMINIT)
+#define	CHANGEABLE	(FDS_NOSYNC|FDS_NOMETASYNC|FDS_MAPASYNC|FDS_NOMEMINIT)
 
 /** Flags not changeable at runtime */
-#define	CHANGELESS	(MDB_FIXEDMAP|MDB_NOSUBDIR|MDB_RDONLY| \
-	MDB_WRITEMAP|MDB_NOTLS|MDB_NOLOCK|MDB_NORDAHEAD|MDB_PREVSNAPSHOT)
+#define	CHANGELESS	(FDS_FIXEDMAP|FDS_NOSUBDIR|FDS_RDONLY| \
+	FDS_WRITEMAP|FDS_NOTLS|FDS_NOLOCK|FDS_NORDAHEAD|FDS_PREVSNAPSHOT)
 
 /*============================================================================
  * Filename Types and Functions (for file operations)
@@ -301,7 +301,7 @@ int utf8_to_utf16(const char *src, MDB_name *dst, int xtra);
 /** Synchronize data buffers to disk.
  * This is a lower-level function that takes an explicit page count.
  * @param[in] env The environment handle.
- * @param[in] force Force a synchronous flush even if MDB_NOSYNC is set.
+ * @param[in] force Force a synchronous flush even if FDS_NOSYNC is set.
  * @param[in] numpgs Number of pages to sync.
  * @return 0 on success, non-zero on failure.
  */

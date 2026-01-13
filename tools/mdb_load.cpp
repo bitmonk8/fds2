@@ -309,7 +309,7 @@ static int greater(const FDS_val *a, const FDS_val *b)
 
 int main(int argc, char *argv[])
 {
-	int envflags = MDB_NOSYNC;
+	int envflags = FDS_NOSYNC;
 	int putflags = 0;
 	int dohdr = 0;
 	int append = 0;
@@ -347,7 +347,7 @@ int main(int argc, char *argv[])
 			}
 			break;
 		case 'n':
-			envflags |= MDB_NOSUBDIR;
+			envflags |= FDS_NOSUBDIR;
 			break;
 		case 's':
 			subname = mdb_strdup(optarg);
@@ -356,7 +356,7 @@ int main(int argc, char *argv[])
 			putflags = MDB_NOOVERWRITE|MDB_NODUPDATA;
 			break;
 		case 'Q':
-			envflags |= MDB_NOSYNC;
+			envflags |= FDS_NOSYNC;
 			break;
 		case 'T':
 			mode |= NOHDR | PRINT;
@@ -397,7 +397,7 @@ int main(int argc, char *argv[])
 		fds_db_set_mapsize(env, info.me_mapsize);
 
 	if (info.me_mapaddr)
-		envflags |= MDB_FIXEDMAP;
+		envflags |= FDS_FIXEDMAP;
 
 	rc = fds_db_open(env, envname, envflags, 0664);
 	if (rc) {
@@ -510,7 +510,7 @@ int main(int argc, char *argv[])
 				prog, lineno, fds_strerror(rc));
 			goto env_close;
 		}
-		if (envflags & MDB_NOSYNC) {
+		if (envflags & FDS_NOSYNC) {
 			rc = fds_db_sync(env, 1);
 			if (rc) {
 				fprintf(stderr, "fds_db_sync failed, error %d %s\n", rc, fds_strerror(rc));

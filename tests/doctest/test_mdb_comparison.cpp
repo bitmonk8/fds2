@@ -25,7 +25,7 @@ TEST_CASE("fds_cmp with default comparator") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Need a read txn to use fds_cmp
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal strings") {
         FDS_val a = {5, const_cast<char *>("hello")};
@@ -90,7 +90,7 @@ TEST_CASE("fds_cmp with MDB_REVERSEKEY") {
     tenv.open_dbi(txn, "reverse", MDB_CREATE | MDB_REVERSEKEY);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal strings") {
         FDS_val a = {5, const_cast<char *>("hello")};
@@ -116,7 +116,7 @@ TEST_CASE("fds_cmp with MDB_INTEGERKEY") {
     tenv.open_dbi(txn, "integer", MDB_CREATE | MDB_INTEGERKEY);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -162,7 +162,7 @@ TEST_CASE("fds_dcmp with default comparator") {
     tenv.open_dbi(txn, "dupsort", MDB_CREATE | MDB_DUPSORT);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal data") {
         FDS_val a = {5, const_cast<char *>("value")};
@@ -193,7 +193,7 @@ TEST_CASE("fds_dcmp with MDB_REVERSEDUP") {
     tenv.open_dbi(txn, "revdup", MDB_CREATE | MDB_DUPSORT | MDB_REVERSEDUP);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal data") {
         FDS_val a = {5, const_cast<char *>("value")};
@@ -220,7 +220,7 @@ TEST_CASE("fds_dcmp with MDB_INTEGERDUP") {
                   MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED | MDB_INTEGERDUP);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -267,7 +267,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Read in order and verify fds_cmp agrees
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
@@ -311,7 +311,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Read duplicates in order and verify fds_dcmp agrees
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);

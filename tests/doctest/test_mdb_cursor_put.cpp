@@ -36,7 +36,7 @@ TEST_CASE("Cursor put with MDB_NODUPDATA") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify entry exists
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 1);
@@ -74,7 +74,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify only 2 entries exist
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries == 2);
@@ -119,7 +119,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify entries stored (count depends on duplicates)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
     CHECK(mst.ms_entries > 0);
@@ -162,7 +162,7 @@ TEST_CASE("Deletion of specific duplicates") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify data2 is gone but data1 and data3 remain
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     FDS_val data{};
@@ -217,7 +217,7 @@ TEST_CASE("Cursor navigation after deletion") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Navigate forward (MDB_NEXT) and backward (MDB_PREV)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Forward iteration
@@ -295,7 +295,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int read_count = 0;
@@ -337,7 +337,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Forward (MDB_NEXT)

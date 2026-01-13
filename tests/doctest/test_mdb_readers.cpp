@@ -82,7 +82,7 @@ TEST_CASE("fds_reader_list with active reader") {
 
     // Start a read transaction (creates a reader slot)
     FDS_txn *read_txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
             MDB_SUCCESS);
 
     ReaderListContext ctx;
@@ -97,8 +97,8 @@ TEST_CASE("fds_reader_list with active reader") {
 
 TEST_CASE("fds_reader_list with multiple readers") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_MULTI>;
-    // Use MDB_NOTLS to allow multiple concurrent read transactions in same thread
-    TestEnv tenv(1, MDB_NOSYNC | MDB_NOTLS);
+    // Use FDS_NOTLS to allow multiple concurrent read transactions in same thread
+    TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -110,7 +110,7 @@ TEST_CASE("fds_reader_list with multiple readers") {
     FDS_txn *read_txns[NUM_READERS];
 
     for (int i = 0; i < NUM_READERS; i++) {
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txns[i]) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txns[i]) ==
                 MDB_SUCCESS);
     }
 
@@ -129,8 +129,8 @@ TEST_CASE("fds_reader_list with multiple readers") {
 
 TEST_CASE("fds_reader_list callback can stop enumeration") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_STOP>;
-    // Use MDB_NOTLS to allow multiple concurrent read transactions in same thread
-    TestEnv tenv(1, MDB_NOSYNC | MDB_NOTLS);
+    // Use FDS_NOTLS to allow multiple concurrent read transactions in same thread
+    TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -142,7 +142,7 @@ TEST_CASE("fds_reader_list callback can stop enumeration") {
     FDS_txn *read_txns[NUM_READERS];
 
     for (int i = 0; i < NUM_READERS; i++) {
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txns[i]) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txns[i]) ==
                 MDB_SUCCESS);
     }
 
@@ -192,7 +192,7 @@ TEST_CASE("fds_reader_check with active readers") {
 
     // Start an active read transaction
     FDS_txn *read_txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
             MDB_SUCCESS);
 
     int dead = -1;
@@ -237,7 +237,7 @@ TEST_CASE("fds_reader_list after reader closes") {
 
     // Start and immediately abort a read transaction
     FDS_txn *read_txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
             MDB_SUCCESS);
     fds_txn_abort(read_txn);
 
@@ -262,8 +262,8 @@ TEST_CASE("fds_reader_check idempotent") {
 
 TEST_CASE("reader slot reuse after abort") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_REUSE>;
-    // Use MDB_NOTLS to allow multiple concurrent read transactions in same thread
-    TestEnv tenv(1, MDB_NOSYNC | MDB_NOTLS);
+    // Use FDS_NOTLS to allow multiple concurrent read transactions in same thread
+    TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -274,9 +274,9 @@ TEST_CASE("reader slot reuse after abort") {
     // to verify slot reuse works
     FDS_txn *read_txn1 = nullptr;
     FDS_txn *read_txn2 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn1) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn1) ==
             MDB_SUCCESS);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn2) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn2) ==
             MDB_SUCCESS);
 
     // Abort one reader
@@ -284,7 +284,7 @@ TEST_CASE("reader slot reuse after abort") {
 
     // Should be able to create another reader (slot reused)
     FDS_txn *read_txn3 = nullptr;
-    const int rc = fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &read_txn3);
+    const int rc = fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn3);
     CHECK(rc == MDB_SUCCESS);
 
     if (read_txn3)

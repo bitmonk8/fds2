@@ -50,7 +50,7 @@ Manages transaction lifecycle, state, and nesting for LMDB's ACID guarantees. Tr
 ```cpp
 // Basic read-only transaction
 FDS_txn *txn;
-fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
+fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
 // ... read operations ...
 fds_txn_abort(txn);  // or commit, same effect for read-only
 
@@ -62,7 +62,7 @@ rc = fds_txn_commit(txn);  // writes to disk
 
 // Read-only transaction reuse (avoids allocation overhead)
 FDS_txn *txn;
-fds_txn_begin(env, NULL, MDB_RDONLY, &txn);
+fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
 // ... read operations ...
 fds_txn_reset(txn);   // release reader slot, keep handle
 // ... later ...
@@ -88,7 +88,7 @@ fds_txn_commit(parent); // writes everything to disk
 - **One transaction per thread**: A thread may only have one active transaction at a time
 - **Nested transaction rules**:
   - Only write transactions can have children
-  - `MDB_WRITEMAP` mode does not support nested transactions
+  - `FDS_WRITEMAP` mode does not support nested transactions
   - Max one level of nesting active at a time (parent blocked while child active)
 - **Reset/renew**: Only valid for read-only transactions
 - **Cursor lifetime**: Cursors are invalidated when their transaction ends
@@ -167,12 +167,12 @@ Read-only transactions acquire slots in the shared reader table:
    - Lock reader mutex
    - Find free slot (`mr_pid == 0`) or allocate new
    - Write PID and TID, then txn ID (careful ordering for lock-free readers)
-   - Store in thread-local storage unless `MDB_NOTLS`
+   - Store in thread-local storage unless `FDS_NOTLS`
 
 2. **Slot release** (in `fds_txn_end`):
    - Set `mr_txnid = -1` (marks slot as not actively reading)
-   - With `MDB_NOTLS`: also clear `mr_pid` to free slot entirely
-   - Without `MDB_NOTLS`: slot stays bound to thread
+   - With `FDS_NOTLS`: also clear `mr_pid` to free slot entirely
+   - Without `FDS_NOTLS`: slot stays bound to thread
 
 3. **Reset/renew optimization**:
    - `fds_txn_reset()`: releases reader lock but keeps handle and slot binding

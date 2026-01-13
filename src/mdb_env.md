@@ -57,14 +57,14 @@ fds_db_close(env);
 // Read-only environment
 FDS_db *env;
 fds_db_create(&env);
-fds_db_open(env, "/path/to/db", MDB_RDONLY, 0);
+fds_db_open(env, "/path/to/db", FDS_RDONLY, 0);
 // ... read operations only ...
 fds_db_close(env);
 
 // Environment with write-map (faster, riskier)
 FDS_db *env;
 fds_db_create(&env);
-fds_db_open(env, "/path/to/db", MDB_WRITEMAP, 0664);
+fds_db_open(env, "/path/to/db", FDS_WRITEMAP, 0664);
 // ... direct page writes without copy-on-write ...
 fds_db_close(env);
 ```
@@ -120,7 +120,7 @@ The database uses two memory maps:
 Two meta pages at fixed positions (pages 0 and 1) provide crash recovery:
 - Only one is "active" at any time (highest valid txnid)
 - Commits alternate between them (`fds_db_write_meta`)
-- `MDB_PREVSNAPSHOT` flag allows using older meta for recovery
+- `FDS_PREVSNAPSHOT` flag allows using older meta for recovery
 
 **fds_db_write_meta()** flow:
 1. Build new meta with updated txnid, root pointers, last pgno

@@ -25,7 +25,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 // =============================================================================
 
 TEST_CASE("fds_table_drop with del=0 empties database") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -43,7 +43,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify records exist
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_stat stat{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 3);
@@ -55,7 +55,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify database is empty but still exists
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
     fds_txn_abort(txn);
@@ -71,7 +71,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
 }
 
 TEST_CASE("fds_table_drop with del=1 deletes database") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -124,7 +124,7 @@ TEST_CASE("fds_table_drop on main database empties but cannot delete") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify empty
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_stat stat{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == MDB_SUCCESS);
     CHECK(stat.ms_entries == 0);
@@ -146,7 +146,7 @@ TEST_CASE("fds_table_drop in read-only transaction fails") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Try drop in read-only transaction
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     const int rc = fds_table_drop(txn, tenv.dbi, 0);
     CHECK(rc == EACCES);
     fds_txn_abort(txn);
@@ -173,7 +173,7 @@ TEST_CASE("fds_table_flags returns flags for regular database") {
 }
 
 TEST_CASE("fds_table_flags returns MDB_DUPSORT flag") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -187,7 +187,7 @@ TEST_CASE("fds_table_flags returns MDB_DUPSORT flag") {
 }
 
 TEST_CASE("fds_table_flags returns MDB_INTEGERKEY flag") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -201,7 +201,7 @@ TEST_CASE("fds_table_flags returns MDB_INTEGERKEY flag") {
 }
 
 TEST_CASE("fds_table_flags returns multiple flags") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -216,7 +216,7 @@ TEST_CASE("fds_table_flags returns multiple flags") {
 }
 
 TEST_CASE("fds_table_flags in read-only transaction") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     // Create database first
     {
@@ -228,7 +228,7 @@ TEST_CASE("fds_table_flags in read-only transaction") {
 
     // Query flags in read-only transaction
     FDS_txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "test_db", 0);
 
     unsigned int flags{};
@@ -258,7 +258,7 @@ static int reverse_compare(const FDS_val *a, const FDS_val *b) {
 }
 
 TEST_CASE("fds_set_compare sets custom key comparison") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -318,7 +318,7 @@ static int case_insensitive_compare(const FDS_val *a, const FDS_val *b) {
 }
 
 TEST_CASE("fds_set_compare with case-insensitive comparison") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -360,7 +360,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
 }
 
 TEST_CASE("fds_set_compare must be set on each database open") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     // Create database with custom compare and insert data
     {
@@ -382,7 +382,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
     // Re-open database - must set compare again for correct ordering
     {
         FDS_txn *txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) ==
                 MDB_SUCCESS);
         FDS_tid dbi{};
         REQUIRE(fds_table_open(txn, "custom_db", 0, &dbi) == MDB_SUCCESS);
@@ -421,7 +421,7 @@ static int reverse_dupsort(const FDS_val *a, const FDS_val *b) {
 }
 
 TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -480,7 +480,7 @@ static int numeric_dupsort(const FDS_val *a, const FDS_val *b) {
 }
 
 TEST_CASE("fds_set_dupsort with numeric comparison") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -528,7 +528,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
 }
 
 TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -547,7 +547,7 @@ TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
 // =============================================================================
 
 TEST_CASE("fds_set_compare and fds_set_dupsort together") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);

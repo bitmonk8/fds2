@@ -62,7 +62,7 @@ int main(int argc, char *argv[])
 			do_delete = 1;
 			break;
 		case 'n':
-			envflags |= MDB_NOSUBDIR;
+			envflags |= FDS_NOSUBDIR;
 			break;
 		case 's':
 			subname = optarg;

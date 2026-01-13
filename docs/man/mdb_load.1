@@ -61,7 +61,7 @@ Load a specific subdatabase. If no database is specified, data is loaded into th
 Don't overwrite existing records when loading into an already existing database; just skip them.
 .TP
 .BR \-Q
-Quick mode, uses MDB_NOSYNC for faster loading.  Forces sync with mdb_env_sync() before exiting.
+Quick mode, uses FDS_NOSYNC for faster loading.  Forces sync with mdb_env_sync() before exiting.
 .TP
 .BR \-T
 Load data from simple text files. The input must be paired lines of text, where the first

@@ -70,11 +70,11 @@ void verify_copy(const char *copy_path, int expected_count) {
     REQUIRE(fds_db_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
             MDB_SUCCESS);
 
-    const int rc = fds_db_open(copy_env, copy_path, MDB_RDONLY, 0664);
+    const int rc = fds_db_open(copy_env, copy_path, FDS_RDONLY, 0664);
     REQUIRE(rc == MDB_SUCCESS);
 
     FDS_txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(copy_env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(copy_env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
 
     FDS_tid dbi{};
     REQUIRE(fds_table_open(txn, nullptr, 0, &dbi) == MDB_SUCCESS);
@@ -91,7 +91,7 @@ void verify_copy(const char *copy_path, int expected_count) {
 }  // namespace
 
 TEST_CASE("fds_db_sync basic") {
-    TestEnv tenv(1, MDB_NOSYNC);  // No FIXEDMAP for sync tests
+    TestEnv tenv(1, FDS_NOSYNC);  // No FIXEDMAP for sync tests
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -132,7 +132,7 @@ TEST_CASE("fds_db_sync basic") {
 TEST_CASE("fds_db_copy basic") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, MDB_NOSYNC);
+    TestEnv tenv(1, FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -160,7 +160,7 @@ TEST_CASE("fds_db_copy basic") {
 TEST_CASE("fds_db_copy2 with flags") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, MDB_NOSYNC);
+    TestEnv tenv(1, FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -207,7 +207,7 @@ TEST_CASE("fds_db_copy2 with flags") {
 TEST_CASE("fds_db_copy with empty database") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, MDB_NOSYNC);
+    TestEnv tenv(1, FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -228,7 +228,7 @@ TEST_CASE("fds_db_copy with empty database") {
 TEST_CASE("fds_db_sync on read-only env") {
     // First create a database with data
     {
-        TestEnv tenv(1, MDB_NOSYNC);
+        TestEnv tenv(1, FDS_NOSYNC);
 
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -240,7 +240,7 @@ TEST_CASE("fds_db_sync on read-only env") {
 
     // Recreate the directory with data for read-only test
     {
-        TestEnv tenv(1, MDB_NOSYNC);
+        TestEnv tenv(1, FDS_NOSYNC);
 
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -258,7 +258,7 @@ TEST_CASE("fds_db_sync on read-only env") {
 TEST_CASE("fds_db_copy to invalid path") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, MDB_NOSYNC);
+    TestEnv tenv(1, FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);

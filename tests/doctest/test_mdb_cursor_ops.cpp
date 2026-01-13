@@ -81,7 +81,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
 
     // Create a read-only cursor
     FDS_txn *txn1 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn1) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn1) == MDB_SUCCESS);
     tenv.open_dbi(txn1, nullptr, 0);
 
     FDS_cursor *cursor = nullptr;
@@ -97,7 +97,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
 
     // Start new read-only transaction and renew cursor
     FDS_txn *txn2 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn2) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn2) == MDB_SUCCESS);
 
     REQUIRE(fds_cursor_renew(txn2, cursor) == MDB_SUCCESS);
 
@@ -155,7 +155,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify key2 is gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
     key.mv_size = strlen(k);
@@ -177,7 +177,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
 }
 
 TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -211,7 +211,7 @@ TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Verify all duplicates are gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, MDB_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", 0);
 
     key.mv_size = strlen(k);
@@ -255,7 +255,7 @@ TEST_CASE("fds_cursor_del without positioning fails") {
 // =============================================================================
 
 TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
@@ -323,7 +323,7 @@ TEST_CASE("fds_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
 }
 
 TEST_CASE("fds_cursor_count fails without positioning") {
-    TestEnv tenv(4, MDB_FIXEDMAP | MDB_NOSYNC);
+    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);

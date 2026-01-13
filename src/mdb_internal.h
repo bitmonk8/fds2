@@ -608,10 +608,10 @@ constexpr size_t DEFAULT_MAPSIZE = 1048576;
  *	slot's address is saved in thread-specific data so that subsequent read
  *	transactions started by the same thread need no further locking to proceed.
  *
- *	If #MDB_NOTLS is set, the slot address is not saved in thread-specific data.
+ *	If #FDS_NOTLS is set, the slot address is not saved in thread-specific data.
  *
  *	No reader table is used if the database is on a read-only filesystem, or
- *	if #MDB_NOLOCK is set.
+ *	if #FDS_NOLOCK is set.
  *
  *	Since the database uses multi-version concurrency control, readers don't
  *	actually need any locking. This table is used to keep track of which

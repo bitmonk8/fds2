@@ -380,7 +380,7 @@ static void mdb_name_cpy(mdb_nchar_t *dst, const mdb_nchar_t *src) {
 # define mdb_name_cpy	strcpy	/**< Copy name (#mdb_nchar_t string) */
 #endif
 
-/** Filename suffixes [datafile,lockfile][without,with MDB_NOSUBDIR] */
+/** Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR] */
 static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 	{ MDB_NAME("/data.mdb"), MDB_NAME("")      },
 	{ MDB_NAME("/lock.mdb"), MDB_NAME("-lock") }
@@ -388,12 +388,12 @@ static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 
 // Purpose: Initialize filename structure from user-provided path, optionally allocating space for suffix.
 // Public: Returns MDB_SUCCESS or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
-// Internal: With MDB_NOSUBDIR|MDB_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
+// Internal: With FDS_NOSUBDIR|FDS_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
 //           with space for suffix ("/data.mdb", "/lock.mdb", "-lock"). Windows version converts UTF-8 to UTF-16.
 int ESECT
 mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
 {
-	const int no_suffix = F_ISSET(envflags, MDB_NOSUBDIR|MDB_NOLOCK);
+	const int no_suffix = F_ISSET(envflags, FDS_NOSUBDIR|FDS_NOLOCK);
 	fname->mn_alloced = 0;
 #ifdef _WIN32
 	return utf8_to_utf16(path, fname, no_suffix ? 0 : MDB_SUFFLEN);
@@ -441,7 +441,7 @@ mdb_fsize(HANDLE fd, mdb_size_t *size)
 
 // Purpose: Open a database or lock file with appropriate flags for the requested operation type.
 // Public: Returns MDB_SUCCESS or system error code. File handle returned via res parameter.
-// Internal: Appends appropriate suffix to fname (data.mdb or lock.mdb based on MDB_NOSUBDIR).
+// Internal: Appends appropriate suffix to fname (data.mdb or lock.mdb based on FDS_NOSUBDIR).
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
@@ -462,7 +462,7 @@ mdb_fopen(const FDS_db *env, MDB_name *fname,
 
 	if (fname->mn_alloced)		/* modifiable copy */
 		mdb_name_cpy(fname->mn_val + fname->mn_len,
-			mdb_suffixes[which==MDB_O_LOCKS][F_ISSET(env->me_flags, MDB_NOSUBDIR)]);
+			mdb_suffixes[which==MDB_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
 
 	/* The directory must already exist.  Usually the file need not.
 	 * MDB_O_META requires the file because we already created it using
@@ -596,11 +596,11 @@ fds_db_map(FDS_db *env, void *addr)
 	ULONG secprot = PAGE_READONLY;
 	ULONG alloctype = 0;
 
-	if (flags & MDB_WRITEMAP) {
+	if (flags & FDS_WRITEMAP) {
 		access |= SECTION_MAP_WRITE;
 		pageprot = PAGE_READWRITE;
 	}
-	if (flags & MDB_RDONLY) {
+	if (flags & FDS_RDONLY) {
 		secprot = PAGE_READONLY;
 		msize = 0;
 		alloctype = 0;
@@ -642,7 +642,7 @@ fds_db_map(FDS_db *env, void *addr)
 	int mmap_flags = MAP_SHARED;
 	int prot = PROT_READ;
 #ifdef MAP_NOSYNC	/* Used on FreeBSD */
-	if (flags & MDB_NOSYNC)
+	if (flags & FDS_NOSYNC)
 		mmap_flags |= MAP_NOSYNC;
 #endif
 #ifdef MDB_VL32
@@ -654,7 +654,7 @@ fds_db_map(FDS_db *env, void *addr)
 		return ErrCode();
 	}
 #else
-	if (flags & MDB_WRITEMAP) {
+	if (flags & FDS_WRITEMAP) {
 		prot |= PROT_WRITE;
 		if (ftruncate(env->me_fd, env->me_mapsize) < 0)
 			return ErrCode();
@@ -666,7 +666,7 @@ fds_db_map(FDS_db *env, void *addr)
 		return ErrCode();
 	}
 
-	if (flags & MDB_NORDAHEAD) {
+	if (flags & FDS_NORDAHEAD) {
 		/* Turn off readahead. It's harmful when the DB is larger than RAM. */
 #ifdef MADV_RANDOM
 		madvise(env->me_map, env->me_mapsize, MADV_RANDOM);
@@ -727,7 +727,7 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 		 */
 		munmap(env->me_map, env->me_mapsize);
 		env->me_mapsize = size;
-		void *const old = (env->me_flags & MDB_FIXEDMAP) ? env->me_map : nullptr;
+		void *const old = (env->me_flags & FDS_FIXEDMAP) ? env->me_map : nullptr;
 		const int rc = fds_db_map(env, old);
 		if (rc)
 			return rc;
@@ -782,7 +782,7 @@ fds_db_get_max_readers(FDS_db *env, unsigned int *readers)
 
 // Purpose: Set or clear runtime-changeable environment flags.
 // Public: Returns MDB_SUCCESS or EINVAL (if flag not in CHANGEABLE set). Can be called after open.
-//         Changeable flags: MDB_NOSYNC, MDB_NOMETASYNC, MDB_MAPASYNC, MDB_NOMEMINIT.
+//         Changeable flags: FDS_NOSYNC, FDS_NOMETASYNC, FDS_MAPASYNC, FDS_NOMEMINIT.
 // Internal: Directly modifies me_flags. Thread safety: changes are not atomic with transactions.
 int ESECT
 fds_db_set_flags(FDS_db *env, unsigned int flag, int onoff)
@@ -1105,7 +1105,7 @@ fds_db_write_meta(FDS_txn* txn)
 	};
 
 #ifndef _WIN32 /* We don't want to ever use MSYNC/FlushViewOfFile in Windows */
-	if (flags & MDB_WRITEMAP) {
+	if (flags & FDS_WRITEMAP) {
 		mp->mm_mapsize = mapsize;
 		mp->mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
 		mp->mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
@@ -1116,9 +1116,9 @@ fds_db_write_meta(FDS_txn* txn)
 		__sync_synchronize();
 #endif
 		mp->mm_txnid = txn->mt_txnid;
-		if (!(flags & (MDB_NOMETASYNC|MDB_NOSYNC))) {
+		if (!(flags & (FDS_NOMETASYNC|FDS_NOSYNC))) {
 			unsigned meta_size = env->me_psize;
-			int sync_flags = (env->me_flags & MDB_MAPASYNC) ? MS_ASYNC : MS_SYNC;
+			int sync_flags = (env->me_flags & FDS_MAPASYNC) ? MS_ASYNC : MS_SYNC;
 			char* ptr = (char*)mp - PAGEHDRSZ;
 			/* POSIX msync() requires ptr = start of OS page */
 			const int r2 = (ptr - env->me_map) & (env->me_os_psize - 1);
@@ -1149,11 +1149,11 @@ fds_db_write_meta(FDS_txn* txn)
 	const int len = static_cast<int>(sizeof(MDB_meta) - off);
 	off += (char*)mp - env->me_map;
 
-	/* Write to the SYNC fd unless MDB_NOSYNC/MDB_NOMETASYNC.
+	/* Write to the SYNC fd unless FDS_NOSYNC/FDS_NOMETASYNC.
 	 * (me_mfd goes to the same file as me_fd, but writing to it
 	 * also syncs to disk.  Avoids a separate fdatasync() call.)
 	 */
-	const HANDLE mfd = (flags & (MDB_NOSYNC|MDB_NOMETASYNC)) ? env->me_fd : env->me_mfd;
+	const HANDLE mfd = (flags & (FDS_NOSYNC|FDS_NOMETASYNC)) ? env->me_fd : env->me_mfd;
 
 	/* Helper to write old meta back on failure (prevents stale pagecache data) */
 	auto write_old_meta_and_fail = [&](int rc) {
@@ -1207,7 +1207,7 @@ fds_db_write_meta(FDS_txn* txn)
 
 // Purpose: Select the active meta page (newest transaction) for read operations.
 // Public: Called at transaction start to get current database snapshot.
-// Internal: Compares mm_txnid of both meta pages. MDB_PREVSNAPSHOT flag inverts selection
+// Internal: Compares mm_txnid of both meta pages. FDS_PREVSNAPSHOT flag inverts selection
 //   for recovery tools that need to access the previous snapshot.
 /** Check both meta pages to see which one is newer.
  * @param[in] env the environment handle
@@ -1218,7 +1218,7 @@ fds_db_pick_meta(const FDS_db *env)
 {
 	MDB_meta *const *metas = env->me_metas;
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
-		((env->me_flags & MDB_PREVSNAPSHOT) != 0) ];
+		((env->me_flags & FDS_PREVSNAPSHOT) != 0) ];
 }
 
 /*============================================================================
@@ -1227,21 +1227,21 @@ fds_db_pick_meta(const FDS_db *env)
 
 // Purpose: Flush dirty pages to disk, syncing up to specified page count.
 // Public: Internal helper for fds_db_sync(). Returns 0 on success, EACCES if read-only, or ErrCode().
-// Internal: WRITEMAP uses msync (MS_ASYNC if MDB_MAPASYNC and !force, else MS_SYNC).
+// Internal: WRITEMAP uses msync (MS_ASYNC if FDS_MAPASYNC and !force, else MS_SYNC).
 //   Non-WRITEMAP uses fdatasync. On macOS/Windows, WRITEMAP also needs fdatasync after msync.
 int
 fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 {
 	int rc = 0;
-	if (env->me_flags & MDB_RDONLY)
+	if (env->me_flags & FDS_RDONLY)
 		return EACCES;
 	if (force
 #ifndef _WIN32	/* Sync is normally achieved in Windows by doing WRITE_THROUGH writes */
-		|| !(env->me_flags & MDB_NOSYNC)
+		|| !(env->me_flags & FDS_NOSYNC)
 #endif
 		) {
-		if (env->me_flags & MDB_WRITEMAP) {
-			const int flags = ((env->me_flags & MDB_MAPASYNC) && !force)
+		if (env->me_flags & FDS_WRITEMAP) {
+			const int flags = ((env->me_flags & FDS_MAPASYNC) && !force)
 				? MS_ASYNC : MS_SYNC;
 			if (MDB_MSYNC(env->me_map, env->me_psize * numpgs, flags))
 				rc = ErrCode();
@@ -1264,8 +1264,8 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 }
 
 // Purpose: Flush all committed data to disk for durability.
-// Public: API function. force=1 always syncs; force=0 syncs only if MDB_NOSYNC not set.
-//         Returns 0 on success, EACCES if read-only. Call after commits if using MDB_NOSYNC.
+// Public: API function. force=1 always syncs; force=0 syncs only if FDS_NOSYNC not set.
+//         Returns 0 on success, EACCES if read-only. Call after commits if using FDS_NOSYNC.
 // Internal: Delegates to fds_db_sync0 with page count from current meta page.
 int
 fds_db_sync(FDS_db *env, int force)
@@ -1583,7 +1583,7 @@ fds_db_mname_init(FDS_db *env)
 //         Returns 0 on success, MDB_INVALID if magic mismatch, MDB_VERSION_MISMATCH if format differs.
 // Internal: Complex platform-specific logic:
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
-//   2. Creates TLS key for reader slot cleanup (unless MDB_NOTLS)
+//   2. Creates TLS key for reader slot cleanup (unless FDS_NOTLS)
 //   3. Acquires exclusive lock (first opener) or shared lock (joining existing)
 //   4. Sizes lock file for reader table: sizeof(FDS_txninfo) + (maxreaders-1)*sizeof(MDB_reader)
 //   5. Memory-maps lock region to me_txns
@@ -1614,13 +1614,13 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 	int rc = mdb_fopen(env, fname, MDB_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
-		if (rc == MDB_ERRCODE_ROFS && (env->me_flags & MDB_RDONLY)) {
+		if (rc == MDB_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
 			return MDB_SUCCESS;
 		}
 		return rc;
 	}
 
-	if (!(env->me_flags & MDB_NOTLS)) {
+	if (!(env->me_flags & FDS_NOTLS)) {
 		rc = pthread_key_create(&env->me_txkey, fds_db_reader_dest);
 		if (rc)
 			return rc;
@@ -1834,7 +1834,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
  *============================================================================*/
 
 // Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
-// Public: Called from fds_db_open after fds_db_setup_locks. prev=1 for MDB_PREVSNAPSHOT recovery mode.
+// Public: Called from fds_db_open after fds_db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
 //         Returns 0 on success, or error code (ENOENT for new env if read-only, MDB_PROBLEM on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
@@ -1955,7 +1955,7 @@ fds_db_open2(FDS_db *env, int prev)
 	}
 	meta.mm_mapsize = env->me_mapsize;
 
-	if (newenv && !(flags & MDB_FIXEDMAP)) {
+	if (newenv && !(flags & FDS_FIXEDMAP)) {
 		/* fds_db_map() may grow the datafile.  Write the metapages
 		 * first, so the file will be valid if initialization fails.
 		 * Except with FIXEDMAP, since we do not yet know mm_address.
@@ -1980,12 +1980,12 @@ fds_db_open2(FDS_db *env, int prev)
 	}
 #endif
 
-	rc = fds_db_map(env, (flags & MDB_FIXEDMAP) ? meta.mm_address : nullptr);
+	rc = fds_db_map(env, (flags & FDS_FIXEDMAP) ? meta.mm_address : nullptr);
 	if (rc)
 		return rc;
 
 	if (newenv) {
-		if (flags & MDB_FIXEDMAP)
+		if (flags & FDS_FIXEDMAP)
 			meta.mm_address = env->me_map;
 		const int initMetaRc = fds_db_init_meta(env, &meta);
 		if (initMetaRc != MDB_SUCCESS) {
@@ -2038,7 +2038,7 @@ static void ESECT fds_db_close1(FDS_db *env);
 // Purpose: Open an LMDB environment at the given path with specified flags and permissions.
 // Public: Primary entry point for opening a database. Call fds_db_create() first to allocate env.
 //         path is either a directory (will contain data.mdb/lock.mdb) or the datafile path itself.
-//         flags: MDB_RDONLY, MDB_NOLOCK, MDB_NOSYNC, MDB_WRITEMAP, MDB_PREVSNAPSHOT, etc.
+//         flags: FDS_RDONLY, FDS_NOLOCK, FDS_NOSYNC, FDS_WRITEMAP, FDS_PREVSNAPSHOT, etc.
 //         mode: Unix file permissions (ignored on Windows). Returns 0 on success, or errno/MDB_ error.
 // Internal: Sequence:
 //   1. Validate env not already open and flags valid; merge with existing env->me_flags
@@ -2059,11 +2059,11 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		return EINVAL;
 
 #ifdef MDB_VL32
-	if (flags & MDB_WRITEMAP) {
+	if (flags & FDS_WRITEMAP) {
 		/* silently ignore WRITEMAP in 32 bit mode */
-		flags ^= MDB_WRITEMAP;
+		flags ^= FDS_WRITEMAP;
 	}
-	if (flags & MDB_FIXEDMAP) {
+	if (flags & FDS_FIXEDMAP) {
 		/* cannot support FIXEDMAP */
 		return EINVAL;
 	}
@@ -2100,9 +2100,9 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 #endif
 	flags |= MDB_ENV_ACTIVE;	/* tell fds_db_close0() to clean up */
 
-	if (flags & MDB_RDONLY) {
+	if (flags & FDS_RDONLY) {
 		/* silently ignore WRITEMAP when we're only getting read access */
-		flags &= ~MDB_WRITEMAP;
+		flags &= ~FDS_WRITEMAP;
 	} else {
 		if (!((env->me_free_pgs = mdb_midl_alloc(MDB_IDL_UM_MAX)) &&
 			  (env->me_dirty_list = (MDB_ID2L)calloc(MDB_IDL_UM_SIZE, sizeof(MDB_ID2))))) {
@@ -2136,18 +2136,18 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 	env->me_dbxs[FREE_TID].md_cmp = fds_cmp_long; /* aligned MDB_INTEGERKEY */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
-	if (!(flags & (MDB_RDONLY|MDB_NOLOCK))) {
+	if (!(flags & (FDS_RDONLY|FDS_NOLOCK))) {
 		rc = fds_db_setup_locks(env, &fname, mode, &excl);
 		if (rc)
 			return rc;
-		if ((flags & MDB_PREVSNAPSHOT) && !excl) {
+		if ((flags & FDS_PREVSNAPSHOT) && !excl) {
 			rc = EAGAIN;
 			return rc;
 		}
 	}
 
 	rc = mdb_fopen(env, &fname,
-		(flags & MDB_RDONLY) ? MDB_O_RDONLY : MDB_O_RDWR,
+		(flags & FDS_RDONLY) ? MDB_O_RDONLY : MDB_O_RDWR,
 		mode, &env->me_fd);
 	if (rc)
 		return rc;
@@ -2157,31 +2157,31 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		return rc;
 #endif
 
-	if ((flags & (MDB_RDONLY|MDB_NOLOCK)) == MDB_RDONLY) {
+	if ((flags & (FDS_RDONLY|FDS_NOLOCK)) == FDS_RDONLY) {
 		rc = fds_db_setup_locks(env, &fname, mode, &excl);
 		if (rc)
 			return rc;
 	}
 
-	rc = fds_db_open2(env, static_cast<int>(flags & MDB_PREVSNAPSHOT));
+	rc = fds_db_open2(env, static_cast<int>(flags & FDS_PREVSNAPSHOT));
 	if (rc)
 		return rc;
 
 	/* Synchronous fd for meta writes. Needed even with
-	 * MDB_NOSYNC/MDB_NOMETASYNC, in case these get reset.
+	 * FDS_NOSYNC/FDS_NOMETASYNC, in case these get reset.
 	 */
-	if (!(flags & (MDB_RDONLY|MDB_WRITEMAP))) {
+	if (!(flags & (FDS_RDONLY|FDS_WRITEMAP))) {
 		rc = mdb_fopen(env, &fname, MDB_O_META, mode, &env->me_mfd);
 		if (rc)
 			return rc;
 	}
 	DPRINTF(("opened dbenv %p", (void *) env));
-	if (excl > 0 && !(flags & MDB_PREVSNAPSHOT)) {
+	if (excl > 0 && !(flags & FDS_PREVSNAPSHOT)) {
 		rc = fds_db_share_locks(env, &excl);
 		if (rc)
 			return rc;
 	}
-	if (!(flags & MDB_RDONLY)) {
+	if (!(flags & FDS_RDONLY)) {
 		const int tsize = static_cast<int>(sizeof(FDS_txn));
 		const int size = tsize + static_cast<int>(env->me_maxdbs *
 			(sizeof(MDB_db)+sizeof(FDS_cursor *)+sizeof(unsigned int)+1));
@@ -2561,7 +2561,7 @@ fds_pid_insert(MDB_PID_T *ids, MDB_PID_T pid)
 //         *dead receives count of cleared slots (if non-null). Returns EINVAL if env null.
 //         Safe to call concurrently; acquires reader mutex internally.
 // Internal: Delegates to fds_reader_check0 with rlocked=0. Returns success immediately
-//           if no lock region (MDB_NOLOCK mode). Uses mdb_reader_pid for liveness check.
+//           if no lock region (FDS_NOLOCK mode). Uses mdb_reader_pid for liveness check.
 int ESECT
 fds_reader_check(FDS_db *env, int *dead)
 {
