@@ -30,12 +30,13 @@
 /** Limit of write size per call for copy operations */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
+namespace {
 // Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
 // Public: Internal only; spawned by fds_db_copyfd1, terminates on FDS_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
 //   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
 	/** Dedicated writer thread for compacting copy. */
-static THREAD_RET ESECT CALL_CONV
+THREAD_RET ESECT CALL_CONV
 fds_db_copythr(void *arg)
 {
 	fds_copy *const my = (fds_copy *)arg;
@@ -112,6 +113,7 @@ again:
 	return (THREAD_RET)0;
 #undef DO_WRITE
 }
+} // namespace
 
 // Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
 // Public: Called by fds_db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate

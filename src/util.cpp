@@ -22,8 +22,9 @@
  * Error Strings
  *============================================================================*/
 
+namespace {
 /** Table of descriptions for LMDB @ref errors */
-static const char *const fds_errstr[] = {
+const char *const fds_errstr[] = {
 	"FDS_KEYEXIST: Key/data pair already exists",
 	"FDS_NOTFOUND: No matching key/data pair found",
 	"FDS_PAGE_NOTFOUND: Requested page not found",
@@ -46,6 +47,7 @@ static const char *const fds_errstr[] = {
 	"FDS_BAD_DBI: The specified DBI handle was closed/changed unexpectedly",
 	"FDS_PROBLEM: Unexpected problem - txn should abort",
 };
+} // namespace
 
 // Purpose: Convert LMDB or system error code to human-readable string
 // Public: Thread-safe on POSIX; Windows uses static buffer (4KB stack padding hack)

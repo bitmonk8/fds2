@@ -144,9 +144,10 @@ void fds_midl_shrink( FDS_IDL *idp )
 	}
 }
 
+namespace {
 // Purpose: Grow ID list capacity by specified amount (internal helper)
 // Internal: Adds exactly 'num' to capacity; returns ENOMEM on failure
-static int fds_midl_grow( FDS_IDL *idp, int num )
+int fds_midl_grow( FDS_IDL *idp, int num )
 {
 	FDS_IDL idn = *idp-1;
 	/* grow it */
@@ -157,6 +158,7 @@ static int fds_midl_grow( FDS_IDL *idp, int num )
 	*idp = newidn;
 	return 0;
 }
+} // namespace
 
 // Purpose: Ensure ID list has room for 'num' additional elements
 // Public: Returns 0 on success, ENOMEM on failure; may reallocate with 25% headroom
@@ -248,7 +250,9 @@ void fds_midl_xmerge( FDS_IDL idl, FDS_IDL merge )
 
 /* Quicksort + Insertion sort for small arrays */
 
+namespace {
 constexpr int SMALL = 8;
+} // namespace
 
 // Purpose: Sort ID list in descending order (largest first)
 // Public: In-place sort; required before fds_midl_xmerge or binary search
