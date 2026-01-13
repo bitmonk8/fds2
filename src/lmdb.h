@@ -58,7 +58,7 @@
  *	  - BSD, systems using SysV semaphores - automatic
  *	  - Linux, systems using POSIX mutexes with Robust option - automatic
  *	  Otherwise just make all programs using the database close it;
- *	  the lockfile is always reset on first open of the environment.
+ *	  the lockfile is always reset on first open of the database.
  *
  *	- On BSD systems or others configured with FDS_USE_SYSV_SEM or
  *	  FDS_USE_POSIX_SEM,
@@ -124,7 +124,7 @@
  *	  stale writers, see above.
  *
  *	- If you do that anyway, do a periodic check for stale readers. Or
- *	  close the environment once in a while, so the lockfile can get reset.
+ *	  close the database once in a while, so the lockfile can get reset.
  *
  *	- Do not use LMDB databases on remote filesystems, even between
  *	  processes on the same host.  This breaks flock() on some OSes,
@@ -217,7 +217,7 @@ typedef	void *fds_filehandle_t;
 typedef int fds_filehandle_t;
 #endif
 
-/** @defgroup mdb LMDB API
+/** @defgroup fds FDS API
  *	@{
  *	@brief OpenLDAP Lightning Memory-Mapped Database Manager
  */
@@ -262,9 +262,9 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 	FDS_VERFOO(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH,FDS_VERSION_DATE)
 /**	@} */
 
-/** @brief Opaque structure for a database environment.
+/** @brief Opaque structure for a database.
  *
- * A DB environment supports multiple databases, all residing in the same
+ * A database supports multiple tables, all residing in the same
  * shared-memory map.
  */
 typedef struct FDS_db FDS_db;
@@ -276,7 +276,7 @@ typedef struct FDS_db FDS_db;
  */
 typedef struct FDS_txn FDS_txn;
 
-/** @brief A handle for an individual database in the DB environment. */
+/** @brief A handle for an individual table in the database. */
 typedef unsigned int	FDS_tid;
 
 /** @brief Opaque structure for navigating through a database */
@@ -317,12 +317,12 @@ typedef int  (FDS_cmp_func)(const FDS_val *a, const FDS_val *b);
  */
 typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *relctx);
 
-/** @defgroup	mdb_env	Environment Flags
+/** @defgroup	fds_db	Database Flags
  *	@{
  */
 	/** mmap at a fixed address (experimental) */
 #define FDS_FIXEDMAP	0x01
-	/** no environment directory */
+	/** no database directory */
 #define FDS_NOSUBDIR	0x4000
 	/** don't fsync after commit */
 #define FDS_NOSYNC		0x10000
@@ -454,17 +454,17 @@ enum class MdbError : int {
 	PageNotFound = -30797,
 	/** Located page was wrong type */
 	Corrupted = -30796,
-	/** Update of meta page failed or environment had fatal error */
+	/** Update of meta page failed or database had fatal error */
 	Panic = -30795,
-	/** Environment version mismatch */
+	/** Database version mismatch */
 	VersionMismatch = -30794,
 	/** File is not a valid LMDB file */
 	Invalid = -30793,
-	/** Environment mapsize reached */
+	/** Database mapsize reached */
 	MapFull = -30792,
-	/** Environment maxdbs reached */
+	/** Database max tables reached */
 	DbsFull = -30791,
-	/** Environment maxreaders reached */
+	/** Database maxreaders reached */
 	ReadersFull = -30790,
 	/** Too many TLS keys in use - Windows only */
 	TlsFull = -30789,
@@ -474,7 +474,7 @@ enum class MdbError : int {
 	CursorFull = -30787,
 	/** Page has not enough space - internal error */
 	PageFull = -30786,
-	/** Database contents grew beyond environment mapsize */
+	/** Database contents grew beyond database mapsize */
 	MapResized = -30785,
 	/** Operation and DB incompatible, or DB type changed */
 	Incompatible = -30784,
@@ -505,17 +505,17 @@ constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 #define FDS_PAGE_NOTFOUND	(-30797)
 	/** Located page was wrong type */
 #define FDS_CORRUPTED	(-30796)
-	/** Update of meta page failed or environment had fatal error */
+	/** Update of meta page failed or database had fatal error */
 #define FDS_PANIC		(-30795)
-	/** Environment version mismatch */
+	/** Database version mismatch */
 #define FDS_VERSION_MISMATCH	(-30794)
 	/** File is not a valid LMDB file */
 #define FDS_INVALID	(-30793)
-	/** Environment mapsize reached */
+	/** Database mapsize reached */
 #define FDS_MAP_FULL	(-30792)
-	/** Environment maxdbs reached */
+	/** Database max tables reached */
 #define FDS_DBS_FULL	(-30791)
-	/** Environment maxreaders reached */
+	/** Database maxreaders reached */
 #define FDS_READERS_FULL	(-30790)
 	/** Too many TLS keys in use - Windows only */
 #define FDS_TLS_FULL	(-30789)
@@ -525,7 +525,7 @@ constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 #define FDS_CURSOR_FULL	(-30787)
 	/** Page has not enough space - internal error */
 #define FDS_PAGE_FULL	(-30786)
-	/** Database contents grew beyond environment mapsize */
+	/** Database contents grew beyond database mapsize */
 #define FDS_MAP_RESIZED	(-30785)
 	/** Operation and DB incompatible, or DB type changed. This can mean:
 	 *	<ul>
@@ -550,7 +550,7 @@ constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 #define FDS_LAST_ERRCODE	FDS_PROBLEM
 /** @} */
 
-/** @brief Statistics for a database in the environment */
+/** @brief Statistics for a table in the database */
 struct FDS_stat {
 	unsigned int	ms_psize;			/**< Size of a database page.
 											This is currently the same for all databases. */
@@ -561,14 +561,14 @@ struct FDS_stat {
 	fds_size_t		ms_entries;			/**< Number of data items */
 };
 
-/** @brief Information about the environment */
+/** @brief Information about the database */
 struct FDS_dbinfo {
 	void	*me_mapaddr;			/**< Address of map, if fixed */
 	fds_size_t	me_mapsize;				/**< Size of the data memory map */
 	fds_size_t	me_last_pgno;			/**< ID of the last used page */
 	fds_size_t	me_last_txnid;			/**< ID of the last committed transaction */
-	unsigned int me_maxreaders;		/**< max reader slots in the environment */
-	unsigned int me_numreaders;		/**< max reader slots used in the environment */
+	unsigned int me_maxreaders;		/**< max reader slots in the database */
+	unsigned int me_numreaders;		/**< max reader slots used in the database */
 };
 
 	/** @brief Return the LMDB library version information.
@@ -592,7 +592,7 @@ char *fds_version(int *major, int *minor, int *patch);
 	 */
 char *fds_strerror(int err);
 
-	/** @brief Create an LMDB environment handle.
+	/** @brief Create an LMDB database handle.
 	 *
 	 * This function allocates memory for a #FDS_db structure. To release
 	 * the allocated memory and discard the handle, call #fds_db_close().
@@ -605,33 +605,33 @@ char *fds_strerror(int err);
 	 */
 int  fds_db_create(FDS_db **env);
 
-	/** @brief Open an environment handle.
+	/** @brief Open a database handle.
 	 *
 	 * If this function fails, #fds_db_close() must be called to discard the #FDS_db handle.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] path The directory in which the database files reside. This
 	 * directory must already exist and be writable.
-	 * @param[in] flags Special options for this environment. This parameter
+	 * @param[in] flags Special options for this database. This parameter
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * Flags set by fds_db_set_flags() are also used.
 	 * <ul>
 	 *	<li>#FDS_FIXEDMAP
 	 *      use a fixed address for the mmap region. This flag must be specified
-	 *      when creating the environment, and is stored persistently in the environment.
+	 *      when creating the database, and is stored persistently in the database.
 	 *		If successful, the memory map will always reside at the same virtual address
 	 *		and pointers used to reference data items in the database will be constant
 	 *		across multiple invocations. This option may not always work, depending on
 	 *		how the operating system has allocated memory to shared libraries and other uses.
 	 *		The feature is highly experimental.
 	 *	<li>#FDS_NOSUBDIR
-	 *		By default, LMDB creates its environment in a directory whose
+	 *		By default, LMDB creates its database in a directory whose
 	 *		pathname is given in \b path, and creates its data and lock files
 	 *		under that directory. With this option, \b path is used as-is for
 	 *		the database main data file. The database lock file is the \b path
 	 *		with "-lock" appended.
 	 *	<li>#FDS_RDONLY
-	 *		Open the environment in read-only mode. No write operations will be
+	 *		Open the database in read-only mode. No write operations will be
 	 *		allowed. LMDB will still modify the lock file - except on read-only
 	 *		filesystems, where LMDB does not use locks.
 	 *	<li>#FDS_WRITEMAP
@@ -642,7 +642,7 @@ int  fds_db_create(FDS_db **env);
 	 *		is slower for DBs larger than RAM.
 	 *		Incompatible with nested transactions.
 	 *		Do not mix processes with and without FDS_WRITEMAP on the same
-	 *		environment.  This can defeat durability (#fds_db_sync etc).
+	 *		database.  This can defeat durability (#fds_db_sync etc).
 	 *	<li>#FDS_NOMETASYNC
 	 *		Flush system buffers to disk only once per transaction, omit the
 	 *		metadata flush. Defer that until the system flushes files to disk,
@@ -713,10 +713,10 @@ int  fds_db_create(FDS_db **env);
 	 *		reserved in that case.
 	 *		This flag may be changed at any time using #fds_db_set_flags().
 	 *	<li>#FDS_PREVSNAPSHOT
-	 *		Open the environment with the previous snapshot rather than the latest
+	 *		Open the database with the previous snapshot rather than the latest
 	 *		one. This loses the latest transaction, but may help work around some
 	 *		types of corruption. If opened with write access, this must be the
-	 *		only process using the environment. This flag is automatically reset
+	 *		only process using the database. This flag is automatically reset
 	 *		after a write transaction is successfully committed.
 	 * </ul>
 	 * @param[in] mode The UNIX permissions to set on created files and semaphores.
@@ -725,23 +725,23 @@ int  fds_db_create(FDS_db **env);
 	 * errors are:
 	 * <ul>
 	 *	<li>#FDS_VERSION_MISMATCH - the version of the LMDB library doesn't match the
-	 *	version that created the database environment.
-	 *	<li>#FDS_INVALID - the environment file headers are corrupted.
+	 *	version that created the database.
+	 *	<li>#FDS_INVALID - the database file headers are corrupted.
 	 *	<li>ENOENT - the directory specified by the path parameter doesn't exist.
-	 *	<li>EACCES - the user didn't have permission to access the environment files.
-	 *	<li>EAGAIN - the environment was locked by another process.
+	 *	<li>EACCES - the user didn't have permission to access the database files.
+	 *	<li>EAGAIN - the database was locked by another process.
 	 * </ul>
 	 */
 int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode);
 
-	/** @brief Copy an LMDB environment to the specified path.
+	/** @brief Copy an LMDB database to the specified path.
 	 *
-	 * This function may be used to make a backup of an existing environment.
+	 * This function may be used to make a backup of an existing database.
 	 * No lockfile is created, since it gets recreated at need.
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #fds_db_create(). It
+	 * @param[in] env A database handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] path The directory in which the copy will reside. This
 	 * directory must already exist and be writable but must otherwise be
@@ -750,14 +750,14 @@ int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t m
 	 */
 int  fds_db_copy(FDS_db *env, const char *path);
 
-	/** @brief Copy an LMDB environment to the specified file descriptor.
+	/** @brief Copy an LMDB database to the specified file descriptor.
 	 *
-	 * This function may be used to make a backup of an existing environment.
+	 * This function may be used to make a backup of an existing database.
 	 * No lockfile is created, since it gets recreated at need.
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #fds_db_create(). It
+	 * @param[in] env A database handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] fd The filedescriptor to write the copy to. It must
 	 * have already been opened for Write access.
@@ -765,14 +765,14 @@ int  fds_db_copy(FDS_db *env, const char *path);
 	 */
 int  fds_db_copyfd(FDS_db *env, fds_filehandle_t fd);
 
-	/** @brief Copy an LMDB environment to the specified path, with options.
+	/** @brief Copy an LMDB database to the specified path, with options.
 	 *
-	 * This function may be used to make a backup of an existing environment.
+	 * This function may be used to make a backup of an existing database.
 	 * No lockfile is created, since it gets recreated at need.
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #fds_db_create(). It
+	 * @param[in] env A database handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] path The directory in which the copy will reside. This
 	 * directory must already exist and be writable but must otherwise be
@@ -784,22 +784,22 @@ int  fds_db_copyfd(FDS_db *env, fds_filehandle_t fd);
 	 *	<li>#FDS_CP_COMPACT - Perform compaction while copying: omit free
 	 *		pages and sequentially renumber all pages in output. This option
 	 *		consumes more CPU and runs more slowly than the default.
-	 *		Currently it fails if the environment has suffered a page leak.
+	 *		Currently it fails if the database has suffered a page leak.
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
 int  fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 
-	/** @brief Copy an LMDB environment to the specified file descriptor,
+	/** @brief Copy an LMDB database to the specified file descriptor,
 	 *	with options.
 	 *
-	 * This function may be used to make a backup of an existing environment.
+	 * This function may be used to make a backup of an existing database.
 	 * No lockfile is created, since it gets recreated at need. See
 	 * #fds_db_copy2() for further details.
 	 * @note This call can trigger significant file size growth if run in
 	 * parallel with write transactions, because it employs a read-only
 	 * transaction. See long-lived transactions under @ref caveats_sec.
-	 * @param[in] env An environment handle returned by #fds_db_create(). It
+	 * @param[in] env A database handle returned by #fds_db_create(). It
 	 * must have already been opened successfully.
 	 * @param[in] fd The filedescriptor to write the copy to. It must
 	 * have already been opened for Write access.
@@ -809,17 +809,17 @@ int  fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 	 */
 int  fds_db_copyfd2(FDS_db *env, fds_filehandle_t fd, unsigned int flags);
 
-	/** @brief Return statistics about the LMDB environment.
+	/** @brief Return statistics about the LMDB database.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] stat The address of an #FDS_stat structure
 	 * 	where the statistics will be copied
 	 */
 int  fds_db_stat(FDS_db *env, FDS_stat *stat);
 
-	/** @brief Return information about the LMDB environment.
+	/** @brief Return information about the LMDB database.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] stat The address of an #FDS_dbinfo structure
 	 * 	where the information will be copied
 	 */
@@ -829,39 +829,39 @@ int  fds_db_info(FDS_db *env, FDS_dbinfo *stat);
 	 *
 	 * Data is always written to disk when #fds_txn_commit() is called,
 	 * but the operating system may keep it buffered. LMDB always flushes
-	 * the OS buffers upon commit as well, unless the environment was
+	 * the OS buffers upon commit as well, unless the database was
 	 * opened with #FDS_NOSYNC or in part #FDS_NOMETASYNC. This call is
-	 * not valid if the environment was opened with #FDS_RDONLY.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * not valid if the database was opened with #FDS_RDONLY.
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] force If non-zero, force a synchronous flush.  Otherwise
-	 *  if the environment has the #FDS_NOSYNC flag set the flushes
+	 *  if the database has the #FDS_NOSYNC flag set the flushes
 	 *	will be omitted, and with #FDS_MAPASYNC they will be asynchronous.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>EACCES - the environment is read-only.
+	 *	<li>EACCES - the database is read-only.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 *	<li>EIO - an error occurred during synchronization.
 	 * </ul>
 	 */
 int  fds_db_sync(FDS_db *env, int force);
 
-	/** @brief Close the environment and release the memory map.
+	/** @brief Close the database and release the memory map.
 	 *
-	 * Only a single thread may call this function. All transactions, databases,
+	 * Only a single thread may call this function. All transactions, tables,
 	 * and cursors must already be closed before calling this function. Attempts to
 	 * use any such handles after calling this function will cause a SIGSEGV.
-	 * The environment handle will be freed and must not be used again after this call.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * The database handle will be freed and must not be used again after this call.
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 */
 void fds_db_close(FDS_db *env);
 
-	/** @brief Set environment flags.
+	/** @brief Set database flags.
 	 *
 	 * This may be used to set some flags in addition to those from
 	 * #fds_db_open(), or to unset these flags.  If several threads
 	 * change the flags at the same time, the result is undefined.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] flags The flags to change, bitwise OR'ed together
 	 * @param[in] onoff A non-zero value sets the flags, zero clears them.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -872,9 +872,9 @@ void fds_db_close(FDS_db *env);
 	 */
 int  fds_db_set_flags(FDS_db *env, unsigned int flags, int onoff);
 
-	/** @brief Get environment flags.
+	/** @brief Get database flags.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] flags The address of an integer to store the flags
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -886,9 +886,9 @@ int  fds_db_get_flags(FDS_db *env, unsigned int *flags);
 
 	/** @brief Return the path that was used in #fds_db_open().
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] path Address of a string pointer to contain the path. This
-	 * is the actual string in the environment, not a copy. It should not be
+	 * is the actual string in the database, not a copy. It should not be
 	 * altered in any way.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -898,13 +898,13 @@ int  fds_db_get_flags(FDS_db *env, unsigned int *flags);
 	 */
 int  fds_db_get_path(FDS_db *env, const char **path);
 
-	/** @brief Return the filedescriptor for the given environment.
+	/** @brief Return the filedescriptor for the given database.
 	 *
 	 * This function may be called after fork(), so the descriptor can be
 	 * closed before exec*().  Other LMDB file descriptors have FD_CLOEXEC.
 	 * (Until LMDB 0.9.18, only the lockfile had that.)
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] fd Address of a fds_filehandle_t to contain the descriptor.
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -914,7 +914,7 @@ int  fds_db_get_path(FDS_db *env, const char **path);
 	 */
 int  fds_db_get_fd(FDS_db *env, fds_filehandle_t *fd);
 
-	/** @brief Set the size of the memory map to use for this environment.
+	/** @brief Set the size of the memory map to use for this database.
 	 *
 	 * The size should be a multiple of the OS page size. The default is
 	 * 10485760 bytes. The size of the memory map is also the maximum size
@@ -928,7 +928,7 @@ int  fds_db_get_fd(FDS_db *env, fds_filehandle_t *fd);
 	 * The new size takes effect immediately for the current process but
 	 * will not be persisted to any others until a write transaction has been
 	 * committed by the current process. Also, only mapsize increases are
-	 * persisted into the environment.
+	 * persisted into the database.
 	 *
 	 * If the mapsize is increased by another process, and data has grown
 	 * beyond the range of the current mapsize, #fds_txn_begin() will
@@ -936,40 +936,40 @@ int  fds_db_get_fd(FDS_db *env, fds_filehandle_t *fd);
 	 * of zero to adopt the new size.
 	 *
 	 * Any attempt to set a size smaller than the space already consumed
-	 * by the environment will be silently changed to the current size of the used space.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * by the database will be silently changed to the current size of the used space.
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] size The size in bytes
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified, or the environment has
+	 *	<li>EINVAL - an invalid parameter was specified, or the database has
 	 *   	an active write transaction.
 	 * </ul>
 	 */
 int  fds_db_set_mapsize(FDS_db *env, fds_size_t size);
 
-	/** @brief Set the maximum number of threads/reader slots for the environment.
+	/** @brief Set the maximum number of threads/reader slots for the database.
 	 *
 	 * This defines the number of slots in the lock table that is used to track readers in the
-	 * the environment. The default is 126.
+	 * the database. The default is 126.
 	 * Starting a read-only transaction normally ties a lock table slot to the
-	 * current thread until the environment closes or the thread exits. If
+	 * current thread until the database closes or the thread exits. If
 	 * FDS_NOTLS is in use, #fds_txn_begin() instead ties the slot to the
 	 * FDS_txn object until it or the #FDS_db object is destroyed.
 	 * This function may only be called after #fds_db_create() and before #fds_db_open().
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] readers The maximum number of reader lock table slots
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified, or the environment is already open.
+	 *	<li>EINVAL - an invalid parameter was specified, or the database is already open.
 	 * </ul>
 	 */
 int  fds_db_set_max_readers(FDS_db *env, unsigned int readers);
 
-	/** @brief Get the maximum number of threads/reader slots for the environment.
+	/** @brief Get the maximum number of threads/reader slots for the database.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] readers Address of an integer to store the number of readers
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -979,22 +979,22 @@ int  fds_db_set_max_readers(FDS_db *env, unsigned int readers);
 	 */
 int  fds_db_get_max_readers(FDS_db *env, unsigned int *readers);
 
-	/** @brief Set the maximum number of named databases for the environment.
+	/** @brief Set the maximum number of named tables for the database.
 	 *
-	 * This function is only needed if multiple databases will be used in the
-	 * environment. Simpler applications that use the environment as a single
-	 * unnamed database can ignore this option.
+	 * This function is only needed if multiple tables will be used in the
+	 * database. Simpler applications that use the database as a single
+	 * unnamed table can ignore this option.
 	 * This function may only be called after #fds_db_create() and before #fds_db_open().
 	 *
 	 * Currently a moderate number of slots are cheap but a huge number gets
 	 * expensive: 7-120 words per transaction, and every #fds_table_open()
 	 * does a linear search of the opened slots.
-	 * @param[in] env An environment handle returned by #fds_db_create()
-	 * @param[in] dbs The maximum number of databases
+	 * @param[in] env A database handle returned by #fds_db_create()
+	 * @param[in] dbs The maximum number of tables
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified, or the environment is already open.
+	 *	<li>EINVAL - an invalid parameter was specified, or the database is already open.
 	 * </ul>
 	 */
 int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
@@ -1003,14 +1003,14 @@ int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
 	 *
 	 * Depends on the compile-time constant #FDS_MAXKEYSIZE. Default 511.
 	 * See @ref FDS_val.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @return The maximum size of a key we can write
 	 */
 int  fds_db_get_max_keysize(FDS_db *env);
 
 	/** @brief Set application information associated with the #FDS_db.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
@@ -1018,7 +1018,7 @@ int  fds_db_set_userctx(FDS_db *env, void *ctx);
 
 	/** @brief Get the application information associated with the #FDS_db.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @return The pointer set by #fds_db_set_userctx().
 	 */
 void *fds_db_get_userctx(FDS_db *env);
@@ -1026,28 +1026,28 @@ void *fds_db_get_userctx(FDS_db *env);
 	/** @brief A callback function for most LMDB assert() failures,
 	 * called before printing the message and aborting.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create().
+	 * @param[in] env A database handle returned by #fds_db_create().
 	 * @param[in] msg The assertion message, not including newline.
 	 */
 typedef void FDS_assert_func(FDS_db *env, const char *msg);
 
-	/** Set or reset the assert() callback of the environment.
+	/** Set or reset the assert() callback of the database.
 	 * Disabled if liblmdb is built with NDEBUG.
 	 * @note This hack should become obsolete as lmdb's error handling matures.
-	 * @param[in] env An environment handle returned by #fds_db_create().
+	 * @param[in] env A database handle returned by #fds_db_create().
 	 * @param[in] func An #FDS_assert_func function, or 0.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
 int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 
-	/** @brief Create a transaction for use with the environment.
+	/** @brief Create a transaction for use with the database.
 	 *
 	 * The transaction handle may be discarded using #fds_txn_abort() or #fds_txn_commit().
 	 * @note A transaction and its cursors must only be used by a single
 	 * thread, and a thread may only have a single transaction at a time.
 	 * If #FDS_NOTLS is in use, this does not apply to read-only transactions.
 	 * @note Cursors may not span transactions.
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] parent If this parameter is non-NULL, the new transaction
 	 * will be a nested transaction, with the transaction indicated by \b parent
 	 * as its parent. Transactions may be nested to any level. A parent
@@ -1068,10 +1068,10 @@ int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the environment
+	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the database
 	 *		must be shut down.
 	 *	<li>#FDS_MAP_RESIZED - another process wrote data beyond this FDS_db's
-	 *		mapsize and this environment's map must be resized as well.
+	 *		mapsize and this database's map must be resized as well.
 	 *		See #fds_db_set_mapsize().
 	 *	<li>#FDS_READERS_FULL - a read-only transaction was requested and
 	 *		the reader lock table is full. See #fds_db_set_max_readers().
@@ -1153,7 +1153,7 @@ void fds_txn_reset(FDS_txn *txn);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the environment
+	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the database
 	 *		must be shut down.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
@@ -1165,33 +1165,33 @@ int  fds_txn_renew(FDS_txn *txn);
 /** Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project */
 #define mdb_close(env,dbi)				fds_table_close(env,dbi)
 
-	/** @brief Open a database in the environment.
+	/** @brief Open a table in the database.
 	 *
-	 * A database handle denotes the name and parameters of a database,
-	 * independently of whether such a database exists.
-	 * The database handle may be discarded by calling #fds_table_close().
-	 * The old database handle is returned if the database was already open.
+	 * A table handle denotes the name and parameters of a table,
+	 * independently of whether such a table exists.
+	 * The table handle may be discarded by calling #fds_table_close().
+	 * The old table handle is returned if the table was already open.
 	 * The handle may only be closed once.
 	 *
-	 * The database handle will be private to the current transaction until
+	 * The table handle will be private to the current transaction until
 	 * the transaction is successfully committed. If the transaction is
 	 * aborted the handle will be closed automatically.
 	 * After a successful commit the handle will reside in the shared
-	 * environment, and may be used by other transactions.
+	 * database, and may be used by other transactions.
 	 *
 	 * This function must not be called from multiple concurrent
 	 * transactions in the same process. A transaction that uses
 	 * this function must finish (either commit or abort) before
 	 * any other transaction in the process may use this function.
 	 *
-	 * To use named databases (with name != NULL), #fds_db_set_max_tables()
-	 * must be called before opening the environment.  Database names are
-	 * keys in the unnamed database, and may be read but not written.
+	 * To use named tables (with name != NULL), #fds_db_set_max_tables()
+	 * must be called before opening the database.  Table names are
+	 * keys in the unnamed table, and may be read but not written.
 	 *
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] name The name of the database to open. If only a single
-	 * 	database is needed in the environment, this value may be NULL.
-	 * @param[in] flags Special options for this database. This parameter
+	 * @param[in] name The name of the table to open. If only a single
+	 * 	table is needed in the database, this value may be NULL.
+	 * @param[in] flags Special options for this table. This parameter
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * <ul>
@@ -1200,7 +1200,7 @@ int  fds_txn_renew(FDS_txn *txn);
 	 *		of the strings to the beginning. By default, Keys are treated as strings and
 	 *		compared from beginning to end.
 	 *	<li>#FDS_DUPSORT
-	 *		Duplicate keys may be used in the database. (Or, from another perspective,
+	 *		Duplicate keys may be used in the table. (Or, from another perspective,
 	 *		keys may have multiple data items, stored in sorted order.) By default
 	 *		keys must be unique and may have only a single data item.
 	 *	<li>#FDS_INTEGERKEY
@@ -1210,7 +1210,7 @@ int  fds_txn_renew(FDS_txn *txn);
 	 *		The keys must all be of the same size.
 	 *	<li>#FDS_DUPFIXED
 	 *		This flag may only be used in combination with #FDS_DUPSORT. This option
-	 *		tells the library that the data items for this database are all the same
+	 *		tells the library that the data items for this table are all the same
 	 *		size, which allows further optimizations in storage and retrieval. When
 	 *		all data items are the same size, the #FDS_GET_MULTIPLE, #FDS_NEXT_MULTIPLE
 	 *		and #FDS_PREV_MULTIPLE cursor operations may be used to retrieve multiple
@@ -1222,24 +1222,24 @@ int  fds_txn_renew(FDS_txn *txn);
 	 *		This option specifies that duplicate data items should be compared as
 	 *		strings in reverse order.
 	 *	<li>#FDS_CREATE
-	 *		Create the named database if it doesn't exist. This option is not
-	 *		allowed in a read-only transaction or a read-only environment.
+	 *		Create the named table if it doesn't exist. This option is not
+	 *		allowed in a read-only transaction or a read-only database.
 	 * </ul>
 	 * @param[out] dbi Address where the new #FDS_tid handle will be stored
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#FDS_NOTFOUND - the specified database doesn't exist in the environment
+	 *	<li>#FDS_NOTFOUND - the specified table doesn't exist in the database
 	 *		and #FDS_CREATE was not specified.
-	 *	<li>#FDS_DBS_FULL - too many databases have been opened. See #fds_db_set_max_tables().
+	 *	<li>#FDS_DBS_FULL - too many tables have been opened. See #fds_db_set_max_tables().
 	 * </ul>
 	 */
 int  fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
 
-	/** @brief Retrieve statistics for a database.
+	/** @brief Retrieve statistics for a table.
 	 *
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[out] stat The address of an #FDS_stat structure
 	 * 	where the statistics will be copied
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -1250,56 +1250,56 @@ int  fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid 
 	 */
 int  fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *stat);
 
-	/** @brief Retrieve the DB flags for a database handle.
+	/** @brief Retrieve the flags for a table handle.
 	 *
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[out] flags Address where the flags will be returned.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
 int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 
-	/** @brief Close a database handle. Normally unnecessary. Use with care:
+	/** @brief Close a table handle. Normally unnecessary. Use with care:
 	 *
 	 * This call is not mutex protected. Handles should only be closed by
 	 * a single thread, and only if no other threads are going to reference
-	 * the database handle or one of its cursors any further. Do not close
-	 * a handle if an existing transaction has modified its database.
+	 * the table handle or one of its cursors any further. Do not close
+	 * a handle if an existing transaction has modified its table.
 	 * Doing so can cause misbehavior from database corruption to errors
-	 * like FDS_BAD_VALSIZE (since the DB name is gone).
+	 * like FDS_BAD_VALSIZE (since the table name is gone).
 	 *
-	 * Closing a database handle is not necessary, but lets #fds_table_open()
+	 * Closing a table handle is not necessary, but lets #fds_table_open()
 	 * reuse the handle value.  Usually it's better to set a bigger
 	 * #fds_db_set_max_tables(), unless that value would be large.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] env A database handle returned by #fds_db_create()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 */
 void fds_table_close(FDS_db *env, FDS_tid dbi);
 
-	/** @brief Empty or delete+close a database.
+	/** @brief Empty or delete+close a table.
 	 *
-	 * See #fds_table_close() for restrictions about closing the DB handle.
+	 * See #fds_table_close() for restrictions about closing the table handle.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
-	 * @param[in] del 0 to empty the DB, 1 to delete it from the
-	 * environment and close the DB handle.
+	 * @param[in] dbi A table handle returned by #fds_table_open()
+	 * @param[in] del 0 to empty the table, 1 to delete it from the
+	 * database and close the table handle.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
 int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 
-	/** @brief Set a custom key comparison function for a database.
+	/** @brief Set a custom key comparison function for a table.
 	 *
 	 * The comparison function is called whenever it is necessary to compare a
-	 * key specified by the application with a key currently stored in the database.
+	 * key specified by the application with a key currently stored in the table.
 	 * If no comparison function is specified, and no special key flags were specified
 	 * with #fds_table_open(), the keys are compared lexically, with shorter keys collating
 	 * before longer keys.
 	 * @warning This function must be called before any data access functions are used,
 	 * otherwise data corruption may occur. The same comparison function must be used by every
-	 * program accessing the database, every time the database is used.
+	 * program accessing the table, every time the table is used.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[in] cmp A #FDS_cmp_func function
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1309,20 +1309,20 @@ int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 	 */
 int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
-	/** @brief Set a custom data comparison function for a #FDS_DUPSORT database.
+	/** @brief Set a custom data comparison function for a #FDS_DUPSORT table.
 	 *
 	 * This comparison function is called whenever it is necessary to compare a data
-	 * item specified by the application with a data item currently stored in the database.
-	 * This function only takes effect if the database was opened with the #FDS_DUPSORT
+	 * item specified by the application with a data item currently stored in the table.
+	 * This function only takes effect if the table was opened with the #FDS_DUPSORT
 	 * flag.
 	 * If no comparison function is specified, and no special key flags were specified
 	 * with #fds_table_open(), the data items are compared lexically, with shorter items collating
 	 * before longer items.
 	 * @warning This function must be called before any data access functions are used,
 	 * otherwise data corruption may occur. The same comparison function must be used by every
-	 * program accessing the database, every time the database is used.
+	 * program accessing the table, every time the table is used.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[in] cmp A #FDS_cmp_func function
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1332,17 +1332,17 @@ int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 */
 int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
-	/** @brief Set a relocation function for a #FDS_FIXEDMAP database.
+	/** @brief Set a relocation function for a #FDS_FIXEDMAP table.
 	 *
 	 * @todo The relocation function is called whenever it is necessary to move the data
-	 * of an item to a different position in the database (e.g. through tree
+	 * of an item to a different position in the table (e.g. through tree
 	 * balancing operations, shifts as a result of adds or deletes, etc.). It is
 	 * intended to allow address/position-dependent data items to be stored in
-	 * a database in an environment opened with the #FDS_FIXEDMAP option.
+	 * a table in a database opened with the #FDS_FIXEDMAP option.
 	 * Currently the relocation feature is unimplemented and setting
 	 * this function has no effect.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[in] rel A #FDS_rel_func function
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1352,11 +1352,11 @@ int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 */
 int  fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 
-	/** @brief Set a context pointer for a #FDS_FIXEDMAP database's relocation function.
+	/** @brief Set a context pointer for a #FDS_FIXEDMAP table's relocation function.
 	 *
 	 * See #fds_set_relfunc and #FDS_rel_func for more details.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
 	 * It will be passed to the callback function set by #fds_set_relfunc
 	 * as its \b relctx parameter whenever the callback is invoked.
@@ -1368,12 +1368,12 @@ int  fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 	 */
 int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 
-	/** @brief Get items from a database.
+	/** @brief Get items from a table.
 	 *
-	 * This function retrieves key/data pairs from the database. The address
+	 * This function retrieves key/data pairs from the table. The address
 	 * and length of the data associated with the specified \b key are returned
 	 * in the structure to which \b data refers.
-	 * If the database supports duplicate keys (#FDS_DUPSORT) then the
+	 * If the table supports duplicate keys (#FDS_DUPSORT) then the
 	 * first data item for the key will be returned. Retrieval of other
 	 * items requires the use of #fds_cursor_get().
 	 *
@@ -1384,41 +1384,41 @@ int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 * @note Values returned from the database are valid only until a
 	 * subsequent update operation, or the end of the transaction.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
-	 * @param[in] key The key to search for in the database
+	 * @param[in] dbi A table handle returned by #fds_table_open()
+	 * @param[in] key The key to search for in the table
 	 * @param[out] data The data corresponding to the key
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#FDS_NOTFOUND - the key was not in the database.
+	 *	<li>#FDS_NOTFOUND - the key was not in the table.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
 int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 
-	/** @brief Store items into a database.
+	/** @brief Store items into a table.
 	 *
-	 * This function stores key/data pairs in the database. The default behavior
+	 * This function stores key/data pairs in the table. The default behavior
 	 * is to enter the new key/data pair, replacing any previously existing key
 	 * if duplicates are disallowed, or adding a duplicate data item if
 	 * duplicates are allowed (#FDS_DUPSORT).
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
-	 * @param[in] key The key to store in the database
+	 * @param[in] dbi A table handle returned by #fds_table_open()
+	 * @param[in] key The key to store in the table
 	 * @param[in,out] data The data to store
 	 * @param[in] flags Special options for this operation. This parameter
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * <ul>
 	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
-	 *		already appear in the database. This flag may only be specified
-	 *		if the database was opened with #FDS_DUPSORT. The function will
+	 *		already appear in the table. This flag may only be specified
+	 *		if the table was opened with #FDS_DUPSORT. The function will
 	 *		return #FDS_KEYEXIST if the key/data pair already appears in the
-	 *		database.
+	 *		table.
 	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
-	 *		does not already appear in the database. The function will return
-	 *		#FDS_KEYEXIST if the key already appears in the database, even if
-	 *		the database supports duplicates (#FDS_DUPSORT). The \b data
+	 *		does not already appear in the table. The function will return
+	 *		#FDS_KEYEXIST if the key already appears in the table, even if
+	 *		the table supports duplicates (#FDS_DUPSORT). The \b data
 	 *		parameter will be set to point to the existing item.
 	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
 	 *		don't copy the given data. Instead, return a pointer to the
@@ -1427,9 +1427,9 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *		an extra memcpy if the data is being generated later.
 	 *		LMDB does nothing else with this memory, the caller is expected
 	 *		to modify all of the space requested. This flag must not be
-	 *		specified if the database was opened with #FDS_DUPSORT.
+	 *		specified if the table was opened with #FDS_DUPSORT.
 	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
-	 *		database. This option allows fast bulk loading when keys are
+	 *		table. This option allows fast bulk loading when keys are
 	 *		already known to be in the correct order. Loading unsorted keys
 	 *		with this flag will cause a #FDS_KEYEXIST error.
 	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
@@ -1446,20 +1446,20 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 int  fds_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 			    unsigned int flags);
 
-	/** @brief Delete items from a database.
+	/** @brief Delete items from a table.
 	 *
-	 * This function removes key/data pairs from the database.
-	 * If the database does not support sorted duplicate data items
+	 * This function removes key/data pairs from the table.
+	 * If the table does not support sorted duplicate data items
 	 * (#FDS_DUPSORT) the data parameter is ignored.
-	 * If the database supports sorted duplicates and the data parameter
+	 * If the table supports sorted duplicates and the data parameter
 	 * is NULL, all of the duplicate data items for the key will be
 	 * deleted. Otherwise, if the data parameter is non-NULL
 	 * only the matching data item will be deleted.
 	 * This function will return #FDS_NOTFOUND if the specified key/data
-	 * pair is not in the database.
+	 * pair is not in the table.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
-	 * @param[in] key The key to delete from the database
+	 * @param[in] dbi A table handle returned by #fds_table_open()
+	 * @param[in] key The key to delete from the table
 	 * @param[in] data The data to delete
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1472,8 +1472,8 @@ int  fds_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 
 	/** @brief Create a cursor handle.
 	 *
-	 * A cursor is associated with a specific transaction and database.
-	 * A cursor cannot be used when its database handle is closed.  Nor
+	 * A cursor is associated with a specific transaction and table.
+	 * A cursor cannot be used when its table handle is closed.  Nor
 	 * when its transaction has ended, except with #fds_cursor_renew().
 	 * It can be discarded with #fds_cursor_close().
 	 * A cursor in a write-transaction can be closed before its transaction
@@ -1484,7 +1484,7 @@ int  fds_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 * @note Earlier documentation said that cursors in every transaction
 	 * were closed when the transaction committed or aborted.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[out] cursor Address where the new #FDS_cursor handle will be stored
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1504,11 +1504,11 @@ void fds_cursor_close(FDS_cursor *cursor);
 
 	/** @brief Renew a cursor handle.
 	 *
-	 * A cursor is associated with a specific transaction and database.
+	 * A cursor is associated with a specific transaction and table.
 	 * Cursors that are only used in read-only
 	 * transactions may be re-used, to avoid unnecessary malloc/free overhead.
 	 * The cursor may be associated with a new read-only transaction, and
-	 * referencing the same database handle as it was created with.
+	 * referencing the same table handle as it was created with.
 	 * This may be done whether the previous transaction is live or dead.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
@@ -1526,7 +1526,7 @@ int  fds_cursor_renew(FDS_txn *txn, FDS_cursor *cursor);
 	 */
 FDS_txn *fds_cursor_txn(FDS_cursor *cursor);
 
-	/** @brief Return the cursor's database handle.
+	/** @brief Return the cursor's table handle.
 	 *
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
@@ -1556,7 +1556,7 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 
 	/** @brief Store by cursor.
 	 *
-	 * This function stores key/data pairs into the database.
+	 * This function stores key/data pairs into the table.
 	 * The cursor is positioned at the new item, or on failure usually near it.
 	 * @note Earlier documentation incorrectly said errors would leave the
 	 * state of the cursor unchanged.
@@ -1573,28 +1573,28 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 *		new data is the same size as the old. Otherwise it will simply
 	 *		perform a delete of the old record followed by an insert.
 	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
-	 *		already appear in the database. This flag may only be specified
-	 *		if the database was opened with #FDS_DUPSORT. The function will
+	 *		already appear in the table. This flag may only be specified
+	 *		if the table was opened with #FDS_DUPSORT. The function will
 	 *		return #FDS_KEYEXIST if the key/data pair already appears in the
-	 *		database.
+	 *		table.
 	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
-	 *		does not already appear in the database. The function will return
-	 *		#FDS_KEYEXIST if the key already appears in the database, even if
-	 *		the database supports duplicates (#FDS_DUPSORT).
+	 *		does not already appear in the table. The function will return
+	 *		#FDS_KEYEXIST if the key already appears in the table, even if
+	 *		the table supports duplicates (#FDS_DUPSORT).
 	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
 	 *		don't copy the given data. Instead, return a pointer to the
 	 *		reserved space, which the caller can fill in later - before
 	 *		the next update operation or the transaction ends. This saves
 	 *		an extra memcpy if the data is being generated later. This flag
-	 *		must not be specified if the database was opened with #FDS_DUPSORT.
+	 *		must not be specified if the table was opened with #FDS_DUPSORT.
 	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
-	 *		database. No key comparisons are performed. This option allows
+	 *		table. No key comparisons are performed. This option allows
 	 *		fast bulk loading when keys are already known to be in the
 	 *		correct order. Loading unsorted keys with this flag will cause
 	 *		a #FDS_KEYEXIST error.
 	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
 	 *	<li>#FDS_MULTIPLE - store multiple contiguous data elements in a
-	 *		single request. This flag may only be specified if the database
+	 *		single request. This flag may only be specified if the table
 	 *		was opened with #FDS_DUPFIXED. The \b data argument must be an
 	 *		array of two FDS_vals. The mv_size of the first FDS_val must be
 	 *		the size of a single data element. The mv_data of the first FDS_val
@@ -1628,7 +1628,7 @@ int  fds_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * must be set to 0 or one of the values described here.
 	 * <ul>
 	 *	<li>#FDS_NODUPDATA - delete all of the data items for the current key.
-	 *		This flag may only be specified if the database was opened with #FDS_DUPSORT.
+	 *		This flag may only be specified if the table was opened with #FDS_DUPSORT.
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1641,7 +1641,7 @@ int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
 
 	/** @brief Return count of duplicates for current key.
 	 *
-	 * This call is only valid on databases that support sorted duplicate
+	 * This call is only valid on tables that support sorted duplicate
 	 * data items #FDS_DUPSORT.
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[out] countp Address where the count will be stored
@@ -1653,24 +1653,24 @@ int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
 	 */
 int  fds_cursor_count(FDS_cursor *cursor, fds_size_t *countp);
 
-	/** @brief Compare two data items according to a particular database.
+	/** @brief Compare two data items according to a particular table.
 	 *
 	 * This returns a comparison as if the two data items were keys in the
-	 * specified database.
+	 * specified table.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[in] a The first item to compare
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
 	 */
 int  fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 
-	/** @brief Compare two data items according to a particular database.
+	/** @brief Compare two data items according to a particular table.
 	 *
 	 * This returns a comparison as if the two items were data items of
-	 * the specified database. The database must have the #FDS_DUPSORT flag.
+	 * the specified table. The table must have the #FDS_DUPSORT flag.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A database handle returned by #fds_table_open()
+	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 * @param[in] a The first item to compare
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
@@ -1687,7 +1687,7 @@ typedef int (FDS_msg_func)(const char *msg, void *ctx);
 
 	/** @brief Dump the entries in the reader lock table.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] func A #FDS_msg_func function
 	 * @param[in] ctx Anything the message function needs
 	 * @return < 0 on failure, >= 0 on success.
@@ -1696,7 +1696,7 @@ int	fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx);
 
 	/** @brief Check for stale entries in the reader lock table.
 	 *
-	 * @param[in] env An environment handle returned by #fds_db_create()
+	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[out] dead Number of stale slots that were cleared
 	 * @return 0 on success, non-zero on failure.
 	 */
@@ -1716,7 +1716,7 @@ int	fds_reader_check(FDS_db *env, int *dead);
 */
 
 #ifdef __cplusplus
-/** @defgroup mdb_cpp C++ Type-Safe Flag Enums
+/** @defgroup fds_cpp C++ Type-Safe Flag Enums
  *  @{
  *  Type-safe enum classes for LMDB flags with bitwise operator support.
  *  These are only available in C++ compilation units.
@@ -1724,13 +1724,13 @@ int	fds_reader_check(FDS_db *env, int *dead);
  *  extern "C" blocks.
  */
 
-/** @brief Environment flags as type-safe enum class.
+/** @brief Database flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
 enum class MdbEnvFlags : unsigned int {
 	None         = 0,
 	FixedMap     = 0x01,       /**< mmap at a fixed address (experimental) */
-	NoSubDir     = 0x4000,     /**< no environment directory */
+	NoSubDir     = 0x4000,     /**< no database directory */
 	NoSync       = 0x10000,    /**< don't fsync after commit */
 	RdOnly       = 0x20000,    /**< read only */
 	NoMetaSync   = 0x40000,    /**< don't fsync metapage after commit */
@@ -1765,7 +1765,7 @@ constexpr MdbEnvFlags& operator^=(MdbEnvFlags& a, MdbEnvFlags b) noexcept {
 	return a = a ^ b;
 }
 
-/** @brief Database flags as type-safe enum class.
+/** @brief Table flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
 enum class MdbDbFlags : unsigned int {
@@ -1776,7 +1776,7 @@ enum class MdbDbFlags : unsigned int {
 	DupFixed   = 0x10,    /**< with DupSort, sorted dup items have fixed size */
 	IntegerDup = 0x20,    /**< with DupSort, dups are IntegerKey-style integers */
 	ReverseDup = 0x40,    /**< with DupSort, use reverse string dups */
-	Create     = 0x40000  /**< create DB if not already existing */
+	Create     = 0x40000  /**< create table if not already existing */
 };
 
 constexpr MdbDbFlags operator|(MdbDbFlags a, MdbDbFlags b) noexcept {
