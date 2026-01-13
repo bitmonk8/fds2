@@ -150,6 +150,34 @@ class TaskTreePanel(Widget):
         color = colors.get(status.lower(), "white")
         return f"[{color}]{name}{duration_str}[/{color}]"
 
+    def _get_node_depth(self, node: "TreeNode") -> int:
+        """Calculate depth of a node from root."""
+        depth = 0
+        current = node
+        while current.parent is not None:
+            depth += 1
+            current = current.parent
+        return depth
+
+    def _truncate_for_tree(
+        self, text: str, parent_node: "TreeNode", extra_prefix_len: int = 0
+    ) -> str:
+        """Truncate text based on available width at this tree depth.
+
+        Tree panel is 40 chars wide, each level uses ~4 chars for indent.
+        extra_prefix_len accounts for prefixes like "[1/10] " added to the label.
+        """
+        # Calculate available width: 40 - 2 (border) - 4*(depth+1) for indent
+        parent_depth = self._get_node_depth(parent_node)
+        child_depth = parent_depth + 1
+        available = 40 - 2 - (4 * child_depth) - extra_prefix_len
+        # Minimum 12 chars to show something useful
+        available = max(12, available)
+
+        if len(text) > available:
+            return text[:available - 3] + "..."
+        return text
+
     def update_phase_status(
         self, phase: str, status: str, duration_ms: Optional[int] = None
     ) -> None:
@@ -196,7 +224,7 @@ class TaskTreePanel(Widget):
             if parent_node is None:
                 parent_node = tree.root
 
-        desc_short = description[:40] + "..." if len(description) > 40 else description
+        desc_short = self._truncate_for_tree(description, parent_node)
         label = self._format_status_label(desc_short, status)
         node = parent_node.add(label, data={
             "task_id": task_id,
@@ -236,8 +264,10 @@ class TaskTreePanel(Widget):
             if parent_node is None:
                 parent_node = tree.root
 
-        desc_short = description[:40] + "..." if len(description) > 40 else description
-        label = self._format_status_label(f"[{index + 1}/{total}] {desc_short}", "planning")
+        # Account for "[X/Y] " prefix in available width
+        prefix = f"[{index + 1}/{total}] "
+        desc_short = self._truncate_for_tree(description, parent_node, extra_prefix_len=len(prefix))
+        label = self._format_status_label(f"{prefix}{desc_short}", "planning")
         node = parent_node.add(label, data={
             "task_id": task_id,
             "status": "planning",
@@ -259,7 +289,9 @@ class TaskTreePanel(Widget):
         node = self._task_nodes[task_id]
         data = node.data or {}
         desc = data.get("description", "")
-        desc_short = desc[:40] + "..." if len(desc) > 40 else desc
+        # Use parent node for depth calculation (or node itself if no parent)
+        parent = node.parent if node.parent else node
+        desc_short = self._truncate_for_tree(desc, parent)
 
         node.set_label(self._format_status_label(desc_short, status))
         if node.data:
