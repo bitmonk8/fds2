@@ -2,9 +2,9 @@
 .\" Copyright 2014-2021 Howard Chu, Symas Corp. All Rights Reserved.
 .\" Copying restrictions apply.  See COPYRIGHT/LICENSE.
 .SH NAME
-mdb_dump \- LMDB environment export tool
+fds_dump \- LMDB environment export tool
 .SH SYNOPSIS
-.B mdb_dump
+.B fds_dump
 [\c
 .BR \-V ]
 [\c
@@ -23,11 +23,11 @@ mdb_dump \- LMDB environment export tool
 .BR \ envpath
 .SH DESCRIPTION
 The
-.B mdb_dump
+.B fds_dump
 utility reads a database and writes its contents to the
 standard output using a portable flat-text format
 understood by the
-.BR mdb_load (1)
+.BR fds_load (1)
 utility.
 .SH OPTIONS
 .TP
@@ -69,13 +69,13 @@ a diagnostic message being written to standard error.
 
 Dumping databases that use user-defined comparison functions will output
 records with the ordering imposed by those comparison functions. If
-.B mdb_load
+.B fds_load
 is invoked without including the
 .B -a
 option when reloading those records, the new databases will likely be
 damaged beyond repair, permitting neither record storage nor retrieval.
 
 .SH "SEE ALSO"
-.BR mdb_load (1)
+.BR fds_load (1)
 .SH AUTHOR
 Howard Chu of Symas Corporation <http://www.symas.com>

@@ -12,7 +12,7 @@ This module is **internal only** - not part of the public LMDB API. Other intern
 | `pgno_t` | Page number type (alias for `FDS_ID`) |
 | `txnid_t` | Transaction ID type (alias for `FDS_ID`) |
 | `indx_t` | 16-bit offset within a page |
-| `mdb_hash_t` | Hash type for file/environment identification |
+| `fds_hash_t` | Hash type for file/environment identification |
 
 **Platform Types:**
 | Type | Windows | POSIX | Purpose |
@@ -156,7 +156,7 @@ All major internal structures are forward-declared to minimize header dependenci
 1. **Include order matters** - This header defines feature test macros that must come before system headers
 2. **Sync primitive ambiguity** - Exactly one sync mechanism must be selected; compile error otherwise
 3. **Robust mutex portability** - Code must handle `FDS_OWNERDEAD` even when `FDS_USE_ROBUST=0`
-4. **Debug builds change sizes** - `mdb_debug` and `mdb_debug_start` are only defined when `FDS_DEBUG > 0`
+4. **Debug builds change sizes** - `fds_debug` and `fds_debug_start` are only defined when `FDS_DEBUG > 0`
 5. **PAGEBASE dependency** - `MAX_PAGESIZE` value depends on `PAGEBASE` defined in `mdb_page.h`
 
 **Version Constants:**
@@ -167,7 +167,7 @@ All major internal structures are forward-declared to minimize header dependenci
 | `FDS_LOCK_VERSION_BITS` | 12 | 12 | Bits for version in lock format |
 
 **Related Files:**
-- `lmdb.h` - Public API types (`FDS_ID`, `mdb_size_t`, error codes)
+- `lmdb.h` - Public API types (`FDS_ID`, `fds_size_t`, error codes)
 - `midl.h` - ID list types (`FDS_IDL`)
 - `mdb_platform.h` - Higher-level platform abstractions
 - `mdb_lock.h` - Lock table structures and operations

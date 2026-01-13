@@ -10,7 +10,7 @@ Provides ID List (IDL) data structures for managing sorted arrays of page number
 
 | Type | Description |
 |------|-------------|
-| `FDS_ID` | Generic unsigned ID (`mdb_size_t`), typically a page number |
+| `FDS_ID` | Generic unsigned ID (`fds_size_t`), typically a page number |
 | `FDS_IDL` | Sorted array of IDs; `ids[0]` is count, `ids[1..n]` are values (descending order) |
 | `FDS_ID2` | ID/pointer pair struct (`mid` = ID, `mptr` = associated pointer) |
 | `FDS_ID2L` | Sorted array of ID2s; `ids[0].mid` is count (ascending order by `mid`) |

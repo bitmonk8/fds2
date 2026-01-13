@@ -11,7 +11,7 @@ Provides common utility functions for LMDB: error code to string conversion and 
   - Thread-safe on POSIX; Windows uses static buffer with 4KB stack padding
 
 **Comparison Functions (used via fds_set_compare/fds_set_dupsort):**
-- `fds_cmp_long(a, b)`: Compare aligned `mdb_size_t` values
+- `fds_cmp_long(a, b)`: Compare aligned `fds_size_t` values
 - `fds_cmp_int(a, b)`: Compare aligned `unsigned int` values
 - `fds_cmp_cint(a, b)`: Compare integers with unknown alignment (safe for 2-byte aligned data)
 - `fds_cmp_memn(a, b)`: Lexicographic byte comparison (default for string keys)
@@ -22,17 +22,17 @@ Provides common utility functions for LMDB: error code to string conversion and 
 - `NEED_CMP_CLONG(cmp, ksize)`: True if `fds_cmp_clong` needed instead of `cmp` for FDS_INTEGERDUP
 
 **Assertion Macros (mdb_util.h):**
-- `mdb_cassert(mc, expr)`: Assert in cursor context
-- `mdb_tassert(txn, expr)`: Assert in transaction context
-- `mdb_eassert(env, expr)`: Assert in environment context
-- All expand to `mdb_assert_fail()` (defined in mdb_core.cpp) on failure
+- `fds_cassert(mc, expr)`: Assert in cursor context
+- `fds_tassert(txn, expr)`: Assert in transaction context
+- `fds_eassert(env, expr)`: Assert in environment context
+- All expand to `fds_assert_fail()` (defined in mdb_core.cpp) on failure
 
 ## Internal
 **Error String Table:**
 ```cpp
-static const char *const mdb_errstr[] = { ... };
+static const char *const fds_errstr[] = { ... };
 ```
-- Maps MDB error codes (FDS_KEYEXIST=−30799 through FDS_PROBLEM=−30779) to descriptions
+- Maps FDS error codes (FDS_KEYEXIST=−30799 through FDS_PROBLEM=−30779) to descriptions
 - Index calculated as `err - FDS_KEYEXIST`
 
 **fds_strerror() Platform Differences:**
@@ -47,7 +47,7 @@ All return: negative if a<b, zero if a==b, positive if a>b
 
 | Function | Data Type | Alignment Requirement | Used By |
 |----------|-----------|----------------------|---------|
-| `fds_cmp_long` | `mdb_size_t` | Aligned | INTEGERKEY (size_t) |
+| `fds_cmp_long` | `fds_size_t` | Aligned | INTEGERKEY (size_t) |
 | `fds_cmp_int` | `unsigned int` | Aligned | INTEGERKEY (int), INTEGERDUP+DUPFIXED |
 | `fds_cmp_cint` | variable | 2-byte | INTEGERKEY unaligned, via `fds_cmp_clong` |
 | `fds_cmp_memn` | bytes | None | Default key/data comparison |

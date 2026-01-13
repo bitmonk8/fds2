@@ -51,16 +51,16 @@ fds2/
 │   ├── midl.h           # Internal header
 │   └── lmdb.h           # Public API header
 ├── tools/               # Utility programs
-│   ├── mdb_copy.c
-│   ├── mdb_dump.c
-│   ├── mdb_load.c
+│   ├── fds_copy.cpp
+│   ├── fds_dump.cpp
+│   ├── fds_load.cpp
 │   ├── fds_drop.cpp
 │   ├── fds_stat.cpp
 │   └── mplay.c
 ├── tests/
 │   ├── doctest/         # C++ unit tests
 │   │   ├── test_main.cpp
-│   │   └── test_lmdb_basic.cpp
+│   │   └── test_fds_basic.cpp
 │   └── legacy/          # Legacy C tests
 │       └── mtest*.c
 ├── include/             # Third-party headers
@@ -78,11 +78,11 @@ fds2/
 Located in `build/`:
 - `liblmdb.a` - Static library
 - `lmdb-0.dll` / `liblmdb.so` - Shared library
-- `mdb_copy` - Database copy utility
+- `fds_copy` - Database copy utility
 - `mtest*` - Legacy test executables
 - `doctest_runner` - Doctest test executable
 
 ## Windows Notes
 
-- Some utilities (fds_stat, mdb_dump, mdb_load, fds_drop) excluded on MSVC due to missing getopt
+- Some utilities (fds_stat, fds_dump, fds_load, fds_drop) excluded on MSVC due to missing getopt
 - please.py auto-detects MSVC toolchain and fixes PATH to avoid Git's link.exe conflict

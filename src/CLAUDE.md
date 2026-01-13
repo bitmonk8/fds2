@@ -218,9 +218,9 @@ Foundation Layer:
 | `IS_LEAF(mp)` | `mdb_page.h` | Check if page is a leaf page |
 | `IS_BRANCH(mp)` | `mdb_page.h` | Check if page is a branch page |
 | `PAGEHDRSZ` | `mdb_page.h` | Page header size |
-| `mdb_cassert` | `mdb_util.h` | Cursor-context assertion |
-| `mdb_tassert` | `mdb_util.h` | Transaction-context assertion |
-| `mdb_eassert` | `mdb_util.h` | Environment-context assertion |
+| `fds_cassert` | `mdb_util.h` | Cursor-context assertion |
+| `fds_tassert` | `mdb_util.h` | Transaction-context assertion |
+| `fds_eassert` | `mdb_util.h` | Environment-context assertion |
 
 ## Documentation Conventions
 
@@ -256,7 +256,7 @@ Skip comments when:
 | `FDS_THR_T` | `DWORD` | `pthread_t` | `mdb_internal.h` |
 | `FDS_OFF_T` | `int64_t` | `off_t` | `mdb_internal.h` |
 | `HANDLE` | native | `int` (fd) | `mdb_platform.h` |
-| `mdb_mutex_t` | `HANDLE` | `pthread_mutex_t` | `mdb_lock.h` |
+| `fds_mutex_t` | `HANDLE` | `pthread_mutex_t` | `mdb_lock.h` |
 
 ### Build Configuration
 

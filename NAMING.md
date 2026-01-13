@@ -136,29 +136,29 @@ LMDB uses unconventional names that conflict with standard database terminology:
 
 | Old Function | New Function |
 |--------------|--------------|
-| `mdb_get` | `fds_get` |
-| `mdb_put` | `fds_put` |
-| `mdb_del` | `fds_del` |
-| `mdb_cmp` | `fds_cmp` |
+| `fds_get` | `fds_get` |
+| `fds_put` | `fds_put` |
+| `fds_del` | `fds_del` |
+| `fds_cmp` | `fds_cmp` |
 | `fds_dcmp` | `fds_dcmp` |
 
 ### Utility
 
 | Old Function | New Function |
 |--------------|--------------|
-| `mdb_version` | `fds_version` |
-| `mdb_strerror` | `fds_strerror` |
-| `mdb_reader_list` | `fds_reader_list` |
-| `mdb_reader_check` | `fds_reader_check` |
+| `fds_version` | `fds_version` |
+| `fds_strerror` | `fds_strerror` |
+| `fds_reader_list` | `fds_reader_list` |
+| `fds_reader_check` | `fds_reader_check` |
 
 ## Constants/Flags
 
-Prefix change: `MDB_` → `FDS_`
+Prefix change: `MDB_` → `FDS_` (completed)
 
 Examples:
-- `MDB_RDONLY` → `FDS_RDONLY`
-- `MDB_NOSUBDIR` → `FDS_NOSUBDIR`
-- `FDS_DUPSORT` → `FDS_DUPSORT`
+- `FDS_RDONLY` (was `MDB_RDONLY`)
+- `FDS_NOSUBDIR` (was `MDB_NOSUBDIR`)
+- `FDS_DUPSORT`
 
 ## Internal Constants
 
