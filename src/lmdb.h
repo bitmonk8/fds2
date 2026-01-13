@@ -171,14 +171,22 @@
 #include <limits.h>
 
 #ifdef __cplusplus
+// Forward declarations at global scope - these structs are defined in internal headers
+// (env.h, txn.h, cursor.h). Declaring them here before namespace fds ensures that
+// typedefs inside namespace fds refer to the global struct types.
+struct FDS_db;
+struct FDS_txn;
+struct FDS_cursor;
+
+namespace fds {
 extern "C" {
 #endif
 
 /** Unix permissions for creating files, or dummy definition for Windows */
 #ifdef _MSC_VER
-typedef	int	fds_mode_t;
+typedef	int	mode_t;
 #else
-typedef	mode_t	fds_mode_t;
+typedef	::mode_t	mode_t;
 #endif
 
 #ifdef _WIN32
@@ -193,18 +201,18 @@ typedef	mode_t	fds_mode_t;
  *	It is normally size_t, hence the name. Defining FDS_VL32 makes it
  *	uint64_t, but do not try this unless you know what you are doing.
  */
-typedef size_t	fds_size_t;
-# define FDS_SIZE_MAX	SIZE_MAX	/**< max #fds_size_t */
-/** #fds_size_t printf formats, \b t = one of [diouxX] without quotes */
+typedef ::size_t	size_t;
+# define FDS_SIZE_MAX	SIZE_MAX	/**< max #fds::size_t */
+/** #fds::size_t printf formats, \b t = one of [diouxX] without quotes */
 # define FDS_PRIy(t)	FDS_FMT_Z #t
-/** #fds_size_t scanf formats, \b t = one of [dioux] without quotes */
+/** #fds::size_t scanf formats, \b t = one of [dioux] without quotes */
 # define FDS_SCNy(t)	FDS_FMT_Z #t
 #else
-typedef uint64_t	fds_size_t;
+typedef uint64_t	size_t;
 # define FDS_SIZE_MAX	UINT64_MAX
 # define FDS_PRIy(t)	PRI##t##64
 # define FDS_SCNy(t)	SCN##t##64
-# define fds_db_create	fds_db_create_vl32	/**< Prevent mixing with non-VL32 builds */
+# define db_create	db_create_vl32	/**< Prevent mixing with non-VL32 builds */
 #endif
 
 /** An abstraction for a file handle.
@@ -212,9 +220,9 @@ typedef uint64_t	fds_size_t;
  *	they're opaque pointers.
  */
 #ifdef _WIN32
-typedef	void *fds_filehandle_t;
+typedef	void *filehandle_t;
 #else
-typedef int fds_filehandle_t;
+typedef int filehandle_t;
 #endif
 
 /** @defgroup fds FDS API
@@ -267,20 +275,20 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
  * A database supports multiple tables, all residing in the same
  * shared-memory map.
  */
-typedef struct FDS_db FDS_db;
+typedef struct FDS_db db;
 
 /** @brief Opaque structure for a transaction handle.
  *
  * All database operations require a transaction handle. Transactions may be
  * read-only or read-write.
  */
-typedef struct FDS_txn FDS_txn;
+typedef struct FDS_txn txn;
 
 /** @brief A handle for an individual table in the database. */
-typedef unsigned int	FDS_tid;
+typedef unsigned int	tid;
 
 /** @brief Opaque structure for navigating through a database */
-typedef struct FDS_cursor FDS_cursor;
+typedef struct FDS_cursor cursor;
 
 /** @brief Generic structure used for passing keys and data in and out
  * of the database.
@@ -289,17 +297,17 @@ typedef struct FDS_cursor FDS_cursor;
  * update operation, or the end of the transaction. Do not modify or
  * free them, they commonly point into the database itself.
  *
- * Key sizes must be between 1 and #fds_db_get_max_keysize() inclusive.
+ * Key sizes must be between 1 and #fds::db_get_max_keysize() inclusive.
  * The same applies to data sizes in databases with the #FDS_DUPSORT flag.
  * Other data items can in theory be from 0 to 0xffffffff bytes long.
  */
-struct FDS_val {
-	size_t		 mv_size;	/**< size of the data item */
+struct val {
+	::size_t	 mv_size;	/**< size of the data item */
 	void		*mv_data;	/**< address of the data item */
 };
 
 /** @brief A callback function used to compare two keys in a database */
-typedef int  (FDS_cmp_func)(const FDS_val *a, const FDS_val *b);
+typedef int  (cmp_func)(const val *a, const val *b);
 
 /** @brief A callback function used to relocate a position-dependent data item
  * in a fixed-address database.
@@ -312,10 +320,10 @@ typedef int  (FDS_cmp_func)(const FDS_val *a, const FDS_val *b);
  * @param[in,out] item The item that is to be relocated.
  * @param[in] oldptr The previous address.
  * @param[in] newptr The new address to relocate to.
- * @param[in] relctx An application-provided context, set by #fds_set_relctx().
+ * @param[in] relctx An application-provided context, set by #fds::set_relctx().
  * @todo This feature is currently unimplemented.
  */
-typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *relctx);
+typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 
 /** @defgroup	fds_db	Database Flags
  *	@{
@@ -405,36 +413,36 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
  *	This is the set of all operations for retrieving data
  *	using a cursor.
  */
-typedef enum FDS_cursor_op {
-	FDS_FIRST,				/**< Position at first key/data item */
-	FDS_FIRST_DUP,			/**< Position at first data item of current key.
+typedef enum cursor_op {
+	FIRST,				/**< Position at first key/data item */
+	FIRST_DUP,			/**< Position at first data item of current key.
 								Only for #FDS_DUPSORT */
-	FDS_GET_BOTH,			/**< Position at key/data pair. Only for #FDS_DUPSORT */
-	FDS_GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #FDS_DUPSORT */
-	FDS_GET_CURRENT,		/**< Return key/data at current cursor position */
-	FDS_GET_MULTIPLE,		/**< Return up to a page of duplicate data items
+	GET_BOTH,			/**< Position at key/data pair. Only for #FDS_DUPSORT */
+	GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #FDS_DUPSORT */
+	GET_CURRENT,		/**< Return key/data at current cursor position */
+	GET_MULTIPLE,		/**< Return up to a page of duplicate data items
 								from current cursor position. Move cursor to prepare
-								for #FDS_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
-	FDS_LAST,				/**< Position at last key/data item */
-	FDS_LAST_DUP,			/**< Position at last data item of current key.
+								for #fds::NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
+	LAST,				/**< Position at last key/data item */
+	LAST_DUP,			/**< Position at last data item of current key.
 								Only for #FDS_DUPSORT */
-	FDS_NEXT,				/**< Position at next data item */
-	FDS_NEXT_DUP,			/**< Position at next data item of current key.
+	NEXT,				/**< Position at next data item */
+	NEXT_DUP,			/**< Position at next data item of current key.
 								Only for #FDS_DUPSORT */
-	FDS_NEXT_MULTIPLE,		/**< Return up to a page of duplicate data items
+	NEXT_MULTIPLE,		/**< Return up to a page of duplicate data items
 								from next cursor position. Move cursor to prepare
-								for #FDS_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
-	FDS_NEXT_NODUP,			/**< Position at first data item of next key */
-	FDS_PREV,				/**< Position at previous data item */
-	FDS_PREV_DUP,			/**< Position at previous data item of current key.
+								for #fds::NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
+	NEXT_NODUP,			/**< Position at first data item of next key */
+	PREV,				/**< Position at previous data item */
+	PREV_DUP,			/**< Position at previous data item of current key.
 								Only for #FDS_DUPSORT */
-	FDS_PREV_NODUP,			/**< Position at last data item of previous key */
-	FDS_SET,				/**< Position at specified key */
-	FDS_SET_KEY,			/**< Position at specified key, return key + data */
-	FDS_SET_RANGE,			/**< Position at first key greater than or equal to specified key. */
-	FDS_PREV_MULTIPLE		/**< Position at previous page and return up to
+	PREV_NODUP,			/**< Position at last data item of previous key */
+	SET,				/**< Position at specified key */
+	SET_KEY,			/**< Position at specified key, return key + data */
+	SET_RANGE,			/**< Position at first key greater than or equal to specified key. */
+	PREV_MULTIPLE		/**< Position at previous page and return up to
 								a page of duplicate data items. Only for #FDS_DUPFIXED */
-} FDS_cursor_op;
+} cursor_op;
 
 /** @defgroup  errors	Return Codes
  *
@@ -443,7 +451,7 @@ typedef enum FDS_cursor_op {
  */
 #ifdef __cplusplus
 /** @brief Strongly-typed error codes for LMDB operations */
-enum class MdbError : int {
+enum class error : int {
 	/** Successful result */
 	Success = 0,
 	/** key/data pair already exists */
@@ -491,7 +499,7 @@ enum class MdbError : int {
 };
 
 /** The last defined error code (enum value) */
-constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
+constexpr error FDS_LAST_ERRCODE_VAL = error::Problem;
 #endif /* __cplusplus */
 
 /* Backward-compatible macro aliases */
@@ -551,22 +559,22 @@ constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 /** @} */
 
 /** @brief Statistics for a table in the database */
-struct FDS_stat {
+struct stat {
 	unsigned int	ms_psize;			/**< Size of a database page.
 											This is currently the same for all databases. */
 	unsigned int	ms_depth;			/**< Depth (height) of the B-tree */
-	fds_size_t		ms_branch_pages;	/**< Number of internal (non-leaf) pages */
-	fds_size_t		ms_leaf_pages;		/**< Number of leaf pages */
-	fds_size_t		ms_overflow_pages;	/**< Number of overflow pages */
-	fds_size_t		ms_entries;			/**< Number of data items */
+	size_t		ms_branch_pages;	/**< Number of internal (non-leaf) pages */
+	size_t		ms_leaf_pages;		/**< Number of leaf pages */
+	size_t		ms_overflow_pages;	/**< Number of overflow pages */
+	size_t		ms_entries;			/**< Number of data items */
 };
 
 /** @brief Information about the database */
-struct FDS_dbinfo {
+struct dbinfo {
 	void	*me_mapaddr;			/**< Address of map, if fixed */
-	fds_size_t	me_mapsize;				/**< Size of the data memory map */
-	fds_size_t	me_last_pgno;			/**< ID of the last used page */
-	fds_size_t	me_last_txnid;			/**< ID of the last committed transaction */
+	size_t	me_mapsize;				/**< Size of the data memory map */
+	size_t	me_last_pgno;			/**< ID of the last used page */
+	size_t	me_last_txnid;			/**< ID of the last committed transaction */
 	unsigned int me_maxreaders;		/**< max reader slots in the database */
 	unsigned int me_numreaders;		/**< max reader slots used in the database */
 };
@@ -577,8 +585,9 @@ struct FDS_dbinfo {
 	 * @param[out] minor if non-NULL, the library minor version number is copied here
 	 * @param[out] patch if non-NULL, the library patch version number is copied here
 	 * @retval "version string" The library version as a string
+	 * @note Named lib_version instead of version to avoid conflict with common variable names.
 	 */
-char *fds_version(int *major, int *minor, int *patch);
+char *lib_version(int *major, int *minor, int *patch);
 
 	/** @brief Return a string describing a given error code.
 	 *
@@ -589,21 +598,22 @@ char *fds_version(int *major, int *minor, int *patch);
 	 * returned. See @ref errors for a list of LMDB-specific error codes.
 	 * @param[in] err The error code
 	 * @retval "error message" The description of the error
+	 * @note Named errstr instead of strerror to avoid conflict with C library.
 	 */
-char *fds_strerror(int err);
+char *errstr(int err);
 
 	/** @brief Create an LMDB database handle.
 	 *
-	 * This function allocates memory for a #FDS_db structure. To release
-	 * the allocated memory and discard the handle, call #fds_db_close().
-	 * Before the handle may be used, it must be opened using #fds_db_open().
+	 * This function allocates memory for a #fds::db structure. To release
+	 * the allocated memory and discard the handle, call #fds::db_close().
+	 * Before the handle may be used, it must be opened using #fds::db_open().
 	 * Various other options may also need to be set before opening the handle,
-	 * e.g. #fds_db_set_mapsize(), #fds_db_set_max_readers(), #fds_db_set_max_tables(),
+	 * e.g. #fds::db_set_mapsize(), #fds::db_set_max_readers(), #fds::db_set_max_tables(),
 	 * depending on usage requirements.
 	 * @param[out] env The address where the new handle will be stored
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_create(FDS_db **env);
+int  db_create(db **env);
 
 	/** @brief Open a database handle.
 	 *
@@ -732,7 +742,7 @@ int  fds_db_create(FDS_db **env);
 	 *	<li>EAGAIN - the database was locked by another process.
 	 * </ul>
 	 */
-int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode);
+int  db_open(db *env, const char *path, unsigned int flags, mode_t mode);
 
 	/** @brief Copy an LMDB database to the specified path.
 	 *
@@ -748,7 +758,7 @@ int  fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t m
 	 * empty.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_copy(FDS_db *env, const char *path);
+int  db_copy(db *env, const char *path);
 
 	/** @brief Copy an LMDB database to the specified file descriptor.
 	 *
@@ -763,7 +773,7 @@ int  fds_db_copy(FDS_db *env, const char *path);
 	 * have already been opened for Write access.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_copyfd(FDS_db *env, fds_filehandle_t fd);
+int  db_copyfd(db *env, filehandle_t fd);
 
 	/** @brief Copy an LMDB database to the specified path, with options.
 	 *
@@ -788,7 +798,7 @@ int  fds_db_copyfd(FDS_db *env, fds_filehandle_t fd);
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
+int  db_copy2(db *env, const char *path, unsigned int flags);
 
 	/** @brief Copy an LMDB database to the specified file descriptor,
 	 *	with options.
@@ -807,7 +817,7 @@ int  fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 	 * See #fds_db_copy2() for options.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_copyfd2(FDS_db *env, fds_filehandle_t fd, unsigned int flags);
+int  db_copyfd2(db *env, filehandle_t fd, unsigned int flags);
 
 	/** @brief Return statistics about the LMDB database.
 	 *
@@ -815,7 +825,7 @@ int  fds_db_copyfd2(FDS_db *env, fds_filehandle_t fd, unsigned int flags);
 	 * @param[out] stat The address of an #FDS_stat structure
 	 * 	where the statistics will be copied
 	 */
-int  fds_db_stat(FDS_db *env, FDS_stat *stat);
+int  db_stat(db *env, stat *stat);
 
 	/** @brief Return information about the LMDB database.
 	 *
@@ -823,7 +833,7 @@ int  fds_db_stat(FDS_db *env, FDS_stat *stat);
 	 * @param[out] stat The address of an #FDS_dbinfo structure
 	 * 	where the information will be copied
 	 */
-int  fds_db_info(FDS_db *env, FDS_dbinfo *stat);
+int  db_info(db *env, dbinfo *stat);
 
 	/** @brief Flush the data buffers to disk.
 	 *
@@ -844,7 +854,7 @@ int  fds_db_info(FDS_db *env, FDS_dbinfo *stat);
 	 *	<li>EIO - an error occurred during synchronization.
 	 * </ul>
 	 */
-int  fds_db_sync(FDS_db *env, int force);
+int  db_sync(db *env, int force);
 
 	/** @brief Close the database and release the memory map.
 	 *
@@ -854,7 +864,7 @@ int  fds_db_sync(FDS_db *env, int force);
 	 * The database handle will be freed and must not be used again after this call.
 	 * @param[in] env A database handle returned by #fds_db_create()
 	 */
-void fds_db_close(FDS_db *env);
+void db_close(db *env);
 
 	/** @brief Set database flags.
 	 *
@@ -870,7 +880,7 @@ void fds_db_close(FDS_db *env);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_db_set_flags(FDS_db *env, unsigned int flags, int onoff);
+int  db_set_flags(db *env, unsigned int flags, int onoff);
 
 	/** @brief Get database flags.
 	 *
@@ -882,7 +892,7 @@ int  fds_db_set_flags(FDS_db *env, unsigned int flags, int onoff);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_db_get_flags(FDS_db *env, unsigned int *flags);
+int  db_get_flags(db *env, unsigned int *flags);
 
 	/** @brief Return the path that was used in #fds_db_open().
 	 *
@@ -896,7 +906,7 @@ int  fds_db_get_flags(FDS_db *env, unsigned int *flags);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_db_get_path(FDS_db *env, const char **path);
+int  db_get_path(db *env, const char **path);
 
 	/** @brief Return the filedescriptor for the given database.
 	 *
@@ -912,7 +922,7 @@ int  fds_db_get_path(FDS_db *env, const char **path);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_db_get_fd(FDS_db *env, fds_filehandle_t *fd);
+int  db_get_fd(db *env, filehandle_t *fd);
 
 	/** @brief Set the size of the memory map to use for this database.
 	 *
@@ -946,7 +956,7 @@ int  fds_db_get_fd(FDS_db *env, fds_filehandle_t *fd);
 	 *   	an active write transaction.
 	 * </ul>
 	 */
-int  fds_db_set_mapsize(FDS_db *env, fds_size_t size);
+int  db_set_mapsize(db *env, size_t size);
 
 	/** @brief Set the maximum number of threads/reader slots for the database.
 	 *
@@ -965,7 +975,7 @@ int  fds_db_set_mapsize(FDS_db *env, fds_size_t size);
 	 *	<li>EINVAL - an invalid parameter was specified, or the database is already open.
 	 * </ul>
 	 */
-int  fds_db_set_max_readers(FDS_db *env, unsigned int readers);
+int  db_set_max_readers(db *env, unsigned int readers);
 
 	/** @brief Get the maximum number of threads/reader slots for the database.
 	 *
@@ -977,7 +987,7 @@ int  fds_db_set_max_readers(FDS_db *env, unsigned int readers);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_db_get_max_readers(FDS_db *env, unsigned int *readers);
+int  db_get_max_readers(db *env, unsigned int *readers);
 
 	/** @brief Set the maximum number of named tables for the database.
 	 *
@@ -997,7 +1007,7 @@ int  fds_db_get_max_readers(FDS_db *env, unsigned int *readers);
 	 *	<li>EINVAL - an invalid parameter was specified, or the database is already open.
 	 * </ul>
 	 */
-int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
+int  db_set_max_tables(db *env, tid dbs);
 
 	/** @brief Get the maximum size of keys and #FDS_DUPSORT data we can write.
 	 *
@@ -1006,7 +1016,7 @@ int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
 	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @return The maximum size of a key we can write
 	 */
-int  fds_db_get_max_keysize(FDS_db *env);
+int  db_get_max_keysize(db *env);
 
 	/** @brief Set application information associated with the #FDS_db.
 	 *
@@ -1014,14 +1024,14 @@ int  fds_db_get_max_keysize(FDS_db *env);
 	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_set_userctx(FDS_db *env, void *ctx);
+int  db_set_userctx(db *env, void *ctx);
 
 	/** @brief Get the application information associated with the #FDS_db.
 	 *
 	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @return The pointer set by #fds_db_set_userctx().
 	 */
-void *fds_db_get_userctx(FDS_db *env);
+void *db_get_userctx(db *env);
 
 	/** @brief A callback function for most LMDB assert() failures,
 	 * called before printing the message and aborting.
@@ -1029,7 +1039,7 @@ void *fds_db_get_userctx(FDS_db *env);
 	 * @param[in] env A database handle returned by #fds_db_create().
 	 * @param[in] msg The assertion message, not including newline.
 	 */
-typedef void FDS_assert_func(FDS_db *env, const char *msg);
+typedef void assert_func(db *env, const char *msg);
 
 	/** Set or reset the assert() callback of the database.
 	 * Disabled if liblmdb is built with NDEBUG.
@@ -1038,7 +1048,7 @@ typedef void FDS_assert_func(FDS_db *env, const char *msg);
 	 * @param[in] func An #FDS_assert_func function, or 0.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
+int  db_set_assert(db *env, assert_func *func);
 
 	/** @brief Create a transaction for use with the database.
 	 *
@@ -1078,13 +1088,13 @@ int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 	 *	<li>ENOMEM - out of memory.
 	 * </ul>
 	 */
-int  fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
+int  txn_begin(db *env, txn *parent, unsigned int flags, txn **txn);
 
 	/** @brief Returns the transaction's #FDS_db
 	 *
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 */
-FDS_db *fds_txn_db(FDS_txn *txn);
+db *txn_db(txn *txn);
 
 	/** @brief Return the transaction's ID.
 	 *
@@ -1095,7 +1105,7 @@ FDS_db *fds_txn_db(FDS_txn *txn);
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @return A transaction ID, valid if input is an active transaction.
 	 */
-fds_size_t fds_txn_id(FDS_txn *txn);
+size_t txn_id(txn *txn);
 
 	/** @brief Commit all the operations of a transaction into the database.
 	 *
@@ -1113,7 +1123,7 @@ fds_size_t fds_txn_id(FDS_txn *txn);
 	 *	<li>ENOMEM - out of memory.
 	 * </ul>
 	 */
-int  fds_txn_commit(FDS_txn *txn);
+int  txn_commit(txn *txn);
 
 	/** @brief Abandon all the operations of the transaction instead of saving them.
 	 *
@@ -1123,7 +1133,7 @@ int  fds_txn_commit(FDS_txn *txn);
 	 * Only write-transactions free cursors.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 */
-void fds_txn_abort(FDS_txn *txn);
+void txn_abort(txn *txn);
 
 	/** @brief Reset a read-only transaction.
 	 *
@@ -1142,7 +1152,7 @@ void fds_txn_abort(FDS_txn *txn);
 	 * the database size may grow much more rapidly than otherwise.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 */
-void fds_txn_reset(FDS_txn *txn);
+void txn_reset(txn *txn);
 
 	/** @brief Renew a read-only transaction.
 	 *
@@ -1158,7 +1168,7 @@ void fds_txn_reset(FDS_txn *txn);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_txn_renew(FDS_txn *txn);
+int  txn_renew(txn *txn);
 
 /** Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project */
 #define mdb_open(txn,name,flags,dbi)	fds_table_open(txn,name,flags,dbi)
@@ -1234,7 +1244,7 @@ int  fds_txn_renew(FDS_txn *txn);
 	 *	<li>#FDS_DBS_FULL - too many tables have been opened. See #fds_db_set_max_tables().
 	 * </ul>
 	 */
-int  fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
+int  table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 
 	/** @brief Retrieve statistics for a table.
 	 *
@@ -1248,7 +1258,7 @@ int  fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid 
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *stat);
+int  table_stat(txn *txn, tid dbi, stat *stat);
 
 	/** @brief Retrieve the flags for a table handle.
 	 *
@@ -1257,7 +1267,7 @@ int  fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *stat);
 	 * @param[out] flags Address where the flags will be returned.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
+int table_flags(txn *txn, tid dbi, unsigned int *flags);
 
 	/** @brief Close a table handle. Normally unnecessary. Use with care:
 	 *
@@ -1275,7 +1285,7 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 	 * @param[in] env A database handle returned by #fds_db_create()
 	 * @param[in] dbi A table handle returned by #fds_table_open()
 	 */
-void fds_table_close(FDS_db *env, FDS_tid dbi);
+void table_close(db *env, tid dbi);
 
 	/** @brief Empty or delete+close a table.
 	 *
@@ -1286,7 +1296,7 @@ void fds_table_close(FDS_db *env, FDS_tid dbi);
 	 * database and close the table handle.
 	 * @return A non-zero error value on failure and 0 on success.
 	 */
-int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
+int  table_drop(txn *txn, tid dbi, int del);
 
 	/** @brief Set a custom key comparison function for a table.
 	 *
@@ -1307,7 +1317,7 @@ int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
+int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
 
 	/** @brief Set a custom data comparison function for a #FDS_DUPSORT table.
 	 *
@@ -1330,7 +1340,7 @@ int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
+int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
 
 	/** @brief Set a relocation function for a #FDS_FIXEDMAP table.
 	 *
@@ -1350,7 +1360,7 @@ int  fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
+int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 
 	/** @brief Set a context pointer for a #FDS_FIXEDMAP table's relocation function.
 	 *
@@ -1366,7 +1376,7 @@ int  fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
+int  set_relctx(txn *txn, tid dbi, void *ctx);
 
 	/** @brief Get items from a table.
 	 *
@@ -1394,7 +1404,7 @@ int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
+int  get(txn *txn, tid dbi, val *key, val *data);
 
 	/** @brief Store items into a table.
 	 *
@@ -1443,7 +1453,7 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
+int  put(txn *txn, tid dbi, val *key, val *data,
 			    unsigned int flags);
 
 	/** @brief Delete items from a table.
@@ -1468,7 +1478,7 @@ int  fds_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
+int  del(txn *txn, tid dbi, val *key, val *data);
 
 	/** @brief Create a cursor handle.
 	 *
@@ -1492,7 +1502,7 @@ int  fds_del(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **cursor);
+int  cursor_open(txn *txn, tid dbi, cursor **cursor);
 
 	/** @brief Close a cursor handle.
 	 *
@@ -1500,7 +1510,7 @@ int  fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **cursor);
 	 * Its transaction must still be live if it is a write-transaction.
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
-void fds_cursor_close(FDS_cursor *cursor);
+void cursor_close(cursor *cursor);
 
 	/** @brief Renew a cursor handle.
 	 *
@@ -1518,19 +1528,19 @@ void fds_cursor_close(FDS_cursor *cursor);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_renew(FDS_txn *txn, FDS_cursor *cursor);
+int  cursor_renew(txn *txn, cursor *cursor);
 
 	/** @brief Return the cursor's transaction handle.
 	 *
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
-FDS_txn *fds_cursor_txn(FDS_cursor *cursor);
+txn *cursor_txn(cursor *cursor);
 
 	/** @brief Return the cursor's table handle.
 	 *
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 */
-FDS_tid fds_cursor_tid(FDS_cursor *cursor);
+tid cursor_tid(cursor *cursor);
 
 	/** @brief Retrieve by cursor.
 	 *
@@ -1551,8 +1561,8 @@ FDS_tid fds_cursor_tid(FDS_cursor *cursor);
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
-			    FDS_cursor_op op);
+int  cursor_get(cursor *cursor, val *key, val *data,
+			    cursor_op op);
 
 	/** @brief Store by cursor.
 	 *
@@ -1613,7 +1623,7 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
+int  cursor_put(cursor *cursor, val *key, val *data,
 				unsigned int flags);
 
 	/** @brief Delete current key/data pair
@@ -1637,7 +1647,7 @@ int  fds_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
+int  cursor_del(cursor *cursor, unsigned int flags);
 
 	/** @brief Return count of duplicates for current key.
 	 *
@@ -1651,7 +1661,7 @@ int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
 	 *	<li>EINVAL - cursor is not initialized, or an invalid parameter was specified.
 	 * </ul>
 	 */
-int  fds_cursor_count(FDS_cursor *cursor, fds_size_t *countp);
+int  cursor_count(cursor *cursor, size_t *countp);
 
 	/** @brief Compare two data items according to a particular table.
 	 *
@@ -1663,7 +1673,7 @@ int  fds_cursor_count(FDS_cursor *cursor, fds_size_t *countp);
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
 	 */
-int  fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
+int  cmp(txn *txn, tid dbi, const val *a, const val *b);
 
 	/** @brief Compare two data items according to a particular table.
 	 *
@@ -1675,7 +1685,7 @@ int  fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 	 * @param[in] b The second item to compare
 	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
 	 */
-int  fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
+int  dcmp(txn *txn, tid dbi, const val *a, const val *b);
 
 	/** @brief A callback function used to print a message from the library.
 	 *
@@ -1683,7 +1693,7 @@ int  fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 	 * @param[in] ctx An arbitrary context pointer for the callback.
 	 * @return < 0 on failure, >= 0 on success.
 	 */
-typedef int (FDS_msg_func)(const char *msg, void *ctx);
+typedef int (msg_func)(const char *msg, void *ctx);
 
 	/** @brief Dump the entries in the reader lock table.
 	 *
@@ -1692,7 +1702,7 @@ typedef int (FDS_msg_func)(const char *msg, void *ctx);
 	 * @param[in] ctx Anything the message function needs
 	 * @return < 0 on failure, >= 0 on success.
 	 */
-int	fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx);
+int	reader_list(db *env, msg_func *func, void *ctx);
 
 	/** @brief Check for stale entries in the reader lock table.
 	 *
@@ -1700,11 +1710,12 @@ int	fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx);
 	 * @param[out] dead Number of stale slots that were cleared
 	 * @return 0 on success, non-zero on failure.
 	 */
-int	fds_reader_check(FDS_db *env, int *dead);
+int	reader_check(db *env, int *dead);
 /**	@} */
 
 #ifdef __cplusplus
-}
+} // extern "C"
+} // namespace fds
 #endif
 
 /** @page tools LMDB Command Line Tools
@@ -1716,6 +1727,7 @@ int	fds_reader_check(FDS_db *env, int *dead);
 */
 
 #ifdef __cplusplus
+namespace fds {
 /** @defgroup fds_cpp C++ Type-Safe Flag Enums
  *  @{
  *  Type-safe enum classes for LMDB flags with bitwise operator support.
@@ -1727,7 +1739,7 @@ int	fds_reader_check(FDS_db *env, int *dead);
 /** @brief Database flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
-enum class FdsDbFlags : unsigned int {
+enum class db_flags : unsigned int {
 	None         = 0,
 	FixedMap     = 0x01,       /**< mmap at a fixed address (experimental) */
 	NoSubDir     = 0x4000,     /**< no database directory */
@@ -1736,39 +1748,39 @@ enum class FdsDbFlags : unsigned int {
 	NoMetaSync   = 0x40000,    /**< don't fsync metapage after commit */
 	WriteMap     = 0x80000,    /**< use writable mmap */
 	MapAsync     = 0x100000,   /**< use asynchronous msync when WriteMap is used */
-	NoTls        = 0x200000,   /**< tie reader locktable slots to FDS_txn objects instead of threads */
+	NoTls        = 0x200000,   /**< tie reader locktable slots to fds::txn objects instead of threads */
 	NoLock       = 0x400000,   /**< don't do any locking, caller must manage their own locks */
 	NoRdAhead    = 0x800000,   /**< don't do readahead (no effect on Windows) */
 	NoMemInit    = 0x1000000,  /**< don't initialize malloc'd memory before writing to datafile */
 	PrevSnapshot = 0x2000000   /**< use the previous snapshot rather than the latest one */
 };
 
-constexpr FdsDbFlags operator|(FdsDbFlags a, FdsDbFlags b) noexcept {
-	return static_cast<FdsDbFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr db_flags operator|(db_flags a, db_flags b) noexcept {
+	return static_cast<db_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr FdsDbFlags operator&(FdsDbFlags a, FdsDbFlags b) noexcept {
-	return static_cast<FdsDbFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr db_flags operator&(db_flags a, db_flags b) noexcept {
+	return static_cast<db_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr FdsDbFlags operator^(FdsDbFlags a, FdsDbFlags b) noexcept {
-	return static_cast<FdsDbFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr db_flags operator^(db_flags a, db_flags b) noexcept {
+	return static_cast<db_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr FdsDbFlags operator~(FdsDbFlags a) noexcept {
-	return static_cast<FdsDbFlags>(~static_cast<unsigned>(a));
+constexpr db_flags operator~(db_flags a) noexcept {
+	return static_cast<db_flags>(~static_cast<unsigned>(a));
 }
-constexpr FdsDbFlags& operator|=(FdsDbFlags& a, FdsDbFlags b) noexcept {
+constexpr db_flags& operator|=(db_flags& a, db_flags b) noexcept {
 	return a = a | b;
 }
-constexpr FdsDbFlags& operator&=(FdsDbFlags& a, FdsDbFlags b) noexcept {
+constexpr db_flags& operator&=(db_flags& a, db_flags b) noexcept {
 	return a = a & b;
 }
-constexpr FdsDbFlags& operator^=(FdsDbFlags& a, FdsDbFlags b) noexcept {
+constexpr db_flags& operator^=(db_flags& a, db_flags b) noexcept {
 	return a = a ^ b;
 }
 
-/** @brief Table flags as type-safe enum class.
+/** @brief Table open flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
-enum class FdsTableFlags : unsigned int {
+enum class table_open_flags : unsigned int {
 	None       = 0,
 	ReverseKey = 0x02,    /**< use reverse string keys */
 	DupSort    = 0x04,    /**< use sorted duplicates */
@@ -1779,32 +1791,32 @@ enum class FdsTableFlags : unsigned int {
 	Create     = 0x40000  /**< create table if not already existing */
 };
 
-constexpr FdsTableFlags operator|(FdsTableFlags a, FdsTableFlags b) noexcept {
-	return static_cast<FdsTableFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr table_open_flags operator|(table_open_flags a, table_open_flags b) noexcept {
+	return static_cast<table_open_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr FdsTableFlags operator&(FdsTableFlags a, FdsTableFlags b) noexcept {
-	return static_cast<FdsTableFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr table_open_flags operator&(table_open_flags a, table_open_flags b) noexcept {
+	return static_cast<table_open_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr FdsTableFlags operator^(FdsTableFlags a, FdsTableFlags b) noexcept {
-	return static_cast<FdsTableFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr table_open_flags operator^(table_open_flags a, table_open_flags b) noexcept {
+	return static_cast<table_open_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr FdsTableFlags operator~(FdsTableFlags a) noexcept {
-	return static_cast<FdsTableFlags>(~static_cast<unsigned>(a));
+constexpr table_open_flags operator~(table_open_flags a) noexcept {
+	return static_cast<table_open_flags>(~static_cast<unsigned>(a));
 }
-constexpr FdsTableFlags& operator|=(FdsTableFlags& a, FdsTableFlags b) noexcept {
+constexpr table_open_flags& operator|=(table_open_flags& a, table_open_flags b) noexcept {
 	return a = a | b;
 }
-constexpr FdsTableFlags& operator&=(FdsTableFlags& a, FdsTableFlags b) noexcept {
+constexpr table_open_flags& operator&=(table_open_flags& a, table_open_flags b) noexcept {
 	return a = a & b;
 }
-constexpr FdsTableFlags& operator^=(FdsTableFlags& a, FdsTableFlags b) noexcept {
+constexpr table_open_flags& operator^=(table_open_flags& a, table_open_flags b) noexcept {
 	return a = a ^ b;
 }
 
 /** @brief Write flags as type-safe enum class.
  *  Use bitwise operators to combine flags.
  */
-enum class FdsWriteFlags : unsigned int {
+enum class write_flags : unsigned int {
 	None        = 0,
 	NoOverwrite = 0x10,    /**< For put: Don't write if the key already exists */
 	NoDupData   = 0x20,    /**< For put: don't write if key/data pair exists; For del: remove all dups */
@@ -1815,29 +1827,177 @@ enum class FdsWriteFlags : unsigned int {
 	Multiple    = 0x80000  /**< Store multiple data items in one call. Only for DupFixed */
 };
 
-constexpr FdsWriteFlags operator|(FdsWriteFlags a, FdsWriteFlags b) noexcept {
-	return static_cast<FdsWriteFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr write_flags operator|(write_flags a, write_flags b) noexcept {
+	return static_cast<write_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr FdsWriteFlags operator&(FdsWriteFlags a, FdsWriteFlags b) noexcept {
-	return static_cast<FdsWriteFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr write_flags operator&(write_flags a, write_flags b) noexcept {
+	return static_cast<write_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr FdsWriteFlags operator^(FdsWriteFlags a, FdsWriteFlags b) noexcept {
-	return static_cast<FdsWriteFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr write_flags operator^(write_flags a, write_flags b) noexcept {
+	return static_cast<write_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr FdsWriteFlags operator~(FdsWriteFlags a) noexcept {
-	return static_cast<FdsWriteFlags>(~static_cast<unsigned>(a));
+constexpr write_flags operator~(write_flags a) noexcept {
+	return static_cast<write_flags>(~static_cast<unsigned>(a));
 }
-constexpr FdsWriteFlags& operator|=(FdsWriteFlags& a, FdsWriteFlags b) noexcept {
+constexpr write_flags& operator|=(write_flags& a, write_flags b) noexcept {
 	return a = a | b;
 }
-constexpr FdsWriteFlags& operator&=(FdsWriteFlags& a, FdsWriteFlags b) noexcept {
+constexpr write_flags& operator&=(write_flags& a, write_flags b) noexcept {
 	return a = a & b;
 }
-constexpr FdsWriteFlags& operator^=(FdsWriteFlags& a, FdsWriteFlags b) noexcept {
+constexpr write_flags& operator^=(write_flags& a, write_flags b) noexcept {
+	return a = a ^ b;
+}
+
+/** @brief Copy flags as type-safe enum class.
+ *  Use bitwise operators to combine flags.
+ */
+enum class copy_flags : unsigned int {
+	None    = 0,
+	Compact = 0x01  /**< Compacting copy: Omit free space from copy, and renumber all pages sequentially */
+};
+
+constexpr copy_flags operator|(copy_flags a, copy_flags b) noexcept {
+	return static_cast<copy_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+constexpr copy_flags operator&(copy_flags a, copy_flags b) noexcept {
+	return static_cast<copy_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+}
+constexpr copy_flags operator^(copy_flags a, copy_flags b) noexcept {
+	return static_cast<copy_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+}
+constexpr copy_flags operator~(copy_flags a) noexcept {
+	return static_cast<copy_flags>(~static_cast<unsigned>(a));
+}
+constexpr copy_flags& operator|=(copy_flags& a, copy_flags b) noexcept {
+	return a = a | b;
+}
+constexpr copy_flags& operator&=(copy_flags& a, copy_flags b) noexcept {
+	return a = a & b;
+}
+constexpr copy_flags& operator^=(copy_flags& a, copy_flags b) noexcept {
 	return a = a ^ b;
 }
 
 /** @} */
+} // namespace fds
+
+// =============================================================================
+// BACKWARD COMPATIBILITY SECTION
+// The following aliases maintain compatibility with code using the old FDS_/fds_
+// naming convention. New code should use the fds:: namespace directly.
+// These will be removed once all implementation files are updated.
+// =============================================================================
+
+// Type aliases for backward compatibility.
+// Note: FDS_db, FDS_txn, FDS_cursor are NOT aliased here because they are defined
+// as actual structs in internal headers (env.h, txn.h, cursor.h). Since fds::db is
+// 'typedef struct FDS_db db', code using FDS_db* and fds::db* are interchangeable.
+// FDS_val, FDS_stat, FDS_dbinfo are defined as struct aliases here since they're
+// defined inside the fds namespace and used by public functions.
+typedef fds::tid FDS_tid;
+typedef fds::val FDS_val;
+typedef fds::stat FDS_stat;
+typedef fds::dbinfo FDS_dbinfo;
+using FDS_cursor_op = fds::cursor_op;
+using FDS_cmp_func = fds::cmp_func;
+using FDS_rel_func = fds::rel_func;
+using FDS_assert_func = fds::assert_func;
+using FDS_msg_func = fds::msg_func;
+using fds_mode_t = fds::mode_t;
+using fds_size_t = fds::size_t;
+using fds_filehandle_t = fds::filehandle_t;
+
+// Enum class aliases
+using MdbError = fds::error;
+using FdsError = fds::error;
+using FdsDbFlags = fds::db_flags;
+using FdsTableFlags = fds::table_open_flags;
+using FdsWriteFlags = fds::write_flags;
+using FdsCopyFlags = fds::copy_flags;
+
+// Cursor operation enum value aliases
+constexpr fds::cursor_op FDS_FIRST = fds::FIRST;
+constexpr fds::cursor_op FDS_FIRST_DUP = fds::FIRST_DUP;
+constexpr fds::cursor_op FDS_GET_BOTH = fds::GET_BOTH;
+constexpr fds::cursor_op FDS_GET_BOTH_RANGE = fds::GET_BOTH_RANGE;
+constexpr fds::cursor_op FDS_GET_CURRENT = fds::GET_CURRENT;
+constexpr fds::cursor_op FDS_GET_MULTIPLE = fds::GET_MULTIPLE;
+constexpr fds::cursor_op FDS_LAST = fds::LAST;
+constexpr fds::cursor_op FDS_LAST_DUP = fds::LAST_DUP;
+constexpr fds::cursor_op FDS_NEXT = fds::NEXT;
+constexpr fds::cursor_op FDS_NEXT_DUP = fds::NEXT_DUP;
+constexpr fds::cursor_op FDS_NEXT_MULTIPLE = fds::NEXT_MULTIPLE;
+constexpr fds::cursor_op FDS_NEXT_NODUP = fds::NEXT_NODUP;
+constexpr fds::cursor_op FDS_PREV = fds::PREV;
+constexpr fds::cursor_op FDS_PREV_DUP = fds::PREV_DUP;
+constexpr fds::cursor_op FDS_PREV_NODUP = fds::PREV_NODUP;
+constexpr fds::cursor_op FDS_SET = fds::SET;
+constexpr fds::cursor_op FDS_SET_KEY = fds::SET_KEY;
+constexpr fds::cursor_op FDS_SET_RANGE = fds::SET_RANGE;
+constexpr fds::cursor_op FDS_PREV_MULTIPLE = fds::PREV_MULTIPLE;
+
+// Function declarations for backward compatibility.
+// These functions are implemented in the various .cpp files (env.cpp, txn.cpp, etc.)
+// and will be migrated to namespace fds{} in a sibling task.
+// Note: FDS_db, FDS_txn, FDS_cursor are actual struct types defined in internal headers.
+char* fds_version(int* major, int* minor, int* patch);
+char* fds_strerror(int err);
+int fds_db_create(struct FDS_db** env);
+int fds_db_open(struct FDS_db* env, const char* path, unsigned int flags, fds_mode_t mode);
+int fds_db_copy(struct FDS_db* env, const char* path);
+int fds_db_copyfd(struct FDS_db* env, fds_filehandle_t fd);
+int fds_db_copy2(struct FDS_db* env, const char* path, unsigned int flags);
+int fds_db_copyfd2(struct FDS_db* env, fds_filehandle_t fd, unsigned int flags);
+int fds_db_stat(struct FDS_db* env, FDS_stat* stat);
+int fds_db_info(struct FDS_db* env, FDS_dbinfo* info);
+int fds_db_sync(struct FDS_db* env, int force);
+void fds_db_close(struct FDS_db* env);
+int fds_db_set_flags(struct FDS_db* env, unsigned int flags, int onoff);
+int fds_db_get_flags(struct FDS_db* env, unsigned int* flags);
+int fds_db_get_path(struct FDS_db* env, const char** path);
+int fds_db_get_fd(struct FDS_db* env, fds_filehandle_t* fd);
+int fds_db_set_mapsize(struct FDS_db* env, fds_size_t size);
+int fds_db_set_max_readers(struct FDS_db* env, unsigned int readers);
+int fds_db_get_max_readers(struct FDS_db* env, unsigned int* readers);
+int fds_db_set_max_tables(struct FDS_db* env, FDS_tid dbs);
+int fds_db_get_max_keysize(struct FDS_db* env);
+int fds_db_set_userctx(struct FDS_db* env, void* ctx);
+void* fds_db_get_userctx(struct FDS_db* env);
+int fds_db_set_assert(struct FDS_db* env, FDS_assert_func* func);
+int fds_txn_begin(struct FDS_db* env, struct FDS_txn* parent, unsigned int flags, struct FDS_txn** txn);
+struct FDS_db* fds_txn_db(struct FDS_txn* txn);
+fds_size_t fds_txn_id(struct FDS_txn* txn);
+int fds_txn_commit(struct FDS_txn* txn);
+void fds_txn_abort(struct FDS_txn* txn);
+void fds_txn_reset(struct FDS_txn* txn);
+int fds_txn_renew(struct FDS_txn* txn);
+int fds_table_open(struct FDS_txn* txn, const char* name, unsigned int flags, FDS_tid* dbi);
+int fds_table_stat(struct FDS_txn* txn, FDS_tid dbi, FDS_stat* stat);
+int fds_table_flags(struct FDS_txn* txn, FDS_tid dbi, unsigned int* flags);
+void fds_table_close(struct FDS_db* env, FDS_tid dbi);
+int fds_table_drop(struct FDS_txn* txn, FDS_tid dbi, int del);
+int fds_set_compare(struct FDS_txn* txn, FDS_tid dbi, FDS_cmp_func* cmp);
+int fds_set_dupsort(struct FDS_txn* txn, FDS_tid dbi, FDS_cmp_func* cmp);
+int fds_set_relfunc(struct FDS_txn* txn, FDS_tid dbi, FDS_rel_func* rel);
+int fds_set_relctx(struct FDS_txn* txn, FDS_tid dbi, void* ctx);
+int fds_get(struct FDS_txn* txn, FDS_tid dbi, FDS_val* key, FDS_val* data);
+int fds_put(struct FDS_txn* txn, FDS_tid dbi, FDS_val* key, FDS_val* data, unsigned int flags);
+int fds_del(struct FDS_txn* txn, FDS_tid dbi, FDS_val* key, FDS_val* data);
+int fds_cursor_open(struct FDS_txn* txn, FDS_tid dbi, struct FDS_cursor** cursor);
+void fds_cursor_close(struct FDS_cursor* cursor);
+int fds_cursor_renew(struct FDS_txn* txn, struct FDS_cursor* cursor);
+struct FDS_txn* fds_cursor_txn(struct FDS_cursor* cursor);
+FDS_tid fds_cursor_tid(struct FDS_cursor* cursor);
+int fds_cursor_get(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, FDS_cursor_op op);
+int fds_cursor_put(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, unsigned int flags);
+int fds_cursor_del(struct FDS_cursor* cursor, unsigned int flags);
+int fds_cursor_count(struct FDS_cursor* cursor, fds_size_t* countp);
+int fds_cmp(struct FDS_txn* txn, FDS_tid dbi, const FDS_val* a, const FDS_val* b);
+int fds_dcmp(struct FDS_txn* txn, FDS_tid dbi, const FDS_val* a, const FDS_val* b);
+int fds_reader_list(struct FDS_db* env, FDS_msg_func* func, void* ctx);
+int fds_reader_check(struct FDS_db* env, int* dead);
+
 #endif /* __cplusplus */
 
 #endif /* _FDS_H_ */

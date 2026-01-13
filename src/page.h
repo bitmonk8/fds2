@@ -287,10 +287,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 /* Forward declarations - full definitions in mdb.cpp or extracted modules */
-struct FDS_txn;
-struct FDS_cursor;
-struct FDS_db;
-struct FDS_val;
+/* Note: FDS_txn, FDS_cursor, FDS_db, FDS_val are typedef'd in lmdb.h */
 struct FDS_xcursor;
 struct FDS_node;
 

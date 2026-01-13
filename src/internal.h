@@ -663,10 +663,8 @@ constexpr int CACHELINE = 64;
 // Forward declarations for all major internal structures - minimizes header dependencies
 /*
  * Forward declarations for major structures
+ * Note: FDS_db, FDS_txn, FDS_cursor are typedef'd in lmdb.h to their namespaced versions
  */
-struct FDS_db;      // Database environment - file handles, map address, config
-struct FDS_txn;      // Transaction state - read-only or read-write
-struct FDS_cursor;   // Database iterator for key/value traversal
 struct FDS_xcursor;  // Nested cursor for DUPSORT sub-databases
 struct FDS_page;     // Memory-mapped page structure
 struct FDS_page2;    // Alternative page layout
