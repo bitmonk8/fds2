@@ -441,21 +441,24 @@ COMPLETED SUBTASKS (keep these):
 REMAINING SUBTASKS (may need adjustment):
 {remaining_subtasks}
 
-Analyze what went wrong and create a revised plan:
-1. Why did the subtask fail?
-2. What needs to change in the approach?
-3. Should the failed subtask be split, modified, or replaced?
-4. Do remaining subtasks need adjustment?
+Based on the failure reason and your knowledge of the codebase from previous work, create a revised plan.
 
-RESPONSE FORMAT:
-ANALYSIS: <why the failure occurred>
+CRITICAL: You MUST output the REVISED_SUBTASKS section below. Do NOT use tools or investigate further - you have enough context from the failure reason and previous work. Output your response immediately.
+
+REQUIRED RESPONSE FORMAT (you MUST include both sections):
+
+ANALYSIS:
+<1-3 sentences explaining why the failure occurred>
 
 REVISED_SUBTASKS:
 1. <description> | VERIFY: <verification criteria>
 2. <description> | VERIFY: <verification criteria>
 ...
 
-Only include subtasks that still need to be done. Do NOT include already-completed subtasks."""
+Rules:
+- Only include subtasks that still need to be done
+- Do NOT include already-completed subtasks
+- You MUST output the REVISED_SUBTASKS section - the system will fail if you don't"""
 
 # Parent verification after all subtasks complete
 PARENT_VERIFY = """Verify that the parent task's original objectives have been met.
