@@ -135,9 +135,9 @@ fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 }
 
 // Purpose: Compare two data values using the database's configured data comparison function.
-// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have MDB_DUPSORT flag. Uses custom comparator
+// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have FDS_DUPSORT flag. Uses custom comparator
 //   set via fds_set_dupsort() or default lexicographic.
-// Internal: Special handling for MDB_INTEGERDUP: switches to fds_cmp_clong when data size equals mdb_size_t
+// Internal: Special handling for FDS_INTEGERDUP: switches to fds_cmp_clong when data size equals mdb_size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
@@ -398,7 +398,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  * This is intended to prevent running into #MDB_TXN_FULL situations,
  * but note that they may still occur in a few cases:
  *	1) our estimate of the txn size could be too small. Currently this
- *	 seems unlikely, except with a large number of #MDB_MULTIPLE items.
+ *	 seems unlikely, except with a large number of #FDS_MULTIPLE items.
  *	2) child txns may run out of space if their parents dirtied a
  *	 lot of pages and never spilled them. TODO: we probably should do
  *	 a preemptive spill during #fds_txn_begin() of a child txn, if
@@ -1103,7 +1103,7 @@ mdb_freelist_save(FDS_txn *txn)
 		txn->mt_loose_count = 0;
 	}
 
-	/* MDB_RESERVE cancels meminit in ovpage malloc (when no WRITEMAP) */
+	/* FDS_RESERVE cancels meminit in ovpage malloc (when no WRITEMAP) */
 	const ssize_t clean_limit = (env->me_flags & (FDS_NOMEMINIT|FDS_WRITEMAP))
 		? SSIZE_MAX : maxfree_1pg;
 
@@ -1143,7 +1143,7 @@ mdb_freelist_save(FDS_txn *txn)
 			do {
 				freecnt = free_pgs[0];
 				data.mv_size = MDB_IDL_SIZEOF(free_pgs);
-				rc = fds_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
+				rc = fds_cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
 				if (rc)
 					return rc;
 				/* Retry if mt_free_pgs[] grew during the Put() */
@@ -1192,7 +1192,7 @@ mdb_freelist_save(FDS_txn *txn)
 		key.mv_size = sizeof(head_id);
 		key.mv_data = &head_id;
 		data.mv_size = (head_room + 1) * sizeof(pgno_t);
-		rc = fds_cursor_put_inner(&mc, &key, &data, MDB_RESERVE);
+		rc = fds_cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
 		if (rc)
 			return rc;
 		/* IDL is initially empty, zero out at least the length */
@@ -1247,7 +1247,7 @@ mdb_freelist_save(FDS_txn *txn)
 			data.mv_data = mop -= len;
 			save = mop[0];
 			mop[0] = len;
-			rc = fds_cursor_put_inner(&mc, &key, &data, MDB_CURRENT);
+			rc = fds_cursor_put_inner(&mc, &key, &data, FDS_CURRENT);
 			mop[0] = save;
 			if (rc || !(mop_len -= len))
 				break;
@@ -2454,14 +2454,14 @@ mdb_node_add(FDS_cursor *mc, indx_t indx,
 			if (ofp == nullptr) {
 				if (F_ISSET(flags, F_BIGDATA))
 					memcpy(ndata, data->mv_data, sizeof(pgno_t));
-				else if (F_ISSET(flags, MDB_RESERVE))
+				else if (F_ISSET(flags, FDS_RESERVE))
 					data->mv_data = ndata;
 				else
 					memcpy(ndata, data->mv_data, data->mv_size);
 			} else {
 				memcpy(ndata, &ofp->mp_pgno, sizeof(pgno_t));
 				ndata = METADATA(ofp);
-				if (F_ISSET(flags, MDB_RESERVE))
+				if (F_ISSET(flags, FDS_RESERVE))
 					data->mv_data = ndata;
 				else
 					memcpy(ndata, data->mv_data, data->mv_size);
@@ -2479,7 +2479,7 @@ mdb_node_add(FDS_cursor *mc, indx_t indx,
 /** Delete the specified node from a page.
  * @param[in] mc Cursor pointing to the node to delete.
  * @param[in] ksize The size of a node. Only used if the page is
- * part of a #MDB_DUPFIXED database.
+ * part of a #FDS_DUPFIXED database.
  */
 void
 mdb_node_del(FDS_cursor *mc, int ksize)
@@ -2651,11 +2651,11 @@ mdb_xcursor_init1(FDS_cursor *mc, MDB_node *node)
 		mx->mx_cursor.mc_flags |= C_INITIALIZED;
 		mx->mx_cursor.mc_pg[0] = fp;
 		mx->mx_cursor.mc_ki[0] = 0;
-		if (mc->mc_db->md_flags & MDB_DUPFIXED) {
-			mx->mx_db.md_flags = MDB_DUPFIXED;
+		if (mc->mc_db->md_flags & FDS_DUPFIXED) {
+			mx->mx_db.md_flags = FDS_DUPFIXED;
 			mx->mx_db.md_pad = fp->mp_pad;
-			if (mc->mc_db->md_flags & MDB_INTEGERDUP)
-				mx->mx_db.md_flags |= MDB_INTEGERKEY;
+			if (mc->mc_db->md_flags & FDS_INTEGERDUP)
+				mx->mx_db.md_flags |= FDS_INTEGERKEY;
 		}
 	}
 	DPRINTF(("Sub-db -%u root page %" Yu, mx->mx_cursor.mc_dbi,
@@ -3026,7 +3026,7 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 	if (txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
 		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : MDB_BAD_TXN;
 
-	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, MDB_DUPSORT)) {
+	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, FDS_DUPSORT)) {
 		/* must ignore any data */
 		data = nullptr;
 	}
@@ -3042,9 +3042,9 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 // Purpose: Store a key/data pair in a database.
 // Public: Returns MDB_SUCCESS on success, MDB_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
 //   MDB_MAP_FULL if database full, MDB_TXN_FULL if too many dirty pages, EACCES for read-only txn,
-//   EINVAL for invalid params. Flags: MDB_NOOVERWRITE (don't overwrite existing key),
-//   MDB_NODUPDATA (don't add duplicate data in DUPSORT db), MDB_RESERVE (allocate space, return pointer),
-//   MDB_APPEND/MDB_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
+//   EINVAL for invalid params. Flags: FDS_NOOVERWRITE (don't overwrite existing key),
+//   FDS_NODUPDATA (don't add duplicate data in DUPSORT db), FDS_RESERVE (allocate space, return pointer),
+//   FDS_APPEND/FDS_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
 //   delegates to fds_cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
@@ -3059,7 +3059,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
 
-	if (flags & ~(MDB_NOOVERWRITE|MDB_NODUPDATA|MDB_RESERVE|MDB_APPEND|MDB_APPENDDUP))
+	if (flags & ~(FDS_NOOVERWRITE|FDS_NODUPDATA|FDS_RESERVE|FDS_APPEND|FDS_APPENDDUP))
 		return EINVAL;
 
 	if (txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))

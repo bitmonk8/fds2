@@ -158,7 +158,7 @@ Prefix change: `MDB_` → `FDS_`
 Examples:
 - `MDB_RDONLY` → `FDS_RDONLY`
 - `MDB_NOSUBDIR` → `FDS_NOSUBDIR`
-- `MDB_DUPSORT` → `FDS_DUPSORT`
+- `FDS_DUPSORT` → `FDS_DUPSORT`
 
 ## Internal Constants
 

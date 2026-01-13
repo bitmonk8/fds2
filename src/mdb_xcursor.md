@@ -16,7 +16,7 @@ Implements nested cursor support for DUPSORT databases, enabling navigation thro
 - `XCURSOR_REFRESH(mc, top, mp)`: Update xcursor's sub-page pointer after node movement
 
 **Usage Pattern:**
-1. Parent cursor positions on key with MDB_DUPSORT database
+1. Parent cursor positions on key with FDS_DUPSORT database
 2. If key has duplicates (F_DUPDATA flag), xcursor is auto-initialized
 3. Operations like MDB_NEXT_DUP, MDB_PREV_DUP navigate via xcursor
 4. `fds_cursor_count()` returns `mx_db.md_entries` for duplicate count
@@ -63,6 +63,6 @@ Level 3: Duplicate Sub-Database (xcursor's mx_cursor)
 - `md_dcmp` in xcursor is always NULL (no nested duplicates)
 
 **Key Invariants:**
-- xcursor only exists for databases with MDB_DUPSORT flag
+- xcursor only exists for databases with FDS_DUPSORT flag
 - `mx_cursor.mc_flags & C_SUB` always set for sub-cursors
 - After delete of last duplicate, xcursor becomes uninitialized

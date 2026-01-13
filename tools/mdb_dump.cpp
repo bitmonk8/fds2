@@ -48,12 +48,12 @@ typedef struct flagbit {
 } flagbit;
 
 flagbit dbflags[] = {
-	{ MDB_REVERSEKEY, (const char *)"reversekey" },
-	{ MDB_DUPSORT, (const char *)"dupsort" },
-	{ MDB_INTEGERKEY, (const char *)"integerkey" },
-	{ MDB_DUPFIXED, (const char *)"dupfixed" },
-	{ MDB_INTEGERDUP, (const char *)"integerdup" },
-	{ MDB_REVERSEDUP, (const char *)"reversedup" },
+	{ FDS_REVERSEKEY, (const char *)"reversekey" },
+	{ FDS_DUPSORT, (const char *)"dupsort" },
+	{ FDS_INTEGERKEY, (const char *)"integerkey" },
+	{ FDS_DUPFIXED, (const char *)"dupfixed" },
+	{ FDS_INTEGERDUP, (const char *)"integerdup" },
+	{ FDS_REVERSEDUP, (const char *)"reversedup" },
 	{ 0, nullptr }
 };
 
@@ -128,7 +128,7 @@ static int dumpit(FDS_txn *txn, FDS_tid dbi, char *name)
 		printf("mapaddr=%p\n", info.me_mapaddr);
 	printf("maxreaders=%u\n", info.me_maxreaders);
 
-	if (flags & MDB_DUPSORT)
+	if (flags & FDS_DUPSORT)
 		printf("duplicates=1\n");
 
 	for (int i = 0; dbflags[i].bit; i++)

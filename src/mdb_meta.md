@@ -13,7 +13,7 @@ Defines meta page structures that serve as the root of database snapshots in LMD
   - `md_depth` - Tree depth (1 = root is leaf)
   - `md_branch_pages`, `md_leaf_pages`, `md_overflow_pages` - Page counts
   - `md_entries` - Total key/value count
-  - `md_flags` - Database flags (e.g., `MDB_DUPSORT`, `MDB_INTEGERKEY`)
+  - `md_flags` - Database flags (e.g., `FDS_DUPSORT`, `FDS_INTEGERKEY`)
   - `md_pad` - Also serves as key size for `LEAF2` pages
 
 - **`MDB_meta`** - Meta page content (stored in pages 0 and 1):

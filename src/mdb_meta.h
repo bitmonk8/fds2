@@ -46,8 +46,8 @@ struct MDB_db {
 #define MDB_VALID	0x8000		/**< DB handle is valid, for me_dbflags */
 #define PERSISTENT_FLAGS	(0xffff & ~(MDB_VALID))
 	/** #fds_table_open() flags */
-#define VALID_FLAGS	(MDB_REVERSEKEY|MDB_DUPSORT|MDB_INTEGERKEY|MDB_DUPFIXED|\
-	MDB_INTEGERDUP|MDB_REVERSEDUP|MDB_CREATE)
+#define VALID_FLAGS	(FDS_REVERSEKEY|FDS_DUPSORT|FDS_INTEGERKEY|FDS_DUPFIXED|\
+	FDS_INTEGERDUP|FDS_REVERSEDUP|FDS_CREATE)
 
 /*============================================================================
  * Database Index Constants

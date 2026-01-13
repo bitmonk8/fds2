@@ -1,5 +1,5 @@
 /* test_fds_cursor_put.cpp - doctest conversion of mtest5.c
- * Tests: cursor put operations (fds_cursor_put), MDB_NODUPDATA with cursors,
+ * Tests: cursor put operations (fds_cursor_put), FDS_NODUPDATA with cursors,
  * cursor deletion.
  */
 #include "test_utils.h"
@@ -14,13 +14,13 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("Cursor put with MDB_NODUPDATA") {
+TEST_CASE("Cursor put with FDS_NODUPDATA") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
     FDS_cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "cursor_put_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     char kbuf[] = "testkey";
@@ -29,8 +29,8 @@ TEST_CASE("Cursor put with MDB_NODUPDATA") {
     char dbuf[] = "testdata";
     FDS_val data = {strlen(dbuf) + 1, dbuf};
 
-    // Insert using cursor with MDB_NODUPDATA
-    REQUIRE(fds_cursor_put(cursor, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    // Insert using cursor with FDS_NODUPDATA
+    REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == MDB_SUCCESS);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -49,7 +49,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     FDS_cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "cursor_put_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     char kbuf[] = "key";
@@ -59,16 +59,16 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     FDS_val data = {strlen(dbuf) + 1, dbuf};
 
     // First insert should succeed
-    REQUIRE(fds_cursor_put(cursor, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == MDB_SUCCESS);
 
     // Second insert with same key+data should return MDB_KEYEXIST
-    const int rc = fds_cursor_put(cursor, &key, &data, MDB_NODUPDATA);
+    const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
     CHECK(rc == MDB_KEYEXIST);
 
     // Different data with same key should succeed
     char dbuf2[] = "different";
     FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(fds_cursor_put(cursor, &key, &data2, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_put(cursor, &key, &data2, FDS_NODUPDATA) == MDB_SUCCESS);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -87,7 +87,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
     FDS_cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "cursor_put_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     char kval[sizeof(int)];
@@ -110,7 +110,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NODUPDATA);
+        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
         // May get duplicates due to random values
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
@@ -133,7 +133,7 @@ TEST_CASE("Deletion of specific duplicates") {
     FDS_cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "cursor_put_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     char kbuf[] = "key";
@@ -142,15 +142,15 @@ TEST_CASE("Deletion of specific duplicates") {
     // Insert three data values for same key using cursor
     char dbuf1[] = "data1";
     FDS_val data1 = {strlen(dbuf1) + 1, dbuf1};
-    REQUIRE(fds_cursor_put(cursor, &key, &data1, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_put(cursor, &key, &data1, FDS_NODUPDATA) == MDB_SUCCESS);
 
     char dbuf2[] = "data2";
     FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(fds_cursor_put(cursor, &key, &data2, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_put(cursor, &key, &data2, FDS_NODUPDATA) == MDB_SUCCESS);
 
     char dbuf3[] = "data3";
     FDS_val data3 = {strlen(dbuf3) + 1, dbuf3};
-    REQUIRE(fds_cursor_put(cursor, &key, &data3, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_put(cursor, &key, &data3, FDS_NODUPDATA) == MDB_SUCCESS);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -187,7 +187,7 @@ TEST_CASE("Cursor navigation after deletion") {
     FDS_cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "cursor_put_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     // Insert entries with multiple keys
@@ -200,7 +200,7 @@ TEST_CASE("Cursor navigation after deletion") {
             char dbuf[16];
             snprintf(dbuf, sizeof(dbuf), "data%d_%d", k, d);
             FDS_val data = {strlen(dbuf) + 1, dbuf};
-            REQUIRE(fds_cursor_put(cursor, &key, &data, MDB_NODUPDATA) ==
+            REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) ==
                     MDB_SUCCESS);
         }
     }
@@ -262,9 +262,9 @@ TEST_CASE("Full mtest5.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with fds_cursor_put() and MDB_NODUPDATA
+    // Phase 1: Insert with fds_cursor_put() and FDS_NODUPDATA
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id2", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "id2", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     char sval[32];
@@ -281,7 +281,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NODUPDATA);
+        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {

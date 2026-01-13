@@ -4,7 +4,7 @@
  *
  * Covers:
  * - fds_db_copy()
- * - fds_db_copy2() with MDB_CP_COMPACT
+ * - fds_db_copy2() with FDS_CP_COMPACT
  * - fds_db_sync()
  */
 
@@ -95,7 +95,7 @@ TEST_CASE("fds_db_sync basic") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     populate_db(tenv.env, tenv.dbi, 100);
@@ -136,7 +136,7 @@ TEST_CASE("fds_db_copy basic") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     constexpr int RECORD_COUNT = 50;
@@ -164,7 +164,7 @@ TEST_CASE("fds_db_copy2 with flags") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     constexpr int RECORD_COUNT = 100;
@@ -192,10 +192,10 @@ TEST_CASE("fds_db_copy2 with flags") {
         verify_copy(COPY2_DIR, REMAINING);
     }
 
-    SUBCASE("copy2 with compaction (MDB_CP_COMPACT)") {
+    SUBCASE("copy2 with compaction (FDS_CP_COMPACT)") {
         REQUIRE(mkdir(COMPACT_DIR, 0755) == 0);
         // fds_db_copy2 expects a directory path
-        const int rc = fds_db_copy2(tenv.env, COMPACT_DIR, MDB_CP_COMPACT);
+        const int rc = fds_db_copy2(tenv.env, COMPACT_DIR, FDS_CP_COMPACT);
         CHECK(rc == MDB_SUCCESS);
 
         verify_copy(COMPACT_DIR, REMAINING);
@@ -211,7 +211,7 @@ TEST_CASE("fds_db_copy with empty database") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Copy empty database
@@ -232,7 +232,7 @@ TEST_CASE("fds_db_sync on read-only env") {
 
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-        tenv.open_dbi(txn, nullptr, MDB_CREATE);
+        tenv.open_dbi(txn, nullptr, FDS_CREATE);
         REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
         populate_db(tenv.env, tenv.dbi, 10);
@@ -244,7 +244,7 @@ TEST_CASE("fds_db_sync on read-only env") {
 
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-        tenv.open_dbi(txn, nullptr, MDB_CREATE);
+        tenv.open_dbi(txn, nullptr, FDS_CREATE);
         REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
         populate_db(tenv.env, tenv.dbi, 10);
@@ -262,7 +262,7 @@ TEST_CASE("fds_db_copy to invalid path") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Try to copy to non-existent directory - should fail

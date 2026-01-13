@@ -176,12 +176,12 @@ TEST_CASE("fds_cursor_del deletes current record") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
+TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Insert key with multiple duplicates
     const char *k = "key1";
@@ -196,7 +196,7 @@ TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
     }
 
-    // Position cursor and delete all duplicates with MDB_NODUPDATA
+    // Position cursor and delete all duplicates with FDS_NODUPDATA
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
@@ -205,7 +205,7 @@ TEST_CASE("fds_cursor_del with MDB_NODUPDATA deletes all duplicates") {
     key.mv_data = const_cast<char *>(k);
 
     REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_del(cursor, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_del(cursor, FDS_NODUPDATA) == MDB_SUCCESS);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -259,7 +259,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Insert key with 5 duplicate values
     const char *k = "key1";
@@ -293,7 +293,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
 
 TEST_CASE("fds_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
     // Documentation states: "This call is only valid on databases that
-    // support sorted duplicate data items #MDB_DUPSORT"
+    // support sorted duplicate data items #FDS_DUPSORT"
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -327,7 +327,7 @@ TEST_CASE("fds_cursor_count fails without positioning") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Insert a record
     FDS_val key, data;

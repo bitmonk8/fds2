@@ -494,9 +494,9 @@ constexpr uint32_t MDB_MAGIC = 0xBEEFC0DE;
 	 *	know what you are doing, and liblmdb <= 0.9.10 can break when
 	 *	modifying a DB with keys/dupsort data bigger than its max.
 	 *
-	 *	Data items in an #MDB_DUPSORT database are also limited to
+	 *	Data items in an #FDS_DUPSORT database are also limited to
 	 *	this size, since they're actually keys of a sub-DB.  Keys and
-	 *	#MDB_DUPSORT data items must fit on a node in a regular page.
+	 *	#FDS_DUPSORT data items must fit on a node in a regular page.
 	 */
 #ifndef MDB_MAXKEYSIZE
 #define MDB_MAXKEYSIZE	 ((MDB_DEVEL) ? 0 : 511)
@@ -532,7 +532,7 @@ constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 	// Buffer for hex-formatted DUPSORT data output
 	/**	A data value buffer.
 	 *	@ingroup debug
-	 *	This is used for printing a hex dump of a #MDB_DUPSORT value's contents.
+	 *	This is used for printing a hex dump of a #FDS_DUPSORT value's contents.
 	 */
 #define DDBUF	char dbuf[DKBUF_MAXKEYSIZE*2+1+2]
 	// Convert key to hex string using DKBUF buffer

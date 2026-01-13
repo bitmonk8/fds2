@@ -36,7 +36,7 @@ fds_db_set_max_tables(env, count)     // Set max named databases
 // Runtime
 fds_db_sync(env, force)      // Flush buffers to disk
 fds_db_copy(env, path)       // Backup environment to path
-fds_db_copy2(env, path, MDB_CP_COMPACT)  // Backup with compaction
+fds_db_copy2(env, path, FDS_CP_COMPACT)  // Backup with compaction
 fds_db_stat(env, &stat)      // Get B-tree statistics
 fds_db_info(env, &info)      // Get environment info
 ```
@@ -104,20 +104,20 @@ fds_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT o
 ```
 
 **Database Flags** (`fds_table_open`):
-- `MDB_CREATE` - Create if not exists
-- `MDB_DUPSORT` - Allow duplicate keys (sorted data values)
-- `MDB_DUPFIXED` - Fixed-size duplicate data items (with DUPSORT)
-- `MDB_INTEGERKEY` - Keys are native integers
-- `MDB_INTEGERDUP` - Duplicate data are native integers
-- `MDB_REVERSEKEY` - Compare keys in reverse order
-- `MDB_REVERSEDUP` - Compare data in reverse order
+- `FDS_CREATE` - Create if not exists
+- `FDS_DUPSORT` - Allow duplicate keys (sorted data values)
+- `FDS_DUPFIXED` - Fixed-size duplicate data items (with DUPSORT)
+- `FDS_INTEGERKEY` - Keys are native integers
+- `FDS_INTEGERDUP` - Duplicate data are native integers
+- `FDS_REVERSEKEY` - Compare keys in reverse order
+- `FDS_REVERSEDUP` - Compare data in reverse order
 
 **Write Flags** (`fds_put`):
-- `MDB_NOOVERWRITE` - Don't replace existing key
-- `MDB_NODUPDATA` - Don't add duplicate key+data (DUPSORT only)
-- `MDB_RESERVE` - Reserve space, return pointer (caller fills in data)
-- `MDB_APPEND` - Append mode (keys must be in order)
-- `MDB_APPENDDUP` - Append duplicate data (must be in order)
+- `FDS_NOOVERWRITE` - Don't replace existing key
+- `FDS_NODUPDATA` - Don't add duplicate key+data (DUPSORT only)
+- `FDS_RESERVE` - Reserve space, return pointer (caller fills in data)
+- `FDS_APPEND` - Append mode (keys must be in order)
+- `FDS_APPENDDUP` - Append duplicate data (must be in order)
 
 ### Cursor Operations
 

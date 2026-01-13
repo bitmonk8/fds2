@@ -21,7 +21,7 @@ TEST_CASE("fds_cmp with default comparator") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Need a read txn to use fds_cmp
@@ -81,13 +81,13 @@ TEST_CASE("fds_cmp with default comparator") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_cmp with MDB_REVERSEKEY") {
+TEST_CASE("fds_cmp with FDS_REVERSEKEY") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     // Open with REVERSEKEY - compares from end of keys
-    tenv.open_dbi(txn, "reverse", MDB_CREATE | MDB_REVERSEKEY);
+    tenv.open_dbi(txn, "reverse", FDS_CREATE | FDS_REVERSEKEY);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
@@ -108,12 +108,12 @@ TEST_CASE("fds_cmp with MDB_REVERSEKEY") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_cmp with MDB_INTEGERKEY") {
+TEST_CASE("fds_cmp with FDS_INTEGERKEY") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "integer", MDB_CREATE | MDB_INTEGERKEY);
+    tenv.open_dbi(txn, "integer", FDS_CREATE | FDS_INTEGERKEY);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
@@ -159,7 +159,7 @@ TEST_CASE("fds_dcmp with default comparator") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort", FDS_CREATE | FDS_DUPSORT);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
@@ -185,12 +185,12 @@ TEST_CASE("fds_dcmp with default comparator") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_dcmp with MDB_REVERSEDUP") {
+TEST_CASE("fds_dcmp with FDS_REVERSEDUP") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "revdup", MDB_CREATE | MDB_DUPSORT | MDB_REVERSEDUP);
+    tenv.open_dbi(txn, "revdup", FDS_CREATE | FDS_DUPSORT | FDS_REVERSEDUP);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
@@ -211,13 +211,13 @@ TEST_CASE("fds_dcmp with MDB_REVERSEDUP") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_dcmp with MDB_INTEGERDUP") {
+TEST_CASE("fds_dcmp with FDS_INTEGERDUP") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn, "intdup",
-                  MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED | MDB_INTEGERDUP);
+                  FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED | FDS_INTEGERDUP);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
@@ -254,7 +254,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
 
     // Insert keys in arbitrary order
     const char *keys[] = {"zebra", "apple", "banana", "cherry", "date"};
@@ -298,7 +298,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "duptest", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "duptest", FDS_CREATE | FDS_DUPSORT);
 
     // Insert duplicates in arbitrary order
     const char *dups[] = {"value_c", "value_a", "value_e", "value_b", "value_d"};

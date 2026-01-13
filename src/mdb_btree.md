@@ -36,8 +36,8 @@ Implements B-tree structural operations for maintaining tree balance after inser
 - Recursively rebalances parent after merge
 
 **Flags:**
-- `MDB_APPEND` - Optimizes split for sequential inserts (empties right page)
-- `MDB_RESERVE` - Returns pointer to allocated data area
+- `FDS_APPEND` - Optimizes split for sequential inserts (empties right page)
+- `FDS_RESERVE` - Returns pointer to allocated data area
 - `MDB_SPLIT_REPLACE` - Internal flag for key replacement during split
 
 ## Internal

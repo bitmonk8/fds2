@@ -1,5 +1,5 @@
 /* test_mdb_subdbs.cpp - doctest conversion of mtest2.c
- * Tests: named sub-databases with MDB_CREATE flag, MDB_MAXDBS environment option,
+ * Tests: named sub-databases with FDS_CREATE flag, MDB_MAXDBS environment option,
  * cursor navigation in sub-databases.
  */
 #include "test_utils.h"
@@ -14,13 +14,13 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("Named sub-database creation with MDB_CREATE") {
+TEST_CASE("Named sub-database creation with FDS_CREATE") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id1", MDB_CREATE);
+    tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     // Verify we can put data in the named database
     char kbuf[] = "testkey";
@@ -39,7 +39,7 @@ TEST_CASE("Named sub-database creation with MDB_CREATE") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Opening sub-database without MDB_CREATE fails") {
+TEST_CASE("Opening sub-database without FDS_CREATE fails") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
@@ -47,20 +47,20 @@ TEST_CASE("Opening sub-database without MDB_CREATE fails") {
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
-    // Try to open non-existent database without MDB_CREATE
+    // Try to open non-existent database without FDS_CREATE
     const int rc = fds_table_open(txn, "nonexistent", 0, &dbi);
     CHECK(rc == MDB_NOTFOUND);
 
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
+TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id1", MDB_CREATE);
+    tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -82,7 +82,7 @@ TEST_CASE("Put with MDB_NOOVERWRITE in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicates++;
             data.mv_size = sizeof(sval);
@@ -110,7 +110,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id1", MDB_CREATE);
+    tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     char kbuf[32];
     char dbuf[64];
@@ -149,7 +149,7 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id1", MDB_CREATE);
+    tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     char kbuf[32];
     char dbuf[64];
@@ -192,7 +192,7 @@ TEST_CASE("Deletion in named sub-database") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id1", MDB_CREATE);
+    tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -215,7 +215,7 @@ TEST_CASE("Deletion in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -261,9 +261,9 @@ TEST_CASE("Multiple named sub-databases") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     // Open multiple named databases
-    REQUIRE(fds_table_open(txn, "db1", MDB_CREATE, &dbi1) == MDB_SUCCESS);
-    REQUIRE(fds_table_open(txn, "db2", MDB_CREATE, &dbi2) == MDB_SUCCESS);
-    REQUIRE(fds_table_open(txn, "db3", MDB_CREATE, &dbi3) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db3", FDS_CREATE, &dbi3) == MDB_SUCCESS);
 
     // Put different data in each
     char kbuf[] = "key";
@@ -314,11 +314,11 @@ TEST_CASE("MDB_MAXDBS limit enforcement") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
 
     // First two should succeed
-    REQUIRE(fds_table_open(txn, "db1", MDB_CREATE, &dbi1) == MDB_SUCCESS);
-    REQUIRE(fds_table_open(txn, "db2", MDB_CREATE, &dbi2) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == MDB_SUCCESS);
 
     // Third should fail with MDB_DBS_FULL
-    const int rc = fds_table_open(txn, "db3", MDB_CREATE, &dbi3);
+    const int rc = fds_table_open(txn, "db3", FDS_CREATE, &dbi3);
     CHECK(rc == MDB_DBS_FULL);
 
     fds_txn_abort(txn);
@@ -344,9 +344,9 @@ TEST_CASE("Full mtest2.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with MDB_NOOVERWRITE in named sub-database
+    // Phase 1: Insert with FDS_NOOVERWRITE in named sub-database
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id1", MDB_CREATE);
+    tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     char sval[32] = "";
     int duplicateCount = 0;
@@ -359,7 +359,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);

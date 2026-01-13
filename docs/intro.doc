@@ -41,7 +41,7 @@ view of the data.
 Once a transaction has been created, a database can be opened within it
 using #mdb_dbi_open(). If only one database will ever be used in the
 environment, a NULL can be passed as the database name. For named
-databases, the #MDB_CREATE flag must be used to create the database
+databases, the #FDS_CREATE flag must be used to create the database
 if it doesn't already exist. Also, #mdb_env_set_maxdbs() must be
 called after #mdb_env_create() and before #mdb_env_open() to set the
 maximum number of named databases you want to support.
@@ -84,7 +84,7 @@ For more cursor operations, see the \ref mdb docs.
 
 When using #mdb_cursor_put(), either the function will position the
 cursor for you based on the \b key, or you can use operation
-#MDB_CURRENT to use the current position of the cursor. Note that
+#FDS_CURRENT to use the current position of the cursor. Note that
 \b key must then match the current position's key.
 
 @subsection summary Summarizing the Opening
@@ -144,8 +144,8 @@ transactions, however, and they may continue to be opened at any time.
 for multiple key/value pairs with identical keys. If there are multiple
 values for a key, #mdb_get() will only return the first value.
 
-When multiple values for one key are required, pass the #MDB_DUPSORT
-flag to #mdb_dbi_open(). In an #MDB_DUPSORT database, by default
+When multiple values for one key are required, pass the #FDS_DUPSORT
+flag to #mdb_dbi_open(). In an #FDS_DUPSORT database, by default
 #mdb_put() will not replace the value for a key if the key existed
 already. Instead it will add the new value to the key. In addition,
 #mdb_del() will pay attention to the value field too, allowing for

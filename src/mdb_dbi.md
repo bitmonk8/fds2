@@ -11,7 +11,7 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 **Key Functions (declared in lmdb.h):**
 - `fds_table_open(txn, name, flags, &dbi)`: Open/create named database
   - `name=NULL` returns MAIN_TID
-  - `flags`: MDB_CREATE (create if missing), MDB_DUPSORT, MDB_INTEGERKEY, etc.
+  - `flags`: FDS_CREATE (create if missing), FDS_DUPSORT, FDS_INTEGERKEY, etc.
   - Returns MDB_DBS_FULL if max databases reached
 
 - `fds_table_close(env, dbi)`: Close database handle (invalidates in all transactions)
@@ -30,12 +30,12 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 - `fds_table_drop(txn, dbi, del)`: Empty database; if del=1, also delete and close it
 
 **Persistent Flags:**
-- `MDB_REVERSEKEY`: Reverse string key comparison
-- `MDB_DUPSORT`: Allow duplicate keys with sorted values
-- `MDB_INTEGERKEY`: Keys are native integers
-- `MDB_DUPFIXED`: Fixed-size duplicate values
-- `MDB_INTEGERDUP`: Duplicate values are integers
-- `MDB_REVERSEDUP`: Reverse duplicate value comparison
+- `FDS_REVERSEKEY`: Reverse string key comparison
+- `FDS_DUPSORT`: Allow duplicate keys with sorted values
+- `FDS_INTEGERKEY`: Keys are native integers
+- `FDS_DUPFIXED`: Fixed-size duplicate values
+- `FDS_INTEGERDUP`: Duplicate values are integers
+- `FDS_REVERSEDUP`: Reverse duplicate value comparison
 
 ## Internal
 **Database Registry Architecture:**
@@ -58,7 +58,7 @@ FDS_txn (transaction-local view):
 1. If name=NULL, return MAIN_TID with updated flags
 2. Check if already open by scanning `mt_dbxs[].md_name`
 3. Search MAIN_TID for database record (stored as F_SUBDATA node)
-4. If MDB_CREATE and not found: create new MDB_db record
+4. If FDS_CREATE and not found: create new MDB_db record
 5. Register in first available slot, set default comparators
 
 **fds_default_cmp():**

@@ -154,7 +154,7 @@ struct TestEnv {
      *
      * @param txn    Transaction handle
      * @param name   Database name (nullptr for main db)
-     * @param flags  Database flags (e.g., MDB_CREATE, MDB_DUPSORT)
+     * @param flags  Database flags (e.g., FDS_CREATE, FDS_DUPSORT)
      */
     void open_dbi(FDS_txn *txn, const char *name = nullptr,
                   unsigned int flags = 0) {

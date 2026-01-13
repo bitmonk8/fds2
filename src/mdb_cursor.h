@@ -125,7 +125,7 @@ constexpr bool operator!(CursorFlags a) noexcept {
 
 	/** Cursors are used for all DB operations.
 	 *	A cursor holds a path of (page pointer, key index) from the DB
-	 *	root to a position in the DB, plus other state. #MDB_DUPSORT
+	 *	root to a position in the DB, plus other state. #FDS_DUPSORT
 	 *	cursors include an xcursor to the current data item. Write txns
 	 *	track their cursors and keep them up to date when data moves.
 	 *	Exception: An xcursor's pointer to a #P_SUBP page can be stale.
@@ -139,7 +139,7 @@ struct FDS_cursor {
 	FDS_cursor	*mc_next;
 	/** Backup of the original cursor if this cursor is a shadow */
 	FDS_cursor	*mc_backup;
-	/** Context used for databases with #MDB_DUPSORT, otherwise NULL */
+	/** Context used for databases with #FDS_DUPSORT, otherwise NULL */
 	struct MDB_xcursor	*mc_xcursor;
 	/** The transaction that owns this cursor */
 	FDS_txn		*mc_txn;

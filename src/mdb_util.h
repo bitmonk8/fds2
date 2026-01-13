@@ -28,7 +28,7 @@ int fds_cmp_long(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at aligned unsigned int's.
  *
- *	This is also set as #MDB_INTEGERDUP|#MDB_DUPFIXED's #MDB_dbx.%md_dcmp,
+ *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #MDB_dbx.%md_dcmp,
  *	but #fds_cmp_clong() is called instead if the data type is #mdb_size_t.
  */
 int fds_cmp_int(const FDS_val *a, const FDS_val *b);
@@ -51,7 +51,7 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 # define fds_cmp_clong fds_cmp_cint
 #endif
 
-/** True if we need #fds_cmp_clong() instead of \b cmp for #MDB_INTEGERDUP */
+/** True if we need #fds_cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < MDB_SIZE_MAX && \
 	 (cmp) == fds_cmp_int && (ksize) == sizeof(mdb_size_t))

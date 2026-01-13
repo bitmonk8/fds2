@@ -337,7 +337,7 @@ again:
 }
 
 // Purpose: Copy environment with compaction, removing free pages and defragmenting data
-// Public: Called via fds_db_copyfd2 with MDB_CP_COMPACT flag; produces minimal-size copy
+// Public: Called via fds_db_copyfd2 with FDS_CP_COMPACT flag; produces minimal-size copy
 // Internal: Spawns writer thread, traverses B-tree via fds_db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 	/** Copy environment with compaction. */
@@ -475,7 +475,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 }
 
 // Purpose: Copy environment as-is without compaction, preserving free pages and layout
-// Public: Called via fds_db_copyfd2 without MDB_CP_COMPACT; fast but preserves fragmentation
+// Public: Called via fds_db_copyfd2 without FDS_CP_COMPACT; fast but preserves fragmentation
 // Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
 //   uses MAX_WRITE chunks to handle platform write size limits
 	/** Copy environment as-is. */
@@ -588,12 +588,12 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 }
 
 // Purpose: Copy environment to file descriptor with optional compaction
-// Public: Entry point for fd-based copy; MDB_CP_COMPACT flag selects compacting vs direct copy
+// Public: Entry point for fd-based copy; FDS_CP_COMPACT flag selects compacting vs direct copy
 // Internal: Dispatches to fds_db_copyfd1 (compact) or fds_db_copyfd0 (direct) based on flags
 int ESECT
 fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
 {
-	if (flags & MDB_CP_COMPACT)
+	if (flags & FDS_CP_COMPACT)
 		return fds_db_copyfd1(env, fd);
 	else
 		return fds_db_copyfd0(env, fd);
@@ -609,7 +609,7 @@ fds_db_copyfd(FDS_db *env, HANDLE fd)
 }
 
 // Purpose: Copy environment to filesystem path with optional compaction
-// Public: Primary path-based copy API; creates file at path, MDB_CP_COMPACT for compaction
+// Public: Primary path-based copy API; creates file at path, FDS_CP_COMPACT for compaction
 // Internal: Opens destination file (mode 0666), delegates to fds_db_copyfd2, closes fd
 int ESECT
 fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)

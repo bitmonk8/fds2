@@ -473,7 +473,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 	int split_indx = 0;
 	int did_split = 0;
 
-	if (nflags & MDB_APPEND) {
+	if (nflags & FDS_APPEND) {
 		mn.mc_ki[mn.mc_top] = 0;
 		sepkey = *newkey;
 		split_indx = newindx;
@@ -656,7 +656,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
 		return rc;
 	}
-	if (nflags & MDB_APPEND) {
+	if (nflags & FDS_APPEND) {
 		mc->mc_pg[mc->mc_top] = rp;
 		mc->mc_ki[mc->mc_top] = 0;
 		rc = mdb_node_add(mc, 0, newkey, newdata, newpgno, nflags);
@@ -741,7 +741,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 				}
 			}
 		}
-		if (nflags & MDB_RESERVE) {
+		if (nflags & FDS_RESERVE) {
 			MDB_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!(node->mn_flags & F_BIGDATA))
 				newdata->mv_data = NODEDATA(node);

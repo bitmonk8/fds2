@@ -1,5 +1,5 @@
 /* test_mdb_dupfixed.cpp - doctest conversion of mtest4.c
- * Tests: fixed-size duplicates (MDB_DUPSORT | MDB_DUPFIXED),
+ * Tests: fixed-size duplicates (FDS_DUPSORT | FDS_DUPFIXED),
  * MDB_NEXT_MULTIPLE cursor operation, B-tree splits/merges with duplicates.
  */
 #include "test_utils.h"
@@ -14,12 +14,12 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("MDB_DUPFIXED database creation") {
+TEST_CASE("FDS_DUPFIXED database creation") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "dupfixed_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     // Insert multiple fixed-size data values for same key
     char kbuf[4];
@@ -44,12 +44,12 @@ TEST_CASE("MDB_DUPFIXED database creation") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
+TEST_CASE("FDS_NODUPDATA with DUPFIXED prevents duplicate data") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "dupfixed_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     char kbuf[4];
     memcpy(kbuf, "001", 4);
@@ -60,15 +60,15 @@ TEST_CASE("MDB_NODUPDATA with DUPFIXED prevents duplicate data") {
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == MDB_SUCCESS);
 
     // Same data again should return MDB_KEYEXIST
-    const int duplicatePutRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int duplicatePutRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     CHECK(duplicatePutRc == MDB_KEYEXIST);
 
     // Different data should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 200);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 }
@@ -78,7 +78,7 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupfixed_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "dupfixed_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     char kbuf[4];
     memcpy(kbuf, "001", 4);
@@ -133,7 +133,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
 
     // Phase 1: Fill one page with duplicates
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id4", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "id4", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     char kval[sizeof(int)];
     memcpy(kval, "001", 4);
@@ -145,7 +145,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
         if (insertRc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {
@@ -162,21 +162,21 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     // Phase 2: Test split branch 1 - new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    const int lowerHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int lowerHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     CHECK((lowerHalfSplitRc == MDB_SUCCESS || lowerHalfSplitRc == MDB_KEYEXIST));
     fds_txn_abort(txn);
 
     // Phase 3: Test split branch 2 - new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    const int splitPointRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int splitPointRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     CHECK((splitPointRc == MDB_SUCCESS || splitPointRc == MDB_KEYEXIST));
     fds_txn_abort(txn);
 
     // Phase 4: Test split branch 3 - new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    const int upperHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int upperHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     CHECK((upperHalfSplitRc == MDB_SUCCESS || upperHalfSplitRc == MDB_KEYEXIST));
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -199,7 +199,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     // Insert all values
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id4", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "id4", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     char kval[sizeof(int)];
     memcpy(kval, "001", 4);
@@ -210,7 +210,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
         CHECK((insertRc == MDB_SUCCESS || insertRc == MDB_KEYEXIST));
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
@@ -283,9 +283,9 @@ TEST_CASE("Full mtest4.c workflow replication") {
         values[i] = i * 5;
     }
 
-    // Phase 1: Insert with MDB_DUPSORT | MDB_DUPFIXED and MDB_NODUPDATA
+    // Phase 1: Insert with FDS_DUPSORT | FDS_DUPFIXED and FDS_NODUPDATA
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id4", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "id4", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     char kval[sizeof(int)];
     memcpy(kval, "001", 4);
@@ -297,7 +297,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
         if (insertRc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {
@@ -333,19 +333,19 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Branch 1: new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    (void)fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    (void)fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     fds_txn_abort(txn);
 
     // Branch 2: new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    (void)fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    (void)fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     fds_txn_abort(txn);
 
     // Branch 3: new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    (void)fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    (void)fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Phase 4: MDB_NEXT_MULTIPLE test

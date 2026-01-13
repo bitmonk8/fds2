@@ -77,7 +77,7 @@ TEST_CASE("fds_reader_list with active reader") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start a read transaction (creates a reader slot)
@@ -102,7 +102,7 @@ TEST_CASE("fds_reader_list with multiple readers") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start multiple read transactions
@@ -134,7 +134,7 @@ TEST_CASE("fds_reader_list callback can stop enumeration") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start multiple read transactions
@@ -187,7 +187,7 @@ TEST_CASE("fds_reader_check with active readers") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start an active read transaction
@@ -232,7 +232,7 @@ TEST_CASE("fds_reader_list after reader closes") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Start and immediately abort a read transaction
@@ -267,7 +267,7 @@ TEST_CASE("reader slot reuse after abort") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, nullptr, MDB_CREATE);
+    tenv.open_dbi(txn, nullptr, FDS_CREATE);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
     // Create and abort multiple readers, then create new ones

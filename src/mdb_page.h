@@ -39,8 +39,8 @@ enum class PageFlags : uint16_t {
 	Overflow = 0x04,		/**< overflow page */
 	Meta     = 0x08,		/**< meta page */
 	Dirty    = 0x10,		/**< dirty page, also set for subpage pages */
-	Leaf2    = 0x20,		/**< for #MDB_DUPFIXED records */
-	Subp     = 0x40,		/**< for #MDB_DUPSORT sub-pages */
+	Leaf2    = 0x20,		/**< for #FDS_DUPFIXED records */
+	Subp     = 0x40,		/**< for #FDS_DUPSORT sub-pages */
 	Loose    = 0x4000,		/**< page was dirtied then freed, can be reused */
 	Keep     = 0x8000		/**< leave this page alone during spill */
 };
@@ -105,7 +105,7 @@ constexpr bool operator!(PageFlags a) noexcept {
  *
  * #P_BRANCH and #P_LEAF pages have unsorted '#MDB_node's at the end, with
  * sorted #mp_ptrs[] entries referring to them. Exception: #P_LEAF2 pages
- * omit mp_ptrs and pack sorted #MDB_DUPFIXED values after the page header.
+ * omit mp_ptrs and pack sorted #FDS_DUPFIXED values after the page header.
  *
  * #P_OVERFLOW records occupy one or more contiguous pages where only the
  * first has a page header. They hold the real data of #F_BIGDATA nodes.
@@ -280,7 +280,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 // Purpose: Flag for mdb_page_split() indicating key replacement rather than insertion
-#define MDB_SPLIT_REPLACE	MDB_APPENDDUP	/**< newkey is not new */
+#define MDB_SPLIT_REPLACE	FDS_APPENDDUP	/**< newkey is not new */
 
 /*============================================================================
  * Page Function Declarations

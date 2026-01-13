@@ -233,7 +233,7 @@ fds_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 		mc->mc_flags ^= C_EOF;
 	}
 
-	if (mc->mc_db->md_flags & MDB_DUPSORT) {
+	if (mc->mc_db->md_flags & FDS_DUPSORT) {
 		MDB_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 		if (F_ISSET(dupLeaf->mn_flags, F_DUPDATA)) {
 			if (op == MDB_NEXT || op == MDB_NEXT_DUP) {
@@ -317,7 +317,7 @@ fds_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 
 	MDB_page *mp = mc->mc_pg[mc->mc_top];
 
-	if ((mc->mc_db->md_flags & MDB_DUPSORT) &&
+	if ((mc->mc_db->md_flags & FDS_DUPSORT) &&
 		mc->mc_ki[mc->mc_top] < NUMKEYS(mp)) {
 		MDB_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 		if (F_ISSET(dupLeaf->mn_flags, F_DUPDATA)) {
@@ -752,7 +752,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & MDB_DUPFIXED)) {
+		if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
 			rc = MDB_INCOMPATIBLE;
 			break;
 		}
@@ -766,7 +766,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & MDB_DUPFIXED)) {
+		if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
 			rc = MDB_INCOMPATIBLE;
 			break;
 		}
@@ -790,7 +790,7 @@ fetchm:
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & MDB_DUPFIXED)) {
+		if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
 			rc = MDB_INCOMPATIBLE;
 			break;
 		}
@@ -915,7 +915,7 @@ fds_cursor_touch(FDS_cursor *mc)
 
 // Purpose: Internal implementation of cursor put - insert or update key/data pair
 // Public: Returns MDB_SUCCESS, MDB_KEYEXIST (NOOVERWRITE), MDB_BAD_VALSIZE, or error
-// Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, MDB_MULTIPLE batch insert
+// Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, FDS_MULTIPLE batch insert
 int
 fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
     unsigned int flags)
@@ -941,10 +941,10 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	/* Check this first so counter will always be zero on any
 	 * early failures.
 	 */
-	if (flags & MDB_MULTIPLE) {
+	if (flags & FDS_MULTIPLE) {
 		dcount = (unsigned)data[1].mv_size;
 		data[1].mv_size = 0;
-		if (!F_ISSET(mc->mc_db->md_flags, MDB_DUPFIXED))
+		if (!F_ISSET(mc->mc_db->md_flags, FDS_DUPFIXED))
 			return MDB_INCOMPATIBLE;
 	}
 
@@ -958,10 +958,10 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		return MDB_BAD_VALSIZE;
 
 #if SIZE_MAX > MAXDATASIZE
-	if (data->mv_size > ((mc->mc_db->md_flags & MDB_DUPSORT) ? ENV_MAXKEY(env) : MAXDATASIZE))
+	if (data->mv_size > ((mc->mc_db->md_flags & FDS_DUPSORT) ? ENV_MAXKEY(env) : MAXDATASIZE))
 		return MDB_BAD_VALSIZE;
 #else
-	if ((mc->mc_db->md_flags & MDB_DUPSORT) && data->mv_size > ENV_MAXKEY(env))
+	if ((mc->mc_db->md_flags & FDS_DUPSORT) && data->mv_size > ENV_MAXKEY(env))
 		return MDB_BAD_VALSIZE;
 #endif
 
@@ -970,7 +970,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 
 	dkey.mv_size = 0;
 
-	if (flags & MDB_CURRENT) {
+	if (flags & FDS_CURRENT) {
 		if (!(mc->mc_flags & C_INITIALIZED))
 			return EINVAL;
 		rc = MDB_SUCCESS;
@@ -983,7 +983,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	} else {
 		int exact = 0;
 		FDS_val d2;
-		if (flags & MDB_APPEND) {
+		if (flags & FDS_APPEND) {
 			FDS_val k2;
 			rc = fds_cursor_last(mc, &k2, &d2);
 			if (rc == 0) {
@@ -999,7 +999,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		} else {
 			rc = fds_cursor_set(mc, key, &d2, MDB_SET, &exact);
 		}
-		if ((flags & MDB_NOOVERWRITE) && rc == 0) {
+		if ((flags & FDS_NOOVERWRITE) && rc == 0) {
 			DPRINTF(("duplicate key [%s]", DKEY(key)));
 			*data = d2;
 			return MDB_KEYEXIST;
@@ -1013,7 +1013,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 
 	/* Cursor is positioned, check for room in the dirty list */
 	if (!nospill) {
-		if (flags & MDB_MULTIPLE) {
+		if (flags & FDS_MULTIPLE) {
 			rdata = &xdata;
 			xdata.mv_size = data->mv_size * dcount;
 		} else {
@@ -1034,8 +1034,8 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		mc->mc_db->md_root = np->mp_pgno;
 		mc->mc_db->md_depth++;
 		*mc->mc_dbflag |= DB_DIRTY;
-		if ((mc->mc_db->md_flags & (MDB_DUPSORT|MDB_DUPFIXED))
-			== MDB_DUPFIXED)
+		if ((mc->mc_db->md_flags & (FDS_DUPSORT|FDS_DUPFIXED))
+			== FDS_DUPFIXED)
 			MP_FLAGS(np) |= P_LEAF2;
 		mc->mc_flags |= C_INITIALIZED;
 	} else {
@@ -1049,7 +1049,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	if (insert_key) {
 		/* The key does not exist */
 		DPRINTF(("inserting key at index %i", mc->mc_ki[mc->mc_top]));
-		if ((mc->mc_db->md_flags & MDB_DUPSORT) &&
+		if ((mc->mc_db->md_flags & FDS_DUPSORT) &&
 			LEAFSIZE(key, data) > env->me_nodemax)
 		{
 			/* Too big for a node, insert in sub-DB.  Set up an empty
@@ -1057,7 +1057,7 @@ fds_cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			 */
 			fp_flags = P_LEAF|P_DIRTY;
 			fp = (MDB_page *)env->me_pbuf;
-			fp->mp_pad = (uint16_t)data->mv_size; /* used if MDB_DUPFIXED */
+			fp->mp_pad = (uint16_t)data->mv_size; /* used if FDS_DUPFIXED */
 			MP_LOWER(fp) = MP_UPPER(fp) = (PAGEHDRSZ-PAGEBASE);
 			olddata.mv_size = PAGEHDRSZ;
 			goto prep_subDB;
@@ -1101,7 +1101,7 @@ more:
 		olddata.mv_data = NODEDATA(leaf);
 
 		/* DB has dups? */
-		if (F_ISSET(mc->mc_db->md_flags, MDB_DUPSORT)) {
+		if (F_ISSET(mc->mc_db->md_flags, FDS_DUPSORT)) {
 			/* Prepare (sub-)page/sub-DB to accept the new item,
 			 * if needed.  fp: old sub-page or a header faking
 			 * it.  mp: new (sub-)page.  offset: growth in page
@@ -1117,14 +1117,14 @@ more:
 			if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 				FDS_cmp_func *dcmp;
 				/* Just overwrite the current item */
-				if (flags == MDB_CURRENT)
+				if (flags == FDS_CURRENT)
 					goto current;
 				dcmp = mc->mc_dbx->md_dcmp;
 				if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
 					dcmp = fds_cmp_clong;
 				/* does data match? */
 				if (!dcmp(data, &olddata)) {
-					if (flags & (MDB_NODUPDATA|MDB_APPENDDUP))
+					if (flags & (FDS_NODUPDATA|FDS_APPENDDUP))
 						return MDB_KEYEXIST;
 					/* overwrite it */
 					goto current;
@@ -1138,7 +1138,7 @@ more:
 				MP_FLAGS(fp) = P_LEAF|P_DIRTY|P_SUBP;
 				MP_LOWER(fp) = (PAGEHDRSZ-PAGEBASE);
 				xdata.mv_size = PAGEHDRSZ + dkey.mv_size + data->mv_size;
-				if (mc->mc_db->md_flags & MDB_DUPFIXED) {
+				if (mc->mc_db->md_flags & FDS_DUPFIXED) {
 					MP_FLAGS(fp) |= P_LEAF2;
 					fp->mp_pad = (uint16_t)data->mv_size;
 					xdata.mv_size += 2 * data->mv_size;	/* leave space for 2 more */
@@ -1157,7 +1157,7 @@ more:
 				fp = (MDB_page *)olddata.mv_data;
 				switch (flags) {
 				default:
-					if (!(mc->mc_db->md_flags & MDB_DUPFIXED)) {
+					if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
 						offset = EVEN(NODESIZE + sizeof(indx_t) +
 							data->mv_size);
 						break;
@@ -1167,8 +1167,8 @@ more:
 						offset *= 4; /* space for 4 more */
 						break;
 					}
-					/* FALLTHRU */ /* Big enough MDB_DUPFIXED sub-page */
-				case MDB_CURRENT:
+					/* FALLTHRU */ /* Big enough FDS_DUPFIXED sub-page */
+				case FDS_CURRENT:
 					MP_FLAGS(fp) |= P_DIRTY;
 					COPY_PGNO(MP_PGNO(fp), MP_PGNO(mp));
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = fp;
@@ -1183,12 +1183,12 @@ more:
 					/* Too big for a sub-page, convert to sub-DB */
 					fp_flags &= ~P_SUBP;
 prep_subDB:
-					if (mc->mc_db->md_flags & MDB_DUPFIXED) {
+					if (mc->mc_db->md_flags & FDS_DUPFIXED) {
 						fp_flags |= P_LEAF2;
 						dummy.md_pad = fp->mp_pad;
-						dummy.md_flags = MDB_DUPFIXED;
-						if (mc->mc_db->md_flags & MDB_INTEGERDUP)
-							dummy.md_flags |= MDB_INTEGERKEY;
+						dummy.md_flags = FDS_DUPFIXED;
+						if (mc->mc_db->md_flags & FDS_INTEGERDUP)
+							dummy.md_flags |= FDS_INTEGERKEY;
 					} else {
 						dummy.md_pad = 0;
 						dummy.md_flags = 0;
@@ -1274,10 +1274,10 @@ current:
 					rc2 = mdb_mid2l_insert(mc->mc_txn->mt_u.dirty_list, &id2);
 					mdb_cassert(mc, rc2 == 0);
 					/* Currently we make the page look as with put() in the
-					 * parent txn, in case the user peeks at MDB_RESERVEd
+					 * parent txn, in case the user peeks at FDS_RESERVEd
 					 * or unused parts. Some users treat ovpages specially.
 					 */
-					if (!(flags & MDB_RESERVE)) {
+					if (!(flags & FDS_RESERVE)) {
 						/* Skip the part where LMDB will put *data.
 						 * Copy end of page, adjusting alignment so
 						 * compiler may copy words instead of bytes.
@@ -1291,7 +1291,7 @@ current:
 					omp = np;
 				}
 				SETDSZ(leaf, data->mv_size);
-				if (F_ISSET(flags, MDB_RESERVE))
+				if (F_ISSET(flags, FDS_RESERVE))
 					data->mv_data = METADATA(omp);
 				else
 					memcpy(METADATA(omp), data->mv_data, data->mv_size);
@@ -1305,7 +1305,7 @@ current:
 			 * also reuse this node if the new data is smaller,
 			 * but instead we opt to shrink the node in that case.
 			 */
-			if (F_ISSET(flags, MDB_RESERVE))
+			if (F_ISSET(flags, FDS_RESERVE))
 				data->mv_data = olddata.mv_data;
 			else if (!(mc->mc_flags & C_SUB))
 				memcpy(olddata.mv_data, data->mv_data, data->mv_size);
@@ -1328,7 +1328,7 @@ new_sub:
 	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : mdb_leaf_size(env, key, rdata);
 	if (SIZELEFT(mc->mc_pg[mc->mc_top]) < nsize) {
 		if (( flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA )
-			nflags &= ~MDB_APPEND; /* sub-page may need room to grow */
+			nflags &= ~FDS_APPEND; /* sub-page may need room to grow */
 		if (!insert_key)
 			nflags |= MDB_SPLIT_REPLACE;
 		rc = mdb_page_split(mc, key, rdata, P_INVALID, nflags);
@@ -1369,12 +1369,12 @@ put_sub:
 			xdata.mv_size = 0;
 			xdata.mv_data = (void *)"";
 			leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-			if ((flags & (MDB_CURRENT|MDB_APPENDDUP)) == MDB_CURRENT) {
-				xflags = MDB_CURRENT|MDB_NOSPILL;
+			if ((flags & (FDS_CURRENT|FDS_APPENDDUP)) == FDS_CURRENT) {
+				xflags = FDS_CURRENT|MDB_NOSPILL;
 			} else {
 				mdb_xcursor_init1(mc, leaf);
-				xflags = (flags & MDB_NODUPDATA) ?
-					MDB_NOOVERWRITE|MDB_NOSPILL : MDB_NOSPILL;
+				xflags = (flags & FDS_NODUPDATA) ?
+					FDS_NOOVERWRITE|MDB_NOSPILL : MDB_NOSPILL;
 			}
 			if (sub_root)
 				mc->mc_xcursor->mx_cursor.mc_pg[0] = sub_root;
@@ -1407,8 +1407,8 @@ put_sub:
 				}
 			}
 			ecount = mc->mc_xcursor->mx_db.md_entries;
-			if (flags & MDB_APPENDDUP)
-				xflags |= MDB_APPEND;
+			if (flags & FDS_APPENDDUP)
+				xflags |= FDS_APPEND;
 			rc = fds_cursor_put_inner(&mc->mc_xcursor->mx_cursor, data, &xdata, xflags);
 			if (flags & F_SUBDATA) {
 				void *db = NODEDATA(leaf);
@@ -1428,7 +1428,7 @@ put_sub:
 			 */
 			mc->mc_flags |= C_INITIALIZED;
 		}
-		if (flags & MDB_MULTIPLE) {
+		if (flags & FDS_MULTIPLE) {
 			if (!rc) {
 				mcount++;
 				/* let caller know how many succeeded, if any */
@@ -1501,7 +1501,7 @@ fds_cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 	MDB_node *leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
-		if (flags & MDB_NODUPDATA) {
+		if (flags & FDS_NODUPDATA) {
 			/* fds_cursor_del0() will subtract the final entry */
 			mc->mc_db->md_entries -= mc->mc_xcursor->mx_db.md_entries - 1;
 			mc->mc_xcursor->mx_cursor.mc_flags &= ~C_INITIALIZED;
@@ -1576,7 +1576,7 @@ fds_cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 }
 
 // Purpose: Public wrapper for fds_cursor_del_inner with debug tracing
-// Public: Delete current item; MDB_NODUPDATA deletes all duplicates for key
+// Public: Delete current item; FDS_NODUPDATA deletes all duplicates for key
 // Internal: Delegates to fds_cursor_del_inner; adds MDB_TRACE logging
 int
 fds_cursor_del(FDS_cursor *mc, unsigned int flags)
@@ -1609,7 +1609,7 @@ fds_cursor_del0(FDS_cursor *mc)
 			if (m3->mc_pg[mc->mc_top] == mp) {
 				if (m3->mc_ki[mc->mc_top] == ki) {
 					m3->mc_flags |= C_DEL;
-					if (mc->mc_db->md_flags & MDB_DUPSORT) {
+					if (mc->mc_db->md_flags & FDS_DUPSORT) {
 						/* Sub-cursor referred into dataset which is gone */
 						m3->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
 					}
@@ -1715,7 +1715,7 @@ fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, MDB_xcursor *mx)
 	mc->mc_ki[0] = 0;
 	MC_SET_OVPG(mc, NULL);
 	mc->mc_flags = txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
-	if (txn->mt_dbs[dbi].md_flags & MDB_DUPSORT) {
+	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
 		mdb_tassert(txn, mx != nullptr);
 		mc->mc_xcursor = mx;
 		mdb_xcursor_init0(mc);
@@ -1745,7 +1745,7 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 	if (dbi == FREE_TID && !F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
 		return EINVAL;
 
-	if (txn->mt_dbs[dbi].md_flags & MDB_DUPSORT)
+	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
 		size += sizeof(MDB_xcursor);
 
 	if ((mc = (FDS_cursor *)malloc(size)) != nullptr) {

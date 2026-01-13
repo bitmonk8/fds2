@@ -14,7 +14,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 - `fds_cursor_renew(txn, cursor)`: Reuse cursor with new read-only transaction
 - `fds_cursor_get(cursor, &key, &data, op)`: Retrieve data using cursor operation (MDB_FIRST, MDB_NEXT, MDB_SET, etc.)
 - `fds_cursor_put(cursor, &key, &data, flags)`: Store data at cursor position
-- `fds_cursor_del(cursor, flags)`: Delete current item, optionally all duplicates (MDB_NODUPDATA)
+- `fds_cursor_del(cursor, flags)`: Delete current item, optionally all duplicates (FDS_NODUPDATA)
 - `fds_cursor_count(cursor, &count)`: Get duplicate count for current key (DUPSORT only)
 - `fds_cursor_txn(cursor)`: Get transaction handle
 - `fds_cursor_tid(cursor)`: Get database handle

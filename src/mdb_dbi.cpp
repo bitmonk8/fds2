@@ -66,14 +66,14 @@ fds_default_cmp(FDS_txn *txn, FDS_tid dbi)
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
 	txn->mt_dbxs[dbi].md_cmp =
-		(f & MDB_REVERSEKEY) ? fds_cmp_memnr :
-		(f & MDB_INTEGERKEY) ? fds_cmp_cint  : fds_cmp_memn;
+		(f & FDS_REVERSEKEY) ? fds_cmp_memnr :
+		(f & FDS_INTEGERKEY) ? fds_cmp_cint  : fds_cmp_memn;
 
 	txn->mt_dbxs[dbi].md_dcmp =
-		!(f & MDB_DUPSORT) ? nullptr :
-		((f & MDB_INTEGERDUP)
-		 ? ((f & MDB_DUPFIXED)   ? fds_cmp_int   : fds_cmp_cint)
-		 : ((f & MDB_REVERSEDUP) ? fds_cmp_memnr : fds_cmp_memn));
+		!(f & FDS_DUPSORT) ? nullptr :
+		((f & FDS_INTEGERDUP)
+		 ? ((f & FDS_DUPFIXED)   ? fds_cmp_int   : fds_cmp_cint)
+		 : ((f & FDS_REVERSEDUP) ? fds_cmp_memnr : fds_cmp_memn));
 }
 
 /*============================================================================
@@ -131,8 +131,8 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		return MDB_DBS_FULL;
 
 	/* Cannot mix named databases with some mainDB flags */
-	if (txn->mt_dbs[MAIN_TID].md_flags & (MDB_DUPSORT|MDB_INTEGERKEY))
-		return (flags & MDB_CREATE) ? MDB_INCOMPATIBLE : MDB_NOTFOUND;
+	if (txn->mt_dbs[MAIN_TID].md_flags & (FDS_DUPSORT|FDS_INTEGERKEY))
+		return (flags & FDS_CREATE) ? MDB_INCOMPATIBLE : MDB_NOTFOUND;
 
 	/* Find the DB info */
 	int dbflag = DB_NEW|DB_VALID|DB_USRVALID;
@@ -150,7 +150,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		if ((node->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
 			return MDB_INCOMPATIBLE;
 	} else {
-		if (rc != MDB_NOTFOUND || !(flags & MDB_CREATE))
+		if (rc != MDB_NOTFOUND || !(flags & FDS_CREATE))
 			return rc;
 		if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
 			return EACCES;
@@ -162,7 +162,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		return ENOMEM;
 
 	if (rc) {
-		/* MDB_NOTFOUND and MDB_CREATE: Create new DB */
+		/* MDB_NOTFOUND and FDS_CREATE: Create new DB */
 		MDB_db dummy;
 		memset(&dummy, 0, sizeof(dummy));
 		dummy.md_root = P_INVALID;
@@ -274,7 +274,7 @@ int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 }
 
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
-// Public: Returns MDB_SUCCESS or EINVAL; only effective for databases with MDB_DUPSORT
+// Public: Returns MDB_SUCCESS or EINVAL; only effective for databases with FDS_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
 int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
@@ -465,7 +465,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	});
 
 	MDB_TRACE(("%u, %d", dbi, del));
-	rc = fds_table_drop0(mc, mc->mc_db->md_flags & MDB_DUPSORT);
+	rc = fds_table_drop0(mc, mc->mc_db->md_flags & FDS_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
 	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -523,7 +523,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 		xdata = &rdata;
 	} else {
 		op = MDB_SET;
-		flags |= MDB_NODUPDATA;
+		flags |= FDS_NODUPDATA;
 	}
 
 	int exact = 0;

@@ -290,7 +290,7 @@ typedef struct FDS_cursor FDS_cursor;
  * free them, they commonly point into the database itself.
  *
  * Key sizes must be between 1 and #fds_db_get_max_keysize() inclusive.
- * The same applies to data sizes in databases with the #MDB_DUPSORT flag.
+ * The same applies to data sizes in databases with the #FDS_DUPSORT flag.
  * Other data items can in theory be from 0 to 0xffffffff bytes long.
  */
 struct FDS_val {
@@ -350,54 +350,54 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
  *	@{
  */
 	/** use reverse string keys */
-#define MDB_REVERSEKEY	0x02
+#define FDS_REVERSEKEY	0x02
 	/** use sorted duplicates */
-#define MDB_DUPSORT		0x04
+#define FDS_DUPSORT		0x04
 	/** numeric keys in native byte order, either unsigned int or #mdb_size_t.
 	 *	(lmdb expects 32-bit int <= size_t <= 32/64-bit mdb_size_t.)
 	 *  The keys must all be of the same size. */
-#define MDB_INTEGERKEY	0x08
-	/** with #MDB_DUPSORT, sorted dup items have fixed size */
-#define MDB_DUPFIXED	0x10
-	/** with #MDB_DUPSORT, dups are #MDB_INTEGERKEY-style integers */
-#define MDB_INTEGERDUP	0x20
-	/** with #MDB_DUPSORT, use reverse string dups */
-#define MDB_REVERSEDUP	0x40
+#define FDS_INTEGERKEY	0x08
+	/** with #FDS_DUPSORT, sorted dup items have fixed size */
+#define FDS_DUPFIXED	0x10
+	/** with #FDS_DUPSORT, dups are #FDS_INTEGERKEY-style integers */
+#define FDS_INTEGERDUP	0x20
+	/** with #FDS_DUPSORT, use reverse string dups */
+#define FDS_REVERSEDUP	0x40
 	/** create DB if not already existing */
-#define MDB_CREATE		0x40000
+#define FDS_CREATE		0x40000
 /** @} */
 
 /**	@defgroup fds_put	Write Flags
  *	@{
  */
 /** For put: Don't write if the key already exists. */
-#define MDB_NOOVERWRITE	0x10
-/** Only for #MDB_DUPSORT<br>
+#define FDS_NOOVERWRITE	0x10
+/** Only for #FDS_DUPSORT<br>
  * For put: don't write if the key and data pair already exist.<br>
  * For fds_cursor_del: remove all duplicate data items.
  */
-#define MDB_NODUPDATA	0x20
+#define FDS_NODUPDATA	0x20
 /** For fds_cursor_put: overwrite the current key/data pair */
-#define MDB_CURRENT	0x40
+#define FDS_CURRENT	0x40
 /** For put: Just reserve space for data, don't copy it. Return a
  * pointer to the reserved space.
  */
-#define MDB_RESERVE	0x10000
+#define FDS_RESERVE	0x10000
 /** Data is being appended, don't split full pages. */
-#define MDB_APPEND	0x20000
+#define FDS_APPEND	0x20000
 /** Duplicate data is being appended, don't split full pages. */
-#define MDB_APPENDDUP	0x40000
-/** Store multiple data items in one call. Only for #MDB_DUPFIXED. */
-#define MDB_MULTIPLE	0x80000
+#define FDS_APPENDDUP	0x40000
+/** Store multiple data items in one call. Only for #FDS_DUPFIXED. */
+#define FDS_MULTIPLE	0x80000
 /*	@} */
 
-/**	@defgroup mdb_copy	Copy Flags
+/**	@defgroup fds_copy	Copy Flags
  *	@{
  */
 /** Compacting copy: Omit free space from copy, and renumber all
  * pages sequentially.
  */
-#define MDB_CP_COMPACT	0x01
+#define FDS_CP_COMPACT	0x01
 /*	@} */
 
 /** @brief Cursor Get operations.
@@ -408,32 +408,32 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
 typedef enum FDS_cursor_op {
 	MDB_FIRST,				/**< Position at first key/data item */
 	MDB_FIRST_DUP,			/**< Position at first data item of current key.
-								Only for #MDB_DUPSORT */
-	MDB_GET_BOTH,			/**< Position at key/data pair. Only for #MDB_DUPSORT */
-	MDB_GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #MDB_DUPSORT */
+								Only for #FDS_DUPSORT */
+	MDB_GET_BOTH,			/**< Position at key/data pair. Only for #FDS_DUPSORT */
+	MDB_GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #FDS_DUPSORT */
 	MDB_GET_CURRENT,		/**< Return key/data at current cursor position */
 	MDB_GET_MULTIPLE,		/**< Return up to a page of duplicate data items
 								from current cursor position. Move cursor to prepare
-								for #MDB_NEXT_MULTIPLE. Only for #MDB_DUPFIXED */
+								for #MDB_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
 	MDB_LAST,				/**< Position at last key/data item */
 	MDB_LAST_DUP,			/**< Position at last data item of current key.
-								Only for #MDB_DUPSORT */
+								Only for #FDS_DUPSORT */
 	MDB_NEXT,				/**< Position at next data item */
 	MDB_NEXT_DUP,			/**< Position at next data item of current key.
-								Only for #MDB_DUPSORT */
+								Only for #FDS_DUPSORT */
 	MDB_NEXT_MULTIPLE,		/**< Return up to a page of duplicate data items
 								from next cursor position. Move cursor to prepare
-								for #MDB_NEXT_MULTIPLE. Only for #MDB_DUPFIXED */
+								for #MDB_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
 	MDB_NEXT_NODUP,			/**< Position at first data item of next key */
 	MDB_PREV,				/**< Position at previous data item */
 	MDB_PREV_DUP,			/**< Position at previous data item of current key.
-								Only for #MDB_DUPSORT */
+								Only for #FDS_DUPSORT */
 	MDB_PREV_NODUP,			/**< Position at last data item of previous key */
 	MDB_SET,				/**< Position at specified key */
 	MDB_SET_KEY,			/**< Position at specified key, return key + data */
 	MDB_SET_RANGE,			/**< Position at first key greater than or equal to specified key. */
 	MDB_PREV_MULTIPLE		/**< Position at previous page and return up to
-								a page of duplicate data items. Only for #MDB_DUPFIXED */
+								a page of duplicate data items. Only for #FDS_DUPFIXED */
 } FDS_cursor_op;
 
 /** @defgroup  errors	Return Codes
@@ -529,8 +529,8 @@ constexpr MdbError MDB_LAST_ERRCODE_VAL = MdbError::Problem;
 #define MDB_MAP_RESIZED	(-30785)
 	/** Operation and DB incompatible, or DB type changed. This can mean:
 	 *	<ul>
-	 *	<li>The operation expects an #MDB_DUPSORT / #MDB_DUPFIXED database.
-	 *	<li>Opening a named DB when the unnamed DB has #MDB_DUPSORT / #MDB_INTEGERKEY.
+	 *	<li>The operation expects an #FDS_DUPSORT / #FDS_DUPFIXED database.
+	 *	<li>Opening a named DB when the unnamed DB has #FDS_DUPSORT / #FDS_INTEGERKEY.
 	 *	<li>Accessing a data record as a database, or vice versa.
 	 *	<li>The database was dropped and recreated with different flags.
 	 *	</ul>
@@ -708,7 +708,7 @@ int  fds_db_create(FDS_db **env);
 	 *		which handle sensitive data like passwords, and it makes memory
 	 *		checkers like Valgrind noisy. This flag is not needed with #FDS_WRITEMAP,
 	 *		which writes directly to the mmap instead of using malloc for pages. The
-	 *		initialization is also skipped if #MDB_RESERVE is used; the
+	 *		initialization is also skipped if #FDS_RESERVE is used; the
 	 *		caller is expected to overwrite all of the memory that was
 	 *		reserved in that case.
 	 *		This flag may be changed at any time using #fds_db_set_flags().
@@ -781,7 +781,7 @@ int  fds_db_copyfd(FDS_db *env, mdb_filehandle_t fd);
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * <ul>
-	 *	<li>#MDB_CP_COMPACT - Perform compaction while copying: omit free
+	 *	<li>#FDS_CP_COMPACT - Perform compaction while copying: omit free
 	 *		pages and sequentially renumber all pages in output. This option
 	 *		consumes more CPU and runs more slowly than the default.
 	 *		Currently it fails if the environment has suffered a page leak.
@@ -999,7 +999,7 @@ int  fds_db_get_max_readers(FDS_db *env, unsigned int *readers);
 	 */
 int  fds_db_set_max_tables(FDS_db *env, FDS_tid dbs);
 
-	/** @brief Get the maximum size of keys and #MDB_DUPSORT data we can write.
+	/** @brief Get the maximum size of keys and #FDS_DUPSORT data we can write.
 	 *
 	 * Depends on the compile-time constant #MDB_MAXKEYSIZE. Default 511.
 	 * See @ref FDS_val.
@@ -1195,33 +1195,33 @@ int  fds_txn_renew(FDS_txn *txn);
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * <ul>
-	 *	<li>#MDB_REVERSEKEY
+	 *	<li>#FDS_REVERSEKEY
 	 *		Keys are strings to be compared in reverse order, from the end
 	 *		of the strings to the beginning. By default, Keys are treated as strings and
 	 *		compared from beginning to end.
-	 *	<li>#MDB_DUPSORT
+	 *	<li>#FDS_DUPSORT
 	 *		Duplicate keys may be used in the database. (Or, from another perspective,
 	 *		keys may have multiple data items, stored in sorted order.) By default
 	 *		keys must be unique and may have only a single data item.
-	 *	<li>#MDB_INTEGERKEY
+	 *	<li>#FDS_INTEGERKEY
 	 *		Keys are binary integers in native byte order, either unsigned int
 	 *		or #mdb_size_t, and will be sorted as such.
 	 *		(lmdb expects 32-bit int <= size_t <= 32/64-bit mdb_size_t.)
 	 *		The keys must all be of the same size.
-	 *	<li>#MDB_DUPFIXED
-	 *		This flag may only be used in combination with #MDB_DUPSORT. This option
+	 *	<li>#FDS_DUPFIXED
+	 *		This flag may only be used in combination with #FDS_DUPSORT. This option
 	 *		tells the library that the data items for this database are all the same
 	 *		size, which allows further optimizations in storage and retrieval. When
 	 *		all data items are the same size, the #MDB_GET_MULTIPLE, #MDB_NEXT_MULTIPLE
 	 *		and #MDB_PREV_MULTIPLE cursor operations may be used to retrieve multiple
 	 *		items at once.
-	 *	<li>#MDB_INTEGERDUP
+	 *	<li>#FDS_INTEGERDUP
 	 *		This option specifies that duplicate data items are binary integers,
-	 *		similar to #MDB_INTEGERKEY keys.
-	 *	<li>#MDB_REVERSEDUP
+	 *		similar to #FDS_INTEGERKEY keys.
+	 *	<li>#FDS_REVERSEDUP
 	 *		This option specifies that duplicate data items should be compared as
 	 *		strings in reverse order.
-	 *	<li>#MDB_CREATE
+	 *	<li>#FDS_CREATE
 	 *		Create the named database if it doesn't exist. This option is not
 	 *		allowed in a read-only transaction or a read-only environment.
 	 * </ul>
@@ -1230,7 +1230,7 @@ int  fds_txn_renew(FDS_txn *txn);
 	 * errors are:
 	 * <ul>
 	 *	<li>#MDB_NOTFOUND - the specified database doesn't exist in the environment
-	 *		and #MDB_CREATE was not specified.
+	 *		and #FDS_CREATE was not specified.
 	 *	<li>#MDB_DBS_FULL - too many databases have been opened. See #fds_db_set_max_tables().
 	 * </ul>
 	 */
@@ -1309,11 +1309,11 @@ int  fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 	 */
 int  fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
-	/** @brief Set a custom data comparison function for a #MDB_DUPSORT database.
+	/** @brief Set a custom data comparison function for a #FDS_DUPSORT database.
 	 *
 	 * This comparison function is called whenever it is necessary to compare a data
 	 * item specified by the application with a data item currently stored in the database.
-	 * This function only takes effect if the database was opened with the #MDB_DUPSORT
+	 * This function only takes effect if the database was opened with the #FDS_DUPSORT
 	 * flag.
 	 * If no comparison function is specified, and no special key flags were specified
 	 * with #fds_table_open(), the data items are compared lexically, with shorter items collating
@@ -1373,7 +1373,7 @@ int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 * This function retrieves key/data pairs from the database. The address
 	 * and length of the data associated with the specified \b key are returned
 	 * in the structure to which \b data refers.
-	 * If the database supports duplicate keys (#MDB_DUPSORT) then the
+	 * If the database supports duplicate keys (#FDS_DUPSORT) then the
 	 * first data item for the key will be returned. Retrieval of other
 	 * items requires the use of #fds_cursor_get().
 	 *
@@ -1401,7 +1401,7 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 * This function stores key/data pairs in the database. The default behavior
 	 * is to enter the new key/data pair, replacing any previously existing key
 	 * if duplicates are disallowed, or adding a duplicate data item if
-	 * duplicates are allowed (#MDB_DUPSORT).
+	 * duplicates are allowed (#FDS_DUPSORT).
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] key The key to store in the database
@@ -1410,29 +1410,29 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 * must be set to 0 or by bitwise OR'ing together one or more of the
 	 * values described here.
 	 * <ul>
-	 *	<li>#MDB_NODUPDATA - enter the new key/data pair only if it does not
+	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
 	 *		already appear in the database. This flag may only be specified
-	 *		if the database was opened with #MDB_DUPSORT. The function will
+	 *		if the database was opened with #FDS_DUPSORT. The function will
 	 *		return #MDB_KEYEXIST if the key/data pair already appears in the
 	 *		database.
-	 *	<li>#MDB_NOOVERWRITE - enter the new key/data pair only if the key
+	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
 	 *		does not already appear in the database. The function will return
 	 *		#MDB_KEYEXIST if the key already appears in the database, even if
-	 *		the database supports duplicates (#MDB_DUPSORT). The \b data
+	 *		the database supports duplicates (#FDS_DUPSORT). The \b data
 	 *		parameter will be set to point to the existing item.
-	 *	<li>#MDB_RESERVE - reserve space for data of the given size, but
+	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
 	 *		don't copy the given data. Instead, return a pointer to the
 	 *		reserved space, which the caller can fill in later - before
 	 *		the next update operation or the transaction ends. This saves
 	 *		an extra memcpy if the data is being generated later.
 	 *		LMDB does nothing else with this memory, the caller is expected
 	 *		to modify all of the space requested. This flag must not be
-	 *		specified if the database was opened with #MDB_DUPSORT.
-	 *	<li>#MDB_APPEND - append the given key/data pair to the end of the
+	 *		specified if the database was opened with #FDS_DUPSORT.
+	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
 	 *		database. This option allows fast bulk loading when keys are
 	 *		already known to be in the correct order. Loading unsorted keys
 	 *		with this flag will cause a #MDB_KEYEXIST error.
-	 *	<li>#MDB_APPENDDUP - as above, but for sorted dup data.
+	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1450,7 +1450,7 @@ int  fds_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 	 *
 	 * This function removes key/data pairs from the database.
 	 * If the database does not support sorted duplicate data items
-	 * (#MDB_DUPSORT) the data parameter is ignored.
+	 * (#FDS_DUPSORT) the data parameter is ignored.
 	 * If the database supports sorted duplicates and the data parameter
 	 * is NULL, all of the duplicate data items for the key will be
 	 * deleted. Otherwise, if the data parameter is non-NULL
@@ -1566,36 +1566,36 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * @param[in] flags Options for this operation. This parameter
 	 * must be set to 0 or one of the values described here.
 	 * <ul>
-	 *	<li>#MDB_CURRENT - replace the item at the current cursor position.
+	 *	<li>#FDS_CURRENT - replace the item at the current cursor position.
 	 *		The \b key parameter must still be provided, and must match it.
-	 *		If using sorted duplicates (#MDB_DUPSORT) the data item must still
+	 *		If using sorted duplicates (#FDS_DUPSORT) the data item must still
 	 *		sort into the same place. This is intended to be used when the
 	 *		new data is the same size as the old. Otherwise it will simply
 	 *		perform a delete of the old record followed by an insert.
-	 *	<li>#MDB_NODUPDATA - enter the new key/data pair only if it does not
+	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
 	 *		already appear in the database. This flag may only be specified
-	 *		if the database was opened with #MDB_DUPSORT. The function will
+	 *		if the database was opened with #FDS_DUPSORT. The function will
 	 *		return #MDB_KEYEXIST if the key/data pair already appears in the
 	 *		database.
-	 *	<li>#MDB_NOOVERWRITE - enter the new key/data pair only if the key
+	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
 	 *		does not already appear in the database. The function will return
 	 *		#MDB_KEYEXIST if the key already appears in the database, even if
-	 *		the database supports duplicates (#MDB_DUPSORT).
-	 *	<li>#MDB_RESERVE - reserve space for data of the given size, but
+	 *		the database supports duplicates (#FDS_DUPSORT).
+	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
 	 *		don't copy the given data. Instead, return a pointer to the
 	 *		reserved space, which the caller can fill in later - before
 	 *		the next update operation or the transaction ends. This saves
 	 *		an extra memcpy if the data is being generated later. This flag
-	 *		must not be specified if the database was opened with #MDB_DUPSORT.
-	 *	<li>#MDB_APPEND - append the given key/data pair to the end of the
+	 *		must not be specified if the database was opened with #FDS_DUPSORT.
+	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
 	 *		database. No key comparisons are performed. This option allows
 	 *		fast bulk loading when keys are already known to be in the
 	 *		correct order. Loading unsorted keys with this flag will cause
 	 *		a #MDB_KEYEXIST error.
-	 *	<li>#MDB_APPENDDUP - as above, but for sorted dup data.
-	 *	<li>#MDB_MULTIPLE - store multiple contiguous data elements in a
+	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
+	 *	<li>#FDS_MULTIPLE - store multiple contiguous data elements in a
 	 *		single request. This flag may only be specified if the database
-	 *		was opened with #MDB_DUPFIXED. The \b data argument must be an
+	 *		was opened with #FDS_DUPFIXED. The \b data argument must be an
 	 *		array of two FDS_vals. The mv_size of the first FDS_val must be
 	 *		the size of a single data element. The mv_data of the first FDS_val
 	 *		must point to the beginning of the array of contiguous data elements.
@@ -1627,8 +1627,8 @@ int  fds_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * @param[in] flags Options for this operation. This parameter
 	 * must be set to 0 or one of the values described here.
 	 * <ul>
-	 *	<li>#MDB_NODUPDATA - delete all of the data items for the current key.
-	 *		This flag may only be specified if the database was opened with #MDB_DUPSORT.
+	 *	<li>#FDS_NODUPDATA - delete all of the data items for the current key.
+	 *		This flag may only be specified if the database was opened with #FDS_DUPSORT.
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
@@ -1642,7 +1642,7 @@ int  fds_cursor_del(FDS_cursor *cursor, unsigned int flags);
 	/** @brief Return count of duplicates for current key.
 	 *
 	 * This call is only valid on databases that support sorted duplicate
-	 * data items #MDB_DUPSORT.
+	 * data items #FDS_DUPSORT.
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[out] countp Address where the count will be stored
 	 * @return A non-zero error value on failure and 0 on success. Some possible
@@ -1668,7 +1668,7 @@ int  fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b);
 	/** @brief Compare two data items according to a particular database.
 	 *
 	 * This returns a comparison as if the two items were data items of
-	 * the specified database. The database must have the #MDB_DUPSORT flag.
+	 * the specified database. The database must have the #FDS_DUPSORT flag.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @param[in] dbi A database handle returned by #fds_table_open()
 	 * @param[in] a The first item to compare

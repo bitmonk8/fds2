@@ -33,7 +33,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 - Nodes must be 2-byte aligned
 - Branch nodes store child pgno in `mn_lo`/`mn_hi`/`mn_flags`, not flags
 - `F_BIGDATA` nodes store pgno to overflow page, not actual data
-- LEAF2 pages (for `MDB_DUPFIXED`) have no node headers, just contiguous keys
+- LEAF2 pages (for `FDS_DUPFIXED`) have no node headers, just contiguous keys
 
 ## Internal
 

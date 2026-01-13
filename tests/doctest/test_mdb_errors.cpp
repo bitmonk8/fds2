@@ -25,7 +25,7 @@ TEST_SUITE("LMDB Error Conditions") {
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
-        te.open_dbi(txn, nullptr, MDB_CREATE);
+        te.open_dbi(txn, nullptr, FDS_CREATE);
         const int commitRc = fds_txn_commit(txn);
         REQUIRE(commitRc == MDB_SUCCESS);
 
@@ -70,7 +70,7 @@ TEST_SUITE("LMDB Error Conditions") {
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
-        te.open_dbi(txn, nullptr, MDB_CREATE);
+        te.open_dbi(txn, nullptr, FDS_CREATE);
 
         // Get max key size for this environment
         const int maxkeysize = fds_db_get_max_keysize(te.env);
@@ -97,7 +97,7 @@ TEST_SUITE("LMDB Error Conditions") {
         REQUIRE(beginRc == MDB_SUCCESS);
 
         // DUPSORT databases have stricter size limits on data values
-        te.open_dbi(txn, nullptr, MDB_CREATE | MDB_DUPSORT);
+        te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
 
         const int maxkeysize = fds_db_get_max_keysize(te.env);
 
@@ -123,7 +123,7 @@ TEST_SUITE("LMDB Error Conditions") {
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &parent_txn);
         REQUIRE(beginRc == MDB_SUCCESS);
 
-        te.open_dbi(parent_txn, nullptr, MDB_CREATE);
+        te.open_dbi(parent_txn, nullptr, FDS_CREATE);
 
         // Create nested (child) transaction
         FDS_txn* child_txn = nullptr;
@@ -147,7 +147,7 @@ TEST_SUITE("LMDB Error Conditions") {
         const int writeBeginRc = fds_txn_begin(te.env, nullptr, 0, &write_txn);
         REQUIRE(writeBeginRc == MDB_SUCCESS);
 
-        te.open_dbi(write_txn, nullptr, MDB_CREATE);
+        te.open_dbi(write_txn, nullptr, FDS_CREATE);
         const int writeCommitRc = fds_txn_commit(write_txn);
         REQUIRE(writeCommitRc == MDB_SUCCESS);
 
@@ -176,7 +176,7 @@ TEST_SUITE("LMDB Error Conditions") {
         const int setupBeginRc = fds_txn_begin(te.env, nullptr, 0, &setup_txn);
         REQUIRE(setupBeginRc == MDB_SUCCESS);
 
-        te.open_dbi(setup_txn, nullptr, MDB_CREATE);
+        te.open_dbi(setup_txn, nullptr, FDS_CREATE);
 
         const char *const key_str = "key1";
         const char *const val_str = "value1";

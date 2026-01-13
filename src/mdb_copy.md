@@ -6,14 +6,14 @@ Implements environment copy/backup operations for LMDB databases. Provides two s
 ## Public
 **Copy to Path:**
 - `fds_db_copy(env, path)`: Copy environment to destination path (no compaction)
-- `fds_db_copy2(env, path, flags)`: Copy with options; `MDB_CP_COMPACT` enables compaction
+- `fds_db_copy2(env, path, flags)`: Copy with options; `FDS_CP_COMPACT` enables compaction
 
 **Copy to File Descriptor:**
 - `fds_db_copyfd(env, fd)`: Copy environment to open file descriptor (no compaction)
-- `fds_db_copyfd2(env, fd, flags)`: Copy to fd with options; `MDB_CP_COMPACT` enables compaction
+- `fds_db_copyfd2(env, fd, flags)`: Copy to fd with options; `FDS_CP_COMPACT` enables compaction
 
 **Copy Flags (MDB_CP_*):**
-- `MDB_CP_COMPACT`: Enable compacting copy (reclaims free space, defragments)
+- `FDS_CP_COMPACT`: Enable compacting copy (reclaims free space, defragments)
 
 **Usage Constraints:**
 - Environment must be open and healthy

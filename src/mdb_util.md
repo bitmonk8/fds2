@@ -15,11 +15,11 @@ Provides common utility functions for LMDB: error code to string conversion and 
 - `fds_cmp_int(a, b)`: Compare aligned `unsigned int` values
 - `fds_cmp_cint(a, b)`: Compare integers with unknown alignment (safe for 2-byte aligned data)
 - `fds_cmp_memn(a, b)`: Lexicographic byte comparison (default for string keys)
-- `fds_cmp_memnr(a, b)`: Reverse-order byte comparison (MDB_REVERSEKEY/MDB_REVERSEDUP)
+- `fds_cmp_memnr(a, b)`: Reverse-order byte comparison (FDS_REVERSEKEY/FDS_REVERSEDUP)
 
 **Comparison Macros (mdb_util.h):**
 - `fds_cmp_clong`: Aliases to `fds_cmp_long` or `fds_cmp_cint` based on MISALIGNED_OK
-- `NEED_CMP_CLONG(cmp, ksize)`: True if `fds_cmp_clong` needed instead of `cmp` for MDB_INTEGERDUP
+- `NEED_CMP_CLONG(cmp, ksize)`: True if `fds_cmp_clong` needed instead of `cmp` for FDS_INTEGERDUP
 
 **Assertion Macros (mdb_util.h):**
 - `mdb_cassert(mc, expr)`: Assert in cursor context

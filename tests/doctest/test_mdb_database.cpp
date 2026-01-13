@@ -29,7 +29,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "test_db", MDB_CREATE);
+    tenv.open_dbi(txn, "test_db", FDS_CREATE);
 
     // Insert records
     std::vector<std::pair<std::string, std::string>> records = {
@@ -75,7 +75,7 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "test_db", MDB_CREATE);
+    tenv.open_dbi(txn, "test_db", FDS_CREATE);
 
     // Insert records
     const char *const k = "key1";
@@ -93,7 +93,7 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
     // Database handle is now invalid - trying to open again should create new
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     FDS_tid new_dbi{};
-    REQUIRE(fds_table_open(txn, "test_db", MDB_CREATE, &new_dbi) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "test_db", FDS_CREATE, &new_dbi) == MDB_SUCCESS);
 
     // New database should be empty
     FDS_stat stat{};
@@ -166,36 +166,36 @@ TEST_CASE("fds_table_flags returns flags for regular database") {
     unsigned int flags{};
     REQUIRE(fds_table_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
     // Main DB has no special flags by default
-    CHECK((flags & MDB_DUPSORT) == 0);
-    CHECK((flags & MDB_INTEGERKEY) == 0);
+    CHECK((flags & FDS_DUPSORT) == 0);
+    CHECK((flags & FDS_INTEGERKEY) == 0);
 
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_table_flags returns MDB_DUPSORT flag") {
+TEST_CASE("fds_table_flags returns FDS_DUPSORT flag") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     unsigned int flags{};
     REQUIRE(fds_table_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
-    CHECK((flags & MDB_DUPSORT) != 0);
+    CHECK((flags & FDS_DUPSORT) != 0);
 
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_table_flags returns MDB_INTEGERKEY flag") {
+TEST_CASE("fds_table_flags returns FDS_INTEGERKEY flag") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "intkey_db", MDB_CREATE | MDB_INTEGERKEY);
+    tenv.open_dbi(txn, "intkey_db", FDS_CREATE | FDS_INTEGERKEY);
 
     unsigned int flags{};
     REQUIRE(fds_table_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
-    CHECK((flags & MDB_INTEGERKEY) != 0);
+    CHECK((flags & FDS_INTEGERKEY) != 0);
 
     fds_txn_abort(txn);
 }
@@ -205,12 +205,12 @@ TEST_CASE("fds_table_flags returns multiple flags") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "multi_db", MDB_CREATE | MDB_DUPSORT | MDB_DUPFIXED);
+    tenv.open_dbi(txn, "multi_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
     unsigned int flags{};
     REQUIRE(fds_table_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
-    CHECK((flags & MDB_DUPSORT) != 0);
-    CHECK((flags & MDB_DUPFIXED) != 0);
+    CHECK((flags & FDS_DUPSORT) != 0);
+    CHECK((flags & FDS_DUPFIXED) != 0);
 
     fds_txn_abort(txn);
 }
@@ -222,7 +222,7 @@ TEST_CASE("fds_table_flags in read-only transaction") {
     {
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-        tenv.open_dbi(txn, "test_db", MDB_CREATE | MDB_DUPSORT);
+        tenv.open_dbi(txn, "test_db", FDS_CREATE | FDS_DUPSORT);
         REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
     }
 
@@ -233,7 +233,7 @@ TEST_CASE("fds_table_flags in read-only transaction") {
 
     unsigned int flags{};
     REQUIRE(fds_table_flags(txn, tenv.dbi, &flags) == MDB_SUCCESS);
-    CHECK((flags & MDB_DUPSORT) != 0);
+    CHECK((flags & FDS_DUPSORT) != 0);
 
     fds_txn_abort(txn);
 }
@@ -262,7 +262,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "custom_cmp_db", MDB_CREATE);
+    tenv.open_dbi(txn, "custom_cmp_db", FDS_CREATE);
 
     // Set custom comparison before any data
     REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
@@ -322,7 +322,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "case_insensitive_db", MDB_CREATE);
+    tenv.open_dbi(txn, "case_insensitive_db", FDS_CREATE);
 
     REQUIRE(fds_set_compare(txn, tenv.dbi, case_insensitive_compare) ==
             MDB_SUCCESS);
@@ -366,7 +366,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
     {
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-        tenv.open_dbi(txn, "custom_db", MDB_CREATE);
+        tenv.open_dbi(txn, "custom_db", FDS_CREATE);
         REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);
 
         const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
@@ -425,7 +425,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_custom_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_custom_db", FDS_CREATE | FDS_DUPSORT);
 
     REQUIRE(fds_set_dupsort(txn, tenv.dbi, reverse_dupsort) == MDB_SUCCESS);
 
@@ -484,7 +484,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "numeric_dup_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "numeric_dup_db", FDS_CREATE | FDS_DUPSORT);
 
     REQUIRE(fds_set_dupsort(txn, tenv.dbi, numeric_dupsort) == MDB_SUCCESS);
 
@@ -532,7 +532,7 @@ TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "regular_db", MDB_CREATE); // No MDB_DUPSORT
+    tenv.open_dbi(txn, "regular_db", FDS_CREATE); // No FDS_DUPSORT
 
     // set_dupsort on non-dupsort DB - may succeed but has no effect
     // LMDB doesn't error, it just ignores for non-dupsort DBs
@@ -551,7 +551,7 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
 
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "both_custom_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "both_custom_db", FDS_CREATE | FDS_DUPSORT);
 
     // Reverse key order, normal duplicate order
     REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == MDB_SUCCESS);

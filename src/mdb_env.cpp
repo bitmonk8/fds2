@@ -146,7 +146,7 @@ mdb_dkey(FDS_val *key, char *buf)
 static char *
 mdb_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 {
-	if (txn->mt_dbs[dbi].md_flags & MDB_DUPSORT) {
+	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
 		mdb_dkey(data, buf+1);
 		*buf = '[';
 		strcpy(buf + data->mv_size * 2 + 1, "]");
@@ -269,7 +269,7 @@ static void mdb_audit(FDS_txn *txn)
 		count += txn->mt_dbs[i].md_branch_pages +
 			txn->mt_dbs[i].md_leaf_pages +
 			txn->mt_dbs[i].md_overflow_pages;
-		if (txn->mt_dbs[i].md_flags & MDB_DUPSORT) {
+		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
 			rc = mdb_page_search(&mc, nullptr, MDB_PS_FIRST);
 			for (; rc == MDB_SUCCESS; rc = fds_cursor_sibling(&mc, 1)) {
 				MDB_page *const mp = mc.mc_pg[mc.mc_top];
@@ -993,7 +993,7 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 
 // Purpose: Initialize meta page structure with default values for a new database.
 // Public: Called when creating new database file. Sets magic, version, page size, empty roots.
-// Internal: Sets FREE_TID flags to MDB_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
+// Internal: Sets FREE_TID flags to FDS_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
 /** Fill in most of the zeroed #MDB_meta for an empty database environment */
 void ESECT
 fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
@@ -1004,7 +1004,7 @@ fds_db_init_meta0(FDS_db *env, MDB_meta *meta)
 	meta->mm_psize = env->me_psize;
 	meta->mm_last_pg = NUM_METAS-1;
 	meta->mm_flags = env->me_flags & 0xffff;
-	meta->mm_flags |= MDB_INTEGERKEY; /* this is mm_dbs[FREE_TID].md_flags */
+	meta->mm_flags |= FDS_INTEGERKEY; /* this is mm_dbs[FREE_TID].md_flags */
 	meta->mm_dbs[FREE_TID].md_root = P_INVALID;
 	meta->mm_dbs[MAIN_TID].md_root = P_INVALID;
 }
@@ -2133,7 +2133,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, mdb_mode_t mode)
 		rc = ENOMEM;
 		return rc;
 	}
-	env->me_dbxs[FREE_TID].md_cmp = fds_cmp_long; /* aligned MDB_INTEGERKEY */
+	env->me_dbxs[FREE_TID].md_cmp = fds_cmp_long; /* aligned FDS_INTEGERKEY */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (FDS_RDONLY|FDS_NOLOCK))) {

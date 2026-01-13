@@ -67,7 +67,7 @@ enum class DbStateFlags : unsigned char {
 	New      = 0x04,		/**< Named-DB handle opened in this txn */
 	Valid    = 0x08,		/**< DB handle is valid, see also #MDB_VALID */
 	UsrValid = 0x10,		/**< As #DB_VALID, but not set for #FREE_TID */
-	DupData  = 0x20			/**< DB is #MDB_DUPSORT data */
+	DupData  = 0x20			/**< DB is #FDS_DUPSORT data */
 };
 
 // Bitwise operators for DbStateFlags: enable combining, testing, and toggling flags

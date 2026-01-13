@@ -10,8 +10,8 @@ Defines page structures, flags, and operations for LMDB's memory-mapped B-tree s
 
 - **`PageFlags`** - Enum class for page type and state flags:
   - `Branch`, `Leaf`, `Overflow`, `Meta` - Page types
-  - `Leaf2` - Compact leaf for `MDB_DUPFIXED` records (no node headers)
-  - `Subp` - Sub-page embedded in a node for `MDB_DUPSORT`
+  - `Leaf2` - Compact leaf for `FDS_DUPFIXED` records (no node headers)
+  - `Subp` - Sub-page embedded in a node for `FDS_DUPSORT`
   - `Dirty`, `Loose`, `Keep` - Transaction state flags
 
 - **`MDB_page`** - Common page header (12-16 bytes depending on architecture):
@@ -123,7 +123,7 @@ If spilled page needs modification:
 - Triggered when `mdb_node_add()` returns `MDB_PAGE_FULL`
 - Creates new sibling page, redistributes nodes
 - May recursively split parent branch pages
-- Special handling for `MDB_APPEND` mode (split at end)
+- Special handling for `FDS_APPEND` mode (split at end)
 
 **Merge** (`mdb_page_merge`):
 - Triggered when page fill < `FILL_THRESHOLD` (25%)

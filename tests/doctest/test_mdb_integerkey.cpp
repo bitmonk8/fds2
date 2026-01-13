@@ -1,5 +1,5 @@
 /* test_mdb_integerkey.cpp - doctest conversion of mtest6.c
- * Tests: MDB_INTEGERKEY flag, B-tree page splits with large values
+ * Tests: FDS_INTEGERKEY flag, B-tree page splits with large values
  * (page_size/4), variable-sized data, integer key ordering.
  */
 #include "test_utils.h"
@@ -14,13 +14,13 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
+TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
     FDS_cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id6", MDB_CREATE | MDB_INTEGERKEY);
+    tenv.open_dbi(txn, "id6", FDS_CREATE | FDS_INTEGERKEY);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     FDS_stat mst{};
@@ -39,7 +39,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -48,7 +48,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 4;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -57,7 +57,7 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 1;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, MDB_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
         CHECK((rc == MDB_SUCCESS || rc == MDB_KEYEXIST));
     }
 
@@ -83,12 +83,12 @@ TEST_CASE("MDB_INTEGERKEY with large values triggers page splits") {
     free(sval);
 }
 
-TEST_CASE("MDB_INTEGERKEY verifies integer sort order") {
+TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "intsort", MDB_CREATE | MDB_INTEGERKEY);
+    tenv.open_dbi(txn, "intsort", FDS_CREATE | FDS_INTEGERKEY);
 
     long kval = 0;
     FDS_val key = {sizeof(long), &kval};

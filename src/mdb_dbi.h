@@ -105,7 +105,7 @@ void fds_default_cmp(FDS_txn *txn, FDS_tid dbi);
  * @param[in] txn A transaction handle.
  * @param[in] dbi A database handle.
  * @param[in] key The key to delete.
- * @param[in] data Optional data value for MDB_DUPSORT databases.
+ * @param[in] data Optional data value for FDS_DUPSORT databases.
  * @param[in] flags Delete operation flags.
  * @return 0 on success, non-zero on failure.
  */

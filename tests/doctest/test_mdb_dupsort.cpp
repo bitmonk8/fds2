@@ -1,5 +1,5 @@
 /* test_mdb_dupsort.cpp - doctest conversion of mtest3.c
- * Tests: sorted duplicates (MDB_DUPSORT), MDB_NODUPDATA flag,
+ * Tests: sorted duplicates (FDS_DUPSORT), FDS_NODUPDATA flag,
  * deletion with key+data specification.
  */
 #include "test_utils.h"
@@ -14,12 +14,12 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("MDB_DUPSORT database creation") {
+TEST_CASE("FDS_DUPSORT database creation") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Verify we can put multiple data values for the same key
     FDS_val key, data;
@@ -52,12 +52,12 @@ TEST_CASE("MDB_DUPSORT database creation") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
+TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     FDS_val key, data;
     char kbuf[] = "testkey";
@@ -69,17 +69,17 @@ TEST_CASE("MDB_NODUPDATA prevents duplicate data values") {
     data.mv_data = dbuf;
 
     // First insert should succeed
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == MDB_SUCCESS);
 
     // Second insert with same data should return MDB_KEYEXIST
-    const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+    const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     CHECK(rc == MDB_KEYEXIST);
 
     // Different data should succeed
     char dbuf2[] = "different";
     data.mv_size = strlen(dbuf2) + 1;
     data.mv_data = dbuf2;
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == MDB_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
@@ -96,7 +96,7 @@ TEST_CASE("Sorted duplicate ordering") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     FDS_val key, data;
     char kbuf[] = "key";
@@ -137,7 +137,7 @@ TEST_CASE("Deletion with key+data specification") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     FDS_val key, data;
     char kbuf[] = "key";
@@ -194,7 +194,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     FDS_val key, data;
     char kbuf[] = "key";
@@ -229,7 +229,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     FDS_txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "dupsort_db", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     FDS_val key, data;
 
@@ -292,9 +292,9 @@ TEST_CASE("Full mtest3.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with MDB_DUPSORT and MDB_NODUPDATA
+    // Phase 1: Insert with FDS_DUPSORT and FDS_NODUPDATA
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    tenv.open_dbi(txn, "id2", MDB_CREATE | MDB_DUPSORT);
+    tenv.open_dbi(txn, "id2", FDS_CREATE | FDS_DUPSORT);
 
     FDS_val key, data;
     char sval[32];
@@ -313,7 +313,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NODUPDATA);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
         } else {

@@ -73,12 +73,12 @@ typedef struct flagbit {
 #define S(s)	(const char *)(s), STRLENOF(s)
 
 flagbit dbflags[] = {
-	{ MDB_REVERSEKEY, S("reversekey") },
-	{ MDB_DUPSORT, S("dupsort") },
-	{ MDB_INTEGERKEY, S("integerkey") },
-	{ MDB_DUPFIXED, S("dupfixed") },
-	{ MDB_INTEGERDUP, S("integerdup") },
-	{ MDB_REVERSEDUP, S("reversedup") },
+	{ FDS_REVERSEKEY, S("reversekey") },
+	{ FDS_DUPSORT, S("dupsort") },
+	{ FDS_INTEGERKEY, S("integerkey") },
+	{ FDS_DUPFIXED, S("dupfixed") },
+	{ FDS_INTEGERDUP, S("integerdup") },
+	{ FDS_REVERSEDUP, S("reversedup") },
 	{ 0, nullptr, 0 }
 };
 
@@ -353,7 +353,7 @@ int main(int argc, char *argv[])
 			subname = mdb_strdup(optarg);
 			break;
 		case 'N':
-			putflags = MDB_NOOVERWRITE|MDB_NODUPDATA;
+			putflags = FDS_NOOVERWRITE|FDS_NODUPDATA;
 			break;
 		case 'Q':
 			envflags |= FDS_NOSYNC;
@@ -427,7 +427,7 @@ int main(int argc, char *argv[])
 			goto env_close;
 		}
 
-		rc = fds_table_open(txn, subname, flags|MDB_CREATE, &dbi);
+		rc = fds_table_open(txn, subname, flags|FDS_CREATE, &dbi);
 		if (rc) {
 			fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
@@ -435,7 +435,7 @@ int main(int argc, char *argv[])
 		prevk.mv_size = 0;
 		if (append) {
 			fds_set_compare(txn, dbi, greater);
-			if (flags & MDB_DUPSORT)
+			if (flags & FDS_DUPSORT)
 				fds_set_dupsort(txn, dbi, greater);
 		}
 
@@ -457,10 +457,10 @@ int main(int argc, char *argv[])
 			}
 
 			if (append) {
-				appflag = MDB_APPEND;
-				if (flags & MDB_DUPSORT) {
+				appflag = FDS_APPEND;
+				if (flags & FDS_DUPSORT) {
 					if (prevk.mv_size == key.mv_size && !memcmp(prevk.mv_data, key.mv_data, key.mv_size))
-						appflag = MDB_CURRENT|MDB_APPENDDUP;
+						appflag = FDS_CURRENT|FDS_APPENDDUP;
 					else {
 						memcpy(prevk.mv_data, key.mv_data, key.mv_size);
 						prevk.mv_size = key.mv_size;

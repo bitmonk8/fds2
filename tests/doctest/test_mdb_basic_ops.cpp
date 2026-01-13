@@ -1,5 +1,5 @@
 /* test_mdb_basic_ops.cpp - doctest conversion of mtest.c
- * Tests: environment/database operations, MDB_NOOVERWRITE, cursor navigation,
+ * Tests: environment/database operations, FDS_NOOVERWRITE, cursor navigation,
  * deletion, cursor restart within/outside transactions.
  */
 #include "test_utils.h"
@@ -14,7 +14,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("Basic put with MDB_NOOVERWRITE") {
+TEST_CASE("Basic put with FDS_NOOVERWRITE") {
     // Use FDS_FIXEDMAP only (no FDS_NOSYNC) and maxreaders=1 to match original
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
@@ -43,7 +43,7 @@ TEST_CASE("Basic put with MDB_NOOVERWRITE") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int putRc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        const int putRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
         if (putRc == MDB_KEYEXIST) {
             duplicates++;
             // Reset data after MDB_KEYEXIST (may have been modified)
@@ -431,7 +431,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with MDB_NOOVERWRITE
+    // Phase 1: Insert with FDS_NOOVERWRITE
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     tenv.open_dbi(txn);
 
@@ -447,7 +447,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = fds_put(txn, tenv.dbi, &key, &data, MDB_NOOVERWRITE);
+        rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
         if (rc == MDB_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);

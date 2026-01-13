@@ -83,7 +83,7 @@ constexpr bool operator!(NodeFlags a) noexcept {
 #define F_DUPDATA  static_cast<uint16_t>(NodeFlags::DupData)
 
 /** valid flags for #mdb_node_add() */
-#define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|MDB_RESERVE|MDB_APPEND)
+#define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|FDS_RESERVE|FDS_APPEND)
 /** @} */
 
 /*============================================================================
@@ -178,7 +178,7 @@ inline unsigned short NODEKSZ(const MDB_node* node) noexcept {
 	return node->mn_ksize;
 }
 
-// Purpose: Get key pointer in LEAF2 page (MDB_DUPFIXED, no node headers, contiguous fixed-size keys)
+// Purpose: Get key pointer in LEAF2 page (FDS_DUPFIXED, no node headers, contiguous fixed-size keys)
 inline char* LEAF2KEY(const MDB_page* p, size_t i, size_t ks) noexcept {
 	return (char*)(p) + PAGEHDRSZ + (i * ks);
 }
@@ -261,7 +261,7 @@ int mdb_node_add(FDS_cursor *mc, indx_t indx,
 /** Delete the specified node from a page.
  * @param[in] mc Cursor pointing to the node to delete.
  * @param[in] ksize The size of a node. Only used if the page is
- * part of a #MDB_DUPFIXED database.
+ * part of a #FDS_DUPFIXED database.
  */
 void mdb_node_del(FDS_cursor *mc, int ksize);
 
