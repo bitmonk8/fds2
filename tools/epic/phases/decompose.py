@@ -384,15 +384,6 @@ async def _amend_plan_with_subtasks(
     save_state(state, project_root)
 
 
-def _truncate_title(description: str, max_length: int = 50) -> str:
-    """Truncate verbose subtask titles for narrow UI display."""
-    if len(description) <= max_length:
-        return description
-    # Truncate at word boundary
-    truncated = description[:max_length].rsplit(" ", 1)[0]
-    return truncated + "..." if truncated else description[:max_length] + "..."
-
-
 def parse_subtasks(
     response: str,
     section_marker: str = "SUBTASKS:",
@@ -437,7 +428,7 @@ def parse_subtasks(
                 description = content
                 verification = ""
 
-            subtasks.append((_truncate_title(description), verification))
+            subtasks.append((description, verification))
 
     return subtasks
 
