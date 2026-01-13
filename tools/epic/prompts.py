@@ -445,7 +445,7 @@ Based on the failure reason and your knowledge of the codebase from previous wor
 
 CRITICAL: You MUST output the REVISED_SUBTASKS section below. Do NOT use tools or investigate further - you have enough context from the failure reason and previous work. Output your response immediately.
 
-REQUIRED RESPONSE FORMAT (you MUST include both sections):
+REQUIRED RESPONSE FORMAT (output ONLY these two sections, nothing else):
 
 ANALYSIS:
 <1-3 sentences explaining why the failure occurred>
@@ -456,6 +456,7 @@ REVISED_SUBTASKS:
 ...
 
 Rules:
+- Output ONLY the ANALYSIS and REVISED_SUBTASKS sections - do not echo or repeat any input
 - Only include subtasks that still need to be done
 - Do NOT include already-completed subtasks
 - You MUST output the REVISED_SUBTASKS section - the system will fail if you don't"""

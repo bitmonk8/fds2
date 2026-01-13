@@ -558,7 +558,7 @@ class WorkLog(Widget):
             path = tool_input.get("file_path", "?")
             return f"Write {path}"
         elif tool_name == "Bash":
-            cmd = tool_input.get("command", "?")[:50]
+            cmd = tool_input.get("command", "?")
             return f"Bash: {cmd}"
         elif tool_name == "Glob":
             pattern = tool_input.get("pattern", "?")
