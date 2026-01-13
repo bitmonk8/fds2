@@ -1704,8 +1704,7 @@ public:
  * @param[out] ret address of a pointer where the page's address will be stored.
  * @return 0 on success, non-zero on failure.
  */
-namespace {
-int
+static int
 fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 {
 	FDS_db *const env = txn->mt_env;
@@ -1967,7 +1966,6 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		return FDS_TXN_FULL;
 	}
 }
-} // namespace
 #endif
 
 // Purpose: Retrieve page address by page number; resolves dirty, spilled, or mapped pages.

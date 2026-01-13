@@ -140,11 +140,10 @@ fds_dkey(FDS_val *key, char *buf)
 	return buf;
 }
 
-namespace {
 // Purpose: Format a data value for debug output, showing dupsort values in brackets.
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
-char *
+static char *
 fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
@@ -155,7 +154,6 @@ fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 		*buf = '\0';
 	return buf;
 }
-} // namespace
 
 // Purpose: Return a string describing the type of a leaf node for debug output.
 // Internal: Returns ": overflow page", ": DB", ": sub-page", ": sub-DB", or empty string
@@ -244,12 +242,11 @@ fds_page_list(FDS_page *mp)
  *  being used.
  *  All named DBs must be open for a correct count.
  */
-namespace {
 // Purpose: Verify database integrity by counting all pages and comparing to next_pgno.
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
-void fds_audit(FDS_txn *txn)
+static void fds_audit(FDS_txn *txn)
 {
 	FDS_cursor mc;
 	FDS_val key, data;
@@ -295,7 +292,6 @@ void fds_audit(FDS_txn *txn)
 			freecount+count+NUM_METAS, txn->mt_next_pgno);
 	}
 }
-} // namespace
 #endif /* (FDS_DEBUG) > 2 */
 
 /*============================================================================
@@ -374,25 +370,21 @@ fds_nt2win32(NTSTATUS st)
  *============================================================================*/
 
 #ifdef _WIN32
-namespace {
 // Purpose: Copy a wide-character filename string (Windows-only).
 // Internal: Wrapper around wmemcpy that includes null terminator. POSIX uses strcpy directly.
-void fds_name_cpy(fds_nchar_t *dst, const fds_nchar_t *src) {
+static void fds_name_cpy(fds_nchar_t *dst, const fds_nchar_t *src) {
 	const size_t len = wcslen(src) + 1;
 	wmemcpy(dst, src, len);
 }
-} // namespace
 #else
 # define fds_name_cpy	strcpy	/**< Copy name (#fds_nchar_t string) */
 #endif
 
-namespace {
 /** Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR] */
-const fds_nchar_t *const fds_suffixes[2][2] = {
+static const fds_nchar_t *const fds_suffixes[2][2] = {
 	{ FDS_FNAME("/data.mdb"), FDS_FNAME("")      },
 	{ FDS_FNAME("/lock.mdb"), FDS_FNAME("-lock") }
 };
-} // namespace
 
 // Purpose: Initialize filename structure from user-provided path, optionally allocating space for suffix.
 // Public: Returns FDS_SUCCESS or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
@@ -1320,12 +1312,11 @@ fds_db_reader_dest(void *ptr)
 pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
 int fds_tls_nkeys;
 
-namespace {
 // Purpose: Windows TLS callback to clean up reader slots when threads exit.
 // Public: Not called directly; registered in PE TLS directory via .CRT$XLB section.
 // Internal: On DLL_THREAD_DETACH, iterates all registered TLS keys and calls fds_db_reader_dest
 //   for each reader slot. Mimics pthread_key_create destructor behavior missing on Windows.
-void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
+static void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
 	(void)module;
 	(void)ptr;
@@ -1344,7 +1335,6 @@ void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 	default: break;
 	}
 }
-} // namespace
 #ifdef __GNUC__
 #ifdef _WIN64
 const PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = fds_tls_callback;
@@ -1510,7 +1500,6 @@ fds_db_excl_lock(FDS_db *env, int *excl)
  * Share and Enjoy!	:-)
  */
 
-namespace {
 // Purpose: Compute a 64-bit FNV-1a hash of an arbitrary byte buffer.
 // Public: Called internally to generate unique mutex/semaphore identifiers from file identity.
 //         Takes buffer pointer and length; returns 64-bit hash value.
@@ -1522,7 +1511,7 @@ namespace {
  * @param[in] len	length of value
  * @return 64 bit hash
  */
-fds_hash_t
+static fds_hash_t
 fds_hash(const void *val, size_t len)
 {
 	const unsigned char *s = (const unsigned char *) val;
@@ -1552,9 +1541,9 @@ fds_hash(const void *val, size_t len)
  * @param[in] str string to hash
  * @param[out] encbuf an array of 11 chars to hold the hash
  */
-const char fds_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
+static const char fds_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
 
-void ESECT
+static void ESECT
 fds_pack85(unsigned long long l, char *out)
 {
 	for (int i = 0; i < 10 && l; i++) {
@@ -1573,14 +1562,13 @@ fds_pack85(unsigned long long l, char *out)
 /** Init #FDS_db.me_mutexname[] except the char which #MUTEXNAME() will set.
  *	Changes to this code must be reflected in #FDS_LOCK_FORMAT.
  */
-void ESECT
+static void ESECT
 fds_db_mname_init(FDS_db *env)
 {
 	char *const nm = env->me_mutexname;
 	memcpy(nm, MUTEXNAME_PREFIX, sizeof(MUTEXNAME_PREFIX));
 	fds_pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
 }
-} // namespace
 
 #endif /* FDS_USE_HASH */
 
@@ -2041,14 +2029,10 @@ fds_db_open2(FDS_db *env, int prev)
 #endif
 
 /* Forward declaration for fds_db_close0, used by fds_db_open on error cleanup */
-namespace {
-void ESECT fds_db_close0(FDS_db *env, int excl);
-} // namespace
+static void ESECT fds_db_close0(FDS_db *env, int excl);
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED) /* Drop unused excl arg */
 # define fds_db_close0(env, excl) fds_db_close1(env)
-namespace {
-void ESECT fds_db_close1(FDS_db *env);
-} // namespace
+static void ESECT fds_db_close1(FDS_db *env);
 #endif
 
 // Purpose: Open an LMDB environment at the given path with specified flags and permissions.
@@ -2248,8 +2232,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode)
 //   10. Unmap lock region (me_txns), close lock file (me_lfd)
 //   11. Clear FDS_ENV_ACTIVE and FDS_ENV_TXKEY flags
 /** Destroy resources from fds_db_open(), clear our readers & DBIs */
-namespace {
-void ESECT
+static void ESECT
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED)
 fds_db_close1(FDS_db *env)
 #else
@@ -2388,7 +2371,6 @@ fds_db_close0(FDS_db *env, int excl)
 
 	env->me_flags &= ~(FDS_ENV_ACTIVE|FDS_ENV_TXKEY);
 }
-} // namespace
 
 // Purpose: Close the environment and release all associated resources.
 // Public: Call after all transactions and cursors are closed. Safe to call with nullptr.
