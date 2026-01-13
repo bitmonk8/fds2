@@ -81,14 +81,14 @@ fds_default_cmp(FDS_txn *txn, FDS_tid dbi)
  *============================================================================*/
 
 // Purpose: Open named database within environment, creating if requested
-// Public: Returns MDB_SUCCESS with *dbi set, or MDB_DBS_FULL, MDB_INCOMPATIBLE, MDB_NOTFOUND
+// Public: Returns FDS_SUCCESS with *dbi set, or FDS_DBS_FULL, FDS_INCOMPATIBLE, FDS_NOTFOUND
 // Internal: Searches MAIN_TID for DB record; allocates slot in txn arrays; sets default comparators
 int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi)
 {
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
 	if (txn->mt_flags & MDB_TXN_BLOCKED)
-		return MDB_BAD_TXN;
+		return FDS_BAD_TXN;
 
 	/* main DB? */
 	if (!name) {
@@ -103,7 +103,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		}
 		fds_default_cmp(txn, MAIN_TID);
 		MDB_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	if (txn->mt_dbxs[MAIN_TID].md_cmp == nullptr) {
@@ -122,17 +122,17 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		if (len == txn->mt_dbxs[i].md_name.mv_size &&
 			!strncmp(name, (const char *)txn->mt_dbxs[i].md_name.mv_data, len)) {
 			*dbi = i;
-			return MDB_SUCCESS;
+			return FDS_SUCCESS;
 		}
 	}
 
 	/* If no free slot and max hit, fail */
 	if (!unused && txn->mt_numdbs >= txn->mt_env->me_maxdbs)
-		return MDB_DBS_FULL;
+		return FDS_DBS_FULL;
 
 	/* Cannot mix named databases with some mainDB flags */
 	if (txn->mt_dbs[MAIN_TID].md_flags & (FDS_DUPSORT|FDS_INTEGERKEY))
-		return (flags & FDS_CREATE) ? MDB_INCOMPATIBLE : MDB_NOTFOUND;
+		return (flags & FDS_CREATE) ? FDS_INCOMPATIBLE : FDS_NOTFOUND;
 
 	/* Find the DB info */
 	int dbflag = DB_NEW|DB_VALID|DB_USRVALID;
@@ -144,13 +144,13 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	FDS_val data;
 	int exact = 0;
 	int rc = fds_cursor_set(&mc, &key, &data, FDS_SET, &exact);
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		/* make sure this is actually a DB */
 		MDB_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
 		if ((node->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
-			return MDB_INCOMPATIBLE;
+			return FDS_INCOMPATIBLE;
 	} else {
-		if (rc != MDB_NOTFOUND || !(flags & FDS_CREATE))
+		if (rc != FDS_NOTFOUND || !(flags & FDS_CREATE))
 			return rc;
 		if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY))
 			return EACCES;
@@ -162,7 +162,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		return ENOMEM;
 
 	if (rc) {
-		/* MDB_NOTFOUND and FDS_CREATE: Create new DB */
+		/* FDS_NOTFOUND and FDS_CREATE: Create new DB */
 		MDB_db dummy;
 		memset(&dummy, 0, sizeof(dummy));
 		dummy.md_root = P_INVALID;
@@ -221,7 +221,7 @@ void fds_table_close(FDS_db *env, FDS_tid dbi)
 }
 
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
-// Public: Returns MDB_SUCCESS with *flags set, or EINVAL if DBI invalid
+// Public: Returns FDS_SUCCESS with *flags set, or EINVAL if DBI invalid
 // Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
 int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 {
@@ -229,7 +229,7 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
 		return EINVAL;
 	*flags = txn->mt_dbs[dbi].md_flags & PERSISTENT_FLAGS;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /*============================================================================
@@ -237,7 +237,7 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
  *============================================================================*/
 
 // Purpose: Get database statistics (page counts, depth, entry count)
-// Public: Returns MDB_SUCCESS with arg populated, or EINVAL/MDB_BAD_TXN
+// Public: Returns FDS_SUCCESS with arg populated, or EINVAL/FDS_BAD_TXN
 // Internal: Handles stale DBs by re-reading root via cursor; delegates to fds_table_stat0
 int ESECT
 fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
@@ -246,7 +246,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 		return EINVAL;
 
 	if (txn->mt_flags & MDB_TXN_BLOCKED)
-		return MDB_BAD_TXN;
+		return FDS_BAD_TXN;
 
 	if (txn->mt_dbflags[dbi] & DB_STALE) {
 		FDS_cursor mc;
@@ -262,7 +262,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
  *============================================================================*/
 
 // Purpose: Set custom key comparison function for database
-// Public: Returns MDB_SUCCESS or EINVAL; must call before any data access
+// Public: Returns FDS_SUCCESS or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
 int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
@@ -270,11 +270,11 @@ int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_cmp = cmp;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
-// Public: Returns MDB_SUCCESS or EINVAL; only effective for databases with FDS_DUPSORT
+// Public: Returns FDS_SUCCESS or EINVAL; only effective for databases with FDS_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
 int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
@@ -282,11 +282,11 @@ int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_dcmp = cmp;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Set relocation callback for fixed-address database items
-// Public: Returns MDB_SUCCESS or EINVAL; callback invoked when data moves in memory
+// Public: Returns FDS_SUCCESS or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
 int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 {
@@ -294,11 +294,11 @@ int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_rel = rel;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Set context pointer passed to relocation callback
-// Public: Returns MDB_SUCCESS or EINVAL; used with fds_set_relfunc
+// Public: Returns FDS_SUCCESS or EINVAL; used with fds_set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
 int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 {
@@ -306,7 +306,7 @@ int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_relctx = ctx;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /*============================================================================
@@ -319,13 +319,13 @@ int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
  * @return 0 on success, non-zero on failure.
  */
 // Purpose: Traverse database B-tree and add all pages to free list for reuse
-// Public: Returns MDB_SUCCESS or error; used internally by fds_table_drop
+// Public: Returns FDS_SUCCESS or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
 fds_table_drop0(FDS_cursor *mc, int subs)
 {
 	int rc = mdb_page_search(mc, nullptr, MDB_PS_FIRST);
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		FDS_txn *const txn = mc->mc_txn;
 		FDS_cursor mx;
 
@@ -410,7 +410,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 				mc->mc_ki[mc->mc_top] = i;
 				rc = fds_cursor_sibling(mc, 1);
 				if (rc) {
-					if (rc != MDB_NOTFOUND) {
+					if (rc != FDS_NOTFOUND) {
 						txn->mt_flags |= MDB_TXN_ERROR;
 						mc->mc_flags &= ~C_INITIALIZED;
 						return rc;
@@ -434,15 +434,15 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 		rc = mdb_midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
 		if (rc)
 			txn->mt_flags |= MDB_TXN_ERROR;
-	} else if (rc == MDB_NOTFOUND) {
-		rc = MDB_SUCCESS;
+	} else if (rc == FDS_NOTFOUND) {
+		rc = FDS_SUCCESS;
 	}
 	mc->mc_flags &= ~C_INITIALIZED;
 	return rc;
 }
 
 // Purpose: Empty database contents, optionally deleting the database itself
-// Public: del=0 empties DB; del=1 empties and removes from environment; returns MDB_SUCCESS or error
+// Public: del=0 empties DB; del=1 empties and removes from environment; returns FDS_SUCCESS or error
 // Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
 int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 {
@@ -453,7 +453,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 		return EACCES;
 
 	if (TXN_DBI_CHANGED(txn, dbi))
-		return MDB_BAD_DBI;
+		return FDS_BAD_DBI;
 
 	FDS_cursor *mc = nullptr;
 	int rc = fds_cursor_open(txn, dbi, &mc);
@@ -501,7 +501,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
  *============================================================================*/
 
 // Purpose: Internal delete implementation for single key or key+data deletion
-// Public: Returns MDB_SUCCESS, MDB_NOTFOUND, or error; used by fds_del and fds_table_drop
+// Public: Returns FDS_SUCCESS, FDS_NOTFOUND, or error; used by fds_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
 fds_del0(FDS_txn *txn, FDS_tid dbi,

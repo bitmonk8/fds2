@@ -60,7 +60,7 @@ mdb_sem_wait(mdb_mutexref_t sem)
 	int rc;
 	do {
 		if (!semop(sem->semid, &sb, 1)) {
-			rc = *locked ? MDB_OWNERDEAD : MDB_SUCCESS;
+			rc = *locked ? MDB_OWNERDEAD : FDS_SUCCESS;
 			*locked = 1;
 			break;
 		}

@@ -72,7 +72,7 @@ fds_cursor_shadow(FDS_txn *src, FDS_txn *dst)
 			}
 		}
 	}
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Close transaction's cursors and restore parent's cursors if nested
@@ -154,7 +154,7 @@ fds_txn_renew0(FDS_txn *txn)
 				(MDB_reader *)pthread_getspecific(env->me_txkey);
 			if (r) {
 				if (r->mr_pid != env->me_pid || r->mr_txnid != (txnid_t)-1)
-					return MDB_BAD_RSLOT;
+					return FDS_BAD_RSLOT;
 			} else {
 				const MDB_PID_T pid = env->me_pid;
 				const MDB_THR_T tid = pthread_self();
@@ -177,7 +177,7 @@ fds_txn_renew0(FDS_txn *txn)
 						break;
 				if (slotIdx == env->me_maxreaders) {
 					UNLOCK_MUTEX(rmutex);
-					return MDB_READERS_FULL;
+					return FDS_READERS_FULL;
 				}
 				r = &ti->mti_readers[slotIdx];
 				/* Claim the reader slot, carefully since other code
@@ -272,11 +272,11 @@ fds_txn_renew0(FDS_txn *txn)
 	int rc;
 	if (env->me_flags & MDB_FATAL_ERROR) {
 		DPUTS("environment had fatal error, must shutdown!");
-		rc = MDB_PANIC;
+		rc = FDS_PANIC;
 	} else if (env->me_maxpg < txn->mt_next_pgno) {
-		rc = MDB_MAP_RESIZED;
+		rc = FDS_MAP_RESIZED;
 	} else {
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 	fds_txn_end(txn, new_notls /*0 or MDB_END_SLOT*/ | MDB_END_FAIL_BEGIN);
 	return rc;
@@ -293,7 +293,7 @@ fds_txn_renew(FDS_txn *txn)
 		return EINVAL;
 
 	const int rc = fds_txn_renew0(txn);
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 			txn->mt_txnid, (txn->mt_flags & MDB_TXN_RDONLY) ? 'r' : 'w',
 			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_TID].md_root));
@@ -307,7 +307,7 @@ fds_txn_renew(FDS_txn *txn)
 
 // Purpose: Create a new transaction for database operations
 // Public: parent=NULL for top-level txn, non-NULL for nested. flags: FDS_RDONLY for read-only.
-//         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/MDB_BAD_TXN for
+//         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/FDS_BAD_TXN for
 //         invalid nested txn attempts, ENOMEM on allocation failure.
 // Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate MDB_ntxn,
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
@@ -328,7 +328,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
 		if (flags & (FDS_RDONLY|FDS_WRITEMAP|MDB_TXN_BLOCKED)) {
-			return (parent->mt_flags & MDB_TXN_RDONLY) ? EINVAL : MDB_BAD_TXN;
+			return (parent->mt_flags & MDB_TXN_RDONLY) ? EINVAL : FDS_BAD_TXN;
 		}
 		/* Child txns save MDB_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(MDB_db)+sizeof(FDS_cursor *)+1));
@@ -681,7 +681,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 
 	if (F_ISSET(txn->mt_flags, MDB_TXN_RDONLY)) {
 		fds_txn_end(txn, end_mode);
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	if (txn->mt_flags & (MDB_TXN_FINISHED|MDB_TXN_ERROR)) {
@@ -689,7 +689,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		if (txn->mt_parent)
 			txn->mt_parent->mt_flags |= MDB_TXN_ERROR;
 		fds_txn_abort_inner(txn);
-		return MDB_BAD_TXN;
+		return FDS_BAD_TXN;
 	}
 
 	if (txn->mt_parent) {
@@ -839,7 +839,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	if (!txn->mt_u.dirty_list[0].mid &&
 		!(txn->mt_flags & (MDB_TXN_DIRTY|MDB_TXN_SPILLS))) {
 		fds_txn_end(txn, end_mode);
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	DPRINTF(("committing txn %" Yu" %p on mdbenv %p, root page %" Yu,
@@ -855,7 +855,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
 					fds_txn_abort_inner(txn);
-					return MDB_BAD_DBI;
+					return FDS_BAD_DBI;
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
 				int rc = fds_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
@@ -922,7 +922,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	}
 
 	fds_txn_end(txn, end_mode);
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Commit a transaction, persisting all changes to the database

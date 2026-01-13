@@ -67,7 +67,7 @@ fds_db_copythr(void *arg)
 		size_t wsize = my->mc_wlen[toggle];
 		char *ptr = my->mc_wbuf[toggle];
 again:
-		int rc = MDB_SUCCESS;
+		int rc = FDS_SUCCESS;
 		while (wsize > 0 && !my->mc_error.load(std::memory_order_relaxed)) {
 			DO_WRITE(rc, my->mc_fd, ptr, (DWORD)wsize, len);
 			if (!rc) {
@@ -83,7 +83,7 @@ again:
 #endif
 				break;
 			} else if (len > 0) {
-				rc = MDB_SUCCESS;
+				rc = FDS_SUCCESS;
 				ptr += len;
 				wsize -= len;
 				continue;
@@ -195,7 +195,7 @@ fds_db_cwalk(mdb_copy *my, pgno_t *pg, int flags)
 
 	/* Empty DB, nothing to do */
 	if (*pg == P_INVALID)
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 
 	mc.mc_snum = 1;
 	mc.mc_txn = my->mc_txn;
@@ -440,7 +440,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 		fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 		while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
 			freecount += *(MDB_ID *)data.mv_data;
-		if (rc != MDB_NOTFOUND) {
+		if (rc != FDS_NOTFOUND) {
 			my.mc_error.store(rc, std::memory_order_relaxed);
 			return rc;
 		}
@@ -464,8 +464,8 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 
 	my.mc_wlen[0] = env->me_psize * NUM_METAS;
 	rc = fds_db_cwalk(&my, &root, 0);
-	if (rc == MDB_SUCCESS && root != new_root) {
-		rc = MDB_INCOMPATIBLE;	/* page leak or corrupt DB */
+	if (rc == FDS_SUCCESS && root != new_root) {
+		rc = FDS_INCOMPATIBLE;	/* page leak or corrupt DB */
 	}
 
 	if (rc)
@@ -533,7 +533,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 			rc = ErrCode();
 			break;
 		} else if (len > 0) {
-			rc = MDB_SUCCESS;
+			rc = FDS_SUCCESS;
 			ptr += len;
 			w2 -= len;
 			continue;
@@ -573,7 +573,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 			rc = ErrCode();
 			break;
 		} else if (len > 0) {
-			rc = MDB_SUCCESS;
+			rc = FDS_SUCCESS;
 			ptr += len;
 			wsize -= len;
 			continue;
@@ -618,13 +618,13 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
 	int rc = mdb_fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		rc = mdb_fopen(env, &fname, MDB_O_COPY, 0666, &newfd);
 		mdb_fname_destroy(fname);
 	}
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		rc = fds_db_copyfd2(env, newfd, flags);
-		if (close(newfd) < 0 && rc == MDB_SUCCESS)
+		if (close(newfd) < 0 && rc == FDS_SUCCESS)
 			rc = ErrCode();
 	}
 	return rc;

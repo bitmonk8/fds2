@@ -256,7 +256,7 @@ static void mdb_audit(FDS_txn *txn)
 	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
 	while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
 		freecount += *(MDB_ID *)data.mv_data;
-	mdb_tassert(txn, rc == MDB_NOTFOUND);
+	mdb_tassert(txn, rc == FDS_NOTFOUND);
 
 	MDB_ID count = 0;
 	for (FDS_tid i = 0; i < txn->mt_numdbs; i++) {
@@ -271,7 +271,7 @@ static void mdb_audit(FDS_txn *txn)
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
 			rc = mdb_page_search(&mc, nullptr, MDB_PS_FIRST);
-			for (; rc == MDB_SUCCESS; rc = fds_cursor_sibling(&mc, 1)) {
+			for (; rc == FDS_SUCCESS; rc = fds_cursor_sibling(&mc, 1)) {
 				MDB_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
 					MDB_node *const leaf = NODEPTR(mp, j);
@@ -283,7 +283,7 @@ static void mdb_audit(FDS_txn *txn)
 					}
 				}
 			}
-			mdb_tassert(txn, rc == MDB_NOTFOUND);
+			mdb_tassert(txn, rc == FDS_NOTFOUND);
 		}
 	}
 	if (freecount + count + NUM_METAS != txn->mt_next_pgno) {
@@ -387,7 +387,7 @@ static const mdb_nchar_t *const mdb_suffixes[2][2] = {
 };
 
 // Purpose: Initialize filename structure from user-provided path, optionally allocating space for suffix.
-// Public: Returns MDB_SUCCESS or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
+// Public: Returns FDS_SUCCESS or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
 // Internal: With FDS_NOSUBDIR|FDS_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
 //           with space for suffix ("/data.mdb", "/lock.mdb", "-lock"). Windows version converts UTF-8 to UTF-16.
 int ESECT
@@ -407,7 +407,7 @@ mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
 	}
 	else
 		return ENOMEM;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 #endif
 }
 
@@ -416,7 +416,7 @@ mdb_fname_init(const char *path, unsigned envflags, MDB_name *fname)
  *============================================================================*/
 
 // Purpose: Get the size of an open file in bytes.
-// Public: Returns MDB_SUCCESS or system error code. Size returned via output parameter.
+// Public: Returns FDS_SUCCESS or system error code. Size returned via output parameter.
 // Internal: Uses GetFileSizeEx on Windows, fstat on POSIX.
 int ESECT
 mdb_fsize(HANDLE fd, mdb_size_t *size)
@@ -436,11 +436,11 @@ mdb_fsize(HANDLE fd, mdb_size_t *size)
 
 	*size = st.st_size;
 #endif
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Open a database or lock file with appropriate flags for the requested operation type.
-// Public: Returns MDB_SUCCESS or system error code. File handle returned via res parameter.
+// Public: Returns FDS_SUCCESS or system error code. File handle returned via res parameter.
 // Internal: Appends appropriate suffix to fname (data.mdb or lock.mdb based on FDS_NOSUBDIR).
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
@@ -449,7 +449,7 @@ mdb_fopen(const FDS_db *env, MDB_name *fname,
 	enum mdb_fopen_type which, mdb_mode_t mode,
 	HANDLE *res)
 {
-	int rc = MDB_SUCCESS;
+	int rc = FDS_SUCCESS;
 #ifdef _WIN32
 	DWORD acc = GENERIC_READ | GENERIC_WRITE;
 	DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
@@ -542,7 +542,7 @@ mdb_fopen(const FDS_db *env, MDB_name *fname,
  *============================================================================*/
 
 // Purpose: Allocate and initialize a new environment handle with default settings.
-// Public: Returns MDB_SUCCESS or ENOMEM. Must call fds_db_open() before use, fds_db_close() to free.
+// Public: Returns FDS_SUCCESS or ENOMEM. Must call fds_db_open() before use, fds_db_close() to free.
 //         Default settings: 126 readers, 0 named DBs, invalid file handles.
 // Internal: Zero-initializes struct, sets me_maxreaders=DEFAULT_READERS, me_maxdbs=CORE_DBS,
 //           file handles to INVALID_HANDLE_VALUE, captures current PID and OS page size.
@@ -570,7 +570,7 @@ fds_db_create(FDS_db **env)
 	VGMEMP_CREATE(e,0,0);
 	*env = e;
 	MDB_TRACE(("%p", e));
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /*============================================================================
@@ -578,7 +578,7 @@ fds_db_create(FDS_db **env)
  *============================================================================*/
 
 // Purpose: Create memory mapping of the database file into process address space.
-// Public: Returns MDB_SUCCESS or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
+// Public: Returns FDS_SUCCESS or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
 // Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
 //           Sets up env->me_map and env->me_metas[0..1] pointers. MDB_VL32 mode maps only meta pages.
@@ -691,7 +691,7 @@ fds_db_map(FDS_db *env, void *addr)
 	env->me_metas[0] = (MDB_meta *)METADATA(p);
 	env->me_metas[1] = (MDB_meta *)((char *)env->me_metas[0] + env->me_psize);
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /*============================================================================
@@ -699,7 +699,7 @@ fds_db_map(FDS_db *env, void *addr)
  *============================================================================*/
 
 // Purpose: Set the memory map size (maximum database size) for the environment.
-// Public: Returns MDB_SUCCESS or EINVAL (if active txn exists). Can be called before or after open.
+// Public: Returns FDS_SUCCESS or EINVAL (if active txn exists). Can be called before or after open.
 //         If called after open with size=0, uses current DB size. Size is silently rounded up to fit existing data.
 // Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for MDB_VL32).
 //           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
@@ -737,11 +737,11 @@ fds_db_set_mapsize(FDS_db *env, mdb_size_t size)
 	if (env->me_psize)
 		env->me_maxpg = env->me_mapsize / env->me_psize;
 	MDB_TRACE(("%p, %" Yu"", env, size));
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Set the maximum number of named databases allowed in the environment.
-// Public: Returns MDB_SUCCESS or EINVAL (if env already open). Must be called before fds_db_open().
+// Public: Returns FDS_SUCCESS or EINVAL (if env already open). Must be called before fds_db_open().
 //         Value of 0 means only the main unnamed database is available.
 // Internal: Adds CORE_DBS (2) to requested count for internal FREE_TID and MAIN_TID.
 int ESECT
@@ -751,11 +751,11 @@ fds_db_set_max_tables(FDS_db *env, FDS_tid dbs)
 		return EINVAL;
 	env->me_maxdbs = dbs + CORE_DBS;
 	MDB_TRACE(("%p, %u", env, dbs));
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Set the maximum number of concurrent reader slots in the lock table.
-// Public: Returns MDB_SUCCESS or EINVAL (if env open or readers < 1). Must be called before fds_db_open().
+// Public: Returns FDS_SUCCESS or EINVAL (if env open or readers < 1). Must be called before fds_db_open().
 //         Default is 126. First process to open env determines actual value stored in lock file.
 // Internal: Affects size of reader table in shared lock file. Larger values use more shared memory.
 int ESECT
@@ -765,11 +765,11 @@ fds_db_set_max_readers(FDS_db *env, unsigned int readers)
 		return EINVAL;
 	env->me_maxreaders = readers;
 	MDB_TRACE(("%p, %u", env, readers));
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Get the maximum number of reader slots configured for the environment.
-// Public: Returns MDB_SUCCESS or EINVAL (if env or readers is NULL). Can be called at any time.
+// Public: Returns FDS_SUCCESS or EINVAL (if env or readers is NULL). Can be called at any time.
 // Internal: Simply returns me_maxreaders field. Value reflects lock file setting after open.
 int ESECT
 fds_db_get_max_readers(FDS_db *env, unsigned int *readers)
@@ -777,11 +777,11 @@ fds_db_get_max_readers(FDS_db *env, unsigned int *readers)
 	if (!env || !readers)
 		return EINVAL;
 	*readers = env->me_maxreaders;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Set or clear runtime-changeable environment flags.
-// Public: Returns MDB_SUCCESS or EINVAL (if flag not in CHANGEABLE set). Can be called after open.
+// Public: Returns FDS_SUCCESS or EINVAL (if flag not in CHANGEABLE set). Can be called after open.
 //         Changeable flags: FDS_NOSYNC, FDS_NOMETASYNC, FDS_MAPASYNC, FDS_NOMEMINIT.
 // Internal: Directly modifies me_flags. Thread safety: changes are not atomic with transactions.
 int ESECT
@@ -793,11 +793,11 @@ fds_db_set_flags(FDS_db *env, unsigned int flag, int onoff)
 		env->me_flags |= flag;
 	else
 		env->me_flags &= ~flag;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Get the current environment flags.
-// Public: Returns MDB_SUCCESS or EINVAL (if env or arg is NULL). Can be called at any time.
+// Public: Returns FDS_SUCCESS or EINVAL (if env or arg is NULL). Can be called at any time.
 //         Returns only user-visible flags (CHANGEABLE|CHANGELESS), not internal flags.
 // Internal: Masks me_flags to exclude internal-only flag bits.
 int ESECT
@@ -807,11 +807,11 @@ fds_db_get_flags(FDS_db *env, unsigned int *arg)
 		return EINVAL;
 
 	*arg = env->me_flags & (CHANGEABLE|CHANGELESS);
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Store an arbitrary user-provided pointer in the environment for later retrieval.
-// Public: Returns MDB_SUCCESS or EINVAL (if env is NULL). Can be called at any time.
+// Public: Returns FDS_SUCCESS or EINVAL (if env is NULL). Can be called at any time.
 //         Useful for passing application context to comparison functions or callbacks.
 // Internal: Simply stores pointer in me_userctx field. LMDB does not dereference or free this pointer.
 int ESECT
@@ -820,7 +820,7 @@ fds_db_set_userctx(FDS_db *env, void *ctx)
 	if (!env)
 		return EINVAL;
 	env->me_userctx = ctx;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Retrieve the user-provided context pointer previously stored via fds_db_set_userctx.
@@ -833,7 +833,7 @@ fds_db_get_userctx(FDS_db *env)
 }
 
 // Purpose: Set a custom assertion failure callback for debugging.
-// Public: Returns MDB_SUCCESS or EINVAL (if env is NULL). Callback receives env and message string.
+// Public: Returns FDS_SUCCESS or EINVAL (if env is NULL). Callback receives env and message string.
 //         Only effective in debug builds (!NDEBUG). Callback is invoked before abort().
 // Internal: Stores function pointer in me_assert_func. If NDEBUG defined, this is a no-op.
 int ESECT
@@ -844,11 +844,11 @@ fds_db_set_assert(FDS_db *env, FDS_assert_func *func)
 #ifndef NDEBUG
 	env->me_assert_func = func;
 #endif
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Get the path that was used to open the environment.
-// Public: Returns MDB_SUCCESS or EINVAL (if env or arg is NULL). Only valid after fds_db_open().
+// Public: Returns FDS_SUCCESS or EINVAL (if env or arg is NULL). Only valid after fds_db_open().
 //         Returned pointer is valid until fds_db_close(). Do not modify or free it.
 // Internal: Returns me_path which is a strdup'd copy of the path passed to fds_db_open.
 int ESECT
@@ -858,11 +858,11 @@ fds_db_get_path(FDS_db *env, const char **arg)
 		return EINVAL;
 
 	*arg = env->me_path;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Get the file descriptor/handle for the database file.
-// Public: Returns MDB_SUCCESS or EINVAL (if env or arg is NULL). Only valid after fds_db_open().
+// Public: Returns FDS_SUCCESS or EINVAL (if env or arg is NULL). Only valid after fds_db_open().
 //         Caller must not close this handle. Useful for flock() or other file operations.
 // Internal: Returns me_fd, the main data file handle opened during fds_db_open.
 int ESECT
@@ -872,7 +872,7 @@ fds_db_get_fd(FDS_db *env, mdb_filehandle_t *arg)
 		return EINVAL;
 
 	*arg = env->me_fd;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Get the maximum key size supported by this environment.
@@ -891,7 +891,7 @@ fds_db_get_max_keysize(FDS_db *env)
 
 #if defined(_WIN32)
 // Purpose: Convert UTF-8 string to UTF-16 wide string for Windows API calls.
-// Public: Windows-only. Returns MDB_SUCCESS, ENOMEM, or Windows error code.
+// Public: Windows-only. Returns FDS_SUCCESS, ENOMEM, or Windows error code.
 //         Allocates dst->mn_val which caller must free. xtra reserves extra wchar_t slots.
 // Internal: Two-pass: first call gets required length, second fills allocated buffer.
 /** Convert \b src to new wchar_t[] string with room for \b xtra extra chars */
@@ -916,7 +916,7 @@ utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
 		dst->mn_alloced = 1;
 		dst->mn_len = need - 1;
 		dst->mn_val = result;
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 }
 #endif /* defined(_WIN32) */
@@ -926,7 +926,7 @@ utf8_to_utf16(const char *src, MDB_name *dst, int xtra)
  *============================================================================*/
 
 // Purpose: Read and validate meta page(s) from database file during environment open.
-// Public: Called by fds_db_open(). Returns ENOENT for new file, MDB_INVALID for corrupt file.
+// Public: Called by fds_db_open(). Returns ENOENT for new file, FDS_INVALID for corrupt file.
 // Internal: Reads both meta pages, validates magic/version, selects newest (or oldest if prev=1).
 //   Does not require file to be mapped yet; uses pread() at fixed offsets.
 /** Read the environment parameters of a DB environment before mapping it.
@@ -961,7 +961,7 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 		if (rc != Size) {
 			if (rc == 0 && off == 0)
 				return ENOENT;
-			rc = rc < 0 ? (int)ErrCode() : MDB_INVALID;
+			rc = rc < 0 ? (int)ErrCode() : FDS_INVALID;
 			DPRINTF(("read: %s", fds_strerror(rc)));
 			return rc;
 		}
@@ -970,19 +970,19 @@ fds_db_read_header(FDS_db *env, int prev, MDB_meta *meta)
 
 		if (!F_ISSET(p->mp_flags, P_META)) {
 			DPRINTF(("page %" Yu" not a meta page", p->mp_pgno));
-			return MDB_INVALID;
+			return FDS_INVALID;
 		}
 
 		MDB_meta *const m = (MDB_meta *)METADATA(p);
 		if (m->mm_magic != MDB_MAGIC) {
 			DPUTS("meta has invalid magic");
-			return MDB_INVALID;
+			return FDS_INVALID;
 		}
 
 		if (m->mm_version != MDB_DATA_VERSION) {
 			DPRINTF(("database is version %u, expected version %u",
 				m->mm_version, MDB_DATA_VERSION));
-			return MDB_VERSION_MISMATCH;
+			return FDS_VERSION_MISMATCH;
 		}
 
 		if (off == 0 || (prev ? m->mm_txnid < meta->mm_txnid : m->mm_txnid > meta->mm_txnid))
@@ -1056,7 +1056,7 @@ fds_db_init_meta(FDS_db *env, MDB_meta *meta)
 	if (!rc)
 		rc = ErrCode();
 	else if ((unsigned)len == psize * NUM_METAS)
-		rc = MDB_SUCCESS;
+		rc = FDS_SUCCESS;
 	else
 		rc = ENOSPC;
 	free(p);
@@ -1096,7 +1096,7 @@ fds_db_write_meta(FDS_txn* txn)
 		 */
 		if (env->me_txns)
 			env->me_txns->mti_txnid = txn->mt_txnid;
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	};
 
 	auto fail_exit = [&](int rc) {
@@ -1580,7 +1580,7 @@ fds_db_mname_init(FDS_db *env)
 // Purpose: Open/create the lock file and initialize or validate the shared lock region.
 // Public: Called from fds_db_open before opening the data file. Requires MDB_name from
 //         mdb_fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
-//         Returns 0 on success, MDB_INVALID if magic mismatch, MDB_VERSION_MISMATCH if format differs.
+//         Returns 0 on success, FDS_INVALID if magic mismatch, FDS_VERSION_MISMATCH if format differs.
 // Internal: Complex platform-specific logic:
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
 //   2. Creates TLS key for reader slot cleanup (unless FDS_NOTLS)
@@ -1615,7 +1615,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
 		if (rc == MDB_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
-			return MDB_SUCCESS;
+			return FDS_SUCCESS;
 		}
 		return rc;
 	}
@@ -1628,7 +1628,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 #ifdef _WIN32
 		/* Windows TLS callbacks need help finding their TLS info. */
 		if (mdb_tls_nkeys >= MAX_TLS_KEYS) {
-			return MDB_TLS_FULL;
+			return FDS_TLS_FULL;
 		}
 		mdb_tls_keys[mdb_tls_nkeys++] = env->me_txkey;
 #endif
@@ -1783,12 +1783,12 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 #endif
 		if (env->me_txns->mti_magic != MDB_MAGIC) {
 			DPUTS("lock region has invalid magic");
-			return MDB_INVALID;
+			return FDS_INVALID;
 		}
 		if (env->me_txns->mti_format != MDB_LOCK_FORMAT) {
 			DPRINTF(("lock region has format+version 0x%x, expected 0x%x",
 				env->me_txns->mti_format, MDB_LOCK_FORMAT));
-			return MDB_VERSION_MISMATCH;
+			return FDS_VERSION_MISMATCH;
 		}
 		int rc = ErrCode();
 		if (rc && rc != EACCES && rc != EAGAIN) {
@@ -1826,7 +1826,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 	env->me_wmutex->locked = &env->me_txns->mti_wlocked;
 #endif
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /*============================================================================
@@ -1835,7 +1835,7 @@ fds_db_setup_locks(FDS_db *env, MDB_name *fname, int mode, int *excl)
 
 // Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
 // Public: Called from fds_db_open after fds_db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
-//         Returns 0 on success, or error code (ENOENT for new env if read-only, MDB_PROBLEM on Windows).
+//         Returns 0 on success, or error code (ENOENT for new env if read-only, FDS_PROBLEM on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
 //   2. Linux ext3/4: checks kernel version for broken fdatasync, sets MDB_FSYNCONLY if needed
@@ -1863,16 +1863,16 @@ fds_db_open2(FDS_db *env, int prev)
 	if (!NtCreateSection) {
 		HMODULE const h = GetModuleHandleW(L"NTDLL.DLL");
 		if (!h)
-			return MDB_PROBLEM;
+			return FDS_PROBLEM;
 		NtClose = (NtCloseFunc *)GetProcAddress(h, "NtClose");
 		if (!NtClose)
-			return MDB_PROBLEM;
+			return FDS_PROBLEM;
 		NtMapViewOfSection = (NtMapViewOfSectionFunc *)GetProcAddress(h, "NtMapViewOfSection");
 		if (!NtMapViewOfSection)
-			return MDB_PROBLEM;
+			return FDS_PROBLEM;
 		NtCreateSection = (NtCreateSectionFunc *)GetProcAddress(h, "NtCreateSection");
 		if (!NtCreateSection)
-			return MDB_PROBLEM;
+			return FDS_PROBLEM;
 	}
 	env->ovs = 0;
 #endif /* _WIN32 */
@@ -1988,7 +1988,7 @@ fds_db_open2(FDS_db *env, int prev)
 		if (flags & FDS_FIXEDMAP)
 			meta.mm_address = env->me_map;
 		const int initMetaRc = fds_db_init_meta(env, &meta);
-		if (initMetaRc != MDB_SUCCESS) {
+		if (initMetaRc != FDS_SUCCESS) {
 			return initMetaRc;
 		}
 	}
@@ -2021,7 +2021,7 @@ fds_db_open2(FDS_db *env, int prev)
 	}
 #endif
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 #if VALID_FLAGS & PERSISTENT_FLAGS & (CHANGEABLE|CHANGELESS)
@@ -2403,7 +2403,7 @@ fds_db_close(FDS_db *env)
 
 // Purpose: Populate FDS_stat structure from environment and database metadata.
 // Public: Not public API. Used internally by fds_table_stat() and fds_db_stat().
-//         Always returns MDB_SUCCESS; caller must ensure valid pointers.
+//         Always returns FDS_SUCCESS; caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
 /** Common code for #fds_table_stat() and #fds_db_stat().
@@ -2422,7 +2422,7 @@ fds_table_stat0(FDS_db *env, MDB_db *db, FDS_stat *arg)
 	arg->ms_overflow_pages = db->md_overflow_pages;
 	arg->ms_entries = db->md_entries;
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Return statistics about the main database in the environment.
@@ -2461,7 +2461,7 @@ fds_db_info(FDS_db *env, FDS_dbinfo *arg)
 	arg->me_mapsize = env->me_mapsize;
 	arg->me_maxreaders = env->me_maxreaders;
 	arg->me_numreaders = env->me_txns ? env->me_txns->mti_numreaders : 0;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /*============================================================================
@@ -2569,7 +2569,7 @@ fds_reader_check(FDS_db *env, int *dead)
 		return EINVAL;
 	if (dead)
 		*dead = 0;
-	return env->me_txns ? fds_reader_check0(env, 0, dead) : MDB_SUCCESS;
+	return env->me_txns ? fds_reader_check0(env, 0, dead) : FDS_SUCCESS;
 }
 
 // Purpose: Internal worker for fds_reader_check() with optional pre-acquired lock.
@@ -2594,7 +2594,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 		return ENOMEM;
 	pids[0] = 0;
 	MDB_reader *const mr = env->me_txns->mti_readers;
-	int rc = MDB_SUCCESS;
+	int rc = FDS_SUCCESS;
 	int count = 0;
 	for (unsigned int i = 0; i < rdrs; i++) {
 		const MDB_PID_T pid = mr[i].mr_pid;
@@ -2656,7 +2656,7 @@ fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 {
 	if (rc == MDB_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
-		rc = MDB_SUCCESS;
+		rc = FDS_SUCCESS;
 		const int rlocked = (mutex == env->me_rmutex);
 		if (!rlocked) {
 			/* Keep mti_txnid updated, otherwise next writer can
@@ -2668,7 +2668,7 @@ fds_mutex_failed(FDS_db *env, mdb_mutexref_t mutex, int rc)
 			if (env->me_txn) {
 				env->me_flags |= MDB_FATAL_ERROR;
 				env->me_txn = nullptr;
-				rc = MDB_PANIC;
+				rc = FDS_PANIC;
 			}
 		}
 		DPRINTF(("%cmutex owner died, %s", (rlocked ? 'r' : 'w'),

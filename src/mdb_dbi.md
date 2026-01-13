@@ -12,7 +12,7 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 - `fds_table_open(txn, name, flags, &dbi)`: Open/create named database
   - `name=NULL` returns MAIN_TID
   - `flags`: FDS_CREATE (create if missing), FDS_DUPSORT, FDS_INTEGERKEY, etc.
-  - Returns MDB_DBS_FULL if max databases reached
+  - Returns FDS_DBS_FULL if max databases reached
 
 - `fds_table_close(env, dbi)`: Close database handle (invalidates in all transactions)
   - Only for named DBs (dbi >= CORE_DBS)

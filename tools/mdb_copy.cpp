@@ -64,10 +64,10 @@ int main(int argc,char * argv[])
 	const char *act = "opening environment";
 	FDS_db *env = nullptr;
 	int rc = fds_db_create(&env);
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		rc = fds_db_open(env, argv[1], flags, 0600);
 	}
-	if (rc == MDB_SUCCESS) {
+	if (rc == FDS_SUCCESS) {
 		act = "copying";
 		if (argc == 2)
 			rc = fds_db_copyfd2(env, MDB_STDOUT, cpflags);

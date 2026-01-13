@@ -24,27 +24,27 @@
 
 /** Table of descriptions for LMDB @ref errors */
 static const char *const mdb_errstr[] = {
-	"MDB_KEYEXIST: Key/data pair already exists",
-	"MDB_NOTFOUND: No matching key/data pair found",
-	"MDB_PAGE_NOTFOUND: Requested page not found",
-	"MDB_CORRUPTED: Located page was wrong type",
-	"MDB_PANIC: Update of meta page failed or environment had fatal error",
-	"MDB_VERSION_MISMATCH: Database environment version mismatch",
-	"MDB_INVALID: File is not an LMDB file",
-	"MDB_MAP_FULL: Environment mapsize limit reached",
-	"MDB_DBS_FULL: Environment maxdbs limit reached",
-	"MDB_READERS_FULL: Environment maxreaders limit reached",
-	"MDB_TLS_FULL: Thread-local storage keys full - too many environments open",
-	"MDB_TXN_FULL: Transaction has too many dirty pages - transaction too big",
-	"MDB_CURSOR_FULL: Internal error - cursor stack limit reached",
-	"MDB_PAGE_FULL: Internal error - page has no more space",
-	"MDB_MAP_RESIZED: Database contents grew beyond environment mapsize",
-	"MDB_INCOMPATIBLE: Operation and DB incompatible, or DB flags changed",
-	"MDB_BAD_RSLOT: Invalid reuse of reader locktable slot",
-	"MDB_BAD_TXN: Transaction must abort, has a child, or is invalid",
-	"MDB_BAD_VALSIZE: Unsupported size of key/DB name/data, or wrong DUPFIXED size",
-	"MDB_BAD_DBI: The specified DBI handle was closed/changed unexpectedly",
-	"MDB_PROBLEM: Unexpected problem - txn should abort",
+	"FDS_KEYEXIST: Key/data pair already exists",
+	"FDS_NOTFOUND: No matching key/data pair found",
+	"FDS_PAGE_NOTFOUND: Requested page not found",
+	"FDS_CORRUPTED: Located page was wrong type",
+	"FDS_PANIC: Update of meta page failed or environment had fatal error",
+	"FDS_VERSION_MISMATCH: Database environment version mismatch",
+	"FDS_INVALID: File is not an LMDB file",
+	"FDS_MAP_FULL: Environment mapsize limit reached",
+	"FDS_DBS_FULL: Environment maxdbs limit reached",
+	"FDS_READERS_FULL: Environment maxreaders limit reached",
+	"FDS_TLS_FULL: Thread-local storage keys full - too many environments open",
+	"FDS_TXN_FULL: Transaction has too many dirty pages - transaction too big",
+	"FDS_CURSOR_FULL: Internal error - cursor stack limit reached",
+	"FDS_PAGE_FULL: Internal error - page has no more space",
+	"FDS_MAP_RESIZED: Database contents grew beyond environment mapsize",
+	"FDS_INCOMPATIBLE: Operation and DB incompatible, or DB flags changed",
+	"FDS_BAD_RSLOT: Invalid reuse of reader locktable slot",
+	"FDS_BAD_TXN: Transaction must abort, has a child, or is invalid",
+	"FDS_BAD_VALSIZE: Unsupported size of key/DB name/data, or wrong DUPFIXED size",
+	"FDS_BAD_DBI: The specified DBI handle was closed/changed unexpectedly",
+	"FDS_PROBLEM: Unexpected problem - txn should abort",
 };
 
 // Purpose: Convert LMDB or system error code to human-readable string
@@ -66,8 +66,8 @@ fds_strerror(int err)
 	if (!err)
 		return (char *)"Successful return: 0";
 
-	if (err >= MDB_KEYEXIST && err <= FDS_LAST_ERRCODE) {
-		const int i = err - MDB_KEYEXIST;
+	if (err >= FDS_KEYEXIST && err <= FDS_LAST_ERRCODE) {
+		const int i = err - FDS_KEYEXIST;
 		return (char *)mdb_errstr[i];
 	}
 

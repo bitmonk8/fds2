@@ -169,23 +169,23 @@ fds_reader_check(env, &dead)          // Clear stale reader locks
 
 | Code | Meaning |
 |------|---------|
-| `MDB_SUCCESS` (0) | Operation succeeded |
-| `MDB_KEYEXIST` | Key already exists (NOOVERWRITE) |
-| `MDB_NOTFOUND` | Key not found |
-| `MDB_PAGE_NOTFOUND` | Database corruption |
-| `MDB_CORRUPTED` | Page type mismatch (corruption) |
-| `MDB_PANIC` | Fatal error, environment unusable |
-| `MDB_VERSION_MISMATCH` | Database version incompatible |
-| `MDB_INVALID` | File is not an LMDB database |
-| `MDB_MAP_FULL` | Environment mapsize limit reached |
-| `MDB_DBS_FULL` | Max databases limit reached |
-| `MDB_READERS_FULL` | Max readers limit reached |
-| `MDB_TXN_FULL` | Transaction has too many dirty pages |
-| `MDB_MAP_RESIZED` | Another process grew the database |
-| `MDB_INCOMPATIBLE` | Operation incompatible with database flags |
-| `MDB_BAD_TXN` | Transaction cannot be used |
-| `MDB_BAD_VALSIZE` | Key or data size invalid |
-| `MDB_BAD_DBI` | Database handle invalid |
+| `FDS_SUCCESS` (0) | Operation succeeded |
+| `FDS_KEYEXIST` | Key already exists (NOOVERWRITE) |
+| `FDS_NOTFOUND` | Key not found |
+| `FDS_PAGE_NOTFOUND` | Database corruption |
+| `FDS_CORRUPTED` | Page type mismatch (corruption) |
+| `FDS_PANIC` | Fatal error, environment unusable |
+| `FDS_VERSION_MISMATCH` | Database version incompatible |
+| `FDS_INVALID` | File is not an LMDB database |
+| `FDS_MAP_FULL` | Environment mapsize limit reached |
+| `FDS_DBS_FULL` | Max databases limit reached |
+| `FDS_READERS_FULL` | Max readers limit reached |
+| `FDS_TXN_FULL` | Transaction has too many dirty pages |
+| `FDS_MAP_RESIZED` | Another process grew the database |
+| `FDS_INCOMPATIBLE` | Operation incompatible with database flags |
+| `FDS_BAD_TXN` | Transaction cannot be used |
+| `FDS_BAD_VALSIZE` | Key or data size invalid |
+| `FDS_BAD_DBI` | Database handle invalid |
 
 ### C++ Enhancements
 

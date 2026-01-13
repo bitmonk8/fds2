@@ -244,7 +244,7 @@ int main(int argc, char *argv[])
 			str[key.mv_size] = '\0';
 			FDS_tid subDb = 0;
 			rc = mdb_open(txn, str, 0, &subDb);
-			if (rc == MDB_SUCCESS)
+			if (rc == FDS_SUCCESS)
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
@@ -259,8 +259,8 @@ int main(int argc, char *argv[])
 		fds_cursor_close(cursor);
 	}
 
-	if (rc == MDB_NOTFOUND)
-		rc = MDB_SUCCESS;
+	if (rc == FDS_NOTFOUND)
+		rc = FDS_SUCCESS;
 
 	mdb_close(env, dbi);
 txn_abort:

@@ -260,7 +260,7 @@ mdb_page_unref(FDS_txn *txn, MDB_page *mp)
 // Purpose: Mark a freed page as "loose" for immediate reuse within same transaction.
 // Public: Called when deleting nodes. Loose pages bypass freeDB for faster reallocation.
 // Internal: If page was dirtied in this txn, add to mt_loose_pgs. Otherwise add to mt_free_pgs.
-//   Nested txns check dirty_list ownership. Returns MDB_PROBLEM on cursor/page mismatch.
+//   Nested txns check dirty_list ownership. Returns FDS_PROBLEM on cursor/page mismatch.
 /** Loosen or free a single page.
  * Saves single pages to a list for future reuse
  * in this same txn. It has been pulled from the freeDB
@@ -290,7 +290,7 @@ mdb_page_loose(FDS_cursor *mc, MDB_page *mp)
 					if (mp != dl[x].mptr) { /* bad cursor? */
 						mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
 						txn->mt_flags |= MDB_TXN_ERROR;
-						return MDB_PROBLEM;
+						return FDS_PROBLEM;
 					}
 					/* ok, it's ours */
 					loose = 1;
@@ -313,7 +313,7 @@ mdb_page_loose(FDS_cursor *mc, MDB_page *mp)
 			return rc;
 	}
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Toggle P_KEEP flag on dirty pages tracked by cursors to preserve them during spill operations.
@@ -332,7 +332,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
 	FDS_txn *const txn = mc->mc_txn;
 	FDS_cursor *const m0 = mc;
-	int rc = MDB_SUCCESS;
+	int rc = FDS_SUCCESS;
 
 	/* Mark pages seen by cursors: First m0, then tracked cursors */
 	bool done_marking = false;
@@ -376,7 +376,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 					continue;
 				MDB_page* dp = nullptr;
 				int level = 0;
-				if ((rc = mdb_page_get(m0, pgno, &dp, &level)) != MDB_SUCCESS)
+				if ((rc = mdb_page_get(m0, pgno, &dp, &level)) != FDS_SUCCESS)
 					break;
 				if ((dp->mp_flags & Mask) == pflags && level <= 1)
 					dp->mp_flags ^= P_KEEP;
@@ -389,13 +389,13 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 
 /* mdb_page_flush forward declaration now in mdb_page.h */
 
-// Purpose: Write dirty pages to disk to prevent MDB_TXN_FULL errors during large transactions.
+// Purpose: Write dirty pages to disk to prevent FDS_TXN_FULL errors during large transactions.
 // Public: Called automatically before operations that may need space. Returns 0 on success.
 // Internal: Estimates needed space, spills 1/8th of dirty pages (empirically optimal tradeoff).
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
 //   Marks txn with MDB_TXN_SPILLS flag on success, MDB_TXN_ERROR on failure.
 /**	Spill pages from the dirty list back to disk.
- * This is intended to prevent running into #MDB_TXN_FULL situations,
+ * This is intended to prevent running into #FDS_TXN_FULL situations,
  * but note that they may still occur in a few cases:
  *	1) our estimate of the txn size could be too small. Currently this
  *	 seems unlikely, except with a large number of #FDS_MULTIPLE items.
@@ -405,7 +405,7 @@ mdb_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  *	 the parent's dirty_room is below a given threshold.
  *
  * Otherwise, if not using nested txns, it is expected that apps will
- * not run into #MDB_TXN_FULL any more. The pages are flushed to disk
+ * not run into #FDS_TXN_FULL any more. The pages are flushed to disk
  * the same way as for a txn commit, e.g. their P_DIRTY flag is cleared.
  * If the txn never references them again, they can be left alone.
  * If the txn only reads them, they can be used without any fuss.
@@ -432,7 +432,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	FDS_txn *const txn = m0->mc_txn;
 
 	if (m0->mc_flags & C_SUB)
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 
 	/* Estimate how much space this op will take */
 	unsigned i = m0->mc_db->md_depth;
@@ -446,7 +446,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	unsigned need = i;
 
 	if (txn->mt_dirty_room > i)
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 
 	if (!txn->mt_spill_pgs) {
 		txn->mt_spill_pgs = mdb_midl_alloc(MDB_IDL_UM_MAX);
@@ -465,14 +465,14 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	}
 
 	/* Set transaction flags on any exit path from this point */
-	int rc = MDB_SUCCESS;
+	int rc = FDS_SUCCESS;
 	auto flag_guard = mdb::make_scope_exit([&]{
 		txn->mt_flags |= rc ? MDB_TXN_ERROR : MDB_TXN_SPILLS;
 	});
 
 	/* Preserve pages which may soon be dirtied again */
 	rc = mdb_pages_xkeep(m0, P_DIRTY, 1);
-	if (rc != MDB_SUCCESS)
+	if (rc != FDS_SUCCESS)
 		return rc;
 
 	/* Less aggressive spill - we originally spilled the entire dirty list,
@@ -519,7 +519,7 @@ mdb_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 
 	/* Flush the spilled part of dirty list */
 	rc = mdb_page_flush(txn, static_cast<int>(i));
-	if (rc != MDB_SUCCESS)
+	if (rc != FDS_SUCCESS)
 		return rc;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
@@ -577,7 +577,7 @@ mdb_page_dirty(FDS_txn *txn, MDB_page *mp)
 // Purpose: Allocate page(s) from freelist or extend database file. Core page allocation.
 // Public: Cursor identifies txn. Returns contiguous pages in *mp. num > 1 for overflow.
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
-//   Maintains me_pglast cursor. MDB_TXN_FULL if dirty_room exhausted. MDB_MAP_FULL if file at limit.
+//   Maintains me_pglast cursor. FDS_TXN_FULL if dirty_room exhausted. FDS_MAP_FULL if file at limit.
 /** Allocate page numbers and memory for writing.  Maintain me_pglast,
  * me_pghead and mt_next_pgno.  Set #MDB_TXN_ERROR on failure.
  *
@@ -631,14 +631,14 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		DPRINTF(("db %d use loose page %" Yu, DDBI(mc), loosePage->mp_pgno));
 		*mp = loosePage;
 		error_guard.release();
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	*mp = nullptr;
 
 	/* If our dirty list is already full, we can't do anything */
 	if (txn->mt_dirty_room == 0) {
-		return MDB_TXN_FULL;
+		return FDS_TXN_FULL;
 	}
 
 	/* Track whether we found pages in freelist */
@@ -713,7 +713,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		}
 		const int cursorRc = fds_cursor_get(&m2, &key, nullptr, op);
 		if (cursorRc) {
-			if (cursorRc == MDB_NOTFOUND)
+			if (cursorRc == FDS_NOTFOUND)
 				break;
 			return cursorRc;
 		}
@@ -730,7 +730,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		MDB_page* const cursorPage = m2.mc_pg[m2.mc_top];
 		MDB_node* const leaf = NODEPTR(cursorPage, m2.mc_ki[m2.mc_top]);
 		const int readRc = mdb_node_read(&m2, leaf, &data);
-		if (readRc != MDB_SUCCESS) {
+		if (readRc != FDS_SUCCESS) {
 			return readRc;
 		}
 
@@ -766,7 +766,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 		alloc_pgno = txn->mt_next_pgno;
 		if (alloc_pgno + num >= env->me_maxpg) {
 			DPUTS("DB size maxed out");
-			return MDB_MAP_FULL;
+			return FDS_MAP_FULL;
 		}
 #if defined(_WIN32) && !defined(MDB_VL32)
 		if (!(env->me_flags & FDS_RDONLY)) {
@@ -803,7 +803,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 	*mp = np;
 
 	error_guard.release();
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Efficiently copy a non-overflow page, copying only the used portions for performance.
@@ -861,7 +861,7 @@ mdb_page_unspill(FDS_txn *txn, MDB_page *mp, MDB_page **ret)
 		const unsigned x = mdb_midl_search(tx2->mt_spill_pgs, pn);
 		if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
 			if (txn->mt_dirty_room == 0)
-				return MDB_TXN_FULL;
+				return FDS_TXN_FULL;
 			const int num = IS_OVERFLOW(mp) ? static_cast<int>(mp->mp_pages) : 1;
 			MDB_page *np = nullptr;
 			if (env->me_flags & FDS_WRITEMAP) {
@@ -894,7 +894,7 @@ mdb_page_unspill(FDS_txn *txn, MDB_page *mp, MDB_page **ret)
 			break;
 		}
 	}
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Implement copy-on-write for a page; makes it writable for modification.
@@ -952,7 +952,7 @@ mdb_page_touch(FDS_cursor *mc)
 				if (mp != dl[x].mptr) { /* bad cursor? */
 					mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
 					txn->mt_flags |= MDB_TXN_ERROR;
-					return MDB_PROBLEM;
+					return FDS_PROBLEM;
 				}
 				return 0;
 			}
@@ -1055,7 +1055,7 @@ mdb_freelist_save(FDS_txn *txn)
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
 		rc = mdb_page_search(&mc, nullptr, MDB_PS_FIRST|MDB_PS_MODIFY);
-		if (rc && rc != MDB_NOTFOUND)
+		if (rc && rc != FDS_NOTFOUND)
 			return rc;
 	}
 
@@ -1133,7 +1133,7 @@ mdb_freelist_save(FDS_txn *txn)
 			if (!freecnt) {
 				/* Make sure last page of freeDB is touched and on freelist */
 				rc = mdb_page_search(&mc, nullptr, MDB_PS_LAST|MDB_PS_MODIFY);
-				if (rc && rc != MDB_NOTFOUND)
+				if (rc && rc != FDS_NOTFOUND)
 					return rc;
 			}
 			pgno_t *free_pgs = txn->mt_free_pgs;
@@ -1227,7 +1227,7 @@ mdb_freelist_save(FDS_txn *txn)
 	}
 
 	/* Fill in the reserved me_pghead records */
-	rc = MDB_SUCCESS;
+	rc = FDS_SUCCESS;
 	if (mop_len) {
 		FDS_val key, data;
 
@@ -1495,7 +1495,7 @@ done:
 	i--;
 	txn->mt_dirty_room += i - j;
 	dl[0].mid = j;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 
@@ -1673,7 +1673,7 @@ public:
  * and returns to its original value when enough pages were purged.
  *
  * If purging doesn't free any slots, filling the per-txn list will return
- * MDB_TXN_FULL, and filling the per-env list returns MDB_MAP_FULL.
+ * FDS_TXN_FULL, and filling the per-env list returns FDS_MAP_FULL.
  *
  * Reference tracking in a txn is imperfect, pages can linger with non-zero
  * refcnt even without active references. It was deemed to be too invasive
@@ -1748,7 +1748,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 		}
 #endif
 		*ret = p;
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	};
 
 	/* Check if found in local txn page list */
@@ -1835,7 +1835,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 			 * if we're out of room, fail.
 			 */
 			if (tl[0].mid >= MDB_TRPAGE_MAX)
-				return MDB_TXN_FULL;
+				return FDS_TXN_FULL;
 			/* otherwise, raise threshold for next time around
 			 * and let this go.
 			 */
@@ -1924,7 +1924,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 						continue;  /* retry loop */
 					}
 					if (el[0].mid >= MDB_ERPAGE_MAX) {
-						return MDB_MAP_FULL;  /* guard auto-unlocks */
+						return FDS_MAP_FULL;  /* guard auto-unlocks */
 					}
 					env->me_rpcheck /= 2;
 				} else {
@@ -1963,7 +1963,7 @@ mdb_rpage_get(FDS_txn *txn, pgno_t pg0, MDB_page **ret)
 		mdb_mid3l_insert(tl, &id3);
 		return return_success();
 	} else {
-		return MDB_TXN_FULL;
+		return FDS_TXN_FULL;
 	}
 }
 #endif
@@ -2024,7 +2024,7 @@ mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 			*ret = p;
 			if (lvl)
 				*lvl = level;
-			return MDB_SUCCESS;
+			return FDS_SUCCESS;
 		}
 	}
 
@@ -2032,7 +2032,7 @@ mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 	if (!load_from_map && pgno >= txn->mt_next_pgno) {
 		DPRINTF(("page %" Yu" not found", pgno));
 		txn->mt_flags |= MDB_TXN_ERROR;
-		return MDB_PAGE_NOTFOUND;
+		return FDS_PAGE_NOTFOUND;
 	}
 
 	if (!load_from_map) {
@@ -2058,7 +2058,7 @@ mdb_page_get(FDS_cursor *mc, pgno_t pgno, MDB_page **ret, int *lvl)
 	*ret = p;
 	if (lvl)
 		*lvl = level;
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Return overflow page(s) to the free page pool when deleting large data.
@@ -2130,7 +2130,7 @@ mdb_ovpage_free(FDS_cursor *mc, MDB_page *mp)
 					unsigned j = (unsigned)++(dl[0].mid);
 					dl[j] = ix;		/* Unsorted. OK when MDB_TXN_ERROR. */
 					txn->mt_flags |= MDB_TXN_ERROR;
-					return MDB_PROBLEM;
+					return FDS_PROBLEM;
 				}
 			}
 			txn->mt_dirty_room++;
@@ -2171,7 +2171,7 @@ mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 	if (!F_ISSET(leaf->mn_flags, F_BIGDATA)) {
 		data->mv_size = NODEDSZ(leaf);
 		data->mv_data = NODEDATA(leaf);
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	/* Read overflow data.
@@ -2188,12 +2188,12 @@ mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 	data->mv_data = METADATA(omp);
 	MC_SET_OVPG(mc, omp);
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Retrieve the data associated with a key from a database.
-// Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key absent, EINVAL for invalid params,
-//   MDB_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
+// Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
+//   FDS_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
 // Internal: Uses temporary cursor with fds_cursor_set(FDS_SET). Cursor is stack-allocated with xcursor
 //   for dupsort support. MDB_CURSOR_UNREF releases page references for MDB_VL32 mode.
@@ -2209,7 +2209,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 		return EINVAL;
 
 	if (txn->mt_flags & MDB_TXN_BLOCKED)
-		return MDB_BAD_TXN;
+		return FDS_BAD_TXN;
 
 	FDS_cursor mc;
 	MDB_xcursor mx;
@@ -2321,7 +2321,7 @@ mdb_branch_size(FDS_db *env, FDS_val *key)
 
 // Purpose: Insert a new node (key + data or key + child pgno) at a specified index on a page.
 // Public: mc points to target page; indx is insertion position. Returns 0 on success,
-//   MDB_PAGE_FULL (should not happen as callers pre-check), ENOMEM for overflow allocation failure.
+//   FDS_PAGE_FULL (should not happen as callers pre-check), ENOMEM for overflow allocation failure.
 // Internal: Shifts existing node pointers up, writes node header + key + data at mp_upper.
 //   For large data (> me_nodemax), allocates overflow pages and sets F_BIGDATA flag.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
@@ -2336,7 +2336,7 @@ mdb_branch_size(FDS_db *env, FDS_val *key)
  * @return 0 on success, non-zero on failure. Possible errors are:
  * <ul>
  *	<li>ENOMEM - failed to allocate overflow pages for the node.
- *	<li>MDB_PAGE_FULL - there is insufficient room in the page. This error
+ *	<li>FDS_PAGE_FULL - there is insufficient room in the page. This error
  *	should never happen since all callers already calculate the
  *	page's free space before calling this function.
  * </ul>
@@ -2369,7 +2369,7 @@ mdb_node_add(FDS_cursor *mc, indx_t indx,
 		/* Just using these for counting */
 		MP_LOWER(mp) += sizeof(indx_t);
 		MP_UPPER(mp) -= (indx_t)(ksize - sizeof(indx_t));
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	const ssize_t room = (ssize_t)SIZELEFT(mp) - (ssize_t)sizeof(indx_t);
@@ -2384,7 +2384,7 @@ mdb_node_add(FDS_cursor *mc, indx_t indx,
 		DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp), MP_LOWER(mp), room));
 		DPRINTF(("node size = %" Z "u", node_size));
 		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
-		return MDB_PAGE_FULL;
+		return FDS_PAGE_FULL;
 	};
 
 	MDB_page* ofp = nullptr;  /* overflow page */
@@ -2468,7 +2468,7 @@ mdb_node_add(FDS_cursor *mc, indx_t indx,
 			}
 		}
 
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 }
 
@@ -2774,7 +2774,7 @@ mdb_update_key(FDS_cursor *mc, FDS_val *key)
 	if (key->mv_size)
 		memcpy(NODEKEY(node), key->mv_data, key->mv_size);
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 /* fds_cursor_copy now declared in mdb_btree.h */
@@ -2797,9 +2797,9 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 
 	/* Mark src and dst as dirty. */
 	int rc = mdb_page_touch(csrc);
-	if (rc == MDB_SUCCESS)
+	if (rc == FDS_SUCCESS)
 		rc = mdb_page_touch(cdst);
-	if (rc != MDB_SUCCESS)
+	if (rc != FDS_SUCCESS)
 		return rc;
 
 	pgno_t srcpg = 0;
@@ -2875,7 +2875,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	/* Add the node to the destination page.
 	 */
 	const int addRc = mdb_node_add(cdst, cdst->mc_ki[cdst->mc_top], &key, &data, srcpg, flags);
-	if (addRc != MDB_SUCCESS)
+	if (addRc != FDS_SUCCESS)
 		return addRc;
 
 	/* Delete the node from the source page.
@@ -2968,7 +2968,7 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			csrc->mc_ki[csrc->mc_top] = 0;
 			const int nullRc = mdb_update_key(csrc, &nullkey);
 			csrc->mc_ki[csrc->mc_top] = ix;
-			mdb_cassert(csrc, nullRc == MDB_SUCCESS);
+			mdb_cassert(csrc, nullRc == FDS_SUCCESS);
 		}
 	}
 
@@ -2999,18 +2999,18 @@ mdb_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			cdst->mc_ki[cdst->mc_top] = 0;
 			const int nullRc = mdb_update_key(cdst, &nullkey);
 			cdst->mc_ki[cdst->mc_top] = ix;
-			mdb_cassert(cdst, nullRc == MDB_SUCCESS);
+			mdb_cassert(cdst, nullRc == FDS_SUCCESS);
 		}
 	}
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 
 
 // Purpose: Delete a key/data pair from a database.
-// Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key/data not found, EINVAL for invalid params,
-//   EACCES for read-only txn, MDB_BAD_TXN if txn blocked. For non-DUPSORT databases, data param is ignored.
+// Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key/data not found, EINVAL for invalid params,
+//   EACCES for read-only txn, FDS_BAD_TXN if txn blocked. For non-DUPSORT databases, data param is ignored.
 //   For DUPSORT: if data is NULL, deletes all duplicates for key; if non-NULL, deletes specific data item.
 // Internal: Validates params and txn state, then delegates to fds_del0. For non-DUPSORT, forces data=nullptr
 //   to ensure data param is ignored regardless of what caller passed.
@@ -3024,7 +3024,7 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 		return EINVAL;
 
 	if (txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
-		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : MDB_BAD_TXN;
+		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
 	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, FDS_DUPSORT)) {
 		/* must ignore any data */
@@ -3040,8 +3040,8 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 /* fds_del0 now in mdb_dbi.cpp */
 
 // Purpose: Store a key/data pair in a database.
-// Public: Returns MDB_SUCCESS on success, MDB_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
-//   MDB_MAP_FULL if database full, MDB_TXN_FULL if too many dirty pages, EACCES for read-only txn,
+// Public: Returns FDS_SUCCESS on success, FDS_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
+//   FDS_MAP_FULL if database full, FDS_TXN_FULL if too many dirty pages, EACCES for read-only txn,
 //   EINVAL for invalid params. Flags: FDS_NOOVERWRITE (don't overwrite existing key),
 //   FDS_NODUPDATA (don't add duplicate data in DUPSORT db), FDS_RESERVE (allocate space, return pointer),
 //   FDS_APPEND/FDS_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
@@ -3063,7 +3063,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 		return EINVAL;
 
 	if (txn->mt_flags & (MDB_TXN_RDONLY|MDB_TXN_BLOCKED))
-		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : MDB_BAD_TXN;
+		return (txn->mt_flags & MDB_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
 	MDB_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, mdb_dval(txn, dbi, data, dbuf), flags));

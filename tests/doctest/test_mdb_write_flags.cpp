@@ -22,7 +22,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
@@ -34,7 +34,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         // FDS_RESERVE returns a pointer to the reserved space
         rc = fds_put(txn, te.dbi, &key, &val, FDS_RESERVE);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         REQUIRE(val.mv_data != nullptr);
         CHECK(val.mv_size == data_size);
 
@@ -43,15 +43,15 @@ TEST_SUITE("LMDB Write Flags") {
         memset(reserved_ptr, 'R', data_size);
 
         rc = fds_txn_commit(txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Verify the data was stored correctly
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_val read_val{};
         rc = fds_get(txn, te.dbi, &key, &read_val);
-        CHECK(rc == MDB_SUCCESS);
+        CHECK(rc == FDS_SUCCESS);
         CHECK(read_val.mv_size == data_size);
 
         // Verify all bytes are 'R'
@@ -73,13 +73,13 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
         FDS_cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         const char* key_str = "cursor_reserve";
         const size_t data_size = 50;
@@ -88,7 +88,7 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val val = {data_size, nullptr};
 
         rc = fds_cursor_put(cursor, &key, &val, FDS_RESERVE);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         REQUIRE(val.mv_data != nullptr);
 
         // Fill reserved space
@@ -96,7 +96,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         fds_cursor_close(cursor);
         rc = fds_txn_commit(txn);
-        CHECK(rc == MDB_SUCCESS);
+        CHECK(rc == FDS_SUCCESS);
     }
 
     TEST_CASE("FDS_APPEND - append in sorted order") {
@@ -104,7 +104,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
@@ -117,19 +117,19 @@ TEST_SUITE("LMDB Write Flags") {
             FDS_val val = {strlen(value), const_cast<char*>(value)};
 
             rc = fds_put(txn, te.dbi, &key, &val, FDS_APPEND);
-            CHECK(rc == MDB_SUCCESS);
+            CHECK(rc == FDS_SUCCESS);
         }
 
         rc = fds_txn_commit(txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Verify all keys were inserted
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
-        REQUIRE(statRc == MDB_SUCCESS);
+        REQUIRE(statRc == FDS_SUCCESS);
         CHECK(stat.ms_entries == 5);
 
         fds_txn_abort(txn);
@@ -140,7 +140,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
@@ -151,7 +151,7 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val v1 = {strlen(value), const_cast<char*>(value)};
 
         rc = fds_put(txn, te.dbi, &k1, &v1, FDS_APPEND);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Now try to append a key that sorts before the previous one
         const char* key2 = "aaa"; // "aaa" < "bbb"
@@ -159,7 +159,7 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val v2 = {strlen(value), const_cast<char*>(value)};
 
         rc = fds_put(txn, te.dbi, &k2, &v2, FDS_APPEND);
-        CHECK(rc == MDB_KEYEXIST); // Returns KEYEXIST when append order violated
+        CHECK(rc == FDS_KEYEXIST); // Returns KEYEXIST when append order violated
 
         fds_txn_abort(txn);
     }
@@ -169,7 +169,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
 
@@ -182,28 +182,28 @@ TEST_SUITE("LMDB Write Flags") {
             FDS_val val = {strlen(v), const_cast<char*>(v)};
 
             rc = fds_put(txn, te.dbi, &k, &val, FDS_APPENDDUP);
-            CHECK(rc == MDB_SUCCESS);
+            CHECK(rc == FDS_SUCCESS);
         }
 
         rc = fds_txn_commit(txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Verify duplicates
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_val k = {strlen(key), const_cast<char*>(key)};
         FDS_val v{};
         rc = fds_cursor_get(cursor, &k, &v, FDS_SET);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         size_t count = 0;
         const int countRc = fds_cursor_count(cursor, &count);
-        CHECK(countRc == MDB_SUCCESS);
+        CHECK(countRc == FDS_SUCCESS);
         CHECK(count == 4);
 
         fds_cursor_close(cursor);
@@ -215,7 +215,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
 
@@ -227,14 +227,14 @@ TEST_SUITE("LMDB Write Flags") {
         FDS_val v1 = {strlen(val1), const_cast<char*>(val1)};
 
         rc = fds_put(txn, te.dbi, &k, &v1, FDS_APPENDDUP);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Try to append a value that sorts before
         const char* val2 = "aaa"; // "aaa" < "bbb"
         FDS_val v2 = {strlen(val2), const_cast<char*>(val2)};
 
         rc = fds_put(txn, te.dbi, &k, &v2, FDS_APPENDDUP);
-        CHECK(rc == MDB_KEYEXIST); // Returns KEYEXIST when append order violated
+        CHECK(rc == FDS_KEYEXIST); // Returns KEYEXIST when append order violated
 
         fds_txn_abort(txn);
     }
@@ -246,7 +246,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
 
@@ -262,19 +262,19 @@ TEST_SUITE("LMDB Write Flags") {
             FDS_val v = {strlen(e[1]), const_cast<char*>(e[1])};
 
             rc = fds_put(txn, te.dbi, &k, &v, FDS_APPEND);
-            CHECK(rc == MDB_SUCCESS);
+            CHECK(rc == FDS_SUCCESS);
         }
 
         rc = fds_txn_commit(txn);
-        CHECK(rc == MDB_SUCCESS);
+        CHECK(rc == FDS_SUCCESS);
 
         // Verify data
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
-        REQUIRE(statRc == MDB_SUCCESS);
+        REQUIRE(statRc == FDS_SUCCESS);
         CHECK(stat.ms_entries == 3);
 
         fds_txn_abort(txn);
@@ -285,7 +285,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // FDS_MULTIPLE requires FDS_DUPFIXED
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
@@ -314,35 +314,35 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         rc = fds_cursor_put(cursor, &key, val, FDS_MULTIPLE);
-        CHECK(rc == MDB_SUCCESS);
+        CHECK(rc == FDS_SUCCESS);
 
         fds_cursor_close(cursor);
         rc = fds_txn_commit(txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Verify all items were stored
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         rc = fds_cursor_open(txn, te.dbi, &cursor);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_val out_key = {strlen(key_str), const_cast<char*>(key_str)};
         FDS_val out_val{};
         rc = fds_cursor_get(cursor, &out_key, &out_val, FDS_SET);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         size_t count = 0;
         const int countRc = fds_cursor_count(cursor, &count);
-        CHECK(countRc == MDB_SUCCESS);
+        CHECK(countRc == FDS_SUCCESS);
         CHECK(count == NUM_ITEMS);
 
         // Verify each item
         rc = fds_cursor_get(cursor, &out_key, &out_val, FDS_FIRST_DUP);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         for (size_t i = 0; i < NUM_ITEMS; i++) {
             CHECK(out_val.mv_size == ITEM_SIZE);
@@ -361,7 +361,7 @@ TEST_SUITE("LMDB Write Flags") {
 
             if (i < NUM_ITEMS - 1) {
                 rc = fds_cursor_get(cursor, &out_key, &out_val, FDS_NEXT_DUP);
-                REQUIRE(rc == MDB_SUCCESS);
+                REQUIRE(rc == FDS_SUCCESS);
             }
         }
 
@@ -374,7 +374,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Open without DUPFIXED - just DUPSORT
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
@@ -392,11 +392,11 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // FDS_MULTIPLE on non-DUPFIXED database should fail
         rc = fds_cursor_put(cursor, &key, val, FDS_MULTIPLE);
-        CHECK(rc == MDB_INCOMPATIBLE);
+        CHECK(rc == FDS_INCOMPATIBLE);
 
         fds_cursor_close(cursor);
         fds_txn_abort(txn);
@@ -407,7 +407,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
@@ -434,24 +434,24 @@ TEST_SUITE("LMDB Write Flags") {
 
             FDS_cursor* cursor = nullptr;
             rc = fds_cursor_open(txn, te.dbi, &cursor);
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
 
             rc = fds_cursor_put(cursor, &key, val, FDS_MULTIPLE);
-            CHECK(rc == MDB_SUCCESS);
+            CHECK(rc == FDS_SUCCESS);
 
             fds_cursor_close(cursor);
         }
 
         rc = fds_txn_commit(txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Verify total entries
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
-        REQUIRE(statRc == MDB_SUCCESS);
+        REQUIRE(statRc == FDS_SUCCESS);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each
 
         fds_txn_abort(txn);
@@ -462,7 +462,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
@@ -472,25 +472,25 @@ TEST_SUITE("LMDB Write Flags") {
         // First write
         FDS_val val1 = {10, nullptr};
         rc = fds_put(txn, te.dbi, &key, &val1, FDS_RESERVE);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         memset(val1.mv_data, '1', 10);
 
         // Update with same size using RESERVE
         FDS_val val2 = {10, nullptr};
         rc = fds_put(txn, te.dbi, &key, &val2, FDS_RESERVE);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         memset(val2.mv_data, '2', 10);
 
         rc = fds_txn_commit(txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         // Verify the update
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         FDS_val read_val{};
         rc = fds_get(txn, te.dbi, &key, &read_val);
-        CHECK(rc == MDB_SUCCESS);
+        CHECK(rc == FDS_SUCCESS);
 
         const char* const ptr = static_cast<const char*>(read_val.mv_data);
         CHECK(ptr[0] == '2'); // Should have updated value

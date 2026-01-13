@@ -6,7 +6,7 @@ Provides common utility functions for LMDB: error code to string conversion and 
 ## Public
 **Error Handling:**
 - `fds_strerror(err)`: Convert error code to descriptive string
-  - Returns static string for LMDB errors (MDB_KEYEXIST through MDB_PROBLEM)
+  - Returns static string for LMDB errors (FDS_KEYEXIST through FDS_PROBLEM)
   - Delegates to strerror/FormatMessageA for system errors
   - Thread-safe on POSIX; Windows uses static buffer with 4KB stack padding
 
@@ -32,8 +32,8 @@ Provides common utility functions for LMDB: error code to string conversion and 
 ```cpp
 static const char *const mdb_errstr[] = { ... };
 ```
-- Maps MDB error codes (MDB_KEYEXIST=−30799 through MDB_PROBLEM=−30779) to descriptions
-- Index calculated as `err - MDB_KEYEXIST`
+- Maps MDB error codes (FDS_KEYEXIST=−30799 through FDS_PROBLEM=−30779) to descriptions
+- Index calculated as `err - FDS_KEYEXIST`
 
 **fds_strerror() Platform Differences:**
 - POSIX: Simply calls `strerror()` for system errors

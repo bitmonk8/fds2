@@ -9,7 +9,7 @@ TEST_CASE("MDB environment creation and destruction") {
 
     SUBCASE("fds_db_create succeeds") {
         int rc = fds_db_create(&env);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         REQUIRE(env != nullptr);
         fds_db_close(env);
     }
@@ -26,19 +26,19 @@ TEST_CASE("MDB version info") {
 }
 
 TEST_CASE("MDB error strings") {
-    SUBCASE("MDB_SUCCESS returns success message") {
-        const char *msg = fds_strerror(MDB_SUCCESS);
+    SUBCASE("FDS_SUCCESS returns success message") {
+        const char *msg = fds_strerror(FDS_SUCCESS);
         CHECK(msg != nullptr);
     }
 
-    SUBCASE("MDB_NOTFOUND returns meaningful message") {
-        const char *msg = fds_strerror(MDB_NOTFOUND);
+    SUBCASE("FDS_NOTFOUND returns meaningful message") {
+        const char *msg = fds_strerror(FDS_NOTFOUND);
         CHECK(msg != nullptr);
         CHECK(std::strlen(msg) > 0);
     }
 
-    SUBCASE("MDB_KEYEXIST returns meaningful message") {
-        const char *msg = fds_strerror(MDB_KEYEXIST);
+    SUBCASE("FDS_KEYEXIST returns meaningful message") {
+        const char *msg = fds_strerror(FDS_KEYEXIST);
         CHECK(msg != nullptr);
     }
 }

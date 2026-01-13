@@ -19,7 +19,7 @@ TEST_CASE("Named sub-database creation with FDS_CREATE") {
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     // Verify we can put data in the named database
@@ -28,13 +28,13 @@ TEST_CASE("Named sub-database creation with FDS_CREATE") {
     FDS_val key = {strlen(kbuf) + 1, kbuf};
     FDS_val data = {strlen(dbuf) + 1, dbuf};
 
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify data persists
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
     FDS_val rdata{};
-    REQUIRE(fds_get(txn, tenv.dbi, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, tenv.dbi, &key, &rdata) == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "testdata") == 0);
     fds_txn_abort(txn);
 }
@@ -45,11 +45,11 @@ TEST_CASE("Opening sub-database without FDS_CREATE fails") {
     FDS_txn *txn = nullptr;
     FDS_tid dbi = 0;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     // Try to open non-existent database without FDS_CREATE
     const int rc = fds_table_open(txn, "nonexistent", 0, &dbi);
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
 
     fds_txn_abort(txn);
 }
@@ -59,7 +59,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     srand(test_utils::FIXED_SEED);
@@ -83,21 +83,21 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
         data.mv_data = sval;
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == MDB_KEYEXIST) {
+        if (rc == FDS_KEYEXIST) {
             duplicates++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
         }
     }
 
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify entry count in the named sub-database
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
     FDS_stat mst;
-    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
     fds_txn_abort(txn);
 
@@ -109,7 +109,7 @@ TEST_CASE("Cursor forward navigation (FDS_NEXT) in named sub-database") {
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     char kbuf[32];
@@ -120,23 +120,23 @@ TEST_CASE("Cursor forward navigation (FDS_NEXT) in named sub-database") {
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
         FDS_val key = {strlen(kbuf) + 1, kbuf};
         FDS_val data = {strlen(dbuf) + 1, dbuf};
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     FDS_val key{};
     FDS_val data{};
     int entry_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
         entry_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(entry_count == 100);
 
     fds_cursor_close(cursor);
@@ -148,7 +148,7 @@ TEST_CASE("Cursor backward navigation (FDS_PREV) in named sub-database") {
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     char kbuf[32];
@@ -159,27 +159,27 @@ TEST_CASE("Cursor backward navigation (FDS_PREV) in named sub-database") {
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
         FDS_val key = {strlen(kbuf) + 1, kbuf};
         FDS_val data = {strlen(dbuf) + 1, dbuf};
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Start from end (FDS_LAST) and navigate backwards
     FDS_val key{};
     FDS_val data{};
     const int lastRc = fds_cursor_get(cursor, &key, &data, FDS_LAST);
-    REQUIRE(lastRc == MDB_SUCCESS);
+    REQUIRE(lastRc == FDS_SUCCESS);
 
     int entry_count = 1;  // Count the LAST entry
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == FDS_SUCCESS) {
         entry_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(entry_count == 50);
 
     fds_cursor_close(cursor);
@@ -191,7 +191,7 @@ TEST_CASE("Deletion in named sub-database") {
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     srand(test_utils::FIXED_SEED);
@@ -216,16 +216,16 @@ TEST_CASE("Deletion in named sub-database") {
         data.mv_data = sval;
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == MDB_KEYEXIST) {
+        if (rc == FDS_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
         }
     }
     (void)duplicateCount;
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Random deletion pattern (matching mtest2.c)
     srand(test_utils::FIXED_SEED + 1);
@@ -234,16 +234,16 @@ TEST_CASE("Deletion in named sub-database") {
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
         deleted++;
         txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         const int rc = fds_del(txn, tenv.dbi, &delKey, nullptr);
-        if (rc == MDB_NOTFOUND) {
+        if (rc == FDS_NOTFOUND) {
             deleted--;
             fds_txn_abort(txn);
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
-            REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
+            REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
         }
     }
 
@@ -258,12 +258,12 @@ TEST_CASE("Multiple named sub-databases") {
     FDS_txn *txn = nullptr;
     FDS_tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     // Open multiple named databases
-    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == MDB_SUCCESS);
-    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == MDB_SUCCESS);
-    REQUIRE(fds_table_open(txn, "db3", FDS_CREATE, &dbi3) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == FDS_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == FDS_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db3", FDS_CREATE, &dbi3) == FDS_SUCCESS);
 
     // Put different data in each
     char kbuf[] = "key";
@@ -271,29 +271,29 @@ TEST_CASE("Multiple named sub-databases") {
 
     char dbuf1[] = "data_from_db1";
     FDS_val data1 = {strlen(dbuf1) + 1, dbuf1};
-    REQUIRE(fds_put(txn, dbi1, &key, &data1, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, dbi1, &key, &data1, 0) == FDS_SUCCESS);
 
     char dbuf2[] = "data_from_db2";
     FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(fds_put(txn, dbi2, &key, &data2, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, dbi2, &key, &data2, 0) == FDS_SUCCESS);
 
     char dbuf3[] = "data_from_db3";
     FDS_val data3 = {strlen(dbuf3) + 1, dbuf3};
-    REQUIRE(fds_put(txn, dbi3, &key, &data3, 0) == MDB_SUCCESS);
+    REQUIRE(fds_put(txn, dbi3, &key, &data3, 0) == FDS_SUCCESS);
 
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify each database has its own data
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_val rdata{};
-    REQUIRE(fds_get(txn, dbi1, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, dbi1, &key, &rdata) == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db1") == 0);
 
-    REQUIRE(fds_get(txn, dbi2, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, dbi2, &key, &rdata) == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db2") == 0);
 
-    REQUIRE(fds_get(txn, dbi3, &key, &rdata) == MDB_SUCCESS);
+    REQUIRE(fds_get(txn, dbi3, &key, &rdata) == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db3") == 0);
 
     fds_txn_abort(txn);
@@ -311,15 +311,15 @@ TEST_CASE("MDB_MAXDBS limit enforcement") {
     FDS_txn *txn = nullptr;
     FDS_tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     // First two should succeed
-    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == MDB_SUCCESS);
-    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == MDB_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == FDS_SUCCESS);
+    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == FDS_SUCCESS);
 
-    // Third should fail with MDB_DBS_FULL
+    // Third should fail with FDS_DBS_FULL
     const int rc = fds_table_open(txn, "db3", FDS_CREATE, &dbi3);
-    CHECK(rc == MDB_DBS_FULL);
+    CHECK(rc == FDS_DBS_FULL);
 
     fds_txn_abort(txn);
 
@@ -345,7 +345,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     }
 
     // Phase 1: Insert with FDS_NOOVERWRITE in named sub-database
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
 
     char sval[32] = "";
@@ -360,29 +360,29 @@ TEST_CASE("Full mtest2.c workflow replication") {
         data.mv_data = sval;
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == MDB_KEYEXIST) {
+        if (rc == FDS_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
         }
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     FDS_stat mst;
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int read_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
         read_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(read_count == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -395,42 +395,42 @@ TEST_CASE("Full mtest2.c workflow replication") {
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
         deleteCount++;
         txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         const int delRc = fds_del(txn, tenv.dbi, &delKey, nullptr);
-        if (delRc == MDB_NOTFOUND) {
+        if (delRc == FDS_NOTFOUND) {
             deleteCount--;
             fds_txn_abort(txn);
         } else {
-            REQUIRE(delRc == MDB_SUCCESS);
-            REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+            REQUIRE(delRc == FDS_SUCCESS);
+            REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
         }
     }
     (void)deleteCount;
 
     // Phase 4: Cursor navigation after deletion
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Forward (FDS_NEXT)
     FDS_val navKey{};
     FDS_val navData{};
     int forward_count = 0;
-    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_NEXT)) == FDS_SUCCESS) {
         forward_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
 
     // Backward (FDS_PREV) - start from last entry
     const int lastRc = fds_cursor_get(cursor, &navKey, &navData, FDS_LAST);
-    REQUIRE(lastRc == MDB_SUCCESS);
+    REQUIRE(lastRc == FDS_SUCCESS);
     int backward_count = 1;  // Count the LAST entry
-    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_PREV)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_PREV)) == FDS_SUCCESS) {
         backward_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(forward_count == backward_count);
 
     fds_cursor_close(cursor);

@@ -26,7 +26,7 @@ Implements environment copy/backup operations for LMDB databases. Provides two s
 - `ENOENT`, `EACCES`: Path/permission errors
 - `EIO`: Write failure during copy
 - `ENOMEM`: Memory allocation failure
-- `MDB_INCOMPATIBLE`: Page count mismatch detected (indicates corruption or page leak)
+- `FDS_INCOMPATIBLE`: Page count mismatch detected (indicates corruption or page leak)
 
 ## Internal
 **Architecture:**

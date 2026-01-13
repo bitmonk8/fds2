@@ -89,7 +89,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		key.mv_data = METADATA(psrc);
 		for (unsigned int i = 0; i < NUMKEYS(psrc); i++, j++) {
 			const int addRc = mdb_node_add(cdst, j, &key, nullptr, 0, 0);
-			if (addRc != MDB_SUCCESS)
+			if (addRc != FDS_SUCCESS)
 				return addRc;
 			key.mv_data = (char *)key.mv_data + key.mv_size;
 		}
@@ -120,7 +120,7 @@ mdb_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 			data.mv_size = NODEDSZ(srcnode);
 			data.mv_data = NODEDATA(srcnode);
 			const int addRc = mdb_node_add(cdst, j, &key, &data, NODEPGNO(srcnode), srcnode->mn_flags);
-			if (addRc != MDB_SUCCESS)
+			if (addRc != FDS_SUCCESS)
 				return addRc;
 		}
 	}
@@ -220,14 +220,14 @@ mdb_rebalance(FDS_cursor *mc)
 		NUMKEYS(mc->mc_pg[mc->mc_top]) >= minkeys) {
 		DPRINTF(("no need to rebalance page %" Yu", above fill threshold",
 		    mdb_dbg_pgno(mc->mc_pg[mc->mc_top])));
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	if (mc->mc_snum < 2) {
 		MDB_page *const mp = mc->mc_pg[0];
 		if (IS_SUBP(mp)) {
 			DPUTS("Can't rebalance a subpage, ignoring");
-			return MDB_SUCCESS;
+			return FDS_SUCCESS;
 		}
 		if (NUMKEYS(mp) == 0) {
 			DPUTS("tree is completely empty");
@@ -300,7 +300,7 @@ mdb_rebalance(FDS_cursor *mc)
 			}
 		} else
 			DPUTS("root page doesn't need rebalancing");
-		return MDB_SUCCESS;
+		return FDS_SUCCESS;
 	}
 
 	/* The parent (branch page) must have at least 2 pointers,
@@ -321,7 +321,7 @@ mdb_rebalance(FDS_cursor *mc)
 
 	indx_t oldki = mc->mc_ki[mc->mc_top];
 	int fromleft = 0;
-	int rc = MDB_SUCCESS;
+	int rc = FDS_SUCCESS;
 	if (mc->mc_ki[ptop] == 0) {
 		/* We're the leftmost leaf in our parent.
 		 */
@@ -443,7 +443,7 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 
 		/* Add left (implicit) pointer. */
 		rc = mdb_node_add(mc, 0, nullptr, nullptr, mp->mp_pgno, 0);
-		if (rc != MDB_SUCCESS) {
+		if (rc != FDS_SUCCESS) {
 			/* undo the pre-push */
 			mc->mc_pg[0] = mc->mc_pg[1];
 			mc->mc_ki[0] = mc->mc_ki[1];
@@ -650,9 +650,9 @@ mdb_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 		rc = mdb_node_add(&mn, mn.mc_ki[ptop], &sepkey, nullptr, rp->mp_pgno, 0);
 		mn.mc_top++;
 	}
-	if (rc != MDB_SUCCESS) {
-		if (rc == MDB_NOTFOUND) /* improper fds_cursor_sibling() result */
-			rc = MDB_PROBLEM;
+	if (rc != FDS_SUCCESS) {
+		if (rc == FDS_NOTFOUND) /* improper fds_cursor_sibling() result */
+			rc = FDS_PROBLEM;
 		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
 		return rc;
 	}

@@ -337,8 +337,8 @@ Enable with `MDB_DEBUG` compile flag:
 
 | Symptom | Likely Cause | Check |
 |---------|--------------|-------|
-| `MDB_MAP_FULL` | Database file at mapsize limit | Increase `fds_db_set_mapsize()` |
-| `MDB_TXN_FULL` | Too many dirty pages | Commit more frequently |
-| `MDB_READERS_FULL` | Reader table exhausted | Check for leaked read txns |
-| `MDB_BAD_TXN` | Using aborted/committed txn | Transaction lifecycle |
+| `FDS_MAP_FULL` | Database file at mapsize limit | Increase `fds_db_set_mapsize()` |
+| `FDS_TXN_FULL` | Too many dirty pages | Commit more frequently |
+| `FDS_READERS_FULL` | Reader table exhausted | Check for leaked read txns |
+| `FDS_BAD_TXN` | Using aborted/committed txn | Transaction lifecycle |
 | Stale readers | Crashed process left reader slot | Run `fds_reader_check()` |

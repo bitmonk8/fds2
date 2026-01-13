@@ -470,7 +470,7 @@ int main(int argc, char *argv[])
 				appflag = 0;
 			}
 			rc = fds_cursor_put(mc, &key, &data, putflags|appflag);
-			if (rc == MDB_KEYEXIST && putflags)
+			if (rc == FDS_KEYEXIST && putflags)
 				continue;
 			if (rc) {
 				fprintf(stderr, "%s: line %" Yu ": fds_cursor_put failed, error %d %s\n", prog, lineno, rc, fds_strerror(rc));

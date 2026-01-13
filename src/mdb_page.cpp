@@ -30,7 +30,7 @@
 // Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
 // Public: Called by mdb_page_search() after root is loaded. Cursor stack built on success.
 // Internal: Binary searches each branch page, descends to child. Touches pages if MDB_PS_MODIFY.
-//   MDB_PS_FIRST/LAST optimize for min/max key access. Returns MDB_CORRUPTED if leaf not found.
+//   MDB_PS_FIRST/LAST optimize for min/max key access. Returns FDS_CORRUPTED if leaf not found.
 /** Finish #mdb_page_search() / #mdb_page_search_lowest().
  *	The cursor is at the root page, set up the rest of it.
  */
@@ -109,7 +109,7 @@ ready:
 		DPRINTF(("internal error, index points to a %02X page!?",
 		    mp->mp_flags));
 		mc->mc_txn->mt_flags |= MDB_TXN_ERROR;
-		return MDB_CORRUPTED;
+		return FDS_CORRUPTED;
 	}
 
 	DPRINTF(("found leaf page %" Yu" for key [%s]", mp->mp_pgno,
@@ -117,7 +117,7 @@ ready:
 	mc->mc_flags |= C_INITIALIZED;
 	mc->mc_flags &= ~C_EOF;
 
-	return MDB_SUCCESS;
+	return FDS_SUCCESS;
 }
 
 // Purpose: Navigate to leftmost leaf under current branch page (for rebalancing operations).
@@ -153,7 +153,7 @@ mdb_page_search_lowest(FDS_cursor *mc)
 // Purpose: Main entry point for B-tree page search; initializes cursor and finds target leaf.
 // Public: Call with cursor, key (or NULL for first/last), and MDB_PS_* flags. Builds cursor stack.
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
-//   mdb_page_search_root() for traversal. Returns MDB_NOTFOUND for empty tree, MDB_BAD_TXN if blocked.
+//   mdb_page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
 /** Search for the page a given key should be in.
  * Push it and its parent pages on the cursor stack.
  * @param[in,out] mc the cursor for this operation.
@@ -173,13 +173,13 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 	 */
 	if (mc->mc_txn->mt_flags & MDB_TXN_BLOCKED) {
 		DPUTS("transaction may not be used now");
-		return MDB_BAD_TXN;
+		return FDS_BAD_TXN;
 	} else {
 		/* Make sure we're using an up-to-date root */
 		if (*mc->mc_dbflag & DB_STALE) {
 				FDS_cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
-					return MDB_BAD_DBI;
+					return FDS_BAD_DBI;
 				fds_cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
 				const int searchRc = mdb_page_search(&mc2, &mc->mc_dbx->md_name, 0);
 				if (searchRc)
@@ -190,9 +190,9 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 					MDB_node *const leaf = mdb_node_search(&mc2,
 						&mc->mc_dbx->md_name, &exact);
 					if (!exact)
-						return MDB_BAD_DBI;
+						return FDS_BAD_DBI;
 					if ((leaf->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
-						return MDB_INCOMPATIBLE; /* not a named DB */
+						return FDS_INCOMPATIBLE; /* not a named DB */
 					const int readRc = mdb_node_read(&mc2, leaf, &data);
 					if (readRc)
 						return readRc;
@@ -203,7 +203,7 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 					 * have dropped and recreated the DB with other flags.
 					 */
 					if ((mc->mc_db->md_flags & PERSISTENT_FLAGS) != dbFlags)
-						return MDB_INCOMPATIBLE;
+						return FDS_INCOMPATIBLE;
 					memcpy(mc->mc_db, data.mv_data, sizeof(MDB_db));
 				}
 				*mc->mc_dbflag &= ~DB_STALE;
@@ -212,7 +212,7 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 
 		if (root == P_INVALID) {		/* Tree is empty. */
 			DPUTS("tree is empty");
-			return MDB_NOTFOUND;
+			return FDS_NOTFOUND;
 		}
 
 		mdb_cassert(mc, root > 1);
@@ -245,7 +245,7 @@ mdb_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 		}
 
 		if (flags & MDB_PS_ROOTONLY)
-			return MDB_SUCCESS;
+			return FDS_SUCCESS;
 
 		return mdb_page_search_root(mc, key, flags);
 	}

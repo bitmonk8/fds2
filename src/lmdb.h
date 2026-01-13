@@ -496,37 +496,37 @@ constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 
 /* Backward-compatible macro aliases */
 	/**	Successful result */
-#define MDB_SUCCESS	 0
+#define FDS_SUCCESS	 0
 	/** key/data pair already exists */
-#define MDB_KEYEXIST	(-30799)
+#define FDS_KEYEXIST	(-30799)
 	/** key/data pair not found (EOF) */
-#define MDB_NOTFOUND	(-30798)
+#define FDS_NOTFOUND	(-30798)
 	/** Requested page not found - this usually indicates corruption */
-#define MDB_PAGE_NOTFOUND	(-30797)
+#define FDS_PAGE_NOTFOUND	(-30797)
 	/** Located page was wrong type */
-#define MDB_CORRUPTED	(-30796)
+#define FDS_CORRUPTED	(-30796)
 	/** Update of meta page failed or environment had fatal error */
-#define MDB_PANIC		(-30795)
+#define FDS_PANIC		(-30795)
 	/** Environment version mismatch */
-#define MDB_VERSION_MISMATCH	(-30794)
+#define FDS_VERSION_MISMATCH	(-30794)
 	/** File is not a valid LMDB file */
-#define MDB_INVALID	(-30793)
+#define FDS_INVALID	(-30793)
 	/** Environment mapsize reached */
-#define MDB_MAP_FULL	(-30792)
+#define FDS_MAP_FULL	(-30792)
 	/** Environment maxdbs reached */
-#define MDB_DBS_FULL	(-30791)
+#define FDS_DBS_FULL	(-30791)
 	/** Environment maxreaders reached */
-#define MDB_READERS_FULL	(-30790)
+#define FDS_READERS_FULL	(-30790)
 	/** Too many TLS keys in use - Windows only */
-#define MDB_TLS_FULL	(-30789)
+#define FDS_TLS_FULL	(-30789)
 	/** Txn has too many dirty pages */
-#define MDB_TXN_FULL	(-30788)
+#define FDS_TXN_FULL	(-30788)
 	/** Cursor stack too deep - internal error */
-#define MDB_CURSOR_FULL	(-30787)
+#define FDS_CURSOR_FULL	(-30787)
 	/** Page has not enough space - internal error */
-#define MDB_PAGE_FULL	(-30786)
+#define FDS_PAGE_FULL	(-30786)
 	/** Database contents grew beyond environment mapsize */
-#define MDB_MAP_RESIZED	(-30785)
+#define FDS_MAP_RESIZED	(-30785)
 	/** Operation and DB incompatible, or DB type changed. This can mean:
 	 *	<ul>
 	 *	<li>The operation expects an #FDS_DUPSORT / #FDS_DUPFIXED database.
@@ -535,19 +535,19 @@ constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 	 *	<li>The database was dropped and recreated with different flags.
 	 *	</ul>
 	 */
-#define MDB_INCOMPATIBLE	(-30784)
+#define FDS_INCOMPATIBLE	(-30784)
 	/** Invalid reuse of reader locktable slot */
-#define MDB_BAD_RSLOT		(-30783)
+#define FDS_BAD_RSLOT		(-30783)
 	/** Transaction must abort, has a child, or is invalid */
-#define MDB_BAD_TXN			(-30782)
+#define FDS_BAD_TXN			(-30782)
 	/** Unsupported size of key/DB name/data, or wrong DUPFIXED size */
-#define MDB_BAD_VALSIZE		(-30781)
+#define FDS_BAD_VALSIZE		(-30781)
 	/** The specified DBI was changed unexpectedly */
-#define MDB_BAD_DBI		(-30780)
+#define FDS_BAD_DBI		(-30780)
 	/** Unexpected problem - txn should abort */
-#define MDB_PROBLEM		(-30779)
+#define FDS_PROBLEM		(-30779)
 	/** The last defined error code */
-#define FDS_LAST_ERRCODE	MDB_PROBLEM
+#define FDS_LAST_ERRCODE	FDS_PROBLEM
 /** @} */
 
 /** @brief Statistics for a database in the environment */
@@ -724,9 +724,9 @@ int  fds_db_create(FDS_db **env);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_VERSION_MISMATCH - the version of the LMDB library doesn't match the
+	 *	<li>#FDS_VERSION_MISMATCH - the version of the LMDB library doesn't match the
 	 *	version that created the database environment.
-	 *	<li>#MDB_INVALID - the environment file headers are corrupted.
+	 *	<li>#FDS_INVALID - the environment file headers are corrupted.
 	 *	<li>ENOENT - the directory specified by the path parameter doesn't exist.
 	 *	<li>EACCES - the user didn't have permission to access the environment files.
 	 *	<li>EAGAIN - the environment was locked by another process.
@@ -932,7 +932,7 @@ int  fds_db_get_fd(FDS_db *env, mdb_filehandle_t *fd);
 	 *
 	 * If the mapsize is increased by another process, and data has grown
 	 * beyond the range of the current mapsize, #fds_txn_begin() will
-	 * return #MDB_MAP_RESIZED. This function may be called with a size
+	 * return #FDS_MAP_RESIZED. This function may be called with a size
 	 * of zero to adopt the new size.
 	 *
 	 * Any attempt to set a size smaller than the space already consumed
@@ -1068,12 +1068,12 @@ int  fds_db_set_assert(FDS_db *env, FDS_assert_func *func);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_PANIC - a fatal error occurred earlier and the environment
+	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the environment
 	 *		must be shut down.
-	 *	<li>#MDB_MAP_RESIZED - another process wrote data beyond this FDS_db's
+	 *	<li>#FDS_MAP_RESIZED - another process wrote data beyond this FDS_db's
 	 *		mapsize and this environment's map must be resized as well.
 	 *		See #fds_db_set_mapsize().
-	 *	<li>#MDB_READERS_FULL - a read-only transaction was requested and
+	 *	<li>#FDS_READERS_FULL - a read-only transaction was requested and
 	 *		the reader lock table is full. See #fds_db_set_max_readers().
 	 *	<li>ENOMEM - out of memory.
 	 * </ul>
@@ -1153,7 +1153,7 @@ void fds_txn_reset(FDS_txn *txn);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_PANIC - a fatal error occurred earlier and the environment
+	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the environment
 	 *		must be shut down.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
@@ -1229,9 +1229,9 @@ int  fds_txn_renew(FDS_txn *txn);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_NOTFOUND - the specified database doesn't exist in the environment
+	 *	<li>#FDS_NOTFOUND - the specified database doesn't exist in the environment
 	 *		and #FDS_CREATE was not specified.
-	 *	<li>#MDB_DBS_FULL - too many databases have been opened. See #fds_db_set_max_tables().
+	 *	<li>#FDS_DBS_FULL - too many databases have been opened. See #fds_db_set_max_tables().
 	 * </ul>
 	 */
 int  fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
@@ -1266,7 +1266,7 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 	 * the database handle or one of its cursors any further. Do not close
 	 * a handle if an existing transaction has modified its database.
 	 * Doing so can cause misbehavior from database corruption to errors
-	 * like MDB_BAD_VALSIZE (since the DB name is gone).
+	 * like FDS_BAD_VALSIZE (since the DB name is gone).
 	 *
 	 * Closing a database handle is not necessary, but lets #fds_table_open()
 	 * reuse the handle value.  Usually it's better to set a bigger
@@ -1390,7 +1390,7 @@ int  fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_NOTFOUND - the key was not in the database.
+	 *	<li>#FDS_NOTFOUND - the key was not in the database.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
@@ -1413,11 +1413,11 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
 	 *		already appear in the database. This flag may only be specified
 	 *		if the database was opened with #FDS_DUPSORT. The function will
-	 *		return #MDB_KEYEXIST if the key/data pair already appears in the
+	 *		return #FDS_KEYEXIST if the key/data pair already appears in the
 	 *		database.
 	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
 	 *		does not already appear in the database. The function will return
-	 *		#MDB_KEYEXIST if the key already appears in the database, even if
+	 *		#FDS_KEYEXIST if the key already appears in the database, even if
 	 *		the database supports duplicates (#FDS_DUPSORT). The \b data
 	 *		parameter will be set to point to the existing item.
 	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
@@ -1431,14 +1431,14 @@ int  fds_get(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data);
 	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
 	 *		database. This option allows fast bulk loading when keys are
 	 *		already known to be in the correct order. Loading unsorted keys
-	 *		with this flag will cause a #MDB_KEYEXIST error.
+	 *		with this flag will cause a #FDS_KEYEXIST error.
 	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
 	 * </ul>
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_MAP_FULL - the database is full, see #fds_db_set_mapsize().
-	 *	<li>#MDB_TXN_FULL - the transaction has too many dirty pages.
+	 *	<li>#FDS_MAP_FULL - the database is full, see #fds_db_set_mapsize().
+	 *	<li>#FDS_TXN_FULL - the transaction has too many dirty pages.
 	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
@@ -1455,7 +1455,7 @@ int  fds_put(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data,
 	 * is NULL, all of the duplicate data items for the key will be
 	 * deleted. Otherwise, if the data parameter is non-NULL
 	 * only the matching data item will be deleted.
-	 * This function will return #MDB_NOTFOUND if the specified key/data
+	 * This function will return #FDS_NOTFOUND if the specified key/data
 	 * pair is not in the database.
 	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
 	 * @param[in] dbi A database handle returned by #fds_table_open()
@@ -1547,7 +1547,7 @@ FDS_tid fds_cursor_tid(FDS_cursor *cursor);
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_NOTFOUND - no matching key found.
+	 *	<li>#FDS_NOTFOUND - no matching key found.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>
 	 */
@@ -1575,11 +1575,11 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
 	 *		already appear in the database. This flag may only be specified
 	 *		if the database was opened with #FDS_DUPSORT. The function will
-	 *		return #MDB_KEYEXIST if the key/data pair already appears in the
+	 *		return #FDS_KEYEXIST if the key/data pair already appears in the
 	 *		database.
 	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
 	 *		does not already appear in the database. The function will return
-	 *		#MDB_KEYEXIST if the key already appears in the database, even if
+	 *		#FDS_KEYEXIST if the key already appears in the database, even if
 	 *		the database supports duplicates (#FDS_DUPSORT).
 	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
 	 *		don't copy the given data. Instead, return a pointer to the
@@ -1591,7 +1591,7 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 *		database. No key comparisons are performed. This option allows
 	 *		fast bulk loading when keys are already known to be in the
 	 *		correct order. Loading unsorted keys with this flag will cause
-	 *		a #MDB_KEYEXIST error.
+	 *		a #FDS_KEYEXIST error.
 	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
 	 *	<li>#FDS_MULTIPLE - store multiple contiguous data elements in a
 	 *		single request. This flag may only be specified if the database
@@ -1607,8 +1607,8 @@ int  fds_cursor_get(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	 * @return A non-zero error value on failure and 0 on success. Some possible
 	 * errors are:
 	 * <ul>
-	 *	<li>#MDB_MAP_FULL - the database is full, see #fds_db_set_mapsize().
-	 *	<li>#MDB_TXN_FULL - the transaction has too many dirty pages.
+	 *	<li>#FDS_MAP_FULL - the database is full, see #fds_db_set_mapsize().
+	 *	<li>#FDS_TXN_FULL - the transaction has too many dirty pages.
 	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
 	 *	<li>EINVAL - an invalid parameter was specified.
 	 * </ul>

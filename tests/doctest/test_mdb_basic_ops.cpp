@@ -19,7 +19,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     srand(test_utils::FIXED_SEED);
@@ -44,21 +44,21 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
         data.mv_data = sval;
 
         const int putRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (putRc == MDB_KEYEXIST) {
+        if (putRc == FDS_KEYEXIST) {
             duplicates++;
-            // Reset data after MDB_KEYEXIST (may have been modified)
+            // Reset data after FDS_KEYEXIST (may have been modified)
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
-            REQUIRE(putRc == MDB_SUCCESS);
+            REQUIRE(putRc == FDS_SUCCESS);
         }
     }
 
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify stat
     FDS_stat mst;
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
 
     free(values);
@@ -70,7 +70,7 @@ TEST_CASE("Cursor forward navigation (FDS_NEXT)") {
     int rc;
 
     // Setup: insert some data
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -83,21 +83,21 @@ TEST_CASE("Cursor forward navigation (FDS_NEXT)") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Read with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int entry_count = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
         entry_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(entry_count == 100);
 
     fds_cursor_close(cursor);
@@ -110,7 +110,7 @@ TEST_CASE("Cursor backward navigation (FDS_LAST, FDS_PREV)") {
     int rc;
 
     // Setup: insert data
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -123,28 +123,28 @@ TEST_CASE("Cursor backward navigation (FDS_LAST, FDS_PREV)") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Navigate backwards
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Go to last
     key = {};
     data = {};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_LAST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_LAST) == FDS_SUCCESS);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key049", 6) == 0);
 
     // Walk backwards
     int entry_count = 1;  // Already at last
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == FDS_SUCCESS) {
         entry_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(entry_count == 50);
 
     fds_cursor_close(cursor);
@@ -156,7 +156,7 @@ TEST_CASE("Cursor FDS_FIRST navigation") {
     FDS_txn *txn = nullptr;
 
     // Setup
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -169,19 +169,19 @@ TEST_CASE("Cursor FDS_FIRST navigation") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Use FDS_FIRST
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     key = {};
     data = {};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == FDS_SUCCESS);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key000", 6) == 0);
 
     fds_cursor_close(cursor);
@@ -193,7 +193,7 @@ TEST_CASE("Deletion with fds_del") {
     FDS_txn *txn = nullptr;
 
     // Setup
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -206,39 +206,39 @@ TEST_CASE("Deletion with fds_del") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Delete every other key
     int deleted = 0;
     for (int i = 0; i < 100; i += 2) {
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
         snprintf(kbuf, sizeof(kbuf), "key%03d", i);
         key.mv_size = strlen(kbuf) + 1;
         key.mv_data = kbuf;
 
         const int delRc = fds_del(txn, tenv.dbi, &key, nullptr);
-        REQUIRE(delRc == MDB_SUCCESS);
+        REQUIRE(delRc == FDS_SUCCESS);
         deleted++;
 
-        REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
     }
     CHECK(deleted == 50);
 
     // Verify deletion - try to delete again
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     snprintf(kbuf, sizeof(kbuf), "key%03d", 0);
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
     const int verifyDelRc = fds_del(txn, tenv.dbi, &key, nullptr);
-    CHECK(verifyDelRc == MDB_NOTFOUND);
+    CHECK(verifyDelRc == FDS_NOTFOUND);
     fds_txn_abort(txn);
 
     // Verify count
     FDS_stat mst;
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 50);
 }
 
@@ -248,7 +248,7 @@ TEST_CASE("Cursor deletion") {
     int rc;
 
     // Setup
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -261,35 +261,35 @@ TEST_CASE("Cursor deletion") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Delete first 50 using cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int deleted = 0;
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
 
         rc = fds_del(txn, tenv.dbi, &key, nullptr);
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         deleted++;
     }
     CHECK(deleted == 50);
 
     fds_cursor_close(cursor);
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify remaining
     FDS_stat mst;
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 50);
 }
 
@@ -299,7 +299,7 @@ TEST_CASE("Cursor restart within transaction") {
     int rc;
 
     // Setup
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -312,23 +312,23 @@ TEST_CASE("Cursor restart within transaction") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Delete first 50, then restart cursor within same txn
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Delete first 50
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
-        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
+        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == FDS_SUCCESS);
     }
 
     // Restart cursor from beginning within same transaction
@@ -336,9 +336,9 @@ TEST_CASE("Cursor restart within transaction") {
     FDS_cursor_op op = FDS_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
         op = FDS_NEXT;
     }
@@ -347,7 +347,7 @@ TEST_CASE("Cursor restart within transaction") {
     CHECK(restart_count > 0);
 
     fds_cursor_close(cursor);
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 }
 
 TEST_CASE("Cursor restart outside transaction") {
@@ -356,7 +356,7 @@ TEST_CASE("Cursor restart outside transaction") {
     int rc;
 
     // Setup with initial data
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -369,38 +369,38 @@ TEST_CASE("Cursor restart outside transaction") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == MDB_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Delete some entries in first transaction
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
-        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
+        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == FDS_SUCCESS);
     }
 
     fds_cursor_close(cursor);
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // New transaction - restart cursor outside original transaction
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int restart_count = 0;
     FDS_cursor_op op = FDS_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
         op = FDS_NEXT;
     }
@@ -432,7 +432,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     }
 
     // Phase 1: Insert with FDS_NOOVERWRITE
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
     FDS_val key, data;
@@ -448,28 +448,28 @@ TEST_CASE("Full mtest.c workflow replication") {
         data.mv_data = sval;
 
         rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == MDB_KEYEXIST) {
+        if (rc == FDS_KEYEXIST) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
         }
     }
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     FDS_stat mst;
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int read_count = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
         read_count++;
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
     CHECK(read_count == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -482,62 +482,62 @@ TEST_CASE("Full mtest.c workflow replication") {
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
         deletedCount++;
         txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         rc = fds_del(txn, tenv.dbi, &key, nullptr);
-        if (rc == MDB_NOTFOUND) {
+        if (rc == FDS_NOTFOUND) {
             deletedCount--;
             fds_txn_abort(txn);
         } else {
-            REQUIRE(rc == MDB_SUCCESS);
-            REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+            REQUIRE(rc == FDS_SUCCESS);
+            REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
         }
     }
     (void)deletedCount;  // Tracked for original mtest.c behavior compatibility
 
     // Phase 4: Cursor navigation after deletion
-    REQUIRE(fds_db_stat(tenv.env, &mst) == MDB_SUCCESS);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Forward
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
     }
-    CHECK(rc == MDB_NOTFOUND);
+    CHECK(rc == FDS_NOTFOUND);
 
     // Last
     rc = fds_cursor_get(cursor, &key, &data, FDS_LAST);
-    // May be MDB_NOTFOUND if all entries deleted
-    CHECK((rc == MDB_SUCCESS || rc == MDB_NOTFOUND));
+    // May be FDS_NOTFOUND if all entries deleted
+    CHECK((rc == FDS_SUCCESS || rc == FDS_NOTFOUND));
 
-    if (rc == MDB_SUCCESS) {
+    if (rc == FDS_SUCCESS) {
         // Backward from last
         while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) ==
-               MDB_SUCCESS) {
+               FDS_SUCCESS) {
         }
-        CHECK(rc == MDB_NOTFOUND);
+        CHECK(rc == FDS_NOTFOUND);
 
         // Last/prev sequence
-        REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_LAST) == MDB_SUCCESS);
+        REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_LAST) == FDS_SUCCESS);
         rc = fds_cursor_get(cursor, &key, &data, FDS_PREV);
         // May succeed or NOTFOUND depending on entry count
-        CHECK((rc == MDB_SUCCESS || rc == MDB_NOTFOUND));
+        CHECK((rc == FDS_SUCCESS || rc == FDS_NOTFOUND));
     }
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
 
     // Phase 5: Cursor deletion
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cur2) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cur2) == FDS_SUCCESS);
 
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cur2, &key, &data, FDS_NEXT);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
-        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
+        REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == FDS_SUCCESS);
     }
 
     // Phase 6: Restart cursor within txn
@@ -545,27 +545,27 @@ TEST_CASE("Full mtest.c workflow replication") {
     op = FDS_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cur2, &key, &data, op);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
         op = FDS_NEXT;
     }
 
     fds_cursor_close(cur2);
-    REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Phase 7: Restart cursor outside txn
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     restart_count = 0;
     op = FDS_FIRST;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
-        if (rc == MDB_NOTFOUND)
+        if (rc == FDS_NOTFOUND)
             break;
-        REQUIRE(rc == MDB_SUCCESS);
+        REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
         op = FDS_NEXT;
     }
