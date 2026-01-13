@@ -312,7 +312,7 @@ static void mdb_audit(FDS_txn *txn)
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
 //           at offset=pid in lockfile. Used by reader slot cleanup (fds_reader_check).
 int
-mdb_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
+fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
 {
 #if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 	int ret = 0;
@@ -2561,7 +2561,7 @@ fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
 //         *dead receives count of cleared slots (if non-null). Returns EINVAL if env null.
 //         Safe to call concurrently; acquires reader mutex internally.
 // Internal: Delegates to fds_reader_check0 with rlocked=0. Returns success immediately
-//           if no lock region (FDS_NOLOCK mode). Uses mdb_reader_pid for liveness check.
+//           if no lock region (FDS_NOLOCK mode). Uses fds_reader_pid for liveness check.
 int ESECT
 fds_reader_check(FDS_db *env, int *dead)
 {
@@ -2578,7 +2578,7 @@ fds_reader_check(FDS_db *env, int *dead)
 // Internal: Algorithm:
 //   1. Allocate array to track unique PIDs already checked (avoids redundant OS calls)
 //   2. Iterate reader slots, for each non-zero PID from another process:
-//      a. If PID not yet checked, call mdb_reader_pid(Pidcheck) to test if alive
+//      a. If PID not yet checked, call fds_reader_pid(Pidcheck) to test if alive
 //      b. If dead: acquire mutex (unless rlocked), recheck PID (process may have recycled),
 //         then clear all slots with that PID (mr_pid=0)
 //   3. On mutex failure, calls fds_mutex_failed() for robust mutex recovery
@@ -2600,7 +2600,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 		const FDS_PID_T pid = mr[i].mr_pid;
 		if (pid && pid != env->me_pid) {
 			if (fds_pid_insert(pids, pid) == 0) {
-				if (!mdb_reader_pid(env, Pidcheck, pid)) {
+				if (!fds_reader_pid(env, Pidcheck, pid)) {
 					/* Stale reader found */
 					unsigned int j = i;
 					if (rmutex) {
@@ -2610,7 +2610,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 							rdrs = 0; /* the above checked all readers */
 						} else {
 							/* Recheck, a new process may have reused pid */
-							if (mdb_reader_pid(env, Pidcheck, pid))
+							if (fds_reader_pid(env, Pidcheck, pid))
 								j = rdrs;
 						}
 					}

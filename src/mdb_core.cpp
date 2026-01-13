@@ -1011,7 +1011,7 @@ fail:
 /* fds_cursor_shadow now in mdb_txn.cpp */
 /* mdb_cursors_close now in mdb_txn.cpp */
 
-/* Pidlock_op enum and mdb_reader_pid() now in mdb_env.h/cpp */
+/* Pidlock_op enum and fds_reader_pid() now in mdb_env.h/cpp */
 
 /* fds_txn_renew0 now in mdb_txn.cpp */
 /* fds_txn_renew now in mdb_txn.cpp */

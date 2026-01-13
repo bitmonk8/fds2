@@ -156,7 +156,7 @@ extern int mdb_sec_inited;
 // Operations for reader liveness checking: Pidset acquires a lock for the
 // current process, Pidcheck tests if another process still holds its lock.
 // On POSIX, maps to F_SETLK/F_GETLK fcntl operations; on Windows, uses handles.
-/** Operations for mdb_reader_pid() */
+/** Operations for fds_reader_pid() */
 #if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 enum Pidlock_op {
 	Pidset, Pidcheck
@@ -177,7 +177,7 @@ enum Pidlock_op {
  * @param[in] pid The process ID to set/check.
  * @return 0 on success/process dead, non-zero on error/process alive.
  */
-int mdb_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
+int fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 
 /*============================================================================
  * Environment Flags
