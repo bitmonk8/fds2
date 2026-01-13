@@ -143,7 +143,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	fds_cursor_init(&mc, txn, MAIN_TID, nullptr);
 	FDS_val data;
 	int exact = 0;
-	int rc = fds_cursor_set(&mc, &key, &data, MDB_SET, &exact);
+	int rc = fds_cursor_set(&mc, &key, &data, FDS_SET, &exact);
 	if (rc == MDB_SUCCESS) {
 		/* make sure this is actually a DB */
 		MDB_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
@@ -518,11 +518,11 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 	FDS_val *xdata = nullptr;
 	FDS_cursor_op op;
 	if (data) {
-		op = MDB_GET_BOTH;
+		op = FDS_GET_BOTH;
 		rdata = *data;
 		xdata = &rdata;
 	} else {
-		op = MDB_SET;
+		op = FDS_SET;
 		flags |= FDS_NODUPDATA;
 	}
 

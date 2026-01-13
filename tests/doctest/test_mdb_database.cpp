@@ -283,10 +283,10 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     FDS_val iterKey{};
     FDS_val iterData{};
     std::vector<std::string> result;
-    int rc = fds_cursor_get(cursor, &iterKey, &iterData, MDB_FIRST);
+    int rc = fds_cursor_get(cursor, &iterKey, &iterData, FDS_FIRST);
     while (rc == MDB_SUCCESS) {
         result.emplace_back(static_cast<char *>(iterKey.mv_data), iterKey.mv_size);
-        rc = fds_cursor_get(cursor, &iterKey, &iterData, MDB_NEXT);
+        rc = fds_cursor_get(cursor, &iterKey, &iterData, FDS_NEXT);
     }
 
     REQUIRE(result.size() == 3);
@@ -344,10 +344,10 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     FDS_val iterKey{};
     FDS_val iterData{};
     std::vector<std::string> result;
-    int rc = fds_cursor_get(cursor, &iterKey, &iterData, MDB_FIRST);
+    int rc = fds_cursor_get(cursor, &iterKey, &iterData, FDS_FIRST);
     while (rc == MDB_SUCCESS) {
         result.emplace_back(static_cast<char *>(iterKey.mv_data), iterKey.mv_size);
-        rc = fds_cursor_get(cursor, &iterKey, &iterData, MDB_NEXT);
+        rc = fds_cursor_get(cursor, &iterKey, &iterData, FDS_NEXT);
     }
 
     REQUIRE(result.size() == 3);
@@ -393,7 +393,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         REQUIRE(fds_cursor_open(txn, dbi, &cursor) == MDB_SUCCESS);
 
         FDS_val key{}, data{};
-        REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+        REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
         CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) ==
               "ccc");
 
@@ -447,12 +447,12 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     FDS_val iterData{};
 
     std::vector<std::string> result;
-    int rc = fds_cursor_get(cursor, &searchKey, &iterData, MDB_SET);
+    int rc = fds_cursor_get(cursor, &searchKey, &iterData, FDS_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
         result.emplace_back(static_cast<char *>(iterData.mv_data), iterData.mv_size);
-        rc = fds_cursor_get(cursor, &searchKey, &iterData, MDB_NEXT_DUP);
+        rc = fds_cursor_get(cursor, &searchKey, &iterData, FDS_NEXT_DUP);
     } while (rc == MDB_SUCCESS);
 
     REQUIRE(result.size() == 3);
@@ -506,14 +506,14 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     FDS_val iterData{};
 
     std::vector<int> result;
-    int rc = fds_cursor_get(cursor, &searchKey, &iterData, MDB_SET);
+    int rc = fds_cursor_get(cursor, &searchKey, &iterData, FDS_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
         int val{};
         memcpy(&val, iterData.mv_data, sizeof(int));
         result.push_back(val);
-        rc = fds_cursor_get(cursor, &searchKey, &iterData, MDB_NEXT_DUP);
+        rc = fds_cursor_get(cursor, &searchKey, &iterData, FDS_NEXT_DUP);
     } while (rc == MDB_SUCCESS);
 
     REQUIRE(result.size() == 5);
@@ -577,12 +577,12 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     FDS_val iterKey{};
     FDS_val iterData{};
     std::vector<std::pair<std::string, std::string>> result;
-    int rc = fds_cursor_get(cursor, &iterKey, &iterData, MDB_FIRST);
+    int rc = fds_cursor_get(cursor, &iterKey, &iterData, FDS_FIRST);
     while (rc == MDB_SUCCESS) {
         result.emplace_back(
             std::string(static_cast<char *>(iterKey.mv_data), iterKey.mv_size),
             std::string(static_cast<char *>(iterData.mv_data), iterData.mv_size));
-        rc = fds_cursor_get(cursor, &iterKey, &iterData, MDB_NEXT);
+        rc = fds_cursor_get(cursor, &iterKey, &iterData, FDS_NEXT);
     }
 
     REQUIRE(result.size() == 4);

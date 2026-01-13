@@ -143,7 +143,7 @@ static int dumpit(FDS_txn *txn, FDS_tid dbi, char *name)
 	if (rc) return rc;
 
 	FDS_val key, data;
-	while ((rc = fds_cursor_get(mc, &key, &data, MDB_NEXT) == MDB_SUCCESS)) {
+	while ((rc = fds_cursor_get(mc, &key, &data, FDS_NEXT) == MDB_SUCCESS)) {
 		if (gotsig) {
 			rc = EINTR;
 			break;
@@ -286,7 +286,7 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
 		}
-		while ((rc = fds_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
+		while ((rc = fds_cursor_get(cursor, &key, nullptr, FDS_NEXT_NODUP)) == 0) {
 			char *str;
 			FDS_tid db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))

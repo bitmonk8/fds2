@@ -62,13 +62,13 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     }
 
     // Verify all entries via cursor iteration
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
 
     int count = 1;
     long prev_key = *static_cast<long *>(key.mv_data);
 
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         const long curr_key = *static_cast<long *>(key.mv_data);
         CHECK(curr_key > prev_key);  // Keys must be in ascending order
         prev_key = curr_key;
@@ -111,13 +111,13 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     const long expected[] = {1, 2, 3, 10, 20};
     int idx = 0;
 
-    int rc = fds_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = fds_cursor_get(cursor, &key, &data, FDS_FIRST);
     while (rc == MDB_SUCCESS) {
         REQUIRE(idx < 5);
         const long got = *static_cast<long *>(key.mv_data);
         CHECK(got == expected[idx]);
         idx++;
-        rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT);
+        rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
     }
     CHECK(idx == 5);
 

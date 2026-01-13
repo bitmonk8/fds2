@@ -652,7 +652,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 	txnid_t last = env->me_pglast;
 	FDS_cursor m2;
 
-	for (FDS_cursor_op op = MDB_FIRST;; op = MDB_NEXT) {
+	for (FDS_cursor_op op = FDS_FIRST;; op = FDS_NEXT) {
 		FDS_val key, data;
 
 		/* Seek a big enough contiguous page range. Prefer
@@ -677,7 +677,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 				break;
 		}
 
-		if (op == MDB_FIRST) {	/* 1st iteration */
+		if (op == FDS_FIRST) {	/* 1st iteration */
 			/* Prepare to fetch more and coalesce */
 			oldest = env->me_pgoldest;
 			fds_cursor_init(&m2, txn, FREE_TID, nullptr);
@@ -690,7 +690,7 @@ mdb_page_alloc(FDS_cursor* mc, int num, MDB_page** mp)
 			m2.mc_dbflag = (unsigned char *)""; /* probably unnecessary */
 #endif
 			if (last) {
-				op = MDB_SET_RANGE;
+				op = FDS_SET_RANGE;
 				key.mv_data = &last; /* will look up last+1 */
 				key.mv_size = sizeof(last);
 			}
@@ -1233,7 +1233,7 @@ mdb_freelist_save(FDS_txn *txn)
 
 		mop += mop_len;
 		rc = fds_cursor_first(&mc, &key, &data);
-		for (; !rc; rc = fds_cursor_next(&mc, &key, &data, MDB_NEXT)) {
+		for (; !rc; rc = fds_cursor_next(&mc, &key, &data, FDS_NEXT)) {
 			txnid_t id = *(txnid_t *)key.mv_data;
 			ssize_t	len = (ssize_t)(data.mv_size / sizeof(MDB_ID)) - 1;
 			MDB_ID save;
@@ -2195,7 +2195,7 @@ mdb_node_read(FDS_cursor *mc, MDB_node *leaf, FDS_val *data)
 // Public: Returns MDB_SUCCESS on success, MDB_NOTFOUND if key absent, EINVAL for invalid params,
 //   MDB_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
-// Internal: Uses temporary cursor with fds_cursor_set(MDB_SET). Cursor is stack-allocated with xcursor
+// Internal: Uses temporary cursor with fds_cursor_set(FDS_SET). Cursor is stack-allocated with xcursor
 //   for dupsort support. MDB_CURSOR_UNREF releases page references for MDB_VL32 mode.
 int
 fds_get(FDS_txn *txn, FDS_tid dbi,
@@ -2215,7 +2215,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 	MDB_xcursor mx;
 	fds_cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
-	const int rc = fds_cursor_set(&mc, key, data, MDB_SET, &exact);
+	const int rc = fds_cursor_set(&mc, key, data, FDS_SET, &exact);
 	/* unref all the pages when MDB_VL32 - caller must copy the data
 	 * before doing anything else
 	 */

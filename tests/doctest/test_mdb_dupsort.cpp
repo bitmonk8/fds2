@@ -121,7 +121,7 @@ TEST_CASE("Sorted duplicate ordering") {
     const char *expected[] = {"apple", "banana", "mango", "zebra"};
     int idx = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         CHECK(strcmp(static_cast<char *>(data.mv_data), expected[idx]) == 0);
         idx++;
     }
@@ -174,15 +174,15 @@ TEST_CASE("Deletion with key+data specification") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    int rc = fds_cursor_get(cursor, &key, &data, MDB_FIRST);
+    int rc = fds_cursor_get(cursor, &key, &data, FDS_FIRST);
     REQUIRE(rc == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data1") == 0);
 
-    rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT);
+    rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
     REQUIRE(rc == MDB_SUCCESS);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data3") == 0);
 
-    rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT);
+    rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
     CHECK(rc == MDB_NOTFOUND);
 
     fds_cursor_close(cursor);
@@ -250,24 +250,24 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    // Navigate with MDB_NEXT (iterates all key+data pairs)
+    // Navigate with FDS_NEXT (iterates all key+data pairs)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     int total_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         total_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
     CHECK(total_count == 12);  // 3 keys * 4 data values
 
-    // Navigate backward with MDB_PREV
-    rc = fds_cursor_get(cursor, &key, &data, MDB_LAST);
+    // Navigate backward with FDS_PREV
+    rc = fds_cursor_get(cursor, &key, &data, FDS_LAST);
     REQUIRE(rc == MDB_SUCCESS);
     int backward_count = 1;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
         backward_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
@@ -332,7 +332,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
 
     int read_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         read_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
@@ -377,18 +377,18 @@ TEST_CASE("Full mtest3.c workflow replication") {
     FDS_cursor *navCursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &navCursor) == MDB_SUCCESS);
 
-    // Forward (MDB_NEXT)
+    // Forward (FDS_NEXT)
     int forward_count = 0;
     int navRc = 0;
-    while ((navRc = fds_cursor_get(navCursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((navRc = fds_cursor_get(navCursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         forward_count++;
     }
     CHECK(navRc == MDB_NOTFOUND);
     CHECK(forward_count > 0);
 
-    // Backward (MDB_PREV)
+    // Backward (FDS_PREV)
     int backward_count = 0;
-    while ((navRc = fds_cursor_get(navCursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+    while ((navRc = fds_cursor_get(navCursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
         backward_count++;
     }
     CHECK(navRc == MDB_NOTFOUND);

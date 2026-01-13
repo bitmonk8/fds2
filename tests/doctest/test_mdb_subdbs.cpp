@@ -104,7 +104,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
     free(values);
 }
 
-TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
+TEST_CASE("Cursor forward navigation (FDS_NEXT) in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
@@ -133,7 +133,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
     FDS_val data{};
     int entry_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         entry_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
@@ -143,7 +143,7 @@ TEST_CASE("Cursor forward navigation (MDB_NEXT) in named sub-database") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
+TEST_CASE("Cursor backward navigation (FDS_PREV) in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
@@ -168,15 +168,15 @@ TEST_CASE("Cursor backward navigation (MDB_PREV) in named sub-database") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    // Start from end (MDB_LAST) and navigate backwards
+    // Start from end (FDS_LAST) and navigate backwards
     FDS_val key{};
     FDS_val data{};
-    const int lastRc = fds_cursor_get(cursor, &key, &data, MDB_LAST);
+    const int lastRc = fds_cursor_get(cursor, &key, &data, FDS_LAST);
     REQUIRE(lastRc == MDB_SUCCESS);
 
     int entry_count = 1;  // Count the LAST entry
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
         entry_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
@@ -379,7 +379,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
 
     int read_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         read_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
@@ -414,20 +414,20 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    // Forward (MDB_NEXT)
+    // Forward (FDS_NEXT)
     FDS_val navKey{};
     FDS_val navData{};
     int forward_count = 0;
-    while ((rc = fds_cursor_get(cursor, &navKey, &navData, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_NEXT)) == MDB_SUCCESS) {
         forward_count++;
     }
     CHECK(rc == MDB_NOTFOUND);
 
-    // Backward (MDB_PREV) - start from last entry
-    const int lastRc = fds_cursor_get(cursor, &navKey, &navData, MDB_LAST);
+    // Backward (FDS_PREV) - start from last entry
+    const int lastRc = fds_cursor_get(cursor, &navKey, &navData, FDS_LAST);
     REQUIRE(lastRc == MDB_SUCCESS);
     int backward_count = 1;  // Count the LAST entry
-    while ((rc = fds_cursor_get(cursor, &navKey, &navData, MDB_PREV)) == MDB_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_PREV)) == MDB_SUCCESS) {
         backward_count++;
     }
     CHECK(rc == MDB_NOTFOUND);

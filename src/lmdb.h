@@ -406,33 +406,33 @@ typedef void (FDS_rel_func)(FDS_val *item, void *oldptr, void *newptr, void *rel
  *	using a cursor.
  */
 typedef enum FDS_cursor_op {
-	MDB_FIRST,				/**< Position at first key/data item */
-	MDB_FIRST_DUP,			/**< Position at first data item of current key.
+	FDS_FIRST,				/**< Position at first key/data item */
+	FDS_FIRST_DUP,			/**< Position at first data item of current key.
 								Only for #FDS_DUPSORT */
-	MDB_GET_BOTH,			/**< Position at key/data pair. Only for #FDS_DUPSORT */
-	MDB_GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #FDS_DUPSORT */
-	MDB_GET_CURRENT,		/**< Return key/data at current cursor position */
-	MDB_GET_MULTIPLE,		/**< Return up to a page of duplicate data items
+	FDS_GET_BOTH,			/**< Position at key/data pair. Only for #FDS_DUPSORT */
+	FDS_GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #FDS_DUPSORT */
+	FDS_GET_CURRENT,		/**< Return key/data at current cursor position */
+	FDS_GET_MULTIPLE,		/**< Return up to a page of duplicate data items
 								from current cursor position. Move cursor to prepare
-								for #MDB_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
-	MDB_LAST,				/**< Position at last key/data item */
-	MDB_LAST_DUP,			/**< Position at last data item of current key.
+								for #FDS_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
+	FDS_LAST,				/**< Position at last key/data item */
+	FDS_LAST_DUP,			/**< Position at last data item of current key.
 								Only for #FDS_DUPSORT */
-	MDB_NEXT,				/**< Position at next data item */
-	MDB_NEXT_DUP,			/**< Position at next data item of current key.
+	FDS_NEXT,				/**< Position at next data item */
+	FDS_NEXT_DUP,			/**< Position at next data item of current key.
 								Only for #FDS_DUPSORT */
-	MDB_NEXT_MULTIPLE,		/**< Return up to a page of duplicate data items
+	FDS_NEXT_MULTIPLE,		/**< Return up to a page of duplicate data items
 								from next cursor position. Move cursor to prepare
-								for #MDB_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
-	MDB_NEXT_NODUP,			/**< Position at first data item of next key */
-	MDB_PREV,				/**< Position at previous data item */
-	MDB_PREV_DUP,			/**< Position at previous data item of current key.
+								for #FDS_NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
+	FDS_NEXT_NODUP,			/**< Position at first data item of next key */
+	FDS_PREV,				/**< Position at previous data item */
+	FDS_PREV_DUP,			/**< Position at previous data item of current key.
 								Only for #FDS_DUPSORT */
-	MDB_PREV_NODUP,			/**< Position at last data item of previous key */
-	MDB_SET,				/**< Position at specified key */
-	MDB_SET_KEY,			/**< Position at specified key, return key + data */
-	MDB_SET_RANGE,			/**< Position at first key greater than or equal to specified key. */
-	MDB_PREV_MULTIPLE		/**< Position at previous page and return up to
+	FDS_PREV_NODUP,			/**< Position at last data item of previous key */
+	FDS_SET,				/**< Position at specified key */
+	FDS_SET_KEY,			/**< Position at specified key, return key + data */
+	FDS_SET_RANGE,			/**< Position at first key greater than or equal to specified key. */
+	FDS_PREV_MULTIPLE		/**< Position at previous page and return up to
 								a page of duplicate data items. Only for #FDS_DUPFIXED */
 } FDS_cursor_op;
 
@@ -491,7 +491,7 @@ enum class MdbError : int {
 };
 
 /** The last defined error code (enum value) */
-constexpr MdbError MDB_LAST_ERRCODE_VAL = MdbError::Problem;
+constexpr MdbError FDS_LAST_ERRCODE_VAL = MdbError::Problem;
 #endif /* __cplusplus */
 
 /* Backward-compatible macro aliases */
@@ -547,7 +547,7 @@ constexpr MdbError MDB_LAST_ERRCODE_VAL = MdbError::Problem;
 	/** Unexpected problem - txn should abort */
 #define MDB_PROBLEM		(-30779)
 	/** The last defined error code */
-#define MDB_LAST_ERRCODE	MDB_PROBLEM
+#define FDS_LAST_ERRCODE	MDB_PROBLEM
 /** @} */
 
 /** @brief Statistics for a database in the environment */
@@ -1212,8 +1212,8 @@ int  fds_txn_renew(FDS_txn *txn);
 	 *		This flag may only be used in combination with #FDS_DUPSORT. This option
 	 *		tells the library that the data items for this database are all the same
 	 *		size, which allows further optimizations in storage and retrieval. When
-	 *		all data items are the same size, the #MDB_GET_MULTIPLE, #MDB_NEXT_MULTIPLE
-	 *		and #MDB_PREV_MULTIPLE cursor operations may be used to retrieve multiple
+	 *		all data items are the same size, the #FDS_GET_MULTIPLE, #FDS_NEXT_MULTIPLE
+	 *		and #FDS_PREV_MULTIPLE cursor operations may be used to retrieve multiple
 	 *		items at once.
 	 *	<li>#FDS_INTEGERDUP
 	 *		This option specifies that duplicate data items are binary integers,
@@ -1536,7 +1536,7 @@ FDS_tid fds_cursor_tid(FDS_cursor *cursor);
 	 *
 	 * This function retrieves key/data pairs from the database. The address and length
 	 * of the key are returned in the object to which \b key refers (except for the
-	 * case of the #MDB_SET option, in which the \b key object is unchanged), and
+	 * case of the #FDS_SET option, in which the \b key object is unchanged), and
 	 * the address and length of the data are returned in the object to which \b data
 	 * refers.
 	 * See #fds_get() for restrictions on using the output values.
@@ -1619,9 +1619,9 @@ int  fds_cursor_put(FDS_cursor *cursor, FDS_val *key, FDS_val *data,
 	/** @brief Delete current key/data pair
 	 *
 	 * This function deletes the key/data pair to which the cursor refers.
-	 * This does not invalidate the cursor, so operations such as MDB_NEXT
+	 * This does not invalidate the cursor, so operations such as FDS_NEXT
 	 * can still be used on it.
-	 * Both MDB_NEXT and MDB_GET_CURRENT will return the same record after
+	 * Both FDS_NEXT and FDS_GET_CURRENT will return the same record after
 	 * this operation.
 	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
 	 * @param[in] flags Options for this operation. This parameter

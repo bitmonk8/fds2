@@ -2,7 +2,7 @@
  * @file test_fds_cursor_ops.cpp
  * @brief Tests for LMDB cursor operations: cursor_del, cursor_count,
  *        cursor_renew, cursor_txn, cursor_dbi, and cursor positioning
- *        (MDB_SET, MDB_SET_KEY, MDB_SET_RANGE, MDB_GET_CURRENT)
+ *        (FDS_SET, FDS_SET_KEY, FDS_SET_RANGE, FDS_GET_CURRENT)
  */
 
 #include "doctest.h"
@@ -89,7 +89,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
 
     // Read data with first transaction
     FDS_val key{}, data{};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
 
     // End first transaction
@@ -104,7 +104,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
     // Verify cursor works with new transaction
     CHECK(fds_cursor_txn(cursor) == txn2);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
 
     fds_cursor_close(cursor);
@@ -148,7 +148,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET) == MDB_SUCCESS);
     REQUIRE(fds_cursor_del(cursor, 0) == MDB_SUCCESS);
 
     fds_cursor_close(cursor);
@@ -204,7 +204,7 @@ TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET) == MDB_SUCCESS);
     REQUIRE(fds_cursor_del(cursor, FDS_NODUPDATA) == MDB_SUCCESS);
 
     fds_cursor_close(cursor);
@@ -281,7 +281,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
     FDS_val key, data;
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET) == MDB_SUCCESS);
 
     mdb_size_t count = 0;
     REQUIRE(fds_cursor_count(cursor, &count) == MDB_SUCCESS);
@@ -312,7 +312,7 @@ TEST_CASE("fds_cursor_count returns MDB_INCOMPATIBLE for non-dupsort DB") {
 
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
 
     mdb_size_t count = 0;
     const int rc = fds_cursor_count(cursor, &count);
@@ -352,10 +352,10 @@ TEST_CASE("fds_cursor_count fails without positioning") {
 }
 
 // =============================================================================
-// MDB_SET tests
+// FDS_SET tests
 // =============================================================================
 
-TEST_CASE("MDB_SET positions cursor on exact key match") {
+TEST_CASE("FDS_SET positions cursor on exact key match") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -384,7 +384,7 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(data.mv_data), data.mv_size) ==
           "val_b");
 
@@ -392,7 +392,7 @@ TEST_CASE("MDB_SET positions cursor on exact key match") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_SET returns NOTFOUND for non-existent key") {
+TEST_CASE("FDS_SET returns NOTFOUND for non-existent key") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -417,17 +417,17 @@ TEST_CASE("MDB_SET returns NOTFOUND for non-existent key") {
     key.mv_size = strlen(missing);
     key.mv_data = const_cast<char *>(missing);
 
-    CHECK(fds_cursor_get(cursor, &key, &data, MDB_SET) == MDB_NOTFOUND);
+    CHECK(fds_cursor_get(cursor, &key, &data, FDS_SET) == MDB_NOTFOUND);
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
 }
 
 // =============================================================================
-// MDB_SET_KEY tests
+// FDS_SET_KEY tests
 // =============================================================================
 
-TEST_CASE("MDB_SET_KEY positions and returns key") {
+TEST_CASE("FDS_SET_KEY positions and returns key") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -450,13 +450,13 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    // Use MDB_SET_KEY - key is input and output
+    // Use FDS_SET_KEY - key is input and output
     FDS_val key{}, data{};
     const char *k = "bbb";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET_KEY) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET_KEY) == MDB_SUCCESS);
 
     // Key should now point to DB's key data
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "bbb");
@@ -468,10 +468,10 @@ TEST_CASE("MDB_SET_KEY positions and returns key") {
 }
 
 // =============================================================================
-// MDB_SET_RANGE tests
+// FDS_SET_RANGE tests
 // =============================================================================
 
-TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
+TEST_CASE("FDS_SET_RANGE positions on first key >= search key") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -500,7 +500,7 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET_RANGE) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET_RANGE) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "ccc");
     CHECK(std::string(static_cast<char *>(data.mv_data), data.mv_size) ==
           "val_c");
@@ -509,7 +509,7 @@ TEST_CASE("MDB_SET_RANGE positions on first key >= search key") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_SET_RANGE finds exact match") {
+TEST_CASE("FDS_SET_RANGE finds exact match") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -538,7 +538,7 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_SET_RANGE) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_SET_RANGE) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "bbb");
     CHECK(std::string(static_cast<char *>(data.mv_data), data.mv_size) ==
           "val_b");
@@ -547,7 +547,7 @@ TEST_CASE("MDB_SET_RANGE finds exact match") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
+TEST_CASE("FDS_SET_RANGE returns NOTFOUND when no key >= search key") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -576,17 +576,17 @@ TEST_CASE("MDB_SET_RANGE returns NOTFOUND when no key >= search key") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    CHECK(fds_cursor_get(cursor, &key, &data, MDB_SET_RANGE) == MDB_NOTFOUND);
+    CHECK(fds_cursor_get(cursor, &key, &data, FDS_SET_RANGE) == MDB_NOTFOUND);
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
 }
 
 // =============================================================================
-// MDB_GET_CURRENT tests
+// FDS_GET_CURRENT tests
 // =============================================================================
 
-TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
+TEST_CASE("FDS_GET_CURRENT returns current cursor position") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -611,11 +611,11 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
 
     // Position cursor
     FDS_val key{}, data{};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
 
     // Get current should return same position
     FDS_val key2{}, data2{};
-    REQUIRE(fds_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT) ==
+    REQUIRE(fds_cursor_get(cursor, &key2, &data2, FDS_GET_CURRENT) ==
             MDB_SUCCESS);
 
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
@@ -624,8 +624,8 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
           "value1");
 
     // Move and verify GET_CURRENT updates
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_NEXT) == MDB_SUCCESS);
-    REQUIRE(fds_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT) ==
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_NEXT) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key2, &data2, FDS_GET_CURRENT) ==
             MDB_SUCCESS);
 
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
@@ -637,7 +637,7 @@ TEST_CASE("MDB_GET_CURRENT returns current cursor position") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_GET_CURRENT fails without positioning") {
+TEST_CASE("FDS_GET_CURRENT fails without positioning") {
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -659,16 +659,16 @@ TEST_CASE("MDB_GET_CURRENT fails without positioning") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     FDS_val key2, data2;
-    const int rc = fds_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
+    const int rc = fds_cursor_get(cursor, &key2, &data2, FDS_GET_CURRENT);
     CHECK(rc == EINVAL);
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
 }
 
-TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
+TEST_CASE("FDS_GET_CURRENT after delete positions to next record") {
     // LMDB behavior: after fds_cursor_del, the cursor moves to the
-    // next record (if one exists), so MDB_GET_CURRENT returns that
+    // next record (if one exists), so FDS_GET_CURRENT returns that
     TestEnv tenv;
 
     FDS_txn *txn = nullptr;
@@ -693,13 +693,13 @@ TEST_CASE("MDB_GET_CURRENT after delete positions to next record") {
 
     // Position on first record and delete it
     FDS_val key{}, data{};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, MDB_FIRST) == MDB_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
     REQUIRE(fds_cursor_del(cursor, 0) == MDB_SUCCESS);
 
     // GET_CURRENT now returns the next record (key2)
     FDS_val key2{}, data2{};
-    const int rc = fds_cursor_get(cursor, &key2, &data2, MDB_GET_CURRENT);
+    const int rc = fds_cursor_get(cursor, &key2, &data2, FDS_GET_CURRENT);
     CHECK(rc == MDB_SUCCESS);
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
           "key2");

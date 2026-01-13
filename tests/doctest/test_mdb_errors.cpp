@@ -202,7 +202,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // Cursor operations on reset transaction should fail
         FDS_val out_key{}, out_val{};
-        const int cursorGetRc = fds_cursor_get(cursor, &out_key, &out_val, MDB_FIRST);
+        const int cursorGetRc = fds_cursor_get(cursor, &out_key, &out_val, FDS_FIRST);
         CHECK(cursorGetRc == MDB_BAD_TXN);
 
         fds_cursor_close(cursor);

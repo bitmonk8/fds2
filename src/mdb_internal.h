@@ -288,12 +288,12 @@ union semun {
 // Internal error codes not exposed in public API
 /* Internal error codes, not exposed outside liblmdb */
 // MDB_NO_ROOT: Database has no root page (empty B-tree)
-#define	MDB_NO_ROOT		(MDB_LAST_ERRCODE + 10)
+#define	MDB_NO_ROOT		(FDS_LAST_ERRCODE + 10)
 // MDB_OWNERDEAD: Lock owner died while holding lock (robust mutex support)
 #ifdef _WIN32
 #define MDB_OWNERDEAD	((int) WAIT_ABANDONED)
 #elif defined MDB_USE_SYSV_SEM
-#define MDB_OWNERDEAD	(MDB_LAST_ERRCODE + 11)
+#define MDB_OWNERDEAD	(FDS_LAST_ERRCODE + 11)
 #elif defined(MDB_USE_POSIX_MUTEX) && defined(EOWNERDEAD)
 #define MDB_OWNERDEAD	EOWNERDEAD	/**< #LOCK_MUTEX0() result if dead owner */
 #endif

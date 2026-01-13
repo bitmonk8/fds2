@@ -277,7 +277,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     FDS_val val{};
     int count = 0;
 
-    while (fds_cursor_get(cursor, &key, &val, count == 0 ? MDB_FIRST : MDB_NEXT)
+    while (fds_cursor_get(cursor, &key, &val, count == 0 ? FDS_FIRST : FDS_NEXT)
            == MDB_SUCCESS) {
         if (prev_key.mv_size > 0) {
             // Previous key should be less than current
@@ -321,7 +321,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     FDS_val val{};
     int count = 0;
 
-    const int rc = fds_cursor_get(cursor, &k, &val, MDB_SET);
+    const int rc = fds_cursor_get(cursor, &k, &val, FDS_SET);
     REQUIRE(rc == MDB_SUCCESS);
 
     do {
@@ -331,7 +331,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
         }
         prev_val = val;
         count++;
-    } while (fds_cursor_get(cursor, &k, &val, MDB_NEXT_DUP) == MDB_SUCCESS);
+    } while (fds_cursor_get(cursor, &k, &val, FDS_NEXT_DUP) == MDB_SUCCESS);
 
     CHECK(count == 5);
 

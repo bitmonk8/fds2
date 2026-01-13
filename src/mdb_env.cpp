@@ -254,7 +254,7 @@ static void mdb_audit(FDS_txn *txn)
 	int rc;
 
 	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
-	while ((rc = fds_cursor_get(&mc, &key, &data, MDB_NEXT)) == 0)
+	while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
 		freecount += *(MDB_ID *)data.mv_data;
 	mdb_tassert(txn, rc == MDB_NOTFOUND);
 

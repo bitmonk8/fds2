@@ -18,7 +18,7 @@ Implements nested cursor support for DUPSORT databases, enabling navigation thro
 **Usage Pattern:**
 1. Parent cursor positions on key with FDS_DUPSORT database
 2. If key has duplicates (F_DUPDATA flag), xcursor is auto-initialized
-3. Operations like MDB_NEXT_DUP, MDB_PREV_DUP navigate via xcursor
+3. Operations like FDS_NEXT_DUP, FDS_PREV_DUP navigate via xcursor
 4. `fds_cursor_count()` returns `mx_db.md_entries` for duplicate count
 
 ## Internal

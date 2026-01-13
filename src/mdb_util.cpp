@@ -66,7 +66,7 @@ fds_strerror(int err)
 	if (!err)
 		return (char *)"Successful return: 0";
 
-	if (err >= MDB_KEYEXIST && err <= MDB_LAST_ERRCODE) {
+	if (err >= MDB_KEYEXIST && err <= FDS_LAST_ERRCODE) {
 		const int i = err - MDB_KEYEXIST;
 		return (char *)mdb_errstr[i];
 	}

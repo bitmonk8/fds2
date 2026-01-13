@@ -1,6 +1,6 @@
 /* test_mdb_dupfixed.cpp - doctest conversion of mtest4.c
  * Tests: fixed-size duplicates (FDS_DUPSORT | FDS_DUPFIXED),
- * MDB_NEXT_MULTIPLE cursor operation, B-tree splits/merges with duplicates.
+ * FDS_NEXT_MULTIPLE cursor operation, B-tree splits/merges with duplicates.
  */
 #include "test_utils.h"
 
@@ -73,7 +73,7 @@ TEST_CASE("FDS_NODUPDATA with DUPFIXED prevents duplicate data") {
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 }
 
-TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
+TEST_CASE("FDS_NEXT_MULTIPLE returns multiple fixed-size values") {
     TestEnv tenv;
     FDS_txn *txn = nullptr;
 
@@ -94,14 +94,14 @@ TEST_CASE("MDB_NEXT_MULTIPLE returns multiple fixed-size values") {
     }
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    // Read with MDB_NEXT_MULTIPLE
+    // Read with FDS_NEXT_MULTIPLE
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     size_t totalRetrieved = 0;
     int cursorRc = 0;
-    while ((cursorRc = fds_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
+    while ((cursorRc = fds_cursor_get(cursor, &key, &data, FDS_NEXT_MULTIPLE)) ==
            MDB_SUCCESS) {
         // data.mv_size is total size of all values returned
         // Each value is sizeof(dbuf) = 8 bytes
@@ -246,7 +246,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     int forwardCount = 0;
     int forwardRc = 0;
-    while ((forwardRc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((forwardRc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         forwardCount++;
     }
     CHECK(forwardRc == MDB_NOTFOUND);
@@ -255,7 +255,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     // Navigate backward from end
     int backwardCount = 0;
     int backwardRc = 0;
-    while ((backwardRc = fds_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+    while ((backwardRc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
         backwardCount++;
     }
     CHECK(backwardRc == MDB_NOTFOUND);
@@ -315,7 +315,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     int readCount = 0;
     int readRc = 0;
-    while ((readRc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((readRc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         readCount++;
     }
     CHECK(readRc == MDB_NOTFOUND);
@@ -348,13 +348,13 @@ TEST_CASE("Full mtest4.c workflow replication") {
     (void)fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
     REQUIRE(fds_txn_commit(txn) == MDB_SUCCESS);
 
-    // Phase 4: MDB_NEXT_MULTIPLE test
+    // Phase 4: FDS_NEXT_MULTIPLE test
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
     size_t multipleCount = 0;
     int multipleRc = 0;
-    while ((multipleRc = fds_cursor_get(cursor, &key, &data, MDB_NEXT_MULTIPLE)) ==
+    while ((multipleRc = fds_cursor_get(cursor, &key, &data, FDS_NEXT_MULTIPLE)) ==
            MDB_SUCCESS) {
         // data.mv_size contains total size of all values returned
         multipleCount += data.mv_size / sizeof(sval);
@@ -395,19 +395,19 @@ TEST_CASE("Full mtest4.c workflow replication") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == MDB_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == MDB_SUCCESS);
 
-    // Forward (MDB_NEXT)
+    // Forward (FDS_NEXT)
     int finalForwardCount = 0;
     int finalForwardRc = 0;
-    while ((finalForwardRc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == MDB_SUCCESS) {
+    while ((finalForwardRc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == MDB_SUCCESS) {
         finalForwardCount++;
     }
     CHECK(finalForwardRc == MDB_NOTFOUND);
     CHECK(finalForwardCount > 0);
 
-    // Backward (MDB_PREV)
+    // Backward (FDS_PREV)
     int finalBackwardCount = 0;
     int finalBackwardRc = 0;
-    while ((finalBackwardRc = fds_cursor_get(cursor, &key, &data, MDB_PREV)) == MDB_SUCCESS) {
+    while ((finalBackwardRc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == MDB_SUCCESS) {
         finalBackwardCount++;
     }
     CHECK(finalBackwardRc == MDB_NOTFOUND);

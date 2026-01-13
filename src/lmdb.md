@@ -139,14 +139,14 @@ fds_cursor_tid(cursor)                     // Get database handle
 ```
 
 **Cursor Operations** (`FDS_cursor_op` for `fds_cursor_get`):
-- `MDB_FIRST`, `MDB_LAST` - Move to first/last entry
-- `MDB_NEXT`, `MDB_PREV` - Move to next/previous entry
-- `MDB_SET`, `MDB_SET_KEY`, `MDB_SET_RANGE` - Position at/near key
-- `MDB_GET_CURRENT` - Get current position
-- `MDB_GET_BOTH`, `MDB_GET_BOTH_RANGE` - Position at key+data (DUPSORT)
-- `MDB_FIRST_DUP`, `MDB_LAST_DUP`, `MDB_NEXT_DUP`, `MDB_PREV_DUP` - Navigate duplicates
-- `MDB_NEXT_NODUP`, `MDB_PREV_NODUP` - Skip to next/prev unique key
-- `MDB_GET_MULTIPLE`, `MDB_NEXT_MULTIPLE`, `MDB_PREV_MULTIPLE` - Bulk retrieve (DUPFIXED)
+- `FDS_FIRST`, `FDS_LAST` - Move to first/last entry
+- `FDS_NEXT`, `FDS_PREV` - Move to next/previous entry
+- `FDS_SET`, `FDS_SET_KEY`, `FDS_SET_RANGE` - Position at/near key
+- `FDS_GET_CURRENT` - Get current position
+- `FDS_GET_BOTH`, `FDS_GET_BOTH_RANGE` - Position at key+data (DUPSORT)
+- `FDS_FIRST_DUP`, `FDS_LAST_DUP`, `FDS_NEXT_DUP`, `FDS_PREV_DUP` - Navigate duplicates
+- `FDS_NEXT_NODUP`, `FDS_PREV_NODUP` - Skip to next/prev unique key
+- `FDS_GET_MULTIPLE`, `FDS_NEXT_MULTIPLE`, `FDS_PREV_MULTIPLE` - Bulk retrieve (DUPFIXED)
 
 ### Comparison Functions
 

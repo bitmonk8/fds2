@@ -178,7 +178,7 @@ int main(int argc, char *argv[])
 			goto txn_abort;
 		}
 		prstat(&mst);
-		while ((rc = fds_cursor_get(cursor, &key, &data, MDB_NEXT)) == 0) {
+		while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == 0) {
 			mdb_size_t *iptr = static_cast<mdb_size_t *>(data.mv_data);
 			pages += *iptr;
 			if (freinfo > 1) {
@@ -236,7 +236,7 @@ int main(int argc, char *argv[])
 			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
 		}
-		while ((rc = fds_cursor_get(cursor, &key, nullptr, MDB_NEXT_NODUP)) == 0) {
+		while ((rc = fds_cursor_get(cursor, &key, nullptr, FDS_NEXT_NODUP)) == 0) {
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			char *const str = static_cast<char *>(malloc(key.mv_size+1));
