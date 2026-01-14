@@ -12,10 +12,11 @@ if TYPE_CHECKING:
 
 from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
-from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, EPIC_EXECUTION_CONTEXT, format_requirements
+from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, EPIC_EXECUTION_CONTEXT, ATOMICITY_EXAMPLES, format_requirements
 from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
-from .execute import write_temp_file
+from .execute import write_temp_file, InfeasibleSubtaskError
 from .magnitude import run_magnitude
+from .decompose_review import review_decomposition, MAX_REVIEW_ITERATIONS, DecomposeReviewError
 
 logger = logging.getLogger("epic")
 
@@ -107,6 +108,16 @@ async def run_decompose(
                 subtask_entry.failure_reason = ""
                 logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
                 emitter.subtask_completed(subtask_entry.task_id, "COMPLETED")
+            except InfeasibleSubtaskError as e:
+                # Infeasible subtasks should trigger immediate replan, not retry
+                log_exception(e, f"Subtask infeasible: {subtask_entry.description}")
+                subtask_entry.status = Status.FAILED
+                subtask_entry.failure_reason = f"INFEASIBLE: {str(e)}"
+                logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → INFEASIBLE")
+                emitter.subtask_completed(subtask_entry.task_id, "INFEASIBLE")
+                save_state(state, project_root)
+                failed_subtask = subtask_entry
+                break
             except Exception as e:
                 log_exception(e, f"Subtask failed: {subtask_entry.description}")
                 subtask_entry.status = Status.FAILED
@@ -183,7 +194,7 @@ async def _create_initial_subtasks(
     project_root: Path,
     claude: ClaudeClient,
 ) -> None:
-    """Create initial subtask decomposition."""
+    """Create initial subtask decomposition with review."""
     # Get subtask count hint (stored in max_verification_attempts during magnitude phase)
     subtask_count = state.execution.max_verification_attempts
     if subtask_count < 2 or subtask_count > 10:
@@ -191,40 +202,63 @@ async def _create_initial_subtasks(
     # Reset the field to its proper default
     state.execution.max_verification_attempts = 3
 
-    prompt = DECOMPOSE_TASK.format(
-        epic_context=EPIC_EXECUTION_CONTEXT,
-        problem_description=state.problem.description,
-        requirements=format_requirements(state.problem.requirements),
-        solution_approach=state.research.solution_approach,
-        subtask_count=subtask_count,
-    )
+    review_iterations = 0
+    rejection_feedback = ""
 
-    logger.info(f"  → Breaking into {subtask_count} subtasks...")
-    response = await claude.invoke(prompt, continue_session=False)  # Fresh session - all context in prompt
+    while review_iterations < MAX_REVIEW_ITERATIONS:
+        review_iterations += 1
 
-    subtask_data = parse_subtasks(response.result)
-    if not subtask_data:
-        raise DecomposeError("Failed to parse subtasks from Claude response")
-
-    logger.info(f"  → Created {len(subtask_data)} subtasks")
-
-    # Create subtask states (embedded in parent)
-    descriptions = [d for d, _ in subtask_data]
-    for i, (description, verification) in enumerate(subtask_data):
-        siblings = [d for j, d in enumerate(descriptions) if j != i]
-        subtask_state = create_subtask_state(state, description, siblings, verification)
-
-        subtask_entry = SubtaskState(
-            task_id=subtask_state.task_id,
-            description=description,
-            status=Status.PENDING,
-            embedded_state=subtask_state,
-            verification_criteria=verification,
+        # Build prompt (include rejection feedback if this is a retry)
+        prompt = DECOMPOSE_TASK.format(
+            epic_context=EPIC_EXECUTION_CONTEXT,
+            atomicity_examples=ATOMICITY_EXAMPLES,
+            problem_description=state.problem.description,
+            requirements=format_requirements(state.problem.requirements),
+            solution_approach=state.research.solution_approach,
+            subtask_count=subtask_count,
         )
-        state.subtasks.append(subtask_entry)
 
-    # Save parent state (includes all embedded subtasks)
-    save_state(state, project_root)
+        if rejection_feedback:
+            prompt += f"\n\nPREVIOUS ATTEMPT REJECTED:\n{rejection_feedback}\n\nCreate a revised decomposition that addresses these issues."
+
+        logger.info(f"  → Breaking into {subtask_count} subtasks (attempt {review_iterations})...")
+        response = await claude.invoke(prompt, continue_session=False)
+
+        subtask_data = parse_subtasks(response.result)
+        if not subtask_data:
+            raise DecomposeError("Failed to parse subtasks from Claude response")
+
+        # Temporarily store subtasks for review
+        state.subtasks = []
+        descriptions = [d for d, _ in subtask_data]
+        for i, (description, verification) in enumerate(subtask_data):
+            siblings = [d for j, d in enumerate(descriptions) if j != i]
+            subtask_state = create_subtask_state(state, description, siblings, verification)
+            subtask_entry = SubtaskState(
+                task_id=subtask_state.task_id,
+                description=description,
+                status=Status.PENDING,
+                embedded_state=subtask_state,
+                verification_criteria=verification,
+            )
+            state.subtasks.append(subtask_entry)
+
+        # Review the decomposition
+        approved, feedback = await review_decomposition(state, project_root, claude)
+
+        if approved:
+            logger.info(f"  → Created {len(subtask_data)} subtasks (approved on attempt {review_iterations})")
+            save_state(state, project_root)
+            return
+
+        rejection_feedback = feedback
+        logger.info(f"  → Decomposition rejected, retrying...")
+        state.subtasks = []  # Clear for retry
+
+    raise DecomposeReviewError(
+        f"Decomposition rejected after {MAX_REVIEW_ITERATIONS} attempts. "
+        f"Last feedback: {rejection_feedback}"
+    )
 
 
 async def _plan_all_recursively(

@@ -239,6 +239,56 @@ EPIC EXECUTION MODEL (critical for task sizing):
 - A subtask should represent a coherent, meaningful code change
 """
 
+ATOMICITY_EXAMPLES = """
+ATOMICITY CONSTRAINT (CRITICAL - READ CAREFULLY):
+
+For EACH subtask, mentally simulate:
+1. All prior subtasks completed and committed
+2. Execute ONLY this subtask
+3. Run: please build && please lint && please test
+4. If ANY would fail → decomposition is INVALID, restructure
+
+COMMON VIOLATIONS (do NOT create plans with these patterns):
+
+❌ VIOLATION: Namespace/type changes split across subtasks
+   - Task 5: "Wrap headers in namespace X"
+   - Task 8: "Update implementations to use namespace X"
+   Problem: After task 5, implementations reference unqualified types → build fails
+
+✅ CORRECT: Group by compilation unit
+   - Task 5: "Wrap txn.h AND txn.cpp in namespace X"
+   - Task 6: "Wrap cursor.h AND cursor.cpp in namespace X"
+
+❌ VIOLATION: Rename split from usage updates
+   - Task 3: "Rename MDB_val to FDS_val in headers"
+   - Task 7: "Update all usages of MDB_val to FDS_val"
+   Problem: After task 3, usages reference non-existent type → build fails
+
+✅ CORRECT: Atomic rename
+   - Task 3: "Rename MDB_val to FDS_val everywhere"
+
+❌ VIOLATION: Add strict checking before fixes
+   - Task 2: "Enable -Werror flag"
+   - Task 5: "Fix warnings in module X"
+   Problem: After task 2, existing warnings become errors → build fails
+
+✅ CORRECT: Fix first, enable second
+   - Task 2: "Fix all warnings in codebase"
+   - Task 5: "Enable -Werror flag"
+
+❌ VIOLATION: Interface change before implementation
+   - Task 4: "Add new parameter to function signature in header"
+   - Task 6: "Update function implementation to use new parameter"
+   Problem: After task 4, declaration/definition mismatch → build fails
+
+✅ CORRECT: Change together
+   - Task 4: "Add new parameter to function (header + implementation)"
+
+GOLDEN RULE: If a change touches a .h file, the corresponding .cpp changes
+MUST be in the SAME subtask unless the header change is purely additive
+(new declarations that don't affect existing code).
+"""
+
 # Phase 3: Magnitude Analysis
 
 MAGNITUDE_ANALYSIS = """Classify this task's magnitude as SMALL or LARGE.
@@ -290,6 +340,7 @@ Do NOT respond with natural language. Use the StructuredOutput tool immediately.
 
 DECOMPOSE_TASK = """Break down this LARGE task into subtasks.
 {epic_context}
+{atomicity_examples}
 PROBLEM:
 {problem_description}
 
@@ -547,6 +598,42 @@ SIBLING TASKS (for context, not your responsibility):
 
 ---
 
+"""
+
+
+EXECUTE_FEASIBILITY_CHECK = """Based on your analysis, determine if this subtask
+can be completed while maintaining a compilable codebase.
+
+SUBTASK:
+{problem_description}
+
+YOUR ANALYSIS:
+{solution_document}
+
+SIBLING SUBTASKS (for context):
+{sibling_tasks}
+
+FEASIBILITY CRITERIA:
+1. Can ALL changes be made in a single commit?
+2. Will the codebase compile after these changes?
+3. Are there dependencies on later subtasks that would break compilation?
+
+RESPONSE FORMAT:
+
+If the subtask CAN be completed independently:
+FEASIBILITY: YES
+PROCEED: <brief confirmation>
+
+If the subtask CANNOT be completed independently:
+FEASIBILITY: NO
+BLOCKER: <specific reason why compilation would fail>
+DEPENDENCY: <which later subtask this depends on, if applicable>
+RECOMMENDATION: <how the parent task should restructure>
+
+Examples of infeasible subtasks:
+- "Wrap headers in namespace X" when implementations aren't wrapped until later
+- "Rename type A to B in declarations" when usages updated in separate subtask
+- "Add parameter to function signature" when implementation updated separately
 """
 
 
