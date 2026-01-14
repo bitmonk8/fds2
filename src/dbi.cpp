@@ -350,7 +350,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 		for (unsigned int refIdx = 0; refIdx < mc->mc_snum; refIdx++)
 			fds_page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
 #endif
-		auto mx_guard = mdb::make_scope_exit([&]{
+		auto mx_guard = make_scope_exit([&]{
 			/* drop refcount for mx's pages */
 			FDS_CURSOR_UNREF(&mx, 0);
 		});
@@ -468,7 +468,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	if (rc)
 		return rc;
 
-	auto cursor_guard = mdb::make_scope_exit([&]{
+	auto cursor_guard = fds::internal::make_scope_exit([&]{
 		fds_cursor_close(mc);
 	});
 

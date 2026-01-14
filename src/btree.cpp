@@ -413,7 +413,7 @@ fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 
 	/* Guard for copy page cleanup - will be set later if copy is allocated */
 	FDS_page *copy = nullptr;
-	auto copy_guard = mdb::make_scope_exit([&]{
+	auto copy_guard = make_scope_exit([&]{
 		if (copy)
 			fds_page_free(env, copy);
 	});

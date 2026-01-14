@@ -23,7 +23,7 @@
 #include "cursor.h"  /* For FDS_cursor, fds_cursor_init, fds_cursor_sibling */
 #include "xcursor.h" /* For FDS_xcursor */
 #include "util.h"    /* For fds_strerror */
-#include "scope_exit.h" /* For mdb::make_scope_exit - RAII cleanup */
+#include "scope_exit.h" /* For fds::internal::make_scope_exit - RAII cleanup */
 
 #ifdef BROKEN_FDATASYNC
 #include <sys/utsname.h>
@@ -1761,7 +1761,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 		int rc = pthread_mutexattr_init(&mattr);
 		if (rc != 0)
 			return rc;
-		auto mattr_guard = mdb::make_scope_exit([&]{ pthread_mutexattr_destroy(&mattr); });
+		auto mattr_guard = fds::internal::make_scope_exit([&]{ pthread_mutexattr_destroy(&mattr); });
 
 		rc = pthread_mutexattr_setpshared(&mattr, PTHREAD_PROCESS_SHARED);
 #ifdef FDS_ROBUST_SUPPORTED
@@ -2078,7 +2078,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode)
 
 	/* Set up RAII cleanup guard - excl starts at -1, updated by fds_db_setup_locks */
 	int excl = -1;
-	auto cleanup = mdb::make_scope_exit([&] {
+	auto cleanup = fds::internal::make_scope_exit([&] {
 		FDS_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
 		if (rc) {
 			fds_db_close0(env, excl);

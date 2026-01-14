@@ -11,7 +11,7 @@
  *	int func() {
  *	    Resource* r = acquire();
  *	    if (!r) return ENOMEM;
- *	    auto guard = mdb::make_scope_exit([&]{ release(r); });
+ *	    auto guard = fds::internal::make_scope_exit([&]{ release(r); });
  *
  *	    int rc = do_work(r);
  *	    if (rc) return rc;  // guard executes cleanup automatically
@@ -38,7 +38,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace mdb {
+namespace fds::internal {
 
 /**
  * @brief RAII wrapper that executes a cleanup function on scope exit.
@@ -129,7 +129,7 @@ scope_exit(EF) -> scope_exit<EF>;
  * @return A scope_exit object that will execute fn when destroyed
  *
  * @code
- * auto guard = mdb::make_scope_exit([&]{ cleanup(); });
+ * auto guard = fds::internal::make_scope_exit([&]{ cleanup(); });
  * @endcode
  */
 template<class EF>
@@ -140,4 +140,4 @@ template<class EF>
 	return scope_exit<std::decay_t<EF>>(std::forward<EF>(fn));
 }
 
-} // namespace mdb
+} // namespace fds::internal

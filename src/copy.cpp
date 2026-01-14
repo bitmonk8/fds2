@@ -218,7 +218,7 @@ fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 	char *const buf = (char *)malloc(my->mc_env->me_psize * mc.mc_snum);
 	if (buf == nullptr)
 		return ENOMEM;
-	auto buf_guard = mdb::make_scope_exit([buf]{ free(buf); });
+	auto buf_guard = make_scope_exit([buf]{ free(buf); });
 
 	char *ptr = buf;
 	for (unsigned int i = 0; i < mc.mc_top; i++) {
@@ -415,7 +415,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
 	}
-	auto txn_guard = mdb::make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
+	auto txn_guard = make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
 	my.mc_txn = txn;
 
 	FDS_page* mp = (FDS_page *)my.mc_wbuf[0];
@@ -503,7 +503,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 		return rc;
 
 	// RAII guard - abort transaction on any exit path
-	auto txn_guard = mdb::make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
+	auto txn_guard = make_scope_exit([txn]{ fds_txn_abort_inner(txn); });
 
 	if (env->me_txns) {
 		/* We must start the actual read txn after blocking writers */

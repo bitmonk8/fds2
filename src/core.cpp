@@ -472,7 +472,7 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 
 	/* Set transaction flags on any exit path from this point */
 	int rc = FDS_SUCCESS;
-	auto flag_guard = mdb::make_scope_exit([&]{
+	auto flag_guard = make_scope_exit([&]{
 		txn->mt_flags |= rc ? FDS_TXN_ERROR : FDS_TXN_SPILLS;
 	});
 
@@ -620,7 +620,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	FDS_db* const env = txn->mt_env;
 
 	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
-	auto error_guard = mdb::make_scope_exit([txn]{
+	auto error_guard = make_scope_exit([txn]{
 		txn->mt_flags |= FDS_TXN_ERROR;
 	});
 
