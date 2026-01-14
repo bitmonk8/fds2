@@ -229,9 +229,20 @@ Provide a high-level solution approach:
 
 Be concise but thorough."""
 
+# Epic execution model context - used in magnitude/decomposition phases
+EPIC_EXECUTION_CONTEXT = """
+EPIC EXECUTION MODEL (critical for task sizing):
+- Epic runs build/lint/test automatically AFTER EACH SUBTASK completes
+- Each subtask MUST leave the codebase in a compilable, testable state
+- Subtasks cannot depend on later subtasks for compilation to succeed
+- Do NOT create trivially small subtasks (e.g., "add opening brace", "add closing brace")
+- A subtask should represent a coherent, meaningful code change
+"""
+
 # Phase 3: Magnitude Analysis
 
 MAGNITUDE_ANALYSIS = """Classify this task's magnitude as SMALL or LARGE.
+{epic_context}
 
 PROBLEM:
 {problem_description}
@@ -263,12 +274,22 @@ consider whether it STILL needs further breakdown:
 - A subtask should be SMALL if it's truly a single focused change
 - Do NOT assume subtasks are automatically SMALL - evaluate objectively
 
-For LARGE tasks, suggest a subtask_count between 2-10 based on complexity."""
+For LARGE tasks, suggest a subtask_count between 2-10 based on complexity.
+
+RESPONSE FORMAT:
+You MUST respond using the StructuredOutput tool with this JSON schema:
+{
+  "magnitude": "SMALL" or "LARGE",
+  "reason": "brief explanation",
+  "subtask_count": <number 2-10, only if LARGE>
+}
+
+Do NOT respond with natural language. Use the StructuredOutput tool immediately."""
 
 # Phase 4: Decomposition (LARGE tasks)
 
 DECOMPOSE_TASK = """Break down this LARGE task into subtasks.
-
+{epic_context}
 PROBLEM:
 {problem_description}
 

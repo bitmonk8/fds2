@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
-from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, format_requirements
+from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, EPIC_EXECUTION_CONTEXT, format_requirements
 from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
 from .execute import write_temp_file
 from .magnitude import run_magnitude
@@ -192,6 +192,7 @@ async def _create_initial_subtasks(
     state.execution.max_verification_attempts = 3
 
     prompt = DECOMPOSE_TASK.format(
+        epic_context=EPIC_EXECUTION_CONTEXT,
         problem_description=state.problem.description,
         requirements=format_requirements(state.problem.requirements),
         solution_approach=state.research.solution_approach,
