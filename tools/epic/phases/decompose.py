@@ -20,7 +20,7 @@ from .decompose_review import review_decomposition, MAX_REVIEW_ITERATIONS, Decom
 
 logger = logging.getLogger("epic")
 
-MAX_REPLAN_ATTEMPTS = 2  # How many times to try re-planning after failures
+MAX_REPLAN_ATTEMPTS = 5  # How many times to try re-planning after failures
 MAX_PARENT_VERIFY_ATTEMPTS = 2  # How many times to amend plan before failing
 
 
