@@ -37,6 +37,8 @@ struct FDS_page;
  * Cursor State Flags
  *============================================================================*/
 
+namespace fds::internal {
+
 /** @defgroup mdb_cursor	Cursor Flags
  *	@ingroup internal
  *	Cursor state flags.
@@ -92,6 +94,11 @@ constexpr CursorFlags& operator^=(CursorFlags& a, CursorFlags b) noexcept {
 constexpr bool operator!(CursorFlags a) noexcept {
 	return static_cast<unsigned>(a) == 0;
 }
+
+} // namespace fds::internal
+
+// Bring CursorFlags into global scope for backward compatibility
+using fds::internal::CursorFlags;
 
 /** Backward compatibility macros */
 #define C_INITIALIZED	static_cast<unsigned>(CursorFlags::Initialized)

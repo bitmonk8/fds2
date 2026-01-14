@@ -308,6 +308,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 /* Forward declarations for cursor functions used by page search */
+struct FDS_xcursor;
 int fds_cursor_push(FDS_cursor *mc, FDS_page *mp);
 void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
 /* Note: fds_node_search and fds_node_read are declared in mdb_node.h */

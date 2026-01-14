@@ -54,6 +54,8 @@ struct FDS_dbx {
  * Database State Flags
  *============================================================================*/
 
+namespace fds::internal {
+
 // Tracks per-DB state within a transaction: dirty (modified), stale (needs refresh),
 // new (handle opened this txn), valid (handle usable). Stored in mt_dbflags array.
 /** @defgroup mt_dbflag	Transaction DB Flags
@@ -103,6 +105,12 @@ constexpr DbStateFlags& operator^=(DbStateFlags& a, DbStateFlags b) noexcept {
 constexpr bool operator!(DbStateFlags a) noexcept {
 	return static_cast<unsigned char>(a) == 0;
 }
+
+} // namespace fds::internal
+
+// Bring DbStateFlags into global scope for backward compatibility
+using fds::internal::DbStateFlags;
+
 /** Backward compatibility macros */
 #define DB_DIRTY	static_cast<unsigned char>(DbStateFlags::Dirty)
 #define DB_STALE	static_cast<unsigned char>(DbStateFlags::Stale)
@@ -115,6 +123,8 @@ constexpr bool operator!(DbStateFlags a) noexcept {
 /*============================================================================
  * Transaction Flags
  *============================================================================*/
+
+namespace fds::internal {
 
 // Transaction state and behavior flags: read-only mode, sync options, error/finished state,
 // dirty/spill tracking, and nested transaction status. Stored in mt_flags.
@@ -172,6 +182,12 @@ constexpr TxnFlags& operator^=(TxnFlags& a, TxnFlags b) noexcept {
 constexpr bool operator!(TxnFlags a) noexcept {
 	return static_cast<unsigned>(a) == 0;
 }
+
+} // namespace fds::internal
+
+// Bring TxnFlags into global scope for backward compatibility
+using fds::internal::TxnFlags;
+
 /** Backward compatibility macros */
 #define FDS_TXN_BEGIN_FLAGS	static_cast<unsigned>(TxnFlags::BeginFlags)
 #define FDS_TXN_NOMETASYNC	static_cast<unsigned>(TxnFlags::NoMetaSync)
