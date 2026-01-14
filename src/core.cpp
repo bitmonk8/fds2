@@ -64,6 +64,12 @@
 /* FDS_xcursor struct and macros now in mdb_xcursor.h */
 #include "xcursor.h"
 
+// Bring internal namespace types into scope for implementation.
+// Types like pgno_t, txnid_t, FDS_page, FDS_node, etc. are defined in
+// fds::internal namespace. Public API functions (fds_cmp, fds_get, fds_put,
+// fds_del, etc.) remain at global scope as they are part of the public interface.
+using namespace fds::internal;
+
 /* FDS_pgstate struct now in mdb_txn.h */
 
 /* FDS_db struct now in mdb_env.h */
