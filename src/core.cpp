@@ -70,6 +70,8 @@
 // fds_del, etc.) remain at global scope as they are part of the public interface.
 using namespace fds::internal;
 
+namespace fds::internal {
+
 /* FDS_pgstate struct now in mdb_txn.h */
 
 /* FDS_db struct now in mdb_env.h */
@@ -131,6 +133,8 @@ using namespace fds::internal;
 /* Debug functions (fds_dbg_pgno, fds_dkey, fds_dval, fds_leafnode_type, fds_page_list) now in mdb_env.cpp */
 /* fds_audit() now in mdb_env.cpp */
 
+} // namespace fds::internal
+
 // Purpose: Compare two key values using the database's configured key comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via fds_set_compare() or default.
 // Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
@@ -153,6 +157,8 @@ fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 		dcmp = fds_cmp_clong;
 	return dcmp(a, b);
 }
+
+namespace fds::internal {
 
 // Purpose: Allocate memory buffer for page(s); reuses cached single pages from me_dpages.
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
@@ -533,8 +539,6 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	return rc;
 }
 
-namespace fds::internal {
-
 // Purpose: Scan reader table to find minimum active transaction ID for page recycling.
 // Public: Returns oldest txnid still in use. Pages freed before this can be reused.
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
@@ -555,8 +559,6 @@ fds_find_oldest(FDS_txn *txn)
 	}
 	return oldest;
 }
-
-} // namespace fds::internal
 
 // Purpose: Register a page in the transaction's dirty list for commit-time write.
 // Public: Called after CoW copy or new allocation. Page must not already be in list.
@@ -583,8 +585,6 @@ fds_page_dirty(FDS_txn *txn, FDS_page *mp)
 	fds_tassert(txn, rc == 0);
 	txn->mt_dirty_room--;
 }
-
-namespace fds::internal {
 
 // Purpose: Allocate page(s) from freelist or extend database file. Core page allocation.
 // Public: Cursor identifies txn. Returns contiguous pages in *mp. num > 1 for overflow.
@@ -818,8 +818,6 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	return FDS_SUCCESS;
 }
 
-} // namespace fds::internal
-
 // Purpose: Efficiently copy a non-overflow page, copying only the used portions for performance.
 // Public: dst and src must be valid page pointers; psize is the page size from env->me_psize.
 // Internal: For non-full pages, copies header + keys and data regions separately, skipping free space.
@@ -1037,8 +1035,6 @@ fail:
 /* fds_txn_reset now in mdb_txn.cpp */
 /* fds_txn_abort_inner now in mdb_txn.cpp */
 /* fds_txn_abort now in mdb_txn.cpp */
-
-namespace fds::internal {
 
 // Purpose: Persist transaction's freed pages to the freeDB during commit.
 // Public: Called by fds_txn_commit(). Must complete before meta page update.
@@ -1271,8 +1267,6 @@ fds_freelist_save(FDS_txn *txn)
 	}
 	return rc;
 }
-
-} // namespace fds::internal
 
 /** Flush (some) dirty pages to the map, after clearing their dirty flag.
  * @param[in] txn the transaction that's being committed
@@ -1527,6 +1521,13 @@ done:
 /* fds_db_pick_meta now in mdb_env.cpp */
 
 /* Comparison function implementations are in mdb_util.cpp */
+
+} // namespace fds::internal
+
+// ============================================================================
+// fds_node_search and fds_node_read (declared at global scope in node.h)
+// These will be moved to namespace by node.h sibling task
+// ============================================================================
 
 // Purpose: Binary search for a key within a B-tree page, returning the matching or next-larger node.
 // Public: Updates mc->mc_ki with found index. Returns node pointer, or NULL if key > all entries.
@@ -1986,6 +1987,8 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 }
 #endif
 
+namespace fds::internal {
+
 // Purpose: Retrieve page address by page number; resolves dirty, spilled, or mapped pages.
 // Public: Primary page lookup for cursor operations. Returns pointer in *ret.
 // Internal: Search order: current txn dirty list > parent txn dirty lists > spill lists > mmap.
@@ -2079,8 +2082,6 @@ fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	return FDS_SUCCESS;
 }
 
-namespace fds::internal {
-
 // Purpose: Return overflow page(s) to the free page pool when deleting large data.
 // Public: mp must be an overflow page header. All pages in chain are freed together.
 // Internal: If dirty/spilled in current txn: return to me_pghead for immediate reuse.
@@ -2173,6 +2174,8 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 
 } // namespace fds::internal
 
+// fds_node_read declared at global scope in node.h - will be wrapped by node.h sibling task
+
 // Purpose: Extract the data value from a leaf node, handling both inline and overflow data.
 // Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
 // Internal: For F_BIGDATA nodes, reads overflow page chain via fds_page_get. Caches overflow
@@ -2213,6 +2216,8 @@ fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 	return FDS_SUCCESS;
 }
 
+// End of fds_node_read - no namespace reopen here, fds_get is PUBLIC API
+
 // Purpose: Retrieve the data associated with a key from a database.
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
 //   FDS_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
@@ -2245,8 +2250,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 	return rc;
 }
 
-
-
+namespace fds::internal {
 
 // Purpose: Allocate and initialize a new page for B-tree operations.
 // Public: Wrapper around fds_page_alloc() that sets page type flags and initializes header.
@@ -2286,6 +2290,13 @@ fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 
 	return 0;
 }
+
+} // namespace fds::internal
+
+// ============================================================================
+// Node Functions (declared in node.h, will be wrapped by node.h sibling task)
+// These remain at global scope until node.h migration is complete
+// ============================================================================
 
 // Purpose: Calculate the space needed to store a key-value pair as a leaf node.
 // Public: Returns byte count including indx_t slot. Used to check if data fits on page.
@@ -2595,10 +2606,10 @@ fds_node_shrink(FDS_page *mp, indx_t indx)
 	mp->mp_upper += delta;
 }
 
-// Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
-// Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
 namespace fds::internal {
 
+// Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
+// Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
 // Internal: Copies txn, dbi, flags from parent cursor. Sets md_cmp to parent's md_dcmp for
 //   duplicate comparison. Sub-cursor is marked C_SUB to distinguish from main cursors.
 /** Initial setup of a sorted-dups cursor.
@@ -2729,6 +2740,10 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 }
 
 } // namespace fds::internal
+
+// ============================================================================
+// More Node Functions (declared in node.h, will be wrapped by node.h sibling task)
+// ============================================================================
 
 // Purpose: Replace a branch node's key with a new key value, adjusting page layout if size differs.
 // Public: mc points to the branch node; key is the new key. Returns 0 on success.
@@ -3031,7 +3046,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	return FDS_SUCCESS;
 }
 
-
+// End of node functions - namespace is already closed before node section
 
 // Purpose: Delete a key/data pair from a database.
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key/data not found, EINVAL for invalid params,

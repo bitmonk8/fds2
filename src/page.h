@@ -307,15 +307,20 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  * Page Function Declarations
  *============================================================================*/
 
-/* Forward declarations for cursor functions used by page search */
+/* Forward declarations for cursor functions used by page search
+ * Note: These are implemented in cursor.cpp and will be moved to namespace
+ * by the cursor.cpp sibling task
+ */
 namespace fds::internal { struct FDS_xcursor; }
 using fds::internal::FDS_xcursor;
 int fds_cursor_push(FDS_cursor *mc, FDS_page *mp);
 void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
 /* Note: fds_node_search and fds_node_read are declared in mdb_node.h */
 
+namespace fds::internal {
+
 /*----------------------------------------------------------------------------
- * Page Allocation Functions
+ * Page Allocation Functions (implemented in core.cpp)
  *----------------------------------------------------------------------------*/
 
 /** Allocate memory for a page.
@@ -351,7 +356,7 @@ void fds_dlist_free(FDS_txn *txn);
 void fds_page_copy(FDS_page *dst, FDS_page *src, unsigned int psize);
 
 /*----------------------------------------------------------------------------
- * Page State Management Functions
+ * Page State Management Functions (implemented in core.cpp)
  *----------------------------------------------------------------------------*/
 
 /** Mark a page as dirty.
@@ -397,7 +402,7 @@ int fds_page_loose(FDS_cursor *mc, FDS_page *mp);
 int fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
 
 /*----------------------------------------------------------------------------
- * Page Spill/Unspill Functions
+ * Page Spill/Unspill Functions (implemented in core.cpp)
  *----------------------------------------------------------------------------*/
 
 /** Find a page in the spill list and make it writable.
@@ -426,7 +431,30 @@ int fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
 int fds_page_flush(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
- * Page Search Functions
+ * Helper Functions (implemented in core.cpp)
+ *----------------------------------------------------------------------------*/
+
+/** Keep or mark pages for spilling.
+ * @param[in] mc cursor
+ * @param[in] pflags page flags to match
+ * @param[in] all if true, mark all matching pages
+ * @return 0 on success, non-zero on failure.
+ */
+int fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
+
+#ifdef FDS_VL32
+/** Unref a page when done with it in VL32 mode.
+ * @param[in] txn the transaction handle
+ * @param[in] mp the page to unref
+ */
+void fds_page_unref(FDS_txn *txn, FDS_page *mp);
+#endif
+
+} // namespace fds::internal
+
+/*----------------------------------------------------------------------------
+ * Page Search Functions (implemented in page.cpp/btree.cpp)
+ * Note: These will be moved to namespace by page.cpp sibling task
  *----------------------------------------------------------------------------*/
 
 /** Search for the page a given key should be in.
@@ -457,20 +485,9 @@ int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
  *----------------------------------------------------------------------------*/
 
 /*----------------------------------------------------------------------------
- * Page Reference Management (VL32 mode)
+ * Cursor Functions (implemented in cursor.cpp)
+ * Note: These will be moved to namespace by cursor.cpp sibling task
  *----------------------------------------------------------------------------*/
-
-#ifdef FDS_VL32
-/** Unref a page when done with it in VL32 mode.
- * @param[in] txn the transaction handle
- * @param[in] mp the page to unref
- */
-void fds_page_unref(FDS_txn *txn, FDS_page *mp);
-
-#define FDS_PAGE_UNREF(txn, mp)	fds_page_unref(txn, mp)
-#else
-#define FDS_PAGE_UNREF(txn, mp)	((void)0)
-#endif
 
 /** Unref all pages in cursor's stack.
  * @param[in] mc the cursor
@@ -478,19 +495,18 @@ void fds_page_unref(FDS_txn *txn, FDS_page *mp);
 void fds_cursor_unref(FDS_cursor *mc);
 
 /*----------------------------------------------------------------------------
- * Helper Functions
+ * VL32 Macro
  *----------------------------------------------------------------------------*/
 
-/** Keep or mark pages for spilling.
- * @param[in] mc cursor
- * @param[in] pflags page flags to match
- * @param[in] all if true, mark all matching pages
- * @return 0 on success, non-zero on failure.
- */
-int fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
+#ifdef FDS_VL32
+#define FDS_PAGE_UNREF(txn, mp)	fds::internal::fds_page_unref(txn, mp)
+#else
+#define FDS_PAGE_UNREF(txn, mp)	((void)0)
+#endif
 
 /*----------------------------------------------------------------------------
- * Debug Helper Functions
+ * Debug Helper Functions (implemented in env.cpp)
+ * Note: These will be moved to namespace by env.cpp sibling task
  *----------------------------------------------------------------------------*/
 
 #if FDS_DEBUG
@@ -535,3 +551,25 @@ using fds::internal::IS_BRANCH;
 using fds::internal::IS_OVERFLOW;
 using fds::internal::IS_SUBP;
 using fds::internal::OVPAGES;
+
+// Bring page functions (implemented in core.cpp) into global scope for backward compatibility
+// Note: fds_cursor_push, fds_cursor_init, fds_cursor_unref are implemented in cursor.cpp
+// Note: fds_page_search, fds_page_search_lowest, fds_page_search_root are implemented in page.cpp/btree.cpp
+// Those will have using declarations added when their .cpp files are wrapped by sibling tasks
+using fds::internal::fds_page_malloc;
+using fds::internal::fds_page_free;
+using fds::internal::fds_dpage_free;
+using fds::internal::fds_dlist_free;
+using fds::internal::fds_page_copy;
+using fds::internal::fds_page_dirty;
+using fds::internal::fds_page_new;
+using fds::internal::fds_page_touch;
+using fds::internal::fds_page_loose;
+using fds::internal::fds_page_get;
+using fds::internal::fds_page_unspill;
+using fds::internal::fds_page_spill;
+using fds::internal::fds_page_flush;
+using fds::internal::fds_pages_xkeep;
+#ifdef FDS_VL32
+using fds::internal::fds_page_unref;
+#endif
