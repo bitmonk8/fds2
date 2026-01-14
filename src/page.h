@@ -452,25 +452,8 @@ int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
 
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
+ * Note: fds_page_merge and fds_page_split are declared in btree.h
  *----------------------------------------------------------------------------*/
-
-/** Merge a page with its neighbor.
- * @param[in] csrc cursor pointing to source page
- * @param[in] cdst cursor pointing to destination page
- * @return 0 on success, non-zero on failure.
- */
-int fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst);
-
-/** Split a page.
- * @param[in] mc cursor for the page
- * @param[in] newkey the key being inserted
- * @param[in] newdata the data being inserted
- * @param[in] newpgno the page number for branch node
- * @param[in] nflags flags for the new node
- * @return 0 on success, non-zero on failure.
- */
-int fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata,
-				pgno_t newpgno, unsigned int nflags);
 
 /*----------------------------------------------------------------------------
  * Page Reference Management (VL32 mode)

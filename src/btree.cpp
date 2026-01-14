@@ -25,6 +25,8 @@
 #include "xcursor.h"
 #include "util.h"
 
+namespace fds::internal {
+
 /*============================================================================
  * Cursor Helper Functions
  *============================================================================*/
@@ -818,3 +820,5 @@ fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 
 	return rc;
 }
+
+} // namespace fds::internal
