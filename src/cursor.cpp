@@ -52,12 +52,15 @@
  * They will be properly extracted in future refactoring phases.
  *============================================================================*/
 
+namespace fds::internal {
 /** Delete all the pages and data items in a specified database.
  * @param[in] mc Cursor pointing to the database.
  * @param[in] subs If true, free pages from child databases too.
  * @return 0 on success, non-zero on failure.
  */
 int fds_table_drop0(FDS_cursor *mc, int subs);
+} // namespace fds::internal
+using fds::internal::fds_table_drop0;
 
 #if FDS_DEBUG
 /** Display a data value in debug output.

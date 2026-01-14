@@ -46,6 +46,8 @@ char *fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 
 /* WITH_CURSOR_TRACKING now defined in mdb_cursor.h */
 
+namespace fds::internal {
+
 /*============================================================================
  * Default Comparison Function Setup
  *============================================================================*/
@@ -75,6 +77,8 @@ fds_default_cmp(FDS_txn *txn, FDS_tid dbi)
 		 ? ((f & FDS_DUPFIXED)   ? fds_cmp_int   : fds_cmp_cint)
 		 : ((f & FDS_REVERSEDUP) ? fds_cmp_memnr : fds_cmp_memn));
 }
+
+} // namespace fds::internal
 
 /*============================================================================
  * Database Open/Close Operations
@@ -313,6 +317,8 @@ int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
  * Database Drop Operations
  *============================================================================*/
 
+namespace fds::internal {
+
 /** Add all the DB's pages to the free list.
  * @param[in] mc Cursor on the DB to free.
  * @param[in] subs non-Zero to check for sub-DBs in this DB.
@@ -441,6 +447,8 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 	return rc;
 }
 
+} // namespace fds::internal
+
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns FDS_SUCCESS or error
 // Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
@@ -500,6 +508,8 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
  * Internal Delete Operation
  *============================================================================*/
 
+namespace fds::internal {
+
 // Purpose: Internal delete implementation for single key or key+data deletion
 // Public: Returns FDS_SUCCESS, FDS_NOTFOUND, or error; used by fds_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
@@ -545,3 +555,5 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 	}
 	return searchRc;
 }
+
+} // namespace fds::internal
