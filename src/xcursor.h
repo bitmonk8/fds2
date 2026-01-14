@@ -34,6 +34,8 @@
  * XCursor Structure
  *============================================================================*/
 
+namespace fds::internal {
+
 	/** Context for sorted-dup records.
 	 *	We could have gone to a fully recursive design, with arbitrarily
 	 *	deep nesting of sub-databases. But for now we only handle these
@@ -52,6 +54,8 @@ struct FDS_xcursor {
 	/** The @ref mt_dbflag for this Dup DB */
 	unsigned char mx_dbflag;
 };
+
+} // namespace fds::internal
 
 /*============================================================================
  * XCursor Macros
@@ -77,6 +81,8 @@ struct FDS_xcursor {
 /*============================================================================
  * XCursor Function Declarations
  *============================================================================*/
+
+namespace fds::internal {
 
 /** Initial setup of a sorted-dups cursor.
  * Sorted duplicates are implemented as a sub-database for the given key.
@@ -106,3 +112,10 @@ void fds_xcursor_init1(FDS_cursor *mc, FDS_node *node);
  * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
  */
 void fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
+
+} // namespace fds::internal
+
+// Backward compatibility - bring xcursor functions into global scope
+using fds::internal::fds_xcursor_init0;
+using fds::internal::fds_xcursor_init1;
+using fds::internal::fds_xcursor_init2;

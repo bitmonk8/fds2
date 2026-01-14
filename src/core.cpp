@@ -533,6 +533,8 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	return rc;
 }
 
+namespace fds::internal {
+
 // Purpose: Scan reader table to find minimum active transaction ID for page recycling.
 // Public: Returns oldest txnid still in use. Pages freed before this can be reused.
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
@@ -553,6 +555,8 @@ fds_find_oldest(FDS_txn *txn)
 	}
 	return oldest;
 }
+
+} // namespace fds::internal
 
 // Purpose: Register a page in the transaction's dirty list for commit-time write.
 // Public: Called after CoW copy or new allocation. Page must not already be in list.
@@ -579,6 +583,8 @@ fds_page_dirty(FDS_txn *txn, FDS_page *mp)
 	fds_tassert(txn, rc == 0);
 	txn->mt_dirty_room--;
 }
+
+namespace fds::internal {
 
 // Purpose: Allocate page(s) from freelist or extend database file. Core page allocation.
 // Public: Cursor identifies txn. Returns contiguous pages in *mp. num > 1 for overflow.
@@ -812,6 +818,8 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	return FDS_SUCCESS;
 }
 
+} // namespace fds::internal
+
 // Purpose: Efficiently copy a non-overflow page, copying only the used portions for performance.
 // Public: dst and src must be valid page pointers; psize is the page size from env->me_psize.
 // Internal: For non-full pages, copies header + keys and data regions separately, skipping free space.
@@ -1029,6 +1037,8 @@ fail:
 /* fds_txn_reset now in mdb_txn.cpp */
 /* fds_txn_abort_inner now in mdb_txn.cpp */
 /* fds_txn_abort now in mdb_txn.cpp */
+
+namespace fds::internal {
 
 // Purpose: Persist transaction's freed pages to the freeDB during commit.
 // Public: Called by fds_txn_commit(). Must complete before meta page update.
@@ -1261,6 +1271,8 @@ fds_freelist_save(FDS_txn *txn)
 	}
 	return rc;
 }
+
+} // namespace fds::internal
 
 /** Flush (some) dirty pages to the map, after clearing their dirty flag.
  * @param[in] txn the transaction that's being committed
@@ -2067,6 +2079,8 @@ fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	return FDS_SUCCESS;
 }
 
+namespace fds::internal {
+
 // Purpose: Return overflow page(s) to the free page pool when deleting large data.
 // Public: mp must be an overflow page header. All pages in chain are freed together.
 // Internal: If dirty/spilled in current txn: return to me_pghead for immediate reuse.
@@ -2156,6 +2170,8 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 	mc->mc_db->md_overflow_pages -= ovpages;
 	return 0;
 }
+
+} // namespace fds::internal
 
 // Purpose: Extract the data value from a leaf node, handling both inline and overflow data.
 // Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
@@ -2581,6 +2597,8 @@ fds_node_shrink(FDS_page *mp, indx_t indx)
 
 // Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
 // Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
+namespace fds::internal {
+
 // Internal: Copies txn, dbi, flags from parent cursor. Sets md_cmp to parent's md_dcmp for
 //   duplicate comparison. Sub-cursor is marked C_SUB to distinguish from main cursors.
 /** Initial setup of a sorted-dups cursor.
@@ -2710,6 +2728,7 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 		mx->mx_db.md_root));
 }
 
+} // namespace fds::internal
 
 // Purpose: Replace a branch node's key with a new key value, adjusting page layout if size differs.
 // Public: mc points to the branch node; key is the new key. Returns 0 on success.

@@ -32,12 +32,9 @@
  * access to FDS_cursor, FDS_txn, FDS_page, and FDS_db internals which are
  * not yet extracted. They will be moved to mdb_freelist.cpp when the page
  * and cursor modules are extracted.
- *
- * Note: These functions are declared at global scope because their
- * implementations in core.cpp are at global scope. When core.cpp is
- * wrapped in namespace fds::internal, these declarations should be
- * moved into the namespace as well.
  *============================================================================*/
+
+namespace fds::internal {
 
 // Purpose: Persist freed page list to freeDB during transaction commit.
 // Public: Called internally by fds_txn_commit(). Not for external use.
@@ -92,3 +89,11 @@ int fds_page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
  * @return the oldest transaction ID still in use
  */
 txnid_t fds_find_oldest(FDS_txn *txn);
+
+} // namespace fds::internal
+
+// Backward compatibility - bring functions into global scope
+using fds::internal::fds_freelist_save;
+using fds::internal::fds_ovpage_free;
+using fds::internal::fds_page_alloc;
+using fds::internal::fds_find_oldest;

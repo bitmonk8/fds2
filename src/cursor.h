@@ -30,7 +30,7 @@
  * Forward Declarations
  *============================================================================*/
 
-struct FDS_xcursor;
+/* FDS_xcursor forward-declared and imported via txn.h -> fds::internal */
 struct FDS_page;
 
 /*============================================================================

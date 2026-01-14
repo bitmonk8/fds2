@@ -29,7 +29,8 @@
  *============================================================================*/
 
 struct FDS_cursor;
-struct FDS_xcursor;
+namespace fds::internal { struct FDS_xcursor; }
+using fds::internal::FDS_xcursor;
 struct FDS_page;
 struct FDS_db;
 
