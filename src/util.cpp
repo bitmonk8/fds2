@@ -106,6 +106,8 @@ fds_strerror(int err)
  * Comparison Functions
  *============================================================================*/
 
+namespace fds::internal {
+
 /** Compare two items pointing at aligned #fds_size_t's */
 // Purpose: Compare two aligned fds_size_t values for B-tree ordering
 // Public: Used for FDS_INTEGERKEY databases with sizeof(fds_size_t) keys
@@ -203,6 +205,8 @@ fds_cmp_memnr(const FDS_val *a, const FDS_val *b)
 	}
 	return len_diff<0 ? -1 : (int)len_diff;
 }
+
+} // namespace fds::internal
 
 /*============================================================================
  * Assertion Handling

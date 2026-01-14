@@ -19,6 +19,8 @@
 
 #include "internal.h"
 
+namespace fds::internal {
+
 /*============================================================================
  * Comparison Functions
  *============================================================================*/
@@ -44,17 +46,19 @@ int fds_cmp_memn(const FDS_val *a, const FDS_val *b);
 /** @brief Compare two items in reverse byte order */
 int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
+} // namespace fds::internal
+
 /** Compare two items pointing at '#fds_size_t's of unknown alignment. */
 #ifdef MISALIGNED_OK
-# define fds_cmp_clong fds_cmp_long
+# define fds_cmp_clong fds::internal::fds_cmp_long
 #else
-# define fds_cmp_clong fds_cmp_cint
+# define fds_cmp_clong fds::internal::fds_cmp_cint
 #endif
 
 /** True if we need #fds_cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < FDS_SIZE_MAX && \
-	 (cmp) == fds_cmp_int && (ksize) == sizeof(fds_size_t))
+	 (cmp) == fds::internal::fds_cmp_int && (ksize) == sizeof(fds_size_t))
 
 /*============================================================================
  * Error Strings
@@ -78,8 +82,9 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 #ifndef NDEBUG
 # define fds_assert0(env, expr, expr_txt) ((expr) ? (void)0 : \
-		fds_assert_fail(env, expr_txt, fds_func_, __FILE__, __LINE__))
+		fds::internal::fds_assert_fail(env, expr_txt, fds_func_, __FILE__, __LINE__))
 
+namespace fds::internal {
 /** @brief Handle assertion failure.
  *	@param[in] env The environment.
  *	@param[in] expr_txt Text of the failed expression.
@@ -92,6 +97,14 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
  */
 void fds_assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
+} // namespace fds::internal
 #else
 # define fds_assert0(env, expr, expr_txt) ((void) 0)
 #endif /* NDEBUG */
+
+// Bring internal comparison functions into scope for backward compatibility
+using fds::internal::fds_cmp_long;
+using fds::internal::fds_cmp_int;
+using fds::internal::fds_cmp_cint;
+using fds::internal::fds_cmp_memn;
+using fds::internal::fds_cmp_memnr;

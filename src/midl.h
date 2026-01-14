@@ -38,6 +38,9 @@
 /** @defgroup idls	ID List Management
  *	@{
  */
+
+namespace fds::internal {
+
 	/** A generic unsigned ID number. These were entryIDs in back-bdb.
 	 *	Preferably it should have the same size as a pointer.
 	 */
@@ -221,6 +224,46 @@ unsigned fds_mid3l_search( FDS_ID3L ids, FDS_ID id );
 int fds_mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
 
 #endif /* FDS_VL32 */
+
+} // namespace fds::internal
+
+// Bring internal types into scope for backward compatibility during migration
+using fds::internal::FDS_ID;
+using fds::internal::FDS_IDL;
+using fds::internal::FDS_ID2;
+using fds::internal::FDS_ID2L;
+using fds::internal::FDS_IDL_LOGN;
+using fds::internal::FDS_IDL_DB_SIZE;
+using fds::internal::FDS_IDL_UM_SIZE;
+using fds::internal::FDS_IDL_DB_MAX;
+using fds::internal::FDS_IDL_UM_MAX;
+using fds::internal::fds_idl_sizeof;
+using fds::internal::fds_idl_is_zero;
+using fds::internal::fds_idl_cpy;
+using fds::internal::fds_idl_first;
+using fds::internal::fds_idl_last;
+using fds::internal::fds_idl_alloclen;
+using fds::internal::fds_midl_xappend;
+using fds::internal::fds_midl_search;
+using fds::internal::fds_midl_alloc;
+using fds::internal::fds_midl_free;
+using fds::internal::fds_midl_shrink;
+using fds::internal::fds_midl_need;
+using fds::internal::fds_midl_append;
+using fds::internal::fds_midl_append_list;
+using fds::internal::fds_midl_append_range;
+using fds::internal::fds_midl_xmerge;
+using fds::internal::fds_midl_sort;
+using fds::internal::fds_mid2l_search;
+using fds::internal::fds_mid2l_insert;
+using fds::internal::fds_mid2l_append;
+#ifdef FDS_VL32
+using fds::internal::FDS_ID3;
+using fds::internal::FDS_ID3L;
+using fds::internal::fds_mid3l_search;
+using fds::internal::fds_mid3l_insert;
+#endif
+
 /** @} */
 /** @} */
 

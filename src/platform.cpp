@@ -33,6 +33,8 @@ NtCloseFunc *NtClose = nullptr;
  *============================================================================*/
 #ifndef _WIN32
 
+namespace fds::internal {
+
 #ifdef FDS_USE_POSIX_SEM
 // Purpose: Wait on POSIX semaphore with EINTR retry loop
 // Public: Returns 0 on success, errno on failure; caller must hold no locks
@@ -68,5 +70,7 @@ fds_sem_wait(fds_mutexref_t sem)
 	return rc;
 }
 #endif /* FDS_USE_SYSV_SEM */
+
+} // namespace fds::internal
 
 #endif /* !_WIN32 */

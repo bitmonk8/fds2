@@ -73,7 +73,7 @@ fds_version(int *major, int *minor, int *patch)
  *============================================================================*/
 
 #ifndef NDEBUG
-
+namespace fds::internal {
 // Purpose: Handle assertion failures by formatting message, calling user callback, and aborting.
 // Internal: Called via mdb_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
@@ -89,6 +89,7 @@ fds_assert_fail(FDS_db *env, const char *expr_txt,
 	fprintf(stderr, "%s\n", buf);
 	abort();
 }
+} // namespace fds::internal
 #endif /* NDEBUG */
 
 /*============================================================================
@@ -2634,6 +2635,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 }
 
 #ifdef FDS_ROBUST_SUPPORTED
+namespace fds::internal {
 // Purpose: Handle mutex lock failure, particularly EOWNERDEAD from robust mutexes.
 // Public: Not public API. Called when LOCK_MUTEX0() fails (returns non-zero).
 //         On success: returns 0 with mutex still held. On failure: returns error, mutex released.
@@ -2689,4 +2691,5 @@ fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 
 	return rc;
 }
+} // namespace fds::internal
 #endif	/* FDS_ROBUST_SUPPORTED */

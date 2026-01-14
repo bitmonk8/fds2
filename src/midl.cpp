@@ -31,6 +31,8 @@
  *	@{
  */
 
+namespace fds::internal {
+
 // Purpose: Compare two values for ordering (internal template helper)
 // Internal: Returns -1 if x < y, 1 if x > y, 0 if equal; used by search functions
 template<typename T>
@@ -451,6 +453,8 @@ int fds_mid3l_insert( FDS_ID3L ids, FDS_ID3 *id )
 	return 0;
 }
 #endif /* FDS_VL32 */
+
+} // namespace fds::internal
 
 /** @} */
 /** @} */

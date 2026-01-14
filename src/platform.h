@@ -79,7 +79,9 @@ extern NtCloseFunc *NtClose;
 #define pthread_mutex_t	HANDLE
 #define pthread_cond_t	HANDLE
 // Windows mutex handle type - kernel object for cross-process synchronization
+namespace fds::internal {
 typedef HANDLE fds_mutex_t, fds_mutexref_t;
+} // namespace fds::internal
 #define pthread_key_t	DWORD
 #define pthread_self()	GetCurrentThreadId()
 #define pthread_key_create(x,y)	\
@@ -122,15 +124,17 @@ typedef HANDLE fds_mutex_t, fds_mutexref_t;
 
 #ifdef FDS_USE_POSIX_SEM
 // POSIX semaphore pointer type - named semaphore for macOS cross-process sync
+namespace fds::internal {
 typedef sem_t *fds_mutex_t, *fds_mutexref_t;
-#define LOCK_MUTEX0(mutex)		fds_sem_wait(mutex)
-#define UNLOCK_MUTEX(mutex)		sem_post(mutex)
-
 /** Wait on a POSIX semaphore, handling EINTR */
 int fds_sem_wait(sem_t *sem);
+} // namespace fds::internal
+#define LOCK_MUTEX0(mutex)		fds::internal::fds_sem_wait(mutex)
+#define UNLOCK_MUTEX(mutex)		sem_post(mutex)
 
 #elif defined FDS_USE_SYSV_SEM
 // SysV semaphore wrapper - tracks semaphore ID, number, and lock state for owner death detection
+namespace fds::internal {
 struct fds_mutex {
 	int semid;
 	int semnum;
@@ -138,17 +142,17 @@ struct fds_mutex {
 };
 typedef fds_mutex fds_mutex_t[1];
 typedef fds_mutex *fds_mutexref_t;
+/** Wait on a SysV semaphore, handling EINTR and owner death */
+int fds_sem_wait(fds_mutexref_t sem);
+} // namespace fds::internal
 
-#define LOCK_MUTEX0(mutex)		fds_sem_wait(mutex)
+#define LOCK_MUTEX0(mutex)		fds::internal::fds_sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		do { \
 	struct sembuf sb = { 0, 1, SEM_UNDO }; \
 	sb.sem_num = (mutex)->semnum; \
 	*(mutex)->locked = 0; \
 	semop((mutex)->semid, &sb, 1); \
 } while(0)
-
-/** Wait on a SysV semaphore, handling EINTR and owner death */
-int fds_sem_wait(fds_mutexref_t sem);
 
 #define fds_mutex_consistent(mutex)	0
 
@@ -160,9 +164,11 @@ int fds_sem_wait(fds_mutexref_t sem);
 	 *	is array[size 1] so it can be assigned to the pointer.
 	 */
 // POSIX mutex array type - allows assignment to pointer for consistent API across platforms
+namespace fds::internal {
 typedef pthread_mutex_t fds_mutex_t[1];
 	/** Reference to an #fds_mutex_t */
 typedef pthread_mutex_t *fds_mutexref_t;
+} // namespace fds::internal
 	/** Lock the reader or writer mutex.
 	 *	Returns 0 or a code to give #fds_mutex_failed(), as in #LOCK_MUTEX().
 	 */
@@ -207,7 +213,7 @@ typedef pthread_mutex_t *fds_mutexref_t;
 	 */
 #define LOCK_MUTEX(rc, env, mutex) \
 	(((rc) = LOCK_MUTEX0(mutex)) && \
-	 ((rc) = fds_mutex_failed(env, mutex, rc)))
+	 ((rc) = fds::internal::fds_mutex_failed(env, mutex, rc)))
 /** Handle #LOCK_MUTEX0() failure.
  * Try to repair the lock file if the mutex owner died.
  * @param[in] env The environment handle.
@@ -215,7 +221,9 @@ typedef pthread_mutex_t *fds_mutexref_t;
  * @param[in] rc LOCK_MUTEX0() error (nonzero).
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
+namespace fds::internal {
 int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
+} // namespace fds::internal
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))
 #define fds_mutex_failed(env, mutex, rc) (rc)
@@ -259,4 +267,17 @@ int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 
 #ifndef MS_ASYNC
 #define	MS_ASYNC	0
+#endif
+
+// Bring internal types into scope for backward compatibility during migration
+using fds::internal::fds_mutex_t;
+using fds::internal::fds_mutexref_t;
+#ifdef FDS_USE_SYSV_SEM
+using fds::internal::fds_mutex;
+#endif
+#if defined(FDS_USE_POSIX_SEM) || defined(FDS_USE_SYSV_SEM)
+using fds::internal::fds_sem_wait;
+#endif
+#ifdef FDS_ROBUST_SUPPORTED
+using fds::internal::fds_mutex_failed;
 #endif
