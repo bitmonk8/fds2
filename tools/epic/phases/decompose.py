@@ -14,6 +14,7 @@ from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
 from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, format_requirements
 from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
+from .execute import write_temp_file
 from .magnitude import run_magnitude
 
 logger = logging.getLogger("epic")
@@ -198,7 +199,7 @@ async def _create_initial_subtasks(
     )
 
     logger.info(f"  → Breaking into {subtask_count} subtasks...")
-    response = await claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=False)  # Fresh session - all context in prompt
 
     subtask_data = parse_subtasks(response.result)
     if not subtask_data:
@@ -282,16 +283,24 @@ async def _replan_subtasks(
     remaining = [s.description for s in state.subtasks
                  if s.status not in (Status.COMPLETED, Status.FAILED)]
 
+    # Write large content to temp files to avoid command line length limits
+    solution_approach_file = write_temp_file(
+        project_root, "solution_approach.md", state.research.solution_approach
+    )
+    failure_reason_file = write_temp_file(
+        project_root, "failure_reason.txt", failed_subtask.failure_reason
+    )
+
     prompt = REPLAN_SUBTASKS.format(
         problem_description=state.problem.description,
-        solution_approach=state.research.solution_approach,
+        solution_approach_file=solution_approach_file,
         failed_subtask_description=failed_subtask.description,
-        failure_reason=failed_subtask.failure_reason,
+        failure_reason_file=failure_reason_file,
         completed_subtasks="\n".join(f"- {d}" for d in completed) if completed else "(none)",
         remaining_subtasks="\n".join(f"- {d}" for d in remaining) if remaining else "(none)",
     )
 
-    response = await claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=False)  # Fresh session - all context in prompt
 
     new_subtask_data = parse_subtasks(response.result, section_marker="REVISED_SUBTASKS:")
     if not new_subtask_data:
@@ -336,15 +345,20 @@ async def _verify_parent_objectives(
     """
     completed = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
 
+    # Write solution approach to temp file to avoid command line length limits
+    solution_approach_file = write_temp_file(
+        project_root, "solution_approach.md", state.research.solution_approach
+    )
+
     prompt = PARENT_VERIFY.format(
         problem_description=state.problem.description,
         requirements=format_requirements(state.problem.requirements),
-        solution_approach=state.research.solution_approach,
+        solution_approach_file=solution_approach_file,
         completed_subtasks="\n".join(f"- {d}" for d in completed) if completed else "(none)",
         verification_criteria=state.verification_criteria or "(none specified)",
     )
 
-    response = await claude.invoke(prompt, continue_session=True)
+    response = await claude.invoke(prompt, continue_session=False)  # Fresh session - all context in prompt
     return _parse_parent_verify_response(response.result)
 
 

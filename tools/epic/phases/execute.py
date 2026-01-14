@@ -30,6 +30,20 @@ from ..state import EpicState, Status
 logger = logging.getLogger("epic")
 
 
+def write_temp_file(project_root: Path, name: str, content: str) -> Path:
+    """Write content to a temp file in .epic/temp/ and return the path.
+
+    This avoids passing large content on the command line to Claude.
+    Claude can read the file to get the details it needs.
+    """
+    temp_dir = project_root / ".epic" / "temp"
+    temp_dir.mkdir(parents=True, exist_ok=True)
+
+    filepath = temp_dir / name
+    filepath.write_text(content, encoding="utf-8")
+    return filepath
+
+
 def rollback_changes(project_root: Path) -> None:
     """Discard all uncommitted changes to restore working directory to last commit.
 
@@ -151,8 +165,11 @@ async def run_execute(
                 logger.warning(f"  → Task verification failed: {task_verification[:100]}...")
                 if attempt < state.execution.max_verification_attempts:
                     logger.info("  → 5e: Fixing issues...")
+                    failures_file = write_temp_file(
+                        project_root, "task_verification_failure.txt", task_verification
+                    )
                     prompt = EXECUTE_FIX.format(
-                        failures=task_verification,
+                        failures_file=failures_file,
                         implementation_summary=implementation_summary,
                     )
                     response = await claude.invoke(prompt, continue_session=True)
@@ -166,11 +183,14 @@ async def run_execute(
             project_failures = verify_project_requirements(project_root, task_id, emitter)
 
             if project_failures:
-                logger.warning(f"  → Project verification failed: {project_failures}")
+                logger.warning(f"  → Project verification failed: {project_failures[:200]}...")
                 if attempt < state.execution.max_verification_attempts:
                     logger.info("  → 5e: Fixing project issues...")
+                    failures_file = write_temp_file(
+                        project_root, "project_verification_failure.txt", project_failures
+                    )
                     prompt = EXECUTE_FIX.format(
-                        failures=project_failures,
+                        failures_file=failures_file,
                         implementation_summary=implementation_summary,
                     )
                     response = await claude.invoke(prompt, continue_session=True)
@@ -232,7 +252,6 @@ def verify_project_requirements(
         ("Test", ["python", "please.py", "test"]),
     ]
 
-    failures = []
     for name, cmd in commands:
         logger.debug(f"Running {name} verification...")
 
@@ -258,12 +277,11 @@ def verify_project_requirements(
 
         if not success:
             logger.debug(f"{name} verification failed")
-            failures.append(f"{name} failed:\n{result.stdout}\n{result.stderr}")
-        else:
-            logger.debug(f"{name} verification passed")
+            # Return immediately on first failure - no point running subsequent steps
+            return f"{name} failed:\n{result.stdout}\n{result.stderr}"
 
-    if failures:
-        return "\n\n".join(failures)
+        logger.debug(f"{name} verification passed")
+
     return None
 
 
