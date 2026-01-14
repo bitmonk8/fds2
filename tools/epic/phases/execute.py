@@ -22,6 +22,7 @@ from ..prompts import (
     EXECUTE_VERIFY_TASK,
     EXECUTE_FIX,
     EXECUTE_COMMIT_MESSAGE,
+    EXECUTE_FEASIBILITY_CHECK,
     format_requirements,
     build_context_section,
 )
@@ -127,6 +128,30 @@ async def run_execute(
         if emitter:
             duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
             emitter.execute_sub_phase_completed(task_id, "Analyze", duration_ms)
+
+        # 5a+: Feasibility check
+        logger.info("  → 5a+: Checking subtask feasibility...")
+        sibling_tasks = "\n".join(f"- {s}" for s in state.sibling_descriptions) if state.sibling_descriptions else "(none)"
+
+        feasibility_prompt = EXECUTE_FEASIBILITY_CHECK.format(
+            problem_description=state.problem.description,
+            solution_document=state.execution.solution_document,
+            sibling_tasks=sibling_tasks,
+        )
+        feasibility_response = await claude.invoke(feasibility_prompt, continue_session=True)
+
+        if "FEASIBILITY: NO" in feasibility_response.result.upper():
+            # Extract recommendation for replan
+            match = re.search(r"RECOMMENDATION:\s*(.+?)(?:\n\n|\Z)", feasibility_response.result, re.DOTALL)
+            recommendation = match.group(1).strip() if match else "Restructure subtasks"
+
+            raise InfeasibleSubtaskError(
+                f"Subtask cannot be completed independently.\n"
+                f"Analysis: {feasibility_response.result}\n"
+                f"Recommendation: {recommendation}"
+            )
+
+        logger.info("  → Feasibility confirmed, proceeding with implementation")
         implementation_summary = ""
 
         while state.execution.verification_attempts < state.execution.max_verification_attempts:

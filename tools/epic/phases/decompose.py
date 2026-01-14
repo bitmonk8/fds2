@@ -14,7 +14,7 @@ from ..claude_client import ClaudeClient
 from ..logging_setup import log_exception
 from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, EPIC_EXECUTION_CONTEXT, ATOMICITY_EXAMPLES, format_requirements
 from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
-from .execute import write_temp_file
+from .execute import write_temp_file, InfeasibleSubtaskError
 from .magnitude import run_magnitude
 
 logger = logging.getLogger("epic")
@@ -107,6 +107,16 @@ async def run_decompose(
                 subtask_entry.failure_reason = ""
                 logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
                 emitter.subtask_completed(subtask_entry.task_id, "COMPLETED")
+            except InfeasibleSubtaskError as e:
+                # Infeasible subtasks should trigger immediate replan, not retry
+                log_exception(e, f"Subtask infeasible: {subtask_entry.description}")
+                subtask_entry.status = Status.FAILED
+                subtask_entry.failure_reason = f"INFEASIBLE: {str(e)}"
+                logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → INFEASIBLE")
+                emitter.subtask_completed(subtask_entry.task_id, "INFEASIBLE")
+                save_state(state, project_root)
+                failed_subtask = subtask_entry
+                break
             except Exception as e:
                 log_exception(e, f"Subtask failed: {subtask_entry.description}")
                 subtask_entry.status = Status.FAILED

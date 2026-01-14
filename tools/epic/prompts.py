@@ -601,6 +601,42 @@ SIBLING TASKS (for context, not your responsibility):
 """
 
 
+EXECUTE_FEASIBILITY_CHECK = """Based on your analysis, determine if this subtask
+can be completed while maintaining a compilable codebase.
+
+SUBTASK:
+{problem_description}
+
+YOUR ANALYSIS:
+{solution_document}
+
+SIBLING SUBTASKS (for context):
+{sibling_tasks}
+
+FEASIBILITY CRITERIA:
+1. Can ALL changes be made in a single commit?
+2. Will the codebase compile after these changes?
+3. Are there dependencies on later subtasks that would break compilation?
+
+RESPONSE FORMAT:
+
+If the subtask CAN be completed independently:
+FEASIBILITY: YES
+PROCEED: <brief confirmation>
+
+If the subtask CANNOT be completed independently:
+FEASIBILITY: NO
+BLOCKER: <specific reason why compilation would fail>
+DEPENDENCY: <which later subtask this depends on, if applicable>
+RECOMMENDATION: <how the parent task should restructure>
+
+Examples of infeasible subtasks:
+- "Wrap headers in namespace X" when implementations aren't wrapped until later
+- "Rename type A to B in declarations" when usages updated in separate subtask
+- "Add parameter to function signature" when implementation updated separately
+"""
+
+
 def format_requirements(requirements: list[str]) -> str:
     """Format requirements list for prompts."""
     return "\n".join(f"- {r}" for r in requirements)
