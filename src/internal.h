@@ -361,6 +361,8 @@ union semun {
 #define MUTEXNAME_PREFIX		"/MDB"
 #endif
 
+namespace fds::internal {
+
 	// Page number type - indexes pages within the memory-mapped database file
 	/** A page number in the database.
 	 *	Note that 64 bit page numbers are overkill, since pages themselves
@@ -679,3 +681,39 @@ struct FDS_dbx;      // Auxiliary DB info (name, comparators)
 struct FDS_ntxn;     // Nested transaction tracking
 struct FDS_pgstate;  // Page allocation state
 union FDS_metabuf;   // Meta page buffer union
+
+} // namespace fds::internal
+
+// Bring internal types into scope for backward compatibility during migration
+// TODO: Remove these once all internal headers are wrapped in namespace fds::internal
+using fds::internal::pgno_t;
+using fds::internal::txnid_t;
+using fds::internal::indx_t;
+using fds::internal::fds_hash_t;
+using fds::internal::FDS_MINKEYS;
+using fds::internal::FDS_MAGIC;
+using fds::internal::MAXDATASIZE;
+using fds::internal::P_INVALID;
+using fds::internal::F_ISSET;
+using fds::internal::DEFAULT_MAPSIZE;
+using fds::internal::DEFAULT_READERS;
+using fds::internal::CACHELINE;
+#if FDS_DEBUG
+using fds::internal::fds_debug;
+using fds::internal::fds_debug_start;
+#endif
+// Forward declarations
+using fds::internal::FDS_xcursor;
+using fds::internal::FDS_page;
+using fds::internal::FDS_page2;
+using fds::internal::FDS_node;
+using fds::internal::FDS_dbi;
+using fds::internal::FDS_meta;
+using fds::internal::FDS_reader;
+using fds::internal::FDS_rxbody;
+using fds::internal::FDS_txbody;
+using fds::internal::FDS_txninfo;
+using fds::internal::FDS_dbx;
+using fds::internal::FDS_ntxn;
+using fds::internal::FDS_pgstate;
+using fds::internal::FDS_metabuf;
