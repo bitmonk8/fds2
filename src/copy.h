@@ -29,24 +29,26 @@
 
 /** Default size of copy buffer */
 #ifndef FDS_WBUF
-constexpr size_t FDS_WBUF = (1024*1024);
+#define FDS_WBUF (1024*1024)
 #endif
 
 /** Flag indicating #fds_db_copyfd1() is done reading */
 #define FDS_EOF		0x10
 
-/*============================================================================
- * Copy State Structure
- *============================================================================*/
-
 /* Forward declarations */
 struct FDS_db;
 struct FDS_txn;
 
+namespace fds::internal {
+
+/*============================================================================
+ * Copy State Structure
+ *============================================================================*/
+
 	/** State needed for a double-buffering compacting copy. */
 struct fds_copy {
-	FDS_db *mc_env;
-	FDS_txn *mc_txn;
+	::FDS_db *mc_env;
+	::FDS_txn *mc_txn;
 	pthread_mutex_t mc_mutex;
 	pthread_cond_t mc_cond;	/**< Condition variable for #mc_new */
 	char *mc_wbuf[2];
@@ -62,6 +64,11 @@ struct fds_copy {
 	 */
 	std::atomic<int> mc_error;
 };
+
+} // namespace fds::internal
+
+// Bring internal types into scope for backward compatibility during migration
+using fds::internal::fds_copy;
 
 /*============================================================================
  * Public Copy Function Declarations
