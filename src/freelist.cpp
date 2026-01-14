@@ -33,4 +33,8 @@
  * - Full FDS_txn and FDS_db definitions
  *
  * They will be moved when the cursor and page modules are extracted.
+ *
+ * Note: When these functions are moved here, they should be wrapped in
+ * namespace fds::internal{} along with updating the declarations in
+ * freelist.h.
  */

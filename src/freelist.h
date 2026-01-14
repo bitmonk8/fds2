@@ -32,6 +32,11 @@
  * access to FDS_cursor, FDS_txn, FDS_page, and FDS_db internals which are
  * not yet extracted. They will be moved to mdb_freelist.cpp when the page
  * and cursor modules are extracted.
+ *
+ * Note: These functions are declared at global scope because their
+ * implementations in core.cpp are at global scope. When core.cpp is
+ * wrapped in namespace fds::internal, these declarations should be
+ * moved into the namespace as well.
  *============================================================================*/
 
 // Purpose: Persist freed page list to freeDB during transaction commit.
