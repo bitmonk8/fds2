@@ -40,6 +40,7 @@ Implement all 5 sections outlined in NAMING2.md:
 - Move internal cross-TU symbols to `namespace fds::internal { }`
 - Remove fds_/FDS_/Fds prefixes from functions, types, and constants
 - Convert macros to constexpr where possible
+- **Remove all `extern "C"` blocks from midl.h/midl.cpp** - the codebase is pure C++ and does not require C linkage compatibility
 
 ## Success Criteria
 - [ ] No source files in src/, tools/, or tests/doctest/ have the mdb_ or test_mdb_ prefix
@@ -48,6 +49,7 @@ Implement all 5 sections outlined in NAMING2.md:
 - [ ] Doxygen group names use fds_ prefix instead of mdb_
 - [ ] Public API symbols are in `namespace fds { }` without fds_ prefixes
 - [ ] Internal symbols are in `namespace fds::internal { }` or anonymous namespaces as appropriate
+- [ ] No `extern "C"` blocks remain in midl.h or midl.cpp
 - [ ] All #include statements reference the renamed files correctly
 - [ ] Project builds successfully
 - [ ] All tests pass
