@@ -120,7 +120,7 @@ struct FDS_meta {
  * mdb_meta.cpp when FDS_db is extracted to mdb_env.h.
  *============================================================================*/
 
-/* Forward declaration - full definition in env.h (at global scope for now) */
+/* Forward declaration - full definition in env.h */
 struct FDS_db;
 
 /** Read the environment parameters of a DB environment from the meta pages.

@@ -120,6 +120,8 @@ struct FDS_db {
 	FDS_assert_func *me_assert_func; /**< Callback for assertion failures */
 };
 
+namespace fds::internal {
+
 /*============================================================================
  * FDS_metabuf Union
  *============================================================================*/
@@ -139,6 +141,8 @@ union FDS_metabuf {
 	} mb_metabuf;
 };
 
+} // namespace fds::internal
+
 /*============================================================================
  * Windows Security Globals
  *============================================================================*/
@@ -148,6 +152,8 @@ extern SECURITY_DESCRIPTOR fds_null_sd;
 extern SECURITY_ATTRIBUTES fds_all_sa;
 extern int fds_sec_inited;
 #endif
+
+namespace fds::internal {
 
 /*============================================================================
  * PID Lock Operations
@@ -166,6 +172,13 @@ enum Pidlock_op {
 	Pidset = F_SETLK, Pidcheck = F_GETLK
 };
 #endif
+
+} // namespace fds::internal
+
+// Bring Pidlock_op and its values into global scope
+using fds::internal::Pidlock_op;
+using fds::internal::Pidset;
+using fds::internal::Pidcheck;
 
 /** Set or check a pid lock.
  * Set returns 0 on success.
@@ -194,15 +207,15 @@ int fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
  * Filename Types and Functions (for file operations)
  *============================================================================*/
 
+namespace fds::internal {
+
 // Native filename character type: wchar_t on Windows (UTF-16), char on Unix.
 // Used by FDS_name and fds_fopen for cross-platform file operations.
 #ifdef _WIN32
 typedef wchar_t	fds_nchar_t;
-# define FDS_FNAME(str)	L##str
 #else
 /** Character type for file names: char on Unix, wchar_t on Windows */
 typedef char	fds_nchar_t;
-# define FDS_FNAME(str)	str		/**< #fds_nchar_t[] string literal */
 #endif
 
 // Filename wrapper for cross-platform path handling. Stores the base path
@@ -218,6 +231,14 @@ struct FDS_name {
 /** Max string length in #fds_suffixes[] */
 constexpr int FDS_SUFFLEN = 9;
 
+} // namespace fds::internal
+
+#ifdef _WIN32
+# define FDS_FNAME(str)	L##str
+#else
+# define FDS_FNAME(str)	str		/**< #fds_nchar_t[] string literal */
+#endif
+
 /** Destroy \b fname from #fds_fname_init() */
 #define fds_fname_destroy(fname) \
 	do { if ((fname).mn_alloced) free((fname).mn_val); } while (0)
@@ -227,6 +248,8 @@ constexpr int FDS_SUFFLEN = 9;
 #else
 # define FDS_CLOEXEC		0
 #endif
+
+namespace fds::internal {
 
 // File open modes for LMDB's different file handles: data file (RDONLY/RDWR),
 // meta file (META with sync flags), lock file (LOCKS), and backup (COPY).
@@ -248,6 +271,26 @@ enum fds_fopen_type {
 	FDS_O_LOCKS = FDS_O_RDWR|FDS_CLOEXEC | ((FDS_O_MASK+1) & ~FDS_O_MASK) /**< for me_lfd */
 #endif
 };
+
+} // namespace fds::internal
+
+// Bring fds_fopen_type and its values into global scope
+using fds::internal::fds_fopen_type;
+using fds::internal::FDS_O_RDONLY;
+using fds::internal::FDS_O_RDWR;
+using fds::internal::FDS_O_META;
+using fds::internal::FDS_O_COPY;
+using fds::internal::FDS_O_LOCKS;
+#ifdef _WIN32
+using fds::internal::FDS_O_OVERLAPPED;
+#else
+using fds::internal::FDS_O_MASK;
+#endif
+
+// Bring filename types into global scope
+using fds::internal::fds_nchar_t;
+using fds::internal::FDS_name;
+using fds::internal::FDS_SUFFLEN;
 
 /*============================================================================
  * Environment Lifecycle Function Declarations
@@ -422,3 +465,11 @@ int fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
  */
 int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
 
+/*============================================================================
+ * Backward Compatibility - bring FDS_metabuf into global scope
+ *============================================================================*/
+
+// Note: FDS_db is NOT in namespace - it's part of public API (declared in lmdb.h)
+// Other types (Pidlock_op, fds_fopen_type, FDS_name, etc.) are brought into
+// global scope near their definitions above.
+using fds::internal::FDS_metabuf;
