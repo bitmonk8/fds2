@@ -207,6 +207,8 @@ struct FDS_cursor {
  * in lmdb.h.
  *============================================================================*/
 
+namespace fds::internal {
+
 /** Pop a page from the cursor's stack.
  * @param[in] mc cursor to pop from
  */
@@ -298,14 +300,28 @@ int fds_cursor_del0(FDS_cursor *mc);
  */
 int fds_cursor_touch(FDS_cursor *mc);
 
-/*============================================================================
- * Debug Functions
- *============================================================================*/
-
 #if FDS_DEBUG
 /** Check cursor consistency.
  * Debug function to verify cursor stack integrity.
  * @param[in] mc cursor to check
  */
 void fds_cursor_chk(FDS_cursor *mc);
+#endif
+
+} // namespace fds::internal
+
+// Backward compatibility using declarations
+using fds::internal::fds_cursor_pop;
+using fds::internal::fds_cursor_sibling;
+using fds::internal::fds_cursor_next;
+using fds::internal::fds_cursor_prev;
+using fds::internal::fds_cursor_set;
+using fds::internal::fds_cursor_first;
+using fds::internal::fds_cursor_last;
+using fds::internal::fds_cursor_put_inner;
+using fds::internal::fds_cursor_del_inner;
+using fds::internal::fds_cursor_del0;
+using fds::internal::fds_cursor_touch;
+#if FDS_DEBUG
+using fds::internal::fds_cursor_chk;
 #endif

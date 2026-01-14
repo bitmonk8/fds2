@@ -59,8 +59,6 @@ namespace fds::internal {
  * @return 0 on success, non-zero on failure.
  */
 int fds_table_drop0(FDS_cursor *mc, int subs);
-} // namespace fds::internal
-using fds::internal::fds_table_drop0;
 
 #if FDS_DEBUG
 /** Display a data value in debug output.
@@ -679,6 +677,8 @@ fds_cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	return FDS_SUCCESS;
 }
 
+} // namespace fds::internal
+
 /*============================================================================
  * Public Get Function
  *============================================================================*/
@@ -873,6 +873,8 @@ fetchm:
 
 	return rc;
 }
+
+namespace fds::internal {
 
 /*============================================================================
  * Touch Function
@@ -1452,6 +1454,8 @@ bad_sub:
 	return rc;
 }
 
+} // namespace fds::internal
+
 // Purpose: Public wrapper for fds_cursor_put_inner with debug tracing
 // Public: Store key/data pair; flags control overwrite, append, reserve behavior
 // Internal: Delegates to fds_cursor_put_inner; adds FDS_TRACE logging
@@ -1467,6 +1471,8 @@ fds_cursor_put(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			data ? fds_dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
 	return rc;
 }
+
+namespace fds::internal {
 
 /*============================================================================
  * Delete Functions
@@ -1578,6 +1584,8 @@ fds_cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 	return fds_cursor_del0(mc);
 }
 
+} // namespace fds::internal
+
 // Purpose: Public wrapper for fds_cursor_del_inner with debug tracing
 // Public: Delete current item; FDS_NODUPDATA deletes all duplicates for key
 // Internal: Delegates to fds_cursor_del_inner; adds FDS_TRACE logging
@@ -1588,6 +1596,8 @@ fds_cursor_del(FDS_cursor *mc, unsigned int flags)
 		mc, flags));
 	return fds_cursor_del_inner(mc, flags);
 }
+
+namespace fds::internal {
 
 /** Complete a delete operation started by #fds_cursor_del(). */
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
@@ -1729,6 +1739,8 @@ fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 		fds_page_search(mc, nullptr, FDS_PS_ROOTONLY);
 	}
 }
+
+} // namespace fds::internal
 
 // Purpose: Allocate and initialize cursor for database access
 // Public: Returns FDS_SUCCESS with *ret set, EINVAL, ENOMEM, or FDS_BAD_TXN
@@ -1874,6 +1886,7 @@ fds_cursor_tid(FDS_cursor *mc)
  *============================================================================*/
 
 #if FDS_DEBUG
+namespace fds::internal {
 // Purpose: Debug function to verify cursor stack integrity
 // Internal: Checks page chain consistency and xcursor alignment; prints errors to stdout
 void
@@ -1897,4 +1910,5 @@ fds_cursor_chk(FDS_cursor *mc)
 		}
 	}
 }
+} // namespace fds::internal
 #endif /* FDS_DEBUG */

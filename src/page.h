@@ -308,13 +308,19 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 /* Forward declarations for cursor functions used by page search
- * Note: These are implemented in cursor.cpp and will be moved to namespace
- * by the cursor.cpp sibling task
+ * Note: These are implemented in cursor.cpp
  */
-namespace fds::internal { struct FDS_xcursor; }
-using fds::internal::FDS_xcursor;
+namespace fds::internal {
+struct FDS_xcursor;  // Forward declaration
+
 int fds_cursor_push(FDS_cursor *mc, FDS_page *mp);
 void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
+} // namespace fds::internal
+
+// Backward compatibility using declarations for cursor functions
+using fds::internal::FDS_xcursor;
+using fds::internal::fds_cursor_push;
+using fds::internal::fds_cursor_init;
 /* Note: fds_node_search and fds_node_read are declared in mdb_node.h */
 
 namespace fds::internal {
@@ -486,13 +492,17 @@ int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
 
 /*----------------------------------------------------------------------------
  * Cursor Functions (implemented in cursor.cpp)
- * Note: These will be moved to namespace by cursor.cpp sibling task
  *----------------------------------------------------------------------------*/
 
+namespace fds::internal {
 /** Unref all pages in cursor's stack.
  * @param[in] mc the cursor
  */
 void fds_cursor_unref(FDS_cursor *mc);
+} // namespace fds::internal
+
+// Backward compatibility using declaration
+using fds::internal::fds_cursor_unref;
 
 /*----------------------------------------------------------------------------
  * VL32 Macro
