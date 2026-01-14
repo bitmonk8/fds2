@@ -236,6 +236,8 @@ using fds::internal::LEAF2KEY;
 using fds::internal::FDS_GET_KEY;
 using fds::internal::FDS_GET_KEY2;
 
+namespace fds::internal {
+
 /*============================================================================
  * Node Function Declarations
  *============================================================================*/
@@ -324,3 +326,16 @@ int fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
  * @return 0 on success, non-zero on failure.
  */
 int fds_update_key(FDS_cursor *mc, FDS_val *key);
+
+} // namespace fds::internal
+
+// Backward compatibility - bring node functions into global scope
+using fds::internal::fds_node_search;
+using fds::internal::fds_node_read;
+using fds::internal::fds_leaf_size;
+using fds::internal::fds_branch_size;
+using fds::internal::fds_node_add;
+using fds::internal::fds_node_del;
+using fds::internal::fds_node_shrink;
+using fds::internal::fds_node_move;
+using fds::internal::fds_update_key;

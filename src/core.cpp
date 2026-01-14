@@ -1522,11 +1522,8 @@ done:
 
 /* Comparison function implementations are in mdb_util.cpp */
 
-} // namespace fds::internal
-
 // ============================================================================
-// fds_node_search and fds_node_read (declared at global scope in node.h)
-// These will be moved to namespace by node.h sibling task
+// fds_node_search and fds_node_read (declared in fds::internal namespace in node.h)
 // ============================================================================
 
 // Purpose: Binary search for a key within a B-tree page, returning the matching or next-larger node.
@@ -1987,8 +1984,6 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 }
 #endif
 
-namespace fds::internal {
-
 // Purpose: Retrieve page address by page number; resolves dirty, spilled, or mapped pages.
 // Public: Primary page lookup for cursor operations. Returns pointer in *ret.
 // Internal: Search order: current txn dirty list > parent txn dirty lists > spill lists > mmap.
@@ -2172,9 +2167,7 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 	return 0;
 }
 
-} // namespace fds::internal
-
-// fds_node_read declared at global scope in node.h - will be wrapped by node.h sibling task
+// fds_node_read declared in fds::internal namespace in node.h
 
 // Purpose: Extract the data value from a leaf node, handling both inline and overflow data.
 // Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
@@ -2216,7 +2209,9 @@ fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 	return FDS_SUCCESS;
 }
 
-// End of fds_node_read - no namespace reopen here, fds_get is PUBLIC API
+} // namespace fds::internal
+
+// fds_get is PUBLIC API - remains at global scope
 
 // Purpose: Retrieve the data associated with a key from a database.
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
@@ -2291,11 +2286,8 @@ fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 	return 0;
 }
 
-} // namespace fds::internal
-
 // ============================================================================
-// Node Functions (declared in node.h, will be wrapped by node.h sibling task)
-// These remain at global scope until node.h migration is complete
+// Node Functions (declared in fds::internal namespace in node.h)
 // ============================================================================
 
 // Purpose: Calculate the space needed to store a key-value pair as a leaf node.
@@ -2606,8 +2598,6 @@ fds_node_shrink(FDS_page *mp, indx_t indx)
 	mp->mp_upper += delta;
 }
 
-namespace fds::internal {
-
 // Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
 // Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
 // Internal: Copies txn, dbi, flags from parent cursor. Sets md_cmp to parent's md_dcmp for
@@ -2739,10 +2729,8 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 		mx->mx_db.md_root));
 }
 
-} // namespace fds::internal
-
 // ============================================================================
-// More Node Functions (declared in node.h, will be wrapped by node.h sibling task)
+// More Node Functions (declared in fds::internal namespace in node.h)
 // ============================================================================
 
 // Purpose: Replace a branch node's key with a new key value, adjusting page layout if size differs.
@@ -3046,7 +3034,9 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	return FDS_SUCCESS;
 }
 
-// End of node functions - namespace is already closed before node section
+} // namespace fds::internal
+
+// fds_del is PUBLIC API - remains at global scope
 
 // Purpose: Delete a key/data pair from a database.
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key/data not found, EINVAL for invalid params,
