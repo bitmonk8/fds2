@@ -42,10 +42,10 @@ NOTES: <any observations>
 If any subtask cannot compile independently:
 REVIEW_RESULT: REJECTED
 VIOLATIONS:
-- Subtask {n}: {description} - VIOLATION: {why it cannot compile independently}
-- Subtask {m}: {description} - VIOLATION: {reason}
+- Subtask {{n}}: {{description}} - VIOLATION: {{why it cannot compile independently}}
+- Subtask {{m}}: {{description}} - VIOLATION: {{reason}}
 RESTRUCTURE_SUGGESTION:
-{how to fix the decomposition - which subtasks to merge or reorder}
+{{how to fix the decomposition - which subtasks to merge or reorder}}
 """
 
 MAX_REVIEW_ITERATIONS = 2
