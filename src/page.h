@@ -21,6 +21,8 @@
 
 #include "internal.h"
 
+namespace fds::internal {
+
 /*============================================================================
  * Page Flags
  *============================================================================*/
@@ -78,20 +80,24 @@ constexpr bool operator!(PageFlags a) noexcept {
 	return static_cast<uint16_t>(a) == 0;
 }
 
+} // namespace fds::internal
+
 /*============================================================================
  * Backward Compatibility Macros
  *============================================================================*/
 
-#define P_BRANCH   static_cast<uint16_t>(PageFlags::Branch)
-#define P_LEAF     static_cast<uint16_t>(PageFlags::Leaf)
-#define P_OVERFLOW static_cast<uint16_t>(PageFlags::Overflow)
-#define P_META     static_cast<uint16_t>(PageFlags::Meta)
-#define P_DIRTY    static_cast<uint16_t>(PageFlags::Dirty)
-#define P_LEAF2    static_cast<uint16_t>(PageFlags::Leaf2)
-#define P_SUBP     static_cast<uint16_t>(PageFlags::Subp)
-#define P_LOOSE    static_cast<uint16_t>(PageFlags::Loose)
-#define P_KEEP     static_cast<uint16_t>(PageFlags::Keep)
+#define P_BRANCH   static_cast<uint16_t>(fds::internal::PageFlags::Branch)
+#define P_LEAF     static_cast<uint16_t>(fds::internal::PageFlags::Leaf)
+#define P_OVERFLOW static_cast<uint16_t>(fds::internal::PageFlags::Overflow)
+#define P_META     static_cast<uint16_t>(fds::internal::PageFlags::Meta)
+#define P_DIRTY    static_cast<uint16_t>(fds::internal::PageFlags::Dirty)
+#define P_LEAF2    static_cast<uint16_t>(fds::internal::PageFlags::Leaf2)
+#define P_SUBP     static_cast<uint16_t>(fds::internal::PageFlags::Subp)
+#define P_LOOSE    static_cast<uint16_t>(fds::internal::PageFlags::Loose)
+#define P_KEEP     static_cast<uint16_t>(fds::internal::PageFlags::Keep)
 /** @} */
+
+namespace fds::internal {
 
 /*============================================================================
  * Page Structures
@@ -153,16 +159,20 @@ struct FDS_page2 {
 	indx_t		mp2_ptrs[0];
 };
 
+} // namespace fds::internal
+
 /*============================================================================
  * Page Accessor Macros
  *============================================================================*/
 
-#define MP_PGNO(p)	(((FDS_page2 *)(void *)(p))->mp2_p)
-#define MP_PAD(p)	(((FDS_page2 *)(void *)(p))->mp2_pad)
-#define MP_FLAGS(p)	(((FDS_page2 *)(void *)(p))->mp2_flags)
-#define MP_LOWER(p)	(((FDS_page2 *)(void *)(p))->mp2_lower)
-#define MP_UPPER(p)	(((FDS_page2 *)(void *)(p))->mp2_upper)
-#define MP_PTRS(p)	(((FDS_page2 *)(void *)(p))->mp2_ptrs)
+#define MP_PGNO(p)	(((fds::internal::FDS_page2 *)(void *)(p))->mp2_p)
+#define MP_PAD(p)	(((fds::internal::FDS_page2 *)(void *)(p))->mp2_pad)
+#define MP_FLAGS(p)	(((fds::internal::FDS_page2 *)(void *)(p))->mp2_flags)
+#define MP_LOWER(p)	(((fds::internal::FDS_page2 *)(void *)(p))->mp2_lower)
+#define MP_UPPER(p)	(((fds::internal::FDS_page2 *)(void *)(p))->mp2_upper)
+#define MP_PTRS(p)	(((fds::internal::FDS_page2 *)(void *)(p))->mp2_ptrs)
+
+namespace fds::internal {
 
 /*============================================================================
  * Page Size and Structure Constants
@@ -179,17 +189,26 @@ inline void* METADATA(const FDS_page* p) noexcept {
 	/** ITS#7713, change PAGEBASE to handle 65536 byte pages */
 constexpr unsigned PAGEBASE = (FDS_DEVEL) ? PAGEHDRSZ : 0;
 
+} // namespace fds::internal
+
 	/** Number of nodes on a page */
-#define NUMKEYS(p)	 ((MP_LOWER(p) - (PAGEHDRSZ-PAGEBASE)) >> 1)
+#define NUMKEYS(p)	 ((MP_LOWER(p) - (fds::internal::PAGEHDRSZ-fds::internal::PAGEBASE)) >> 1)
+
+namespace fds::internal {
 
 	/** The amount of space remaining in the page */
 inline indx_t SIZELEFT(const FDS_page* p) noexcept {
 	return static_cast<indx_t>(MP_UPPER(p) - MP_LOWER(p));
 }
 
+} // namespace fds::internal
+
 	/** The percentage of space used in the page, in tenths of a percent. */
-#define PAGEFILL(env, p) (1000L * ((env)->me_psize - PAGEHDRSZ - SIZELEFT(p)) / \
-				((env)->me_psize - PAGEHDRSZ))
+#define PAGEFILL(env, p) (1000L * ((env)->me_psize - fds::internal::PAGEHDRSZ - fds::internal::SIZELEFT(p)) / \
+				((env)->me_psize - fds::internal::PAGEHDRSZ))
+
+namespace fds::internal {
+
 	/** The minimum page fill factor, in tenths of a percent.
 	 *	Pages emptier than this are candidates for merging.
 	 */
@@ -229,10 +248,12 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 	return static_cast<pgno_t>((PAGEHDRSZ - 1 + size) / psize + 1);
 }
 
+} // namespace fds::internal
+
 	/** Link in #FDS_txn.%mt_loose_pgs list.
 	 *  Kept outside the page header, which is needed when reusing the page.
 	 */
-#define NEXT_LOOSE_PAGE(p)		(*(FDS_page **)((p) + 2))
+#define NEXT_LOOSE_PAGE(p)		(*(fds::internal::FDS_page **)((p) + 2))
 
 /*============================================================================
  * Page Number Copy Macro
@@ -285,11 +306,6 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 /*============================================================================
  * Page Function Declarations
  *============================================================================*/
-
-/* Forward declarations - full definitions in mdb.cpp or extracted modules */
-/* Note: FDS_txn, FDS_cursor, FDS_db, FDS_val are typedef'd in lmdb.h */
-struct FDS_xcursor;
-struct FDS_node;
 
 /* Forward declarations for cursor functions used by page search */
 int fds_cursor_push(FDS_cursor *mc, FDS_page *mp);
@@ -518,3 +534,19 @@ char *fds_dkey(FDS_val *key, char *buf);
  */
 void fds_page_list(FDS_page *mp);
 #endif /* FDS_DEBUG */
+
+// Backward compatibility - bring internal types into global scope
+using fds::internal::PageFlags;
+using fds::internal::FDS_page;
+using fds::internal::FDS_page2;
+using fds::internal::PAGEHDRSZ;
+using fds::internal::METADATA;
+using fds::internal::PAGEBASE;
+using fds::internal::SIZELEFT;
+using fds::internal::FILL_THRESHOLD;
+using fds::internal::IS_LEAF;
+using fds::internal::IS_LEAF2;
+using fds::internal::IS_BRANCH;
+using fds::internal::IS_OVERFLOW;
+using fds::internal::IS_SUBP;
+using fds::internal::OVPAGES;

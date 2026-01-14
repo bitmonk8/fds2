@@ -26,15 +26,6 @@
 #include "internal.h"
 
 /*============================================================================
- * Forward Declarations
- *============================================================================*/
-
-/* Full definitions in mdb.cpp (will be extracted later) */
-struct FDS_txn;
-struct FDS_cursor;
-struct FDS_page;
-
-/*============================================================================
  * Freelist Functions
  *
  * Note: Function implementations remain in mdb_core.cpp for now as they require

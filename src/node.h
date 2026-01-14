@@ -22,6 +22,8 @@
 #include "internal.h"
 #include "page.h"
 
+namespace fds::internal {
+
 /*============================================================================
  * Node Flags
  *============================================================================*/
@@ -74,17 +76,21 @@ constexpr bool operator!(NodeFlags a) noexcept {
 	return static_cast<uint16_t>(a) == 0;
 }
 
+} // namespace fds::internal
+
 /*============================================================================
  * Backward Compatibility Macros
  *============================================================================*/
 
-#define F_BIGDATA  static_cast<uint16_t>(NodeFlags::BigData)
-#define F_SUBDATA  static_cast<uint16_t>(NodeFlags::SubData)
-#define F_DUPDATA  static_cast<uint16_t>(NodeFlags::DupData)
+#define F_BIGDATA  static_cast<uint16_t>(fds::internal::NodeFlags::BigData)
+#define F_SUBDATA  static_cast<uint16_t>(fds::internal::NodeFlags::SubData)
+#define F_DUPDATA  static_cast<uint16_t>(fds::internal::NodeFlags::DupData)
 
 /** valid flags for #fds_node_add() */
 #define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|FDS_RESERVE|FDS_APPEND)
 /** @} */
+
+namespace fds::internal {
 
 /*============================================================================
  * Node Structure
@@ -121,12 +127,16 @@ struct FDS_node {
 	char		mn_data[1];			/**< key and data are appended here */
 };
 
+} // namespace fds::internal
+
 /*============================================================================
  * Node Accessor Macros and Inline Functions
  *============================================================================*/
 
 // Purpose: Size of node header in bytes (8), excludes key and data
-#define NODESIZE	 offsetof(FDS_node, mn_data)
+#define NODESIZE	 offsetof(fds::internal::FDS_node, mn_data)
+
+namespace fds::internal {
 
 // Purpose: Bit position for upper 32 bits of 64-bit page numbers (0 on 32-bit systems)
 constexpr int PGNO_TOPWORD = (static_cast<pgno_t>(-1) > 0xffffffffu) ? 32 : 0;
@@ -161,18 +171,29 @@ inline pgno_t NODEPGNO(const FDS_node* node) noexcept {
 	return node->mn_lo | (static_cast<pgno_t>(node->mn_hi) << 16) |
 	       (PGNO_TOPWORD ? (static_cast<pgno_t>(node->mn_flags) << PGNO_TOPWORD) : 0);
 }
+
+} // namespace fds::internal
+
 // Purpose: Store child page number into branch node fields
 #define SETPGNO(node,pgno)	do { \
 	(node)->mn_lo = (unsigned short)((pgno) & 0xffff); (node)->mn_hi = (unsigned short)((pgno) >> 16); \
-	if (PGNO_TOPWORD) (node)->mn_flags = (unsigned short)((pgno) >> PGNO_TOPWORD); } while(0)
+	if (fds::internal::PGNO_TOPWORD) (node)->mn_flags = (unsigned short)((pgno) >> fds::internal::PGNO_TOPWORD); } while(0)
+
+namespace fds::internal {
 
 // Purpose: Get data size from a leaf node (stored in mn_lo and mn_hi)
 inline unsigned NODEDSZ(const FDS_node* node) noexcept {
 	return node->mn_lo | (static_cast<unsigned>(node->mn_hi) << 16);
 }
+
+} // namespace fds::internal
+
 // Purpose: Store data size into leaf node fields (mn_lo and mn_hi)
 #define SETDSZ(node,size)	do { \
 	(node)->mn_lo = (unsigned)(size) & 0xffff; (node)->mn_hi = (unsigned)(size) >> 16;} while(0)
+
+namespace fds::internal {
+
 // Purpose: Get key size from node header (mn_ksize field)
 inline unsigned short NODEKSZ(const FDS_node* node) noexcept {
 	return node->mn_ksize;
@@ -196,6 +217,24 @@ inline void FDS_GET_KEY2(const FDS_node* node, FDS_val& key) noexcept {
 	key.mv_size = NODEKSZ(node);
 	key.mv_data = NODEKEY(node);
 }
+
+} // namespace fds::internal
+
+// Backward compatibility - bring internal types into global scope
+using fds::internal::NodeFlags;
+using fds::internal::FDS_node;
+using fds::internal::PGNO_TOPWORD;
+using fds::internal::INDXSIZE;
+using fds::internal::LEAFSIZE;
+using fds::internal::NODEPTR;
+using fds::internal::NODEKEY;
+using fds::internal::NODEDATA;
+using fds::internal::NODEPGNO;
+using fds::internal::NODEDSZ;
+using fds::internal::NODEKSZ;
+using fds::internal::LEAF2KEY;
+using fds::internal::FDS_GET_KEY;
+using fds::internal::FDS_GET_KEY2;
 
 /*============================================================================
  * Node Function Declarations
