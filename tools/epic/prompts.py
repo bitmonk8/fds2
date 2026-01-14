@@ -390,16 +390,17 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
 
 EXECUTE_FIX = """Fix the verification failures.
 
-FAILURES:
-{failures}
+FAILURE DETAILS:
+Read the failure output from: {failures_file}
 
 PREVIOUS IMPLEMENTATION:
 {implementation_summary}
 
 Fix the issues:
-1. Address each failure specifically
-2. Do not introduce new issues
-3. Keep changes minimal
+1. Read the failure file to understand what went wrong
+2. Address each failure specifically
+3. Do not introduce new issues
+4. Keep changes minimal
 
 After fixing, summarize what was changed."""
 
@@ -426,14 +427,14 @@ REPLAN_SUBTASKS = """A subtask has failed verification and cannot be completed a
 ORIGINAL PROBLEM:
 {problem_description}
 
-ORIGINAL SOLUTION APPROACH:
-{solution_approach}
+SOLUTION APPROACH:
+Read the solution approach from: {solution_approach_file}
 
 FAILED SUBTASK:
 {failed_subtask_description}
 
-FAILURE REASON:
-{failure_reason}
+FAILURE DETAILS:
+Read the failure output from: {failure_reason_file}
 
 COMPLETED SUBTASKS (keep these):
 {completed_subtasks}
@@ -471,7 +472,7 @@ ORIGINAL REQUIREMENTS:
 {requirements}
 
 SOLUTION APPROACH:
-{solution_approach}
+Read the solution approach from: {solution_approach_file}
 
 COMPLETED SUBTASKS:
 {completed_subtasks}

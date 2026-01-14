@@ -73,7 +73,7 @@ Evaluate whether THIS subtask still needs further decomposition.
     logger.info("  → Analyzing magnitude...")
     response = await claude.invoke(
         prompt,
-        continue_session=True,
+        continue_session=False,  # Fresh session - all context is in prompt
         output_schema=MAGNITUDE_SCHEMA,
     )
 
