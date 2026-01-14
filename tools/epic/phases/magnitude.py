@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..claude_client import ClaudeClient
-from ..prompts import MAGNITUDE_ANALYSIS, format_requirements
+from ..prompts import MAGNITUDE_ANALYSIS, EPIC_EXECUTION_CONTEXT, format_requirements
 from ..state import EpicState, Phase, Magnitude
 
 logger = logging.getLogger("epic")
@@ -61,6 +61,7 @@ Evaluate whether THIS subtask still needs further decomposition.
 """
 
     prompt = MAGNITUDE_ANALYSIS.format(
+        epic_context=EPIC_EXECUTION_CONTEXT,
         problem_description=state.problem.description,
         requirements=format_requirements(state.problem.requirements),
         solution_approach=state.research.solution_approach,
@@ -90,16 +91,25 @@ Evaluate whether THIS subtask still needs further decomposition.
         state.phase = Phase.EXECUTE
 
 
+class MagnitudeError(Exception):
+    """Raised when magnitude analysis fails."""
+    pass
+
+
 def parse_magnitude_response(data: dict[str, Any] | None) -> tuple[Magnitude, int]:
     """Parse magnitude classification from structured JSON response."""
     if data is None:
-        logger.warning("  → No structured output received, defaulting to LARGE (safe fallback)")
-        return Magnitude.LARGE, 5
+        raise MagnitudeError(
+            "No structured output received from Claude. "
+            "Claude must use the StructuredOutput tool to respond."
+        )
 
     magnitude_str = data.get("magnitude", "").upper()
     if magnitude_str not in ("SMALL", "LARGE"):
-        logger.warning(f"  → Invalid magnitude '{magnitude_str}', defaulting to LARGE (safe fallback)")
-        return Magnitude.LARGE, 5
+        raise MagnitudeError(
+            f"Invalid magnitude '{magnitude_str}' in structured output. "
+            f"Expected 'SMALL' or 'LARGE'. Got: {data}"
+        )
 
     magnitude = Magnitude(magnitude_str)
 
