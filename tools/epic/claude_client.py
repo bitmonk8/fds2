@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import os
+
+# Disable Claude Code auto-updater to prevent mid-session update interference
+os.environ['DISABLE_AUTOUPDATER'] = '1'
+
 import asyncio
 import logging
 import time
