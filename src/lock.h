@@ -26,6 +26,8 @@
  *	@{
  */
 
+namespace fds::internal {
+
 	/**	The information we store in a single slot of the reader table.
 	 *	In addition to a transaction ID, we also record the process and
 	 *	thread ID that owns a slot, so that we can detect stale information,
@@ -145,6 +147,8 @@ struct FDS_txninfo {
 	FDS_reader	mti_readers[1];
 };
 
+} // namespace fds::internal
+
 	/** Lockfile format signature: version, features and field layout */
 // Lock file format signature - encodes version and structural layout for compatibility checking
 #define FDS_LOCK_FORMAT \
@@ -169,6 +173,8 @@ struct FDS_txninfo {
 		LOG2_MOD(ALIGNOF2(pthread_mutex_t), 5) + \
 		sizeof(pthread_mutex_t) / 4U % 22 * 5)
 #endif
+
+namespace fds::internal {
 
 // Lock descriptor bitmask - encodes all structural parameters that must match between processes
 // Different values indicate incompatible lock file layouts (mutex type, sizes, alignment)
@@ -198,5 +204,10 @@ enum {
 	+ (((FDS_PIDLOCK) != 0)   << 17)
 	/* 18 bits total: Must be <= (32 - FDS_LOCK_VERSION_BITS). */
 };
+
+} // namespace fds::internal
+
+// Bring FDS_lock_desc into global scope for use in FDS_LOCK_FORMAT macro
+using fds::internal::FDS_lock_desc;
 
 /** @} */
