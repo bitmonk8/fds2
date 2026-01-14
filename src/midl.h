@@ -31,10 +31,6 @@
 
 #include <cstring>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 /** @defgroup internal	LMDB Internals
  *	@{
  */
@@ -227,9 +223,5 @@ int fds_mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
 #endif /* FDS_VL32 */
 /** @} */
 /** @} */
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif	/* _FDS_MIDL_H_ */
