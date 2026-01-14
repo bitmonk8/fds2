@@ -85,6 +85,8 @@ int fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg);
  * Internal DBI Function Declarations
  *============================================================================*/
 
+namespace fds::internal {
+
 /** Add all the DB's pages to the free list.
  * @param[in] mc Cursor on the DB to free.
  * @param[in] subs non-Zero to check for sub-DBs in this DB.
@@ -109,4 +111,12 @@ void fds_default_cmp(FDS_txn *txn, FDS_tid dbi);
  * @param[in] flags Delete operation flags.
  * @return 0 on success, non-zero on failure.
  */
+int fds_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);
+
+} // namespace fds::internal
+
+// Global scope declarations for backward compatibility with existing implementations
+// TODO: Remove these once dbi.cpp is wrapped in namespace fds::internal
+int fds_table_drop0(FDS_cursor *mc, int subs);
+void fds_default_cmp(FDS_txn *txn, FDS_tid dbi);
 int fds_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);
