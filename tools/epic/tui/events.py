@@ -165,10 +165,11 @@ class ExecuteSubPhaseStarted(Message):
 class ExecuteSubPhaseCompleted(Message):
     """Emitted when an execute sub-phase completes."""
 
-    def __init__(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+    def __init__(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
         self.task_id = task_id
         self.sub_phase = sub_phase
         self.duration_ms = duration_ms
+        self.success = success
         super().__init__()
 
 
