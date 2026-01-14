@@ -82,7 +82,7 @@ class EventEmitter(ABC):
         """Emit when an execute sub-phase begins."""
 
     @abstractmethod
-    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
         """Emit when an execute sub-phase completes."""
 
     @abstractmethod
@@ -190,7 +190,7 @@ class NullEmitter(EventEmitter):
     def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
         pass
 
-    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
         pass
 
     def verify_step_started(self, task_id: str, step_name: str) -> None:
@@ -322,10 +322,10 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(ExecuteSubPhaseStarted(task_id, sub_phase))
 
-    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int) -> None:
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
         from .tui.events import ExecuteSubPhaseCompleted
 
-        self.app.post_message(ExecuteSubPhaseCompleted(task_id, sub_phase, duration_ms))
+        self.app.post_message(ExecuteSubPhaseCompleted(task_id, sub_phase, duration_ms, success))
 
     def verify_step_started(self, task_id: str, step_name: str) -> None:
         from .tui.events import VerifyStepStarted
