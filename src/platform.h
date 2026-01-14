@@ -208,7 +208,13 @@ typedef pthread_mutex_t *fds_mutexref_t;
 #define LOCK_MUTEX(rc, env, mutex) \
 	(((rc) = LOCK_MUTEX0(mutex)) && \
 	 ((rc) = fds_mutex_failed(env, mutex, rc)))
-// Purpose: Handle robust mutex failure (EOWNERDEAD) by recovering or aborting
+/** Handle #LOCK_MUTEX0() failure.
+ * Try to repair the lock file if the mutex owner died.
+ * @param[in] env The environment handle.
+ * @param[in] mutex LOCK_MUTEX0() mutex.
+ * @param[in] rc LOCK_MUTEX0() error (nonzero).
+ * @return 0 on success with the mutex locked, or an error code on failure.
+ */
 int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))

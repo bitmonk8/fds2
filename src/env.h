@@ -422,13 +422,3 @@ int fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
  */
 int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
 
-#ifdef FDS_ROBUST_SUPPORTED
-/** Handle #LOCK_MUTEX0() failure.
- * Try to repair the lock file if the mutex owner died.
- * @param[in] env The environment handle.
- * @param[in] mutex LOCK_MUTEX0() mutex.
- * @param[in] rc LOCK_MUTEX0() error (nonzero).
- * @return 0 on success with the mutex locked, or an error code on failure.
- */
-int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
-#endif
