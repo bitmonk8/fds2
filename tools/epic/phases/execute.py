@@ -146,6 +146,73 @@ async def run_execute(
                 duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
                 emitter.execute_sub_phase_completed(task_id, "Implement", duration_ms)
 
+            # 5b+: Quick build check (early failure detection)
+            logger.info("  → 5b+: Quick build check...")
+            sub_phase_start_build = datetime.now()
+            if emitter:
+                emitter.execute_sub_phase_started(task_id, "QuickBuild")
+
+            quick_build = subprocess.run(
+                ["python", "please.py", "build"],
+                capture_output=True,
+                text=True,
+                cwd=project_root,
+                timeout=120,  # 2 minute timeout for quick check
+            )
+
+            if emitter:
+                duration_ms = int((datetime.now() - sub_phase_start_build).total_seconds() * 1000)
+                emitter.execute_sub_phase_completed(
+                    task_id,
+                    "QuickBuild",
+                    duration_ms,
+                    success=(quick_build.returncode == 0)
+                )
+
+            if quick_build.returncode != 0:
+                # Build failed immediately - likely structural problem
+                error_summary = quick_build.stderr[:500] if quick_build.stderr else quick_build.stdout[:500]
+
+                # Check if this looks like a structural issue vs implementation bug
+                structural_indicators = [
+                    "undefined type",
+                    "undeclared identifier",
+                    "no member named",
+                    "use of undefined",
+                    "incomplete type",
+                    "no matching function",
+                    "cannot convert",
+                ]
+
+                is_structural = any(ind in error_summary.lower() for ind in structural_indicators)
+
+                if is_structural and attempt == 1:
+                    # First attempt with structural failure - likely infeasible subtask
+                    raise InfeasibleSubtaskError(
+                        f"Build failed with structural errors on first attempt. "
+                        f"This subtask may require changes that depend on later subtasks.\n"
+                        f"Error: {error_summary}"
+                    )
+                else:
+                    # Implementation bug - continue to fix cycle
+                    logger.warning(f"  → Build failed: {error_summary[:100]}...")
+                    if attempt < state.execution.max_verification_attempts:
+                        failures_file = write_temp_file(
+                            project_root, "quick_build_failure.txt",
+                            f"Build Output:\n{quick_build.stdout}\n\nBuild Errors:\n{quick_build.stderr}"
+                        )
+                        prompt = EXECUTE_FIX.format(
+                            failures_file=failures_file,
+                            implementation_summary=implementation_summary,
+                        )
+                        response = await claude.invoke(prompt, continue_session=True)
+                        implementation_summary = response.result
+                        continue
+                    else:
+                        raise ExecuteError(f"Build failed after {attempt} attempts: {error_summary}")
+
+            logger.info("  → Build passed, proceeding to verification")
+
             # 5c: Verify task requirements
             logger.info("  → 5c: Verifying task requirements...")
             sub_phase_start = datetime.now()
@@ -396,4 +463,9 @@ def perform_commit(message: str, project_root: Path) -> str:
 
 class ExecuteError(Exception):
     """Raised when execution fails."""
+    pass
+
+
+class InfeasibleSubtaskError(Exception):
+    """Raised when a subtask cannot be completed independently."""
     pass
