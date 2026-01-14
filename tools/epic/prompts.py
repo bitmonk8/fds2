@@ -278,11 +278,11 @@ For LARGE tasks, suggest a subtask_count between 2-10 based on complexity.
 
 RESPONSE FORMAT:
 You MUST respond using the StructuredOutput tool with this JSON schema:
-{
+{{
   "magnitude": "SMALL" or "LARGE",
   "reason": "brief explanation",
   "subtask_count": <number 2-10, only if LARGE>
-}
+}}
 
 Do NOT respond with natural language. Use the StructuredOutput tool immediately."""
 
