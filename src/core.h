@@ -41,6 +41,8 @@
 /** Max bytes to write in one call */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
+namespace fds::internal {
+
 /*
  * Function declarations are in domain-specific headers:
  * - Page functions: mdb_page.h
@@ -50,3 +52,5 @@
  * - Cursor functions: mdb_cursor.h
  * - Xcursor functions: mdb_xcursor.h
  */
+
+} // namespace fds::internal
