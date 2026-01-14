@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 # Disable Claude Code auto-updater to prevent mid-session update interference
 os.environ['DISABLE_AUTOUPDATER'] = '1'
@@ -27,6 +28,25 @@ MAX_RETRIES = 3
 RETRY_BASE_DELAY_S = 2.0
 RETRY_MAX_DELAY_S = 30.0
 
+# Pattern to extract exe path from "not found" errors
+EXE_PATH_PATTERN = re.compile(r'not found at[:\s]+([^\s\'"]+\.exe)', re.IGNORECASE)
+
+
+def extract_exe_path_from_error(error_msg: str) -> Path | None:
+    """Extract executable path from 'not found' error messages."""
+    match = EXE_PATH_PATTERN.search(error_msg)
+    if match:
+        return Path(match.group(1))
+    return None
+
+
+def check_exe_exists(error_msg: str) -> tuple[bool, Path | None]:
+    """Check if the exe mentioned in error message actually exists."""
+    exe_path = extract_exe_path_from_error(error_msg)
+    if exe_path and exe_path.exists():
+        return True, exe_path
+    return False, exe_path
+
 
 class ErrorCategory(Enum):
     """Categories for error handling and recovery."""
@@ -40,16 +60,25 @@ def categorize_error(error: Exception) -> tuple[ErrorCategory, bool, str]:
     """
     Analyze exception and return (category, is_retryable, recovery_hint).
     """
-    msg = str(error).lower()
+    msg = str(error)
+    msg_lower = msg.lower()
 
-    # Environment errors - not retryable
-    if "not found" in msg and ("exe" in msg or "executable" in msg or "claude" in msg):
+    # Check for "exe not found" errors - but verify if file actually exists
+    if "not found" in msg_lower and ("exe" in msg_lower or "executable" in msg_lower or "claude" in msg_lower):
+        exe_exists, exe_path = check_exe_exists(msg)
+        if exe_exists:
+            # File exists but SDK can't find it - likely transient (file lock, AV scan, etc.)
+            return (
+                ErrorCategory.TRANSIENT,
+                True,
+                f"SDK reports exe missing but file exists at {exe_path}. Retrying (possible file lock/AV scan).",
+            )
         return (
             ErrorCategory.ENVIRONMENT,
             False,
             "Claude SDK executable not found. Reinstall with: pip install --force-reinstall claude-agent-sdk",
         )
-    if "permission denied" in msg:
+    if "permission denied" in msg_lower:
         return (
             ErrorCategory.ENVIRONMENT,
             False,
@@ -57,19 +86,19 @@ def categorize_error(error: Exception) -> tuple[ErrorCategory, bool, str]:
         )
 
     # Transient errors - retryable
-    if any(x in msg for x in ["timeout", "timed out", "connection", "network"]):
+    if any(x in msg_lower for x in ["timeout", "timed out", "connection", "network"]):
         return (
             ErrorCategory.TRANSIENT,
             True,
             "Network or timeout error. Will retry.",
         )
-    if "rate limit" in msg or "429" in msg:
+    if "rate limit" in msg_lower or "429" in msg_lower:
         return (
             ErrorCategory.TRANSIENT,
             True,
             "Rate limited. Will retry with backoff.",
         )
-    if "temporary" in msg or "try again" in msg:
+    if "temporary" in msg_lower or "try again" in msg_lower:
         return (
             ErrorCategory.TRANSIENT,
             True,
@@ -77,7 +106,7 @@ def categorize_error(error: Exception) -> tuple[ErrorCategory, bool, str]:
         )
 
     # Default: assume transient and retryable for SDK errors
-    if "sdk error" in msg:
+    if "sdk error" in msg_lower:
         return (
             ErrorCategory.TRANSIENT,
             True,
@@ -172,6 +201,18 @@ class ClaudeClient:
                     # No more retries - add context and re-raise
                     e.category = category
                     e.recovery_hint = hint
+                    # Special case: exe exists but SDK still can't use it
+                    exe_exists, exe_path = check_exe_exists(str(e))
+                    if exe_exists:
+                        logger.error(
+                            f"SDK reports Claude Code not found, but exe EXISTS at: {exe_path}\n"
+                            f"This may be a file permission, antivirus, or SDK bug issue.\n"
+                            f"Try: pip install --force-reinstall claude-agent-sdk"
+                        )
+                        e.recovery_hint = (
+                            f"Exe exists at {exe_path} but SDK cannot access it. "
+                            f"Possible causes: file lock, antivirus, permissions, or SDK bug."
+                        )
                     raise
 
                 # Calculate backoff delay
