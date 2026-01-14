@@ -27,6 +27,12 @@
 #include "lock.h"
 #include "scope_exit.h"
 
+// Bring internal namespace types into scope for implementation.
+// Types like fds_copy, pgno_t, FDS_page, FDS_cursor, etc. are defined in
+// fds::internal namespace. Public API functions (fds_db_copy, fds_db_copyfd, etc.)
+// remain at global scope as they are part of the public interface.
+using namespace fds::internal;
+
 /** Limit of write size per call for copy operations */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
