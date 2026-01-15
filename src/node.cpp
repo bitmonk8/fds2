@@ -644,7 +644,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		unsigned int snum = cdst->mc_snum;
 		FDS_val bkey;
 		/* must find the lowest key below dst */
-		fds_cursor_copy(cdst, &mn);
+		cursor_copy(cdst, &mn);
 		const int searchRc = fds_page_search_lowest(&mn);
 		if (searchRc)
 			return searchRc;
@@ -751,7 +751,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			}
 			DPRINTF(("update separator for source page %" Yu" to [%s]",
 				csrc->mc_pg[csrc->mc_top]->mp_pgno, DKEY(&key)));
-			fds_cursor_copy(csrc, &mn);
+			cursor_copy(csrc, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
 			/* We want fds_rebalance to find mn when doing fixups */
@@ -782,7 +782,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			}
 			DPRINTF(("update separator for destination page %" Yu" to [%s]",
 				cdst->mc_pg[cdst->mc_top]->mp_pgno, DKEY(&key)));
-			fds_cursor_copy(cdst, &mn);
+			cursor_copy(cdst, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
 			/* We want fds_rebalance to find mn when doing fixups */

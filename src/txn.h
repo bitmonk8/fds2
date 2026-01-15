@@ -488,7 +488,7 @@ void fds_dbis_update(FDS_txn *txn, int keep);
  * @param[in] dst child transaction (destination)
  * @return 0 on success, non-zero on failure.
  */
-int fds_cursor_shadow(FDS_txn *src, FDS_txn *dst);
+int cursor_shadow(FDS_txn *src, FDS_txn *dst);
 
 /** Close this write txn's cursors, give parent txn's cursors back to parent.
  * @param[in] txn the transaction handle
@@ -504,5 +504,4 @@ using fds::internal::fds_txn_renew0;
 using fds::internal::fds_txn_commit_inner;
 using fds::internal::fds_txn_abort_inner;
 using fds::internal::fds_dbis_update;
-using fds::internal::fds_cursor_shadow;
 using fds::internal::fds_cursors_close;

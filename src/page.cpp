@@ -1065,7 +1065,7 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 
 		mc->mc_ki[mc->mc_top] = i;
 		{
-			const int rc = fds_cursor_push(mc, mp);
+			const int rc = cursor_push(mc, mp);
 			if (rc)
 				return rc;
 		}
@@ -1117,7 +1117,7 @@ fds_page_search_lowest(FDS_cursor *mc)
 
 	mc->mc_ki[mc->mc_top] = 0;
 	{
-		const int rc = fds_cursor_push(mc, mp);
+		const int rc = cursor_push(mc, mp);
 		if (rc)
 			return rc;
 	}
@@ -1135,7 +1135,7 @@ fds_page_search_lowest(FDS_cursor *mc)
  * @param[in] flags If FDS_PS_MODIFY is set, visited pages in the DB
  *   are touched (updated with new page numbers).
  *   If FDS_PS_FIRST or FDS_PS_LAST is set, find first or last leaf.
- *   This is used by #fds_cursor_first() and #fds_cursor_last().
+ *   This is used by #cursor_first() and #cursor_last().
  *   If FDS_PS_ROOTONLY set, just fetch root node, no further lookups.
  * @return 0 on success, non-zero on failure.
  */
@@ -1154,7 +1154,7 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 				FDS_cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return FDS_BAD_DBI;
-				fds_cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
+				cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
 				const int searchRc = fds_page_search(&mc2, &mc->mc_dbx->md_name, 0);
 				if (searchRc)
 					return searchRc;

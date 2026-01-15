@@ -311,7 +311,7 @@ fds_cursor_get(FDS_SET/FDS_FIRST/etc)
     └── Position updated in mc_pg[], mc_ki[]
 
 fds_cursor_put()
-    ├── fds_cursor_touch() - CoW dirty pages
+    ├── cursor_touch() - CoW dirty pages
     ├── mdb_node_add() - insert node
     └── mdb_page_split() [mdb_btree.cpp] if full
 ```

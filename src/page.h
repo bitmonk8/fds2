@@ -313,14 +313,12 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 namespace fds::internal {
 struct FDS_xcursor;  // Forward declaration
 
-int fds_cursor_push(FDS_cursor *mc, FDS_page *mp);
-void fds_cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
+int cursor_push(FDS_cursor *mc, FDS_page *mp);
+void cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
 } // namespace fds::internal
 
 // Backward compatibility using declarations for cursor functions
 using fds::internal::FDS_xcursor;
-using fds::internal::fds_cursor_push;
-using fds::internal::fds_cursor_init;
 /* Note: fds_node_search and fds_node_read are declared in mdb_node.h */
 
 namespace fds::internal {
@@ -502,11 +500,8 @@ namespace fds::internal {
 /** Unref all pages in cursor's stack.
  * @param[in] mc the cursor
  */
-void fds_cursor_unref(FDS_cursor *mc);
+void cursor_unref(FDS_cursor *mc);
 } // namespace fds::internal
-
-// Backward compatibility using declaration
-using fds::internal::fds_cursor_unref;
 
 /*----------------------------------------------------------------------------
  * VL32 Macro
@@ -567,7 +562,7 @@ using fds::internal::IS_SUBP;
 using fds::internal::OVPAGES;
 
 // Bring page functions (implemented in core.cpp) into global scope for backward compatibility
-// Note: fds_cursor_push, fds_cursor_init, fds_cursor_unref are implemented in cursor.cpp
+// Note: cursor_push, cursor_init, cursor_unref are implemented in cursor.cpp
 // Note: fds_page_search, fds_page_search_lowest, fds_page_search_root are implemented in page.cpp (using declarations above)
 using fds::internal::fds_page_malloc;
 using fds::internal::fds_page_free;

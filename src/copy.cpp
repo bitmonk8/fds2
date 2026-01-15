@@ -334,7 +334,7 @@ again:
 			/* Update parent if there is one */
 			FDS_node *const parentNode = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
 			SETPGNO(parentNode, mo->mp_pgno);
-			fds_cursor_pop(&mc);
+			cursor_pop(&mc);
 		} else {
 			/* Otherwise we're done */
 			*pg = mo->mp_pgno;
@@ -445,7 +445,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 		FDS_cursor mc;
 		FDS_val key = {};
 		FDS_val data = {};
-		fds_cursor_init(&mc, txn, FREE_TID, nullptr);
+		cursor_init(&mc, txn, FREE_TID, nullptr);
 		while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
 			freecount += *(FDS_ID *)data.mv_data;
 		if (rc != FDS_NOTFOUND) {

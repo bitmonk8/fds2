@@ -27,7 +27,7 @@
 #include "node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
 #include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
 #include "util.h"       /* For comparison functions */
-#include "btree.h"      /* For fds_cursor_copy */
+#include "btree.h"      /* For cursor_copy */
 #include "freelist.h"   /* For fds_midl_* functions */
 
 #if FDS_DEBUG
@@ -144,10 +144,10 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	key.mv_size = len;
 	key.mv_data = (void *)name;
 	FDS_cursor mc;
-	fds_cursor_init(&mc, txn, MAIN_TID, nullptr);
+	fds::internal::cursor_init(&mc, txn, MAIN_TID, nullptr);
 	FDS_val data;
 	int exact = 0;
-	int rc = fds_cursor_set(&mc, &key, &data, FDS_SET, &exact);
+	int rc = fds::internal::cursor_set(&mc, &key, &data, FDS_SET, &exact);
 	if (rc == FDS_SUCCESS) {
 		/* make sure this is actually a DB */
 		FDS_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
@@ -174,7 +174,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		data.mv_size = sizeof(FDS_dbi);
 		data.mv_data = &dummy;
 		WITH_CURSOR_TRACKING(mc,
-			rc = fds_cursor_put_inner(&mc, &key, &data, F_SUBDATA));
+			rc = fds::internal::cursor_put_inner(&mc, &key, &data, F_SUBDATA));
 		dbflag |= DB_DIRTY;
 	}
 
@@ -256,7 +256,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 		FDS_cursor mc;
 		FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
-		fds_cursor_init(&mc, txn, dbi, &mx);
+		cursor_init(&mc, txn, dbi, &mx);
 	}
 	return table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
 }
@@ -342,9 +342,9 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 		 */
 		if ((mc->mc_flags & C_SUB) ||
 			(!subs && !mc->mc_db->md_overflow_pages))
-			fds_cursor_pop(mc);
+			cursor_pop(mc);
 
-		fds_cursor_copy(mc, &mx);
+		fds::internal::cursor_copy(mc, &mx);
 #ifdef FDS_VL32
 		/* bump refcount for mx's pages */
 		for (unsigned int refIdx = 0; refIdx < mc->mc_snum; refIdx++)
@@ -414,7 +414,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 				break;
 			if (!do_pop) {
 				mc->mc_ki[mc->mc_top] = i;
-				rc = fds_cursor_sibling(mc, 1);
+				rc = cursor_sibling(mc, 1);
 				if (rc) {
 					if (rc != FDS_NOTFOUND) {
 						txn->mt_flags |= FDS_TXN_ERROR;
@@ -428,7 +428,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 				}
 			}
 			if (do_pop) {
-				fds_cursor_pop(mc);
+				cursor_pop(mc);
 				mc->mc_ki[0] = 0;
 				for (unsigned int level = 1; level < mc->mc_snum; level++) {
 					mc->mc_ki[level] = 0;
@@ -522,7 +522,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_xcursor mx;
 	FDS_cursor mc;
-	fds_cursor_init(&mc, txn, dbi, &mx);
+	cursor_init(&mc, txn, dbi, &mx);
 
 	FDS_val rdata;  /* Must be at function scope - xdata may point to it */
 	FDS_val *xdata = nullptr;
@@ -537,7 +537,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 	}
 
 	int exact = 0;
-	const int searchRc = fds_cursor_set(&mc, key, xdata, op, &exact);
+	const int searchRc = cursor_set(&mc, key, xdata, op, &exact);
 	if (searchRc == 0) {
 		/* let fds_page_split know about this cursor if needed:
 		 * delete will trigger a rebalance; if it needs to move
@@ -549,7 +549,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 		 */
 		mc.mc_next = txn->mt_cursors[dbi];
 		txn->mt_cursors[dbi] = &mc;
-		const int delRc = fds_cursor_del_inner(&mc, flags);
+		const int delRc = cursor_del_inner(&mc, flags);
 		txn->mt_cursors[dbi] = mc.mc_next;
 		return delRc;
 	}

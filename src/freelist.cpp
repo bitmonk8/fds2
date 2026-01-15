@@ -157,7 +157,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		if (op == FDS_FIRST) {	/* 1st iteration */
 			/* Prepare to fetch more and coalesce */
 			oldest = env->me_pgoldest;
-			fds_cursor_init(&m2, txn, FREE_TID, nullptr);
+			cursor_init(&m2, txn, FREE_TID, nullptr);
 #if (FDS_DEVEL) & 2	/* "& 2" so FDS_DEVEL=1 won't hide bugs breaking freeDB */
 			/* Use original snapshot. TODO: Should need less care in code
 			 * which modifies the database. Maybe we can delete some code?
@@ -309,7 +309,7 @@ fds_freelist_save(FDS_txn *txn)
 	pgno_t freecnt = 0, *mop;
 	ssize_t head_room = 0, total_room = 0, mop_len;
 
-	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
+	cursor_init(&mc, txn, FREE_TID, nullptr);
 
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
@@ -376,13 +376,13 @@ fds_freelist_save(FDS_txn *txn)
 		 * deleted, delete them and any we reserved for me_pghead.
 		 */
 		while (pglast < env->me_pglast) {
-			rc = fds_cursor_first(&mc, &key, nullptr);
+			rc = cursor_first(&mc, &key, nullptr);
 			if (rc)
 				return rc;
 			pglast = head_id = *(txnid_t *)key.mv_data;
 			total_room = head_room = 0;
 			fds_tassert(txn, pglast <= env->me_pglast);
-			rc = fds_cursor_del_inner(&mc, 0);
+			rc = cursor_del_inner(&mc, 0);
 			if (rc)
 				return rc;
 		}
@@ -402,7 +402,7 @@ fds_freelist_save(FDS_txn *txn)
 			do {
 				freecnt = free_pgs[0];
 				data.mv_size = FDS_IDL_SIZEOF(free_pgs);
-				rc = fds_cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
+				rc = cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
 				if (rc)
 					return rc;
 				/* Retry if mt_free_pgs[] grew during the Put() */
@@ -451,7 +451,7 @@ fds_freelist_save(FDS_txn *txn)
 		key.mv_size = sizeof(head_id);
 		key.mv_data = &head_id;
 		data.mv_size = (head_room + 1) * sizeof(pgno_t);
-		rc = fds_cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
+		rc = cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
 		if (rc)
 			return rc;
 		/* IDL is initially empty, zero out at least the length */
@@ -491,8 +491,8 @@ fds_freelist_save(FDS_txn *txn)
 		FDS_val key, data;
 
 		mop += mop_len;
-		rc = fds_cursor_first(&mc, &key, &data);
-		for (; !rc; rc = fds_cursor_next(&mc, &key, &data, FDS_NEXT)) {
+		rc = cursor_first(&mc, &key, &data);
+		for (; !rc; rc = cursor_next(&mc, &key, &data, FDS_NEXT)) {
 			txnid_t id = *(txnid_t *)key.mv_data;
 			ssize_t	len = (ssize_t)(data.mv_size / sizeof(FDS_ID)) - 1;
 			FDS_ID save;
@@ -506,7 +506,7 @@ fds_freelist_save(FDS_txn *txn)
 			data.mv_data = mop -= len;
 			save = mop[0];
 			mop[0] = len;
-			rc = fds_cursor_put_inner(&mc, &key, &data, FDS_CURRENT);
+			rc = cursor_put_inner(&mc, &key, &data, FDS_CURRENT);
 			mop[0] = save;
 			if (rc || !(mop_len -= len))
 				break;

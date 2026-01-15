@@ -33,13 +33,13 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 
 **Navigation Flow:**
 1. `mdb_page_search()` fills stack from root to target leaf
-2. `fds_cursor_sibling()` moves horizontally through tree
-3. `fds_cursor_push/pop()` manage stack during vertical movement
+2. `cursor_sibling()` moves horizontally through tree
+3. `cursor_push/pop()` manage stack during vertical movement
 
 **Write Operations:**
-- `fds_cursor_touch()` ensures all pages in stack are writable (COW from parent txn if needed)
-- `fds_cursor_put_inner()` handles node insertion, page splits, overflow pages
-- `fds_cursor_del0()` completes deletion after removing node, triggers rebalance
+- `cursor_touch()` ensures all pages in stack are writable (COW from parent txn if needed)
+- `cursor_put_inner()` handles node insertion, page splits, overflow pages
+- `cursor_del0()` completes deletion after removing node, triggers rebalance
 
 **Cursor Tracking:**
 - Write transactions track cursors via `txn->mt_cursors[dbi]` linked list

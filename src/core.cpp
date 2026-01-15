@@ -107,7 +107,7 @@ namespace fds::internal {
 /* cursor function declarations now in mdb_cursor.h */
 
 /* fds_del0, fds_table_drop0, fds_default_cmp now in mdb_dbi.cpp */
-/* fds_cursor_init now declared in mdb_page.h */
+/* cursor_init now declared in mdb_page.h */
 /* fds_xcursor_init0/1/2 now declared in mdb_xcursor.h */
 /* reader_check0 now in mdb_env.cpp */
 
@@ -175,7 +175,7 @@ fds_page_unref(FDS_txn *txn, FDS_page *mp)
 /* fds_db_sync0 now in mdb_env.cpp */
 /* fds_db_sync now in mdb_env.cpp */
 
-/* fds_cursor_shadow now in mdb_txn.cpp */
+/* cursor_shadow now in mdb_txn.cpp */
 /* fds_cursors_close now in mdb_txn.cpp */
 
 /* Pidlock_op enum and reader_pid() now in mdb_env.h/cpp */
@@ -207,7 +207,7 @@ fds_page_unref(FDS_txn *txn, FDS_page *mp)
 
 #if 0
 void
-fds_cursor_adjust(FDS_cursor *mc, func)
+cursor_adjust(FDS_cursor *mc, func)
 {
 	FDS_cursor *m2;
 
@@ -575,7 +575,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
 //   FDS_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
-// Internal: Uses temporary cursor with fds_cursor_set(FDS_SET). Cursor is stack-allocated with xcursor
+// Internal: Uses temporary cursor with cursor_set(FDS_SET). Cursor is stack-allocated with xcursor
 //   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
 int
 fds_get(FDS_txn *txn, FDS_tid dbi,
@@ -593,9 +593,9 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_cursor mc;
 	FDS_xcursor mx;
-	fds_cursor_init(&mc, txn, dbi, &mx);
+	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
-	const int rc = fds_cursor_set(&mc, key, data, FDS_SET, &exact);
+	const int rc = fds::internal::cursor_set(&mc, key, data, FDS_SET, &exact);
 	/* unref all the pages when FDS_VL32 - caller must copy the data
 	 * before doing anything else
 	 */
@@ -789,7 +789,7 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 //   FDS_NODUPDATA (don't add duplicate data in DUPSORT db), FDS_RESERVE (allocate space, return pointer),
 //   FDS_APPEND/FDS_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
-//   delegates to fds_cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
+//   delegates to cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
 fds_put(FDS_txn *txn, FDS_tid dbi,
     FDS_val *key, FDS_val *data, unsigned int flags)
@@ -810,10 +810,10 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, dval(txn, dbi, data, dbuf), flags));
-	fds_cursor_init(&mc, txn, dbi, &mx);
+	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];
 	txn->mt_cursors[dbi] = &mc;
-	const int rc = fds_cursor_put_inner(&mc, key, data, flags);
+	const int rc = fds::internal::cursor_put_inner(&mc, key, data, flags);
 	txn->mt_cursors[dbi] = mc.mc_next;
 	return rc;
 }

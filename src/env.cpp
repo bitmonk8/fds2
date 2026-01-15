@@ -20,7 +20,7 @@
 #include "env.h"
 #include "page.h"    /* For FDS_page, FDS_node, page macros */
 #include "node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
-#include "cursor.h"  /* For FDS_cursor, fds_cursor_init, fds_cursor_sibling */
+#include "cursor.h"  /* For FDS_cursor, cursor_init, cursor_sibling */
 #include "xcursor.h" /* For FDS_xcursor */
 #include "util.h"    /* For fds_strerror */
 #include "scope_exit.h" /* For fds::internal::make_scope_exit - RAII cleanup */
@@ -254,7 +254,7 @@ static void audit(FDS_txn *txn)
 	FDS_ID freecount = 0;
 	int rc;
 
-	fds_cursor_init(&mc, txn, FREE_TID, nullptr);
+	cursor_init(&mc, txn, FREE_TID, nullptr);
 	while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
 		freecount += *(FDS_ID *)data.mv_data;
 	fds_tassert(txn, rc == FDS_NOTFOUND);
@@ -264,7 +264,7 @@ static void audit(FDS_txn *txn)
 		FDS_xcursor mx;
 		if (!(txn->mt_dbflags[i] & DB_VALID))
 			continue;
-		fds_cursor_init(&mc, txn, i, &mx);
+		cursor_init(&mc, txn, i, &mx);
 		if (txn->mt_dbs[i].md_root == P_INVALID)
 			continue;
 		count += txn->mt_dbs[i].md_branch_pages +
@@ -272,7 +272,7 @@ static void audit(FDS_txn *txn)
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
 			rc = fds_page_search(&mc, nullptr, FDS_PS_FIRST);
-			for (; rc == FDS_SUCCESS; rc = fds_cursor_sibling(&mc, 1)) {
+			for (; rc == FDS_SUCCESS; rc = cursor_sibling(&mc, 1)) {
 				FDS_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
 					FDS_node *const leaf = NODEPTR(mp, j);

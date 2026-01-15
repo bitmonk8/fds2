@@ -42,7 +42,7 @@ namespace fds::internal {
 //           for rollback if child aborts.
 /** Back up parent txn's cursors, then grab the originals for tracking */
 int
-fds_cursor_shadow(FDS_txn *src, FDS_txn *dst)
+cursor_shadow(FDS_txn *src, FDS_txn *dst)
 {
 	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
 		FDS_cursor *mc = src->mt_cursors[i];
@@ -411,7 +411,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 				rc = ENOMEM;
 		}
 		if (!rc)
-			rc = fds_cursor_shadow(parent, txn);
+			rc = fds::internal::cursor_shadow(parent, txn);
 		if (rc)
 			fds_txn_end(txn, FDS_END_FAIL_BEGINCHILD);
 	} else { /* FDS_RDONLY */
@@ -874,7 +874,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	/* Update DB root pointers */
 	if (txn->mt_numdbs > CORE_DBS) {
 		FDS_cursor mc;
-		fds_cursor_init(&mc, txn, MAIN_TID, nullptr);
+		cursor_init(&mc, txn, MAIN_TID, nullptr);
 		FDS_val data;
 		data.mv_size = sizeof(FDS_dbi);
 		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
