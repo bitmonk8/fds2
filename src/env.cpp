@@ -719,7 +719,7 @@ fds_db_set_mapsize(FDS_db *env, fds::size_t size)
 	if (env->me_map) {
 		if (env->me_txn)
 			return EINVAL;
-		FDS_meta *const meta = fds_db_pick_meta(env);
+		FDS_meta *const meta = db_pick_meta(env);
 		if (!size)
 			size = meta->mm_mapsize;
 		{
@@ -947,7 +947,7 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-fds_db_read_header(FDS_db *env, int prev, FDS_meta *meta)
+db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 {
 	FDS_metabuf pbuf;
 	enum { Size = sizeof(pbuf) };
@@ -1007,7 +1007,7 @@ fds_db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 // Internal: Sets FREE_TID flags to FDS_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
 /** Fill in most of the zeroed #FDS_meta for an empty database environment */
 void ESECT
-fds_db_init_meta0(FDS_db *env, FDS_meta *meta)
+db_init_meta0(FDS_db *env, FDS_meta *meta)
 {
 	meta->mm_magic = FDS_MAGIC;
 	meta->mm_version = FDS_DATA_VERSION;
@@ -1030,7 +1030,7 @@ fds_db_init_meta0(FDS_db *env, FDS_meta *meta)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-fds_db_init_meta(FDS_db *env, FDS_meta *meta)
+db_init_meta(FDS_db *env, FDS_meta *meta)
 {
 #ifdef _WIN32
 	DWORD len;
@@ -1085,7 +1085,7 @@ namespace fds::internal {
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_db_write_meta(FDS_txn* txn)
+db_write_meta(FDS_txn* txn)
 {
 	const int toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
@@ -1218,7 +1218,7 @@ fds_db_write_meta(FDS_txn* txn)
 	return success_exit();
 }
 
-} // namespace fds::internal (fds_db_write_meta)
+} // namespace fds::internal (db_write_meta)
 
 // Purpose: Select the active meta page (newest transaction) for read operations.
 // Public: Called at transaction start to get current database snapshot.
@@ -1229,7 +1229,7 @@ fds_db_write_meta(FDS_txn* txn)
  * @return newest #FDS_meta.
  */
 FDS_meta *
-fds_db_pick_meta(const FDS_db *env)
+db_pick_meta(const FDS_db *env)
 {
 	FDS_meta *const *metas = env->me_metas;
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
@@ -1247,7 +1247,7 @@ namespace fds::internal {
 // Internal: WRITEMAP uses msync (MS_ASYNC if FDS_MAPASYNC and !force, else MS_SYNC).
 //   Non-WRITEMAP uses fdatasync. On macOS/Windows, WRITEMAP also needs fdatasync after msync.
 int
-fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
+db_sync0(FDS_db *env, int force, pgno_t numpgs)
 {
 	int rc = 0;
 	if (env->me_flags & FDS_RDONLY)
@@ -1285,12 +1285,12 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 // Purpose: Flush all committed data to disk for durability.
 // Public: API function. force=1 always syncs; force=0 syncs only if FDS_NOSYNC not set.
 //         Returns 0 on success, EACCES if read-only. Call after commits if using FDS_NOSYNC.
-// Internal: Delegates to fds_db_sync0 with page count from current meta page.
+// Internal: Delegates to db_sync0 with page count from current meta page.
 int
 fds_db_sync(FDS_db *env, int force)
 {
-	FDS_meta *const m = fds_db_pick_meta(env);
-	return fds_db_sync0(env, force, m->mm_last_pg+1);
+	FDS_meta *const m = db_pick_meta(env);
+	return db_sync0(env, force, m->mm_last_pg+1);
 }
 
 namespace fds::internal {
@@ -1403,7 +1403,7 @@ int ESECT
 fds_db_share_locks(FDS_db *env, int *excl)
 {
 	int rc = 0;
-	FDS_meta *const meta = fds_db_pick_meta(env);
+	FDS_meta *const meta = db_pick_meta(env);
 
 	env->me_txns->mti_txnid = meta->mm_txnid;
 
@@ -1864,7 +1864,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
 //   2. Linux ext3/4: checks kernel version for broken fdatasync, sets FDS_FSYNCONLY if needed
-//   3. Reads meta page header (fds_db_read_header); if ENOENT, initializes new environment
+//   3. Reads meta page header (db_read_header); if ENOENT, initializes new environment
 //   4. Validates/sets me_mapsize: config value, meta value, or minimum for committed data
 //   5. For new env without FIXEDMAP: writes initial meta pages before mapping (crash safety)
 //   6. Memory-maps data file (fds_db_map), sets up me_metas pointers
@@ -1950,7 +1950,7 @@ fds_db_open2(FDS_db *env, int prev)
 	}
 #endif
 
-	const int readHeaderRc = fds_db_read_header(env, prev, &meta);
+	const int readHeaderRc = db_read_header(env, prev, &meta);
 	if (readHeaderRc != 0) {
 		if (readHeaderRc != ENOENT)
 			return readHeaderRc;
@@ -1960,7 +1960,7 @@ fds_db_open2(FDS_db *env, int prev)
 		if (env->me_psize > MAX_PAGESIZE)
 			env->me_psize = MAX_PAGESIZE;
 		memset(&meta, 0, sizeof(meta));
-		fds_db_init_meta0(env, &meta);
+		db_init_meta0(env, &meta);
 		meta.mm_mapsize = DEFAULT_MAPSIZE;
 	} else {
 		env->me_psize = meta.mm_psize;
@@ -1988,7 +1988,7 @@ fds_db_open2(FDS_db *env, int prev)
 		 * program might end up doing that - one with a memory layout
 		 * and map address which does not suit the main program.
 		 */
-		rc = fds_db_init_meta(env, &meta);
+		rc = db_init_meta(env, &meta);
 		if (rc)
 			return rc;
 		newenv = 0;
@@ -2012,7 +2012,7 @@ fds_db_open2(FDS_db *env, int prev)
 	if (newenv) {
 		if (flags & FDS_FIXEDMAP)
 			meta.mm_address = env->me_map;
-		const int initMetaRc = fds_db_init_meta(env, &meta);
+		const int initMetaRc = db_init_meta(env, &meta);
 		if (initMetaRc != FDS_SUCCESS) {
 			return initMetaRc;
 		}
@@ -2031,7 +2031,7 @@ fds_db_open2(FDS_db *env, int prev)
 
 #if FDS_DEBUG
 	{
-		FDS_meta *const debugMeta = fds_db_pick_meta(env);
+		FDS_meta *const debugMeta = db_pick_meta(env);
 		FDS_dbi *const db = &debugMeta->mm_dbs[MAIN_TID];
 
 		DPRINTF(("opened database version %u, pagesize %u",
@@ -2459,7 +2459,7 @@ fds_table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
 // Purpose: Return statistics about the main database in the environment.
 // Public: Fills FDS_stat with page size, B-tree depth, page counts, and entry count.
 //         Returns EINVAL if env or arg is nullptr. Stats reflect latest committed txn.
-// Internal: Reads from current meta page (fds_db_pick_meta). No locking - provides
+// Internal: Reads from current meta page (db_pick_meta). No locking - provides
 //           snapshot view. For stats on named databases, use fds_table_stat() instead.
 int ESECT
 fds_db_stat(FDS_db *env, FDS_stat *arg)
@@ -2467,7 +2467,7 @@ fds_db_stat(FDS_db *env, FDS_stat *arg)
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
 
-	FDS_meta *const meta = fds_db_pick_meta(env);
+	FDS_meta *const meta = db_pick_meta(env);
 
 	return fds_table_stat0(env, &meta->mm_dbs[MAIN_TID], arg);
 }
@@ -2484,7 +2484,7 @@ fds_db_info(FDS_db *env, FDS_dbinfo *arg)
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
 
-	FDS_meta *const meta = fds_db_pick_meta(env);
+	FDS_meta *const meta = db_pick_meta(env);
 	arg->me_mapaddr = meta->mm_address;
 	arg->me_last_pgno = meta->mm_last_pg;
 	arg->me_last_txnid = meta->mm_txnid;
@@ -2699,7 +2699,7 @@ fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 			/* Keep mti_txnid updated, otherwise next writer can
 			 * overwrite data which latest meta page refers to.
 			 */
-			FDS_meta *const meta = fds_db_pick_meta(env);
+			FDS_meta *const meta = db_pick_meta(env);
 			env->me_txns->mti_txnid = meta->mm_txnid;
 			/* env is hosed if the dead thread was ours */
 			if (env->me_txn) {

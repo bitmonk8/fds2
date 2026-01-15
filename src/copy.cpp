@@ -425,7 +425,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	mp->mp_pgno = 0;
 	mp->mp_flags = P_META;
 	FDS_meta* mm = (FDS_meta *)METADATA(mp);
-	fds_db_init_meta0(env, mm);
+	db_init_meta0(env, mm);
 	mm->mm_address = env->me_metas[0]->mm_address;
 
 	mp = (FDS_page *)(my.mc_wbuf[0] + env->me_psize);

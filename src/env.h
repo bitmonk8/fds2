@@ -358,14 +358,14 @@ int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
  * @param[in] numpgs Number of pages to sync.
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_sync0(FDS_db *env, int force, pgno_t numpgs);
+int db_sync0(FDS_db *env, int force, pgno_t numpgs);
 
 /** Write transaction meta data to commit the transaction.
  * Called by fds_txn_commit (in mdb_txn.inc).
  * @param[in] txn The transaction handle.
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_write_meta(FDS_txn *txn);
+int db_write_meta(FDS_txn *txn);
 
 /*============================================================================
  * Locking and Setup Function Declarations
@@ -500,8 +500,8 @@ using fds::internal::fds_db_map;
 using fds::internal::nt2win32;
 using fds::internal::utf8_to_utf16;
 #endif
-using fds::internal::fds_db_sync0;
-using fds::internal::fds_db_write_meta;
+using fds::internal::db_sync0;
+using fds::internal::db_write_meta;
 using fds::internal::fds_db_reader_dest;
 using fds::internal::fds_db_share_locks;
 using fds::internal::fds_db_excl_lock;

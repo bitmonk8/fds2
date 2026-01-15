@@ -129,26 +129,26 @@ struct FDS_db;
  * @param[out] meta address of where to store the meta information
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_read_header(FDS_db *env, int prev, fds::internal::FDS_meta *meta);
+int ESECT db_read_header(FDS_db *env, int prev, fds::internal::FDS_meta *meta);
 
 /** Pick the meta page with the newest txnid (or oldest if FDS_PREVSNAPSHOT).
  * @param[in] env the environment handle
  * @return pointer to the chosen meta page
  */
-fds::internal::FDS_meta *fds_db_pick_meta(const FDS_db *env);
+fds::internal::FDS_meta *db_pick_meta(const FDS_db *env);
 
 /** Fill in most of the zeroed #FDS_meta for an empty database environment.
  * @param[in] env the environment handle
  * @param[in,out] meta the meta structure to initialize
  */
-void ESECT fds_db_init_meta0(FDS_db *env, fds::internal::FDS_meta *meta);
+void ESECT db_init_meta0(FDS_db *env, fds::internal::FDS_meta *meta);
 
 /** Write the environment parameters of a freshly created DB environment.
  * @param[in] env the environment handle
  * @param[in] meta the #FDS_meta to write
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_init_meta(FDS_db *env, fds::internal::FDS_meta *meta);
+int ESECT db_init_meta(FDS_db *env, fds::internal::FDS_meta *meta);
 
 // Backward compatibility - will be removed after full namespace migration
 using fds::internal::FDS_dbi;

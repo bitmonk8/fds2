@@ -148,7 +148,7 @@ fds_txn_renew0(FDS_txn *txn)
 
 	if ((flags &= FDS_TXN_RDONLY) != 0) {
 		if (!ti) {
-			meta = fds_db_pick_meta(env);
+			meta = db_pick_meta(env);
 			txn->mt_txnid = meta->mm_txnid;
 			txn->mt_u.reader = nullptr;
 		} else {
@@ -211,7 +211,7 @@ fds_txn_renew0(FDS_txn *txn)
 				r->mr_txnid = ti->mti_txnid;
 			while(r->mr_txnid != ti->mti_txnid);
 			if (!r->mr_txnid && (env->me_flags & FDS_RDONLY)) {
-				meta = fds_db_pick_meta(env);
+				meta = db_pick_meta(env);
 				r->mr_txnid = meta->mm_txnid;
 			} else {
 				meta = env->me_metas[r->mr_txnid & 1];
@@ -229,7 +229,7 @@ fds_txn_renew0(FDS_txn *txn)
 			txn->mt_txnid = ti->mti_txnid;
 			meta = env->me_metas[txn->mt_txnid & 1];
 		} else {
-			meta = fds_db_pick_meta(env);
+			meta = db_pick_meta(env);
 			txn->mt_txnid = meta->mm_txnid;
 		}
 		txn->mt_txnid++;
@@ -919,7 +919,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	}
 
 	if (!F_ISSET(txn->mt_flags, FDS_TXN_NOSYNC)) {
-		int rc = fds_db_sync0(env, 0, txn->mt_next_pgno);
+		int rc = db_sync0(env, 0, txn->mt_next_pgno);
 		if (rc) {
 			fds_txn_abort_inner(txn);
 			return rc;
@@ -927,7 +927,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	}
 
 	{
-		int rc = fds_db_write_meta(txn);
+		int rc = db_write_meta(txn);
 		if (rc) {
 			fds_txn_abort_inner(txn);
 			return rc;
