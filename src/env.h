@@ -71,16 +71,16 @@ struct FDS_db {
 	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
 	fds::size_t	me_mapsize;		/**< size of the data memory map */
 	FDS_OFF_T	me_size;		/**< current file size */
-	pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
+	fds::internal::pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
 	FDS_dbx		*me_dbxs;		/**< array of static DB info */
 	uint16_t	*me_dbflags;	/**< array of flags from FDS_dbi.md_flags */
 	unsigned int	*me_dbiseqs;	/**< array of dbi sequence numbers */
 	pthread_key_t	me_txkey;	/**< thread-key for readers */
-	txnid_t		me_pgoldest;	/**< ID of oldest reader last time we looked */
+	fds::internal::txnid_t		me_pgoldest;	/**< ID of oldest reader last time we looked */
 	FDS_pgstate	me_pgstate;		/**< state of old pages from freeDB */
 #	define		me_pglast	me_pgstate.mf_pglast
 #	define		me_pghead	me_pgstate.mf_pghead
-	FDS_page	*me_dpages;		/**< list of malloc'd blocks for re-use */
+	fds::internal::FDS_page	*me_dpages;		/**< list of malloc'd blocks for re-use */
 	/** IDL of pages that became unused in a write txn */
 	FDS_IDL		me_free_pgs;
 	/** ID2L of pages written during a write txn. Length FDS_IDL_UM_SIZE. */
