@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import logging
 import re
 from pathlib import Path
-from typing import Callable
+from typing import Callable, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
 from ..prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE
 from ..state import EpicState, Phase
-
-logger = logging.getLogger("epic")
 
 
 async def run_requirements_capture(
@@ -20,6 +20,7 @@ async def run_requirements_capture(
     claude: ClaudeClient,
     user_input_fn: Callable[[str], str],
     user_output_fn: Callable[[str], None],
+    emitter: "EventEmitter",
 ) -> None:
     """
     Phase 0: Requirements Capture
@@ -28,7 +29,7 @@ async def run_requirements_capture(
     Gathers problem description (if not provided) and requirements.
     Produces a markdown file with WHY, WHAT, and success criteria.
     """
-    logger.info("Phase 0: Requirements Capture")
+    emitter.activity_update("Phase 0: Requirements Capture")
 
     # Choose initial prompt based on whether we have a problem description
     if state.problem.description:
@@ -40,7 +41,7 @@ async def run_requirements_capture(
     conversation_history: list[str] = []  # Track for extracting problem description
 
     while True:
-        logger.info("  → Invoking Claude Code...")
+        emitter.activity_update("Invoking Claude Code...")
         response = await claude.invoke(prompt, continue_session=continue_session)
         continue_session = True
 
@@ -48,7 +49,7 @@ async def run_requirements_capture(
 
         # Check if agent wants to finalize
         if "READY_TO_FINALIZE" in result:
-            logger.info("  → Agent ready to finalize document")
+            emitter.activity_update("Agent ready to finalize document")
             break
 
         # Extract message for user
@@ -64,7 +65,7 @@ async def run_requirements_capture(
             prompt = CAPTURE_FOLLOWUP.format(user_response=user_response)
         else:
             # Unexpected format, show raw and continue
-            logger.warning("  → Unexpected response format")
+            emitter.log_message("WARNING", "Unexpected response format")
             user_output_fn(f"\n{result}\n")
             conversation_history.append(f"Agent: {result}")
             user_response = user_input_fn("> ")
@@ -72,7 +73,7 @@ async def run_requirements_capture(
             prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
 
     # Finalization: generate document and get approval
-    logger.info("  → Generating requirements document")
+    emitter.activity_update("Generating requirements document")
     response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True)
     result = response.result.strip()
 
@@ -80,7 +81,7 @@ async def run_requirements_capture(
     doc_content, filename = parse_document(result)
 
     if not doc_content:
-        logger.warning("  → Failed to parse document, using raw response")
+        emitter.log_message("WARNING", "Failed to parse document, using raw response")
         doc_content = result
         filename = generate_filename(state.problem.description)
 
@@ -138,7 +139,7 @@ async def run_requirements_capture(
         title = extract_title(doc_content)
         if title:
             state.problem.description = title
-            logger.info(f"  → Problem description set from document: {title}")
+            emitter.activity_update(f"Problem description set from document: {title}")
         elif conversation_history:
             # Fallback: use first substantive user response
             for entry in conversation_history:
@@ -150,11 +151,11 @@ async def run_requirements_capture(
     doc_path = project_root / filename
     doc_path.write_text(doc_content, encoding="utf-8")
     state.problem.requirements_document_path = filename
-    logger.info(f"  → Requirements document written to {filename}")
+    emitter.activity_update(f"Requirements document written to {filename}")
 
     # Advance to next phase
     state.phase = Phase.SETUP
-    logger.info("  → Requirements capture complete")
+    emitter.activity_update("Requirements capture complete")
 
 
 def parse_agent_message(response: str) -> str | None:

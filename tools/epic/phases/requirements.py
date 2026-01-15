@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-import logging
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
 from ..prompts import REQUIREMENTS_EXTRACT
 from ..state import EpicState, Phase
-
-logger = logging.getLogger("epic")
 
 
 async def run_requirements(
@@ -19,19 +20,20 @@ async def run_requirements(
     claude: ClaudeClient,
     user_input_fn,
     user_output_fn,
+    emitter: "EventEmitter",
 ) -> None:
     """
     Phase 2: Requirements Extraction
 
     Extract requirements from the requirements document created in Phase 0.
     """
-    logger.info("Phase 2: Requirements Extraction")
+    emitter.activity_update("Phase 2: Requirements Extraction")
 
     # Check if we have a requirements document
     if state.problem.requirements_document_path:
         doc_path = project_root / state.problem.requirements_document_path
         if doc_path.exists():
-            logger.info(f"  → Reading requirements from {state.problem.requirements_document_path}")
+            emitter.activity_update(f"Reading requirements from {state.problem.requirements_document_path}")
             doc_content = doc_path.read_text(encoding="utf-8")
 
             # Use Claude to extract structured requirements
@@ -47,19 +49,19 @@ async def run_requirements(
                 state.problem.requirements = requirements
                 state.problem.user_approved = True
                 state.phase = Phase.RESEARCH
-                logger.info(f"  → Extracted {len(requirements)} requirements")
+                emitter.activity_update(f"Extracted {len(requirements)} requirements")
                 return
             else:
-                logger.warning("  → Failed to extract requirements, using document as single requirement")
+                emitter.log_message("WARNING", "Failed to extract requirements, using document as single requirement")
                 state.problem.requirements = [f"Implement as specified in {state.problem.requirements_document_path}"]
                 state.problem.user_approved = True
                 state.phase = Phase.RESEARCH
                 return
         else:
-            logger.warning(f"  → Requirements document not found: {doc_path}")
+            emitter.log_message("WARNING", f"Requirements document not found: {doc_path}")
 
     # Fallback: no document, use problem description directly
-    logger.info("  → No requirements document, using problem description")
+    emitter.activity_update("No requirements document, using problem description")
     state.problem.requirements = [state.problem.description]
     state.problem.user_approved = True
     state.phase = Phase.RESEARCH

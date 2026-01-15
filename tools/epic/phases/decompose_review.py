@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import logging
 import re
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
 from ..state import EpicState, SubtaskState
-
-logger = logging.getLogger("epic")
 
 DECOMPOSE_REVIEW_PROMPT = """Review this task decomposition for atomicity violations.
 
@@ -55,6 +55,7 @@ async def review_decomposition(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
+    emitter: "EventEmitter | None" = None,
 ) -> Tuple[bool, str]:
     """
     Review decomposition for atomicity violations.
@@ -71,10 +72,11 @@ async def review_decomposition(
         subtask_list=subtask_list,
     )
 
-    logger.info("  → Reviewing decomposition for atomicity...")
+    if emitter:
+        emitter.activity_update("Reviewing decomposition for atomicity...")
     response = await claude.invoke(prompt, continue_session=False)
 
-    return _parse_review_response(response.result)
+    return _parse_review_response(response.result, emitter)
 
 
 def _format_subtask_list(subtasks: List[SubtaskState]) -> str:
@@ -87,11 +89,12 @@ def _format_subtask_list(subtasks: List[SubtaskState]) -> str:
     return "\n".join(lines)
 
 
-def _parse_review_response(response: str) -> Tuple[bool, str]:
+def _parse_review_response(response: str, emitter: "EventEmitter | None" = None) -> Tuple[bool, str]:
     """Parse review response to extract approval status and feedback."""
     # Check for APPROVED
     if re.search(r"REVIEW_RESULT:\s*APPROVED", response, re.IGNORECASE):
-        logger.info("  → Decomposition approved")
+        if emitter:
+            emitter.activity_update("Decomposition approved")
         return (True, "")
 
     # Check for REJECTED
@@ -103,11 +106,13 @@ def _parse_review_response(response: str) -> Tuple[bool, str]:
             re.DOTALL | re.IGNORECASE
         )
         suggestion = match.group(1).strip() if match else response
-        logger.warning(f"  → Decomposition rejected: {suggestion[:100]}...")
+        if emitter:
+            emitter.log_message("WARNING", f"Decomposition rejected: {suggestion[:100]}...")
         return (False, suggestion)
 
     # Ambiguous response - default to approved with warning
-    logger.warning("  → Could not parse review response, defaulting to approved")
+    if emitter:
+        emitter.log_message("WARNING", "Could not parse review response, defaulting to approved")
     return (True, "")
 
 

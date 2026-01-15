@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
 from ..prompts import MAGNITUDE_ANALYSIS, EPIC_EXECUTION_CONTEXT, format_requirements
 from ..state import EpicState, Phase, Magnitude
-
-logger = logging.getLogger("epic")
 
 # JSON schema for magnitude classification response
 MAGNITUDE_SCHEMA: dict[str, Any] = {
@@ -41,13 +41,14 @@ async def run_magnitude(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
+    emitter: "EventEmitter",
 ) -> None:
     """
     Phase 3: Magnitude Analysis
 
     Classify task as SMALL or LARGE based on scope and complexity.
     """
-    logger.info("Phase 3: Magnitude Analysis")
+    emitter.activity_update("Phase 3: Magnitude Analysis")
 
     # Build context section for subtasks
     subtask_context = ""
@@ -71,17 +72,17 @@ Evaluate whether THIS subtask still needs further decomposition.
     if subtask_context:
         prompt = subtask_context + "\n" + prompt
 
-    logger.info("  → Analyzing magnitude...")
+    emitter.activity_update("Analyzing magnitude...")
     response = await claude.invoke(
         prompt,
         continue_session=False,  # Fresh session - all context is in prompt
         output_schema=MAGNITUDE_SCHEMA,
     )
 
-    magnitude, subtask_count = parse_magnitude_response(response.structured_output)
+    magnitude, subtask_count = parse_magnitude_response(response.structured_output, emitter)
 
     state.magnitude = magnitude
-    logger.info(f"  → Magnitude: {magnitude.value}")
+    emitter.activity_update(f"Magnitude: {magnitude.value}")
 
     if magnitude == Magnitude.LARGE:
         state.phase = Phase.DECOMPOSE
@@ -96,7 +97,10 @@ class MagnitudeError(Exception):
     pass
 
 
-def parse_magnitude_response(data: dict[str, Any] | None) -> tuple[Magnitude, int]:
+def parse_magnitude_response(
+    data: dict[str, Any] | None,
+    emitter: "EventEmitter",
+) -> tuple[Magnitude, int]:
     """Parse magnitude classification from structured JSON response."""
     if data is None:
         raise MagnitudeError(
@@ -123,6 +127,6 @@ def parse_magnitude_response(data: dict[str, Any] | None) -> tuple[Magnitude, in
 
     reason = data.get("reason", "")
     if reason:
-        logger.info(f"  → Reason: {reason}")
+        emitter.activity_update(f"Reason: {reason}")
 
     return magnitude, subtask_count

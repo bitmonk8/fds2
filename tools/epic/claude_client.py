@@ -9,19 +9,15 @@ import re
 os.environ['DISABLE_AUTOUPDATER'] = '1'
 
 import asyncio
-import logging
 import time
+import traceback
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any, Optional, TYPE_CHECKING
 
-from .logging_setup import log_claude_invocation, log_exception
-
 if TYPE_CHECKING:
     from .event_emitter import EventEmitter
-
-logger = logging.getLogger("epic")
 
 # Retry configuration
 MAX_RETRIES = 3
@@ -204,11 +200,13 @@ class ClaudeClient:
                     # Special case: exe exists but SDK still can't use it
                     exe_exists, exe_path = check_exe_exists(str(e))
                     if exe_exists:
-                        logger.error(
-                            f"SDK reports Claude Code not found, but exe EXISTS at: {exe_path}\n"
-                            f"This may be a file permission, antivirus, or SDK bug issue.\n"
-                            f"Try: pip install --force-reinstall claude-agent-sdk"
-                        )
+                        if self._emitter:
+                            self._emitter.log_message(
+                                "ERROR",
+                                f"SDK reports Claude Code not found, but exe EXISTS at: {exe_path}\n"
+                                f"This may be a file permission, antivirus, or SDK bug issue.\n"
+                                f"Try: pip install --force-reinstall claude-agent-sdk"
+                            )
                         e.recovery_hint = (
                             f"Exe exists at {exe_path} but SDK cannot access it. "
                             f"Possible causes: file lock, antivirus, permissions, or SDK bug."
@@ -220,10 +218,12 @@ class ClaudeClient:
                     RETRY_BASE_DELAY_S * (2 ** attempt),
                     RETRY_MAX_DELAY_S,
                 )
-                logger.warning(
-                    f"Attempt {attempt + 1}/{MAX_RETRIES} failed ({category.value}): {e}. "
-                    f"Retrying in {delay:.1f}s..."
-                )
+                if self._emitter:
+                    self._emitter.log_message(
+                        "WARNING",
+                        f"Attempt {attempt + 1}/{MAX_RETRIES} failed ({category.value}): {e}. "
+                        f"Retrying in {delay:.1f}s..."
+                    )
                 await asyncio.sleep(delay)
 
         # Should not reach here, but just in case
@@ -241,10 +241,12 @@ class ClaudeClient:
         """Single invocation attempt (no retry logic)."""
         from claude_agent_sdk import query, ClaudeAgentOptions
 
-        logger.debug(
-            f"Invoking Claude Agent SDK (attempt={attempt + 1}, "
-            f"continue={continue_session}, structured={output_schema is not None})"
-        )
+        if self._emitter:
+            self._emitter.log_message(
+                "DEBUG",
+                f"Invoking Claude Agent SDK (attempt={attempt + 1}, "
+                f"continue={continue_session}, structured={output_schema is not None})"
+            )
 
         # Emit start event (no longer clearing - keep continuous log)
         if self._emitter:
@@ -316,7 +318,9 @@ class ClaudeClient:
 
         except Exception as e:
             err = ClaudeInvocationError(f"Claude SDK error: {e}")
-            log_exception(err, "Claude SDK invocation failed")
+            if self._emitter:
+                tb = traceback.format_exception(type(err), err, err.__traceback__)
+                self._emitter.exception_logged(type(err).__name__, str(err), "Claude SDK invocation failed", "".join(tb))
             raise err
 
         duration_ms = int((time.time() - start_time) * 1000)
@@ -336,16 +340,15 @@ class ClaudeClient:
         )
 
         # Log the full invocation details
-        log_claude_invocation(
-            prompt=prompt,
-            response_result=response.result,
-            cost_usd=response.cost_usd,
-            duration_ms=response.duration_ms,
-            session_id=response.session_id,
-            continue_session=continue_session,
-        )
+        if self._emitter:
+            self._emitter.log_message(
+                "INFO",
+                f"Claude invocation: ${response.cost_usd:.4f}, {response.duration_ms}ms, "
+                f"session={response.session_id[:8] if response.session_id else 'new'}..."
+            )
 
-        logger.debug(f"Claude response: ${response.cost_usd:.4f}, {response.duration_ms}ms")
+        if self._emitter:
+            self._emitter.log_message("DEBUG", f"Claude response: ${response.cost_usd:.4f}, {response.duration_ms}ms")
 
         # Emit completion event for TUI
         if self._emitter:
@@ -359,7 +362,9 @@ class ClaudeClient:
 
         if response.is_error:
             err = ClaudeInvocationError(f"Claude Code returned error: {response.result}")
-            log_exception(err, "Claude Code returned error flag")
+            if self._emitter:
+                tb = traceback.format_exception(type(err), err, err.__traceback__)
+                self._emitter.exception_logged(type(err).__name__, str(err), "Claude Code returned error flag", "".join(tb))
             raise err
 
         return response

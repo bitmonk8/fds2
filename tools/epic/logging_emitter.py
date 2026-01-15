@@ -1,37 +1,56 @@
-"""Logging emitter that writes events to markdown log file."""
+"""Logging emitter that writes events directly to markdown log file."""
 
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Optional
 
 from .event_emitter import EventEmitter
-from .logging_setup import (
-    log_subsection,
-    log_code_block,
-    log_subprocess,
-    log_exception as _log_exception_to_file,
-    MarkdownFileHandler,
-)
+from .logging_setup import MarkdownFileHandler
 
-logger = logging.getLogger("epic")
+
+def _get_file_handler() -> MarkdownFileHandler | None:
+    """Get the MarkdownFileHandler from the epic logger."""
+    logger = logging.getLogger("epic")
+    for handler in logger.handlers:
+        if isinstance(handler, MarkdownFileHandler):
+            return handler
+    return None
+
+
+def _write_to_log(text: str) -> None:
+    """Write text directly to the markdown log file."""
+    handler = _get_file_handler()
+    if handler:
+        handler.stream.write(text)
+        handler.stream.flush()
+
+
+def _format_timestamp() -> str:
+    """Get current timestamp for log entries."""
+    return datetime.now().strftime("%H:%M:%S.%f")[:-3]
 
 
 class LoggingEmitter(EventEmitter):
-    """Emitter that writes events to markdown log file and Python logger."""
+    """Emitter that writes events directly to markdown log file.
+
+    All writes go directly to the file handler, bypassing Python logging
+    to avoid duplicate messages when used with TUIEmitter.
+    """
 
     def phase_started(self, phase: str, index: int, task_id: str | None = None) -> None:
         if task_id:
-            logger.info(f"  → [{index}] Starting phase: {phase}")
+            _write_to_log(f"- {_format_timestamp()} [{index}] Starting phase: {phase}\n")
         else:
-            log_subsection(f"Phase {index}: {phase}")
+            _write_to_log(f"\n### Phase {index}: {phase}\n\n")
 
     def phase_completed(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
         seconds = duration_ms // 1000
         if task_id:
-            logger.info(f"  → Phase {phase} completed [{seconds}s]")
+            _write_to_log(f"- {_format_timestamp()} Phase {phase} completed [{seconds}s]\n")
         else:
-            logger.info(f"Phase {phase} completed [{seconds}s]")
+            _write_to_log(f"- {_format_timestamp()} Phase {phase} completed [{seconds}s]\n")
 
     def subtask_started(
         self,
@@ -41,13 +60,13 @@ class LoggingEmitter(EventEmitter):
         index: int,
         total: int,
     ) -> None:
-        logger.info(f"  [{index}/{total}] \"{description}\" → RUNNING")
+        _write_to_log(f"- {_format_timestamp()} [{index}/{total}] \"{description}\" → RUNNING\n")
 
     def subtask_completed(self, task_id: str, status: str) -> None:
-        logger.info(f"  → Subtask {task_id[:8]} → {status}")
+        _write_to_log(f"- {_format_timestamp()} Subtask {task_id[:8]} → {status}\n")
 
     def claude_started(self, prompt_preview: str) -> None:
-        logger.debug(f"Claude invocation starting: {prompt_preview[:50]}...")
+        _write_to_log(f"- `{_format_timestamp()}` Claude invocation starting: {prompt_preview[:50]}...\n")
 
     def claude_completed(
         self,
@@ -58,10 +77,10 @@ class LoggingEmitter(EventEmitter):
         cached_tokens: int,
     ) -> None:
         seconds = duration_ms // 1000
-        logger.debug(f"Claude completed: ${cost_usd:.4f}, {seconds}s, {input_tokens}in/{output_tokens}out")
+        _write_to_log(f"- `{_format_timestamp()}` Claude completed: ${cost_usd:.4f}, {seconds}s, {input_tokens}in/{output_tokens}out\n")
 
     def activity_update(self, message: str) -> None:
-        logger.info(message)
+        _write_to_log(f"- {_format_timestamp()} {message}\n")
 
     def state_updated(
         self,
@@ -71,32 +90,36 @@ class LoggingEmitter(EventEmitter):
         magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
+        # State updates are internal, no need to log
         pass
 
     def stream_text(self, text: str) -> None:
+        # Streaming text is for TUI display only
         pass
 
     def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        # Tool use streaming is for TUI display only
         pass
 
     def stream_clear(self) -> None:
+        # Stream clear is for TUI display only
         pass
 
     def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
-        logger.info(f"  → Execute: {sub_phase}")
+        _write_to_log(f"- {_format_timestamp()} Execute: {sub_phase}\n")
 
     def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
         status = "passed" if success else "failed"
         seconds = duration_ms // 1000
-        logger.info(f"  → Execute {sub_phase} {status} [{seconds}s]")
+        _write_to_log(f"- {_format_timestamp()} Execute {sub_phase} {status} [{seconds}s]\n")
 
     def verify_step_started(self, task_id: str, step_name: str) -> None:
-        logger.info(f"    → {step_name}...")
+        _write_to_log(f"- {_format_timestamp()} {step_name}...\n")
 
     def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
         status = "✓" if success else "✗"
         seconds = duration_ms // 1000
-        logger.info(f"    → {step_name} {status} [{seconds}s]")
+        _write_to_log(f"- {_format_timestamp()} {step_name} {status} [{seconds}s]\n")
 
     def replan_started(
         self,
@@ -105,16 +128,16 @@ class LoggingEmitter(EventEmitter):
         attempt: int,
         max_attempts: int,
     ) -> None:
-        logger.warning(f"Replanning ({attempt}/{max_attempts}): {failed_subtask}")
+        _write_to_log(f"\n**{_format_timestamp()} WARNING**: Replanning ({attempt}/{max_attempts}): {failed_subtask}\n")
 
     def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
-        logger.info(f"  → Parent verification ({attempt}/{max_attempts})")
+        _write_to_log(f"- {_format_timestamp()} Parent verification ({attempt}/{max_attempts})\n")
 
     def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
         if gaps_count > 0:
-            logger.info(f"  → Parent verification: {result} ({gaps_count} gaps)")
+            _write_to_log(f"- {_format_timestamp()} Parent verification: {result} ({gaps_count} gaps)\n")
         else:
-            logger.info(f"  → Parent verification: {result}")
+            _write_to_log(f"- {_format_timestamp()} Parent verification: {result}\n")
 
     def planning_subtask(
         self,
@@ -124,23 +147,24 @@ class LoggingEmitter(EventEmitter):
         index: int,
         total: int,
     ) -> None:
-        logger.info(f"  → Planning [{index}/{total}]: {description}")
+        _write_to_log(f"- {_format_timestamp()} Planning [{index}/{total}]: {description}\n")
 
     def subtasks_ready(
         self,
         subtasks: list[tuple[str, str | None, str]],
     ) -> None:
-        logger.info(f"  → {len(subtasks)} subtasks planned")
+        _write_to_log(f"- {_format_timestamp()} {len(subtasks)} subtasks planned\n")
 
     def log_message(self, level: str, message: str) -> None:
-        level_map = {
-            "DEBUG": logging.DEBUG,
-            "INFO": logging.INFO,
-            "WARNING": logging.WARNING,
-            "ERROR": logging.ERROR,
-        }
-        log_level = level_map.get(level, logging.INFO)
-        logger.log(log_level, message)
+        ts = _format_timestamp()
+        if level == "ERROR":
+            _write_to_log(f"\n### {ts} ERROR\n\n{message}\n")
+        elif level == "WARNING":
+            _write_to_log(f"\n**{ts} WARNING**: {message}\n")
+        elif level == "DEBUG":
+            _write_to_log(f"- `{ts}` {message}\n")
+        else:
+            _write_to_log(f"- {ts} {message}\n")
 
     def subprocess_completed(
         self,
@@ -149,12 +173,15 @@ class LoggingEmitter(EventEmitter):
         stdout: str,
         stderr: str,
     ) -> None:
-        log_subprocess(cmd, returncode, stdout, stderr)
-        cmd_str = " ".join(cmd[:3])
-        if len(cmd) > 3:
-            cmd_str += "..."
-        status = "ok" if returncode == 0 else f"exit {returncode}"
-        logger.debug(f"  → Subprocess: {cmd_str} [{status}]")
+        cmd_str = " ".join(cmd)
+        _write_to_log(f"\n#### Subprocess: `{cmd_str}`\n\n")
+        _write_to_log(f"- **Return code**: {returncode}\n\n")
+        if stdout.strip():
+            truncated = stdout[:1000] + ('...' if len(stdout) > 1000 else '')
+            _write_to_log(f"**stdout**:\n```\n{truncated}\n```\n\n")
+        if stderr.strip():
+            truncated = stderr[:1000] + ('...' if len(stderr) > 1000 else '')
+            _write_to_log(f"**stderr**:\n```\n{truncated}\n```\n\n")
 
     def exception_logged(
         self,
@@ -163,13 +190,9 @@ class LoggingEmitter(EventEmitter):
         context: str,
         traceback: str,
     ) -> None:
-        for handler in logger.handlers:
-            if isinstance(handler, MarkdownFileHandler):
-                handler.stream.write(f"\n### Exception Details\n\n")
-                if context:
-                    handler.stream.write(f"**Context**: {context}\n\n")
-                handler.stream.write(f"**Type**: `{exc_type}`\n\n")
-                handler.stream.write(f"**Message**: {message}\n\n")
-                handler.stream.write(f"**Traceback**:\n\n```\n{traceback}```\n\n")
-                handler.stream.flush()
-        logger.error(f"{context}: {exc_type}: {message}")
+        _write_to_log(f"\n### Exception Details\n\n")
+        if context:
+            _write_to_log(f"**Context**: {context}\n\n")
+        _write_to_log(f"**Type**: `{exc_type}`\n\n")
+        _write_to_log(f"**Message**: {message}\n\n")
+        _write_to_log(f"**Traceback**:\n\n```\n{traceback}```\n\n")
