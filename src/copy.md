@@ -31,8 +31,8 @@ Implements environment copy/backup operations for LMDB databases. Provides two s
 ## Internal
 **Architecture:**
 Two copy implementations selected by `fds_db_copyfd2()`:
-1. **Direct copy** (`fds_db_copyfd0`): Sequential file write, no transformation
-2. **Compacting copy** (`fds_db_copyfd1`): Producer/consumer with B-tree traversal
+1. **Direct copy** (`db_copyfd0`): Sequential file write, no transformation
+2. **Compacting copy** (`db_copyfd1`): Producer/consumer with B-tree traversal
 
 **mdb_copy Structure:**
 ```cpp
@@ -55,12 +55,12 @@ struct mdb_copy {
 
 **Double-Buffer Protocol:**
 1. Provider (main thread) fills `mc_wbuf[mc_toggle]`
-2. When buffer full, calls `fds_db_cthr_toggle(my, 1)` to hand off
+2. When buffer full, calls `db_cthr_toggle(my, 1)` to hand off
 3. Writer thread writes buffer, signals completion via `mc_cond`
 4. Provider toggles to other buffer, continues filling
-5. EOF signaled with `fds_db_cthr_toggle(my, FDS_EOF)`
+5. EOF signaled with `db_cthr_toggle(my, FDS_EOF)`
 
-**fds_db_copyfd0 (Direct Copy):**
+**db_copyfd0 (Direct Copy):**
 1. Begin read transaction
 2. If locking enabled: reset txn, acquire write mutex, renew txn
    - Ensures meta pages are consistent snapshot
@@ -69,17 +69,17 @@ struct mdb_copy {
 5. Write remaining pages up to `mt_next_pgno`
 6. Uses MAX_WRITE chunks to avoid platform write size limits
 
-**fds_db_copyfd1 (Compacting Copy):**
+**db_copyfd1 (Compacting Copy):**
 1. Allocate aligned double-buffer (FDS_WBUF * 2, page-aligned)
-2. Spawn writer thread (`fds_db_copythr`)
+2. Spawn writer thread (`db_copythr`)
 3. Begin read transaction
 4. Write fresh meta pages to buffer (pages 0 and 1)
 5. Calculate new root by subtracting free pages from last_pg
-6. Call `fds_db_cwalk()` to traverse and copy B-tree
+6. Call `db_cwalk()` to traverse and copy B-tree
 7. Verify final page count matches expected (detects corruption)
 8. Signal EOF, join writer thread
 
-**fds_db_cwalk (B-tree Traversal):**
+**db_cwalk (B-tree Traversal):**
 - Depth-first post-order traversal
 - Assigns new sequential page numbers (compaction)
 - Handles special cases:
@@ -89,7 +89,7 @@ struct mdb_copy {
 - Uses temporary writable copy of cursor stack for pointer updates
 - Parent pointers updated after child pages written
 
-**fds_db_copythr (Writer Thread):**
+**db_copythr (Writer Thread):**
 - Waits on `mc_cond` for buffer handoff
 - Writes buffer contents via platform write (WriteFile/write)
 - Handles partial writes by looping

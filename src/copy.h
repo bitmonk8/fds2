@@ -32,7 +32,7 @@
 #define FDS_WBUF (1024*1024)
 #endif
 
-/** Flag indicating #fds_db_copyfd1() is done reading */
+/** Flag indicating #db_copyfd1() is done reading */
 #define FDS_EOF		0x10
 
 /* Forward declarations */
@@ -74,21 +74,21 @@ struct fds_copy {
  * @param[in] fd The file descriptor to copy to.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_copyfd1(::FDS_db *env, HANDLE fd);
+int ESECT db_copyfd1(::FDS_db *env, HANDLE fd);
 
 /** Copy environment as-is (no compaction).
  * @param[in] env The environment handle.
  * @param[in] fd The file descriptor to copy to.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_copyfd0(::FDS_db *env, HANDLE fd);
+int ESECT db_copyfd0(::FDS_db *env, HANDLE fd);
 
 /** Give buffer and/or #FDS_EOF to writer thread, await unused buffer.
  * @param[in] my control structure.
  * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
  * @return Error code from writer thread.
  */
-int ESECT fds_db_cthr_toggle(fds_copy *my, int adjust);
+int ESECT db_cthr_toggle(fds_copy *my, int adjust);
 
 /** Depth-first tree traversal for compacting copy.
  * @param[in] my control structure.
@@ -96,16 +96,16 @@ int ESECT fds_db_cthr_toggle(fds_copy *my, int adjust);
  * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
  * @return 0 on success, non-zero on failure.
  */
-int ESECT fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags);
+int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
 
 } // namespace fds::internal
 
 // Bring internal types into scope for backward compatibility during migration
 using fds::internal::fds_copy;
-using fds::internal::fds_db_copyfd1;
-using fds::internal::fds_db_copyfd0;
-using fds::internal::fds_db_cthr_toggle;
-using fds::internal::fds_db_cwalk;
+using fds::internal::db_copyfd1;
+using fds::internal::db_copyfd0;
+using fds::internal::db_cthr_toggle;
+using fds::internal::db_cwalk;
 
 /*============================================================================
  * Public Copy Function Declarations

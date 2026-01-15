@@ -818,8 +818,8 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 	return rc;
 }
 
-/* Copy functions (fds_copy struct, fds_db_copythr, fds_db_cthr_toggle,
- * fds_db_cwalk, fds_db_copyfd1, fds_db_copyfd0, fds_db_copyfd2,
+/* Copy functions (fds_copy struct, db_copythr, db_cthr_toggle,
+ * db_cwalk, db_copyfd1, db_copyfd0, fds_db_copyfd2,
  * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in mdb_copy.cpp */
 
 /* table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */

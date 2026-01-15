@@ -39,12 +39,12 @@ using namespace fds::internal;
 namespace fds::internal {
 
 // Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
-// Public: Internal only; spawned by fds_db_copyfd1, terminates on FDS_EOF signal
+// Public: Internal only; spawned by db_copyfd1, terminates on FDS_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
 //   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
 	/** Dedicated writer thread for compacting copy. */
 static THREAD_RET ESECT CALL_CONV
-fds_db_copythr(void *arg)
+db_copythr(void *arg)
 {
 	fds_copy *const my = (fds_copy *)arg;
 	int toggle = 0;
@@ -122,7 +122,7 @@ again:
 }
 
 // Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
-// Public: Called by fds_db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate
+// Public: Called by db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate
 // Internal: Increments mc_new, signals mc_cond, waits while both buffers in use, returns mc_error
 	/** Give buffer and/or #FDS_EOF to writer thread, await unused buffer.
 	 *
@@ -130,7 +130,7 @@ again:
 	 * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
 	 */
 int ESECT
-fds_db_cthr_toggle(fds_copy *my, int adjust)
+db_cthr_toggle(fds_copy *my, int adjust)
 {
 	pthread_mutex_lock(&my->mc_mutex);
 	my->mc_new += adjust;
@@ -146,12 +146,12 @@ fds_db_cthr_toggle(fds_copy *my, int adjust)
 }
 
 // Purpose: Traverse B-tree depth-first, copying pages with new sequential page numbers
-// Public: Called by fds_db_copyfd1 to walk and compact the main database tree
+// Public: Called by db_copyfd1 to walk and compact the main database tree
 // Internal: Post-order traversal; handles overflow pages, sub-DBs, updates parent pointers;
 //   uses writable cursor stack copy for in-place pointer updates during compaction
 
 namespace {
-// RAII helper for fds_db_copyfd1 platform-specific resource cleanup.
+// RAII helper for db_copyfd1 platform-specific resource cleanup.
 // Handles thread join and platform resources (mutex, condvar, buffer).
 struct CopyfdResources {
 	fds_copy* my;
@@ -170,7 +170,7 @@ struct CopyfdResources {
 	~CopyfdResources() {
 		// Join thread first - it uses mutex/cond
 		if (thread_started) {
-			fds_db_cthr_toggle(my, 1 | FDS_EOF);
+			db_cthr_toggle(my, 1 | FDS_EOF);
 			THREAD_FINISH(thr);
 		}
 
@@ -197,7 +197,7 @@ struct CopyfdResources {
 	 * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
 	 */
 int ESECT
-fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags)
+db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 {
 	FDS_cursor mc = {};
 
@@ -258,7 +258,7 @@ fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 						if (rc)
 							return rc;
 						if (my->mc_wlen[toggle] >= FDS_WBUF) {
-							rc = fds_db_cthr_toggle(my, 1);
+							rc = db_cthr_toggle(my, 1);
 							if (rc)
 								return rc;
 							toggle = my->mc_toggle;
@@ -271,7 +271,7 @@ fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 						if (omp->mp_pages > 1) {
 							my->mc_olen[toggle] = my->mc_env->me_psize * (omp->mp_pages - 1);
 							my->mc_over[toggle] = (char *)omp + my->mc_env->me_psize;
-							rc = fds_db_cthr_toggle(my, 1);
+							rc = db_cthr_toggle(my, 1);
 							if (rc)
 								return rc;
 							toggle = my->mc_toggle;
@@ -289,7 +289,7 @@ fds_db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 
 						memcpy(&db, NODEDATA(ni), sizeof(db));
 						my->mc_toggle = toggle;
-						rc = fds_db_cwalk(my, &db.md_root, ni->mn_flags & F_DUPDATA);
+						rc = db_cwalk(my, &db.md_root, ni->mn_flags & F_DUPDATA);
 						if (rc)
 							return rc;
 						toggle = my->mc_toggle;
@@ -321,7 +321,7 @@ again:
 			}
 		}
 		if (my->mc_wlen[toggle] >= FDS_WBUF) {
-			rc = fds_db_cthr_toggle(my, 1);
+			rc = db_cthr_toggle(my, 1);
 			if (rc)
 				return rc;
 			toggle = my->mc_toggle;
@@ -346,11 +346,11 @@ again:
 
 // Purpose: Copy environment with compaction, removing free pages and defragmenting data
 // Public: Called via fds_db_copyfd2 with FDS_CP_COMPACT flag; produces minimal-size copy
-// Internal: Spawns writer thread, traverses B-tree via fds_db_cwalk, reassigns page numbers
+// Internal: Spawns writer thread, traverses B-tree via db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 	/** Copy environment with compaction. */
 int ESECT
-fds_db_copyfd1(FDS_db *env, HANDLE fd)
+db_copyfd1(FDS_db *env, HANDLE fd)
 {
 	fds_copy my = {};
 	my.mc_env = env;
@@ -403,9 +403,9 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	my.mc_wbuf[1] = my.mc_wbuf[0] + FDS_WBUF;
 
 #ifdef _WIN32
-	int rc = THREAD_CREATE(guard.thr, fds_db_copythr, &my);
+	int rc = THREAD_CREATE(guard.thr, db_copythr, &my);
 #else
-	rc = THREAD_CREATE(guard.thr, fds_db_copythr, &my);
+	rc = THREAD_CREATE(guard.thr, db_copythr, &my);
 #endif
 	if (rc)
 		return rc;
@@ -471,7 +471,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 	}
 
 	my.mc_wlen[0] = env->me_psize * NUM_METAS;
-	rc = fds_db_cwalk(&my, &root, 0);
+	rc = db_cwalk(&my, &root, 0);
 	if (rc == FDS_SUCCESS && root != new_root) {
 		rc = FDS_INCOMPATIBLE;	/* page leak or corrupt DB */
 	}
@@ -488,7 +488,7 @@ fds_db_copyfd1(FDS_db *env, HANDLE fd)
 //   uses MAX_WRITE chunks to handle platform write size limits
 	/** Copy environment as-is. */
 int ESECT
-fds_db_copyfd0(FDS_db *env, HANDLE fd)
+db_copyfd0(FDS_db *env, HANDLE fd)
 {
 #ifdef _WIN32
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
@@ -599,14 +599,14 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 
 // Purpose: Copy environment to file descriptor with optional compaction
 // Public: Entry point for fd-based copy; FDS_CP_COMPACT flag selects compacting vs direct copy
-// Internal: Dispatches to fds_db_copyfd1 (compact) or fds_db_copyfd0 (direct) based on flags
+// Internal: Dispatches to db_copyfd1 (compact) or db_copyfd0 (direct) based on flags
 int ESECT
 fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
 {
 	if (flags & FDS_CP_COMPACT)
-		return fds::internal::fds_db_copyfd1(env, fd);
+		return fds::internal::db_copyfd1(env, fd);
 	else
-		return fds::internal::fds_db_copyfd0(env, fd);
+		return fds::internal::db_copyfd0(env, fd);
 }
 
 // Purpose: Copy environment to file descriptor without compaction
