@@ -163,7 +163,7 @@ fds_txn_renew0(FDS_txn *txn)
 				const fds_mutexref_t rmutex = env->me_rmutex;
 
 				if (!env->me_live_reader) {
-					const int readerRc = fds_reader_pid(env, Pidset, pid);
+					const int readerRc = reader_pid(env, Pidset, pid);
 					if (readerRc)
 						return readerRc;
 					env->me_live_reader = 1;

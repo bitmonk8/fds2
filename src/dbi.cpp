@@ -19,7 +19,7 @@
 
 #include "dbi.h"
 #include "scope_exit.h"
-#include "env.h"        /* For FDS_db, fds_table_stat0 */
+#include "env.h"        /* For FDS_db, table_stat0 */
 #include "txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
 #include "cursor.h"     /* For FDS_cursor, cursor functions */
 #include "xcursor.h"    /* For FDS_xcursor, fds_xcursor_init1 */
@@ -242,7 +242,7 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 
 // Purpose: Get database statistics (page counts, depth, entry count)
 // Public: Returns FDS_SUCCESS with arg populated, or EINVAL/FDS_BAD_TXN
-// Internal: Handles stale DBs by re-reading root via cursor; delegates to fds_table_stat0
+// Internal: Handles stale DBs by re-reading root via cursor; delegates to table_stat0
 int ESECT
 fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 {
@@ -258,7 +258,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		fds_cursor_init(&mc, txn, dbi, &mx);
 	}
-	return fds_table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
+	return table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
 }
 
 /*============================================================================

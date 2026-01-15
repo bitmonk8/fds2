@@ -98,7 +98,7 @@ namespace fds::internal {
 /* fds_page_split now declared in mdb_page.h */
 
 /* fds_db_write_meta now in mdb_env.cpp */
-/* fds_db_open2, fds_db_open, fds_db_close0, fds_db_close now in mdb_env.cpp */
+/* db_open2, fds_db_open, db_close0, fds_db_close now in mdb_env.cpp */
 
 /* Node function declarations are in mdb_node.h */
 
@@ -109,7 +109,7 @@ namespace fds::internal {
 /* fds_del0, fds_table_drop0, fds_default_cmp now in mdb_dbi.cpp */
 /* fds_cursor_init now declared in mdb_page.h */
 /* fds_xcursor_init0/1/2 now declared in mdb_xcursor.h */
-/* fds_reader_check0 now in mdb_env.cpp */
+/* reader_check0 now in mdb_env.cpp */
 
 /* Comparison functions are in mdb_util.h/cpp */
 
@@ -178,7 +178,7 @@ fds_page_unref(FDS_txn *txn, FDS_page *mp)
 /* fds_cursor_shadow now in mdb_txn.cpp */
 /* fds_cursors_close now in mdb_txn.cpp */
 
-/* Pidlock_op enum and fds_reader_pid() now in mdb_env.h/cpp */
+/* Pidlock_op enum and reader_pid() now in mdb_env.h/cpp */
 
 /* fds_txn_renew0 now in mdb_txn.cpp */
 /* fds_txn_renew now in mdb_txn.cpp */
@@ -822,13 +822,13 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
  * fds_db_cwalk, fds_db_copyfd1, fds_db_copyfd0, fds_db_copyfd2,
  * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in mdb_copy.cpp */
 
-/* fds_table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
+/* table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
 
 /* DBI functions (fds_default_cmp, fds_table_open, fds_table_stat, fds_table_close,
  * fds_table_flags, fds_table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
  * fds_set_relfunc, fds_set_relctx) now in mdb_dbi.cpp */
 
-/* Reader management functions (fds_reader_list, fds_pid_insert, fds_reader_check,
- * fds_reader_check0, fds_mutex_failed) now in mdb_env.cpp */
+/* Reader management functions (fds_reader_list, pid_insert, fds_reader_check,
+ * reader_check0, mutex_failed) now in mdb_env.cpp */
 
 /** @} */

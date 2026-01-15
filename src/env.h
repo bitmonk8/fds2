@@ -162,7 +162,7 @@ namespace fds::internal {
 // Operations for reader liveness checking: Pidset acquires a lock for the
 // current process, Pidcheck tests if another process still holds its lock.
 // On POSIX, maps to F_SETLK/F_GETLK fcntl operations; on Windows, uses handles.
-/** Operations for fds_reader_pid() */
+/** Operations for reader_pid() */
 #if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 enum Pidlock_op {
 	Pidset, Pidcheck
@@ -196,7 +196,7 @@ namespace fds::internal {
  * @param[in] pid The process ID to set/check.
  * @return 0 on success/process dead, non-zero on error/process alive.
  */
-int fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
+int reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 
 /*============================================================================
  * Environment Flags
@@ -458,7 +458,7 @@ namespace fds::internal {
  * @param[out] arg The address of an #FDS_stat structure to receive the stats.
  * @return 0, this function always succeeds.
  */
-int fds_table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg);
+int table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg);
 
 /*============================================================================
  * Reader Management Function Declarations
@@ -469,7 +469,7 @@ int fds_table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg);
  * @param[in] pid The PID to insert.
  * @return 0 on success, -1 if already present.
  */
-int fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
+int pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
 
 /** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex.
  * @param[in] env The environment handle.
@@ -477,7 +477,7 @@ int fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
  * @param[out] dead Number of stale readers cleared.
  * @return 0 on success, non-zero on failure.
  */
-int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
+int reader_check0(FDS_db *env, int rlocked, int *dead);
 
 } // namespace fds::internal
 
@@ -491,7 +491,7 @@ int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
 using fds::internal::FDS_metabuf;
 
 // Bring internal functions into global scope for backward compatibility
-using fds::internal::fds_reader_pid;
+using fds::internal::reader_pid;
 using fds::internal::fname_init;
 using fds::internal::fopen;
 using fds::internal::fsize;
@@ -507,6 +507,6 @@ using fds::internal::db_share_locks;
 using fds::internal::db_excl_lock;
 using fds::internal::db_setup_locks;
 using fds::internal::db_open2;
-using fds::internal::fds_table_stat0;
-using fds::internal::fds_pid_insert;
-using fds::internal::fds_reader_check0;
+using fds::internal::table_stat0;
+using fds::internal::pid_insert;
+using fds::internal::reader_check0;

@@ -20,5 +20,5 @@ Platform selection is automatic via preprocessor. Users should not need to inter
   - FDS_USE_SYSV_SEM: System V semaphores (BSD)
   - FDS_USE_POSIX_MUTEX: pthread robust mutexes (Linux)
 - **fds_sem_wait()**: EINTR-safe semaphore wait with FDS_OWNERDEAD detection for SysV
-- **LOCK_MUTEX macro**: Wraps LOCK_MUTEX0 with robust mutex failure recovery via fds_mutex_failed()
+- **LOCK_MUTEX macro**: Wraps LOCK_MUTEX0 with robust mutex failure recovery via mutex_failed()
 - Relies on mdb_internal.h for platform detection and feature flags (FDS_USE_ROBUST, etc.)

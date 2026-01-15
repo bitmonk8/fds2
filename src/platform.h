@@ -170,7 +170,7 @@ typedef pthread_mutex_t fds_mutex_t[1];
 typedef pthread_mutex_t *fds_mutexref_t;
 } // namespace fds::internal
 	/** Lock the reader or writer mutex.
-	 *	Returns 0 or a code to give #fds_mutex_failed(), as in #LOCK_MUTEX().
+	 *	Returns 0 or a code to give #mutex_failed(), as in #LOCK_MUTEX().
 	 */
 #define LOCK_MUTEX0(mutex)	pthread_mutex_lock(mutex)
 	/** Unlock the reader or writer mutex.
@@ -213,7 +213,7 @@ typedef pthread_mutex_t *fds_mutexref_t;
 	 */
 #define LOCK_MUTEX(rc, env, mutex) \
 	(((rc) = LOCK_MUTEX0(mutex)) && \
-	 ((rc) = fds::internal::fds_mutex_failed(env, mutex, rc)))
+	 ((rc) = fds::internal::mutex_failed(env, mutex, rc)))
 /** Handle #LOCK_MUTEX0() failure.
  * Try to repair the lock file if the mutex owner died.
  * @param[in] env The environment handle.
@@ -222,11 +222,11 @@ typedef pthread_mutex_t *fds_mutexref_t;
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
 namespace fds::internal {
-int fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
+int mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 } // namespace fds::internal
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))
-#define fds_mutex_failed(env, mutex, rc) (rc)
+#define mutex_failed(env, mutex, rc) (rc)
 #endif
 
 /*============================================================================
@@ -279,5 +279,5 @@ using fds::internal::fds_mutex;
 using fds::internal::fds_sem_wait;
 #endif
 #ifdef FDS_ROBUST_SUPPORTED
-using fds::internal::fds_mutex_failed;
+using fds::internal::mutex_failed;
 #endif

@@ -313,7 +313,7 @@ static void audit(FDS_txn *txn)
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
 //           at offset=pid in lockfile. Used by reader slot cleanup (fds_reader_check).
 int
-fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
+reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
 {
 #if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 	int ret = 0;
@@ -2055,11 +2055,11 @@ db_open2(FDS_db *env, int prev)
 # error "Persistent DB flags & env flags overlap, but both go in mm_flags"
 #endif
 
-/* Forward declaration for fds_db_close0, used by fds_db_open on error cleanup */
-static void ESECT fds_db_close0(FDS_db *env, int excl);
+/* Forward declaration for db_close0, used by fds_db_open on error cleanup */
+static void ESECT db_close0(FDS_db *env, int excl);
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED) /* Drop unused excl arg */
-# define fds_db_close0(env, excl) fds_db_close1(env)
-static void ESECT fds_db_close1(FDS_db *env);
+# define db_close0(env, excl) db_close1(env)
+static void ESECT db_close1(FDS_db *env);
 #endif
 
 // Purpose: Open an LMDB environment at the given path with specified flags and permissions.
@@ -2078,7 +2078,7 @@ static void ESECT fds_db_close1(FDS_db *env);
 //   8. Open meta file handle for synchronous meta writes (unless RDONLY or WRITEMAP)
 //   9. Downgrade exclusive lock to shared (db_share_locks)
 //   10. Allocate write transaction structure (me_txn0) for read-write mode
-//   On error: calls fds_db_close0 for cleanup before returning
+//   On error: calls db_close0 for cleanup before returning
 int ESECT
 fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 {
@@ -2107,7 +2107,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	auto cleanup = fds::internal::make_scope_exit([&] {
 		FDS_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
 		if (rc) {
-			fds_db_close0(env, excl);
+			db_close0(env, excl);
 		}
 		fds_fname_destroy(fname);
 	});
@@ -2125,7 +2125,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		return rc;
 #endif
 #endif
-	flags |= FDS_ENV_ACTIVE;	/* tell fds_db_close0() to clean up */
+	flags |= FDS_ENV_ACTIVE;	/* tell db_close0() to clean up */
 
 	if (flags & FDS_RDONLY) {
 		/* silently ignore WRITEMAP when we're only getting read access */
@@ -2261,9 +2261,9 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 /** Destroy resources from fds_db_open(), clear our readers & DBIs */
 static void ESECT
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED)
-fds_db_close1(FDS_db *env)
+db_close1(FDS_db *env)
 #else
-fds_db_close0(FDS_db *env, int excl)
+db_close0(FDS_db *env, int excl)
 #endif
 {
 	if (!(env->me_flags & FDS_ENV_ACTIVE))
@@ -2404,7 +2404,7 @@ fds_db_close0(FDS_db *env, int excl)
 //         After return, the env handle is invalid and must not be reused.
 //         Does NOT sync data - call fds_db_sync() first if durability needed.
 // Internal: First frees the dirty page cache (me_dpages linked list), then calls
-//           fds_db_close0() for full cleanup, finally frees the env structure itself.
+//           db_close0() for full cleanup, finally frees the env structure itself.
 void ESECT
 fds_db_close(FDS_db *env)
 {
@@ -2420,7 +2420,7 @@ fds_db_close(FDS_db *env)
 		free(dp);
 	}
 
-	fds_db_close0(env, 0);
+	db_close0(env, 0);
 	free(env);
 }
 
@@ -2442,7 +2442,7 @@ namespace fds::internal {
  * @return 0, this function always succeeds.
  */
 int ESECT
-fds_table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
+table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
 {
 	arg->ms_psize = env->me_psize;
 	arg->ms_depth = db->md_depth;
@@ -2469,7 +2469,7 @@ fds_db_stat(FDS_db *env, FDS_stat *arg)
 
 	FDS_meta *const meta = db_pick_meta(env);
 
-	return fds_table_stat0(env, &meta->mm_dbs[MAIN_TID], arg);
+	return table_stat0(env, &meta->mm_dbs[MAIN_TID], arg);
 }
 
 // Purpose: Return information about the environment configuration and state.
@@ -2545,7 +2545,7 @@ fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx)
 namespace fds::internal {
 
 // Purpose: Insert a PID into a sorted array if not already present.
-// Internal: Used by fds_reader_check0 to track already-checked PIDs.
+// Internal: Used by reader_check0 to track already-checked PIDs.
 //         Returns 0 on success (inserted), -1 if pid already in list (duplicate).
 // Implementation: Binary search for insertion point. ids[0] holds count, ids[1..n] are sorted PIDs.
 //           Shifts elements right to make room for new pid. O(n) insertion, O(log n) search.
@@ -2553,7 +2553,7 @@ namespace fds::internal {
  * return -1 if already present.
  */
 int ESECT
-fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
+pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
 {
 	/* binary search of pid in list */
 	unsigned base = 0;
@@ -2589,14 +2589,14 @@ fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
 	return 0;
 }
 
-} // namespace fds::internal (fds_pid_insert)
+} // namespace fds::internal (pid_insert)
 
 // Purpose: Check for and clear stale reader slots left by crashed processes.
 // Public: Call periodically to reclaim reader slots from dead processes.
 //         *dead receives count of cleared slots (if non-null). Returns EINVAL if env null.
 //         Safe to call concurrently; acquires reader mutex internally.
-// Internal: Delegates to fds_reader_check0 with rlocked=0. Returns success immediately
-//           if no lock region (FDS_NOLOCK mode). Uses fds_reader_pid for liveness check.
+// Internal: Delegates to reader_check0 with rlocked=0. Returns success immediately
+//           if no lock region (FDS_NOLOCK mode). Uses reader_pid for liveness check.
 int ESECT
 fds_reader_check(FDS_db *env, int *dead)
 {
@@ -2604,25 +2604,25 @@ fds_reader_check(FDS_db *env, int *dead)
 		return EINVAL;
 	if (dead)
 		*dead = 0;
-	return env->me_txns ? fds_reader_check0(env, 0, dead) : FDS_SUCCESS;
+	return env->me_txns ? reader_check0(env, 0, dead) : FDS_SUCCESS;
 }
 
 namespace fds::internal {
 
 // Purpose: Internal worker for fds_reader_check() with optional pre-acquired lock.
-// Internal: Called by fds_reader_check() and fds_mutex_failed().
+// Internal: Called by fds_reader_check() and mutex_failed().
 //         rlocked=1 if caller already holds reader mutex, 0 otherwise.
 // Internal: Algorithm:
 //   1. Allocate array to track unique PIDs already checked (avoids redundant OS calls)
 //   2. Iterate reader slots, for each non-zero PID from another process:
-//      a. If PID not yet checked, call fds_reader_pid(Pidcheck) to test if alive
+//      a. If PID not yet checked, call reader_pid(Pidcheck) to test if alive
 //      b. If dead: acquire mutex (unless rlocked), recheck PID (process may have recycled),
 //         then clear all slots with that PID (mr_pid=0)
-//   3. On mutex failure, calls fds_mutex_failed() for robust mutex recovery
+//   3. On mutex failure, calls mutex_failed() for robust mutex recovery
 //   Returns count of cleared slots in *dead if non-null.
 /** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
 int ESECT
-fds_reader_check0(FDS_db *env, int rlocked, int *dead)
+reader_check0(FDS_db *env, int rlocked, int *dead)
 {
 	const fds_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
 	unsigned int rdrs = env->me_txns->mti_numreaders;
@@ -2636,18 +2636,18 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 	for (unsigned int i = 0; i < rdrs; i++) {
 		const FDS_PID_T pid = mr[i].mr_pid;
 		if (pid && pid != env->me_pid) {
-			if (fds_pid_insert(pids, pid) == 0) {
-				if (!fds_reader_pid(env, Pidcheck, pid)) {
+			if (pid_insert(pids, pid) == 0) {
+				if (!reader_pid(env, Pidcheck, pid)) {
 					/* Stale reader found */
 					unsigned int j = i;
 					if (rmutex) {
 						if ((rc = LOCK_MUTEX0(rmutex)) != 0) {
-							if ((rc = fds_mutex_failed(env, rmutex, rc)))
+							if ((rc = mutex_failed(env, rmutex, rc)))
 								break;
 							rdrs = 0; /* the above checked all readers */
 						} else {
 							/* Recheck, a new process may have reused pid */
-							if (fds_reader_pid(env, Pidcheck, pid))
+							if (reader_pid(env, Pidcheck, pid))
 								j = rdrs;
 						}
 					}
@@ -2677,7 +2677,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 // Internal: For FDS_OWNERDEAD (previous owner died holding mutex):
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
 //      with FDS_FATAL_ERROR if our own txn was active (it's now invalid)
-//   2. Call fds_reader_check0 to clear dead readers (with rlocked set appropriately)
+//   2. Call reader_check0 to clear dead readers (with rlocked set appropriately)
 //   3. Call fds_mutex_consistent to mark mutex recovered
 //   4. On any recovery failure, unlock mutex and return error
 //   For other errors: just log and return the error code.
@@ -2689,7 +2689,7 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
  * @return 0 on success with the mutex locked, or an error code on failure.
  */
 int ESECT
-fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
+mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 {
 	if (rc == FDS_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
@@ -2710,7 +2710,7 @@ fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 		}
 		DPRINTF(("%cmutex owner died, %s", (rlocked ? 'r' : 'w'),
 			(rc ? "this process' env is hosed" : "recovering")));
-		int rc2 = fds_reader_check0(env, rlocked, nullptr);
+		int rc2 = reader_check0(env, rlocked, nullptr);
 		if (rc2 == 0)
 			rc2 = fds_mutex_consistent(mutex);
 		if (rc || (rc = rc2)) {
