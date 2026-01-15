@@ -26,39 +26,39 @@ namespace fds::internal {
  *============================================================================*/
 
 /** @brief Compare two items pointing at aligned #fds::size_t's */
-int fds_cmp_long(const FDS_val *a, const FDS_val *b);
+int cmp_long(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #fds_cmp_clong() is called instead if the data type is #fds::size_t.
+ *	but #cmp_clong() is called instead if the data type is #fds::size_t.
  */
-int fds_cmp_int(const FDS_val *a, const FDS_val *b);
+int cmp_int(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at unsigned ints of unknown alignment.
  *	Nodes and keys are guaranteed to be 2-byte aligned.
  */
-int fds_cmp_cint(const FDS_val *a, const FDS_val *b);
+int cmp_cint(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items lexically */
-int fds_cmp_memn(const FDS_val *a, const FDS_val *b);
+int cmp_memn(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items in reverse byte order */
-int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
+int cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 } // namespace fds::internal
 
 /** Compare two items pointing at '#fds::size_t's of unknown alignment. */
 #ifdef MISALIGNED_OK
-# define fds_cmp_clong fds::internal::fds_cmp_long
+# define cmp_clong fds::internal::cmp_long
 #else
-# define fds_cmp_clong fds::internal::fds_cmp_cint
+# define cmp_clong fds::internal::cmp_cint
 #endif
 
-/** True if we need #fds_cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
+/** True if we need #cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < FDS_SIZE_MAX && \
-	 (cmp) == fds::internal::fds_cmp_int && (ksize) == sizeof(fds::size_t))
+	 (cmp) == fds::internal::cmp_int && (ksize) == sizeof(fds::size_t))
 
 /*============================================================================
  * Error Strings
@@ -103,8 +103,8 @@ void assert_fail(FDS_db *env, const char *expr_txt,
 #endif /* NDEBUG */
 
 // Bring internal comparison functions into scope for backward compatibility
-using fds::internal::fds_cmp_long;
-using fds::internal::fds_cmp_int;
-using fds::internal::fds_cmp_cint;
-using fds::internal::fds_cmp_memn;
-using fds::internal::fds_cmp_memnr;
+using fds::internal::cmp_long;
+using fds::internal::cmp_int;
+using fds::internal::cmp_cint;
+using fds::internal::cmp_memn;
+using fds::internal::cmp_memnr;

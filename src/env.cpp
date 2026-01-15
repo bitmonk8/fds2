@@ -2160,7 +2160,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		rc = ENOMEM;
 		return rc;
 	}
-	env->me_dbxs[FREE_TID].md_cmp = fds_cmp_long; /* aligned FDS_INTEGERKEY */
+	env->me_dbxs[FREE_TID].md_cmp = cmp_long; /* aligned FDS_INTEGERKEY */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (FDS_RDONLY|FDS_NOLOCK))) {

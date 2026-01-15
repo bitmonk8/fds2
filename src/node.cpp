@@ -53,7 +53,7 @@ namespace fds::internal {
 // Purpose: Binary search for a key within a B-tree page, returning the matching or next-larger node.
 // Public: Updates mc->mc_ki with found index. Returns node pointer, or NULL if key > all entries.
 //   If exactp non-null, *exactp indicates exact match (1) or not (0).
-// Internal: Optimizes for integer keys on branch pages using fds_cmp_int/long. LEAF2 pages use
+// Internal: Optimizes for integer keys on branch pages using cmp_int/long. LEAF2 pages use
 //   fixed-size key layout. Updates cursor key index regardless of match result.
 /** Search for key within a page, using binary search.
  * Returns the smallest entry larger or equal to the key.
@@ -83,13 +83,13 @@ fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 	FDS_cmp_func *cmp = mc->mc_dbx->md_cmp;
 
 	/* Branch pages have no data, so if using integer keys,
-	 * alignment is guaranteed. Use faster fds_cmp_int.
+	 * alignment is guaranteed. Use faster cmp_int.
 	 */
-	if (cmp == fds_cmp_cint && IS_BRANCH(mp)) {
+	if (cmp == cmp_cint && IS_BRANCH(mp)) {
 		if (NODEPTR(mp, 1)->mn_ksize == sizeof(fds::size_t))
-			cmp = fds_cmp_long;
+			cmp = cmp_long;
 		else
-			cmp = fds_cmp_int;
+			cmp = cmp_int;
 	}
 
 	if (IS_LEAF2(mp)) {

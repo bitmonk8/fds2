@@ -101,7 +101,7 @@ int fds_table_drop0(FDS_cursor *mc, int subs);
  * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @param[in] dbi A database handle returned by #fds_table_open()
  */
-void fds_default_cmp(FDS_txn *txn, FDS_tid dbi);
+void default_cmp(FDS_txn *txn, FDS_tid dbi);
 
 /** Internal delete operation.
  * @param[in] txn A transaction handle.
@@ -117,5 +117,5 @@ int fds_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned fl
 
 // Bring internal functions into global scope for backward compatibility
 using fds::internal::fds_table_drop0;
-using fds::internal::fds_default_cmp;
+using fds::internal::default_cmp;
 using fds::internal::fds_del0;

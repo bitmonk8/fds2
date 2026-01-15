@@ -106,7 +106,7 @@ namespace fds::internal {
 
 /* cursor function declarations now in mdb_cursor.h */
 
-/* fds_del0, fds_table_drop0, fds_default_cmp now in mdb_dbi.cpp */
+/* fds_del0, fds_table_drop0, default_cmp now in mdb_dbi.cpp */
 /* cursor_init now declared in mdb_page.h */
 /* fds_xcursor_init0/1/2 now declared in mdb_xcursor.h */
 /* reader_check0 now in mdb_env.cpp */
@@ -139,14 +139,14 @@ fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 // Purpose: Compare two data values using the database's configured data comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have FDS_DUPSORT flag. Uses custom comparator
 //   set via fds_set_dupsort() or default lexicographic.
-// Internal: Special handling for FDS_INTEGERDUP: switches to fds_cmp_clong when data size equals fds::size_t
+// Internal: Special handling for FDS_INTEGERDUP: switches to cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 {
 	FDS_cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
-		dcmp = fds_cmp_clong;
+		dcmp = cmp_clong;
 	return dcmp(a, b);
 }
 
@@ -702,7 +702,7 @@ fds_xcursor_init1(FDS_cursor *mc, FDS_node *node)
 		mx->mx_db.md_root));
 	mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
 	if (NEED_CMP_CLONG(mx->mx_dbx.md_cmp, mx->mx_db.md_pad))
-		mx->mx_dbx.md_cmp = fds_cmp_clong;
+		mx->mx_dbx.md_cmp = cmp_clong;
 }
 
 
@@ -824,7 +824,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 
 /* table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
 
-/* DBI functions (fds_default_cmp, fds_table_open, fds_table_stat, fds_table_close,
+/* DBI functions (default_cmp, fds_table_open, fds_table_stat, fds_table_close,
  * fds_table_flags, fds_table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
  * fds_set_relfunc, fds_set_relctx) now in mdb_dbi.cpp */
 

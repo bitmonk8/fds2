@@ -113,7 +113,7 @@ namespace fds::internal {
 // Public: Used for FDS_INTEGERKEY databases with sizeof(fds::size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-fds_cmp_long(const FDS_val *a, const FDS_val *b)
+cmp_long(const FDS_val *a, const FDS_val *b)
 {
 	return (*(fds::size_t *)a->mv_data < *(fds::size_t *)b->mv_data) ? -1 :
 		*(fds::size_t *)a->mv_data > *(fds::size_t *)b->mv_data;
@@ -122,13 +122,13 @@ fds_cmp_long(const FDS_val *a, const FDS_val *b)
 /** Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #fds_cmp_clong() is called instead if the data type is #fds::size_t.
+ *	but #cmp_clong() is called instead if the data type is #fds::size_t.
  */
 // Purpose: Compare two aligned unsigned int values for B-tree ordering
 // Public: Used for FDS_INTEGERKEY (int-sized) and FDS_INTEGERDUP|FDS_DUPFIXED databases
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-fds_cmp_int(const FDS_val *a, const FDS_val *b)
+cmp_int(const FDS_val *a, const FDS_val *b)
 {
 	return (*(unsigned int *)a->mv_data < *(unsigned int *)b->mv_data) ? -1 :
 		*(unsigned int *)a->mv_data > *(unsigned int *)b->mv_data;
@@ -138,10 +138,10 @@ fds_cmp_int(const FDS_val *a, const FDS_val *b)
  *	Nodes and keys are guaranteed to be 2-byte aligned.
  */
 // Purpose: Compare integers with potentially unknown alignment, safe for 2-byte aligned data
-// Public: Used via fds_cmp_clong macro for FDS_INTEGERKEY when alignment not guaranteed
+// Public: Used via cmp_clong macro for FDS_INTEGERKEY when alignment not guaranteed
 // Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
 int
-fds_cmp_cint(const FDS_val *a, const FDS_val *b)
+cmp_cint(const FDS_val *a, const FDS_val *b)
 {
 #if BYTE_ORDER == LITTLE_ENDIAN
 	unsigned short *u = (unsigned short *) ((char *) a->mv_data + a->mv_size);
@@ -168,7 +168,7 @@ fds_cmp_cint(const FDS_val *a, const FDS_val *b)
 // Public: Default comparison for non-integer keys; shorter prefix < longer string
 // Internal: Uses memcmp on common prefix, then length comparison for tie-breaking
 int
-fds_cmp_memn(const FDS_val *a, const FDS_val *b)
+cmp_memn(const FDS_val *a, const FDS_val *b)
 {
 	unsigned int len = (unsigned int)a->mv_size;
 	ssize_t len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
@@ -186,7 +186,7 @@ fds_cmp_memn(const FDS_val *a, const FDS_val *b)
 // Public: Used with FDS_REVERSEKEY and FDS_REVERSEDUP database flags
 // Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches
 int
-fds_cmp_memnr(const FDS_val *a, const FDS_val *b)
+cmp_memnr(const FDS_val *a, const FDS_val *b)
 {
 	const unsigned char *p1_lim = (const unsigned char *)a->mv_data;
 	const unsigned char *p1 = (const unsigned char *)a->mv_data + a->mv_size;

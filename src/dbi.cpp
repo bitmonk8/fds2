@@ -61,21 +61,21 @@ namespace fds::internal {
  */
 // Purpose: Initialize key and data comparison functions based on database flags
 // Public: Called automatically by fds_table_open; user can override with fds_set_compare/dupsort
-// Internal: Maps REVERSEKEY->fds_cmp_memnr, INTEGERKEY->fds_cmp_cint, default->fds_cmp_memn
+// Internal: Maps REVERSEKEY->cmp_memnr, INTEGERKEY->cmp_cint, default->cmp_memn
 void
-fds_default_cmp(FDS_txn *txn, FDS_tid dbi)
+default_cmp(FDS_txn *txn, FDS_tid dbi)
 {
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
 	txn->mt_dbxs[dbi].md_cmp =
-		(f & FDS_REVERSEKEY) ? fds_cmp_memnr :
-		(f & FDS_INTEGERKEY) ? fds_cmp_cint  : fds_cmp_memn;
+		(f & FDS_REVERSEKEY) ? cmp_memnr :
+		(f & FDS_INTEGERKEY) ? cmp_cint  : cmp_memn;
 
 	txn->mt_dbxs[dbi].md_dcmp =
 		!(f & FDS_DUPSORT) ? nullptr :
 		((f & FDS_INTEGERDUP)
-		 ? ((f & FDS_DUPFIXED)   ? fds_cmp_int   : fds_cmp_cint)
-		 : ((f & FDS_REVERSEDUP) ? fds_cmp_memnr : fds_cmp_memn));
+		 ? ((f & FDS_DUPFIXED)   ? cmp_int   : cmp_cint)
+		 : ((f & FDS_REVERSEDUP) ? cmp_memnr : cmp_memn));
 }
 
 } // namespace fds::internal
@@ -105,13 +105,13 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 				txn->mt_flags |= FDS_TXN_DIRTY;
 			}
 		}
-		fds_default_cmp(txn, MAIN_TID);
+		default_cmp(txn, MAIN_TID);
 		FDS_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
 		return FDS_SUCCESS;
 	}
 
 	if (txn->mt_dbxs[MAIN_TID].md_cmp == nullptr) {
-		fds_default_cmp(txn, MAIN_TID);
+		default_cmp(txn, MAIN_TID);
 	}
 
 	/* Is the DB already open? */
@@ -195,7 +195,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 
 		memcpy(&txn->mt_dbs[slot], data.mv_data, sizeof(FDS_dbi));
 		*dbi = slot;
-		fds_default_cmp(txn, slot);
+		default_cmp(txn, slot);
 		if (!unused) {
 			txn->mt_numdbs++;
 		}

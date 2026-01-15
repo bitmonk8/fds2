@@ -558,7 +558,7 @@ set1:
 				return rc;
 			FDS_cmp_func *dcmp = mc->mc_dbx->md_dcmp;
 			if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
-				dcmp = fds_cmp_clong;
+				dcmp = cmp_clong;
 			rc = dcmp(data, &olddata);
 			if (rc) {
 				if (op == FDS_GET_BOTH || rc > 0)
@@ -1126,7 +1126,7 @@ more:
 					goto current;
 				dcmp = mc->mc_dbx->md_dcmp;
 				if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
-					dcmp = fds_cmp_clong;
+					dcmp = cmp_clong;
 				/* does data match? */
 				if (!dcmp(data, &olddata)) {
 					if (flags & (FDS_NODUPDATA|FDS_APPENDDUP))
