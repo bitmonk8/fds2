@@ -165,7 +165,7 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 
 		for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
 			FDS_cursor *m3 = nullptr;
-			if (csrc->mc_flags & C_SUB)
+			if (csrc->mc_flags & CursorFlags::Sub)
 				m3 = &m2->mc_xcursor->mx_cursor;
 			else
 				m3 = m2;
@@ -242,22 +242,22 @@ rebalance(FDS_cursor *mc)
 			/* Adjust cursors pointing to mp */
 			mc->mc_snum = 0;
 			mc->mc_top = 0;
-			mc->mc_flags &= ~C_INITIALIZED;
+			mc->mc_flags &= ~CursorFlags::Initialized;
 			{
 				const FDS_tid dbi = mc->mc_dbi;
 
 				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
 					FDS_cursor *m3 = nullptr;
-					if (mc->mc_flags & C_SUB)
+					if (mc->mc_flags & CursorFlags::Sub)
 						m3 = &m2->mc_xcursor->mx_cursor;
 					else
 						m3 = m2;
-					if (!(m3->mc_flags & C_INITIALIZED) || (m3->mc_snum < mc->mc_snum))
+					if (!(m3->mc_flags & CursorFlags::Initialized) || (m3->mc_snum < mc->mc_snum))
 						continue;
 					if (m3->mc_pg[0] == mp) {
 						m3->mc_snum = 0;
 						m3->mc_top = 0;
-						m3->mc_flags &= ~C_INITIALIZED;
+						m3->mc_flags &= ~CursorFlags::Initialized;
 					}
 				}
 			}
@@ -283,12 +283,12 @@ rebalance(FDS_cursor *mc)
 
 				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
 					FDS_cursor *m3 = nullptr;
-					if (mc->mc_flags & C_SUB)
+					if (mc->mc_flags & CursorFlags::Sub)
 						m3 = &m2->mc_xcursor->mx_cursor;
 					else
 						m3 = m2;
 					if (m3 == mc) continue;
-					if (!(m3->mc_flags & C_INITIALIZED))
+					if (!(m3->mc_flags & CursorFlags::Initialized))
 						continue;
 					if (m3->mc_pg[0] == mp) {
 						for (int i = 0; i < mc->mc_db->md_depth; i++) {
@@ -375,7 +375,7 @@ rebalance(FDS_cursor *mc)
 				rc = page_merge(mc, &mn));
 			cursor_copy(&mn, mc);
 		}
-		mc->mc_flags &= ~C_EOF;
+		mc->mc_flags &= ~CursorFlags::Eof;
 	}
 	mc->mc_ki[mc->mc_top] = oldki;
 	return rc;
@@ -771,13 +771,13 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 
 		for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
 			FDS_cursor *m3 = nullptr;
-			if (mc->mc_flags & C_SUB)
+			if (mc->mc_flags & CursorFlags::Sub)
 				m3 = &m2->mc_xcursor->mx_cursor;
 			else
 				m3 = m2;
 			if (m3 == mc)
 				continue;
-			if (!(m2->mc_flags & m3->mc_flags & C_INITIALIZED))
+			if (!(m2->mc_flags & m3->mc_flags & CursorFlags::Initialized))
 				continue;
 			if (new_root) {
 				/* sub cursors may be on different DB */

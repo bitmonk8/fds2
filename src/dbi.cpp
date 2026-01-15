@@ -340,7 +340,7 @@ table_drop0(FDS_cursor *mc, int subs)
 		 * Also if the DB doesn't have sub-DBs and has no overflow
 		 * pages, omit scanning leaves.
 		 */
-		if ((mc->mc_flags & C_SUB) ||
+		if ((mc->mc_flags & CursorFlags::Sub) ||
 			(!subs && !mc->mc_db->md_overflow_pages))
 			cursor_pop(mc);
 
@@ -370,7 +370,7 @@ table_drop0(FDS_cursor *mc, int subs)
 						rc = page_get(mc, pg, &omp, nullptr);
 						if (rc != 0) {
 							txn->mt_flags |= FDS_TXN_ERROR;
-							mc->mc_flags &= ~C_INITIALIZED;
+							mc->mc_flags &= ~CursorFlags::Initialized;
 							return rc;
 						}
 						fds_cassert(mc, IS_OVERFLOW(omp));
@@ -378,7 +378,7 @@ table_drop0(FDS_cursor *mc, int subs)
 							pg, omp->mp_pages);
 						if (rc) {
 							txn->mt_flags |= FDS_TXN_ERROR;
-							mc->mc_flags &= ~C_INITIALIZED;
+							mc->mc_flags &= ~CursorFlags::Initialized;
 							return rc;
 						}
 						mc->mc_db->md_overflow_pages -= omp->mp_pages;
@@ -389,7 +389,7 @@ table_drop0(FDS_cursor *mc, int subs)
 						rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
 							txn->mt_flags |= FDS_TXN_ERROR;
-							mc->mc_flags &= ~C_INITIALIZED;
+							mc->mc_flags &= ~CursorFlags::Initialized;
 							return rc;
 						}
 					}
@@ -400,7 +400,7 @@ table_drop0(FDS_cursor *mc, int subs)
 				rc = midl_need(&txn->mt_free_pgs, n);
 				if (rc != 0) {
 					txn->mt_flags |= FDS_TXN_ERROR;
-					mc->mc_flags &= ~C_INITIALIZED;
+					mc->mc_flags &= ~CursorFlags::Initialized;
 					return rc;
 				}
 				for (i = 0; i < n; i++) {
@@ -418,7 +418,7 @@ table_drop0(FDS_cursor *mc, int subs)
 				if (rc) {
 					if (rc != FDS_NOTFOUND) {
 						txn->mt_flags |= FDS_TXN_ERROR;
-						mc->mc_flags &= ~C_INITIALIZED;
+						mc->mc_flags &= ~CursorFlags::Initialized;
 						return rc;
 					}
 					/* no more siblings, go back to beginning
@@ -443,7 +443,7 @@ table_drop0(FDS_cursor *mc, int subs)
 	} else if (rc == FDS_NOTFOUND) {
 		rc = FDS_SUCCESS;
 	}
-	mc->mc_flags &= ~C_INITIALIZED;
+	mc->mc_flags &= ~CursorFlags::Initialized;
 	return rc;
 }
 
@@ -476,7 +476,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	rc = table_drop0(mc, mc->mc_db->md_flags & FDS_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
 	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
-		m2->mc_flags &= ~(C_INITIALIZED|C_EOF);
+		m2->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	if (rc)
 		return rc;
 

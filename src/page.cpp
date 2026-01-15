@@ -165,7 +165,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 				const unsigned x = mid2l_search(dl, pgno);
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					if (mp != dl[x].mptr) { /* bad cursor? */
-						mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
+						mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 						txn->mt_flags |= FDS_TXN_ERROR;
 						return FDS_PROBLEM;
 					}
@@ -214,7 +214,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 	/* Mark pages seen by cursors: First m0, then tracked cursors */
 	bool done_marking = false;
 	for (unsigned i = txn->mt_numdbs; !done_marking; ) {
-		if (mc->mc_flags & C_INITIALIZED) {
+		if (mc->mc_flags & CursorFlags::Initialized) {
 			FDS_xcursor* mx = nullptr;
 			for (FDS_cursor* m3 = mc;; m3 = &mx->mx_cursor) {
 				FDS_page* mp = nullptr;
@@ -226,7 +226,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 				}
 				mx = m3->mc_xcursor;
 				/* Proceed to mx if it is at a sub-database */
-				if (!(mx && (mx->mx_cursor.mc_flags & C_INITIALIZED)))
+				if (!(mx && (mx->mx_cursor.mc_flags & CursorFlags::Initialized)))
 					break;
 				if (!(mp && (mp->mp_flags & to_uint16(PageFlags::Leaf))))
 					break;
@@ -306,7 +306,7 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 {
 	FDS_txn *const txn = m0->mc_txn;
 
-	if (m0->mc_flags & C_SUB)
+	if (m0->mc_flags & CursorFlags::Sub)
 		return FDS_SUCCESS;
 
 	/* Estimate how much space this op will take */
@@ -572,7 +572,7 @@ page_touch(FDS_cursor *mc)
 			const unsigned x = mid2l_search(dl, pgno);
 			if (x <= dl[0].mid && dl[x].mid == pgno) {
 				if (mp != dl[x].mptr) { /* bad cursor? */
-					mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
+					mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 					txn->mt_flags |= FDS_TXN_ERROR;
 					return FDS_PROBLEM;
 				}
@@ -601,7 +601,7 @@ done:
 	/* Adjust cursors pointing to mp */
 	mc->mc_pg[mc->mc_top] = np;
 	m2 = txn->mt_cursors[mc->mc_dbi];
-	if (mc->mc_flags & C_SUB) {
+	if (mc->mc_flags & CursorFlags::Sub) {
 		for (; m2; m2 = m2->mc_next) {
 			FDS_cursor *const m3 = &m2->mc_xcursor->mx_cursor;
 			if (m3->mc_snum < mc->mc_snum) continue;
@@ -889,7 +889,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	int level = 0;
 	bool load_from_map = false;
 
-	if (!(mc->mc_flags & (C_ORIG_RDONLY|C_WRITEMAP))) {
+	if (!(mc->mc_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap))) {
 		FDS_txn *tx2 = txn;
 		level = 1;
 		bool found = false;
@@ -1031,7 +1031,7 @@ page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 			if (flags & FDS_PS_LAST) {
 				i = NUMKEYS(mp) - 1;
 				/* if already init'd, see if we're already in right place */
-				if (mc->mc_flags & C_INITIALIZED) {
+				if (mc->mc_flags & CursorFlags::Initialized) {
 					if (mc->mc_ki[mc->mc_top] == i) {
 						mc->mc_top = mc->mc_snum++;
 						mp = mc->mc_pg[mc->mc_top];
@@ -1088,8 +1088,8 @@ ready:
 
 	DPRINTF(("found leaf page %" Yu" for key [%s]", mp->mp_pgno,
 	    key ? DKEY(key) : "null"));
-	mc->mc_flags |= C_INITIALIZED;
-	mc->mc_flags &= ~C_EOF;
+	mc->mc_flags |= CursorFlags::Initialized;
+	mc->mc_flags &= ~CursorFlags::Eof;
 
 	return FDS_SUCCESS;
 }

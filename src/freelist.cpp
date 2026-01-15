@@ -162,7 +162,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 			/* Use original snapshot. TODO: Should need less care in code
 			 * which modifies the database. Maybe we can delete some code?
 			 */
-			m2.mc_flags |= C_ORIG_RDONLY;
+			m2.mc_flags |= CursorFlags::OrigRdOnly;
 			m2.mc_db = &env->me_metas[(txn->mt_txnid-1) & 1]->mm_dbs[FREE_TID];
 			m2.mc_dbflag = (unsigned char *)""; /* probably unnecessary */
 #endif

@@ -616,7 +616,7 @@ namespace fds::internal {
 // Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
 // Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
 // Internal: Copies txn, dbi, flags from parent cursor. Sets md_cmp to parent's md_dcmp for
-//   duplicate comparison. Sub-cursor is marked C_SUB to distinguish from main cursors.
+//   duplicate comparison. Sub-cursor is marked CursorFlags::Sub to distinguish from main cursors.
 /** Initial setup of a sorted-dups cursor.
  * Sorted duplicates are implemented as a sub-database for the given key.
  * The duplicate data items are actually keys of the sub-database.
@@ -643,7 +643,7 @@ xcursor_init0(FDS_cursor *mc)
 	mx->mx_cursor.mc_snum = 0;
 	mx->mx_cursor.mc_top = 0;
 	MC_SET_OVPG(&mx->mx_cursor, NULL);
-	mx->mx_cursor.mc_flags = C_SUB | (mc->mc_flags & (C_ORIG_RDONLY|C_WRITEMAP));
+	mx->mx_cursor.mc_flags = CursorFlags::Sub | (mc->mc_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap));
 	mx->mx_dbx.md_name.mv_size = 0;
 	mx->mx_dbx.md_name.mv_data = nullptr;
 	mx->mx_dbx.md_cmp = mc->mc_dbx->md_dcmp;
@@ -670,7 +670,7 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
-	mx->mx_cursor.mc_flags &= C_SUB|C_ORIG_RDONLY|C_WRITEMAP;
+	mx->mx_cursor.mc_flags &= CursorFlags::Sub | CursorFlags::OrigRdOnly | CursorFlags::WriteMap;
 	if (nodeIsSubData(node)) {
 		memcpy(&mx->mx_db, NODEDATA(node), sizeof(FDS_dbi));
 		mx->mx_cursor.mc_pg[0] = nullptr;
@@ -688,7 +688,7 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 		COPY_PGNO(mx->mx_db.md_root, MP_PGNO(fp));
 		mx->mx_cursor.mc_snum = 1;
 		mx->mx_cursor.mc_top = 0;
-		mx->mx_cursor.mc_flags |= C_INITIALIZED;
+		mx->mx_cursor.mc_flags |= CursorFlags::Initialized;
 		mx->mx_cursor.mc_pg[0] = fp;
 		mx->mx_cursor.mc_ki[0] = 0;
 		if (mc->mc_db->md_flags & FDS_DUPFIXED) {
@@ -729,13 +729,13 @@ xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 	if (new_dupdata) {
 		mx->mx_cursor.mc_snum = 1;
 		mx->mx_cursor.mc_top = 0;
-		mx->mx_cursor.mc_flags |= C_INITIALIZED;
+		mx->mx_cursor.mc_flags |= CursorFlags::Initialized;
 		mx->mx_cursor.mc_ki[0] = 0;
 		mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
 #if UINT_MAX < FDS_SIZE_MAX	/* matches xcursor_init1:NEED_CMP_CLONG() */
 		mx->mx_dbx.md_cmp = src_mx->mx_dbx.md_cmp;
 #endif
-	} else if (!(mx->mx_cursor.mc_flags & C_INITIALIZED)) {
+	} else if (!(mx->mx_cursor.mc_flags & CursorFlags::Initialized)) {
 		return;
 	}
 	mx->mx_db = src_mx->mx_db;

@@ -2,9 +2,8 @@
  *	@brief LMDB Cursor Structures and Operations
  *
  *	This header contains the FDS_cursor struct definition, CursorFlags
- *	enum class with bitwise operators, cursor macros (C_INITIALIZED, C_EOF,
- *	C_SUB, C_DEL, C_UNTRACK, C_WRITEMAP, C_ORIG_RDONLY, MC_OVPG, MC_SET_OVPG,
- *	FDS_CURSOR_UNREF), and declarations for cursor-related functions.
+ *	enum class with bitwise operators, cursor macros (MC_OVPG, MC_SET_OVPG,
+ *	FDS_CURSOR_UNREF, WITH_CURSOR_TRACKING), and declarations for cursor-related functions.
  *
  *	IMPORTANT: mdb_xcursor.h must be included AFTER this header because
  *	FDS_xcursor contains FDS_cursor as a full member (not a pointer).
@@ -45,8 +44,8 @@ namespace fds::internal {
  *	@{
  */
 // Purpose: Cursor state flags controlling navigation behavior and write semantics
-// Public: Use C_INITIALIZED to check cursor validity; C_EOF signals end of data
-// Internal: C_DEL tracks post-delete state; C_SUB marks xcursor sub-cursors
+// Public: Use CursorFlags::Initialized to check cursor validity; CursorFlags::Eof signals end of data
+// Internal: CursorFlags::Del tracks post-delete state; CursorFlags::Sub marks xcursor sub-cursors
 enum class CursorFlags : unsigned {
 	None        = 0,
 	Initialized = 0x01,						/**< cursor has been initialized and is valid */
@@ -95,26 +94,57 @@ constexpr bool operator!(CursorFlags a) noexcept {
 	return static_cast<unsigned>(a) == 0;
 }
 
+// Mixed-type operators for unsigned int and CursorFlags
+// These enable using CursorFlags enum values with unsigned int flag fields (mc_flags)
+
+/** Bitwise AND: unsigned & CursorFlags -> unsigned */
+constexpr unsigned operator&(unsigned a, CursorFlags b) noexcept {
+	return a & static_cast<unsigned>(b);
+}
+/** Bitwise AND: CursorFlags & unsigned -> unsigned */
+constexpr unsigned operator&(CursorFlags a, unsigned b) noexcept {
+	return static_cast<unsigned>(a) & b;
+}
+/** Bitwise OR: unsigned | CursorFlags -> unsigned */
+constexpr unsigned operator|(unsigned a, CursorFlags b) noexcept {
+	return a | static_cast<unsigned>(b);
+}
+/** Bitwise OR: CursorFlags | unsigned -> unsigned */
+constexpr unsigned operator|(CursorFlags a, unsigned b) noexcept {
+	return static_cast<unsigned>(a) | b;
+}
+/** Bitwise XOR: unsigned ^ CursorFlags -> unsigned */
+constexpr unsigned operator^(unsigned a, CursorFlags b) noexcept {
+	return a ^ static_cast<unsigned>(b);
+}
+/** Bitwise XOR: CursorFlags ^ unsigned -> unsigned */
+constexpr unsigned operator^(CursorFlags a, unsigned b) noexcept {
+	return static_cast<unsigned>(a) ^ b;
+}
+/** Bitwise OR-assign: unsigned |= CursorFlags */
+constexpr unsigned& operator|=(unsigned& a, CursorFlags b) noexcept {
+	return a = a | static_cast<unsigned>(b);
+}
+/** Bitwise AND-assign: unsigned &= CursorFlags */
+constexpr unsigned& operator&=(unsigned& a, CursorFlags b) noexcept {
+	return a = a & static_cast<unsigned>(b);
+}
+/** Bitwise XOR-assign: unsigned ^= CursorFlags */
+constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
+	return a = a ^ static_cast<unsigned>(b);
+}
+
 } // namespace fds::internal
 
 // Bring CursorFlags into global scope for backward compatibility
 using fds::internal::CursorFlags;
-
-/** Backward compatibility macros */
-#define C_INITIALIZED	static_cast<unsigned>(CursorFlags::Initialized)
-#define C_EOF			static_cast<unsigned>(CursorFlags::Eof)
-#define C_SUB			static_cast<unsigned>(CursorFlags::Sub)
-#define C_DEL			static_cast<unsigned>(CursorFlags::Del)
-#define C_UNTRACK		static_cast<unsigned>(CursorFlags::Untrack)
-#define C_WRITEMAP		static_cast<unsigned>(CursorFlags::WriteMap)
-#define C_ORIG_RDONLY	static_cast<unsigned>(CursorFlags::OrigRdOnly)
 /** @} */
 
 /** Perform \b act while tracking temporary cursor \b mn */
 #define WITH_CURSOR_TRACKING(mn, act) do { \
 	FDS_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
-	if ((mn).mc_flags & C_SUB) { \
-		dummy.mc_flags =  C_INITIALIZED; \
+	if ((mn).mc_flags & CursorFlags::Sub) { \
+		dummy.mc_flags = static_cast<unsigned>(CursorFlags::Initialized); \
 		dummy.mc_xcursor = (FDS_xcursor *)&(mn);	\
 		tracked = &dummy; \
 	} else { \
@@ -192,7 +222,7 @@ struct FDS_cursor {
  */
 #ifdef FDS_VL32
 #define FDS_CURSOR_UNREF(mc, force) \
-	(((force) || ((mc)->mc_flags & C_INITIALIZED)) \
+	(((force) || ((mc)->mc_flags & CursorFlags::Initialized)) \
 	 ? cursor_unref(mc) \
 	 : (void)0)
 #else

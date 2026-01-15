@@ -690,11 +690,11 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			FDS_page *const mpd = cdst->mc_pg[csrc->mc_top];
 			for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
 				FDS_cursor *m3;
-				if (csrc->mc_flags & C_SUB)
+				if (csrc->mc_flags & CursorFlags::Sub)
 					m3 = &m2->mc_xcursor->mx_cursor;
 				else
 					m3 = m2;
-				if (!(m3->mc_flags & C_INITIALIZED) || m3->mc_top < csrc->mc_top)
+				if (!(m3->mc_flags & CursorFlags::Initialized) || m3->mc_top < csrc->mc_top)
 					continue;
 				if (m3 != cdst &&
 					m3->mc_pg[csrc->mc_top] == mpd &&
@@ -716,12 +716,12 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		{
 			for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
 				FDS_cursor *m3;
-				if (csrc->mc_flags & C_SUB)
+				if (csrc->mc_flags & CursorFlags::Sub)
 					m3 = &m2->mc_xcursor->mx_cursor;
 				else
 					m3 = m2;
 				if (m3 == csrc) continue;
-				if (!(m3->mc_flags & C_INITIALIZED) || m3->mc_top < csrc->mc_top)
+				if (!(m3->mc_flags & CursorFlags::Initialized) || m3->mc_top < csrc->mc_top)
 					continue;
 				if (m3->mc_pg[csrc->mc_top] == mps) {
 					if (!m3->mc_ki[csrc->mc_top]) {

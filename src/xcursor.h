@@ -24,7 +24,7 @@
 #pragma once
 
 #include "internal.h"
-#include "cursor.h"    /* For FDS_cursor, CursorFlags, C_INITIALIZED */
+#include "cursor.h"    /* For FDS_cursor, CursorFlags */
 #include "meta.h"      /* For FDS_dbi */
 /* txn.h is included by cursor.h */
 #include "page.h"      /* For FDS_page, NUMKEYS, COPY_PGNO, MP_PGNO */
@@ -63,7 +63,7 @@ struct FDS_xcursor {
 
 	/** Check if there is an inited xcursor */
 #define XCURSOR_INITED(mc) \
-	((mc)->mc_xcursor && ((mc)->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED))
+	((mc)->mc_xcursor && ((mc)->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized))
 
 	/** Update the xcursor's sub-page pointer, if any, in \b mc.  Needed
 	 *	when the node which contains the sub-page may have moved.  Called

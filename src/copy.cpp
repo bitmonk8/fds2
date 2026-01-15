@@ -207,7 +207,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 
 	mc.mc_snum = 1;
 	mc.mc_txn = my->mc_txn;
-	mc.mc_flags = my->mc_txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
+	mc.mc_flags = my->mc_txn->mt_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap);
 
 	int rc = page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
 	if (rc)

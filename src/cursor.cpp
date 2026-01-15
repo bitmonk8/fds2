@@ -78,7 +78,7 @@ char *dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #ifdef FDS_VL32
 // Purpose: Release page references held by cursor stack in VL32 mode
 // Public: Called automatically via FDS_CURSOR_UNREF macro when cursor invalidated
-// Internal: Decrements page refcounts, clears stack, removes C_INITIALIZED flag
+// Internal: Decrements page refcounts, clears stack, removes CursorFlags::Initialized flag
 void
 cursor_unref(FDS_cursor *mc)
 {
@@ -94,7 +94,7 @@ cursor_unref(FDS_cursor *mc)
 	}
 	mc->mc_snum = mc->mc_top = 0;
 	mc->mc_pg[0] = NULL;
-	mc->mc_flags &= ~C_INITIALIZED;
+	mc->mc_flags &= ~CursorFlags::Initialized;
 }
 #endif /* FDS_VL32 */
 
@@ -105,7 +105,7 @@ cursor_unref(FDS_cursor *mc)
 /** Pop a page off the top of the cursor's stack. */
 // Purpose: Remove top page from cursor's navigation stack during tree traversal
 // Public: Not directly called; used internally by sibling navigation
-// Internal: Decrements mc_snum/mc_top; clears C_INITIALIZED when stack empty
+// Internal: Decrements mc_snum/mc_top; clears CursorFlags::Initialized when stack empty
 void
 cursor_pop(FDS_cursor *mc)
 {
@@ -117,7 +117,7 @@ cursor_pop(FDS_cursor *mc)
 		if (mc->mc_snum) {
 			mc->mc_top--;
 		} else {
-			mc->mc_flags &= ~C_INITIALIZED;
+			mc->mc_flags &= ~CursorFlags::Initialized;
 		}
 	}
 }
@@ -202,7 +202,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 	const int pageRc = page_get(mc, NODEPGNO(indx), &mp, nullptr);
 	if (pageRc != 0) {
 		/* mc will be inconsistent if caller does mc_snum++ as above */
-		mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
+		mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 		return pageRc;
 	}
 
@@ -216,22 +216,22 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 /** Move the cursor to the next data item. */
 // Purpose: Advance cursor to next key/data pair in sort order
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at end, or error
-// Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets C_EOF at end
+// Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets CursorFlags::Eof at end
 int
 cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 {
-	if ((mc->mc_flags & C_DEL && op == FDS_NEXT_DUP))
+	if ((mc->mc_flags & CursorFlags::Del) && op == FDS_NEXT_DUP)
 		return FDS_NOTFOUND;
 
-	if (!(mc->mc_flags & C_INITIALIZED))
+	if (!(mc->mc_flags & CursorFlags::Initialized))
 		return cursor_first(mc, key, data);
 
 	FDS_page *mp = mc->mc_pg[mc->mc_top];
 
-	if (mc->mc_flags & C_EOF) {
+	if (mc->mc_flags & CursorFlags::Eof) {
 		if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mp)-1)
 			return FDS_NOTFOUND;
-		mc->mc_flags ^= C_EOF;
+		mc->mc_flags ^= CursorFlags::Eof;
 	}
 
 	if (mc->mc_db->md_flags & FDS_DUPSORT) {
@@ -249,7 +249,7 @@ cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 				FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
 			}
 		} else {
-			mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+			mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 			if (op == FDS_NEXT_DUP)
 				return FDS_NOTFOUND;
 		}
@@ -257,8 +257,8 @@ cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 
 	DPRINTF(("cursor_next: top page is %" Yu" in cursor %p",
 		dbg_pgno(mp), (void *) mc));
-	if (mc->mc_flags & C_DEL) {
-		mc->mc_flags ^= C_DEL;
+	if (mc->mc_flags & CursorFlags::Del) {
+		mc->mc_flags ^= CursorFlags::Del;
 		goto skip;
 	}
 
@@ -266,7 +266,7 @@ cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 		DPUTS("=====> move to next sibling page");
 		const int siblingRc = cursor_sibling(mc, 1);
 		if (siblingRc != FDS_SUCCESS) {
-			mc->mc_flags |= C_EOF;
+			mc->mc_flags |= CursorFlags::Eof;
 			return siblingRc;
 		}
 		mp = mc->mc_pg[mc->mc_top];
@@ -305,11 +305,11 @@ skip:
 /** Move the cursor to the previous data item. */
 // Purpose: Move cursor to previous key/data pair in reverse sort order
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at beginning, or error
-// Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears C_EOF
+// Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears CursorFlags::Eof
 int
 cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 {
-	if (!(mc->mc_flags & C_INITIALIZED)) {
+	if (!(mc->mc_flags & CursorFlags::Initialized)) {
 		const int lastRc = cursor_last(mc, key, data);
 		if (lastRc)
 			return lastRc;
@@ -327,7 +327,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 				if (op != FDS_PREV || xcursorRc != FDS_NOTFOUND) {
 					if (xcursorRc == FDS_SUCCESS) {
 						FDS_GET_KEY(dupLeaf, key);
-						mc->mc_flags &= ~C_EOF;
+						mc->mc_flags &= ~CursorFlags::Eof;
 					}
 					return xcursorRc;
 				}
@@ -336,7 +336,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 				FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
 			}
 		} else {
-			mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+			mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 			if (op == FDS_PREV_DUP)
 				return FDS_NOTFOUND;
 		}
@@ -345,7 +345,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	DPRINTF(("cursor_prev: top page is %" Yu" in cursor %p",
 		dbg_pgno(mp), (void *) mc));
 
-	mc->mc_flags &= ~(C_EOF|C_DEL);
+	mc->mc_flags &= ~(CursorFlags::Eof | CursorFlags::Del);
 
 	if (mc->mc_ki[mc->mc_top] == 0)  {
 		DPUTS("=====> move to prev sibling page");
@@ -405,12 +405,12 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
-		mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+		mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	}
 
 	/* See if we're already on the right page */
 	FDS_page *mp = nullptr;
-	if (mc->mc_flags & C_INITIALIZED) {
+	if (mc->mc_flags & CursorFlags::Initialized) {
 		FDS_val nodekey;
 
 		mp = mc->mc_pg[mc->mc_top];
@@ -472,7 +472,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 						}
 					}
 					rc = 0;
-					mc->mc_flags &= ~C_EOF;
+					mc->mc_flags &= ~CursorFlags::Eof;
 					goto set2;
 				}
 			}
@@ -520,7 +520,7 @@ set2:
 	if (leaf == nullptr) {
 		DPUTS("===> inexact leaf not found, goto sibling");
 		if ((rc = cursor_sibling(mc, 1)) != FDS_SUCCESS) {
-			mc->mc_flags |= C_EOF;
+			mc->mc_flags |= CursorFlags::Eof;
 			return rc;		/* no entries matched */
 		}
 		mp = mc->mc_pg[mc->mc_top];
@@ -529,8 +529,8 @@ set2:
 	}
 
 set1:
-	mc->mc_flags |= C_INITIALIZED;
-	mc->mc_flags &= ~C_EOF;
+	mc->mc_flags |= CursorFlags::Initialized;
+	mc->mc_flags &= ~CursorFlags::Eof;
 
 	if (IS_LEAF2(mp)) {
 		if (op == FDS_SET_RANGE || op == FDS_SET_KEY) {
@@ -569,7 +569,7 @@ set1:
 
 		} else {
 			if (mc->mc_xcursor)
-				mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+				mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 			if ((rc = node_read(mc, leaf, data)) != FDS_SUCCESS)
 				return rc;
 		}
@@ -592,10 +592,10 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 {
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
-		mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+		mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	}
 
-	if (!(mc->mc_flags & C_INITIALIZED) || mc->mc_top) {
+	if (!(mc->mc_flags & CursorFlags::Initialized) || mc->mc_top) {
 		const int searchRc = page_search(mc, nullptr, FDS_PS_FIRST);
 		if (searchRc != FDS_SUCCESS)
 			return searchRc;
@@ -603,8 +603,8 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	fds_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
 
 	FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], 0);
-	mc->mc_flags |= C_INITIALIZED;
-	mc->mc_flags &= ~C_EOF;
+	mc->mc_flags |= CursorFlags::Initialized;
+	mc->mc_flags &= ~CursorFlags::Eof;
 
 	mc->mc_ki[mc->mc_top] = 0;
 
@@ -633,17 +633,17 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 
 /** Move the cursor to the last item in the database. */
 // Purpose: Position cursor at last (largest) key in database
-// Public: Returns FDS_SUCCESS with key/data, or error; sets C_EOF flag
+// Public: Returns FDS_SUCCESS with key/data, or error; sets CursorFlags::Eof flag
 // Internal: Uses page_search with FDS_PS_LAST to find rightmost leaf
 int
 cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 {
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
-		mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+		mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	}
 
-	if (!(mc->mc_flags & C_INITIALIZED) || mc->mc_top) {
+	if (!(mc->mc_flags & CursorFlags::Initialized) || mc->mc_top) {
 		const int searchRc = page_search(mc, nullptr, FDS_PS_LAST);
 		if (searchRc != FDS_SUCCESS)
 			return searchRc;
@@ -651,7 +651,7 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	fds_cassert(mc, IS_LEAF(mc->mc_pg[mc->mc_top]));
 
 	mc->mc_ki[mc->mc_top] = NUMKEYS(mc->mc_pg[mc->mc_top]) - 1;
-	mc->mc_flags |= C_INITIALIZED|C_EOF;
+	mc->mc_flags |= CursorFlags::Initialized | CursorFlags::Eof;
 	FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 
 	if (IS_LEAF2(mc->mc_pg[mc->mc_top])) {
@@ -702,7 +702,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 
 	switch (op) {
 	case FDS_GET_CURRENT:
-		if (!(mc->mc_flags & C_INITIALIZED)) {
+		if (!(mc->mc_flags & CursorFlags::Initialized)) {
 			rc = EINVAL;
 		} else {
 			FDS_page *const mp = mc->mc_pg[mc->mc_top];
@@ -751,7 +751,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		}
 		break;
 	case FDS_GET_MULTIPLE:
-		if (data == nullptr || !(mc->mc_flags & C_INITIALIZED)) {
+		if (data == nullptr || !(mc->mc_flags & CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
@@ -760,8 +760,8 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			break;
 		}
 		rc = FDS_SUCCESS;
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED) ||
-			(mc->mc_xcursor->mx_cursor.mc_flags & C_EOF))
+		if (!(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized) ||
+			(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Eof))
 			break;
 		goto fetchm;
 	case FDS_NEXT_MULTIPLE:
@@ -775,7 +775,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		}
 		rc = fds::internal::cursor_next(mc, key, data, FDS_NEXT_DUP);
 		if (rc == FDS_SUCCESS) {
-			if (mc->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED) {
+			if (mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized) {
 				FDS_cursor *mx;
 fetchm:
 				mx = &mc->mc_xcursor->mx_cursor;
@@ -797,13 +797,13 @@ fetchm:
 			rc = FDS_INCOMPATIBLE;
 			break;
 		}
-		if (!(mc->mc_flags & C_INITIALIZED))
+		if (!(mc->mc_flags & CursorFlags::Initialized))
 			rc = fds::internal::cursor_last(mc, key, data);
 		else
 			rc = FDS_SUCCESS;
 		if (rc == FDS_SUCCESS) {
 			FDS_cursor *const mx = &mc->mc_xcursor->mx_cursor;
-			if (mx->mc_flags & C_INITIALIZED) {
+			if (mx->mc_flags & CursorFlags::Initialized) {
 				rc = fds::internal::cursor_sibling(mx, 0);
 				if (rc == FDS_SUCCESS)
 					goto fetchm;
@@ -828,7 +828,7 @@ fetchm:
 	case FDS_FIRST_DUP:
 		mfunc = fds::internal::cursor_first;
 	mmove:
-		if (data == nullptr || !(mc->mc_flags & C_INITIALIZED)) {
+		if (data == nullptr || !(mc->mc_flags & CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
@@ -841,7 +841,7 @@ fetchm:
 			rc = FDS_NOTFOUND;
 			break;
 		}
-		mc->mc_flags &= ~C_EOF;
+		mc->mc_flags &= ~CursorFlags::Eof;
 		{
 			FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!nodeIsDupData(leaf)) {
@@ -850,7 +850,7 @@ fetchm:
 				break;
 			}
 		}
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED)) {
+		if (!(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
@@ -868,8 +868,8 @@ fetchm:
 		break;
 	}
 
-	if (mc->mc_flags & C_DEL)
-		mc->mc_flags ^= C_DEL;
+	if (mc->mc_flags & CursorFlags::Del)
+		mc->mc_flags ^= CursorFlags::Del;
 
 	return rc;
 }
@@ -976,14 +976,14 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	dkey.mv_size = 0;
 
 	if (flags & FDS_CURRENT) {
-		if (!(mc->mc_flags & C_INITIALIZED))
+		if (!(mc->mc_flags & CursorFlags::Initialized))
 			return EINVAL;
 		rc = FDS_SUCCESS;
 	} else if (mc->mc_db->md_root == P_INVALID) {
 		/* new database, cursor has nothing to point to */
 		mc->mc_snum = 0;
 		mc->mc_top = 0;
-		mc->mc_flags &= ~C_INITIALIZED;
+		mc->mc_flags &= ~CursorFlags::Initialized;
 		rc = FDS_NO_ROOT;
 	} else {
 		int exact = 0;
@@ -1013,8 +1013,8 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			return rc;
 	}
 
-	if (mc->mc_flags & C_DEL)
-		mc->mc_flags ^= C_DEL;
+	if (mc->mc_flags & CursorFlags::Del)
+		mc->mc_flags ^= CursorFlags::Del;
 
 	/* Cursor is positioned, check for room in the dirty list */
 	if (!nospill) {
@@ -1042,7 +1042,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		if ((mc->mc_db->md_flags & (FDS_DUPSORT|FDS_DUPFIXED))
 			== FDS_DUPFIXED)
 			MP_FLAGS(np) |= to_uint16(PageFlags::Leaf2);
-		mc->mc_flags |= C_INITIALIZED;
+		mc->mc_flags |= CursorFlags::Initialized;
 	} else {
 		/* make sure all cursor pages are writable */
 		rc2 = cursor_touch(mc);
@@ -1312,7 +1312,7 @@ current:
 			 */
 			if (F_ISSET(flags, FDS_RESERVE))
 				data->mv_data = olddata.mv_data;
-			else if (!(mc->mc_flags & C_SUB))
+			else if (!(mc->mc_flags & CursorFlags::Sub))
 				memcpy(olddata.mv_data, data->mv_data, data->mv_size);
 			else {
 				if (key->mv_size != NODEKSZ(leaf))
@@ -1348,7 +1348,7 @@ new_sub:
 			FDS_page *mp = mc->mc_pg[i];
 
 			for (m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
-				if (mc->mc_flags & C_SUB)
+				if (mc->mc_flags & CursorFlags::Sub)
 					m3 = &m2->mc_xcursor->mx_cursor;
 				else
 					m3 = m2;
@@ -1401,7 +1401,7 @@ put_sub:
 
 				for (m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
 					if (m2 == mc || m2->mc_snum < mc->mc_snum) continue;
-					if (!(m2->mc_flags & C_INITIALIZED)) continue;
+					if (!(m2->mc_flags & CursorFlags::Initialized)) continue;
 					if (m2->mc_pg[i] == mp) {
 						if (m2->mc_ki[i] == mc->mc_ki[i]) {
 							xcursor_init2(m2, mx, new_dupdata);
@@ -1431,7 +1431,7 @@ put_sub:
 			/* If we succeeded and the key didn't exist before,
 			 * make sure the cursor is marked valid.
 			 */
-			mc->mc_flags |= C_INITIALIZED;
+			mc->mc_flags |= CursorFlags::Initialized;
 		}
 		if (flags & FDS_MULTIPLE) {
 			if (!rc) {
@@ -1487,7 +1487,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 	if (mc->mc_txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
 		return (mc->mc_txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
-	if (!(mc->mc_flags & C_INITIALIZED))
+	if (!(mc->mc_flags & CursorFlags::Initialized))
 		return EINVAL;
 
 	if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mc->mc_pg[mc->mc_top]))
@@ -1513,7 +1513,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 		if (flags & FDS_NODUPDATA) {
 			/* cursor_del0() will subtract the final entry */
 			mc->mc_db->md_entries -= mc->mc_xcursor->mx_db.md_entries - 1;
-			mc->mc_xcursor->mx_cursor.mc_flags &= ~C_INITIALIZED;
+			mc->mc_xcursor->mx_cursor.mc_flags &= ~CursorFlags::Initialized;
 		} else {
 			if (!nodeIsSubData(leaf)) {
 				mc->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(leaf);
@@ -1535,7 +1535,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 					/* fix other sub-DB cursors pointed at fake pages on this page */
 					for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
 						if (m2 == mc || m2->mc_snum < mc->mc_snum) continue;
-						if (!(m2->mc_flags & C_INITIALIZED)) continue;
+						if (!(m2->mc_flags & CursorFlags::Initialized)) continue;
 						if (m2->mc_pg[mc->mc_top] == mp) {
 							XCURSOR_REFRESH(m2, mc->mc_top, mp);
 						}
@@ -1544,7 +1544,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 				mc->mc_db->md_entries--;
 				return rc;
 			} else {
-				mc->mc_xcursor->mx_cursor.mc_flags &= ~C_INITIALIZED;
+				mc->mc_xcursor->mx_cursor.mc_flags &= ~CursorFlags::Initialized;
 			}
 			/* otherwise fall thru and delete the sub-DB */
 		}
@@ -1601,7 +1601,7 @@ namespace fds::internal {
 
 /** Complete a delete operation started by #fds_cursor_del(). */
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
-// Public: Returns FDS_SUCCESS or error; sets C_DEL flag on affected cursors
+// Public: Returns FDS_SUCCESS or error; sets CursorFlags::Del flag on affected cursors
 // Internal: Calls node_del then rebalance; updates sibling cursor positions
 int
 cursor_del0(FDS_cursor *mc)
@@ -1614,17 +1614,17 @@ cursor_del0(FDS_cursor *mc)
 	{
 		/* Adjust other cursors pointing to mp */
 		for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-			FDS_cursor *const m3 = (mc->mc_flags & C_SUB) ? &m2->mc_xcursor->mx_cursor : m2;
-			if (! (m2->mc_flags & m3->mc_flags & C_INITIALIZED))
+			FDS_cursor *const m3 = (mc->mc_flags & CursorFlags::Sub) ? &m2->mc_xcursor->mx_cursor : m2;
+			if (! (m2->mc_flags & m3->mc_flags & CursorFlags::Initialized))
 				continue;
 			if (m3 == mc || m3->mc_snum < mc->mc_snum)
 				continue;
 			if (m3->mc_pg[mc->mc_top] == mp) {
 				if (m3->mc_ki[mc->mc_top] == ki) {
-					m3->mc_flags |= C_DEL;
+					m3->mc_flags |= CursorFlags::Del;
 					if (mc->mc_db->md_flags & FDS_DUPSORT) {
 						/* Sub-cursor referred into dataset which is gone */
-						m3->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
+						m3->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 					}
 					continue;
 				} else if (m3->mc_ki[mc->mc_top] > ki) {
@@ -1645,7 +1645,7 @@ cursor_del0(FDS_cursor *mc)
 	 * by rebalance and aren't needed here.
 	 */
 	if (!mc->mc_snum) {
-		mc->mc_flags |= C_EOF;
+		mc->mc_flags |= CursorFlags::Eof;
 		return rc;
 	}
 
@@ -1654,8 +1654,8 @@ cursor_del0(FDS_cursor *mc)
 
 	/* Adjust other cursors pointing to mp */
 	for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; !rc && m2; m2 = m2->mc_next) {
-		FDS_cursor *const m3 = (mc->mc_flags & C_SUB) ? &m2->mc_xcursor->mx_cursor : m2;
-		if (!(m2->mc_flags & m3->mc_flags & C_INITIALIZED))
+		FDS_cursor *const m3 = (mc->mc_flags & CursorFlags::Sub) ? &m2->mc_xcursor->mx_cursor : m2;
+		if (!(m2->mc_flags & m3->mc_flags & CursorFlags::Initialized))
 			continue;
 		if (m3->mc_snum < mc->mc_snum)
 			continue;
@@ -1665,7 +1665,7 @@ cursor_del0(FDS_cursor *mc)
 				if (m3->mc_ki[mc->mc_top] >= nkeys) {
 					rc = cursor_sibling(m3, 1);
 					if (rc == FDS_NOTFOUND) {
-						m3->mc_flags |= C_EOF;
+						m3->mc_flags |= CursorFlags::Eof;
 						rc = FDS_SUCCESS;
 						continue;
 					}
@@ -1674,7 +1674,7 @@ cursor_del0(FDS_cursor *mc)
 						return rc;
 					}
 				}
-				if (m3->mc_xcursor && !(m3->mc_flags & C_EOF)) {
+				if (m3->mc_xcursor && !(m3->mc_flags & CursorFlags::Eof)) {
 					FDS_node *node = NODEPTR(m3->mc_pg[mc->mc_top], m3->mc_ki[mc->mc_top]);
 					/* If this node has dupdata, it may need to be reinited
 					 * because its data has moved.
@@ -1683,7 +1683,7 @@ cursor_del0(FDS_cursor *mc)
 					 * Else (xcursor was initd, not a subDB) needs mc_pg[0] reset.
 					 */
 					if (hasNodeFlag(node->mn_flags, NodeFlags::DupData)) {
-						if (m3->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED) {
+						if (m3->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized) {
 							if (!hasNodeFlag(node->mn_flags, NodeFlags::SubData))
 								m3->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(node);
 						} else {
@@ -1695,12 +1695,12 @@ cursor_del0(FDS_cursor *mc)
 							}
 						}
 					}
-					m3->mc_xcursor->mx_cursor.mc_flags |= C_DEL;
+					m3->mc_xcursor->mx_cursor.mc_flags |= CursorFlags::Del;
 				}
 			}
 		}
 	}
-	mc->mc_flags |= C_DEL;
+	mc->mc_flags |= CursorFlags::Del;
 	return rc;
 }
 
@@ -1727,7 +1727,7 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 	mc->mc_pg[0] = nullptr;
 	mc->mc_ki[0] = 0;
 	MC_SET_OVPG(mc, NULL);
-	mc->mc_flags = txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
+	mc->mc_flags = txn->mt_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap);
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
 		fds_tassert(txn, mx != nullptr);
 		mc->mc_xcursor = mx;
@@ -1768,7 +1768,7 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 		if (txn->mt_cursors) {
 			mc->mc_next = txn->mt_cursors[dbi];
 			txn->mt_cursors[dbi] = mc;
-			mc->mc_flags |= C_UNTRACK;
+			mc->mc_flags |= CursorFlags::Untrack;
 		}
 	} else {
 		return ENOMEM;
@@ -1789,7 +1789,7 @@ fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, DB_VALID))
 		return EINVAL;
 
-	if ((mc->mc_flags & C_UNTRACK) || txn->mt_cursors)
+	if ((mc->mc_flags & CursorFlags::Untrack) || txn->mt_cursors)
 		return EINVAL;
 
 	if (txn->mt_flags & FDS_TXN_BLOCKED)
@@ -1815,23 +1815,23 @@ fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 	if (mc->mc_txn->mt_flags & FDS_TXN_BLOCKED)
 		return FDS_BAD_TXN;
 
-	if (!(mc->mc_flags & C_INITIALIZED))
+	if (!(mc->mc_flags & CursorFlags::Initialized))
 		return EINVAL;
 
 	if (!mc->mc_snum)
 		return FDS_NOTFOUND;
 
-	if (mc->mc_flags & C_EOF) {
+	if (mc->mc_flags & CursorFlags::Eof) {
 		if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mc->mc_pg[mc->mc_top]))
 			return FDS_NOTFOUND;
-		mc->mc_flags ^= C_EOF;
+		mc->mc_flags ^= CursorFlags::Eof;
 	}
 
 	FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 	if (!nodeIsDupData(leaf)) {
 		*countp = 1;
 	} else {
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED))
+		if (!(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized))
 			return EINVAL;
 
 		*countp = mc->mc_xcursor->mx_db.md_entries;
@@ -1851,10 +1851,10 @@ fds_cursor_close(FDS_cursor *mc)
 	}
 	if (mc && !mc->mc_backup) {
 		/* Remove from txn, if tracked.
-		 * A read-only txn (!C_UNTRACK) may have been freed already,
+		 * A read-only txn (!CursorFlags::Untrack) may have been freed already,
 		 * so do not peek inside it.  Only write txns track cursors.
 		 */
-		if ((mc->mc_flags & C_UNTRACK) && mc->mc_txn->mt_cursors) {
+		if ((mc->mc_flags & CursorFlags::Untrack) && mc->mc_txn->mt_cursors) {
 			FDS_cursor **prev = &mc->mc_txn->mt_cursors[mc->mc_dbi];
 			while (*prev && *prev != mc) prev = &(*prev)->mc_next;
 			if (*prev == mc)
@@ -1892,7 +1892,7 @@ namespace fds::internal {
 void
 cursor_chk(FDS_cursor *mc)
 {
-	if (!mc->mc_snum || !(mc->mc_flags & C_INITIALIZED)) return;
+	if (!mc->mc_snum || !(mc->mc_flags & CursorFlags::Initialized)) return;
 	unsigned int i;
 	for (i = 0; i < mc->mc_top; i++) {
 		FDS_page *const mp = mc->mc_pg[i];

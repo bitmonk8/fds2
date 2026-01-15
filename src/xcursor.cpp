@@ -6,7 +6,7 @@
  *
  *	1. FDS_xcursor contains FDS_cursor as a full member (not a pointer)
  *	2. The init functions need access to FDS_cursor struct fields
- *	3. The init functions need access to cursor flags (C_SUB, C_INITIALIZED, etc.)
+ *	3. The init functions need access to cursor flags (CursorFlags::Sub, CursorFlags::Initialized, etc.)
  *	4. FDS_cursor and its flags are currently defined in mdb.cpp
  *
  *	Once FDS_cursor is extracted to mdb_cursor.h by the sibling extraction
