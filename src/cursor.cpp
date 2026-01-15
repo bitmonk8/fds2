@@ -1329,7 +1329,7 @@ new_ksize:
 	rdata = data;
 
 new_sub:
-	nflags = flags & NODE_ADD_FLAGS;
+	nflags = flags & NODE_ADD_FLAGS_MASK;
 	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : leaf_size(env, key, rdata);
 	if (SIZELEFT(mc->mc_pg[mc->mc_top]) < nsize) {
 		if ((flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData))

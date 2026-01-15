@@ -125,6 +125,15 @@ constexpr NodeFlags extractNodeFlags(unsigned int flags) noexcept {
 /** @} */
 
 namespace fds::internal {
+/*----------------------------------------------------------------------------
+ * Node Add Flags Mask
+ *----------------------------------------------------------------------------*/
+
+// Purpose: Bitmask for valid flags passed to node_add()
+// Public: Extracts NodeFlags (DupData, SubData) plus operation flags (FDS_RESERVE, FDS_APPEND)
+// Internal: Used in cursor_put to filter incoming flags before passing to node_add/page_split
+constexpr unsigned int NODE_ADD_FLAGS_MASK =
+    fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData) | FDS_RESERVE | FDS_APPEND;
 
 /*============================================================================
  * Node Structure
@@ -316,6 +325,7 @@ using fds::internal::hasNodeFlag;
 using fds::internal::toNodeFlags;
 using fds::internal::fromNodeFlags;
 using fds::internal::extractNodeFlags;
+using fds::internal::NODE_ADD_FLAGS_MASK;
 using fds::internal::getNodeFlags;
 using fds::internal::setNodeFlags;
 using fds::internal::nodeHasFlag;
