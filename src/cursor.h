@@ -30,7 +30,7 @@
  *============================================================================*/
 
 /* FDS_xcursor forward-declared and imported via txn.h -> fds::internal */
-struct FDS_page;
+namespace fds::internal { struct FDS_page; }
 
 /*============================================================================
  * Cursor State Flags
@@ -191,10 +191,10 @@ struct FDS_cursor {
 	unsigned short 	mc_snum;	/**< number of pushed pages */
 	unsigned short	mc_top;		/**< index of top page, normally mc_snum-1 */
 	unsigned int	mc_flags;	/**< @ref mdb_cursor */
-	FDS_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
-	indx_t		mc_ki[CURSOR_STACK];	/**< stack of page indices */
+	fds::internal::FDS_page	*mc_pg[CURSOR_STACK];	/**< stack of pushed pages */
+	fds::internal::indx_t		mc_ki[CURSOR_STACK];	/**< stack of page indices */
 #ifdef FDS_VL32
-	FDS_page	*mc_ovpg;		/**< a referenced overflow page */
+	fds::internal::FDS_page	*mc_ovpg;		/**< a referenced overflow page */
 #endif
 };
 
@@ -207,7 +207,7 @@ struct FDS_cursor {
 #	define MC_OVPG(mc)			((mc)->mc_ovpg)
 #	define MC_SET_OVPG(mc, pg)	((mc)->mc_ovpg = (pg))
 #else
-#	define MC_OVPG(mc)			((FDS_page *)0)
+#	define MC_OVPG(mc)			((fds::internal::FDS_page *)0)
 #	define MC_SET_OVPG(mc, pg)	((void)0)
 #endif
 
