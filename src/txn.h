@@ -181,20 +181,6 @@ constexpr bool operator!(TxnFlags a) noexcept {
 // Bring TxnFlags into global scope for backward compatibility
 using fds::internal::TxnFlags;
 
-/** Backward compatibility macros */
-#define FDS_TXN_BEGIN_FLAGS	static_cast<unsigned>(TxnFlags::BeginFlags)
-#define FDS_TXN_NOMETASYNC	static_cast<unsigned>(TxnFlags::NoMetaSync)
-#define FDS_TXN_NOSYNC		static_cast<unsigned>(TxnFlags::NoSync)
-#define FDS_TXN_RDONLY		static_cast<unsigned>(TxnFlags::RdOnly)
-#define FDS_TXN_WRITEMAP	static_cast<unsigned>(TxnFlags::WriteMap)
-#define FDS_TXN_FINISHED	static_cast<unsigned>(TxnFlags::Finished)
-#define FDS_TXN_ERROR		static_cast<unsigned>(TxnFlags::Error)
-#define FDS_TXN_DIRTY		static_cast<unsigned>(TxnFlags::Dirty)
-#define FDS_TXN_SPILLS		static_cast<unsigned>(TxnFlags::Spills)
-#define FDS_TXN_HAS_CHILD	static_cast<unsigned>(TxnFlags::HasChild)
-#define FDS_TXN_BLOCKED		static_cast<unsigned>(TxnFlags::Blocked)
-/** @} */
-
 /*============================================================================
  * Transaction Structure
  *============================================================================*/
@@ -206,7 +192,7 @@ using fds::internal::TxnFlags;
 	 */
 struct FDS_txn {
 	FDS_txn		*mt_parent;		/**< parent of a nested txn */
-	/** Nested txn under this txn, set together with flag #FDS_TXN_HAS_CHILD */
+	/** Nested txn under this txn, set together with flag TxnFlags::HasChild */
 	FDS_txn		*mt_child;
 	pgno_t		mt_next_pgno;	/**< next unallocated page */
 #ifdef FDS_VL32

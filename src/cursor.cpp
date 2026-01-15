@@ -123,7 +123,7 @@ cursor_pop(FDS_cursor *mc)
 }
 
 /** Push a page onto the top of the cursor's stack.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  */
 // Purpose: Add page to cursor stack when descending tree toward leaf
 // Public: Returns FDS_SUCCESS or FDS_CURSOR_FULL if stack overflow
@@ -135,7 +135,7 @@ cursor_push(FDS_cursor *mc, FDS_page *mp)
 		DDBI(mc), (void *) mc));
 
 	if (mc->mc_snum >= CURSOR_STACK) {
-		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return FDS_CURSOR_FULL;
 	}
 
@@ -697,7 +697,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	if (mc == nullptr)
 		return EINVAL;
 
-	if (mc->mc_txn->mt_flags & FDS_TXN_BLOCKED)
+	if (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	switch (op) {
@@ -956,8 +956,8 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	nospill = flags & FDS_NOSPILL;
 	flags &= ~FDS_NOSPILL;
 
-	if (mc->mc_txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
-		return (mc->mc_txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
+	if (mc->mc_txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
+		return (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : FDS_BAD_TXN;
 
 	if (key->mv_size-1 >= (size_t)ENV_MAXKEY(env))
 		return FDS_BAD_VALSIZE;
@@ -1450,7 +1450,7 @@ bad_sub:
 		if (rc == FDS_KEYEXIST)	/* should not happen, we deleted that item */
 			rc = FDS_PROBLEM;
 	}
-	mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+	mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 	return rc;
 }
 
@@ -1484,8 +1484,8 @@ namespace fds::internal {
 int
 cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 {
-	if (mc->mc_txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
-		return (mc->mc_txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
+	if (mc->mc_txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
+		return (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : FDS_BAD_TXN;
 
 	if (!(mc->mc_flags & CursorFlags::Initialized))
 		return EINVAL;
@@ -1553,14 +1553,14 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 			/* add all the child DB's pages to the free list */
 			rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 			if (rc) {
-				mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+				mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 				return rc;
 			}
 		}
 	}
 	/* LMDB passes SubData in 'flags' to delete a DB record */
 	else if ((leaf->mn_flags ^ flags) & fromNodeFlags(NodeFlags::SubData)) {
-		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return FDS_INCOMPATIBLE;
 	}
 
@@ -1571,12 +1571,12 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 		FDS_page *omp = nullptr;
 		rc = page_get(mc, pg, &omp, nullptr);
 		if (rc) {
-			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+			mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 		rc = ovpage_free(mc, omp);
 		if (rc) {
-			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+			mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 	}
@@ -1636,7 +1636,7 @@ cursor_del0(FDS_cursor *mc)
 	}
 	int rc = rebalance(mc);
 	if (rc) {
-		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return rc;
 	}
 
@@ -1670,7 +1670,7 @@ cursor_del0(FDS_cursor *mc)
 						continue;
 					}
 					if (rc) {
-						mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+						mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 						return rc;
 					}
 				}
@@ -1690,7 +1690,7 @@ cursor_del0(FDS_cursor *mc)
 							xcursor_init1(m3, node);
 							rc = cursor_first(&m3->mc_xcursor->mx_cursor, nullptr, nullptr);
 							if (rc) {
-								mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+								mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 								return rc;
 							}
 						}
@@ -1754,10 +1754,10 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 	if (!ret || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
 
-	if (txn->mt_flags & FDS_TXN_BLOCKED)
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
-	if (dbi == FREE_TID && !F_ISSET(txn->mt_flags, FDS_TXN_RDONLY))
+	if (dbi == FREE_TID && !F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 		return EINVAL;
 
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
@@ -1792,7 +1792,7 @@ fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 	if ((mc->mc_flags & CursorFlags::Untrack) || txn->mt_cursors)
 		return EINVAL;
 
-	if (txn->mt_flags & FDS_TXN_BLOCKED)
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	cursor_init(mc, txn, mc->mc_dbi, mc->mc_xcursor);
@@ -1812,7 +1812,7 @@ fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 	if (mc->mc_xcursor == nullptr)
 		return FDS_INCOMPATIBLE;
 
-	if (mc->mc_txn->mt_flags & FDS_TXN_BLOCKED)
+	if (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	if (!(mc->mc_flags & CursorFlags::Initialized))

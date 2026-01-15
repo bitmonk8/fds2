@@ -45,10 +45,10 @@ namespace fds::internal {
 
 // Purpose: Allocate memory buffer for page(s); reuses cached single pages from me_dpages.
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
-// Internal: Initializes memory unless FDS_NOMEMINIT. Sets FDS_TXN_ERROR on malloc failure.
+// Internal: Initializes memory unless FDS_NOMEMINIT. Sets TxnFlags::Error on malloc failure.
 /** Allocate memory for a page.
  * Re-use old malloc'd pages first for singletons, otherwise just malloc.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  */
 FDS_page *
 page_malloc(FDS_txn *txn, unsigned num)
@@ -82,7 +82,7 @@ page_malloc(FDS_txn *txn, unsigned num)
 			ret->mp_pad = 0;
 		}
 	} else {
-		txn->mt_flags |= FDS_TXN_ERROR;
+		txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 	}
 	return ret;
 }
@@ -166,7 +166,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					if (mp != dl[x].mptr) { /* bad cursor? */
 						mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
-						txn->mt_flags |= FDS_TXN_ERROR;
+						txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 						return FDS_PROBLEM;
 					}
 					/* ok, it's ours */
@@ -268,7 +268,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 // Public: Called automatically before operations that may need space. Returns 0 on success.
 // Internal: Estimates needed space, spills 1/8th of dirty pages (empirically optimal tradeoff).
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
-//   Marks txn with FDS_TXN_SPILLS flag on success, FDS_TXN_ERROR on failure.
+//   Marks txn with TxnFlags::Spills flag on success, TxnFlags::Error on failure.
 /**	Spill pages from the dirty list back to disk.
  * This is intended to prevent running into #FDS_TXN_FULL situations,
  * but note that they may still occur in a few cases:
@@ -342,7 +342,7 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	/* Set transaction flags on any exit path from this point */
 	int rc = FDS_SUCCESS;
 	auto flag_guard = make_scope_exit([&]{
-		txn->mt_flags |= rc ? FDS_TXN_ERROR : FDS_TXN_SPILLS;
+		txn->mt_flags |= rc ? static_cast<unsigned>(TxnFlags::Error) : static_cast<unsigned>(TxnFlags::Spills);
 	});
 
 	/* Preserve pages which may soon be dirtied again */
@@ -415,7 +415,7 @@ page_dirty(FDS_txn *txn, FDS_page *mp)
 	insert = mid2l_insert;
 #else			/* but otherwise with writemaps, we just use msync, we
 				 * don't need the ordering and just append */
-	if (txn->mt_flags & FDS_TXN_WRITEMAP)
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::WriteMap))
 		insert = mid2l_append;
 	else
 		insert = mid2l_insert;
@@ -524,7 +524,7 @@ page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 // Internal: If clean: allocates new page, copies content, adds old pgno to mt_free_pgs.
 //   If already dirty in parent txn: copies to child's dirty list. Updates all cursors on page.
 /** Touch a page: make it dirty and re-insert into tree with updated pgno.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  * @param[in] mc cursor pointing to the page to be touched
  * @return 0 on success, non-zero on failure.
  */
@@ -539,7 +539,7 @@ page_touch(FDS_cursor *mc)
 	FDS_cursor *m2 = nullptr;
 
 	if (!(MP_FLAGS(mp) & to_uint16(PageFlags::Dirty))) {
-		if (txn->mt_flags & FDS_TXN_SPILLS) {
+		if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Spills)) {
 			rc = page_unspill(txn, mp, &np);
 			if (rc)
 				goto fail;
@@ -573,7 +573,7 @@ page_touch(FDS_cursor *mc)
 			if (x <= dl[0].mid && dl[x].mid == pgno) {
 				if (mp != dl[x].mptr) { /* bad cursor? */
 					mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
-					txn->mt_flags |= FDS_TXN_ERROR;
+					txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 					return FDS_PROBLEM;
 				}
 				return 0;
@@ -623,7 +623,7 @@ done:
 	return 0;
 
 fail:
-	txn->mt_flags |= FDS_TXN_ERROR;
+	txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 	return rc;
 }
 
@@ -874,7 +874,7 @@ done:
 // Internal: Checks dirty_list first (parent chain for nested txns), then spill_pgs, finally me_map.
 //   lvl output indicates where found (0=mmap, >0=dirty list level). Validates pgno bounds.
 /** Find the address of the page corresponding to a given page number.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  * @param[in] mc the cursor accessing the page.
  * @param[in] pgno the page number for the page to retrieve.
  * @param[out] ret address of a pointer where the page's address will be stored.
@@ -932,7 +932,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	/* Either not found in dirty lists, or found in spill list (load_from_map) */
 	if (!load_from_map && pgno >= txn->mt_next_pgno) {
 		DPRINTF(("page %" Yu" not found", pgno));
-		txn->mt_flags |= FDS_TXN_ERROR;
+		txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return FDS_PAGE_NOTFOUND;
 	}
 
@@ -945,7 +945,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	{
 		int rc = rpage_get(txn, pgno, &p);
 		if (rc) {
-			txn->mt_flags |= FDS_TXN_ERROR;
+			txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 	}
@@ -967,7 +967,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 // Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
 //   For overflow pages, sets mp_pages count. Updates database page counts.
 /** Allocate and initialize new pages for a database.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  * @param[in] mc a cursor on the database being added to.
  * @param[in] flags flags defining what type of page is being allocated.
  * @param[in] num the number of pages to allocate. This is usually 1,
@@ -1082,7 +1082,7 @@ ready:
 	if (!IS_LEAF(mp)) {
 		DPRINTF(("internal error, index points to a %02X page!?",
 		    mp->mp_flags));
-		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return FDS_CORRUPTED;
 	}
 
@@ -1145,7 +1145,7 @@ page_search(FDS_cursor *mc, FDS_val *key, int flags)
 	/* Make sure the txn is still viable, then find the root from
 	 * the txn's db table and set it as the root of the cursor's stack.
 	 */
-	if (mc->mc_txn->mt_flags & FDS_TXN_BLOCKED) {
+	if (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked)) {
 		DPUTS("transaction may not be used now");
 		return FDS_BAD_TXN;
 	} else {

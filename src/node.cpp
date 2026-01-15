@@ -260,7 +260,7 @@ branch_size(FDS_db *env, FDS_val *key)
 //   For large data (> me_nodemax), allocates overflow pages and sets NodeFlags::BigData.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
 /** Add a node to the page pointed to by the cursor.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  * @param[in] mc The cursor for this operation.
  * @param[in] indx The index on the page where the new node should be added.
  * @param[in] key The key for the new node.
@@ -317,7 +317,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 			dbg_pgno(mp), NUMKEYS(mp)));
 		DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp), MP_LOWER(mp), room));
 		DPRINTF(("node size = %" Z "u", node_size));
-		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return FDS_PAGE_FULL;
 	};
 
@@ -512,7 +512,7 @@ node_shrink(FDS_page *mp, indx_t indx)
 // Internal: If EVEN(new size) != EVEN(old size), shifts page content to accommodate. If no room
 //   for larger key, falls back to delete + page split. Updates mn_ksize and copies key data.
 /** Replace the key for a branch node with a new key.
- * Set #FDS_TXN_ERROR on failure.
+ * Set TxnFlags::Error on failure.
  * @param[in] mc Cursor pointing to the node to operate on.
  * @param[in] key The new key to use.
  * @return 0 on success, non-zero on failure.

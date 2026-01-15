@@ -2236,7 +2236,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		txn->mt_rpcheck = FDS_TRPAGE_SIZE/2;
 #endif
 		txn->mt_dbxs = env->me_dbxs;
-		txn->mt_flags = FDS_TXN_FINISHED;
+		txn->mt_flags = static_cast<unsigned>(TxnFlags::Finished);
 		env->me_txn0 = txn;
 	}
 

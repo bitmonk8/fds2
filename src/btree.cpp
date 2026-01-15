@@ -386,7 +386,7 @@ rebalance(FDS_cursor *mc)
  *============================================================================*/
 
 // Purpose: Split a full page and insert a new node, creating right sibling page
-// Public: Updates cursor to new location after split; sets FDS_TXN_ERROR on failure
+// Public: Updates cursor to new location after split; sets TxnFlags::Error on failure
 // Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
 page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
@@ -429,7 +429,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 		FDS_page *pp = nullptr;
 		rc = page_new(mc, to_uint16(PageFlags::Branch), 1, &pp);
 		if (rc) {
-			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+			mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 		/* shift current top to make room for new parent */
@@ -451,7 +451,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 			mc->mc_ki[0] = mc->mc_ki[1];
 			mc->mc_db->md_root = mp->mp_pgno;
 			mc->mc_db->md_depth--;
-			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+			mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 		mc->mc_snum++;
@@ -535,7 +535,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 			/* grab a page to hold a temporary copy */
 			copy = page_malloc(mc->mc_txn, 1);
 			if (copy == nullptr) {
-				mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+				mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 				return ENOMEM;
 			}
 			copy->mp_pgno  = mp->mp_pgno;
@@ -621,7 +621,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 		WITH_CURSOR_TRACKING(mn,
 			rc = page_split(&mn, &sepkey, nullptr, rp->mp_pgno, 0));
 		if (rc) {
-			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+			mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 
@@ -655,7 +655,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 	if (rc != FDS_SUCCESS) {
 		if (rc == FDS_NOTFOUND) /* improper cursor_sibling() result */
 			rc = FDS_PROBLEM;
-		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return rc;
 	}
 	if (nflags & FDS_APPEND) {
@@ -663,7 +663,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 		mc->mc_ki[mc->mc_top] = 0;
 		rc = node_add(mc, 0, newkey, newdata, newpgno, nflags);
 		if (rc) {
-			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+			mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 			return rc;
 		}
 		for (int i = 0; i < mc->mc_top; i++)
@@ -706,7 +706,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 
 			rc = node_add(mc, j, &rkey, rdata, pgno, flags);
 			if (rc) {
-				mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
+				mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 				return rc;
 			}
 			if (i == nkeys) {

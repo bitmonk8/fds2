@@ -588,7 +588,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (txn->mt_flags & FDS_TXN_BLOCKED)
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	FDS_cursor mc;
@@ -766,8 +766,8 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 	if (!key || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
-		return (txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
+	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
+		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : FDS_BAD_TXN;
 
 	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, FDS_DUPSORT)) {
 		/* must ignore any data */
@@ -805,8 +805,8 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 	if (flags & ~(FDS_NOOVERWRITE|FDS_NODUPDATA|FDS_RESERVE|FDS_APPEND|FDS_APPENDDUP))
 		return EINVAL;
 
-	if (txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
-		return (txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
+	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
+		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : FDS_BAD_TXN;
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, dval(txn, dbi, data, dbuf), flags));

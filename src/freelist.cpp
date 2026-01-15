@@ -56,7 +56,7 @@ find_oldest(FDS_txn *txn)
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
 //   Maintains me_pglast cursor. FDS_TXN_FULL if dirty_room exhausted. FDS_MAP_FULL if file at limit.
 /** Allocate page numbers and memory for writing.  Maintain me_pglast,
- * me_pghead and mt_next_pgno.  Set #FDS_TXN_ERROR on failure.
+ * me_pghead and mt_next_pgno.  Set TxnFlags::Error on failure.
  *
  * If there are free pages available from older transactions, they
  * are re-used first. Otherwise allocate a new page at mt_next_pgno.
@@ -92,7 +92,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 
 	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
 	auto error_guard = make_scope_exit([txn]{
-		txn->mt_flags |= FDS_TXN_ERROR;
+		txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 	});
 
 	int retry = num * 60;
@@ -330,7 +330,7 @@ freelist_save(FDS_txn *txn)
 		for (; mp; mp = NEXT_LOOSE_PAGE(mp)) {
 			midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
 			/* must also remove from dirty list */
-			if (txn->mt_flags & FDS_TXN_WRITEMAP) {
+			if (txn->mt_flags & static_cast<unsigned>(TxnFlags::WriteMap)) {
 				for (x=1; x<=dl[0].mid; x++)
 					if (dl[x].mid == mp->mp_pgno)
 						break;
@@ -582,8 +582,8 @@ ovpage_free(FDS_cursor *mc, FDS_page *mp)
 				} else {
 					fds_cassert(mc, x > 1);
 					unsigned j = (unsigned)++(dl[0].mid);
-					dl[j] = ix;		/* Unsorted. OK when FDS_TXN_ERROR. */
-					txn->mt_flags |= FDS_TXN_ERROR;
+					dl[j] = ix;		/* Unsorted. OK when TxnFlags::Error. */
+					txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 					return FDS_PROBLEM;
 				}
 			}

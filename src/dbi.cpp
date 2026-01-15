@@ -91,7 +91,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 {
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
-	if (txn->mt_flags & FDS_TXN_BLOCKED)
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	/* main DB? */
@@ -102,7 +102,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 			/* make sure flag changes get committed */
 			if ((txn->mt_dbs[MAIN_TID].md_flags | f2) != txn->mt_dbs[MAIN_TID].md_flags) {
 				txn->mt_dbs[MAIN_TID].md_flags |= f2;
-				txn->mt_flags |= FDS_TXN_DIRTY;
+				txn->mt_flags |= static_cast<unsigned>(TxnFlags::Dirty);
 			}
 		}
 		default_cmp(txn, MAIN_TID);
@@ -156,7 +156,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	} else {
 		if (rc != FDS_NOTFOUND || !(flags & FDS_CREATE))
 			return rc;
-		if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY))
+		if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 			return EACCES;
 	}
 
@@ -249,7 +249,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 	if (!arg || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
 
-	if (txn->mt_flags & FDS_TXN_BLOCKED)
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
@@ -369,7 +369,7 @@ table_drop0(FDS_cursor *mc, int subs)
 						memcpy(&pg, NODEDATA(ni), sizeof(pg));
 						rc = page_get(mc, pg, &omp, nullptr);
 						if (rc != 0) {
-							txn->mt_flags |= FDS_TXN_ERROR;
+							txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 							mc->mc_flags &= ~CursorFlags::Initialized;
 							return rc;
 						}
@@ -377,7 +377,7 @@ table_drop0(FDS_cursor *mc, int subs)
 						rc = midl_append_range(&txn->mt_free_pgs,
 							pg, omp->mp_pages);
 						if (rc) {
-							txn->mt_flags |= FDS_TXN_ERROR;
+							txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 							mc->mc_flags &= ~CursorFlags::Initialized;
 							return rc;
 						}
@@ -388,7 +388,7 @@ table_drop0(FDS_cursor *mc, int subs)
 						xcursor_init1(mc, ni);
 						rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
-							txn->mt_flags |= FDS_TXN_ERROR;
+							txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 							mc->mc_flags &= ~CursorFlags::Initialized;
 							return rc;
 						}
@@ -399,7 +399,7 @@ table_drop0(FDS_cursor *mc, int subs)
 			} else {
 				rc = midl_need(&txn->mt_free_pgs, n);
 				if (rc != 0) {
-					txn->mt_flags |= FDS_TXN_ERROR;
+					txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 					mc->mc_flags &= ~CursorFlags::Initialized;
 					return rc;
 				}
@@ -417,7 +417,7 @@ table_drop0(FDS_cursor *mc, int subs)
 				rc = cursor_sibling(mc, 1);
 				if (rc) {
 					if (rc != FDS_NOTFOUND) {
-						txn->mt_flags |= FDS_TXN_ERROR;
+						txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 						mc->mc_flags &= ~CursorFlags::Initialized;
 						return rc;
 					}
@@ -439,7 +439,7 @@ table_drop0(FDS_cursor *mc, int subs)
 		/* free it */
 		rc = midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
 		if (rc)
-			txn->mt_flags |= FDS_TXN_ERROR;
+			txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 	} else if (rc == FDS_NOTFOUND) {
 		rc = FDS_SUCCESS;
 	}
@@ -457,7 +457,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY))
+	if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 		return EACCES;
 
 	if (TXN_DBI_CHANGED(txn, dbi))
@@ -487,7 +487,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 			txn->mt_dbflags[dbi] = static_cast<unsigned char>(DbStateFlags::Stale);
 			fds_table_close(txn->mt_env, dbi);
 		} else {
-			txn->mt_flags |= FDS_TXN_ERROR;
+			txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		}
 	} else {
 		/* reset the DB record, mark it dirty */
@@ -499,7 +499,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 		txn->mt_dbs[dbi].md_entries = 0;
 		txn->mt_dbs[dbi].md_root = P_INVALID;
 
-		txn->mt_flags |= FDS_TXN_DIRTY;
+		txn->mt_flags |= static_cast<unsigned>(TxnFlags::Dirty);
 	}
 	return rc;
 }
