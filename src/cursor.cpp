@@ -38,6 +38,9 @@
 #include "freelist.h"
 #include "util.h"
 
+// Bring internal namespace into scope for implementation
+using namespace fds::internal;
+
 /*============================================================================
  * Local Macros
  *============================================================================*/

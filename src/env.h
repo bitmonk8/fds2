@@ -65,7 +65,7 @@ struct FDS_db {
 	char		*me_path;		/**< path to the DB files */
 	char		*me_map;		/**< the memory map of the data file */
 	FDS_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
-	FDS_meta	*me_metas[NUM_METAS];	/**< pointers to the two meta pages */
+	fds::internal::FDS_meta	*me_metas[fds::internal::NUM_METAS];	/**< pointers to the two meta pages */
 	void		*me_pbuf;		/**< scratch area for DUPSORT put() */
 	FDS_txn		*me_txn;		/**< current write transaction */
 	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
@@ -102,8 +102,8 @@ struct FDS_db {
 #	define		me_rmutex	me_txns->mti_rmutex /**< Shared reader lock */
 #	define		me_wmutex	me_txns->mti_wmutex /**< Shared writer lock */
 #else
-	fds_mutex_t	me_rmutex;
-	fds_mutex_t	me_wmutex;
+	fds::internal::fds_mutex_t	me_rmutex;
+	fds::internal::fds_mutex_t	me_wmutex;
 # if defined(_WIN32) || defined(FDS_USE_POSIX_SEM)
 	/** Half-initialized name of mutexes, to be completed by #MUTEXNAME() */
 	char		me_mutexname[sizeof(MUTEXNAME_PREFIX) + 11];

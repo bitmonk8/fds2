@@ -150,10 +150,3 @@ void ESECT db_init_meta0(FDS_db *env, fds::internal::FDS_meta *meta);
  */
 int ESECT db_init_meta(FDS_db *env, fds::internal::FDS_meta *meta);
 
-// Backward compatibility - will be removed after full namespace migration
-using fds::internal::FDS_dbi;
-using fds::internal::FDS_meta;
-using fds::internal::FREE_TID;
-using fds::internal::MAIN_TID;
-using fds::internal::CORE_DBS;
-using fds::internal::NUM_METAS;

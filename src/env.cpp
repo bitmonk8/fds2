@@ -25,6 +25,9 @@
 #include "util.h"    /* For fds_strerror */
 #include "scope_exit.h" /* For fds::internal::make_scope_exit - RAII cleanup */
 
+// Bring internal namespace into scope for implementation
+using namespace fds::internal;
+
 #ifdef BROKEN_FDATASYNC
 #include <sys/utsname.h>
 #include <sys/vfs.h>

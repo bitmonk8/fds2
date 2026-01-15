@@ -91,9 +91,3 @@ int page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
 txnid_t find_oldest(FDS_txn *txn);
 
 } // namespace fds::internal
-
-// Backward compatibility - bring functions into global scope
-using fds::internal::freelist_save;
-using fds::internal::ovpage_free;
-using fds::internal::page_alloc;
-using fds::internal::find_oldest;

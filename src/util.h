@@ -102,9 +102,3 @@ void assert_fail(FDS_db *env, const char *expr_txt,
 # define fds_assert0(env, expr, expr_txt) ((void) 0)
 #endif /* NDEBUG */
 
-// Bring internal comparison functions into scope for backward compatibility
-using fds::internal::cmp_long;
-using fds::internal::cmp_int;
-using fds::internal::cmp_cint;
-using fds::internal::cmp_memn;
-using fds::internal::cmp_memnr;

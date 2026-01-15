@@ -269,15 +269,3 @@ int mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 #define	MS_ASYNC	0
 #endif
 
-// Bring internal types into scope for backward compatibility during migration
-using fds::internal::fds_mutex_t;
-using fds::internal::fds_mutexref_t;
-#ifdef FDS_USE_SYSV_SEM
-using fds::internal::fds_mutex;
-#endif
-#if defined(FDS_USE_POSIX_SEM) || defined(FDS_USE_SYSV_SEM)
-using fds::internal::sem_wait;
-#endif
-#ifdef FDS_ROBUST_SUPPORTED
-using fds::internal::mutex_failed;
-#endif

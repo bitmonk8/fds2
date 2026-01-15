@@ -100,13 +100,6 @@ int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
 
 } // namespace fds::internal
 
-// Bring internal types into scope for backward compatibility during migration
-using fds::internal::fds_copy;
-using fds::internal::db_copyfd1;
-using fds::internal::db_copyfd0;
-using fds::internal::db_cthr_toggle;
-using fds::internal::db_cwalk;
-
 /*============================================================================
  * Public Copy Function Declarations
  *

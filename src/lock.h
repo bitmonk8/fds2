@@ -154,7 +154,7 @@ struct FDS_txninfo {
 #define FDS_LOCK_FORMAT \
 	((uint32_t)         \
 	 (((FDS_LOCK_VERSION) % (1U << FDS_LOCK_VERSION_BITS)) \
-	  + FDS_lock_desc     * (1U << FDS_LOCK_VERSION_BITS)))
+	  + fds::internal::FDS_lock_desc * (1U << FDS_LOCK_VERSION_BITS)))
 
 	/** Lock type and layout. Values 0-119. _WIN32 implies #FDS_PIDLOCK.
 	 *	Some low values are reserved for future tweaks.
@@ -206,8 +206,5 @@ enum {
 };
 
 } // namespace fds::internal
-
-// Bring FDS_lock_desc into global scope for use in FDS_LOCK_FORMAT macro
-using fds::internal::FDS_lock_desc;
 
 /** @} */

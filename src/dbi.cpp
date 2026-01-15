@@ -30,6 +30,9 @@
 #include "btree.h"      /* For cursor_copy */
 #include "freelist.h"   /* For midl_* functions */
 
+// Bring internal namespace into scope for implementation
+using namespace fds::internal;
+
 #if FDS_DEBUG
 /** Format a data item for debug output.
  * Declared in mdb_env.cpp.
