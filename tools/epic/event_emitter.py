@@ -153,6 +153,22 @@ class EventEmitter(ABC):
     ) -> None:
         """Emit when an exception is logged."""
 
+    @abstractmethod
+    def orchestrator_completed(
+        self,
+        success: bool,
+        error: Optional[str],
+        total_duration_ms: int,
+        total_cost_usd: float,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+        session_count: int,
+        subtask_count: int,
+        branch: str,
+    ) -> None:
+        """Emit when orchestrator completes (success or failure)."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -272,6 +288,21 @@ class NullEmitter(EventEmitter):
         message: str,
         context: str,
         traceback: str,
+    ) -> None:
+        pass
+
+    def orchestrator_completed(
+        self,
+        success: bool,
+        error: Optional[str],
+        total_duration_ms: int,
+        total_cost_usd: float,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+        session_count: int,
+        subtask_count: int,
+        branch: str,
     ) -> None:
         pass
 
@@ -454,6 +485,34 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(ExceptionLogged(exc_type, message, context, traceback))
 
+    def orchestrator_completed(
+        self,
+        success: bool,
+        error: Optional[str],
+        total_duration_ms: int,
+        total_cost_usd: float,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+        session_count: int,
+        subtask_count: int,
+        branch: str,
+    ) -> None:
+        from .tui.events import OrchestratorComplete
+
+        self.app.post_message(OrchestratorComplete(
+            success=success,
+            error=error,
+            total_duration_ms=total_duration_ms,
+            total_cost_usd=total_cost_usd,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cached_tokens=cached_tokens,
+            session_count=session_count,
+            subtask_count=subtask_count,
+            branch=branch,
+        ))
+
 
 class CompositeEmitter(EventEmitter):
     """Emitter that forwards events to multiple emitters."""
@@ -601,3 +660,23 @@ class CompositeEmitter(EventEmitter):
     ) -> None:
         for e in self.emitters:
             e.exception_logged(exc_type, message, context, traceback)
+
+    def orchestrator_completed(
+        self,
+        success: bool,
+        error: Optional[str],
+        total_duration_ms: int,
+        total_cost_usd: float,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+        session_count: int,
+        subtask_count: int,
+        branch: str,
+    ) -> None:
+        for e in self.emitters:
+            e.orchestrator_completed(
+                success, error, total_duration_ms, total_cost_usd,
+                input_tokens, output_tokens, cached_tokens,
+                session_count, subtask_count, branch
+            )

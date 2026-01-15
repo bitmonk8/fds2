@@ -122,9 +122,29 @@ class StateUpdated(Message):
 class OrchestratorComplete(Message):
     """Emitted when the orchestrator finishes."""
 
-    def __init__(self, success: bool, error: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        success: bool,
+        error: Optional[str] = None,
+        total_duration_ms: int = 0,
+        total_cost_usd: float = 0.0,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        cached_tokens: int = 0,
+        session_count: int = 0,
+        subtask_count: int = 0,
+        branch: str = "",
+    ) -> None:
         self.success = success
         self.error = error
+        self.total_duration_ms = total_duration_ms
+        self.total_cost_usd = total_cost_usd
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+        self.cached_tokens = cached_tokens
+        self.session_count = session_count
+        self.subtask_count = subtask_count
+        self.branch = branch
         super().__init__()
 
 

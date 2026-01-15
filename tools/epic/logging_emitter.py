@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Optional
 
 from .event_emitter import EventEmitter
-from .logging_setup import MarkdownFileHandler
+from .logging_setup import MarkdownFileHandler, finalize_log
 
 
 def _get_file_handler() -> MarkdownFileHandler | None:
@@ -196,3 +196,30 @@ class LoggingEmitter(EventEmitter):
         _write_to_log(f"**Type**: `{exc_type}`\n\n")
         _write_to_log(f"**Message**: {message}\n\n")
         _write_to_log(f"**Traceback**:\n\n```\n{traceback}```\n\n")
+
+    def orchestrator_completed(
+        self,
+        success: bool,
+        error: Optional[str],
+        total_duration_ms: int,
+        total_cost_usd: float,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+        session_count: int,
+        subtask_count: int,
+        branch: str,
+    ) -> None:
+        status = "COMPLETED" if success else "FAILED"
+        finalize_log(
+            status=status,
+            error_message=error,
+            total_duration_ms=total_duration_ms,
+            total_cost_usd=total_cost_usd,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cached_tokens=cached_tokens,
+            session_count=session_count,
+            subtask_count=subtask_count,
+            branch=branch,
+        )

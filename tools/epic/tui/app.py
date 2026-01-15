@@ -212,9 +212,14 @@ class EpicApp(App):
                     self.problem_description or "",
                     requirements_doc_path=self.requirements_doc_path,
                 )
-            self.post_message(OrchestratorComplete(success=True))
+            # OrchestratorComplete is now emitted by orchestrator via emitter
         except Exception as e:
-            self.post_message(OrchestratorComplete(success=False, error=str(e)))
+            # Orchestrator emits completion on handled failures, but catch unexpected
+            # crashes that happen before orchestrator can emit (e.g., import errors)
+            self.post_message(OrchestratorComplete(
+                success=False,
+                error=f"Unexpected crash: {e}"
+            ))
 
     # Event handlers
     def on_phase_completed(self, event: PhaseCompleted) -> None:
@@ -296,12 +301,25 @@ class EpicApp(App):
         summary = self.query_one("#summary", SummaryPanel)
 
         if event.success:
-            worklog.add_activity("Task completed successfully")
             summary.status = "COMPLETED"
             cleanup_state_file(self.project_root)
         else:
-            worklog.add_log("ERROR", f"Task failed: {event.error}")
             summary.status = "FAILED"
+
+        # Add completion summary to worklog
+        worklog.add_completion_summary(
+            success=event.success,
+            total_duration_ms=event.total_duration_ms,
+            total_cost_usd=event.total_cost_usd,
+            input_tokens=event.input_tokens,
+            output_tokens=event.output_tokens,
+            cached_tokens=event.cached_tokens,
+            session_count=event.session_count,
+            subtask_count=event.subtask_count,
+            branch=event.branch,
+            error=event.error,
+        )
+
         self.call_later(self._take_screenshot)
 
     def on_claude_stream_text(self, event: ClaudeStreamText) -> None:
