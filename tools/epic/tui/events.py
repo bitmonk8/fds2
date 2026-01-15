@@ -258,3 +258,37 @@ class SubtasksReady(Message):
     ) -> None:
         self.subtasks = subtasks
         super().__init__()
+
+
+class SubprocessCompleted(Message):
+    """Emitted when a subprocess completes."""
+
+    def __init__(
+        self,
+        cmd: list[str],
+        returncode: int,
+        stdout: str,
+        stderr: str,
+    ) -> None:
+        self.cmd = cmd
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+        super().__init__()
+
+
+class ExceptionLogged(Message):
+    """Emitted when an exception is logged."""
+
+    def __init__(
+        self,
+        exc_type: str,
+        message: str,
+        context: str,
+        traceback: str,
+    ) -> None:
+        self.exc_type = exc_type
+        self.message = message
+        self.context = context
+        self.traceback = traceback
+        super().__init__()

@@ -360,7 +360,11 @@ def verify_project_requirements(
         )
         duration_ms = int((time.time() - start_time) * 1000)
 
-        log_subprocess(cmd, result.returncode, result.stdout, result.stderr)
+        # Log subprocess to both file and TUI
+        if emitter:
+            emitter.subprocess_completed(cmd, result.returncode, result.stdout, result.stderr)
+        else:
+            log_subprocess(cmd, result.returncode, result.stdout, result.stderr)
         success = result.returncode == 0
 
         # Emit completion event

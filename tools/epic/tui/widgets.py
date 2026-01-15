@@ -686,6 +686,33 @@ class WorkLog(Widget):
         log.write("[bold yellow]════════════════════════════════════════[/bold yellow]")
         self._maybe_auto_scroll()
 
+    def add_subprocess(self, cmd: list[str], returncode: int, stdout: str, stderr: str) -> None:
+        """Add subprocess execution result."""
+        cmd_str = " ".join(cmd[:3])
+        if len(cmd) > 3:
+            cmd_str += "..."
+        if returncode == 0:
+            self._get_log().write(f"[dim]$ {escape(cmd_str)} [green]✓[/green][/dim]")
+        else:
+            self._get_log().write(f"[yellow]$ {escape(cmd_str)} [red]exit {returncode}[/red][/yellow]")
+            if stderr.strip():
+                # Show first line of stderr
+                first_line = stderr.strip().split('\n')[0][:80]
+                self._get_log().write(f"[red]  {escape(first_line)}[/red]")
+        self._maybe_auto_scroll()
+
+    def add_exception(self, exc_type: str, message: str, context: str) -> None:
+        """Add prominent exception notification."""
+        log = self._get_log()
+        log.write("")
+        log.write("[bold red]════════════════════════════════════════[/bold red]")
+        log.write(f"[bold red]  ✗ EXCEPTION[/bold red]")
+        if context:
+            log.write(f"[red]  Context: {escape(context)}[/red]")
+        log.write(f"[red]  {escape(exc_type)}: {escape(message[:200])}[/red]")
+        log.write("[bold red]════════════════════════════════════════[/bold red]")
+        self._maybe_auto_scroll()
+
     def clear(self) -> None:
         """Clear the work log."""
         self._get_log().clear()
