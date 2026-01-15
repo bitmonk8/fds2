@@ -209,10 +209,10 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 	mc.mc_txn = my->mc_txn;
 	mc.mc_flags = my->mc_txn->mt_flags & (C_ORIG_RDONLY|C_WRITEMAP);
 
-	int rc = fds_page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
+	int rc = page_get(&mc, *pg, &mc.mc_pg[0], nullptr);
 	if (rc)
 		return rc;
-	rc = fds_page_search_root(&mc, nullptr, FDS_PS_FIRST);
+	rc = page_search_root(&mc, nullptr, FDS_PS_FIRST);
 	if (rc)
 		return rc;
 
@@ -224,7 +224,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 
 	char *ptr = buf;
 	for (unsigned int i = 0; i < mc.mc_top; i++) {
-		fds_page_copy((FDS_page *)ptr, mc.mc_pg[i], my->mc_env->me_psize);
+		page_copy((FDS_page *)ptr, mc.mc_pg[i], my->mc_env->me_psize);
 		mc.mc_pg[i] = (FDS_page *)ptr;
 		ptr += my->mc_env->me_psize;
 	}
@@ -245,7 +245,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 						/* Need writable leaf */
 						if (mp != leaf) {
 							mc.mc_pg[mc.mc_top] = leaf;
-							fds_page_copy(leaf, mp, my->mc_env->me_psize);
+							page_copy(leaf, mp, my->mc_env->me_psize);
 							mp = leaf;
 							ni = NODEPTR(mp, i);
 						}
@@ -254,7 +254,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 						memcpy(&ovpg, NODEDATA(ni), sizeof(ovpg));
 						memcpy(NODEDATA(ni), &my->mc_next_pgno, sizeof(pgno_t));
 						FDS_page *omp = nullptr;
-						rc = fds_page_get(&mc, ovpg, &omp, nullptr);
+						rc = page_get(&mc, ovpg, &omp, nullptr);
 						if (rc)
 							return rc;
 						if (my->mc_wlen[toggle] >= FDS_WBUF) {
@@ -282,7 +282,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 						/* Need writable leaf */
 						if (mp != leaf) {
 							mc.mc_pg[mc.mc_top] = leaf;
-							fds_page_copy(leaf, mp, my->mc_env->me_psize);
+							page_copy(leaf, mp, my->mc_env->me_psize);
 							mp = leaf;
 							ni = NODEPTR(mp, i);
 						}
@@ -303,7 +303,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 again:
 				FDS_node *const branchNode = NODEPTR(mp, mc.mc_ki[mc.mc_top]);
 				const pgno_t branchPg = NODEPGNO(branchNode);
-				rc = fds_page_get(&mc, branchPg, &mp, nullptr);
+				rc = page_get(&mc, branchPg, &mp, nullptr);
 				if (rc)
 					return rc;
 				mc.mc_top++;
@@ -313,7 +313,7 @@ again:
 					/* Whenever we advance to a sibling branch page,
 					 * we must proceed all the way down to its first leaf.
 					 */
-					fds_page_copy(mc.mc_pg[mc.mc_top], mp, my->mc_env->me_psize);
+					page_copy(mc.mc_pg[mc.mc_top], mp, my->mc_env->me_psize);
 					goto again;
 				} else
 					mc.mc_pg[mc.mc_top] = mp;
@@ -327,7 +327,7 @@ again:
 			toggle = my->mc_toggle;
 		}
 		FDS_page *const mo = (FDS_page *)(my->mc_wbuf[toggle] + my->mc_wlen[toggle]);
-		fds_page_copy(mo, mp, my->mc_env->me_psize);
+		page_copy(mo, mp, my->mc_env->me_psize);
 		mo->mp_pgno = my->mc_next_pgno++;
 		my->mc_wlen[toggle] += my->mc_env->me_psize;
 		if (mc.mc_top) {

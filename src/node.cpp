@@ -5,15 +5,15 @@
  *	operations including search, read, add, delete, and movement.
  *
  *	Node functions provided (declared in node.h):
- *	- fds_node_search() - binary search for key in page
- *	- fds_node_read() - read data from node, handle overflow
- *	- fds_leaf_size() - calculate leaf node size
- *	- fds_branch_size() - calculate branch node size
- *	- fds_node_add() - add node to page
- *	- fds_node_del() - delete node from page
- *	- fds_node_shrink() - compact page after subpage deletion
- *	- fds_update_key() - replace branch node key
- *	- fds_node_move() - move node between pages
+ *	- node_search() - binary search for key in page
+ *	- node_read() - read data from node, handle overflow
+ *	- leaf_size() - calculate leaf node size
+ *	- branch_size() - calculate branch node size
+ *	- node_add() - add node to page
+ *	- node_del() - delete node from page
+ *	- node_shrink() - compact page after subpage deletion
+ *	- update_key() - replace branch node key
+ *	- node_move() - move node between pages
  *
  *	All functions are in namespace fds::internal with backward-compatible
  *	using declarations at global scope in node.h.
@@ -63,7 +63,7 @@ namespace fds::internal {
  * If no entry larger or equal to the key is found, returns NULL.
  */
 FDS_node *
-fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
+node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 {
 	unsigned int i = 0;
 	int rc = 0;
@@ -153,7 +153,7 @@ fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 
 // Purpose: Extract the data value from a leaf node, handling both inline and overflow data.
 // Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
-// Internal: For F_BIGDATA nodes, reads overflow page chain via fds_page_get. Caches overflow
+// Internal: For F_BIGDATA nodes, reads overflow page chain via page_get. Caches overflow
 //   page in MC_OVPG to avoid repeated lookups. Caller must not modify returned data directly.
 /** Return the data associated with a given node.
  * @param[in] mc The cursor for this operation.
@@ -162,7 +162,7 @@ fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
+node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 {
 	if (MC_OVPG(mc)) {
 		FDS_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
@@ -180,7 +180,7 @@ fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 	pgno_t pgno;
 	memcpy(&pgno, NODEDATA(leaf), sizeof(pgno));
 	FDS_page *omp = nullptr;
-	const int rc = fds_page_get(mc, pgno, &omp, nullptr);
+	const int rc = page_get(mc, pgno, &omp, nullptr);
 	if (rc != 0) {
 		DPRINTF(("read overflow page %" Yu" failed", pgno));
 		return rc;
@@ -211,7 +211,7 @@ fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
  * @return The number of bytes needed to store the node.
  */
 size_t
-fds_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
+leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
 {
 	size_t sz = LEAFSIZE(key, data);
 	if (sz > env->me_nodemax) {
@@ -237,7 +237,7 @@ fds_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
  * @return The number of bytes needed to store the node.
  */
 size_t
-fds_branch_size(FDS_db *env, FDS_val *key)
+branch_size(FDS_db *env, FDS_val *key)
 {
 	const size_t sz = INDXSIZE(key);
 	if (sz > env->me_nodemax) {
@@ -276,7 +276,7 @@ fds_branch_size(FDS_db *env, FDS_val *key)
  * </ul>
  */
 int
-fds_node_add(FDS_cursor *mc, indx_t indx,
+node_add(FDS_cursor *mc, indx_t indx,
     FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
@@ -339,7 +339,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
 			node_size = EVEN(node_size + sizeof(pgno_t));
 			if ((ssize_t)node_size > room)
 				return report_page_full();
-			const int rc = fds_page_new(mc, P_OVERFLOW, ovpages, &ofp);
+			const int rc = page_new(mc, P_OVERFLOW, ovpages, &ofp);
 			if (rc)
 				return rc;
 			DPRINTF(("allocated overflow page %" Yu, ofp->mp_pgno));
@@ -416,7 +416,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
  * part of a #FDS_DUPFIXED database.
  */
 void
-fds_node_del(FDS_cursor *mc, int ksize)
+node_del(FDS_cursor *mc, int ksize)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	const indx_t indx = mc->mc_ki[mc->mc_top];
@@ -472,7 +472,7 @@ fds_node_del(FDS_cursor *mc, int ksize)
  * @param[in] indx The index of the subpage on the main page.
  */
 void
-fds_node_shrink(FDS_page *mp, indx_t indx)
+node_shrink(FDS_page *mp, indx_t indx)
 {
 	FDS_node *const node = NODEPTR(mp, indx);
 	FDS_page *const sp = (FDS_page *)NODEDATA(node);
@@ -518,7 +518,7 @@ fds_node_shrink(FDS_page *mp, indx_t indx)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_update_key(FDS_cursor *mc, FDS_val *key)
+update_key(FDS_cursor *mc, FDS_val *key)
 {
 	DKBUF;
 
@@ -551,7 +551,7 @@ fds_update_key(FDS_cursor *mc, FDS_val *key)
 			/* not enough space left, do a delete and split */
 			DPRINTF(("Not enough room, delta = %d, splitting...", delta));
 			const pgno_t pgno = NODEPGNO(node);
-			fds_node_del(mc, 0);
+			node_del(mc, 0);
 			return page_split(mc, key, nullptr, pgno, FDS_SPLIT_REPLACE);
 		}
 
@@ -587,7 +587,7 @@ fds_update_key(FDS_cursor *mc, FDS_val *key)
 /** Move a node from csrc to cdst.
  */
 int
-fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
+node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 {
 	FDS_val key, data;    // Key/data pair being moved (reused across function)
 	FDS_cursor mn;        // Temp cursor for separator key updates (reused)
@@ -595,9 +595,9 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	DKBUF;
 
 	/* Mark src and dst as dirty. */
-	int rc = fds_page_touch(csrc);
+	int rc = page_touch(csrc);
 	if (rc == FDS_SUCCESS)
-		rc = fds_page_touch(cdst);
+		rc = page_touch(cdst);
 	if (rc != FDS_SUCCESS)
 		return rc;
 
@@ -619,7 +619,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		if (csrc->mc_ki[csrc->mc_top] == 0 && IS_BRANCH(csrc->mc_pg[csrc->mc_top])) {
 			unsigned int snum = csrc->mc_snum;
 			/* must find the lowest key below src */
-			const int searchRc = fds_page_search_lowest(csrc);
+			const int searchRc = page_search_lowest(csrc);
 			if (searchRc)
 				return searchRc;
 			if (IS_LEAF2(csrc->mc_pg[csrc->mc_top])) {
@@ -645,7 +645,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		FDS_val bkey;
 		/* must find the lowest key below dst */
 		cursor_copy(cdst, &mn);
-		const int searchRc = fds_page_search_lowest(&mn);
+		const int searchRc = page_search_lowest(&mn);
 		if (searchRc)
 			return searchRc;
 		if (IS_LEAF2(mn.mc_pg[mn.mc_top])) {
@@ -659,7 +659,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		mn.mc_snum = snum--;
 		mn.mc_top = snum;
 		mn.mc_ki[snum] = 0;
-		const int updateRc = fds_update_key(&mn, &bkey);
+		const int updateRc = update_key(&mn, &bkey);
 		if (updateRc)
 			return updateRc;
 	}
@@ -673,13 +673,13 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 
 	/* Add the node to the destination page.
 	 */
-	const int addRc = fds_node_add(cdst, cdst->mc_ki[cdst->mc_top], &key, &data, srcpg, flags);
+	const int addRc = node_add(cdst, cdst->mc_ki[cdst->mc_top], &key, &data, srcpg, flags);
 	if (addRc != FDS_SUCCESS)
 		return addRc;
 
 	/* Delete the node from the source page.
 	 */
-	fds_node_del(csrc, (int)key.mv_size);
+	node_del(csrc, (int)key.mv_size);
 
 	{
 		/* Adjust other cursors pointing to mp */
@@ -757,7 +757,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			/* We want rebalance to find mn when doing fixups */
 			int srcSepRc;
 			WITH_CURSOR_TRACKING(mn,
-				srcSepRc = fds_update_key(&mn, &key));
+				srcSepRc = update_key(&mn, &key));
 			if (srcSepRc)
 				return srcSepRc;
 		}
@@ -765,7 +765,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			FDS_val nullkey = {0, nullptr};
 			const indx_t ix = csrc->mc_ki[csrc->mc_top];
 			csrc->mc_ki[csrc->mc_top] = 0;
-			const int nullRc = fds_update_key(csrc, &nullkey);
+			const int nullRc = update_key(csrc, &nullkey);
 			csrc->mc_ki[csrc->mc_top] = ix;
 			fds_cassert(csrc, nullRc == FDS_SUCCESS);
 		}
@@ -788,7 +788,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			/* We want rebalance to find mn when doing fixups */
 			int dstSepRc;
 			WITH_CURSOR_TRACKING(mn,
-				dstSepRc = fds_update_key(&mn, &key));
+				dstSepRc = update_key(&mn, &key));
 			if (dstSepRc)
 				return dstSepRc;
 		}
@@ -796,7 +796,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			FDS_val nullkey = {0, nullptr};
 			const indx_t ix = cdst->mc_ki[cdst->mc_top];
 			cdst->mc_ki[cdst->mc_top] = 0;
-			const int nullRc = fds_update_key(cdst, &nullkey);
+			const int nullRc = update_key(cdst, &nullkey);
 			cdst->mc_ki[cdst->mc_top] = ix;
 			fds_cassert(cdst, nullRc == FDS_SUCCESS);
 		}

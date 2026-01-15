@@ -90,9 +90,9 @@ namespace fds::internal {
 /* fds_txn_end declared in mdb_txn.h */
 
 /* fds_page_get now declared in mdb_page.h */
-/* fds_page_search_root now declared in mdb_page.h */
+/* page_search_root now declared in mdb_page.h */
 /* FDS_PS_* macros now in mdb_page.h */
-/* fds_page_search now declared in mdb_page.h */
+/* page_search now declared in mdb_page.h */
 /* page_merge now declared in btree.h */
 /* FDS_SPLIT_REPLACE now in mdb_page.h */
 /* page_split now declared in btree.h */
@@ -203,7 +203,7 @@ fds_page_unref(FDS_txn *txn, FDS_page *mp)
 
 /* Comparison function implementations are in mdb_util.cpp */
 
-/* fds_node_search now in node.cpp */
+/* node_search now in node.cpp */
 
 #if 0
 void
@@ -565,7 +565,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 /* fds_page_get now in mdb_page.cpp */
 /* fds_ovpage_free now in freelist.cpp */
 
-/* fds_node_read now in node.cpp */
+/* node_read now in node.cpp */
 
 } // namespace fds::internal
 
@@ -609,9 +609,9 @@ namespace fds::internal {
 
 /* fds_leaf_size now in node.cpp */
 /* fds_branch_size now in node.cpp */
-/* fds_node_add now in node.cpp */
-/* fds_node_del now in node.cpp */
-/* fds_node_shrink now in node.cpp */
+/* node_add now in node.cpp */
+/* node_del now in node.cpp */
+/* node_shrink now in node.cpp */
 
 // Purpose: Perform initial one-time setup of a sub-cursor for sorted duplicate (DUPSORT) access.
 // Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
@@ -745,7 +745,7 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 }
 
 /* fds_update_key now in node.cpp */
-/* fds_node_move now in node.cpp */
+/* node_move now in node.cpp */
 
 } // namespace fds::internal
 

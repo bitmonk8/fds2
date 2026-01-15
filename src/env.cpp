@@ -271,7 +271,7 @@ static void audit(FDS_txn *txn)
 			txn->mt_dbs[i].md_leaf_pages +
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
-			rc = fds_page_search(&mc, nullptr, FDS_PS_FIRST);
+			rc = page_search(&mc, nullptr, FDS_PS_FIRST);
 			for (; rc == FDS_SUCCESS; rc = cursor_sibling(&mc, 1)) {
 				FDS_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {

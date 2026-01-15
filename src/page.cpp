@@ -2,9 +2,9 @@
  *	@brief LMDB Page Module - Page search implementations
  *
  *	This file contains page search implementations for LMDB:
- *	- fds_page_search_root() - B-tree traversal from root to leaf
- *	- fds_page_search_lowest() - Navigate to leftmost leaf
- *	- fds_page_search() - Main entry point for page search
+ *	- page_search_root() - B-tree traversal from root to leaf
+ *	- page_search_lowest() - Navigate to leftmost leaf
+ *	- page_search() - Main entry point for page search
  */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -51,7 +51,7 @@ namespace fds::internal {
  * Set #FDS_TXN_ERROR on failure.
  */
 FDS_page *
-fds_page_malloc(FDS_txn *txn, unsigned num)
+page_malloc(FDS_txn *txn, unsigned num)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_page *ret = env->me_dpages;
@@ -87,14 +87,14 @@ fds_page_malloc(FDS_txn *txn, unsigned num)
 	return ret;
 }
 // Purpose: Return single-page memory to the cached page pool for reuse.
-// Public: Only for single pages; overflow pages use fds_dpage_free() instead.
+// Public: Only for single pages; overflow pages use dpage_free() instead.
 // Internal: Links page into me_dpages list via mp_next pointer.
 /** Free a single page.
  * Saves single pages to a list, for future reuse.
  * (This is not used for multi-page overflow pages.)
  */
 void
-fds_page_free(FDS_db *env, FDS_page *mp)
+page_free(FDS_db *env, FDS_page *mp)
 {
 	mp->mp_next = env->me_dpages;
 	VGMEMP_FREE(env, mp);
@@ -106,10 +106,10 @@ fds_page_free(FDS_db *env, FDS_page *mp)
 // Internal: Checks IS_OVERFLOW and mp_pages to determine handling.
 /** Free a dirty page */
 void
-fds_dpage_free(FDS_db *env, FDS_page *dp)
+dpage_free(FDS_db *env, FDS_page *dp)
 {
 	if (!IS_OVERFLOW(dp) || dp->mp_pages == 1) {
-		fds_page_free(env, dp);
+		page_free(env, dp);
 	} else {
 		/* large pages just get freed directly */
 		VGMEMP_FREE(env, dp);
@@ -119,17 +119,17 @@ fds_dpage_free(FDS_db *env, FDS_page *dp)
 
 // Purpose: Free all pages in transaction's dirty list during abort or cleanup.
 // Public: Called by fds_txn_abort() and after commit. Resets dirty list to empty.
-// Internal: Iterates dirty_list, calling fds_dpage_free() for each entry.
+// Internal: Iterates dirty_list, calling dpage_free() for each entry.
 /**	Return all dirty pages to dpage list */
 void
-fds_dlist_free(FDS_txn *txn)
+dlist_free(FDS_txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	const FDS_ID2L dl = txn->mt_u.dirty_list;
 	const unsigned n = (unsigned)dl[0].mid;
 
 	for (unsigned i = 1; i <= n; i++) {
-		fds_dpage_free(env, (FDS_page *)dl[i].mptr);
+		dpage_free(env, (FDS_page *)dl[i].mptr);
 	}
 	dl[0].mid = 0;
 }
@@ -149,7 +149,7 @@ fds_dlist_free(FDS_txn *txn)
  * to this txn's free list.
  */
 int
-fds_page_loose(FDS_cursor *mc, FDS_page *mp)
+page_loose(FDS_cursor *mc, FDS_page *mp)
 {
 	int loose = 0;
 	const pgno_t pgno = mp->mp_pgno;
@@ -200,11 +200,11 @@ fds_page_loose(FDS_cursor *mc, FDS_page *mp)
  * @param[in] mc A cursor handle for the current operation.
  * @param[in] pflags Flags of the pages to update:
  * P_DIRTY to set P_KEEP, P_DIRTY|P_KEEP to clear it.
- * @param[in] all No shortcuts. Needed except after a full #fds_page_flush().
+ * @param[in] all No shortcuts. Needed except after a full #page_flush().
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
+pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 {
 	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
 	FDS_txn *const txn = mc->mc_txn;
@@ -253,7 +253,7 @@ fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 					continue;
 				FDS_page* dp = nullptr;
 				int level = 0;
-				if ((rc = fds_page_get(m0, pgno, &dp, &level)) != FDS_SUCCESS)
+				if ((rc = page_get(m0, pgno, &dp, &level)) != FDS_SUCCESS)
 					break;
 				if ((dp->mp_flags & Mask) == pflags && level <= 1)
 					dp->mp_flags ^= P_KEEP;
@@ -285,8 +285,8 @@ fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  * If the txn never references them again, they can be left alone.
  * If the txn only reads them, they can be used without any fuss.
  * If the txn writes them again, they can be dirtied immediately without
- * going thru all of the work of #fds_page_touch(). Such references are
- * handled by #fds_page_unspill().
+ * going thru all of the work of #page_touch(). Such references are
+ * handled by #page_unspill().
  *
  * Also note, we never spill DB root pages, nor pages of active cursors,
  * because we'll need these back again soon anyway. And in nested txns,
@@ -302,7 +302,7 @@ fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
+page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 {
 	FDS_txn *const txn = m0->mc_txn;
 
@@ -346,7 +346,7 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	});
 
 	/* Preserve pages which may soon be dirtied again */
-	rc = fds_pages_xkeep(m0, P_DIRTY, 1);
+	rc = pages_xkeep(m0, P_DIRTY, 1);
 	if (rc != FDS_SUCCESS)
 		return rc;
 
@@ -393,12 +393,12 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	midl_sort(txn->mt_spill_pgs);
 
 	/* Flush the spilled part of dirty list */
-	rc = fds_page_flush(txn, static_cast<int>(i));
+	rc = page_flush(txn, static_cast<int>(i));
 	if (rc != FDS_SUCCESS)
 		return rc;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
-	rc = fds_pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
+	rc = pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
 	return rc;
 }
 
@@ -407,7 +407,7 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 // Internal: Uses sorted insert on Windows, append with writemap. Decrements dirty_room.
 /** Add a page to the txn's dirty list */
 void
-fds_page_dirty(FDS_txn *txn, FDS_page *mp)
+page_dirty(FDS_txn *txn, FDS_page *mp)
 {
 	int (*insert)(FDS_ID2L, FDS_ID2 *);
 #ifdef _WIN32	/* With Windows we always write dirty pages with WriteFile,
@@ -438,7 +438,7 @@ fds_page_dirty(FDS_txn *txn, FDS_page *mp)
  * @param[in] psize size of a page
  */
 void
-fds_page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
+page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
 {
 	enum { Align = sizeof(pgno_t) };
 	const indx_t upper = src->mp_upper;
@@ -471,7 +471,7 @@ fds_page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
  * mp wasn't spilled.
  */
 int
-fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
+page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 {
 	FDS_db *const env = txn->mt_env;
 	const pgno_t pgno = mp->mp_pgno;
@@ -489,13 +489,13 @@ fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 			if (env->me_flags & FDS_WRITEMAP) {
 				np = mp;
 			} else {
-				np = fds_page_malloc(txn, num);
+				np = page_malloc(txn, num);
 				if (!np)
 					return ENOMEM;
 				if (num > 1)
 					memcpy(np, mp, num * env->me_psize);
 				else
-					fds_page_copy(np, mp, env->me_psize);
+					page_copy(np, mp, env->me_psize);
 			}
 			if (tx2 == txn) {
 				/* If in current txn, this page is no longer spilled.
@@ -510,7 +510,7 @@ fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 				 * page remains spilled until child commits
 				 */
 
-			fds_page_dirty(txn, np);
+			page_dirty(txn, np);
 			np->mp_flags |= P_DIRTY;
 			*ret = np;
 			break;
@@ -529,7 +529,7 @@ fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_touch(FDS_cursor *mc)
+page_touch(FDS_cursor *mc)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	FDS_txn *const txn = mc->mc_txn;
@@ -540,7 +540,7 @@ fds_page_touch(FDS_cursor *mc)
 
 	if (!F_ISSET(MP_FLAGS(mp), P_DIRTY)) {
 		if (txn->mt_flags & FDS_TXN_SPILLS) {
-			rc = fds_page_unspill(txn, mp, &np);
+			rc = page_unspill(txn, mp, &np);
 			if (rc)
 				goto fail;
 			if (np)
@@ -581,7 +581,7 @@ fds_page_touch(FDS_cursor *mc)
 		}
 		fds_cassert(mc, dl[0].mid < FDS_IDL_UM_MAX);
 		/* No - copy it */
-		np = fds_page_malloc(txn, 1);
+		np = page_malloc(txn, 1);
 		if (!np)
 			return ENOMEM;
 		FDS_ID2 mid;
@@ -593,7 +593,7 @@ fds_page_touch(FDS_cursor *mc)
 		return 0;
 	}
 
-	fds_page_copy(np, mp, txn->mt_env->me_psize);
+	page_copy(np, mp, txn->mt_env->me_psize);
 	np->mp_pgno = pgno;
 	np->mp_flags |= P_DIRTY;
 
@@ -633,7 +633,7 @@ fail:
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_flush(FDS_txn *txn, int keep)
+page_flush(FDS_txn *txn, int keep)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_ID2L const dl = txn->mt_u.dirty_list;
@@ -858,7 +858,7 @@ retry_seek:
 				dl[j].mid = dp->mp_pgno;
 				continue;
 			}
-			fds_dpage_free(env, dp);
+			dpage_free(env, dp);
 		}
 	}
 
@@ -882,7 +882,7 @@ done:
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
+page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 {
 	FDS_txn *const txn = mc->mc_txn;
 	FDS_page *p = nullptr;
@@ -963,7 +963,7 @@ fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 }
 
 // Purpose: Allocate and initialize a new page for B-tree operations.
-// Public: Wrapper around fds_page_alloc() that sets page type flags and initializes header.
+// Public: Wrapper around fds_page_alloc() that sets page type flags and initializes header. (fds_page_alloc is in freelist.cpp)
 // Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
 //   For overflow pages, sets mp_pages count. Updates database page counts.
 /** Allocate and initialize new pages for a database.
@@ -976,7 +976,7 @@ fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
+page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 {
 	FDS_page *np = nullptr;
 	const int rc = fds_page_alloc(mc, num, &np);
@@ -1002,14 +1002,14 @@ fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 }
 
 // Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
-// Public: Called by fds_page_search() after root is loaded. Cursor stack built on success.
+// Public: Called by page_search() after root is loaded. Cursor stack built on success.
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
 //   FDS_PS_FIRST/LAST optimize for min/max key access. Returns FDS_CORRUPTED if leaf not found.
-/** Finish #fds_page_search() / #fds_page_search_lowest().
+/** Finish #page_search() / #page_search_lowest().
  *	The cursor is at the root page, set up the rest of it.
  */
 int
-fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
+page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 {
 	FDS_page	*mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
@@ -1041,7 +1041,7 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 			}
 		} else {
 			int exact = 0;
-			node = fds_node_search(mc, key, &exact);
+			node = node_search(mc, key, &exact);
 			if (node == nullptr)
 				i = NUMKEYS(mp) - 1;
 			else {
@@ -1058,7 +1058,7 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 		node = NODEPTR(mp, i);
 
 		{
-			const int rc = fds_page_get(mc, NODEPGNO(node), &mp, nullptr);
+			const int rc = page_get(mc, NODEPGNO(node), &mp, nullptr);
 			if (rc != 0)
 				return rc;
 		}
@@ -1072,7 +1072,7 @@ fds_page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 
 ready:
 		if (flags & FDS_PS_MODIFY) {
-			const int rc = fds_page_touch(mc);
+			const int rc = page_touch(mc);
 			if (rc != 0)
 				return rc;
 			mp = mc->mc_pg[mc->mc_top];
@@ -1099,18 +1099,18 @@ ready:
 // Internal: Bypasses NUMKEYS validation since callers know page is underfilled during rebalance.
 /** Search for the lowest key under the current branch page.
  * This just bypasses a NUMKEYS check in the current page
- * before calling fds_page_search_root(), because the callers
+ * before calling page_search_root(), because the callers
  * are all in situations where the current page is known to
  * be underfilled.
  */
 int
-fds_page_search_lowest(FDS_cursor *mc)
+page_search_lowest(FDS_cursor *mc)
 {
 	FDS_page	*mp = mc->mc_pg[mc->mc_top];
 	FDS_node *const node = NODEPTR(mp, 0);
 
 	{
-		const int rc = fds_page_get(mc, NODEPGNO(node), &mp, nullptr);
+		const int rc = page_get(mc, NODEPGNO(node), &mp, nullptr);
 		if (rc != 0)
 			return rc;
 	}
@@ -1121,13 +1121,13 @@ fds_page_search_lowest(FDS_cursor *mc)
 		if (rc)
 			return rc;
 	}
-	return fds_page_search_root(mc, nullptr, FDS_PS_FIRST);
+	return page_search_root(mc, nullptr, FDS_PS_FIRST);
 }
 
 // Purpose: Main entry point for B-tree page search; initializes cursor and finds target leaf.
 // Public: Call with cursor, key (or NULL for first/last), and FDS_PS_* flags. Builds cursor stack.
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
-//   fds_page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
+//   page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
 /** Search for the page a given key should be in.
  * Push it and its parent pages on the cursor stack.
  * @param[in,out] mc the cursor for this operation.
@@ -1140,7 +1140,7 @@ fds_page_search_lowest(FDS_cursor *mc)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
+page_search(FDS_cursor *mc, FDS_val *key, int flags)
 {
 	/* Make sure the txn is still viable, then find the root from
 	 * the txn's db table and set it as the root of the cursor's stack.
@@ -1155,19 +1155,19 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return FDS_BAD_DBI;
 				cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
-				const int searchRc = fds_page_search(&mc2, &mc->mc_dbx->md_name, 0);
+				const int searchRc = page_search(&mc2, &mc->mc_dbx->md_name, 0);
 				if (searchRc)
 					return searchRc;
 				{
 					FDS_val data;
 					int exact = 0;
-					FDS_node *const leaf = fds_node_search(&mc2,
+					FDS_node *const leaf = node_search(&mc2,
 						&mc->mc_dbx->md_name, &exact);
 					if (!exact)
 						return FDS_BAD_DBI;
 					if ((leaf->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
 						return FDS_INCOMPATIBLE; /* not a named DB */
-					const int readRc = fds_node_read(&mc2, leaf, &data);
+					const int readRc = node_read(&mc2, leaf, &data);
 					if (readRc)
 						return readRc;
 					uint16_t dbFlags = 0;
@@ -1195,7 +1195,7 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 			if (mc->mc_pg[0])
 				FDS_PAGE_UNREF(mc->mc_txn, mc->mc_pg[0]);
 #endif
-			const int getRc = fds_page_get(mc, root, &mc->mc_pg[0], nullptr);
+			const int getRc = page_get(mc, root, &mc->mc_pg[0], nullptr);
 			if (getRc != 0)
 				return getRc;
 		}
@@ -1213,7 +1213,7 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 			DDBI(mc), root, mc->mc_pg[0]->mp_flags));
 
 		if (flags & FDS_PS_MODIFY) {
-			const int touchRc = fds_page_touch(mc);
+			const int touchRc = page_touch(mc);
 			if (touchRc)
 				return touchRc;
 		}
@@ -1221,7 +1221,7 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 		if (flags & FDS_PS_ROOTONLY)
 			return FDS_SUCCESS;
 
-		return fds_page_search_root(mc, key, flags);
+		return page_search_root(mc, key, flags);
 	}
 }
 

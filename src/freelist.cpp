@@ -206,7 +206,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		}
 		FDS_page* const cursorPage = m2.mc_pg[m2.mc_top];
 		FDS_node* const leaf = NODEPTR(cursorPage, m2.mc_ki[m2.mc_top]);
-		const int readRc = fds_node_read(&m2, leaf, &data);
+		const int readRc = node_read(&m2, leaf, &data);
 		if (readRc != FDS_SUCCESS) {
 			return readRc;
 		}
@@ -262,7 +262,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	if (env->me_flags & FDS_WRITEMAP) {
 		np = reinterpret_cast<FDS_page*>(env->me_map + env->me_psize * alloc_pgno);
 	} else {
-		np = fds_page_malloc(txn, num);
+		np = page_malloc(txn, num);
 		if (!np) {
 			return ENOMEM;
 		}
@@ -276,7 +276,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		txn->mt_next_pgno = alloc_pgno + num;
 	}
 	np->mp_pgno = alloc_pgno;
-	fds_page_dirty(txn, np);
+	page_dirty(txn, np);
 	*mp = np;
 
 	error_guard.release();
@@ -313,7 +313,7 @@ fds_freelist_save(FDS_txn *txn)
 
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
-		rc = fds_page_search(&mc, nullptr, FDS_PS_FIRST|FDS_PS_MODIFY);
+		rc = page_search(&mc, nullptr, FDS_PS_FIRST|FDS_PS_MODIFY);
 		if (rc && rc != FDS_NOTFOUND)
 			return rc;
 	}
@@ -338,7 +338,7 @@ fds_freelist_save(FDS_txn *txn)
 			} else {
 				x = mid2l_search(dl, mp->mp_pgno);
 				fds_tassert(txn, dl[x].mid == mp->mp_pgno);
-				fds_dpage_free(env, mp);
+				dpage_free(env, mp);
 			}
 			dl[x].mptr = nullptr;
 		}
@@ -391,7 +391,7 @@ fds_freelist_save(FDS_txn *txn)
 		if (freecnt < txn->mt_free_pgs[0]) {
 			if (!freecnt) {
 				/* Make sure last page of freeDB is touched and on freelist */
-				rc = fds_page_search(&mc, nullptr, FDS_PS_LAST|FDS_PS_MODIFY);
+				rc = page_search(&mc, nullptr, FDS_PS_LAST|FDS_PS_MODIFY);
 				if (rc && rc != FDS_NOTFOUND)
 					return rc;
 			}
@@ -589,7 +589,7 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 			}
 			txn->mt_dirty_room++;
 			if (!(env->me_flags & FDS_WRITEMAP))
-				fds_dpage_free(env, mp);
+				dpage_free(env, mp);
 			insert_into_pghead();
 		}
 	} else {

@@ -86,9 +86,9 @@ cursor_unref(FDS_cursor *mc)
 		if (!mc->mc_snum || !mc->mc_pg[0] || IS_SUBP(mc->mc_pg[0]))
 			return;
 		for (int i = 0; i < mc->mc_snum; i++)
-			fds_page_unref(mc->mc_txn, mc->mc_pg[i]);
+			page_unref(mc->mc_txn, mc->mc_pg[i]);
 		if (mc->mc_ovpg) {
-			fds_page_unref(mc->mc_txn, mc->mc_ovpg);
+			page_unref(mc->mc_txn, mc->mc_ovpg);
 			mc->mc_ovpg = 0;
 		}
 	}
@@ -199,7 +199,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 
 	FDS_node *const indx = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 	FDS_page *mp = nullptr;
-	const int pageRc = fds_page_get(mc, NODEPGNO(indx), &mp, nullptr);
+	const int pageRc = page_get(mc, NODEPGNO(indx), &mp, nullptr);
 	if (pageRc != 0) {
 		/* mc will be inconsistent if caller does mc_snum++ as above */
 		mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -293,7 +293,7 @@ skip:
 		if (firstRc != FDS_SUCCESS)
 			return firstRc;
 	} else if (data) {
-		const int readRc = fds_node_read(mc, leaf, data);
+		const int readRc = node_read(mc, leaf, data);
 		if (readRc != FDS_SUCCESS)
 			return readRc;
 	}
@@ -379,7 +379,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 		if (lastRc != FDS_SUCCESS)
 			return lastRc;
 	} else if (data) {
-		const int readRc = fds_node_read(mc, leaf, data);
+		const int readRc = node_read(mc, leaf, data);
 		if (readRc != FDS_SUCCESS)
 			return readRc;
 	}
@@ -391,7 +391,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 /** Set the cursor on a specific data item. */
 // Purpose: Position cursor at specified key, optionally with exact match requirement
 // Public: Returns FDS_SUCCESS, FDS_NOTFOUND if key missing (and exactp set), or error
-// Internal: Optimizes by checking current page first; uses fds_page_search for full lookup
+// Internal: Optimizes by checking current page first; uses page_search for full lookup
 int
 cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
     FDS_cursor_op op, int *exactp)
@@ -503,7 +503,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		mc->mc_pg[0] = nullptr;
 	}
 
-	rc = fds_page_search(mc, key, 0);
+	rc = page_search(mc, key, 0);
 	if (rc != FDS_SUCCESS)
 		return rc;
 
@@ -511,7 +511,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	fds_cassert(mc, IS_LEAF(mp));
 
 set2:
-	leaf = fds_node_search(mc, key, exactp);
+	leaf = node_search(mc, key, exactp);
 	if (exactp != nullptr && !*exactp) {
 		/* FDS_SET specified and not an exact match. */
 		return FDS_NOTFOUND;
@@ -554,7 +554,7 @@ set1:
 	} else if (data) {
 		if (op == FDS_GET_BOTH || op == FDS_GET_BOTH_RANGE) {
 			FDS_val olddata;
-			if ((rc = fds_node_read(mc, leaf, &olddata)) != FDS_SUCCESS)
+			if ((rc = node_read(mc, leaf, &olddata)) != FDS_SUCCESS)
 				return rc;
 			FDS_cmp_func *dcmp = mc->mc_dbx->md_dcmp;
 			if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
@@ -570,7 +570,7 @@ set1:
 		} else {
 			if (mc->mc_xcursor)
 				mc->mc_xcursor->mx_cursor.mc_flags &= ~(C_INITIALIZED|C_EOF);
-			if ((rc = fds_node_read(mc, leaf, data)) != FDS_SUCCESS)
+			if ((rc = node_read(mc, leaf, data)) != FDS_SUCCESS)
 				return rc;
 		}
 	}
@@ -586,7 +586,7 @@ set1:
 /** Move the cursor to the first item in the database. */
 // Purpose: Position cursor at first (smallest) key in database
 // Public: Returns FDS_SUCCESS with key/data, or error; key/data may be NULL
-// Internal: Uses fds_page_search with FDS_PS_FIRST to find leftmost leaf
+// Internal: Uses page_search with FDS_PS_FIRST to find leftmost leaf
 int
 cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 {
@@ -596,7 +596,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	}
 
 	if (!(mc->mc_flags & C_INITIALIZED) || mc->mc_top) {
-		const int searchRc = fds_page_search(mc, nullptr, FDS_PS_FIRST);
+		const int searchRc = page_search(mc, nullptr, FDS_PS_FIRST);
 		if (searchRc != FDS_SUCCESS)
 			return searchRc;
 	}
@@ -622,7 +622,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 		if (firstRc)
 			return firstRc;
 	} else if (data) {
-		const int readRc = fds_node_read(mc, leaf, data);
+		const int readRc = node_read(mc, leaf, data);
 		if (readRc != FDS_SUCCESS)
 			return readRc;
 	}
@@ -634,7 +634,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 /** Move the cursor to the last item in the database. */
 // Purpose: Position cursor at last (largest) key in database
 // Public: Returns FDS_SUCCESS with key/data, or error; sets C_EOF flag
-// Internal: Uses fds_page_search with FDS_PS_LAST to find rightmost leaf
+// Internal: Uses page_search with FDS_PS_LAST to find rightmost leaf
 int
 cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 {
@@ -644,7 +644,7 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	}
 
 	if (!(mc->mc_flags & C_INITIALIZED) || mc->mc_top) {
-		const int searchRc = fds_page_search(mc, nullptr, FDS_PS_LAST);
+		const int searchRc = page_search(mc, nullptr, FDS_PS_LAST);
 		if (searchRc != FDS_SUCCESS)
 			return searchRc;
 	}
@@ -668,7 +668,7 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 		if (lastRc)
 			return lastRc;
 	} else if (data) {
-		const int readRc = fds_node_read(mc, leaf, data);
+		const int readRc = node_read(mc, leaf, data);
 		if (readRc != FDS_SUCCESS)
 			return readRc;
 	}
@@ -723,7 +723,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 					if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 						rc = fds_cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_GET_CURRENT);
 					} else {
-						rc = fds_node_read(mc, leaf, data);
+						rc = node_read(mc, leaf, data);
 					}
 				}
 			}
@@ -846,7 +846,7 @@ fetchm:
 			FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
 				FDS_GET_KEY(leaf, key);
-				rc = fds_node_read(mc, leaf, data);
+				rc = node_read(mc, leaf, data);
 				break;
 			}
 		}
@@ -886,7 +886,7 @@ namespace fds::internal {
  */
 // Purpose: Ensure all pages in cursor stack are writable before modification
 // Public: Returns FDS_SUCCESS or error; called internally before put/del
-// Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via fds_page_touch
+// Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via page_touch
 int
 cursor_touch(FDS_cursor *mc)
 {
@@ -899,7 +899,7 @@ cursor_touch(FDS_cursor *mc)
 		if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 			return FDS_BAD_DBI;
 		cursor_init(&mc2, mc->mc_txn, MAIN_TID, &mcx);
-		rc = fds_page_search(&mc2, &mc->mc_dbx->md_name, FDS_PS_MODIFY);
+		rc = page_search(&mc2, &mc->mc_dbx->md_name, FDS_PS_MODIFY);
 		if (rc)
 			 return rc;
 		*mc->mc_dbflag |= DB_DIRTY;
@@ -907,7 +907,7 @@ cursor_touch(FDS_cursor *mc)
 	mc->mc_top = 0;
 	if (mc->mc_snum) {
 		do {
-			rc = fds_page_touch(mc);
+			rc = page_touch(mc);
 		} while (!rc && ++(mc->mc_top) < mc->mc_snum);
 		mc->mc_top = mc->mc_snum-1;
 	}
@@ -1024,7 +1024,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		} else {
 			rdata = data;
 		}
-		if ((rc2 = fds_page_spill(mc, key, rdata)))
+		if ((rc2 = page_spill(mc, key, rdata)))
 			return rc2;
 	}
 
@@ -1032,7 +1032,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		FDS_page *np;
 		/* new database, write a root leaf page */
 		DPUTS("allocating new root leaf page");
-		if ((rc2 = fds_page_new(mc, P_LEAF, 1, &np))) {
+		if ((rc2 = page_new(mc, P_LEAF, 1, &np))) {
 			return rc2;
 		}
 		cursor_push(mc, np);
@@ -1090,7 +1090,7 @@ fix_parent:
 					dtop++;
 				}
 				if (mc->mc_ki[mc->mc_top])
-					rc2 = fds_update_key(mc, key);
+					rc2 = update_key(mc, key);
 				else
 					rc2 = FDS_SUCCESS;
 				mc->mc_top += dtop;
@@ -1232,7 +1232,7 @@ prep_subDB:
 			flags |= F_DUPDATA;
 			do_sub = 1;
 			if (!insert_key)
-				fds_node_del(mc, 0);
+				node_del(mc, 0);
 			goto new_sub;
 		}
 current:
@@ -1246,7 +1246,7 @@ current:
 			int level, ovpages, dpages = (int)OVPAGES(data->mv_size, env->me_psize);
 
 			memcpy(&pg, olddata.mv_data, sizeof(pg));
-			if ((rc2 = fds_page_get(mc, pg, &omp, &level)) != 0)
+			if ((rc2 = page_get(mc, pg, &omp, &level)) != 0)
 				return rc2;
 			ovpages = static_cast<int>(omp->mp_pages);
 
@@ -1255,7 +1255,7 @@ current:
 			  if (!(omp->mp_flags & P_DIRTY) &&
 				  (level || (env->me_flags & FDS_WRITEMAP)))
 			  {
-				rc = fds_page_unspill(mc->mc_txn, omp, &omp);
+				rc = page_unspill(mc->mc_txn, omp, &omp);
 				if (rc)
 					return rc;
 				level = 0;		/* dirty in this txn or clean */
@@ -1269,7 +1269,7 @@ current:
 				if (level > 1) {
 					/* It is writable only in a parent txn */
 					size_t sz = (size_t) env->me_psize * ovpages, off;
-					FDS_page *np = fds_page_malloc(mc->mc_txn, ovpages);
+					FDS_page *np = page_malloc(mc->mc_txn, ovpages);
 					FDS_ID2 id2;
 					if (!np)
 						return ENOMEM;
@@ -1323,14 +1323,14 @@ current:
 			return FDS_SUCCESS;
 		}
 new_ksize:
-		fds_node_del(mc, 0);
+		node_del(mc, 0);
 	}
 
 	rdata = data;
 
 new_sub:
 	nflags = flags & NODE_ADD_FLAGS;
-	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : fds_leaf_size(env, key, rdata);
+	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : leaf_size(env, key, rdata);
 	if (SIZELEFT(mc->mc_pg[mc->mc_top]) < nsize) {
 		if (( flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA )
 			nflags &= ~FDS_APPEND; /* sub-page may need room to grow */
@@ -1339,7 +1339,7 @@ new_sub:
 		rc = page_split(mc, key, rdata, P_INVALID, nflags);
 	} else {
 		/* There is room already in this leaf page. */
-		rc = fds_node_add(mc, mc->mc_ki[mc->mc_top], key, rdata, 0, nflags);
+		rc = node_add(mc, mc->mc_ki[mc->mc_top], key, rdata, 0, nflags);
 		if (rc == 0) {
 			/* Adjust other cursors pointing to mp */
 			FDS_cursor *m2, *m3;
@@ -1494,7 +1494,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 		return FDS_NOTFOUND;
 
 	int rc = 0;
-	if (!(flags & FDS_NOSPILL) && (rc = fds_page_spill(mc, nullptr, nullptr)))
+	if (!(flags & FDS_NOSPILL) && (rc = page_spill(mc, nullptr, nullptr)))
 		return rc;
 
 	rc = cursor_touch(mc);
@@ -1529,7 +1529,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 					memcpy(db, &mc->mc_xcursor->mx_db, sizeof(FDS_dbi));
 				} else {
 					/* shrink fake page */
-					fds_node_shrink(mp, mc->mc_ki[mc->mc_top]);
+					node_shrink(mp, mc->mc_ki[mc->mc_top]);
 					leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(leaf);
 					/* fix other sub-DB cursors pointed at fake pages on this page */
@@ -1569,7 +1569,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 		pgno_t pg;
 		memcpy(&pg, NODEDATA(leaf), sizeof(pg));
 		FDS_page *omp = nullptr;
-		rc = fds_page_get(mc, pg, &omp, nullptr);
+		rc = page_get(mc, pg, &omp, nullptr);
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;
@@ -1602,14 +1602,14 @@ namespace fds::internal {
 /** Complete a delete operation started by #fds_cursor_del(). */
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
 // Public: Returns FDS_SUCCESS or error; sets C_DEL flag on affected cursors
-// Internal: Calls fds_node_del then rebalance; updates sibling cursor positions
+// Internal: Calls node_del then rebalance; updates sibling cursor positions
 int
 cursor_del0(FDS_cursor *mc)
 {
 	const FDS_tid dbi = mc->mc_dbi;
 	const indx_t ki = mc->mc_ki[mc->mc_top];
 	FDS_page *mp = mc->mc_pg[mc->mc_top];
-	fds_node_del(mc, static_cast<int>(mc->mc_db->md_pad));
+	node_del(mc, static_cast<int>(mc->mc_db->md_pad));
 	mc->mc_db->md_entries--;
 	{
 		/* Adjust other cursors pointing to mp */
@@ -1736,7 +1736,7 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 		mc->mc_xcursor = nullptr;
 	}
 	if (*mc->mc_dbflag & DB_STALE) {
-		fds_page_search(mc, nullptr, FDS_PS_ROOTONLY);
+		page_search(mc, nullptr, FDS_PS_ROOTONLY);
 	}
 }
 

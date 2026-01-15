@@ -551,7 +551,7 @@ txn_end(FDS_txn *txn, unsigned mode)
 		if (!(mode & FDS_END_UPDATE)) /* !(already closed cursors) */
 			cursors_close(txn, 0);
 		if (!(env->me_flags & FDS_WRITEMAP)) {
-			fds_dlist_free(txn);
+			dlist_free(txn);
 		}
 
 		txn->mt_numdbs = 0;
@@ -911,7 +911,7 @@ txn_commit_inner(FDS_txn *txn)
 #endif
 
 	{
-		int rc = fds_page_flush(txn, 0);
+		int rc = page_flush(txn, 0);
 		if (rc) {
 			txn_abort_inner(txn);
 			return rc;

@@ -86,7 +86,7 @@ constexpr bool operator!(NodeFlags a) noexcept {
 #define F_SUBDATA  static_cast<uint16_t>(fds::internal::NodeFlags::SubData)
 #define F_DUPDATA  static_cast<uint16_t>(fds::internal::NodeFlags::DupData)
 
-/** valid flags for #fds_node_add() */
+/** valid flags for #node_add() */
 #define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|FDS_RESERVE|FDS_APPEND)
 /** @} */
 
@@ -254,7 +254,7 @@ namespace fds::internal {
  * @param[out] exactp Set to 1 if an exact match was found, 0 otherwise.
  * @return The node containing the key, or nullptr if not found.
  */
-FDS_node *fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
+FDS_node *node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
 
 /** Return the data associated with a given node.
  * @param[in] mc The cursor for this operation.
@@ -262,7 +262,7 @@ FDS_node *fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
  * @param[out] data Updated to point to the node's data.
  * @return 0 on success, non-zero on failure.
  */
-int fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
+int node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
 
 /*----------------------------------------------------------------------------
  * Node Size Calculation Functions
@@ -274,14 +274,14 @@ int fds_node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
  * @param[in] data The data for the node.
  * @return The number of bytes needed to store the node.
  */
-size_t fds_leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
+size_t leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
 
 /** Calculate the size of a branch node.
  * @param[in] env The environment handle.
  * @param[in] key The key for the node.
  * @return The number of bytes needed to store the node.
  */
-size_t fds_branch_size(FDS_db *env, FDS_val *key);
+size_t branch_size(FDS_db *env, FDS_val *key);
 
 /*----------------------------------------------------------------------------
  * Node Manipulation Functions
@@ -296,7 +296,7 @@ size_t fds_branch_size(FDS_db *env, FDS_val *key);
  * @param[in] flags Flags for the node.
  * @return 0 on success, non-zero on failure.
  */
-int fds_node_add(FDS_cursor *mc, indx_t indx,
+int node_add(FDS_cursor *mc, indx_t indx,
     FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags);
 
 /** Delete the specified node from a page.
@@ -304,13 +304,13 @@ int fds_node_add(FDS_cursor *mc, indx_t indx,
  * @param[in] ksize The size of a node. Only used if the page is
  * part of a #FDS_DUPFIXED database.
  */
-void fds_node_del(FDS_cursor *mc, int ksize);
+void node_del(FDS_cursor *mc, int ksize);
 
 /** Compact the main page after deleting a node on a subpage.
  * @param[in] mp The main page to operate on.
  * @param[in] indx The index of the subpage on the main page.
  */
-void fds_node_shrink(FDS_page *mp, indx_t indx);
+void node_shrink(FDS_page *mp, indx_t indx);
 
 /** Move a node from csrc to cdst.
  * @param[in] csrc Cursor pointing to the source node.
@@ -318,24 +318,24 @@ void fds_node_shrink(FDS_page *mp, indx_t indx);
  * @param[in] fromleft True if moving from left sibling.
  * @return 0 on success, non-zero on failure.
  */
-int fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
+int node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
 
 /** Replace the key for a branch node with a new key.
  * @param[in] mc Cursor pointing to the node to operate on.
  * @param[in] key The new key to use.
  * @return 0 on success, non-zero on failure.
  */
-int fds_update_key(FDS_cursor *mc, FDS_val *key);
+int update_key(FDS_cursor *mc, FDS_val *key);
 
 } // namespace fds::internal
 
 // Backward compatibility - bring node functions into global scope
-using fds::internal::fds_node_search;
-using fds::internal::fds_node_read;
-using fds::internal::fds_leaf_size;
-using fds::internal::fds_branch_size;
-using fds::internal::fds_node_add;
-using fds::internal::fds_node_del;
-using fds::internal::fds_node_shrink;
-using fds::internal::fds_node_move;
-using fds::internal::fds_update_key;
+using fds::internal::node_search;
+using fds::internal::node_read;
+using fds::internal::leaf_size;
+using fds::internal::branch_size;
+using fds::internal::node_add;
+using fds::internal::node_del;
+using fds::internal::node_shrink;
+using fds::internal::node_move;
+using fds::internal::update_key;

@@ -290,7 +290,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  * Page Search Flags
  *============================================================================*/
 
-// Purpose: Flags for fds_page_search() controlling traversal behavior
+// Purpose: Flags for page_search() controlling traversal behavior
 #define FDS_PS_MODIFY	1	// Touch pages for modification (CoW)
 #define FDS_PS_ROOTONLY	2	// Only fetch root page, don't descend
 #define FDS_PS_FIRST	4	// Navigate to first (leftmost) leaf
@@ -319,7 +319,7 @@ void cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
 
 // Backward compatibility using declarations for cursor functions
 using fds::internal::FDS_xcursor;
-/* Note: fds_node_search and fds_node_read are declared in mdb_node.h */
+/* Note: node_search and node_read are declared in node.h */
 
 namespace fds::internal {
 
@@ -333,31 +333,31 @@ namespace fds::internal {
  * @param[in] num number of pages to allocate
  * @return Address of allocated page, or NULL on failure.
  */
-FDS_page *fds_page_malloc(FDS_txn *txn, unsigned num);
+FDS_page *page_malloc(FDS_txn *txn, unsigned num);
 
 /** Free a single page.
  * @param[in] env the environment handle
  * @param[in] mp the page to free
  */
-void fds_page_free(FDS_db *env, FDS_page *mp);
+void page_free(FDS_db *env, FDS_page *mp);
 
 /** Free a dirty page.
  * @param[in] env the environment handle
  * @param[in] dp the dirty page to free
  */
-void fds_dpage_free(FDS_db *env, FDS_page *dp);
+void dpage_free(FDS_db *env, FDS_page *dp);
 
 /** Free all dirty pages in a transaction's dirty list.
  * @param[in] txn the transaction handle
  */
-void fds_dlist_free(FDS_txn *txn);
+void dlist_free(FDS_txn *txn);
 
 /** Copy a page.
  * @param[in] dst the destination page
  * @param[in] src the source page
  * @param[in] psize the page size
  */
-void fds_page_copy(FDS_page *dst, FDS_page *src, unsigned int psize);
+void page_copy(FDS_page *dst, FDS_page *src, unsigned int psize);
 
 /*----------------------------------------------------------------------------
  * Page State Management Functions (implemented in core.cpp)
@@ -368,7 +368,7 @@ void fds_page_copy(FDS_page *dst, FDS_page *src, unsigned int psize);
  * @param[in] txn the transaction handle
  * @param[in] mp the page to mark dirty
  */
-void fds_page_dirty(FDS_txn *txn, FDS_page *mp);
+void page_dirty(FDS_txn *txn, FDS_page *mp);
 
 /** Create a new page.
  * Allocate and initialize a new page.
@@ -378,14 +378,14 @@ void fds_page_dirty(FDS_txn *txn, FDS_page *mp);
  * @param[out] mp address of the new page
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp);
+int page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp);
 
 /** Touch a page: make it dirty and re-balance.
  * Set #FDS_TXN_ERROR on failure.
  * @param[in] mc cursor pointing to the page
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_touch(FDS_cursor *mc);
+int page_touch(FDS_cursor *mc);
 
 /** Return a page to the free list.
  * Mark page as loosely dirty, for reuse in this txn.
@@ -393,7 +393,7 @@ int fds_page_touch(FDS_cursor *mc);
  * @param[in] mp the page to free
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_loose(FDS_cursor *mc, FDS_page *mp);
+int page_loose(FDS_cursor *mc, FDS_page *mp);
 
 /** Find the address of the page corresponding to a given page number.
  * Set #FDS_TXN_ERROR on failure.
@@ -403,7 +403,7 @@ int fds_page_loose(FDS_cursor *mc, FDS_page *mp);
  * @param[out] lvl dirty list level (may be NULL)
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
+int page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
 
 /*----------------------------------------------------------------------------
  * Page Spill/Unspill Functions (implemented in core.cpp)
@@ -415,24 +415,24 @@ int fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
  * @param[out] ret address of the writable copy
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret);
+int page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret);
 
 /** Spill dirty pages to disk when txn's dirty list is too large.
- * Write some dirty pages to disk, and call #fds_pages_xkeep() to keep
+ * Write some dirty pages to disk, and call #pages_xkeep() to keep
  * pages that should remain dirty.
  * @param[in] m0 cursor
  * @param[in] key if non-NULL, key being added
  * @param[in] data if non-NULL, data being added
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
+int page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
 
 /** Flush (write to disk) a sorted list of dirty pages.
  * @param[in] txn the transaction handle
  * @param[in] keep number of pages to keep in dirty list
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_flush(FDS_txn *txn, int keep);
+int page_flush(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Helper Functions (implemented in core.cpp)
@@ -444,14 +444,14 @@ int fds_page_flush(FDS_txn *txn, int keep);
  * @param[in] all if true, mark all matching pages
  * @return 0 on success, non-zero on failure.
  */
-int fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
+int pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
 
 #ifdef FDS_VL32
 /** Unref a page when done with it in VL32 mode.
  * @param[in] txn the transaction handle
  * @param[in] mp the page to unref
  */
-void fds_page_unref(FDS_txn *txn, FDS_page *mp);
+void page_unref(FDS_txn *txn, FDS_page *mp);
 #endif
 
 /*----------------------------------------------------------------------------
@@ -464,13 +464,13 @@ void fds_page_unref(FDS_txn *txn, FDS_page *mp);
  * @param[in] flags search flags (FDS_PS_*)
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_search(FDS_cursor *mc, FDS_val *key, int flags);
+int page_search(FDS_cursor *mc, FDS_val *key, int flags);
 
 /** Search for the lowest key under the current branch page.
  * @param[in] mc cursor for the page
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_search_lowest(FDS_cursor *mc);
+int page_search_lowest(FDS_cursor *mc);
 
 /** Search for the page a given key should be in, starting at root.
  * @param[in] mc cursor for the page
@@ -478,14 +478,14 @@ int fds_page_search_lowest(FDS_cursor *mc);
  * @param[in] modify if true, page may be modified
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
+int page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
 
 } // namespace fds::internal
 
 // Bring page search functions into global scope for backward compatibility
-using fds::internal::fds_page_search;
-using fds::internal::fds_page_search_lowest;
-using fds::internal::fds_page_search_root;
+using fds::internal::page_search;
+using fds::internal::page_search_lowest;
+using fds::internal::page_search_root;
 
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
@@ -508,7 +508,7 @@ void cursor_unref(FDS_cursor *mc);
  *----------------------------------------------------------------------------*/
 
 #ifdef FDS_VL32
-#define FDS_PAGE_UNREF(txn, mp)	fds::internal::fds_page_unref(txn, mp)
+#define FDS_PAGE_UNREF(txn, mp)	fds::internal::page_unref(txn, mp)
 #else
 #define FDS_PAGE_UNREF(txn, mp)	((void)0)
 #endif
@@ -563,21 +563,21 @@ using fds::internal::OVPAGES;
 
 // Bring page functions (implemented in core.cpp) into global scope for backward compatibility
 // Note: cursor_push, cursor_init, cursor_unref are implemented in cursor.cpp
-// Note: fds_page_search, fds_page_search_lowest, fds_page_search_root are implemented in page.cpp (using declarations above)
-using fds::internal::fds_page_malloc;
-using fds::internal::fds_page_free;
-using fds::internal::fds_dpage_free;
-using fds::internal::fds_dlist_free;
-using fds::internal::fds_page_copy;
-using fds::internal::fds_page_dirty;
-using fds::internal::fds_page_new;
-using fds::internal::fds_page_touch;
-using fds::internal::fds_page_loose;
-using fds::internal::fds_page_get;
-using fds::internal::fds_page_unspill;
-using fds::internal::fds_page_spill;
-using fds::internal::fds_page_flush;
-using fds::internal::fds_pages_xkeep;
+// Note: page_search, page_search_lowest, page_search_root are implemented in page.cpp (using declarations above)
+using fds::internal::page_malloc;
+using fds::internal::page_free;
+using fds::internal::dpage_free;
+using fds::internal::dlist_free;
+using fds::internal::page_copy;
+using fds::internal::page_dirty;
+using fds::internal::page_new;
+using fds::internal::page_touch;
+using fds::internal::page_loose;
+using fds::internal::page_get;
+using fds::internal::page_unspill;
+using fds::internal::page_spill;
+using fds::internal::page_flush;
+using fds::internal::pages_xkeep;
 #ifdef FDS_VL32
-using fds::internal::fds_page_unref;
+using fds::internal::page_unref;
 #endif

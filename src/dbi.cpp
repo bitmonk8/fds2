@@ -23,7 +23,7 @@
 #include "txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
 #include "cursor.h"     /* For FDS_cursor, cursor functions */
 #include "xcursor.h"    /* For FDS_xcursor, fds_xcursor_init1 */
-#include "page.h"       /* For FDS_page, fds_page_search, fds_page_get */
+#include "page.h"       /* For FDS_page, page_search, page_get */
 #include "node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
 #include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
 #include "util.h"       /* For comparison functions */
@@ -330,7 +330,7 @@ namespace fds::internal {
 int
 fds_table_drop0(FDS_cursor *mc, int subs)
 {
-	int rc = fds_page_search(mc, nullptr, FDS_PS_FIRST);
+	int rc = page_search(mc, nullptr, FDS_PS_FIRST);
 	if (rc == FDS_SUCCESS) {
 		FDS_txn *const txn = mc->mc_txn;
 		FDS_cursor mx;
@@ -348,7 +348,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 #ifdef FDS_VL32
 		/* bump refcount for mx's pages */
 		for (unsigned int refIdx = 0; refIdx < mc->mc_snum; refIdx++)
-			fds_page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
+			page_get(&mx, mc->mc_pg[refIdx]->mp_pgno, &mx.mc_pg[refIdx], NULL);
 #endif
 		auto mx_guard = make_scope_exit([&]{
 			/* drop refcount for mx's pages */
@@ -367,7 +367,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 						FDS_page *omp = nullptr;
 						pgno_t pg;
 						memcpy(&pg, NODEDATA(ni), sizeof(pg));
-						rc = fds_page_get(mc, pg, &omp, nullptr);
+						rc = page_get(mc, pg, &omp, nullptr);
 						if (rc != 0) {
 							txn->mt_flags |= FDS_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
