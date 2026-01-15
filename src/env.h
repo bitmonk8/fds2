@@ -337,7 +337,7 @@ int fsize(HANDLE fd, fds::size_t *size);
  * @param[in] addr The address to map at (or NULL).
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_map(FDS_db *env, void *addr);
+int db_map(FDS_db *env, void *addr);
 
 #ifdef _WIN32
 /** @brief Map a result from an NTAPI call to WIN32. */
@@ -495,7 +495,7 @@ using fds::internal::reader_pid;
 using fds::internal::fname_init;
 using fds::internal::fopen;
 using fds::internal::fsize;
-using fds::internal::fds_db_map;
+using fds::internal::db_map;
 #ifdef _WIN32
 using fds::internal::nt2win32;
 using fds::internal::utf8_to_utf16;

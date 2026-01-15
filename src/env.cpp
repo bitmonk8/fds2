@@ -588,7 +588,7 @@ namespace fds::internal {
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
 //           Sets up env->me_map and env->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
 int ESECT
-fds_db_map(FDS_db *env, void *addr)
+db_map(FDS_db *env, void *addr)
 {
 	const unsigned int flags = env->me_flags;
 #ifdef _WIN32
@@ -735,7 +735,7 @@ fds_db_set_mapsize(FDS_db *env, fds::size_t size)
 		munmap(env->me_map, env->me_mapsize);
 		env->me_mapsize = size;
 		void *const old = (env->me_flags & FDS_FIXEDMAP) ? env->me_map : nullptr;
-		const int rc = fds_db_map(env, old);
+		const int rc = db_map(env, old);
 		if (rc)
 			return rc;
 #endif /* !FDS_VL32 */
@@ -1867,7 +1867,7 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 //   3. Reads meta page header (db_read_header); if ENOENT, initializes new environment
 //   4. Validates/sets me_mapsize: config value, meta value, or minimum for committed data
 //   5. For new env without FIXEDMAP: writes initial meta pages before mapping (crash safety)
-//   6. Memory-maps data file (fds_db_map), sets up me_metas pointers
+//   6. Memory-maps data file (db_map), sets up me_metas pointers
 //   7. For new env with FIXEDMAP: writes meta after mapping to capture actual address
 //   8. Computes derived limits: me_maxfree_1pg, me_nodemax, me_maxkey, me_maxpg
 //   9. If prev mode and lock region exists: publishes meta txnid to lock region
@@ -1981,7 +1981,7 @@ db_open2(FDS_db *env, int prev)
 	meta.mm_mapsize = env->me_mapsize;
 
 	if (newenv && !(flags & FDS_FIXEDMAP)) {
-		/* fds_db_map() may grow the datafile.  Write the metapages
+		/* db_map() may grow the datafile.  Write the metapages
 		 * first, so the file will be valid if initialization fails.
 		 * Except with FIXEDMAP, since we do not yet know mm_address.
 		 * We could fill in mm_address later, but then a different
@@ -2005,7 +2005,7 @@ db_open2(FDS_db *env, int prev)
 	}
 #endif
 
-	rc = fds_db_map(env, (flags & FDS_FIXEDMAP) ? meta.mm_address : nullptr);
+	rc = db_map(env, (flags & FDS_FIXEDMAP) ? meta.mm_address : nullptr);
 	if (rc)
 		return rc;
 
