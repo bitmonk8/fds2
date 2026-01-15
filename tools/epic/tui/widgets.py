@@ -347,6 +347,77 @@ class TaskTreePanel(Widget):
         if node.data:
             node.data["status"] = status
 
+    def add_parent_verify_node(
+        self,
+        task_id: str,
+        attempt: int,
+        max_attempts: int,
+    ) -> None:
+        """Add a parent verification node under DECOMPOSE phase."""
+        tree = self.query_one("#task-tree-inner", Tree)
+
+        # Find DECOMPOSE phase node
+        decompose_node = None
+        for node in tree.root.children:
+            node_data = node.data or {}
+            if node_data.get("phase") == "DECOMPOSE":
+                decompose_node = node
+                break
+
+        if decompose_node is None:
+            return
+
+        # Create unique key for this verification attempt
+        verify_key = f"parent_verify:{task_id}:{attempt}"
+
+        # Remove previous verify node if exists (for re-attempts)
+        if verify_key in self._task_nodes:
+            return  # Already exists
+
+        label_text = f"Parent Verify ({attempt}/{max_attempts})"
+        label = self._format_status_label(label_text, "running")
+        node = decompose_node.add(label, data={
+            "verify_key": verify_key,
+            "status": "running",
+            "attempt": attempt,
+            "max_attempts": max_attempts,
+        })
+        decompose_node.expand()
+
+        self._task_nodes[verify_key] = node
+        tree.scroll_to_node(node)
+
+    def update_parent_verify_status(
+        self,
+        task_id: str,
+        attempt: int,
+        status: str,
+        result: str = "",
+    ) -> None:
+        """Update a parent verification node's status."""
+        verify_key = f"parent_verify:{task_id}:{attempt}"
+
+        if verify_key not in self._task_nodes:
+            return
+
+        node = self._task_nodes[verify_key]
+        data = node.data or {}
+
+        # Format label based on result
+        if result == "OBJECTIVES_MET":
+            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)}) ✓"
+        elif result == "GAPS_ADDRESSABLE":
+            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)}) +gaps"
+        elif result == "GAPS_UNADDRESSABLE":
+            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)}) ✗"
+        else:
+            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)})"
+
+        node.set_label(self._format_status_label(label_text, status))
+        if node.data:
+            node.data["status"] = status
+            node.data["result"] = result
+
     def update_subtask_phase(
         self,
         task_id: str,

@@ -133,7 +133,9 @@ class LoggingEmitter(EventEmitter):
     def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
         _write_to_log(f"- {_format_timestamp()} Parent verification ({attempt}/{max_attempts})\n")
 
-    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+    def parent_verify_completed(
+        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
+    ) -> None:
         if gaps_count > 0:
             _write_to_log(f"- {_format_timestamp()} Parent verification: {result} ({gaps_count} gaps)\n")
         else:

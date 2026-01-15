@@ -152,6 +152,7 @@ async def run_decompose(
             emitter.parent_verify_completed(
                 state.task_id,
                 result_type,
+                state.parent_verify_attempts,
                 len(additional_subtasks) if additional_subtasks else 0,
             )
 

@@ -412,19 +412,49 @@ class EpicApp(App):
     def on_parent_verify_started(self, event: ParentVerifyStarted) -> None:
         """Handle parent task verification start."""
         worklog = self.query_one("#worklog", WorkLog)
+        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+
+        # Add parent verify node to task tree (left panel)
+        tree_panel.add_parent_verify_node(
+            event.task_id,
+            event.attempt,
+            event.max_attempts,
+        )
+
+        # Add anchor for navigation and activity message
+        anchor_key = f"parent_verify:{event.task_id}:{event.attempt}"
+        worklog.add_anchor(anchor_key)
         worklog.add_activity(
             f"Verifying parent objectives (attempt {event.attempt}/{event.max_attempts})..."
         )
 
+        # Take screenshot to capture verification start
+        self.call_later(self._take_screenshot)
+
     def on_parent_verify_completed(self, event: ParentVerifyCompleted) -> None:
         """Handle parent task verification completion."""
         worklog = self.query_one("#worklog", WorkLog)
+        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+
+        # Determine status based on result
         if event.result == "OBJECTIVES_MET":
-            worklog.add_activity("Parent objectives verified")
+            status = "completed"
+            worklog.add_activity("Parent objectives verified ✓")
         elif event.result == "GAPS_ADDRESSABLE":
+            status = "completed"  # Verification succeeded, gaps found
             worklog.add_activity(f"Gaps found, adding {event.gaps_count} subtasks")
-        else:
-            worklog.add_activity("Parent objectives unaddressable")
+        else:  # GAPS_UNADDRESSABLE
+            status = "failed"
+            worklog.add_activity("Parent objectives unaddressable ✗")
+
+        # Update parent verify node status in task tree (left panel)
+        tree_panel.update_parent_verify_status(
+            event.task_id,
+            event.attempt,
+            status,
+            event.result,
+        )
+
         self.call_later(self._take_screenshot)
 
     def on_planning_subtask(self, event: PlanningSubtask) -> None:
