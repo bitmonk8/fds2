@@ -112,16 +112,6 @@ constexpr NodeFlags extractNodeFlags(unsigned int flags) noexcept {
 
 } // namespace fds::internal
 
-/*============================================================================
- * Backward Compatibility Macros
- *============================================================================*/
-
-#define F_BIGDATA  static_cast<uint16_t>(fds::internal::NodeFlags::BigData)
-#define F_SUBDATA  static_cast<uint16_t>(fds::internal::NodeFlags::SubData)
-#define F_DUPDATA  static_cast<uint16_t>(fds::internal::NodeFlags::DupData)
-
-/** valid flags for #node_add() */
-#define	NODE_ADD_FLAGS	(F_DUPDATA|F_SUBDATA|FDS_RESERVE|FDS_APPEND)
 /** @} */
 
 namespace fds::internal {
@@ -148,10 +138,10 @@ constexpr unsigned int NODE_ADD_FLAGS_MASK =
 	 * for pgno.  (Branch nodes have no flags).  Lo and hi are in host byte
 	 * order in case some accesses can be optimized to 32-bit word access.
 	 *
-	 * Leaf node flags describe node contents.  #F_BIGDATA says the node's
+	 * Leaf node flags describe node contents.  NodeFlags::BigData says the node's
 	 * data part is the page number of an overflow page with actual data.
-	 * #F_DUPDATA and #F_SUBDATA can be combined giving duplicate data in
-	 * a sub-page/sub-database, and named databases (just #F_SUBDATA).
+	 * NodeFlags::DupData and NodeFlags::SubData can be combined giving duplicate data in
+	 * a sub-page/sub-database, and named databases (just NodeFlags::SubData).
 	 */
 // Purpose: Header for a single key/data pair within a B-tree page (8 bytes)
 // Public: Access via NODEKEY(), NODEDATA(), NODEKSZ(), NODEDSZ(), NODEPGNO() macros
@@ -281,7 +271,7 @@ inline void setNodeFlags(FDS_node* node, NodeFlags flags) noexcept {
 }
 
 // Purpose: Test if a leaf node has a specific flag
-// Public: Equivalent to F_ISSET(node->mn_flags, F_BIGDATA) etc.
+// Public: Equivalent to testing (node->mn_flags & NodeFlags::BigData)
 inline bool nodeHasFlag(const FDS_node* node, NodeFlags flag) noexcept {
 	return hasNodeFlag(node->mn_flags, flag);
 }

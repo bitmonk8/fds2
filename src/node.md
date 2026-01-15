@@ -32,7 +32,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 **Usage Constraints:**
 - Nodes must be 2-byte aligned
 - Branch nodes store child pgno in `mn_lo`/`mn_hi`/`mn_flags`, not flags
-- `F_BIGDATA` nodes store pgno to overflow page, not actual data
+- `NodeFlags::BigData` nodes store pgno to overflow page, not actual data
 - LEAF2 pages (for `FDS_DUPFIXED`) have no node headers, just contiguous keys
 
 ## Internal
@@ -50,7 +50,7 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 
 **Overflow Page Handling (`mdb_node_read`):**
 - Unreferences previous overflow page via `MC_OVPG(mc)` before loading new
-- If `F_BIGDATA`: first 8 bytes of node data contain overflow page number
+- If `NodeFlags::BigData`: first 8 bytes of node data contain overflow page number
 - Overflow page data accessed via `METADATA(omp)`
 
 **Node Byte Layout:**

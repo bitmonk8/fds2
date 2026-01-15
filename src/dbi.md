@@ -57,7 +57,7 @@ FDS_txn (transaction-local view):
 **fds_table_open() Flow:**
 1. If name=NULL, return MAIN_TID with updated flags
 2. Check if already open by scanning `mt_dbxs[].md_name`
-3. Search MAIN_TID for database record (stored as F_SUBDATA node)
+3. Search MAIN_TID for database record (stored as NodeFlags::SubData node)
 4. If FDS_CREATE and not found: create new FDS_dbi record
 5. Register in first available slot, set default comparators
 
@@ -68,8 +68,8 @@ FDS_txn (transaction-local view):
 
 **table_drop0() - Internal Page Freeing:**
 - Traverses entire B-tree adding pages to `mt_free_pgs`
-- Handles overflow pages (F_BIGDATA)
-- Recursively processes sub-databases (F_SUBDATA)
+- Handles overflow pages (NodeFlags::BigData)
+- Recursively processes sub-databases (NodeFlags::SubData)
 - Optimization: Skips leaf scanning for DUPSORT sub-DBs (no overflow/sub-DBs)
 
 **del0() - Internal Delete:**
@@ -84,6 +84,6 @@ FDS_txn (transaction-local view):
 - Prevents use of stale DBI handles across transactions
 
 **Key Invariants:**
-- Named DBs stored in MAIN_TID as F_SUBDATA nodes
+- Named DBs stored in MAIN_TID as NodeFlags::SubData nodes
 - MAIN_TID cannot be deleted (only emptied)
 - Custom comparators must be set before any data access

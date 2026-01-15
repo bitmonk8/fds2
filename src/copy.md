@@ -83,8 +83,8 @@ struct mdb_copy {
 - Depth-first post-order traversal
 - Assigns new sequential page numbers (compaction)
 - Handles special cases:
-  - **Overflow pages** (`F_BIGDATA`): Copy with overflow tail in `mc_over`
-  - **Sub-databases** (`F_SUBDATA`): Recursive call to cwalk
+  - **Overflow pages** (`NodeFlags::BigData`): Copy with overflow tail in `mc_over`
+  - **Sub-databases** (`NodeFlags::SubData`): Recursive call to cwalk
   - **Branch pages**: Descend before writing, update child pointers
 - Uses temporary writable copy of cursor stack for pointer updates
 - Parent pointers updated after child pages written

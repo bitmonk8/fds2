@@ -17,7 +17,7 @@ Implements nested cursor support for DUPSORT databases, enabling navigation thro
 
 **Usage Pattern:**
 1. Parent cursor positions on key with FDS_DUPSORT database
-2. If key has duplicates (F_DUPDATA flag), xcursor is auto-initialized
+2. If key has duplicates (NodeFlags::DupData flag), xcursor is auto-initialized
 3. Operations like FDS_NEXT_DUP, FDS_PREV_DUP navigate via xcursor
 4. `fds_cursor_count()` returns `mx_db.md_entries` for duplicate count
 
@@ -37,8 +37,8 @@ Level 3: Duplicate Sub-Database (xcursor's mx_cursor)
 
 - `mdb_xcursor_init1(mc, node)`: Called when positioning on key with duplicates
   - Detects storage mode from node flags:
-    - F_DUPDATA only: Inline sub-page embedded in node data
-    - F_SUBDATA: Separate sub-database with its own B-tree
+    - NodeFlags::DupData only: Inline sub-page embedded in node data
+    - NodeFlags::SubData: Separate sub-database with its own B-tree
   - For inline: Single-page cursor, immediately initialized
   - For sub-DB: Loads metadata, cursor finds root on first access
 
@@ -53,7 +53,7 @@ Level 3: Duplicate Sub-Database (xcursor's mx_cursor)
   - Fast access, no additional page reads
 
 - **Sub-database**: Large number of duplicates in separate B-tree
-  - F_SUBDATA flag set, node contains FDS_dbi metadata
+  - NodeFlags::SubData flag set, node contains FDS_dbi metadata
   - Full multi-level tree navigation
   - Grows automatically when inline sub-page overflows
 
