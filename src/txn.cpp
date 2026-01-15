@@ -938,7 +938,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	if (env->me_flags & FDS_PREVSNAPSHOT) {
 		if (!(env->me_flags & FDS_NOLOCK)) {
 			int excl;
-			int rc = fds_db_share_locks(env, &excl);
+			int rc = db_share_locks(env, &excl);
 			if (rc) {
 				fds_txn_abort_inner(txn);
 				return rc;

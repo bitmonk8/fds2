@@ -375,14 +375,14 @@ int db_write_meta(FDS_txn *txn);
  * This function is called automatically when a thread exits.
  * @param[in] ptr This points to the slot in the reader lock table.
  */
-void fds_db_reader_dest(void *ptr);
+void db_reader_dest(void *ptr);
 
 /** Downgrade the exclusive lock on the region back to shared.
  * @param[in] env The environment handle.
  * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_share_locks(FDS_db *env, int *excl);
+int db_share_locks(FDS_db *env, int *excl);
 
 /** Try to get exclusive lock, otherwise shared.
  * Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
@@ -390,7 +390,7 @@ int fds_db_share_locks(FDS_db *env, int *excl);
  * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_excl_lock(FDS_db *env, int *excl);
+int db_excl_lock(FDS_db *env, int *excl);
 
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
@@ -399,7 +399,7 @@ int fds_db_excl_lock(FDS_db *env, int *excl);
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
+int db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
 
 /*============================================================================
  * MUTEXNAME Macro - used by locking functions and fds_db_close
@@ -422,7 +422,7 @@ int fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
  * @param[in] prev Whether to use the previous (backup) meta page.
  * @return 0 on success, non-zero on failure.
  */
-int fds_db_open2(FDS_db *env, int prev);
+int db_open2(FDS_db *env, int prev);
 
 } // namespace fds::internal (before Windows TLS globals)
 
@@ -502,11 +502,11 @@ using fds::internal::utf8_to_utf16;
 #endif
 using fds::internal::db_sync0;
 using fds::internal::db_write_meta;
-using fds::internal::fds_db_reader_dest;
-using fds::internal::fds_db_share_locks;
-using fds::internal::fds_db_excl_lock;
-using fds::internal::fds_db_setup_locks;
-using fds::internal::fds_db_open2;
+using fds::internal::db_reader_dest;
+using fds::internal::db_share_locks;
+using fds::internal::db_excl_lock;
+using fds::internal::db_setup_locks;
+using fds::internal::db_open2;
 using fds::internal::fds_table_stat0;
 using fds::internal::fds_pid_insert;
 using fds::internal::fds_reader_check0;

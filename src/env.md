@@ -91,13 +91,13 @@ fds_db_close(env);
 **fds_db_open()**:
 1. Validate flags, convert path to native format (`mdb_fname_init`)
 2. Open data file (`mdb_fopen` with appropriate mode)
-3. Setup lock file and reader table (`fds_db_setup_locks`)
+3. Setup lock file and reader table (`db_setup_locks`)
 4. Memory-map the database (`fds_db_map`)
-5. Read and validate meta pages (`fds_db_open2`)
+5. Read and validate meta pages (`db_open2`)
 6. Allocate per-DB arrays (`me_dbxs`, `me_dbflags`, etc.)
 7. Preallocate write transaction (`me_txn0`)
 
-**fds_db_open2()** - Post-file-open setup:
+**db_open2()** - Post-file-open setup:
 1. Calculate page size from meta or OS default
 2. Compute derived values (`me_nodemax`, `me_maxfree_1pg`)
 3. Validate meta page magic/version
@@ -136,7 +136,7 @@ Lock file (`-lock` suffix) contains:
 - Reader table array (`mti_readers[]`)
 - PID locks for stale reader detection
 
-**Lock setup** (`fds_db_setup_locks`):
+**Lock setup** (`db_setup_locks`):
 1. Open or create lock file
 2. Try exclusive lock (new DB) or shared (existing)
 3. Initialize or validate lock format

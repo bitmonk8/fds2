@@ -89,7 +89,7 @@
 // Linux ext3/ext4 fdatasync bug workaround - kernels < 3.6 may lose data
 #if defined(__linux) && !defined(FDS_FDATASYNC_WORKS)
 /** fdatasync is broken on ext3/ext4fs on older kernels, see
- *	description in #fds_db_open2 comments. You can safely
+ *	description in #db_open2 comments. You can safely
  *	define FDS_FDATASYNC_WORKS if this code will only be run
  *	on kernels 3.6 and newer.
  */

@@ -1309,7 +1309,7 @@ namespace fds::internal {
  * @param[in] ptr This points to the slot in the reader lock table.
  */
 void
-fds_db_reader_dest(void *ptr)
+db_reader_dest(void *ptr)
 {
 	FDS_reader *reader = (FDS_reader *)ptr;
 
@@ -1337,7 +1337,7 @@ int fds_tls_nkeys;
 
 // Purpose: Windows TLS callback to clean up reader slots when threads exit.
 // Public: Not called directly; registered in PE TLS directory via .CRT$XLB section.
-// Internal: On DLL_THREAD_DETACH, iterates all registered TLS keys and calls fds_db_reader_dest
+// Internal: On DLL_THREAD_DETACH, iterates all registered TLS keys and calls db_reader_dest
 //   for each reader slot. Mimics pthread_key_create destructor behavior missing on Windows.
 static void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
@@ -1350,7 +1350,7 @@ static void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 		for (int i = 0; i < fds_tls_nkeys; i++) {
 			FDS_reader *const r = (FDS_reader *)pthread_getspecific(fds_tls_keys[i]);
 			if (r) {
-				fds_db_reader_dest(r);
+				fds::internal::db_reader_dest(r);
 			}
 		}
 		break;
@@ -1400,7 +1400,7 @@ namespace fds::internal {
 //   the current transaction ID to the shared lock region for other readers.
 /** Downgrade the exclusive lock on the region back to shared */
 int ESECT
-fds_db_share_locks(FDS_db *env, int *excl)
+db_share_locks(FDS_db *env, int *excl)
 {
 	int rc = 0;
 	FDS_meta *const meta = db_pick_meta(env);
@@ -1440,7 +1440,7 @@ fds_db_share_locks(FDS_db *env, int *excl)
 }
 
 // Purpose: Acquire file lock on the lock region, preferring exclusive but accepting shared.
-// Public: Called during fds_db_setup_locks to determine if we're the first/only opener.
+// Public: Called during db_setup_locks to determine if we're the first/only opener.
 //         Sets *excl: -1=no/unknown lock, 0=shared (another process has it), 1=exclusive (we're first).
 //         Returns 0 on success, error code on failure.
 // Internal: Tries exclusive (F_WRLCK/LockFile) first; if EAGAIN/fails, falls back to shared
@@ -1450,7 +1450,7 @@ fds_db_share_locks(FDS_db *env, int *excl)
  *	Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
  */
 int ESECT
-fds_db_excl_lock(FDS_db *env, int *excl)
+db_excl_lock(FDS_db *env, int *excl)
 {
 	int rc = 0;
 #ifdef _WIN32
@@ -1537,7 +1537,7 @@ fds_db_excl_lock(FDS_db *env, int *excl)
  * @return 64 bit hash
  */
 static fds_hash_t
-fds_hash(const void *val, size_t len)
+hash(const void *val, size_t len)
 {
 	const unsigned char *s = (const unsigned char *) val;
 	const unsigned char *const end = s + len;
@@ -1553,7 +1553,7 @@ fds_hash(const void *val, size_t len)
 }
 
 // Purpose: Encode a 64-bit hash value as a compact printable string using base85.
-// Public: Called by fds_db_mname_init to convert hash to mutex name suffix.
+// Public: Called by db_mname_init to convert hash to mutex name suffix.
 //         Output buffer must be at least 11 chars. Produces NUL-terminated string.
 // Internal: Uses modified RFC1924 ASCII85 alphabet (85 safe printable chars). Repeatedly
 //   divides by 85 and maps remainder to alphabet. Max 10 chars for 64-bit value.
@@ -1569,7 +1569,7 @@ fds_hash(const void *val, size_t len)
 static const char fds_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
 
 static void ESECT
-fds_pack85(unsigned long long l, char *out)
+pack85(unsigned long long l, char *out)
 {
 	for (int i = 0; i < 10 && l; i++) {
 		*out++ = fds_a85[l % 85];
@@ -1588,11 +1588,11 @@ fds_pack85(unsigned long long l, char *out)
  *	Changes to this code must be reflected in #FDS_LOCK_FORMAT.
  */
 static void ESECT
-fds_db_mname_init(FDS_db *env)
+db_mname_init(FDS_db *env)
 {
 	char *const nm = env->me_mutexname;
 	memcpy(nm, MUTEXNAME_PREFIX, sizeof(MUTEXNAME_PREFIX));
-	fds_pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
+	pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
 }
 
 #endif /* FDS_USE_HASH */
@@ -1624,7 +1624,7 @@ fds_db_mname_init(FDS_db *env)
  * @return 0 on success, non-zero on failure.
  */
 int ESECT
-fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
+db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 {
 #ifdef _WIN32
 #	define FDS_ERRCODE_ROFS	ERROR_WRITE_PROTECT
@@ -1646,7 +1646,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	}
 
 	if (!(env->me_flags & FDS_NOTLS)) {
-		rc = pthread_key_create(&env->me_txkey, fds_db_reader_dest);
+		rc = pthread_key_create(&env->me_txkey, db_reader_dest);
 		if (rc)
 			return rc;
 		env->me_flags |= FDS_ENV_TXKEY;
@@ -1662,7 +1662,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	/* Try to get exclusive lock. If we succeed, then
 	 * nobody is using the lock region and we should initialize it.
 	 */
-	if ((rc = fds_db_excl_lock(env, excl))) return rc;
+	if ((rc = db_excl_lock(env, excl))) return rc;
 
 #ifdef _WIN32
 	FDS_OFF_T size = GetFileSize(env->me_lfd, nullptr);
@@ -1721,8 +1721,8 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 		idbuf.volume = stbuf.dwVolumeSerialNumber;
 		idbuf.nhigh  = stbuf.nFileIndexHigh;
 		idbuf.nlow   = stbuf.nFileIndexLow;
-		env->me_txns->mti_mutexid = fds_hash(&idbuf, sizeof(idbuf));
-		fds_db_mname_init(env);
+		env->me_txns->mti_mutexid = hash(&idbuf, sizeof(idbuf));
+		db_mname_init(env);
 		env->me_rmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'r'));
 		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'w'));
@@ -1741,15 +1741,15 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 		memset(&idbuf, 0, sizeof(idbuf));
 		idbuf.dev = stbuf.st_dev;
 		idbuf.ino = stbuf.st_ino;
-		env->me_txns->mti_mutexid = fds_hash(&idbuf, sizeof(idbuf))
+		env->me_txns->mti_mutexid = hash(&idbuf, sizeof(idbuf))
 #ifdef FDS_SHORT_SEMNAMES
 			/* Max 9 base85-digits.  We truncate here instead of in
-			 * fds_db_mname_init() to keep the latter portable.
+			 * db_mname_init() to keep the latter portable.
 			 */
 			% ((fds_hash_t)85*85*85*85*85*85*85*85*85)
 #endif
 			;
-		fds_db_mname_init(env);
+		db_mname_init(env);
 		/* Clean up after a previous run, if needed:  Try to
 		 * remove both semaphores before doing anything else.
 		 */
@@ -1820,13 +1820,13 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 			return rc;
 		}
 #ifdef _WIN32
-		fds_db_mname_init(env);
+		db_mname_init(env);
 		env->me_rmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'r'));
 		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'w'));
 		if (!env->me_wmutex) return ErrCode();
 #elif defined(FDS_USE_POSIX_SEM)
-		fds_db_mname_init(env);
+		db_mname_init(env);
 		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), 0);
 		if (env->me_rmutex == SEM_FAILED) return ErrCode();
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), 0);
@@ -1859,7 +1859,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
  *============================================================================*/
 
 // Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
-// Public: Called from fds_db_open after fds_db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
+// Public: Called from fds_db_open after db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
 //         Returns 0 on success, or error code (ENOENT for new env if read-only, FDS_PROBLEM on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
@@ -1874,7 +1874,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 /** Further setup required for opening an LMDB environment
  */
 int ESECT
-fds_db_open2(FDS_db *env, int prev)
+db_open2(FDS_db *env, int prev)
 {
 	const unsigned int flags = env->me_flags;
 	int newenv = 0;
@@ -2072,11 +2072,11 @@ static void ESECT fds_db_close1(FDS_db *env);
 //   2. Initialize filename structures (fname_init)
 //   3. For read-write: allocate free page list and dirty page list
 //   4. Allocate path copy, db arrays (me_dbxs, me_dbflags, me_dbiseqs)
-//   5. Set up lock region (fds_db_setup_locks) - order differs for RDONLY vs read-write
+//   5. Set up lock region (db_setup_locks) - order differs for RDONLY vs read-write
 //   6. Open data file (fopen); Windows also opens overlapped I/O handle
-//   7. Call fds_db_open2 for meta/map setup
+//   7. Call db_open2 for meta/map setup
 //   8. Open meta file handle for synchronous meta writes (unless RDONLY or WRITEMAP)
-//   9. Downgrade exclusive lock to shared (fds_db_share_locks)
+//   9. Downgrade exclusive lock to shared (db_share_locks)
 //   10. Allocate write transaction structure (me_txn0) for read-write mode
 //   On error: calls fds_db_close0 for cleanup before returning
 int ESECT
@@ -2102,7 +2102,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	if (rc)
 		return rc;
 
-	/* Set up RAII cleanup guard - excl starts at -1, updated by fds_db_setup_locks */
+	/* Set up RAII cleanup guard - excl starts at -1, updated by db_setup_locks */
 	int excl = -1;
 	auto cleanup = fds::internal::make_scope_exit([&] {
 		FDS_TRACE(("%p, %s, %u, %04o", env, path, flags & (CHANGEABLE|CHANGELESS), mode));
@@ -2164,7 +2164,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (FDS_RDONLY|FDS_NOLOCK))) {
-		rc = fds_db_setup_locks(env, &fname, mode, &excl);
+		rc = db_setup_locks(env, &fname, mode, &excl);
 		if (rc)
 			return rc;
 		if ((flags & FDS_PREVSNAPSHOT) && !excl) {
@@ -2185,12 +2185,12 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 #endif
 
 	if ((flags & (FDS_RDONLY|FDS_NOLOCK)) == FDS_RDONLY) {
-		rc = fds_db_setup_locks(env, &fname, mode, &excl);
+		rc = db_setup_locks(env, &fname, mode, &excl);
 		if (rc)
 			return rc;
 	}
 
-	rc = fds_db_open2(env, static_cast<int>(flags & FDS_PREVSNAPSHOT));
+	rc = db_open2(env, static_cast<int>(flags & FDS_PREVSNAPSHOT));
 	if (rc)
 		return rc;
 
@@ -2204,7 +2204,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	}
 	DPRINTF(("opened dbenv %p", (void *) env));
 	if (excl > 0 && !(flags & FDS_PREVSNAPSHOT)) {
-		rc = fds_db_share_locks(env, &excl);
+		rc = db_share_locks(env, &excl);
 		if (rc)
 			return rc;
 	}
@@ -2357,7 +2357,7 @@ fds_db_close0(FDS_db *env, int excl)
 			 * only remaining user, clean up semaphores.
 			 */
 			if (excl == 0)
-				fds_db_excl_lock(env, &excl);
+				db_excl_lock(env, &excl);
 			if (excl > 0) {
 				sem_unlink(MUTEXNAME(env, 'r'));
 				sem_unlink(MUTEXNAME(env, 'w'));
@@ -2369,7 +2369,7 @@ fds_db_close0(FDS_db *env, int excl)
 			 * only remaining user, clean up semaphores.
 			 */
 			if (excl == 0)
-				fds_db_excl_lock(env, &excl);
+				db_excl_lock(env, &excl);
 			if (excl > 0)
 				semctl(env->me_rmutex->semid, 0, IPC_RMID);
 		}
