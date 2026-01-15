@@ -22,7 +22,7 @@
 #include "env.h"        /* For FDS_db, table_stat0 */
 #include "txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
 #include "cursor.h"     /* For FDS_cursor, cursor functions */
-#include "xcursor.h"    /* For FDS_xcursor, fds_xcursor_init1 */
+#include "xcursor.h"    /* For FDS_xcursor, xcursor_init1 */
 #include "page.h"       /* For FDS_page, page_search, page_get */
 #include "node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
 #include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
@@ -328,7 +328,7 @@ namespace fds::internal {
 // Public: Returns FDS_SUCCESS or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
-fds_table_drop0(FDS_cursor *mc, int subs)
+table_drop0(FDS_cursor *mc, int subs)
 {
 	int rc = page_search(mc, nullptr, FDS_PS_FIRST);
 	if (rc == FDS_SUCCESS) {
@@ -385,8 +385,8 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 						if (!mc->mc_db->md_overflow_pages && !subs)
 							break;
 					} else if (subs && (ni->mn_flags & F_SUBDATA)) {
-						fds_xcursor_init1(mc, ni);
-						rc = fds_table_drop0(&mc->mc_xcursor->mx_cursor, 0);
+						xcursor_init1(mc, ni);
+						rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
 							txn->mt_flags |= FDS_TXN_ERROR;
 							mc->mc_flags &= ~C_INITIALIZED;
@@ -451,7 +451,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns FDS_SUCCESS or error
-// Internal: Opens cursor, calls fds_table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
+// Internal: Opens cursor, calls table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
 int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 {
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
@@ -473,7 +473,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	});
 
 	FDS_TRACE(("%u, %d", dbi, del));
-	rc = fds_table_drop0(mc, mc->mc_db->md_flags & FDS_DUPSORT);
+	rc = table_drop0(mc, mc->mc_db->md_flags & FDS_DUPSORT);
 	/* Invalidate the dropped DB's cursors */
 	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -482,7 +482,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 
 	/* Can't delete the main DB */
 	if (del && dbi >= CORE_DBS) {
-		rc = fds_del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
+		rc = del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
 		if (!rc) {
 			txn->mt_dbflags[dbi] = DB_STALE;
 			fds_table_close(txn->mt_env, dbi);
@@ -514,7 +514,7 @@ namespace fds::internal {
 // Public: Returns FDS_SUCCESS, FDS_NOTFOUND, or error; used by fds_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
-fds_del0(FDS_txn *txn, FDS_tid dbi,
+del0(FDS_txn *txn, FDS_tid dbi,
 	FDS_val *key, FDS_val *data, unsigned flags)
 {
 	DKBUF;

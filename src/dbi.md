@@ -66,13 +66,13 @@ FDS_txn (transaction-local view):
 - Key comparator: `fds_cmp_memn` (default), `fds_cmp_memnr` (REVERSEKEY), `fds_cmp_cint` (INTEGERKEY)
 - Data comparator: NULL if no DUPSORT, else similar pattern for INTEGERDUP/REVERSEDUP
 
-**fds_table_drop0() - Internal Page Freeing:**
+**table_drop0() - Internal Page Freeing:**
 - Traverses entire B-tree adding pages to `mt_free_pgs`
 - Handles overflow pages (F_BIGDATA)
 - Recursively processes sub-databases (F_SUBDATA)
 - Optimization: Skips leaf scanning for DUPSORT sub-DBs (no overflow/sub-DBs)
 
-**fds_del0() - Internal Delete:**
+**del0() - Internal Delete:**
 - Initializes temporary cursor with xcursor for DUPSORT
 - Searches for key (and optional data for GET_BOTH)
 - Links cursor into tracking list during delete+rebalance

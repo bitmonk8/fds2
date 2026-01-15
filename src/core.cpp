@@ -106,9 +106,9 @@ namespace fds::internal {
 
 /* cursor function declarations now in mdb_cursor.h */
 
-/* fds_del0, fds_table_drop0, default_cmp now in mdb_dbi.cpp */
+/* del0, table_drop0, default_cmp now in dbi.cpp */
 /* cursor_init now declared in mdb_page.h */
-/* fds_xcursor_init0/1/2 now declared in mdb_xcursor.h */
+/* xcursor_init0/1/2 now declared in xcursor.h */
 /* reader_check0 now in mdb_env.cpp */
 
 /* Comparison functions are in mdb_util.h/cpp */
@@ -630,7 +630,7 @@ namespace fds::internal {
  * because it requires access to FDS_cursor struct and cursor flags.
  */
 void
-fds_xcursor_init0(FDS_cursor *mc)
+xcursor_init0(FDS_cursor *mc)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -666,7 +666,7 @@ fds_xcursor_init0(FDS_cursor *mc)
  * because it requires access to FDS_cursor struct and cursor flags.
  */
 void
-fds_xcursor_init1(FDS_cursor *mc, FDS_node *node)
+xcursor_init1(FDS_cursor *mc, FDS_node *node)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -722,7 +722,7 @@ fds_xcursor_init1(FDS_cursor *mc, FDS_node *node)
  * because it requires access to FDS_cursor struct and cursor flags.
  */
 void
-fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
+xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -732,7 +732,7 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 		mx->mx_cursor.mc_flags |= C_INITIALIZED;
 		mx->mx_cursor.mc_ki[0] = 0;
 		mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
-#if UINT_MAX < FDS_SIZE_MAX	/* matches fds_xcursor_init1:NEED_CMP_CLONG() */
+#if UINT_MAX < FDS_SIZE_MAX	/* matches xcursor_init1:NEED_CMP_CLONG() */
 		mx->mx_dbx.md_cmp = src_mx->mx_dbx.md_cmp;
 #endif
 	} else if (!(mx->mx_cursor.mc_flags & C_INITIALIZED)) {
@@ -755,7 +755,7 @@ fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key/data not found, EINVAL for invalid params,
 //   EACCES for read-only txn, FDS_BAD_TXN if txn blocked. For non-DUPSORT databases, data param is ignored.
 //   For DUPSORT: if data is NULL, deletes all duplicates for key; if non-NULL, deletes specific data item.
-// Internal: Validates params and txn state, then delegates to fds_del0. For non-DUPSORT, forces data=nullptr
+// Internal: Validates params and txn state, then delegates to del0. For non-DUPSORT, forces data=nullptr
 //   to ensure data param is ignored regardless of what caller passed.
 int
 fds_del(FDS_txn *txn, FDS_tid dbi,
@@ -777,10 +777,10 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
 		data ? dval(txn, dbi, data, dbuf):""));
-	return fds_del0(txn, dbi, key, data, 0);
+	return del0(txn, dbi, key, data, 0);
 }
 
-/* fds_del0 now in mdb_dbi.cpp */
+/* del0 now in dbi.cpp */
 
 // Purpose: Store a key/data pair in a database.
 // Public: Returns FDS_SUCCESS on success, FDS_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
@@ -825,8 +825,8 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 /* table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
 
 /* DBI functions (default_cmp, fds_table_open, fds_table_stat, fds_table_close,
- * fds_table_flags, fds_table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
- * fds_set_relfunc, fds_set_relctx) now in mdb_dbi.cpp */
+ * fds_table_flags, table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
+ * fds_set_relfunc, fds_set_relctx) now in dbi.cpp */
 
 /* Reader management functions (fds_reader_list, pid_insert, fds_reader_check,
  * reader_check0, mutex_failed) now in mdb_env.cpp */

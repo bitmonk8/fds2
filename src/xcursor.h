@@ -93,7 +93,7 @@ namespace fds::internal {
  * depend only on the parent DB.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
  */
-void fds_xcursor_init0(FDS_cursor *mc);
+void xcursor_init0(FDS_cursor *mc);
 
 /** Final setup of a sorted-dups cursor.
  *	Sets up the fields that depend on the data from the main cursor.
@@ -101,7 +101,7 @@ void fds_xcursor_init0(FDS_cursor *mc);
  * @param[in] node The data containing the #FDS_dbi record for the
  * sorted-dup database.
  */
-void fds_xcursor_init1(FDS_cursor *mc, FDS_node *node);
+void xcursor_init1(FDS_cursor *mc, FDS_node *node);
 
 /** Fixup a sorted-dups cursor due to underlying update.
  *	Sets up some fields that depend on the data from the main cursor.
@@ -111,11 +111,11 @@ void fds_xcursor_init1(FDS_cursor *mc, FDS_node *node);
  * @param[in] src_mx The xcursor of an up-to-date cursor.
  * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
  */
-void fds_xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
+void xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
 
 } // namespace fds::internal
 
 // Backward compatibility - bring xcursor functions into global scope
-using fds::internal::fds_xcursor_init0;
-using fds::internal::fds_xcursor_init1;
-using fds::internal::fds_xcursor_init2;
+using fds::internal::xcursor_init0;
+using fds::internal::xcursor_init1;
+using fds::internal::xcursor_init2;

@@ -92,7 +92,7 @@ namespace fds::internal {
  * @param[in] subs non-Zero to check for sub-DBs in this DB.
  * @return 0 on success, non-zero on failure.
  */
-int fds_table_drop0(FDS_cursor *mc, int subs);
+int table_drop0(FDS_cursor *mc, int subs);
 
 /** Set default comparison functions for a database.
  * Called after database is opened to set defaults based on database flags.
@@ -111,11 +111,11 @@ void default_cmp(FDS_txn *txn, FDS_tid dbi);
  * @param[in] flags Delete operation flags.
  * @return 0 on success, non-zero on failure.
  */
-int fds_del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);
+int del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags);
 
 } // namespace fds::internal
 
 // Bring internal functions into global scope for backward compatibility
-using fds::internal::fds_table_drop0;
+using fds::internal::table_drop0;
 using fds::internal::default_cmp;
-using fds::internal::fds_del0;
+using fds::internal::del0;

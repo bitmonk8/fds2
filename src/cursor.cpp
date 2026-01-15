@@ -58,7 +58,7 @@ namespace fds::internal {
  * @param[in] subs If true, free pages from child databases too.
  * @return 0 on success, non-zero on failure.
  */
-int fds_table_drop0(FDS_cursor *mc, int subs);
+int table_drop0(FDS_cursor *mc, int subs);
 
 #if FDS_DEBUG
 /** Display a data value in debug output.
@@ -288,7 +288,7 @@ skip:
 	FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
-		fds_xcursor_init1(mc, leaf);
+		xcursor_init1(mc, leaf);
 		const int firstRc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (firstRc != FDS_SUCCESS)
 			return firstRc;
@@ -374,7 +374,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
-		fds_xcursor_init1(mc, leaf);
+		xcursor_init1(mc, leaf);
 		const int lastRc = cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (lastRc != FDS_SUCCESS)
 			return lastRc;
@@ -541,7 +541,7 @@ set1:
 	}
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
-		fds_xcursor_init1(mc, leaf);
+		xcursor_init1(mc, leaf);
 		if (op == FDS_SET || op == FDS_SET_KEY || op == FDS_SET_RANGE) {
 			rc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		} else {
@@ -617,7 +617,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	}
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
-		fds_xcursor_init1(mc, leaf);
+		xcursor_init1(mc, leaf);
 		const int firstRc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (firstRc)
 			return firstRc;
@@ -663,7 +663,7 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	}
 
 	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
-		fds_xcursor_init1(mc, leaf);
+		xcursor_init1(mc, leaf);
 		const int lastRc = cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (lastRc)
 			return lastRc;
@@ -1377,7 +1377,7 @@ put_sub:
 			if ((flags & (FDS_CURRENT|FDS_APPENDDUP)) == FDS_CURRENT) {
 				xflags = FDS_CURRENT|FDS_NOSPILL;
 			} else {
-				fds_xcursor_init1(mc, leaf);
+				xcursor_init1(mc, leaf);
 				xflags = (flags & FDS_NODUPDATA) ?
 					FDS_NOOVERWRITE|FDS_NOSPILL : FDS_NOSPILL;
 			}
@@ -1404,7 +1404,7 @@ put_sub:
 					if (!(m2->mc_flags & C_INITIALIZED)) continue;
 					if (m2->mc_pg[i] == mp) {
 						if (m2->mc_ki[i] == mc->mc_ki[i]) {
-							fds_xcursor_init2(m2, mx, new_dupdata);
+							xcursor_init2(m2, mx, new_dupdata);
 						} else if (!insert_key) {
 							XCURSOR_REFRESH(m2, i, mp);
 						}
@@ -1551,7 +1551,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 
 		if (leaf->mn_flags & F_SUBDATA) {
 			/* add all the child DB's pages to the free list */
-			rc = fds_table_drop0(&mc->mc_xcursor->mx_cursor, 0);
+			rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 			if (rc) {
 				mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 				return rc;
@@ -1687,7 +1687,7 @@ cursor_del0(FDS_cursor *mc)
 							if (!(node->mn_flags & F_SUBDATA))
 								m3->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(node);
 						} else {
-							fds_xcursor_init1(m3, node);
+							xcursor_init1(m3, node);
 							rc = cursor_first(&m3->mc_xcursor->mx_cursor, nullptr, nullptr);
 							if (rc) {
 								mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
@@ -1731,7 +1731,7 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
 		fds_tassert(txn, mx != nullptr);
 		mc->mc_xcursor = mx;
-		fds_xcursor_init0(mc);
+		xcursor_init0(mc);
 	} else {
 		mc->mc_xcursor = nullptr;
 	}
