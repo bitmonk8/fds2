@@ -297,7 +297,7 @@ txn_renew0(FDS_txn *txn)
 int
 fds_txn_renew(FDS_txn *txn)
 {
-	if (!txn || !F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Finished)))
+	if (!txn || !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Finished)))
 		return EINVAL;
 
 	const int rc = txn_renew0(txn);

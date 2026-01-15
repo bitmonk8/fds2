@@ -31,8 +31,14 @@
 struct FDS_cursor;
 namespace fds::internal { struct FDS_xcursor; }
 using fds::internal::FDS_xcursor;
-struct FDS_page;
 struct FDS_db;
+
+// Bring internal types into scope for FDS_txn, FDS_pgstate structures
+using fds::internal::pgno_t;
+using fds::internal::txnid_t;
+using fds::internal::FDS_page;
+using fds::internal::FDS_reader;
+using fds::internal::FDS_dbi;
 
 /*============================================================================
  * Auxiliary Database Info Structure
