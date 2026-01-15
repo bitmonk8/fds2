@@ -114,8 +114,3 @@ void xcursor_init1(FDS_cursor *mc, FDS_node *node);
 void xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
 
 } // namespace fds::internal
-
-// Backward compatibility - bring xcursor functions into global scope
-using fds::internal::xcursor_init0;
-using fds::internal::xcursor_init1;
-using fds::internal::xcursor_init2;
