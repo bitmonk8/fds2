@@ -36,6 +36,8 @@ using namespace fds::internal;
 /** Limit of write size per call for copy operations */
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
+namespace fds::internal {
+
 // Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
 // Public: Internal only; spawned by fds_db_copyfd1, terminates on FDS_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
@@ -593,6 +595,8 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 #undef DO_WRITE
 }
 
+} // namespace fds::internal
+
 // Purpose: Copy environment to file descriptor with optional compaction
 // Public: Entry point for fd-based copy; FDS_CP_COMPACT flag selects compacting vs direct copy
 // Internal: Dispatches to fds_db_copyfd1 (compact) or fds_db_copyfd0 (direct) based on flags
@@ -600,9 +604,9 @@ int ESECT
 fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
 {
 	if (flags & FDS_CP_COMPACT)
-		return fds_db_copyfd1(env, fd);
+		return fds::internal::fds_db_copyfd1(env, fd);
 	else
-		return fds_db_copyfd0(env, fd);
+		return fds::internal::fds_db_copyfd0(env, fd);
 }
 
 // Purpose: Copy environment to file descriptor without compaction
