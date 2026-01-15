@@ -153,7 +153,7 @@ node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 
 // Purpose: Extract the data value from a leaf node, handling both inline and overflow data.
 // Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
-// Internal: For F_BIGDATA nodes, reads overflow page chain via page_get. Caches overflow
+// Internal: For BigData nodes (overflow), reads overflow page chain via page_get. Caches overflow
 //   page in MC_OVPG to avoid repeated lookups. Caller must not modify returned data directly.
 /** Return the data associated with a given node.
  * @param[in] mc The cursor for this operation.
@@ -168,7 +168,7 @@ node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 		FDS_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
 		MC_SET_OVPG(mc, NULL);
 	}
-	if (!F_ISSET(leaf->mn_flags, F_BIGDATA)) {
+	if (!nodeIsBigData(leaf)) {
 		data->mv_size = NODEDSZ(leaf);
 		data->mv_data = NODEDATA(leaf);
 		return FDS_SUCCESS;
@@ -257,7 +257,7 @@ branch_size(FDS_db *env, FDS_val *key)
 // Public: mc points to target page; indx is insertion position. Returns 0 on success,
 //   FDS_PAGE_FULL (should not happen as callers pre-check), ENOMEM for overflow allocation failure.
 // Internal: Shifts existing node pointers up, writes node header + key + data at mp_upper.
-//   For large data (> me_nodemax), allocates overflow pages and sets F_BIGDATA flag.
+//   For large data (> me_nodemax), allocates overflow pages and sets NodeFlags::BigData.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
 /** Add a node to the page pointed to by the cursor.
  * Set #FDS_TXN_ERROR on failure.
@@ -325,7 +325,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 
 	if (IS_LEAF(mp)) {
 		fds_cassert(mc, key && data);
-		if (F_ISSET(flags, F_BIGDATA)) {
+		if (hasNodeFlag(static_cast<uint16_t>(flags), NodeFlags::BigData)) {
 			/* Data already on overflow page. */
 			node_size += sizeof(pgno_t);
 			node_size = EVEN(node_size);
@@ -343,7 +343,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 			if (rc)
 				return rc;
 			DPRINTF(("allocated overflow page %" Yu, ofp->mp_pgno));
-			flags |= F_BIGDATA;
+			flags |= fromNodeFlags(NodeFlags::BigData);
 			/* node_size already finalized, fall through to update block */
 		} else {
 			node_size += data->mv_size;
@@ -386,7 +386,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 		if (IS_LEAF(mp)) {
 			void* ndata = NODEDATA(node);
 			if (ofp == nullptr) {
-				if (F_ISSET(flags, F_BIGDATA))
+				if (hasNodeFlag(static_cast<uint16_t>(flags), NodeFlags::BigData))
 					memcpy(ndata, data->mv_data, sizeof(pgno_t));
 				else if (F_ISSET(flags, FDS_RESERVE))
 					data->mv_data = ndata;
@@ -439,7 +439,7 @@ node_del(FDS_cursor *mc, int ksize)
 	FDS_node *const node = NODEPTR(mp, indx);
 	unsigned int sz = NODESIZE + node->mn_ksize;
 	if (IS_LEAF(mp)) {
-		if (F_ISSET(node->mn_flags, F_BIGDATA))
+		if (nodeIsBigData(node))
 			sz += sizeof(pgno_t);
 		else
 			sz += NODEDSZ(node);
