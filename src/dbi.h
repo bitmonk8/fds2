@@ -115,7 +115,3 @@ int del0(FDS_txn *txn, FDS_tid dbi, FDS_val *key, FDS_val *data, unsigned flags)
 
 } // namespace fds::internal
 
-// Bring internal functions into global scope for backward compatibility
-using fds::internal::table_drop0;
-using fds::internal::default_cmp;
-using fds::internal::del0;
