@@ -64,7 +64,7 @@ struct FDS_db {
 	FDS_PID_T	me_pid;		/**< process ID of this env */
 	char		*me_path;		/**< path to the DB files */
 	char		*me_map;		/**< the memory map of the data file */
-	FDS_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
+	fds::internal::FDS_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
 	fds::internal::FDS_meta	*me_metas[fds::internal::NUM_METAS];	/**< pointers to the two meta pages */
 	void		*me_pbuf;		/**< scratch area for DUPSORT put() */
 	FDS_txn		*me_txn;		/**< current write transaction */
