@@ -68,12 +68,13 @@ fds_version(int *major, int *minor, int *patch)
 	return (char *)FDS_VERSION_STRING;
 }
 
+namespace fds::internal {
+
 /*============================================================================
  * Assertion Handling
  *============================================================================*/
 
 #ifndef NDEBUG
-namespace fds::internal {
 // Purpose: Handle assertion failures by formatting message, calling user callback, and aborting.
 // Internal: Called via mdb_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
@@ -89,7 +90,6 @@ fds_assert_fail(FDS_db *env, const char *expr_txt,
 	fprintf(stderr, "%s\n", buf);
 	abort();
 }
-} // namespace fds::internal
 #endif /* NDEBUG */
 
 /*============================================================================
@@ -538,8 +538,10 @@ fds_fopen(const FDS_db *env, FDS_name *fname,
 	return rc;
 }
 
+} // namespace fds::internal
+
 /*============================================================================
- * Environment Creation
+ * Environment Creation (PUBLIC API)
  *============================================================================*/
 
 // Purpose: Allocate and initialize a new environment handle with default settings.
@@ -574,12 +576,14 @@ fds_db_create(FDS_db **env)
 	return FDS_SUCCESS;
 }
 
+namespace fds::internal {
+
 /*============================================================================
  * Memory Mapping
  *============================================================================*/
 
 // Purpose: Create memory mapping of the database file into process address space.
-// Public: Returns FDS_SUCCESS or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
+// Internal: Returns FDS_SUCCESS or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
 // Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
 //           Sets up env->me_map and env->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
@@ -695,8 +699,10 @@ fds_db_map(FDS_db *env, void *addr)
 	return FDS_SUCCESS;
 }
 
+} // namespace fds::internal
+
 /*============================================================================
- * Environment Configuration
+ * Environment Configuration (PUBLIC API)
  *============================================================================*/
 
 // Purpose: Set the memory map size (maximum database size) for the environment.
@@ -886,13 +892,15 @@ fds_db_get_max_keysize(FDS_db *env)
 	return ENV_MAXKEY(env);
 }
 
+namespace fds::internal {
+
 /*============================================================================
  * UTF-8 to UTF-16 Conversion (Windows)
  *============================================================================*/
 
 #if defined(_WIN32)
 // Purpose: Convert UTF-8 string to UTF-16 wide string for Windows API calls.
-// Public: Windows-only. Returns FDS_SUCCESS, ENOMEM, or Windows error code.
+// Internal: Windows-only. Returns FDS_SUCCESS, ENOMEM, or Windows error code.
 //         Allocates dst->mn_val which caller must free. xtra reserves extra wchar_t slots.
 // Internal: Two-pass: first call gets required length, second fills allocated buffer.
 /** Convert \b src to new wchar_t[] string with room for \b xtra extra chars */
@@ -922,8 +930,10 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
 }
 #endif /* defined(_WIN32) */
 
+} // namespace fds::internal
+
 /*============================================================================
- * Meta Page Read/Write Operations
+ * Meta Page Read/Write Operations (declared in meta.h at global scope)
  *============================================================================*/
 
 // Purpose: Read and validate meta page(s) from database file during environment open.
@@ -1064,9 +1074,11 @@ fds_db_init_meta(FDS_db *env, FDS_meta *meta)
 	return rc;
 }
 
+namespace fds::internal {
+
 // Purpose: Persist transaction commit by writing updated meta page to disk.
-// Public: Called internally at end of fds_txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
-// Internal: Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
+// Internal: Called internally at end of fds_txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
+// Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 /** Update the environment info to commit a transaction.
  * @param[in] txn the transaction that's being committed
@@ -1206,6 +1218,8 @@ fds_db_write_meta(FDS_txn* txn)
 	return success_exit();
 }
 
+} // namespace fds::internal (fds_db_write_meta)
+
 // Purpose: Select the active meta page (newest transaction) for read operations.
 // Public: Called at transaction start to get current database snapshot.
 // Internal: Compares mm_txnid of both meta pages. FDS_PREVSNAPSHOT flag inverts selection
@@ -1221,6 +1235,8 @@ fds_db_pick_meta(const FDS_db *env)
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
 		((env->me_flags & FDS_PREVSNAPSHOT) != 0) ];
 }
+
+namespace fds::internal {
 
 /*============================================================================
  * Environment Sync Operations
@@ -1264,6 +1280,8 @@ fds_db_sync0(FDS_db *env, int force, pgno_t numpgs)
 	return rc;
 }
 
+} // namespace fds::internal
+
 // Purpose: Flush all committed data to disk for durability.
 // Public: API function. force=1 always syncs; force=0 syncs only if FDS_NOSYNC not set.
 //         Returns 0 on success, EACCES if read-only. Call after commits if using FDS_NOSYNC.
@@ -1275,12 +1293,14 @@ fds_db_sync(FDS_db *env, int force)
 	return fds_db_sync0(env, force, m->mm_last_pg+1);
 }
 
+namespace fds::internal {
+
 /*============================================================================
  * Reader Thread Cleanup
  *============================================================================*/
 
 // Purpose: Release a reader thread's slot when the thread exits.
-// Public: Called automatically via TLS destructor (pthread_key_create callback or Windows TLS).
+// Internal: Called automatically via TLS destructor (pthread_key_create callback or Windows TLS).
 //         Not called directly by application code.
 // Internal: Clears mr_pid atomically to mark slot available. On Unix, guards against child process
 //   calling pthread_exit() after fork() (pid would mismatch). Skips mr_txnid to avoid partial update.
@@ -1300,8 +1320,10 @@ fds_db_reader_dest(void *ptr)
 		reader->mr_pid = 0;
 }
 
+} // namespace fds::internal (before Windows TLS globals)
+
 /*============================================================================
- * Windows TLS Callback Infrastructure
+ * Windows TLS Callback Infrastructure (global scope)
  *============================================================================*/
 
 #ifdef _WIN32
@@ -1363,6 +1385,8 @@ extern "C" PIMAGE_TLS_CALLBACK fds_tls_cbp = fds_tls_callback;
 #endif	/* WIN 32/64 */
 #endif	/* !__GNUC__ */
 #endif /* _WIN32 */
+
+namespace fds::internal {
 
 /*============================================================================
  * Lock Region Management
@@ -2025,6 +2049,8 @@ fds_db_open2(FDS_db *env, int prev)
 	return FDS_SUCCESS;
 }
 
+} // namespace fds::internal
+
 #if VALID_FLAGS & PERSISTENT_FLAGS & (CHANGEABLE|CHANGELESS)
 # error "Persistent DB flags & env flags overlap, but both go in mm_flags"
 #endif
@@ -2398,12 +2424,14 @@ fds_db_close(FDS_db *env)
 	free(env);
 }
 
+namespace fds::internal {
+
 /*============================================================================
  * Environment Statistics Functions
  *============================================================================*/
 
 // Purpose: Populate FDS_stat structure from environment and database metadata.
-// Public: Not public API. Used internally by fds_table_stat() and fds_db_stat().
+// Internal: Used internally by fds_table_stat() and fds_db_stat().
 //         Always returns FDS_SUCCESS; caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
@@ -2425,6 +2453,8 @@ fds_table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
 
 	return FDS_SUCCESS;
 }
+
+} // namespace fds::internal
 
 // Purpose: Return statistics about the main database in the environment.
 // Public: Fills FDS_stat with page size, B-tree depth, page counts, and entry count.
@@ -2466,7 +2496,7 @@ fds_db_info(FDS_db *env, FDS_dbinfo *arg)
 }
 
 /*============================================================================
- * Reader Management Functions
+ * Reader Management Functions (PUBLIC API)
  *============================================================================*/
 
 // Purpose: Enumerate all active reader slots and report them via callback function.
@@ -2512,10 +2542,12 @@ fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx)
 	return rc;
 }
 
+namespace fds::internal {
+
 // Purpose: Insert a PID into a sorted array if not already present.
-// Public: Not public API. Used by fds_reader_check0 to track already-checked PIDs.
+// Internal: Used by fds_reader_check0 to track already-checked PIDs.
 //         Returns 0 on success (inserted), -1 if pid already in list (duplicate).
-// Internal: Binary search for insertion point. ids[0] holds count, ids[1..n] are sorted PIDs.
+// Implementation: Binary search for insertion point. ids[0] holds count, ids[1..n] are sorted PIDs.
 //           Shifts elements right to make room for new pid. O(n) insertion, O(log n) search.
 /** Insert pid into list if not already present.
  * return -1 if already present.
@@ -2557,6 +2589,8 @@ fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
 	return 0;
 }
 
+} // namespace fds::internal (fds_pid_insert)
+
 // Purpose: Check for and clear stale reader slots left by crashed processes.
 // Public: Call periodically to reclaim reader slots from dead processes.
 //         *dead receives count of cleared slots (if non-null). Returns EINVAL if env null.
@@ -2573,8 +2607,10 @@ fds_reader_check(FDS_db *env, int *dead)
 	return env->me_txns ? fds_reader_check0(env, 0, dead) : FDS_SUCCESS;
 }
 
+namespace fds::internal {
+
 // Purpose: Internal worker for fds_reader_check() with optional pre-acquired lock.
-// Public: Not public API. Called by fds_reader_check() and fds_mutex_failed().
+// Internal: Called by fds_reader_check() and fds_mutex_failed().
 //         rlocked=1 if caller already holds reader mutex, 0 otherwise.
 // Internal: Algorithm:
 //   1. Allocate array to track unique PIDs already checked (avoids redundant OS calls)
@@ -2635,9 +2671,8 @@ fds_reader_check0(FDS_db *env, int rlocked, int *dead)
 }
 
 #ifdef FDS_ROBUST_SUPPORTED
-namespace fds::internal {
 // Purpose: Handle mutex lock failure, particularly EOWNERDEAD from robust mutexes.
-// Public: Not public API. Called when LOCK_MUTEX0() fails (returns non-zero).
+// Internal: Called when LOCK_MUTEX0() fails (returns non-zero).
 //         On success: returns 0 with mutex still held. On failure: returns error, mutex released.
 // Internal: For FDS_OWNERDEAD (previous owner died holding mutex):
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
@@ -2691,5 +2726,6 @@ fds_mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 
 	return rc;
 }
-} // namespace fds::internal
 #endif	/* FDS_ROBUST_SUPPORTED */
+
+} // namespace fds::internal

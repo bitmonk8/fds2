@@ -180,6 +180,12 @@ using fds::internal::Pidlock_op;
 using fds::internal::Pidset;
 using fds::internal::Pidcheck;
 
+namespace fds::internal {
+
+/*============================================================================
+ * Internal Environment Function Declarations
+ *============================================================================*/
+
 /** Set or check a pid lock.
  * Set returns 0 on success.
  * Check returns 0 if the process is certainly dead, nonzero if it may
@@ -202,6 +208,8 @@ int fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 /** Flags not changeable at runtime */
 #define	CHANGELESS	(FDS_FIXEDMAP|FDS_NOSUBDIR|FDS_RDONLY| \
 	FDS_WRITEMAP|FDS_NOTLS|FDS_NOLOCK|FDS_NORDAHEAD|FDS_PREVSNAPSHOT)
+
+} // namespace fds::internal (internal functions - part 1, before fds_fopen_type)
 
 /*============================================================================
  * Filename Types and Functions (for file operations)
@@ -291,6 +299,8 @@ using fds::internal::FDS_O_MASK;
 using fds::internal::fds_nchar_t;
 using fds::internal::FDS_name;
 using fds::internal::FDS_SUFFLEN;
+
+namespace fds::internal {
 
 /*============================================================================
  * Environment Lifecycle Function Declarations
@@ -414,8 +424,10 @@ int fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
  */
 int fds_db_open2(FDS_db *env, int prev);
 
+} // namespace fds::internal (before Windows TLS globals)
+
 /*============================================================================
- * Windows TLS Callback Infrastructure Declarations
+ * Windows TLS Callback Infrastructure Declarations (global scope)
  *============================================================================*/
 
 #ifdef _WIN32
@@ -433,6 +445,8 @@ extern pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
 /** Number of active TLS keys. */
 extern int fds_tls_nkeys;
 #endif /* _WIN32 */
+
+namespace fds::internal {
 
 /*============================================================================
  * Environment Statistics Function Declarations
@@ -465,11 +479,34 @@ int fds_pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
  */
 int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
 
+} // namespace fds::internal
+
 /*============================================================================
- * Backward Compatibility - bring FDS_metabuf into global scope
+ * Backward Compatibility - bring internal functions into global scope
  *============================================================================*/
 
 // Note: FDS_db is NOT in namespace - it's part of public API (declared in lmdb.h)
 // Other types (Pidlock_op, fds_fopen_type, FDS_name, etc.) are brought into
 // global scope near their definitions above.
 using fds::internal::FDS_metabuf;
+
+// Bring internal functions into global scope for backward compatibility
+using fds::internal::fds_reader_pid;
+using fds::internal::fds_fname_init;
+using fds::internal::fds_fopen;
+using fds::internal::fds_fsize;
+using fds::internal::fds_db_map;
+#ifdef _WIN32
+using fds::internal::fds_nt2win32;
+using fds::internal::utf8_to_utf16;
+#endif
+using fds::internal::fds_db_sync0;
+using fds::internal::fds_db_write_meta;
+using fds::internal::fds_db_reader_dest;
+using fds::internal::fds_db_share_locks;
+using fds::internal::fds_db_excl_lock;
+using fds::internal::fds_db_setup_locks;
+using fds::internal::fds_db_open2;
+using fds::internal::fds_table_stat0;
+using fds::internal::fds_pid_insert;
+using fds::internal::fds_reader_check0;
