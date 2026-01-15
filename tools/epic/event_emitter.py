@@ -108,7 +108,9 @@ class EventEmitter(ABC):
         """Emit when parent task verification begins after all subtasks complete."""
 
     @abstractmethod
-    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+    def parent_verify_completed(
+        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
+    ) -> None:
         """Emit when parent task verification completes."""
 
     @abstractmethod
@@ -251,7 +253,9 @@ class NullEmitter(EventEmitter):
     def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
         pass
 
-    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+    def parent_verify_completed(
+        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
+    ) -> None:
         pass
 
     def planning_subtask(
@@ -429,10 +433,12 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(ParentVerifyStarted(task_id, attempt, max_attempts))
 
-    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+    def parent_verify_completed(
+        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
+    ) -> None:
         from .tui.events import ParentVerifyCompleted
 
-        self.app.post_message(ParentVerifyCompleted(task_id, result, gaps_count))
+        self.app.post_message(ParentVerifyCompleted(task_id, result, attempt, gaps_count))
 
     def planning_subtask(
         self,
@@ -615,9 +621,11 @@ class CompositeEmitter(EventEmitter):
         for e in self.emitters:
             e.parent_verify_started(task_id, attempt, max_attempts)
 
-    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+    def parent_verify_completed(
+        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
+    ) -> None:
         for e in self.emitters:
-            e.parent_verify_completed(task_id, result, gaps_count)
+            e.parent_verify_completed(task_id, result, attempt, gaps_count)
 
     def planning_subtask(
         self,

@@ -243,9 +243,12 @@ class ParentVerifyStarted(Message):
 class ParentVerifyCompleted(Message):
     """Emitted when parent task verification completes."""
 
-    def __init__(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+    def __init__(
+        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
+    ) -> None:
         self.task_id = task_id
         self.result = result  # "OBJECTIVES_MET", "GAPS_ADDRESSABLE", "GAPS_UNADDRESSABLE"
+        self.attempt = attempt
         self.gaps_count = gaps_count
         super().__init__()
 
