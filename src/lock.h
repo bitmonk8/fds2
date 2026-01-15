@@ -160,9 +160,9 @@ struct FDS_txninfo {
 	 *	Some low values are reserved for future tweaks.
 	 */
 #ifdef _WIN32
-# define FDS_LOCK_TYPE	(0 + ALIGNOF2(fds_hash_t)/8 % 2)
+# define FDS_LOCK_TYPE	(0 + ALIGNOF2(fds::internal::fds_hash_t)/8 % 2)
 #elif defined FDS_USE_POSIX_SEM
-# define FDS_LOCK_TYPE	(4 + ALIGNOF2(fds_hash_t)/8 % 2)
+# define FDS_LOCK_TYPE	(4 + ALIGNOF2(fds::internal::fds_hash_t)/8 % 2)
 #elif defined FDS_USE_SYSV_SEM
 # define FDS_LOCK_TYPE	(8)
 #elif defined FDS_USE_POSIX_MUTEX
