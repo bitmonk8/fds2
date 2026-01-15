@@ -652,8 +652,8 @@ xcursor_init0(FDS_cursor *mc)
 }
 
 // Purpose: Complete sub-cursor initialization with data from the current leaf node's duplicate set.
-// Public: node contains either F_SUBDATA (nested DB) or inline subpage with duplicate keys.
-// Internal: For F_SUBDATA, copies FDS_dbi metadata and leaves sub-cursor unpositioned.
+// Public: node contains either NodeFlags::SubData (nested DB) or inline subpage with duplicate keys.
+// Internal: For NodeFlags::SubData, copies FDS_dbi metadata and leaves sub-cursor unpositioned.
 //   For inline subpage, sets up single-page sub-database with page pointer and entry count.
 //   Handles DUPFIXED/INTEGERDUP flags and adjusts comparator for large keys if needed.
 /** Final setup of a sorted-dups cursor.
@@ -671,7 +671,7 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
 	mx->mx_cursor.mc_flags &= C_SUB|C_ORIG_RDONLY|C_WRITEMAP;
-	if (node->mn_flags & F_SUBDATA) {
+	if (nodeIsSubData(node)) {
 		memcpy(&mx->mx_db, NODEDATA(node), sizeof(FDS_dbi));
 		mx->mx_cursor.mc_pg[0] = nullptr;
 		mx->mx_cursor.mc_snum = 0;
@@ -716,7 +716,7 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
  *	xcursor had already been used.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be fixed up.
  * @param[in] src_mx The xcursor of an up-to-date cursor.
- * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
+ * @param[in] new_dupdata True if converting from a non-NodeFlags::DupData item.
  *
  * NOTE: This function is declared in mdb_xcursor.h but implemented here
  * because it requires access to FDS_cursor struct and cursor flags.

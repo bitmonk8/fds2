@@ -194,7 +194,7 @@ struct CopyfdResources {
 	/** Depth-first tree traversal for compacting copy.
 	 * @param[in] my control structure.
 	 * @param[in,out] pg database root.
-	 * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
+	 * @param[in] flags includes NodeFlags::DupData if it is a sorted-duplicate sub-DB.
 	 */
 int ESECT
 db_cwalk(fds_copy *my, pgno_t *pg, int flags)
@@ -238,10 +238,10 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 		const unsigned int n = NUMKEYS(mp);
 
 		if (IS_LEAF(mp)) {
-			if (!IS_LEAF2(mp) && !(flags & F_DUPDATA)) {
+			if (!IS_LEAF2(mp) && !hasNodeFlag(static_cast<uint16_t>(flags), NodeFlags::DupData)) {
 				for (unsigned int i = 0; i < n; i++) {
 					FDS_node *ni = NODEPTR(mp, i);
-					if (ni->mn_flags & F_BIGDATA) {
+					if (nodeIsBigData(ni)) {
 						/* Need writable leaf */
 						if (mp != leaf) {
 							mc.mc_pg[mc.mc_top] = leaf;
@@ -276,7 +276,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 								return rc;
 							toggle = my->mc_toggle;
 						}
-					} else if (ni->mn_flags & F_SUBDATA) {
+					} else if (nodeIsSubData(ni)) {
 						FDS_dbi db;
 
 						/* Need writable leaf */
@@ -289,7 +289,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 
 						memcpy(&db, NODEDATA(ni), sizeof(db));
 						my->mc_toggle = toggle;
-						rc = db_cwalk(my, &db.md_root, ni->mn_flags & F_DUPDATA);
+						rc = db_cwalk(my, &db.md_root, nodeIsDupData(ni) ? fromNodeFlags(NodeFlags::DupData) : 0);
 						if (rc)
 							return rc;
 						toggle = my->mc_toggle;

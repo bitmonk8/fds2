@@ -885,7 +885,7 @@ txn_commit_inner(FDS_txn *txn)
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
 				int rc = fds_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
-					F_SUBDATA);
+					fromNodeFlags(NodeFlags::SubData));
 				if (rc) {
 					txn_abort_inner(txn);
 					return rc;

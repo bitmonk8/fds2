@@ -158,13 +158,13 @@ dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 
 // Purpose: Return a string describing the type of a leaf node for debug output.
 // Internal: Returns ": overflow page", ": DB", ": sub-page", ": sub-DB", or empty string
-//           based on node flags (F_BIGDATA, F_DUPDATA, F_SUBDATA combinations).
+//           based on node flags (NodeFlags::BigData, NodeFlags::DupData, NodeFlags::SubData combinations).
 const char *
 leafnode_type(FDS_node *n)
 {
 	static char *const tp[2][2] = {{"", ": DB"}, {": sub-page", ": sub-DB"}};
-	return F_ISSET(n->mn_flags, F_BIGDATA) ? ": overflow page" :
-		tp[F_ISSET(n->mn_flags, F_DUPDATA)][F_ISSET(n->mn_flags, F_SUBDATA)];
+	return nodeIsBigData(n) ? ": overflow page" :
+		tp[nodeIsDupData(n)][nodeIsSubData(n)];
 }
 
 /** Display all the keys in the page. */
@@ -222,7 +222,7 @@ page_list(FDS_page *mp)
 				DKEY(&key));
 			total += nsize;
 		} else {
-			if (F_ISSET(node->mn_flags, F_BIGDATA))
+			if (nodeIsBigData(node))
 				nsize += sizeof(pgno_t);
 			else
 				nsize += NODEDSZ(node);
@@ -277,7 +277,7 @@ static void audit(FDS_txn *txn)
 				FDS_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
 					FDS_node *const leaf = NODEPTR(mp, j);
-					if (leaf->mn_flags & F_SUBDATA) {
+					if (nodeIsSubData(leaf)) {
 						FDS_dbi db;
 						memcpy(&db, NODEDATA(leaf), sizeof(db));
 						count += db.md_branch_pages + db.md_leaf_pages +

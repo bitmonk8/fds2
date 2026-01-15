@@ -24,7 +24,7 @@
 #include "cursor.h"     /* For FDS_cursor, cursor functions */
 #include "xcursor.h"    /* For FDS_xcursor, xcursor_init1 */
 #include "page.h"       /* For FDS_page, page_search, page_get */
-#include "node.h"       /* For FDS_node, NODEPTR, F_SUBDATA, etc. */
+#include "node.h"       /* For FDS_node, NODEPTR, NodeFlags, etc. */
 #include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
 #include "util.h"       /* For comparison functions */
 #include "btree.h"      /* For cursor_copy */
@@ -151,7 +151,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	if (rc == FDS_SUCCESS) {
 		/* make sure this is actually a DB */
 		FDS_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
-		if ((node->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
+		if (nodeIsDupData(node) || !nodeIsSubData(node))
 			return FDS_INCOMPATIBLE;
 	} else {
 		if (rc != FDS_NOTFOUND || !(flags & FDS_CREATE))
@@ -174,7 +174,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		data.mv_size = sizeof(FDS_dbi);
 		data.mv_data = &dummy;
 		WITH_CURSOR_TRACKING(mc,
-			rc = fds::internal::cursor_put_inner(&mc, &key, &data, F_SUBDATA));
+			rc = fds::internal::cursor_put_inner(&mc, &key, &data, fromNodeFlags(NodeFlags::SubData)));
 		dbflag |= DB_DIRTY;
 	}
 
@@ -363,7 +363,7 @@ table_drop0(FDS_cursor *mc, int subs)
 			if (IS_LEAF(mp)) {
 				for (i = 0; i < n; i++) {
 					FDS_node *const ni = NODEPTR(mp, i);
-					if (ni->mn_flags & F_BIGDATA) {
+					if (nodeIsBigData(ni)) {
 						FDS_page *omp = nullptr;
 						pgno_t pg;
 						memcpy(&pg, NODEDATA(ni), sizeof(pg));
@@ -384,7 +384,7 @@ table_drop0(FDS_cursor *mc, int subs)
 						mc->mc_db->md_overflow_pages -= omp->mp_pages;
 						if (!mc->mc_db->md_overflow_pages && !subs)
 							break;
-					} else if (subs && (ni->mn_flags & F_SUBDATA)) {
+					} else if (subs && nodeIsSubData(ni)) {
 						xcursor_init1(mc, ni);
 						rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 						if (rc) {
@@ -482,7 +482,7 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 
 	/* Can't delete the main DB */
 	if (del && dbi >= CORE_DBS) {
-		rc = del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, F_SUBDATA);
+		rc = del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, fromNodeFlags(NodeFlags::SubData));
 		if (!rc) {
 			txn->mt_dbflags[dbi] = DB_STALE;
 			fds_table_close(txn->mt_env, dbi);

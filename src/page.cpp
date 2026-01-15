@@ -231,7 +231,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 				if (!(mp && (mp->mp_flags & to_uint16(PageFlags::Leaf))))
 					break;
 				FDS_node *const leaf = NODEPTR(mp, m3->mc_ki[j-1]);
-				if (!(leaf->mn_flags & F_SUBDATA))
+				if (!nodeIsSubData(leaf))
 					break;
 			}
 		}
@@ -1165,7 +1165,7 @@ page_search(FDS_cursor *mc, FDS_val *key, int flags)
 						&mc->mc_dbx->md_name, &exact);
 					if (!exact)
 						return FDS_BAD_DBI;
-					if ((leaf->mn_flags & (F_DUPDATA|F_SUBDATA)) != F_SUBDATA)
+					if (nodeIsDupData(leaf) || !nodeIsSubData(leaf))
 						return FDS_INCOMPATIBLE; /* not a named DB */
 					const int readRc = node_read(&mc2, leaf, &data);
 					if (readRc)

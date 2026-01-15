@@ -93,7 +93,7 @@ int ESECT db_cthr_toggle(fds_copy *my, int adjust);
 /** Depth-first tree traversal for compacting copy.
  * @param[in] my control structure.
  * @param[in,out] pg database root.
- * @param[in] flags includes #F_DUPDATA if it is a sorted-duplicate sub-DB.
+ * @param[in] flags includes NodeFlags::DupData if it is a sorted-duplicate sub-DB.
  * @return 0 on success, non-zero on failure.
  */
 int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);

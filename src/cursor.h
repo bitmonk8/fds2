@@ -136,7 +136,7 @@ using fds::internal::CursorFlags;
 	 *	cursors include an xcursor to the current data item. Write txns
 	 *	track their cursors and keep them up to date when data moves.
 	 *	Exception: An xcursor's pointer to a #P_SUBP page can be stale.
-	 *	(A node with #F_DUPDATA but no #F_SUBDATA contains a subpage).
+	 *	(A node with NodeFlags::DupData but no NodeFlags::SubData contains a subpage).
 	 */
 // Purpose: Primary data structure for B-tree navigation, holding path from root to current position
 // Public: Created via fds_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state

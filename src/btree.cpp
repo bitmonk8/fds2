@@ -584,7 +584,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 						FDS_node *const node = (FDS_node *)((char *)mp + copy->mp_ptrs[i] + PAGEBASE);
 						psize += NODESIZE + NODEKSZ(node) + sizeof(indx_t);
 						if (IS_LEAF(mp)) {
-							if (F_ISSET(node->mn_flags, F_BIGDATA))
+							if (nodeIsBigData(node))
 								psize += sizeof(pgno_t);
 							else
 								psize += static_cast<int>(NODEDSZ(node));
@@ -745,7 +745,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 		}
 		if (nflags & FDS_RESERVE) {
 			FDS_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-			if (!(node->mn_flags & F_BIGDATA))
+			if (!nodeIsBigData(node))
 				newdata->mv_data = NODEDATA(node);
 		}
 	} else {

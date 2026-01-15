@@ -105,10 +105,10 @@ namespace fds::internal {
  * omit mp_ptrs and pack sorted #FDS_DUPFIXED values after the page header.
  *
  * #P_OVERFLOW records occupy one or more contiguous pages where only the
- * first has a page header. They hold the real data of #F_BIGDATA nodes.
+ * first has a page header. They hold the real data of NodeFlags::BigData nodes.
  *
  * #P_SUBP sub-pages are small leaf "pages" with duplicate data.
- * A node with flag #F_DUPDATA but not #F_SUBDATA contains a sub-page.
+ * A node with flag NodeFlags::DupData but not NodeFlags::SubData contains a sub-page.
  * (Duplicate data can also go in sub-databases, which use normal pages.)
  *
  * #P_META pages contain #FDS_meta, the start point of an LMDB snapshot.
