@@ -1336,7 +1336,7 @@ new_sub:
 			nflags &= ~FDS_APPEND; /* sub-page may need room to grow */
 		if (!insert_key)
 			nflags |= FDS_SPLIT_REPLACE;
-		rc = fds_page_split(mc, key, rdata, P_INVALID, nflags);
+		rc = page_split(mc, key, rdata, P_INVALID, nflags);
 	} else {
 		/* There is room already in this leaf page. */
 		rc = fds_node_add(mc, mc->mc_ki[mc->mc_top], key, rdata, 0, nflags);
@@ -1602,7 +1602,7 @@ namespace fds::internal {
 /** Complete a delete operation started by #fds_cursor_del(). */
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
 // Public: Returns FDS_SUCCESS or error; sets C_DEL flag on affected cursors
-// Internal: Calls fds_node_del then fds_rebalance; updates sibling cursor positions
+// Internal: Calls fds_node_del then rebalance; updates sibling cursor positions
 int
 cursor_del0(FDS_cursor *mc)
 {
@@ -1634,7 +1634,7 @@ cursor_del0(FDS_cursor *mc)
 			}
 		}
 	}
-	int rc = fds_rebalance(mc);
+	int rc = rebalance(mc);
 	if (rc) {
 		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 		return rc;
@@ -1642,7 +1642,7 @@ cursor_del0(FDS_cursor *mc)
 
 	/* DB is totally empty now, just bail out.
 	 * Other cursors adjustments were already done
-	 * by fds_rebalance and aren't needed here.
+	 * by rebalance and aren't needed here.
 	 */
 	if (!mc->mc_snum) {
 		mc->mc_flags |= C_EOF;

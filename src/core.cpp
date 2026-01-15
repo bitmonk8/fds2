@@ -93,16 +93,16 @@ namespace fds::internal {
 /* fds_page_search_root now declared in mdb_page.h */
 /* FDS_PS_* macros now in mdb_page.h */
 /* fds_page_search now declared in mdb_page.h */
-/* fds_page_merge now declared in mdb_page.h */
+/* page_merge now declared in btree.h */
 /* FDS_SPLIT_REPLACE now in mdb_page.h */
-/* fds_page_split now declared in mdb_page.h */
+/* page_split now declared in btree.h */
 
 /* fds_db_write_meta now in mdb_env.cpp */
 /* db_open2, fds_db_open, db_close0, fds_db_close now in mdb_env.cpp */
 
 /* Node function declarations are in mdb_node.h */
 
-/* fds_rebalance now declared in mdb_btree.h */
+/* rebalance now declared in btree.h */
 
 /* cursor function declarations now in mdb_cursor.h */
 

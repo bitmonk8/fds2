@@ -300,7 +300,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  * Page Split Flag
  *============================================================================*/
 
-// Purpose: Flag for fds_page_split() indicating key replacement rather than insertion
+// Purpose: Flag for page_split() indicating key replacement rather than insertion
 #define FDS_SPLIT_REPLACE	FDS_APPENDDUP	/**< newkey is not new */
 
 /*============================================================================
@@ -489,7 +489,7 @@ using fds::internal::fds_page_search_root;
 
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
- * Note: fds_page_merge and fds_page_split are declared in btree.h
+ * Note: page_merge and page_split are declared in btree.h
  *----------------------------------------------------------------------------*/
 
 /*----------------------------------------------------------------------------

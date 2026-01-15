@@ -60,7 +60,7 @@ cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
 // Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
 // Internal: For branch pages, finds lowest key in subtree for node 0; adjusts all cursors in txn
 int
-fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
+page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 {
 	FDS_val		 key, data;
 
@@ -187,7 +187,7 @@ fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		const unsigned int snum = cdst->mc_snum;
 		const uint16_t depth = cdst->mc_db->md_depth;
 		cursor_pop(cdst);
-		const int rebalanceRc = fds_rebalance(cdst);
+		const int rebalanceRc = rebalance(cdst);
 		/* Did the tree height change? */
 		unsigned int newSnum = snum;
 		if (depth != cdst->mc_db->md_depth)
@@ -206,7 +206,7 @@ fds_page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 // Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
 // Internal: Empty root clears tree; single-child branch root collapses; underfilled pages merge/borrow
 int
-fds_rebalance(FDS_cursor *mc)
+rebalance(FDS_cursor *mc)
 {
 	FDS_cursor	mn;
 
@@ -366,13 +366,13 @@ fds_rebalance(FDS_cursor *mc)
 		}
 	} else {
 		if (!fromleft) {
-			rc = fds_page_merge(&mn, mc);
+			rc = page_merge(&mn, mc);
 		} else {
 			oldki += NUMKEYS(mn.mc_pg[mn.mc_top]);
 			mn.mc_ki[mn.mc_top] += mc->mc_ki[mn.mc_top] + 1;
-			/* We want fds_rebalance to find mn when doing fixups */
+			/* We want rebalance to find mn when doing fixups */
 			WITH_CURSOR_TRACKING(mn,
-				rc = fds_page_merge(mc, &mn));
+				rc = page_merge(mc, &mn));
 			cursor_copy(&mn, mc);
 		}
 		mc->mc_flags &= ~C_EOF;
@@ -389,7 +389,7 @@ fds_rebalance(FDS_cursor *mc)
 // Public: Updates cursor to new location after split; sets FDS_TXN_ERROR on failure
 // Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
-fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
+page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
 	FDS_db *const env = mc->mc_txn->mt_env;
@@ -619,7 +619,7 @@ fds_page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno
 		did_split = 1;
 		/* We want other splits to find mn when doing fixups */
 		WITH_CURSOR_TRACKING(mn,
-			rc = fds_page_split(&mn, &sepkey, nullptr, rp->mp_pgno, 0));
+			rc = page_split(&mn, &sepkey, nullptr, rp->mp_pgno, 0));
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;

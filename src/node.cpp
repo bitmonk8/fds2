@@ -552,7 +552,7 @@ fds_update_key(FDS_cursor *mc, FDS_val *key)
 			DPRINTF(("Not enough room, delta = %d, splitting...", delta));
 			const pgno_t pgno = NODEPGNO(node);
 			fds_node_del(mc, 0);
-			return fds_page_split(mc, key, nullptr, pgno, FDS_SPLIT_REPLACE);
+			return page_split(mc, key, nullptr, pgno, FDS_SPLIT_REPLACE);
 		}
 
 		const indx_t numkeys = NUMKEYS(mp);
@@ -754,7 +754,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			cursor_copy(csrc, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
-			/* We want fds_rebalance to find mn when doing fixups */
+			/* We want rebalance to find mn when doing fixups */
 			int srcSepRc;
 			WITH_CURSOR_TRACKING(mn,
 				srcSepRc = fds_update_key(&mn, &key));
@@ -785,7 +785,7 @@ fds_node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			cursor_copy(cdst, &mn);
 			mn.mc_snum--;
 			mn.mc_top--;
-			/* We want fds_rebalance to find mn when doing fixups */
+			/* We want rebalance to find mn when doing fixups */
 			int dstSepRc;
 			WITH_CURSOR_TRACKING(mn,
 				dstSepRc = fds_update_key(&mn, &key));

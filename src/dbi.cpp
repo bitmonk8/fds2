@@ -539,7 +539,7 @@ fds_del0(FDS_txn *txn, FDS_tid dbi,
 	int exact = 0;
 	const int searchRc = cursor_set(&mc, key, xdata, op, &exact);
 	if (searchRc == 0) {
-		/* let fds_page_split know about this cursor if needed:
+		/* let page_split know about this cursor if needed:
 		 * delete will trigger a rebalance; if it needs to move
 		 * a node from one page to another, it will have to
 		 * update the parent's separator key(s). If the new sepkey
