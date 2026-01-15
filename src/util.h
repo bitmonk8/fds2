@@ -69,7 +69,7 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 /*============================================================================
  * Assertion Macros
  *
- * These macros expand to calls to fds_assert_fail() which is defined in
+ * These macros expand to calls to assert_fail() which is defined in
  * mdb.cpp (because it needs access to the full FDS_db struct).
  *============================================================================*/
 
@@ -82,7 +82,7 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 #ifndef NDEBUG
 # define fds_assert0(env, expr, expr_txt) ((expr) ? (void)0 : \
-		fds::internal::fds_assert_fail(env, expr_txt, fds_func_, __FILE__, __LINE__))
+		fds::internal::assert_fail(env, expr_txt, fds_func_, __FILE__, __LINE__))
 
 namespace fds::internal {
 /** @brief Handle assertion failure.
@@ -95,7 +95,7 @@ namespace fds::internal {
  *	This function is defined in mdb.cpp because it requires access to
  *	the full FDS_db struct definition (for me_assert_func callback).
  */
-void fds_assert_fail(FDS_db *env, const char *expr_txt,
+void assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
 } // namespace fds::internal
 #else

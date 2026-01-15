@@ -79,7 +79,7 @@ namespace fds::internal {
 // Internal: Called via mdb_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
 void ESECT
-fds_assert_fail(FDS_db *env, const char *expr_txt,
+assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line)
 {
 	char buf[400];
@@ -102,7 +102,7 @@ fds_assert_fail(FDS_db *env, const char *expr_txt,
 // Internal: Handles both regular pages and sub-pages (which store pgno differently).
 //           Only compiled when FDS_DEBUG is enabled.
 pgno_t
-fds_dbg_pgno(FDS_page *mp)
+dbg_pgno(FDS_page *mp)
 {
 	pgno_t ret = 0;
 	COPY_PGNO(ret, MP_PGNO(mp));
@@ -118,7 +118,7 @@ fds_dbg_pgno(FDS_page *mp)
 // Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
 //           "FDS_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
 char *
-fds_dkey(FDS_val *key, char *buf)
+dkey(FDS_val *key, char *buf)
 {
 	if (!key)
 		return (char *)"";
@@ -145,10 +145,10 @@ fds_dkey(FDS_val *key, char *buf)
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 static char *
-fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
+dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
-		fds_dkey(data, buf+1);
+		dkey(data, buf+1);
 		*buf = '[';
 		strcpy(buf + data->mv_size * 2 + 1, "]");
 	} else
@@ -160,7 +160,7 @@ fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
 // Internal: Returns ": overflow page", ": DB", ": sub-page", ": sub-DB", or empty string
 //           based on node flags (F_BIGDATA, F_DUPDATA, F_SUBDATA combinations).
 const char *
-fds_leafnode_type(FDS_node *n)
+leafnode_type(FDS_node *n)
 {
 	static char *const tp[2][2] = {{"", ": DB"}, {": sub-page", ": sub-DB"}};
 	return F_ISSET(n->mn_flags, F_BIGDATA) ? ": overflow page" :
@@ -172,9 +172,9 @@ fds_leafnode_type(FDS_node *n)
 // Internal: Handles all page types: branch, leaf, LEAF2, overflow, meta, sub-pages.
 //           Shows page number, type, state (dirty), key count, and individual key details.
 void
-fds_page_list(FDS_page *mp)
+page_list(FDS_page *mp)
 {
-	const pgno_t pgno = fds_dbg_pgno(mp);
+	const pgno_t pgno = dbg_pgno(mp);
 	const char *const state = (MP_FLAGS(mp) & P_DIRTY) ? ", dirty" : "";
 	const char *type = nullptr;
 	unsigned int total = 0;
@@ -228,7 +228,7 @@ fds_page_list(FDS_page *mp)
 			total += nsize;
 			nsize += sizeof(indx_t);
 			fprintf(stderr, "key %d: nsize %d, %s%s\n",
-				i, nsize, DKEY(&key), fds_leafnode_type(node));
+				i, nsize, DKEY(&key), leafnode_type(node));
 		}
 		total = EVEN(total);
 	}
@@ -247,7 +247,7 @@ fds_page_list(FDS_page *mp)
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
-static void fds_audit(FDS_txn *txn)
+static void audit(FDS_txn *txn)
 {
 	FDS_cursor mc;
 	FDS_val key, data;

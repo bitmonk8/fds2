@@ -211,8 +211,8 @@ fds_cmp_memnr(const FDS_val *a, const FDS_val *b)
 /*============================================================================
  * Assertion Handling
  *
- * fds_assert_fail() remains in mdb.cpp because it requires access to
+ * assert_fail() remains in mdb.cpp because it requires access to
  * the full FDS_db struct definition (for me_assert_func callback).
  * The assert macros are defined in mdb_util.h and expand to calls to
- * fds_assert_fail() which is declared in this header.
+ * assert_fail() which is declared in this header.
  *============================================================================*/

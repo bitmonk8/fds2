@@ -533,7 +533,7 @@ constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 	 *	@ingroup debug
 	 *	Invoke a function to display a key in hex.
 	 */
-#define	DKEY(x)	fds_dkey(x, kbuf)
+#define	DKEY(x)	dkey(x, kbuf)
 #else
 // No-op debug buffer macros in production
 #define	DKBUF

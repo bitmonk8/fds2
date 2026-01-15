@@ -76,7 +76,7 @@ fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 
 	DPRINTF(("searching %u keys in %s %spage %" Yu,
 	    nkeys, IS_LEAF(mp) ? "leaf" : "branch", IS_SUBP(mp) ? "sub-" : "",
-	    fds_dbg_pgno(mp)));
+	    dbg_pgno(mp)));
 
 	int low = IS_LEAF(mp) ? 0 : 1;
 	int high = static_cast<int>(nkeys) - 1;
@@ -287,7 +287,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
 	DPRINTF(("add to %s %spage %" Yu" index %i, data size %" Z "u key size %" Z "u [%s]",
 	    IS_LEAF(mp) ? "leaf" : "branch",
 		IS_SUBP(mp) ? "sub-" : "",
-		fds_dbg_pgno(mp), indx, data ? data->mv_size : 0,
+		dbg_pgno(mp), indx, data ? data->mv_size : 0,
 		key ? key->mv_size : 0, key ? DKEY(key) : "null"));
 
 	if (IS_LEAF2(mp)) {
@@ -314,7 +314,7 @@ fds_node_add(FDS_cursor *mc, indx_t indx,
 	/* Helper lambda for page full error - avoids code duplication */
 	auto report_page_full = [&]() -> int {
 		DPRINTF(("not enough room in page %" Yu", got %u ptrs",
-			fds_dbg_pgno(mp), NUMKEYS(mp)));
+			dbg_pgno(mp), NUMKEYS(mp)));
 		DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp), MP_LOWER(mp), room));
 		DPRINTF(("node size = %" Z "u", node_size));
 		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
@@ -422,7 +422,7 @@ fds_node_del(FDS_cursor *mc, int ksize)
 	const indx_t indx = mc->mc_ki[mc->mc_top];
 
 	DPRINTF(("delete node %u on %s page %" Yu, indx,
-	    IS_LEAF(mp) ? "leaf" : "branch", fds_dbg_pgno(mp)));
+	    IS_LEAF(mp) ? "leaf" : "branch", dbg_pgno(mp)));
 	const indx_t numkeys = NUMKEYS(mp);
 	fds_cassert(mc, indx < numkeys);
 
@@ -534,7 +534,7 @@ fds_update_key(FDS_cursor *mc, FDS_val *key)
 		k2.mv_size = node->mn_ksize;
 		DPRINTF(("update key %u (ofs %u) [%s] to [%s] on page %" Yu,
 			indx, ptr,
-			fds_dkey(&k2, kbuf2),
+			dkey(&k2, kbuf2),
 			DKEY(key),
 			mp->mp_pgno));
 	}

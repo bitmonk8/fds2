@@ -120,10 +120,10 @@ namespace fds::internal {
 /* Error strings and fds_strerror() are in mdb_util.cpp */
 
 /* Assert macros are in mdb_util.h */
-/* fds_assert_fail() now in mdb_env.cpp */
+/* assert_fail() now in mdb_env.cpp */
 
-/* Debug functions (fds_dbg_pgno, fds_dkey, fds_dval, fds_leafnode_type, fds_page_list) now in mdb_env.cpp */
-/* fds_audit() now in mdb_env.cpp */
+/* Debug functions (dbg_pgno, dkey, dval, leafnode_type, page_list) now in mdb_env.cpp */
+/* audit() now in mdb_env.cpp */
 
 } // namespace fds::internal
 
@@ -776,7 +776,7 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
-		data ? fds_dval(txn, dbi, data, dbuf):""));
+		data ? dval(txn, dbi, data, dbuf):""));
 	return fds_del0(txn, dbi, key, data, 0);
 }
 
@@ -809,7 +809,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 		return (txn->mt_flags & FDS_TXN_RDONLY) ? EACCES : FDS_BAD_TXN;
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
-		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, fds_dval(txn, dbi, data, dbuf), flags));
+		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, dval(txn, dbi, data, dbuf), flags));
 	fds_cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];
 	txn->mt_cursors[dbi] = &mc;

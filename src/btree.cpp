@@ -215,13 +215,13 @@ fds_rebalance(FDS_cursor *mc)
 
 	DPRINTF(("rebalancing %s page %" Yu" (has %u keys, %.1f%% full)",
 	    IS_LEAF(mc->mc_pg[mc->mc_top]) ? "leaf" : "branch",
-	    fds_dbg_pgno(mc->mc_pg[mc->mc_top]), NUMKEYS(mc->mc_pg[mc->mc_top]),
+	    dbg_pgno(mc->mc_pg[mc->mc_top]), NUMKEYS(mc->mc_pg[mc->mc_top]),
 		(float)PAGEFILL(mc->mc_txn->mt_env, mc->mc_pg[mc->mc_top]) / 10));
 
 	if (PAGEFILL(mc->mc_txn->mt_env, mc->mc_pg[mc->mc_top]) >= thresh &&
 		NUMKEYS(mc->mc_pg[mc->mc_top]) >= minkeys) {
 		DPRINTF(("no need to rebalance page %" Yu", above fill threshold",
-		    fds_dbg_pgno(mc->mc_pg[mc->mc_top])));
+		    dbg_pgno(mc->mc_pg[mc->mc_top])));
 		return FDS_SUCCESS;
 	}
 

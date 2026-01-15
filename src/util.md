@@ -25,7 +25,7 @@ Provides common utility functions for LMDB: error code to string conversion and 
 - `fds_cassert(mc, expr)`: Assert in cursor context
 - `fds_tassert(txn, expr)`: Assert in transaction context
 - `fds_eassert(env, expr)`: Assert in environment context
-- All expand to `fds_assert_fail()` (defined in mdb_core.cpp) on failure
+- All expand to `assert_fail()` (defined in mdb_core.cpp) on failure
 
 ## Internal
 **Error String Table:**

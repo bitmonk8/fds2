@@ -907,7 +907,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	fds_midl_shrink(&txn->mt_free_pgs);
 
 #if (FDS_DEBUG) > 2
-	fds_audit(txn);
+	audit(txn);
 #endif
 
 	{

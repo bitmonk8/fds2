@@ -528,26 +528,26 @@ using fds::internal::fds_cursor_unref;
  * @param[in] mp the page
  * @return the page number
  */
-pgno_t fds_dbg_pgno(FDS_page *mp);
+pgno_t dbg_pgno(FDS_page *mp);
 
 /** Return a string describing the type of a leaf node.
  * @param[in] n the node
  * @return descriptive string
  */
-const char *fds_leafnode_type(FDS_node *n);
+const char *leafnode_type(FDS_node *n);
 
 /** Display a key in hexadecimal and return the address of the result.
  * @param[in] key the key to display
  * @param[in] buf the buffer to write into. Should always be #DKBUF.
  * @return The key in hexadecimal form.
  */
-char *fds_dkey(FDS_val *key, char *buf);
+char *dkey(FDS_val *key, char *buf);
 
 /** Display all the keys in the page.
  * Debug function to dump page contents to stderr.
  * @param[in] mp the page to display
  */
-void fds_page_list(FDS_page *mp);
+void page_list(FDS_page *mp);
 #endif /* FDS_DEBUG */
 
 // Backward compatibility - bring internal types into global scope

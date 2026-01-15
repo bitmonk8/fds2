@@ -34,7 +34,7 @@
 /** Format a data item for debug output.
  * Declared in mdb_env.cpp.
  */
-char *fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
+char *dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
 /*============================================================================

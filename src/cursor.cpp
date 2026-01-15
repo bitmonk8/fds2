@@ -68,7 +68,7 @@ int fds_table_drop0(FDS_cursor *mc, int subs);
  * @param[in] buf Buffer for the output string.
  * @return The buffer containing the formatted string.
  */
-char *fds_dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
+char *dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -256,7 +256,7 @@ fds_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	}
 
 	DPRINTF(("cursor_next: top page is %" Yu" in cursor %p",
-		fds_dbg_pgno(mp), (void *) mc));
+		dbg_pgno(mp), (void *) mc));
 	if (mc->mc_flags & C_DEL) {
 		mc->mc_flags ^= C_DEL;
 		goto skip;
@@ -276,7 +276,7 @@ fds_cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 
 skip:
 	DPRINTF(("==> cursor points to page %" Yu" with %u keys, key index %u",
-	    fds_dbg_pgno(mp), NUMKEYS(mp), mc->mc_ki[mc->mc_top]));
+	    dbg_pgno(mp), NUMKEYS(mp), mc->mc_ki[mc->mc_top]));
 
 	if (IS_LEAF2(mp)) {
 		key->mv_size = mc->mc_db->md_pad;
@@ -343,7 +343,7 @@ fds_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	}
 
 	DPRINTF(("cursor_prev: top page is %" Yu" in cursor %p",
-		fds_dbg_pgno(mp), (void *) mc));
+		dbg_pgno(mp), (void *) mc));
 
 	mc->mc_flags &= ~(C_EOF|C_DEL);
 
@@ -360,7 +360,7 @@ fds_cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 		mc->mc_ki[mc->mc_top]--;
 
 	DPRINTF(("==> cursor points to page %" Yu" with %u keys, key index %u",
-	    fds_dbg_pgno(mp), NUMKEYS(mp), mc->mc_ki[mc->mc_top]));
+	    dbg_pgno(mp), NUMKEYS(mp), mc->mc_ki[mc->mc_top]));
 
 	if (!IS_LEAF(mp))
 		return FDS_CORRUPTED;
@@ -1468,7 +1468,7 @@ fds_cursor_put(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	int rc = fds_cursor_put_inner(mc, key, data, flags);
 	FDS_TRACE(("%p, %" Z "u[%s], %" Z "u%s, %u",
 		mc, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
-			data ? fds_dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
+			data ? dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
 	return rc;
 }
 
