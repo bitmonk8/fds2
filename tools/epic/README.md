@@ -163,7 +163,7 @@ State file: `epic_state.json` in project root.
 
 ```
 tools/epic/
-├── SPEC.md              # This specification
+├── README.md            # This documentation
 ├── epic.py              # Entry point, CLI handling
 ├── orchestrator.py      # Main orchestration loop
 ├── phases/
