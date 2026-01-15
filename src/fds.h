@@ -1,4 +1,4 @@
-/** @file lmdb.h
+/** @file fds.h
  *	@brief Lightning memory-mapped database library
  *
  *	@mainpage	Lightning Memory-Mapped Database Manager (LMDB)
@@ -1883,18 +1883,11 @@ constexpr copy_flags& operator^=(copy_flags& a, copy_flags b) noexcept {
 } // namespace fds
 
 // =============================================================================
-// BACKWARD COMPATIBILITY SECTION
-// The following aliases maintain compatibility with code using the old FDS_/fds_
-// naming convention. New code should use the fds:: namespace directly.
-// These will be removed once all implementation files are updated.
+// C API Type Aliases
+// These typedefs provide the C-compatible public API interface, mapping
+// the C++ namespace types to traditional C-style names for external use.
 // =============================================================================
 
-// Type aliases for backward compatibility.
-// Note: FDS_db, FDS_txn, FDS_cursor are NOT aliased here because they are defined
-// as actual structs in internal headers (env.h, txn.h, cursor.h). Since fds::db is
-// 'typedef struct FDS_db db', code using FDS_db* and fds::db* are interchangeable.
-// FDS_val, FDS_stat, FDS_dbinfo are defined as struct aliases here since they're
-// defined inside the fds namespace and used by public functions.
 typedef fds::tid FDS_tid;
 typedef fds::val FDS_val;
 typedef fds::stat FDS_stat;
@@ -1904,19 +1897,8 @@ using FDS_cmp_func = fds::cmp_func;
 using FDS_rel_func = fds::rel_func;
 using FDS_assert_func = fds::assert_func;
 using FDS_msg_func = fds::msg_func;
-using fds_mode_t = fds::mode_t;
-using fds_size_t = fds::size_t;
-using fds_filehandle_t = fds::filehandle_t;
 
-// Enum class aliases
-using MdbError = fds::error;
-using FdsError = fds::error;
-using FdsDbFlags = fds::db_flags;
-using FdsTableFlags = fds::table_open_flags;
-using FdsWriteFlags = fds::write_flags;
-using FdsCopyFlags = fds::copy_flags;
-
-// Cursor operation enum value aliases
+// Cursor operation constants for C API
 constexpr fds::cursor_op FDS_FIRST = fds::FIRST;
 constexpr fds::cursor_op FDS_FIRST_DUP = fds::FIRST_DUP;
 constexpr fds::cursor_op FDS_GET_BOTH = fds::GET_BOTH;
@@ -1937,18 +1919,19 @@ constexpr fds::cursor_op FDS_SET_KEY = fds::SET_KEY;
 constexpr fds::cursor_op FDS_SET_RANGE = fds::SET_RANGE;
 constexpr fds::cursor_op FDS_PREV_MULTIPLE = fds::PREV_MULTIPLE;
 
-// Function declarations for backward compatibility.
-// These functions are implemented in the various .cpp files (env.cpp, txn.cpp, etc.)
-// and will be migrated to namespace fds{} in a sibling task.
-// Note: FDS_db, FDS_txn, FDS_cursor are actual struct types defined in internal headers.
+// =============================================================================
+// C API Function Declarations
+// Public API functions implemented in the library .cpp files.
+// =============================================================================
+
 char* fds_version(int* major, int* minor, int* patch);
 char* fds_strerror(int err);
 int fds_db_create(struct FDS_db** env);
-int fds_db_open(struct FDS_db* env, const char* path, unsigned int flags, fds_mode_t mode);
+int fds_db_open(struct FDS_db* env, const char* path, unsigned int flags, fds::mode_t mode);
 int fds_db_copy(struct FDS_db* env, const char* path);
-int fds_db_copyfd(struct FDS_db* env, fds_filehandle_t fd);
+int fds_db_copyfd(struct FDS_db* env, fds::filehandle_t fd);
 int fds_db_copy2(struct FDS_db* env, const char* path, unsigned int flags);
-int fds_db_copyfd2(struct FDS_db* env, fds_filehandle_t fd, unsigned int flags);
+int fds_db_copyfd2(struct FDS_db* env, fds::filehandle_t fd, unsigned int flags);
 int fds_db_stat(struct FDS_db* env, FDS_stat* stat);
 int fds_db_info(struct FDS_db* env, FDS_dbinfo* info);
 int fds_db_sync(struct FDS_db* env, int force);
@@ -1956,8 +1939,8 @@ void fds_db_close(struct FDS_db* env);
 int fds_db_set_flags(struct FDS_db* env, unsigned int flags, int onoff);
 int fds_db_get_flags(struct FDS_db* env, unsigned int* flags);
 int fds_db_get_path(struct FDS_db* env, const char** path);
-int fds_db_get_fd(struct FDS_db* env, fds_filehandle_t* fd);
-int fds_db_set_mapsize(struct FDS_db* env, fds_size_t size);
+int fds_db_get_fd(struct FDS_db* env, fds::filehandle_t* fd);
+int fds_db_set_mapsize(struct FDS_db* env, fds::size_t size);
 int fds_db_set_max_readers(struct FDS_db* env, unsigned int readers);
 int fds_db_get_max_readers(struct FDS_db* env, unsigned int* readers);
 int fds_db_set_max_tables(struct FDS_db* env, FDS_tid dbs);
@@ -1967,7 +1950,7 @@ void* fds_db_get_userctx(struct FDS_db* env);
 int fds_db_set_assert(struct FDS_db* env, FDS_assert_func* func);
 int fds_txn_begin(struct FDS_db* env, struct FDS_txn* parent, unsigned int flags, struct FDS_txn** txn);
 struct FDS_db* fds_txn_db(struct FDS_txn* txn);
-fds_size_t fds_txn_id(struct FDS_txn* txn);
+fds::size_t fds_txn_id(struct FDS_txn* txn);
 int fds_txn_commit(struct FDS_txn* txn);
 void fds_txn_abort(struct FDS_txn* txn);
 void fds_txn_reset(struct FDS_txn* txn);
@@ -1992,7 +1975,7 @@ FDS_tid fds_cursor_tid(struct FDS_cursor* cursor);
 int fds_cursor_get(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, FDS_cursor_op op);
 int fds_cursor_put(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, unsigned int flags);
 int fds_cursor_del(struct FDS_cursor* cursor, unsigned int flags);
-int fds_cursor_count(struct FDS_cursor* cursor, fds_size_t* countp);
+int fds_cursor_count(struct FDS_cursor* cursor, fds::size_t* countp);
 int fds_cmp(struct FDS_txn* txn, FDS_tid dbi, const FDS_val* a, const FDS_val* b);
 int fds_dcmp(struct FDS_txn* txn, FDS_tid dbi, const FDS_val* a, const FDS_val* b);
 int fds_reader_list(struct FDS_db* env, FDS_msg_func* func, void* ctx);

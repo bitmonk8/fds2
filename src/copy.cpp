@@ -523,7 +523,7 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 		}
 	}
 
-	const fds_size_t meta_size = env->me_psize * NUM_METAS;
+	const fds::size_t meta_size = env->me_psize * NUM_METAS;
 	char* ptr = env->me_map;
 #ifdef _WIN32
 	DWORD w2 = (DWORD)meta_size;
@@ -557,15 +557,15 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 	if (rc)
 		return rc;
 
-	fds_size_t w3 = txn->mt_next_pgno * env->me_psize;
+	fds::size_t w3 = txn->mt_next_pgno * env->me_psize;
 	{
-		fds_size_t fsize = 0;
+		fds::size_t fsize = 0;
 		if ((rc = fds_fsize(env->me_fd, &fsize)))
 			return rc;
 		if (w3 > fsize)
 			w3 = fsize;
 	}
-	fds_size_t wsize = w3 - meta_size;
+	fds::size_t wsize = w3 - meta_size;
 	while (wsize > 0) {
 #ifdef _WIN32
 		DWORD len;

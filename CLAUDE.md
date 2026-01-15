@@ -49,7 +49,7 @@ fds2/
 │   ├── mdb.c            # Main LMDB implementation
 │   ├── midl.c           # ID list management
 │   ├── midl.h           # Internal header
-│   └── lmdb.h           # Public API header
+│   └── fds.h            # Public API header
 ├── tools/               # Utility programs
 │   ├── fds_copy.cpp
 │   ├── fds_dump.cpp

@@ -25,13 +25,13 @@ namespace fds::internal {
  * Comparison Functions
  *============================================================================*/
 
-/** @brief Compare two items pointing at aligned #fds_size_t's */
+/** @brief Compare two items pointing at aligned #fds::size_t's */
 int fds_cmp_long(const FDS_val *a, const FDS_val *b);
 
 /** @brief Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #fds_cmp_clong() is called instead if the data type is #fds_size_t.
+ *	but #fds_cmp_clong() is called instead if the data type is #fds::size_t.
  */
 int fds_cmp_int(const FDS_val *a, const FDS_val *b);
 
@@ -48,7 +48,7 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 } // namespace fds::internal
 
-/** Compare two items pointing at '#fds_size_t's of unknown alignment. */
+/** Compare two items pointing at '#fds::size_t's of unknown alignment. */
 #ifdef MISALIGNED_OK
 # define fds_cmp_clong fds::internal::fds_cmp_long
 #else
@@ -58,13 +58,13 @@ int fds_cmp_memnr(const FDS_val *a, const FDS_val *b);
 /** True if we need #fds_cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < FDS_SIZE_MAX && \
-	 (cmp) == fds::internal::fds_cmp_int && (ksize) == sizeof(fds_size_t))
+	 (cmp) == fds::internal::fds_cmp_int && (ksize) == sizeof(fds::size_t))
 
 /*============================================================================
  * Error Strings
  *============================================================================*/
 
-/* fds_strerror() is declared in lmdb.h as part of the public API */
+/* fds_strerror() is declared in fds.h as part of the public API */
 
 /*============================================================================
  * Assertion Macros

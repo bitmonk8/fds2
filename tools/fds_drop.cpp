@@ -18,7 +18,7 @@
 #include <cctype>
 #include "getopt_compat.h"
 #include <csignal>
-#include "lmdb.h"
+#include "fds.h"
 
 static volatile sig_atomic_t gotsig;
 

@@ -17,7 +17,7 @@
 #include <cstring>
 #include <cctype>
 #include "getopt_compat.h"
-#include "lmdb.h"
+#include "fds.h"
 
 #ifdef _WIN32
 #define fds_strdup _strdup
@@ -46,7 +46,7 @@ static int mode;
 
 static char *subname = nullptr;
 
-static fds_size_t lineno;
+static fds::size_t lineno;
 static int version;
 
 static int flags;

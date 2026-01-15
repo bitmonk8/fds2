@@ -58,7 +58,7 @@ FDS_IDL mf_pghead;
 
 A "module" is:
 - A `.h`/`.cpp` pair with the same base name (e.g., `mdb_env.h` + `mdb_env.cpp`)
-- A standalone `.h` file (e.g., `lmdb.h`)
+- A standalone `.h` file (e.g., `fds.h`)
 
 ### Source File Types
 
@@ -74,7 +74,7 @@ A "module" is:
 
 | Module | Files | Purpose |
 |--------|-------|---------|
-| **lmdb** | `lmdb.h` | Public C API - all external-facing functions and types |
+| **fds** | `fds.h` | Public C API - all external-facing functions and types |
 | **mdb_core** | `mdb_core.h/cpp` | Central dispatcher integrating all subsystems |
 | **mdb_internal** | `mdb_internal.h/cpp` | Shared internal macros, includes, and platform detection |
 
@@ -117,7 +117,7 @@ A "module" is:
 
 ```
                     ┌─────────────┐
-                    │   lmdb.h    │  Public API
+                    │   fds.h     │  Public API
                     └──────┬──────┘
                            │
                     ┌──────▼──────┐
@@ -184,7 +184,7 @@ Foundation Layer:
 
 ### Finding Definitions
 
-1. **Public API functions**: Declared in `lmdb.h`, implemented in `mdb_core.cpp`
+1. **Public API functions**: Declared in `fds.h`, implemented in `mdb_core.cpp`
 2. **Internal functions**: Usually in the `.cpp` file matching the header
 3. **Inline functions**: Defined in `.h` files
 
@@ -271,7 +271,7 @@ Skip comments when:
 
 | Looking For | Start Here |
 |-------------|------------|
-| Public API | `lmdb.h`, `lmdb.md` |
+| Public API | `fds.h`, `fds.md` |
 | How transactions work | `mdb_txn.md`, `mdb_txn.h` |
 | Page structure | `mdb_page.md`, `mdb_page.h` |
 | B-tree operations | `mdb_btree.md`, `mdb_btree.cpp` |
@@ -279,7 +279,7 @@ Skip comments when:
 | Platform specifics | `mdb_platform.md`, `mdb_platform.h` |
 | Lock management | `mdb_lock.md`, `mdb_lock.h` |
 | Free page handling | `mdb_freelist.md`, `mdb_freelist.h` |
-| Error codes | `lmdb.h` (FDS_* error defines) |
+| Error codes | `fds.h` (FDS_* error defines) |
 | Debugging macros | `mdb_internal.h` (DPRINTF, DKBUF) |
 
 ## Code Architecture Overview

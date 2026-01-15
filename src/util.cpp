@@ -108,21 +108,21 @@ fds_strerror(int err)
 
 namespace fds::internal {
 
-/** Compare two items pointing at aligned #fds_size_t's */
-// Purpose: Compare two aligned fds_size_t values for B-tree ordering
-// Public: Used for FDS_INTEGERKEY databases with sizeof(fds_size_t) keys
+/** Compare two items pointing at aligned #fds::size_t's */
+// Purpose: Compare two aligned fds::size_t values for B-tree ordering
+// Public: Used for FDS_INTEGERKEY databases with sizeof(fds::size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
 fds_cmp_long(const FDS_val *a, const FDS_val *b)
 {
-	return (*(fds_size_t *)a->mv_data < *(fds_size_t *)b->mv_data) ? -1 :
-		*(fds_size_t *)a->mv_data > *(fds_size_t *)b->mv_data;
+	return (*(fds::size_t *)a->mv_data < *(fds::size_t *)b->mv_data) ? -1 :
+		*(fds::size_t *)a->mv_data > *(fds::size_t *)b->mv_data;
 }
 
 /** Compare two items pointing at aligned unsigned int's.
  *
  *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #fds_cmp_clong() is called instead if the data type is #fds_size_t.
+ *	but #fds_cmp_clong() is called instead if the data type is #fds::size_t.
  */
 // Purpose: Compare two aligned unsigned int values for B-tree ordering
 // Public: Used for FDS_INTEGERKEY (int-sized) and FDS_INTEGERDUP|FDS_DUPFIXED databases

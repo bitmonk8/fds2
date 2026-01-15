@@ -455,7 +455,7 @@ fds_txn_db(FDS_txn *txn)
 // Public: Returns 0 if txn is NULL. For read txns, this is the snapshot ID (may be shared).
 //         For write txns, this is unique and increments on each successful commit.
 // Internal: Simple accessor with null check
-fds_size_t
+fds::size_t
 fds_txn_id(FDS_txn *txn)
 {
     if(!txn) return 0;

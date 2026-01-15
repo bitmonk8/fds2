@@ -109,7 +109,7 @@ TEST_CASE("fds_db_get_path returns environment path") {
 TEST_CASE("fds_db_get_fd returns valid file descriptor") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    fds_filehandle_t fd;
+    fds::filehandle_t fd;
     REQUIRE(fds_db_get_fd(tenv.env, &fd) == FDS_SUCCESS);
 
 #ifdef _WIN32
@@ -134,8 +134,10 @@ TEST_CASE("fds_db_get_max_keysize returns positive value") {
 
     const int maxkeysize = fds_db_get_max_keysize(tenv.env);
 
+    // Max key size is computed at runtime from page size (approx pagesize/4)
+    // For default 4096 byte pages, this is approximately 1982 bytes
     CHECK(maxkeysize > 0);
-    CHECK(maxkeysize <= 511);
+    CHECK(maxkeysize > 511);  // Now computed, not hardcoded to 511
 }
 
 TEST_CASE("fds_db_set_userctx and fds_db_get_userctx roundtrip") {

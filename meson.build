@@ -38,7 +38,7 @@ lib_sources = files(
 )
 
 lib_headers = files(
-  src_dir / 'lmdb.h',
+  src_dir / 'fds.h',
 )
 
 # Compiler arguments

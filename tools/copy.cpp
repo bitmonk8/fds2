@@ -20,7 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <csignal>
-#include "lmdb.h"
+#include "fds.h"
 
 static void
 sighandle(int /*sig*/)

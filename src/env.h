@@ -69,7 +69,7 @@ struct FDS_db {
 	void		*me_pbuf;		/**< scratch area for DUPSORT put() */
 	FDS_txn		*me_txn;		/**< current write transaction */
 	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
-	fds_size_t	me_mapsize;		/**< size of the data memory map */
+	fds::size_t	me_mapsize;		/**< size of the data memory map */
 	FDS_OFF_T	me_size;		/**< current file size */
 	pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
 	FDS_dbx		*me_dbxs;		/**< array of static DB info */
@@ -322,7 +322,7 @@ int fds_fname_init(const char *path, unsigned envflags, FDS_name *fname);
  * @return 0 on success, non-zero on failure.
  */
 int fds_fopen(const FDS_db *env, FDS_name *fname,
-	enum fds_fopen_type which, fds_mode_t mode,
+	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res);
 
 /** Get the size of an open file.
@@ -330,7 +330,7 @@ int fds_fopen(const FDS_db *env, FDS_name *fname,
  * @param[out] size The size of the file.
  * @return 0 on success, non-zero on failure.
  */
-int fds_fsize(HANDLE fd, fds_size_t *size);
+int fds_fsize(HANDLE fd, fds::size_t *size);
 
 /** Map the database file.
  * @param[in] env The environment handle.
@@ -485,7 +485,7 @@ int fds_reader_check0(FDS_db *env, int rlocked, int *dead);
  * Backward Compatibility - bring internal functions into global scope
  *============================================================================*/
 
-// Note: FDS_db is NOT in namespace - it's part of public API (declared in lmdb.h)
+// Note: FDS_db is NOT in namespace - it's part of public API (declared in fds.h)
 // Other types (Pidlock_op, fds_fopen_type, FDS_name, etc.) are brought into
 // global scope near their definitions above.
 using fds::internal::FDS_metabuf;

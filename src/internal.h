@@ -222,7 +222,7 @@ union semun {
 #define MISALIGNED_OK	1
 #endif
 
-#include "lmdb.h"
+#include "fds.h"
 #include "midl.h"
 
 #if (BYTE_ORDER == LITTLE_ENDIAN) == (BYTE_ORDER == BIG_ENDIAN)
@@ -339,10 +339,10 @@ union semun {
 
 /** @} */
 
-// Printf format macros for portable size_t/fds_size_t formatting
+// Printf format macros for portable size_t/fds::size_t formatting
 #define	Z	FDS_FMT_Z	/**< printf/scanf format modifier for size_t */
-#define	Yu	FDS_PRIy(u)	/**< printf format for #fds_size_t */
-#define	Yd	FDS_PRIy(d)	/**< printf format for 'signed #fds_size_t' */
+#define	Yu	FDS_PRIy(u)	/**< printf format for #fds::size_t */
+#define	Yd	FDS_PRIy(d)	/**< printf format for 'signed #fds::size_t' */
 
 // Size of mutex name storage - varies by synchronization primitive type
 #ifdef FDS_USE_SYSV_SEM
@@ -483,25 +483,16 @@ constexpr uint32_t FDS_MAGIC = 0xBEEFC0DE;
 	 */
 #define FDS_LOCK_VERSION_BITS 12
 
-	// Maximum key size - 0 means computed from page size, 511 for backwards compatibility
+	// Maximum key size - 0 means computed at runtime from page size
 	/**	@brief The max size of a key we can write, or 0 for computed max.
 	 *
-	 *	This macro should normally be left alone or set to 0.
-	 *	Note that a database with big keys or dupsort data cannot be
-	 *	reliably modified by a liblmdb which uses a smaller max.
-	 *	The default is 511 for backwards compat, or 0 when #FDS_DEVEL.
-	 *
-	 *	Other values are allowed, for backwards compat.  However:
-	 *	A value bigger than the computed max can break if you do not
-	 *	know what you are doing, and liblmdb <= 0.9.10 can break when
-	 *	modifying a DB with keys/dupsort data bigger than its max.
-	 *
+	 *	When set to 0, max key size is computed at runtime based on page size.
 	 *	Data items in an #FDS_DUPSORT database are also limited to
 	 *	this size, since they're actually keys of a sub-DB.  Keys and
 	 *	#FDS_DUPSORT data items must fit on a node in a regular page.
 	 */
 #ifndef FDS_MAXKEYSIZE
-#define FDS_MAXKEYSIZE	 ((FDS_DEVEL) ? 0 : 511)
+#define FDS_MAXKEYSIZE	 0
 #endif
 
 	// Get maximum key size for environment - compile-time constant or per-env value
@@ -524,7 +515,7 @@ constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 	/**	Key size which fits in a #DKBUF.
 	 *	@ingroup debug
 	 */
-#define DKBUF_MAXKEYSIZE ((FDS_MAXKEYSIZE) > 0 ? (FDS_MAXKEYSIZE) : 511)
+#define DKBUF_MAXKEYSIZE 511
 	// Buffer for hex-formatted key output (2 hex chars per byte + null)
 	/**	A key buffer.
 	 *	@ingroup debug
@@ -665,7 +656,7 @@ constexpr int CACHELINE = 64;
 // Forward declarations for all major internal structures - minimizes header dependencies
 /*
  * Forward declarations for major structures
- * Note: FDS_db, FDS_txn, FDS_cursor are typedef'd in lmdb.h to their namespaced versions
+ * Note: FDS_db, FDS_txn, FDS_cursor are typedef'd in fds.h to their namespaced versions
  * Note: FDS_xcursor, FDS_dbx, FDS_pgstate, FDS_ntxn are defined at global scope in their headers
  */
 struct FDS_page;     // Memory-mapped page structure

@@ -18,7 +18,7 @@
 #include <cctype>
 #include "getopt_compat.h"
 #include <csignal>
-#include "lmdb.h"
+#include "fds.h"
 
 #ifdef _WIN32
 static char *fds_c_strerror(int errnum) {

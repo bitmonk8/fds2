@@ -356,7 +356,7 @@ enum {
  *============================================================================*/
 
 /*----------------------------------------------------------------------------
- * Public Transaction Functions (declared in lmdb.h, defined here for linking)
+ * Public Transaction Functions (declared in fds.h, defined here for linking)
  *----------------------------------------------------------------------------*/
 
 /** @brief Create a transaction for use with the environment.
@@ -437,7 +437,7 @@ FDS_db *fds_txn_db(FDS_txn *txn);
  * @param[in] txn A transaction handle returned by #fds_txn_begin()
  * @return A transaction ID, valid if input is an active transaction.
  */
-fds_size_t fds_txn_id(FDS_txn *txn);
+fds::size_t fds_txn_id(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions

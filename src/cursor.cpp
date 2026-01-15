@@ -1369,7 +1369,7 @@ new_sub:
 		 */
 		if (do_sub) {
 			int xflags, new_dupdata;
-			fds_size_t ecount;
+			fds::size_t ecount;
 put_sub:
 			xdata.mv_size = 0;
 			xdata.mv_data = (void *)"";
@@ -1804,7 +1804,7 @@ fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 // Public: Returns FDS_SUCCESS with *countp set, or FDS_INCOMPATIBLE if not DUPSORT
 // Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
 int
-fds_cursor_count(FDS_cursor *mc, fds_size_t *countp)
+fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 {
 	if (mc == nullptr || countp == nullptr)
 		return EINVAL;

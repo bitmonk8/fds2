@@ -8,7 +8,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 - `FDS_cursor`: Main cursor structure holding navigation state and transaction context
 - `CursorFlags`: Enum class for cursor state flags (Initialized, Eof, Sub, Del, Untrack, WriteMap, OrigRdOnly)
 
-**Key Functions (declared in lmdb.h):**
+**Key Functions (declared in fds.h):**
 - `fds_cursor_open(txn, dbi, &cursor)`: Create cursor for database, returns FDS_SUCCESS or error
 - `fds_cursor_close(cursor)`: Free cursor resources, removes from transaction tracking
 - `fds_cursor_renew(txn, cursor)`: Reuse cursor with new read-only transaction

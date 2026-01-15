@@ -8,7 +8,7 @@ Manages database handles (DBIs) within an LMDB environment, providing operations
 - `FDS_tid`: Unsigned integer handle identifying a database within the environment
 - Special indices: `MAIN_TID` (0), `FREE_TID` (freelist), `CORE_DBS` (first user DB slot)
 
-**Key Functions (declared in lmdb.h):**
+**Key Functions (declared in fds.h):**
 - `fds_table_open(txn, name, flags, &dbi)`: Open/create named database
   - `name=NULL` returns MAIN_TID
   - `flags`: FDS_CREATE (create if missing), FDS_DUPSORT, FDS_INTEGERKEY, etc.

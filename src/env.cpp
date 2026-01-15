@@ -420,7 +420,7 @@ fds_fname_init(const char *path, unsigned envflags, FDS_name *fname)
 // Public: Returns FDS_SUCCESS or system error code. Size returned via output parameter.
 // Internal: Uses GetFileSizeEx on Windows, fstat on POSIX.
 int ESECT
-fds_fsize(HANDLE fd, fds_size_t *size)
+fds_fsize(HANDLE fd, fds::size_t *size)
 {
 #ifdef _WIN32
 	LARGE_INTEGER fsize = {};
@@ -447,7 +447,7 @@ fds_fsize(HANDLE fd, fds_size_t *size)
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
 fds_fopen(const FDS_db *env, FDS_name *fname,
-	enum fds_fopen_type which, fds_mode_t mode,
+	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res)
 {
 	int rc = FDS_SUCCESS;
@@ -473,7 +473,7 @@ fds_fopen(const FDS_db *env, FDS_name *fname,
 	 * the source data is already in the OS cache.
 	 *
 	 * The lockfile needs FD_CLOEXEC (close file descriptor on exec*())
-	 * to avoid the flock() issues noted under Caveats in lmdb.h.
+	 * to avoid the flock() issues noted under Caveats in fds.h.
 	 * Also set it for other filehandles which the user cannot get at
 	 * and close himself, which he may need after fork().  I.e. all but
 	 * me_fd, which programs do use via fds_db_get_fd().
@@ -711,7 +711,7 @@ fds_db_map(FDS_db *env, void *addr)
 // Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for FDS_VL32).
 //           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
 int ESECT
-fds_db_set_mapsize(FDS_db *env, fds_size_t size)
+fds_db_set_mapsize(FDS_db *env, fds::size_t size)
 {
 	/* If env is already open, caller is responsible for making
 	 * sure there are no active txns.
@@ -724,7 +724,7 @@ fds_db_set_mapsize(FDS_db *env, fds_size_t size)
 			size = meta->mm_mapsize;
 		{
 			/* Silently round up to minimum if the size is too small */
-			const fds_size_t minsize = (meta->mm_last_pg + 1) * env->me_psize;
+			const fds::size_t minsize = (meta->mm_last_pg + 1) * env->me_psize;
 			if (size < minsize)
 				size = minsize;
 		}
@@ -873,7 +873,7 @@ fds_db_get_path(FDS_db *env, const char **arg)
 //         Caller must not close this handle. Useful for flock() or other file operations.
 // Internal: Returns me_fd, the main data file handle opened during fds_db_open.
 int ESECT
-fds_db_get_fd(FDS_db *env, fds_filehandle_t *arg)
+fds_db_get_fd(FDS_db *env, fds::filehandle_t *arg)
 {
 	if (!env || !arg)
 		return EINVAL;
@@ -1094,7 +1094,7 @@ fds_db_write_meta(FDS_txn* txn)
 	FDS_db* const env = txn->mt_env;
 	const unsigned flags = txn->mt_flags | env->me_flags;
 	FDS_meta* const mp = env->me_metas[toggle];
-	fds_size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
+	fds::size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
 	/* Persist any increases of mapsize config */
 	if (mapsize < env->me_mapsize)
 		mapsize = env->me_mapsize;
@@ -1974,7 +1974,7 @@ fds_db_open2(FDS_db *env, int prev)
 		/* Make sure mapsize >= committed data size.  Even when using
 		 * mm_mapsize, which could be broken in old files (ITS#7789).
 		 */
-		const fds_size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
+		const fds::size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
 		if (env->me_mapsize < minsize)
 			env->me_mapsize = minsize;
 	}
@@ -2080,7 +2080,7 @@ static void ESECT fds_db_close1(FDS_db *env);
 //   10. Allocate write transaction structure (me_txn0) for read-write mode
 //   On error: calls fds_db_close0 for cleanup before returning
 int ESECT
-fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds_mode_t mode)
+fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 {
 	if (env->me_fd!=INVALID_HANDLE_VALUE || (flags & ~(CHANGEABLE|CHANGELESS)))
 		return EINVAL;

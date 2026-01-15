@@ -204,7 +204,7 @@ struct FDS_cursor {
  *
  * These functions are used internally by LMDB but need to be accessible
  * across multiple compilation units. Public API functions are declared
- * in lmdb.h.
+ * in fds.h.
  *============================================================================*/
 
 namespace fds::internal {

@@ -167,7 +167,7 @@ All major internal structures are forward-declared to minimize header dependenci
 | `FDS_LOCK_VERSION_BITS` | 12 | 12 | Bits for version in lock format |
 
 **Related Files:**
-- `lmdb.h` - Public API types (`FDS_ID`, `fds_size_t`, error codes)
+- `fds.h` - Public API types (`FDS_ID`, `fds_size_t`, error codes)
 - `midl.h` - ID list types (`FDS_IDL`)
 - `mdb_platform.h` - Higher-level platform abstractions
 - `mdb_lock.h` - Lock table structures and operations

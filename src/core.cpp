@@ -147,7 +147,7 @@ fds_cmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
 // Purpose: Compare two data values using the database's configured data comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have FDS_DUPSORT flag. Uses custom comparator
 //   set via fds_set_dupsort() or default lexicographic.
-// Internal: Special handling for FDS_INTEGERDUP: switches to fds_cmp_clong when data size equals fds_size_t
+// Internal: Special handling for FDS_INTEGERDUP: switches to fds_cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 fds_dcmp(FDS_txn *txn, FDS_tid dbi, const FDS_val *a, const FDS_val *b)
@@ -1562,7 +1562,7 @@ fds_node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 	 * alignment is guaranteed. Use faster fds_cmp_int.
 	 */
 	if (cmp == fds_cmp_cint && IS_BRANCH(mp)) {
-		if (NODEPTR(mp, 1)->mn_ksize == sizeof(fds_size_t))
+		if (NODEPTR(mp, 1)->mn_ksize == sizeof(fds::size_t))
 			cmp = fds_cmp_long;
 		else
 			cmp = fds_cmp_int;

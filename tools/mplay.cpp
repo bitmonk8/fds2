@@ -21,7 +21,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
-#include "lmdb.h"
+#include "fds.h"
 
 #define E(expr) CHECK((rc = (expr)) == FDS_SUCCESS, #expr)
 #define RES(err, expr) ((rc = expr) == (err) || (CHECK(!rc, #expr), 0))
@@ -274,7 +274,7 @@ void child()
 			E(fds_db_set_max_tables(ep->renv, maxdbs));
 		} else if (!strncmp(ptr, SCMP("fds_db_set_mapsize"))) {
 			void *tenv = NULL;
-			fds_size_t mapsize = 0;
+			fds::size_t mapsize = 0;
 			sscanf(ptr+SOFF("fds_db_set_mapsize"), "%p, %"FDS_SCNy(u), &tenv, &mapsize);
 			envpair *const ep = findenv(tenv);
 			E(fds_db_set_mapsize(ep->renv, mapsize));

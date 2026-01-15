@@ -110,26 +110,26 @@ using fds::internal::fds_db_cwalk;
 /*============================================================================
  * Public Copy Function Declarations
  *
- * These functions are also declared in lmdb.h as part of the public API.
+ * These functions are also declared in fds.h as part of the public API.
  * They are redeclared here for internal use within the library.
  *============================================================================*/
 
 /** @brief Copy an LMDB environment to the specified path.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_db_copy(FDS_db *env, const char *path);
 
 /** @brief Copy an LMDB environment to the specified path, with options.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 
 /** @brief Copy an LMDB environment to the specified file descriptor.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_db_copyfd(FDS_db *env, HANDLE fd);
 
 /** @brief Copy an LMDB environment to the specified file descriptor, with options.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);

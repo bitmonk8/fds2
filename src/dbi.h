@@ -32,52 +32,52 @@ struct FDS_cursor;
 /*============================================================================
  * Public DBI Function Declarations
  *
- * These functions are also declared in lmdb.h as part of the public API.
+ * These functions are also declared in fds.h as part of the public API.
  * They are redeclared here for internal use within the library.
  *============================================================================*/
 
 /** Open a database in the environment.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *dbi);
 
 /** Close a database handle.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 void fds_table_close(FDS_db *env, FDS_tid dbi);
 
 /** Retrieve the DB flags for a database handle.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags);
 
 /** Set a custom key comparison function for a database.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 /** Set a custom duplicate sort function for a database.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp);
 
 /** Set a relocation function for a database.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel);
 
 /** Set a context pointer for the relocation function.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx);
 
 /** Empty or delete+close a database.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del);
 
 /** Retrieve statistics for a database.
- * See lmdb.h for full documentation.
+ * See fds.h for full documentation.
  */
 int fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg);
 

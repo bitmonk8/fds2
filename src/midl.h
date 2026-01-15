@@ -27,7 +27,7 @@
 #ifndef _FDS_MIDL_H_
 #define _FDS_MIDL_H_
 
-#include "lmdb.h"
+#include "fds.h"
 
 #include <cstring>
 
@@ -44,7 +44,7 @@ namespace fds::internal {
 	/** A generic unsigned ID number. These were entryIDs in back-bdb.
 	 *	Preferably it should have the same size as a pointer.
 	 */
-typedef fds_size_t FDS_ID;
+typedef fds::size_t FDS_ID;
 
 	/** An IDL is an ID List, a sorted array of IDs. The first
 	 * element of the array is a counter for how many actual
