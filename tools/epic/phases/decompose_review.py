@@ -20,35 +20,41 @@ PARENT TASK:
 PROPOSED SUBTASKS (in execution order):
 {subtask_list}
 
-REVIEW CRITERIA:
-For each subtask, determine if it can compile independently:
-1. Assume all PRIOR subtasks have completed successfully
-2. Assume NO LATER subtasks have executed
-3. Would `please build` succeed after this subtask?
+ATOMICITY DEFINITION:
+- A task is ATOMIC if: the project is left in a workable state AND all task requirements are met
+- SMALL tasks: atomic + single commit
+- LARGE tasks: atomic overall, composed of multiple commits (each commit leaves project workable)
 
-SPECIFIC CHECKS:
-- Header changes: Does the subtask also update corresponding implementations?
-- Type renames: Does the subtask update ALL usages, not just declarations?
-- Namespace wrapping: Are declarations AND definitions wrapped together?
-- New dependencies: Does the dependency target exist before it's referenced?
+REVIEW CRITERIA:
+1. For SMALL subtasks: Can this be completed in a single commit that leaves the project buildable?
+2. For LARGE subtasks: Can this be decomposed into multiple commits where each leaves the project buildable?
+
+IMPORTANT: Do NOT reject a subtask just because it spans multiple files or requires multiple commits.
+LARGE subtasks will be further decomposed. Only reject if there is NO way to decompose the subtask
+into a sequence of buildable commits.
+
+SPECIFIC CHECKS (apply to the FINAL executed changes, not intermediate decomposition):
+- Header changes: Can header + implementation changes be grouped into buildable commits?
+- Type renames: Can the rename be done atomically OR staged through compatibility aliases?
+- Namespace wrapping: Can declarations AND definitions be wrapped in buildable increments?
+- New dependencies: Can dependencies be introduced before they are referenced?
 
 RESPONSE FORMAT:
 
-If all subtasks can compile independently:
+If the decomposition is valid (subtasks can be executed or further decomposed atomically):
 REVIEW_RESULT: APPROVED
 CONFIDENCE: HIGH|MEDIUM|LOW
 NOTES: <any observations>
 
-If any subtask cannot compile independently:
+If a subtask CANNOT be made atomic even with further decomposition:
 REVIEW_RESULT: REJECTED
 VIOLATIONS:
-- Subtask {{n}}: {{description}} - VIOLATION: {{why it cannot compile independently}}
-- Subtask {{m}}: {{description}} - VIOLATION: {{reason}}
+- Subtask {{n}}: {{description}} - VIOLATION: {{why this cannot be decomposed into buildable commits}}
 RESTRUCTURE_SUGGESTION:
-{{how to fix the decomposition - which subtasks to merge or reorder}}
+{{how to fix the decomposition}}
 """
 
-MAX_REVIEW_ITERATIONS = 2
+MAX_REVIEW_ITERATIONS = 5
 
 
 async def review_decomposition(

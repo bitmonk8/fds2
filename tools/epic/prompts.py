@@ -232,61 +232,69 @@ Be concise but thorough."""
 # Epic execution model context - used in magnitude/decomposition phases
 EPIC_EXECUTION_CONTEXT = """
 EPIC EXECUTION MODEL (critical for task sizing):
-- Epic runs build/lint/test automatically AFTER EACH SUBTASK completes
-- Each subtask MUST leave the codebase in a compilable, testable state
-- Subtasks cannot depend on later subtasks for compilation to succeed
+
+ATOMICITY DEFINITION:
+- A task is ATOMIC if: the project is left in a workable state AND all task requirements are met
+- SMALL tasks: atomic + single commit
+- LARGE tasks: atomic overall, composed of multiple commits (each commit leaves project workable)
+
+EXECUTION MODEL:
+- Epic runs build/lint/test automatically AFTER EACH COMMIT
+- SMALL subtasks execute as a single commit
+- LARGE subtasks are further decomposed into multiple commits
+- Each commit MUST leave the codebase in a compilable, testable state
 - Do NOT create trivially small subtasks (e.g., "add opening brace", "add closing brace")
-- A subtask should represent a coherent, meaningful code change
+- A subtask should represent a coherent, meaningful unit of work
 """
 
 ATOMICITY_EXAMPLES = """
 ATOMICITY CONSTRAINT (CRITICAL - READ CAREFULLY):
 
-For EACH subtask, mentally simulate:
-1. All prior subtasks completed and committed
-2. Execute ONLY this subtask
+REMEMBER: Atomicity does NOT mean "single commit". It means the project is left in a workable
+state with all task requirements met. LARGE tasks can span multiple commits.
+
+For SMALL subtasks (single commit), mentally simulate:
+1. All prior commits completed
+2. Execute ONLY this commit
 3. Run: please build && please lint && please test
-4. If ANY would fail → decomposition is INVALID, restructure
+4. If ANY would fail → restructure
 
-COMMON VIOLATIONS (do NOT create plans with these patterns):
+For LARGE subtasks (multiple commits), verify:
+1. The subtask CAN be decomposed into a sequence of commits
+2. Each commit in the sequence leaves the project buildable
+3. The final commit satisfies all subtask requirements
 
-❌ VIOLATION: Namespace/type changes split across subtasks
-   - Task 5: "Wrap headers in namespace X"
-   - Task 8: "Update implementations to use namespace X"
-   Problem: After task 5, implementations reference unqualified types → build fails
+VIOLATIONS (these apply to FINAL executed commits, not intermediate decomposition):
 
-✅ CORRECT: Group by compilation unit
-   - Task 5: "Wrap txn.h AND txn.cpp in namespace X"
-   - Task 6: "Wrap cursor.h AND cursor.cpp in namespace X"
+❌ VIOLATION: Single commit that breaks the build
+   - Commit: "Rename MDB_val to FDS_val in headers only"
+   Problem: Usages still reference old name → build fails
 
-❌ VIOLATION: Rename split from usage updates
-   - Task 3: "Rename MDB_val to FDS_val in headers"
-   - Task 7: "Update all usages of MDB_val to FDS_val"
-   Problem: After task 3, usages reference non-existent type → build fails
+✅ CORRECT: Atomic rename in one commit
+   - Commit: "Rename MDB_val to FDS_val everywhere"
 
-✅ CORRECT: Atomic rename
-   - Task 3: "Rename MDB_val to FDS_val everywhere"
+✅ ALSO CORRECT: Staged rename across commits (for LARGE tasks)
+   - Commit 1: "Add FDS_val as alias for MDB_val"
+   - Commit 2: "Update usages to FDS_val"
+   - Commit 3: "Remove MDB_val alias"
+   Each commit builds successfully.
 
-❌ VIOLATION: Add strict checking before fixes
-   - Task 2: "Enable -Werror flag"
-   - Task 5: "Fix warnings in module X"
-   Problem: After task 2, existing warnings become errors → build fails
+❌ VIOLATION: Interface change before implementation in same commit sequence
+   - Commit 1: "Add new parameter to function signature in header"
+   - Commit 2: "Update function implementation"
+   Problem: After commit 1, declaration/definition mismatch → build fails
 
-✅ CORRECT: Fix first, enable second
-   - Task 2: "Fix all warnings in codebase"
-   - Task 5: "Enable -Werror flag"
+✅ CORRECT: Change together in one commit
+   - Commit: "Add new parameter to function (header + implementation)"
 
-❌ VIOLATION: Interface change before implementation
-   - Task 4: "Add new parameter to function signature in header"
-   - Task 6: "Update function implementation to use new parameter"
-   Problem: After task 4, declaration/definition mismatch → build fails
+✅ ALSO CORRECT: Staged with default value (for LARGE tasks)
+   - Commit 1: "Add new parameter with default value (header + impl)"
+   - Commit 2: "Update callers to pass explicit value"
+   - Commit 3: "Remove default value"
+   Each commit builds successfully.
 
-✅ CORRECT: Change together
-   - Task 4: "Add new parameter to function (header + implementation)"
-
-GOLDEN RULE: If a change touches a .h file, the corresponding .cpp changes
-MUST be in the SAME subtask unless the header change is purely additive
-(new declarations that don't affect existing code).
+GOLDEN RULE: Every commit must leave the project in a buildable state.
+LARGE tasks achieve this through careful commit sequencing, not by cramming everything into one commit.
 """
 
 # Phase 3: Magnitude Analysis
