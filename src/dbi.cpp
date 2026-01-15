@@ -139,7 +139,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		return (flags & FDS_CREATE) ? FDS_INCOMPATIBLE : FDS_NOTFOUND;
 
 	/* Find the DB info */
-	int dbflag = DB_NEW|DB_VALID|DB_USRVALID;
+	int dbflag = static_cast<unsigned char>(DbStateFlags::New)|static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid);
 	FDS_val key;
 	key.mv_size = len;
 	key.mv_data = (void *)name;
@@ -175,7 +175,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 		data.mv_data = &dummy;
 		WITH_CURSOR_TRACKING(mc,
 			rc = fds::internal::cursor_put_inner(&mc, &key, &data, fromNodeFlags(NodeFlags::SubData)));
-		dbflag |= DB_DIRTY;
+		dbflag |= static_cast<unsigned char>(DbStateFlags::Dirty);
 	}
 
 	if (rc) {
@@ -230,7 +230,7 @@ void fds_table_close(FDS_db *env, FDS_tid dbi)
 int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 {
 	/* We could return the flags for the FREE_TID too but what's the point? */
-	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 	*flags = txn->mt_dbs[dbi].md_flags & PERSISTENT_FLAGS;
 	return FDS_SUCCESS;
@@ -246,13 +246,13 @@ int fds_table_flags(FDS_txn *txn, FDS_tid dbi, unsigned int *flags)
 int ESECT
 fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 {
-	if (!arg || !TXN_DBI_EXIST(txn, dbi, DB_VALID))
+	if (!arg || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
 
 	if (txn->mt_flags & FDS_TXN_BLOCKED)
 		return FDS_BAD_TXN;
 
-	if (txn->mt_dbflags[dbi] & DB_STALE) {
+	if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
 		FDS_cursor mc;
 		FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
@@ -270,7 +270,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
 int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_cmp = cmp;
@@ -282,7 +282,7 @@ int fds_set_compare(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
 int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_dcmp = cmp;
@@ -294,7 +294,7 @@ int fds_set_dupsort(FDS_txn *txn, FDS_tid dbi, FDS_cmp_func *cmp)
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
 int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_rel = rel;
@@ -306,7 +306,7 @@ int fds_set_relfunc(FDS_txn *txn, FDS_tid dbi, FDS_rel_func *rel)
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
 int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_relctx = ctx;
@@ -454,7 +454,7 @@ table_drop0(FDS_cursor *mc, int subs)
 // Internal: Opens cursor, calls table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
 int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 {
-	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY))
@@ -484,14 +484,14 @@ int fds_table_drop(FDS_txn *txn, FDS_tid dbi, int del)
 	if (del && dbi >= CORE_DBS) {
 		rc = del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, fromNodeFlags(NodeFlags::SubData));
 		if (!rc) {
-			txn->mt_dbflags[dbi] = DB_STALE;
+			txn->mt_dbflags[dbi] = static_cast<unsigned char>(DbStateFlags::Stale);
 			fds_table_close(txn->mt_env, dbi);
 		} else {
 			txn->mt_flags |= FDS_TXN_ERROR;
 		}
 	} else {
 		/* reset the DB record, mark it dirty */
-		txn->mt_dbflags[dbi] |= DB_DIRTY;
+		txn->mt_dbflags[dbi] |= static_cast<unsigned char>(DbStateFlags::Dirty);
 		txn->mt_dbs[dbi].md_depth = 0;
 		txn->mt_dbs[dbi].md_branch_pages = 0;
 		txn->mt_dbs[dbi].md_leaf_pages = 0;

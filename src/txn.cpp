@@ -266,10 +266,10 @@ txn_renew0(FDS_txn *txn)
 	for (unsigned int dbIdx = CORE_DBS; dbIdx < txn->mt_numdbs; dbIdx++) {
 		const uint16_t dbFlags = env->me_dbflags[dbIdx];
 		txn->mt_dbs[dbIdx].md_flags = dbFlags & PERSISTENT_FLAGS;
-		txn->mt_dbflags[dbIdx] = (dbFlags & FDS_VALID) ? DB_VALID|DB_USRVALID|DB_STALE : 0;
+		txn->mt_dbflags[dbIdx] = (dbFlags & FDS_VALID) ? static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid)|static_cast<unsigned char>(DbStateFlags::Stale) : 0;
 	}
-	txn->mt_dbflags[MAIN_TID] = DB_VALID|DB_USRVALID;
-	txn->mt_dbflags[FREE_TID] = DB_VALID;
+	txn->mt_dbflags[MAIN_TID] = static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid);
+	txn->mt_dbflags[FREE_TID] = static_cast<unsigned char>(DbStateFlags::Valid);
 
 	int rc;
 	if (env->me_flags & FDS_FATAL_ERROR) {
@@ -398,7 +398,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
 		/* Copy parent's mt_dbflags, but clear DB_NEW */
 		for (unsigned int dbIdx = 0; dbIdx < txn->mt_numdbs; dbIdx++)
-			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~DB_NEW;
+			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~static_cast<unsigned char>(DbStateFlags::New);
 		rc = 0;
 		FDS_ntxn *const ntxn = (FDS_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
@@ -482,7 +482,7 @@ dbis_update(FDS_txn *txn, int keep)
 	unsigned char *const tdbflags = txn->mt_dbflags;
 
 	for (int i = static_cast<int>(n); --i >= CORE_DBS;) {
-		if (tdbflags[i] & DB_NEW) {
+		if (tdbflags[i] & static_cast<unsigned char>(DbStateFlags::New)) {
 			if (keep) {
 				env->me_dbflags[i] = txn->mt_dbs[i].md_flags | FDS_VALID;
 			} else {
@@ -747,7 +747,7 @@ txn_commit_inner(FDS_txn *txn)
 		parent->mt_dbflags[MAIN_TID] = txn->mt_dbflags[MAIN_TID];
 		for (unsigned int dbIdx = CORE_DBS; dbIdx < txn->mt_numdbs; dbIdx++) {
 			/* preserve parent's DB_NEW status */
-			const unsigned int preservedNew = parent->mt_dbflags[dbIdx] & DB_NEW;
+			const unsigned int preservedNew = parent->mt_dbflags[dbIdx] & static_cast<unsigned char>(DbStateFlags::New);
 			parent->mt_dbflags[dbIdx] = txn->mt_dbflags[dbIdx] | preservedNew;
 		}
 
@@ -878,7 +878,7 @@ txn_commit_inner(FDS_txn *txn)
 		FDS_val data;
 		data.mv_size = sizeof(FDS_dbi);
 		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
-			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
+			if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Dirty)) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
 					txn_abort_inner(txn);
 					return FDS_BAD_DBI;

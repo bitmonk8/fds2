@@ -892,7 +892,7 @@ cursor_touch(FDS_cursor *mc)
 {
 	int rc = FDS_SUCCESS;
 
-	if (mc->mc_dbi >= CORE_DBS && !(*mc->mc_dbflag & (DB_DIRTY|DB_DUPDATA))) {
+	if (mc->mc_dbi >= CORE_DBS && !(*mc->mc_dbflag & (static_cast<unsigned char>(DbStateFlags::Dirty)|static_cast<unsigned char>(DbStateFlags::DupData)))) {
 		/* Touch DB record of named DB */
 		FDS_cursor mc2;
 		FDS_xcursor mcx;
@@ -902,7 +902,7 @@ cursor_touch(FDS_cursor *mc)
 		rc = page_search(&mc2, &mc->mc_dbx->md_name, FDS_PS_MODIFY);
 		if (rc)
 			 return rc;
-		*mc->mc_dbflag |= DB_DIRTY;
+		*mc->mc_dbflag |= static_cast<unsigned char>(DbStateFlags::Dirty);
 	}
 	mc->mc_top = 0;
 	if (mc->mc_snum) {
@@ -1038,7 +1038,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		cursor_push(mc, np);
 		mc->mc_db->md_root = np->mp_pgno;
 		mc->mc_db->md_depth++;
-		*mc->mc_dbflag |= DB_DIRTY;
+		*mc->mc_dbflag |= static_cast<unsigned char>(DbStateFlags::Dirty);
 		if ((mc->mc_db->md_flags & (FDS_DUPSORT|FDS_DUPFIXED))
 			== FDS_DUPFIXED)
 			MP_FLAGS(np) |= to_uint16(PageFlags::Leaf2);
@@ -1735,7 +1735,7 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 	} else {
 		mc->mc_xcursor = nullptr;
 	}
-	if (*mc->mc_dbflag & DB_STALE) {
+	if (*mc->mc_dbflag & static_cast<unsigned char>(DbStateFlags::Stale)) {
 		page_search(mc, nullptr, FDS_PS_ROOTONLY);
 	}
 }
@@ -1751,7 +1751,7 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 	FDS_cursor	*mc;
 	size_t size = sizeof(FDS_cursor);
 
-	if (!ret || !TXN_DBI_EXIST(txn, dbi, DB_VALID))
+	if (!ret || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
 
 	if (txn->mt_flags & FDS_TXN_BLOCKED)
@@ -1786,7 +1786,7 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 int
 fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 {
-	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, DB_VALID))
+	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
 
 	if ((mc->mc_flags & CursorFlags::Untrack) || txn->mt_cursors)

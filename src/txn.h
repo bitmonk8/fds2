@@ -111,14 +111,6 @@ constexpr bool operator!(DbStateFlags a) noexcept {
 
 // Bring DbStateFlags into global scope for backward compatibility
 using fds::internal::DbStateFlags;
-
-/** Backward compatibility macros */
-#define DB_DIRTY	static_cast<unsigned char>(DbStateFlags::Dirty)
-#define DB_STALE	static_cast<unsigned char>(DbStateFlags::Stale)
-#define DB_NEW		static_cast<unsigned char>(DbStateFlags::New)
-#define DB_VALID	static_cast<unsigned char>(DbStateFlags::Valid)
-#define DB_USRVALID	static_cast<unsigned char>(DbStateFlags::UsrValid)
-#define DB_DUPDATA	static_cast<unsigned char>(DbStateFlags::DupData)
 /** @} */
 
 /*============================================================================

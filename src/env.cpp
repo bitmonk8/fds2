@@ -263,7 +263,7 @@ static void audit(FDS_txn *txn)
 	FDS_ID count = 0;
 	for (FDS_tid i = 0; i < txn->mt_numdbs; i++) {
 		FDS_xcursor mx;
-		if (!(txn->mt_dbflags[i] & DB_VALID))
+		if (!(txn->mt_dbflags[i] & static_cast<unsigned char>(DbStateFlags::Valid)))
 			continue;
 		cursor_init(&mc, txn, i, &mx);
 		if (txn->mt_dbs[i].md_root == P_INVALID)

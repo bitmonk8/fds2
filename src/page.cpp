@@ -247,7 +247,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 	if (all) {
 		/* Mark dirty root pages */
 		for (unsigned i = 0; i < txn->mt_numdbs; i++) {
-			if (txn->mt_dbflags[i] & DB_DIRTY) {
+			if (txn->mt_dbflags[i] & static_cast<unsigned char>(DbStateFlags::Dirty)) {
 				const pgno_t pgno = txn->mt_dbs[i].md_root;
 				if (pgno == P_INVALID)
 					continue;
@@ -1150,7 +1150,7 @@ page_search(FDS_cursor *mc, FDS_val *key, int flags)
 		return FDS_BAD_TXN;
 	} else {
 		/* Make sure we're using an up-to-date root */
-		if (*mc->mc_dbflag & DB_STALE) {
+		if (*mc->mc_dbflag & static_cast<unsigned char>(DbStateFlags::Stale)) {
 				FDS_cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return FDS_BAD_DBI;
@@ -1180,7 +1180,7 @@ page_search(FDS_cursor *mc, FDS_val *key, int flags)
 						return FDS_INCOMPATIBLE;
 					memcpy(mc->mc_db, data.mv_data, sizeof(FDS_dbi));
 				}
-				*mc->mc_dbflag &= ~DB_STALE;
+				*mc->mc_dbflag &= ~static_cast<unsigned char>(DbStateFlags::Stale);
 		}
 		const pgno_t root = mc->mc_db->md_root;
 

@@ -585,7 +585,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 
 	DPRINTF(("===> get db %u key [%s]", dbi, DKEY(key)));
 
-	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	if (txn->mt_flags & FDS_TXN_BLOCKED)
@@ -700,7 +700,7 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 	}
 	DPRINTF(("Sub-db -%u root page %" Yu, mx->mx_cursor.mc_dbi,
 		mx->mx_db.md_root));
-	mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
+	mx->mx_dbflag = static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid)|static_cast<unsigned char>(DbStateFlags::DupData);
 	if (NEED_CMP_CLONG(mx->mx_dbx.md_cmp, mx->mx_db.md_pad))
 		mx->mx_dbx.md_cmp = cmp_clong;
 }
@@ -731,7 +731,7 @@ xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 		mx->mx_cursor.mc_top = 0;
 		mx->mx_cursor.mc_flags |= CursorFlags::Initialized;
 		mx->mx_cursor.mc_ki[0] = 0;
-		mx->mx_dbflag = DB_VALID|DB_USRVALID|DB_DUPDATA;
+		mx->mx_dbflag = static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid)|static_cast<unsigned char>(DbStateFlags::DupData);
 #if UINT_MAX < FDS_SIZE_MAX	/* matches xcursor_init1:NEED_CMP_CLONG() */
 		mx->mx_dbx.md_cmp = src_mx->mx_dbx.md_cmp;
 #endif
@@ -763,7 +763,7 @@ fds_del(FDS_txn *txn, FDS_tid dbi,
 {
 	DKBUF;
 	DDBUF;
-	if (!key || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!key || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	if (txn->mt_flags & (FDS_TXN_RDONLY|FDS_TXN_BLOCKED))
@@ -799,7 +799,7 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 	DKBUF;
 	DDBUF;
 
-	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, DB_USRVALID))
+	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	if (flags & ~(FDS_NOOVERWRITE|FDS_NODUPDATA|FDS_RESERVE|FDS_APPEND|FDS_APPENDDUP))
