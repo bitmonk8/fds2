@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import shutil
 import subprocess
 from datetime import datetime
@@ -12,7 +11,6 @@ from typing import Callable, Optional
 from .claude_client import ClaudeClient, ClaudeInvocationError, ErrorCategory
 from .event_emitter import EventEmitter
 from .logging_emitter import LoggingEmitter
-from .logging_setup import log_section
 from .state import (
     EpicState,
     Phase,
@@ -30,8 +28,6 @@ from .phases import (
     run_decompose,
     run_execute,
 )
-
-logger = logging.getLogger("epic")
 
 PHASE_ORDER = [
     Phase.REQUIREMENTS_CAPTURE,
@@ -96,7 +92,7 @@ class Orchestrator:
             )
 
         self._environment_verified = True
-        logger.debug("Pre-flight environment check passed")
+        self.emitter.log_message("DEBUG", "Pre-flight environment check passed")
 
     async def run(
         self,
@@ -115,7 +111,7 @@ class Orchestrator:
         if requirements_doc_path:
             state.problem.requirements_document_path = requirements_doc_path
             state.phase = Phase.SETUP  # Skip REQUIREMENTS_CAPTURE
-            logger.info(f"Requirements pre-captured: {requirements_doc_path}")
+            self.emitter.activity_update(f"Requirements pre-captured: {requirements_doc_path}")
 
         save_state(state, self.project_root)
         await self._run_from_state(state)
@@ -133,7 +129,7 @@ class Orchestrator:
             state.error.phase = None
             state.error.recoverable = None
 
-        logger.info(f"Resuming from phase: {state.phase.value}")
+        self.emitter.activity_update(f"Resuming from phase: {state.phase.value}")
         await self._run_from_state(state)
 
     async def run_subtask(self, task_id: str) -> None:
@@ -152,7 +148,7 @@ class Orchestrator:
         try:
             while state.status == Status.RUNNING:
                 save_state(state, self.project_root)
-                logger.debug(f"Entering phase: {state.phase.value}")
+                self.emitter.log_message("DEBUG", f"Entering phase: {state.phase.value}")
 
                 phase_index = (
                     PHASE_ORDER.index(state.phase)
@@ -174,10 +170,11 @@ class Orchestrator:
                         self.claude,
                         self.user_input_fn,
                         self.user_output_fn,
+                        self.emitter,
                     )
 
                 elif state.phase == Phase.SETUP:
-                    await run_setup(state, self.project_root, self.claude)
+                    await run_setup(state, self.project_root, self.claude, self.emitter)
 
                 elif state.phase == Phase.REQUIREMENTS:
                     await run_requirements(
@@ -186,13 +183,14 @@ class Orchestrator:
                         self.claude,
                         self.user_input_fn,
                         self.user_output_fn,
+                        self.emitter,
                     )
 
                 elif state.phase == Phase.RESEARCH:
-                    await run_research(state, self.project_root, self.claude)
+                    await run_research(state, self.project_root, self.claude, self.emitter)
 
                 elif state.phase == Phase.MAGNITUDE:
-                    await run_magnitude(state, self.project_root, self.claude)
+                    await run_magnitude(state, self.project_root, self.claude, self.emitter)
 
                 elif state.phase == Phase.DECOMPOSE:
                     await run_decompose(
@@ -211,13 +209,13 @@ class Orchestrator:
                 )
                 # Use current_phase (captured before execution) not state.phase (may have changed)
                 self.emitter.phase_completed(current_phase.value, duration_ms, task_id)
-                logger.debug(f"Completed phase: {current_phase.value}, status: {state.status.value}")
+                self.emitter.log_message("DEBUG", f"Completed phase: {current_phase.value}, status: {state.status.value}")
                 save_state(state, self.project_root)
 
             # Task completed
             if state.status == Status.COMPLETED:
-                logger.info("Task completed successfully")
-                logger.debug(f"Final state: branch={state.branch}, commit={state.execution.commit_hash}")
+                self.emitter.activity_update("Task completed successfully")
+                self.emitter.log_message("DEBUG", f"Final state: branch={state.branch}, commit={state.execution.commit_hash}")
                 self._emit_state_update(state)
                 if not state.is_subtask():
                     self.user_output_fn(f"\nTask completed. Branch: {state.branch}\n")

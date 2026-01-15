@@ -40,7 +40,6 @@ from .events import (
     VerifyStepCompleted,
     VerifyStepStarted,
 )
-from .log_handler import TUILogHandler
 from .widgets import SummaryPanel, TaskTreePanel, WorkLog
 from ..state import cleanup_state_file
 
@@ -100,7 +99,6 @@ class EpicApp(App):
         self.resume = resume
         self.requirements_doc_path = requirements_doc_path
         self.started_at = datetime.now()
-        self._tui_log_handler: Optional[TUILogHandler] = None
         # Initial token counts from interactive capture
         self._initial_input_tokens = initial_input_tokens
         self._initial_output_tokens = initial_output_tokens
@@ -141,6 +139,11 @@ class EpicApp(App):
         # to ensure UI has meaningful content (fixes empty screenshots)
 
     def _setup_logging(self) -> None:
+        """Remove console handlers when TUI is active.
+
+        Log output goes through the emitter system now, not Python logging.
+        We just need to silence console output to avoid interference with TUI.
+        """
         logger = logging.getLogger("epic")
 
         # Remove console handlers, keep file handler
@@ -154,12 +157,6 @@ class EpicApp(App):
 
         for handler in handlers_to_remove:
             logger.removeHandler(handler)
-
-        # Add TUI handler
-        self._tui_log_handler = TUILogHandler(self)
-        self._tui_log_handler.setLevel(logging.INFO)
-        self._tui_log_handler.setFormatter(logging.Formatter("%(message)s"))
-        logger.addHandler(self._tui_log_handler)
 
     def _start_orchestrator(self) -> None:
         """Start orchestrator as async task."""

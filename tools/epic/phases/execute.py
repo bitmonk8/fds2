@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import logging
 import os
 import re
 import subprocess
 import sys
+import traceback
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
-from ..logging_setup import log_subprocess, log_code_block, log_exception
 from ..prompts import (
     EXECUTE_ANALYZE,
     EXECUTE_IMPLEMENT,
@@ -27,8 +26,6 @@ from ..prompts import (
     build_context_section,
 )
 from ..state import EpicState, Status
-
-logger = logging.getLogger("epic")
 
 
 def write_temp_file(project_root: Path, name: str, content: str) -> Path:
@@ -45,13 +42,14 @@ def write_temp_file(project_root: Path, name: str, content: str) -> Path:
     return filepath
 
 
-def rollback_changes(project_root: Path) -> None:
+def rollback_changes(project_root: Path, emitter: "EventEmitter | None" = None) -> None:
     """Discard all uncommitted changes to restore working directory to last commit.
 
     This is called when execution fails to prevent broken changes from affecting
     subsequent tasks.
     """
-    logger.info("  → Rolling back uncommitted changes...")
+    if emitter:
+        emitter.activity_update("Rolling back uncommitted changes...")
 
     # Discard all changes to tracked files
     result = subprocess.run(
@@ -60,10 +58,12 @@ def rollback_changes(project_root: Path) -> None:
         text=True,
         cwd=project_root,
     )
-    log_subprocess(["git", "checkout", "."], result.returncode, result.stdout, result.stderr)
+    if emitter:
+        emitter.subprocess_completed(["git", "checkout", "."], result.returncode, result.stdout, result.stderr)
 
     if result.returncode != 0:
-        logger.warning(f"  → git checkout failed: {result.stderr}")
+        if emitter:
+            emitter.log_message("WARNING", f"git checkout failed: {result.stderr}")
 
     # Remove untracked files (but not ignored ones)
     result = subprocess.run(
@@ -72,12 +72,15 @@ def rollback_changes(project_root: Path) -> None:
         text=True,
         cwd=project_root,
     )
-    log_subprocess(["git", "clean", "-fd"], result.returncode, result.stdout, result.stderr)
+    if emitter:
+        emitter.subprocess_completed(["git", "clean", "-fd"], result.returncode, result.stdout, result.stderr)
 
     if result.returncode != 0:
-        logger.warning(f"  → git clean failed: {result.stderr}")
+        if emitter:
+            emitter.log_message("WARNING", f"git clean failed: {result.stderr}")
 
-    logger.info("  → Rollback complete")
+    if emitter:
+        emitter.activity_update("Rollback complete")
 
 
 async def run_execute(
@@ -99,7 +102,8 @@ async def run_execute(
     On failure, all uncommitted changes are rolled back to prevent broken code
     from affecting subsequent tasks.
     """
-    logger.info("Phase 5: Execution")
+    if emitter:
+        emitter.activity_update("Phase 5: Execution")
     task_id = state.task_id
 
     requirements_text = format_requirements(state.problem.requirements)
@@ -113,7 +117,8 @@ async def run_execute(
     # Wrap execution in try/except to rollback on failure
     try:
         # 5a: Analysis and solution documentation
-        logger.info("  → 5a: Analyzing and documenting solution...")
+        if emitter:
+            emitter.activity_update("5a: Analyzing and documenting solution...")
         sub_phase_start = datetime.now()
         if emitter:
             emitter.execute_sub_phase_started(task_id, "Analyze")
@@ -130,7 +135,8 @@ async def run_execute(
             emitter.execute_sub_phase_completed(task_id, "Analyze", duration_ms)
 
         # 5a+: Feasibility check
-        logger.info("  → 5a+: Checking subtask feasibility...")
+        if emitter:
+            emitter.activity_update("5a+: Checking subtask feasibility...")
         sibling_tasks = "\n".join(f"- {s}" for s in state.sibling_descriptions) if state.sibling_descriptions else "(none)"
 
         feasibility_prompt = EXECUTE_FEASIBILITY_CHECK.format(
@@ -151,16 +157,19 @@ async def run_execute(
                 f"Recommendation: {recommendation}"
             )
 
-        logger.info("  → Feasibility confirmed, proceeding with implementation")
+        if emitter:
+            emitter.activity_update("Feasibility confirmed, proceeding with implementation")
         implementation_summary = ""
 
         while state.execution.verification_attempts < state.execution.max_verification_attempts:
             state.execution.verification_attempts += 1
             attempt = state.execution.verification_attempts
-            logger.info(f"  → Attempt {attempt}/{state.execution.max_verification_attempts}")
+            if emitter:
+                emitter.activity_update(f"Attempt {attempt}/{state.execution.max_verification_attempts}")
 
             # 5b: Implementation
-            logger.info("  → 5b: Implementing solution...")
+            if emitter:
+                emitter.activity_update("5b: Implementing solution...")
             sub_phase_start = datetime.now()
             if emitter:
                 emitter.execute_sub_phase_started(task_id, "Implement")
@@ -172,7 +181,8 @@ async def run_execute(
                 emitter.execute_sub_phase_completed(task_id, "Implement", duration_ms)
 
             # 5b+: Quick build check (early failure detection)
-            logger.info("  → 5b+: Quick build check...")
+            if emitter:
+                emitter.activity_update("5b+: Quick build check...")
             sub_phase_start_build = datetime.now()
             if emitter:
                 emitter.execute_sub_phase_started(task_id, "QuickBuild")
@@ -220,7 +230,8 @@ async def run_execute(
                     )
                 else:
                     # Implementation bug - continue to fix cycle
-                    logger.warning(f"  → Build failed: {error_summary[:100]}...")
+                    if emitter:
+                        emitter.log_message("WARNING", f"Build failed: {error_summary[:100]}...")
                     if attempt < state.execution.max_verification_attempts:
                         failures_file = write_temp_file(
                             project_root, "quick_build_failure.txt",
@@ -236,10 +247,12 @@ async def run_execute(
                     else:
                         raise ExecuteError(f"Build failed after {attempt} attempts: {error_summary}")
 
-            logger.info("  → Build passed, proceeding to verification")
+            if emitter:
+                emitter.activity_update("Build passed, proceeding to verification")
 
             # 5c: Verify task requirements
-            logger.info("  → 5c: Verifying task requirements...")
+            if emitter:
+                emitter.activity_update("5c: Verifying task requirements...")
             sub_phase_start = datetime.now()
             if emitter:
                 emitter.execute_sub_phase_started(task_id, "Verify")
@@ -254,9 +267,11 @@ async def run_execute(
 
             # Check if VERIFIED appears anywhere in response (Claude may include preamble)
             if "VERIFIED" not in task_verification.upper():
-                logger.warning(f"  → Task verification failed: {task_verification[:100]}...")
+                if emitter:
+                    emitter.log_message("WARNING", f"Task verification failed: {task_verification[:100]}...")
                 if attempt < state.execution.max_verification_attempts:
-                    logger.info("  → 5e: Fixing issues...")
+                    if emitter:
+                        emitter.activity_update("5e: Fixing issues...")
                     failures_file = write_temp_file(
                         project_root, "task_verification_failure.txt", task_verification
                     )
@@ -271,13 +286,16 @@ async def run_execute(
                     raise ExecuteError(f"Task verification failed after {attempt} attempts: {task_verification}")
 
             # 5d: Verify project requirements
-            logger.info("  → 5d: Verifying project requirements...")
+            if emitter:
+                emitter.activity_update("5d: Verifying project requirements...")
             project_failures = verify_project_requirements(project_root, task_id, emitter)
 
             if project_failures:
-                logger.warning(f"  → Project verification failed: {project_failures[:200]}...")
+                if emitter:
+                    emitter.log_message("WARNING", f"Project verification failed: {project_failures[:200]}...")
                 if attempt < state.execution.max_verification_attempts:
-                    logger.info("  → 5e: Fixing project issues...")
+                    if emitter:
+                        emitter.activity_update("5e: Fixing project issues...")
                     failures_file = write_temp_file(
                         project_root, "project_verification_failure.txt", project_failures
                     )
@@ -298,7 +316,8 @@ async def run_execute(
             break
 
         # 5f: Commit
-        logger.info("  → 5f: Generating commit message...")
+        if emitter:
+            emitter.activity_update("5f: Generating commit message...")
         sub_phase_start = datetime.now()
         if emitter:
             emitter.execute_sub_phase_started(task_id, "Commit")
@@ -309,21 +328,24 @@ async def run_execute(
         response = await claude.invoke(prompt, continue_session=True)
         commit_message = parse_commit_message(response.result)
 
-        logger.info("  → Committing changes...")
-        commit_hash = perform_commit(commit_message, project_root)
+        if emitter:
+            emitter.activity_update("Committing changes...")
+        commit_hash = perform_commit(commit_message, project_root, emitter)
         state.execution.commit_hash = commit_hash
         if emitter:
             duration_ms = int((datetime.now() - sub_phase_start).total_seconds() * 1000)
             emitter.execute_sub_phase_completed(task_id, "Commit", duration_ms)
 
         state.status = Status.COMPLETED
-        logger.info(f"  → Committed: {commit_hash[:8]}")
+        if emitter:
+            emitter.activity_update(f"Committed: {commit_hash[:8]}")
 
     except Exception as e:
         # Rollback uncommitted changes to prevent broken code from affecting
         # subsequent tasks when this one fails
-        logger.warning(f"  → Execution failed: {e}")
-        rollback_changes(project_root)
+        if emitter:
+            emitter.log_message("WARNING", f"Execution failed: {e}")
+        rollback_changes(project_root, emitter)
         raise
 
 
@@ -345,7 +367,8 @@ def verify_project_requirements(
     ]
 
     for name, cmd in commands:
-        logger.debug(f"Running {name} verification...")
+        if emitter:
+            emitter.log_message("DEBUG", f"Running {name} verification...")
 
         # Emit start event
         if emitter and task_id:
@@ -363,8 +386,6 @@ def verify_project_requirements(
         # Log subprocess to both file and TUI
         if emitter:
             emitter.subprocess_completed(cmd, result.returncode, result.stdout, result.stderr)
-        else:
-            log_subprocess(cmd, result.returncode, result.stdout, result.stderr)
         success = result.returncode == 0
 
         # Emit completion event
@@ -372,11 +393,13 @@ def verify_project_requirements(
             emitter.verify_step_completed(task_id, name, success, duration_ms)
 
         if not success:
-            logger.debug(f"{name} verification failed")
+            if emitter:
+                emitter.log_message("DEBUG", f"{name} verification failed")
             # Return immediately on first failure - no point running subsequent steps
             return f"{name} failed:\n{result.stdout}\n{result.stderr}"
 
-        logger.debug(f"{name} verification passed")
+        if emitter:
+            emitter.log_message("DEBUG", f"{name} verification passed")
 
     return None
 
@@ -391,7 +414,7 @@ def parse_commit_message(response: str) -> str:
     return response.strip()
 
 
-def cleanup_windows_reserved_files(project_root: Path) -> None:
+def cleanup_windows_reserved_files(project_root: Path, emitter: "EventEmitter | None" = None) -> None:
     """Delete Windows reserved filenames that Claude Code may create.
 
     On Windows, names like NUL, CON, PRN, AUX, COM1-9, LPT1-9 are reserved
@@ -420,17 +443,20 @@ def cleanup_windows_reserved_files(project_root: Path) -> None:
                     # Use UNC path to delete Windows reserved files
                     unc_path = rf"\\?\{filepath.resolve()}"
                     os.remove(unc_path)
-                    logger.debug(f"Deleted Windows reserved file: {filepath}")
+                    if emitter:
+                        emitter.log_message("DEBUG", f"Deleted Windows reserved file: {filepath}")
                 except OSError as e:
-                    logger.warning(f"Failed to delete reserved file {filepath}: {e}")
+                    if emitter:
+                        emitter.log_message("WARNING", f"Failed to delete reserved file {filepath}: {e}")
 
 
-def perform_commit(message: str, project_root: Path) -> str:
+def perform_commit(message: str, project_root: Path, emitter: "EventEmitter | None" = None) -> str:
     """Stage all changes and commit. Returns commit hash."""
     # Clean up Windows reserved files before staging
-    cleanup_windows_reserved_files(project_root)
+    cleanup_windows_reserved_files(project_root, emitter)
 
-    logger.debug("Staging all changes...")
+    if emitter:
+        emitter.log_message("DEBUG", "Staging all changes...")
     # Stage all changes
     result = subprocess.run(
         ["git", "add", "-A"],
@@ -438,10 +464,13 @@ def perform_commit(message: str, project_root: Path) -> str:
         text=True,
         cwd=project_root,
     )
-    log_subprocess(["git", "add", "-A"], result.returncode, result.stdout, result.stderr)
+    if emitter:
+        emitter.subprocess_completed(["git", "add", "-A"], result.returncode, result.stdout, result.stderr)
     if result.returncode != 0:
         err = ExecuteError(f"git add failed: {result.stderr}")
-        log_exception(err, "git add failed")
+        if emitter:
+            tb = traceback.format_exception(type(err), err, err.__traceback__)
+            emitter.exception_logged(type(err).__name__, str(err), "git add failed", "".join(tb))
         raise err
 
     # Check if there are changes to commit
@@ -453,7 +482,8 @@ def perform_commit(message: str, project_root: Path) -> str:
     )
     if result.returncode == 0:
         # No changes staged - Claude Code may have already committed
-        logger.debug("No staged changes, getting current HEAD")
+        if emitter:
+            emitter.log_message("DEBUG", "No staged changes, getting current HEAD")
         # Return the current HEAD as the commit hash
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -464,18 +494,22 @@ def perform_commit(message: str, project_root: Path) -> str:
         return result.stdout.strip()
 
     # Commit
-    logger.debug("Committing changes...")
-    log_code_block(message, "")
+    if emitter:
+        emitter.log_message("DEBUG", "Committing changes...")
+        emitter.log_message("INFO", f"Commit message:\n{message}")
     result = subprocess.run(
         ["git", "commit", "-m", message],
         capture_output=True,
         text=True,
         cwd=project_root,
     )
-    log_subprocess(["git", "commit", "-m", "..."], result.returncode, result.stdout, result.stderr)
+    if emitter:
+        emitter.subprocess_completed(["git", "commit", "-m", "..."], result.returncode, result.stdout, result.stderr)
     if result.returncode != 0:
         err = ExecuteError(f"git commit failed: {result.stderr}")
-        log_exception(err, "git commit failed")
+        if emitter:
+            tb = traceback.format_exception(type(err), err, err.__traceback__)
+            emitter.exception_logged(type(err).__name__, str(err), "git commit failed", "".join(tb))
         raise err
 
     # Get commit hash
@@ -486,7 +520,8 @@ def perform_commit(message: str, project_root: Path) -> str:
         cwd=project_root,
     )
     commit_hash = result.stdout.strip()
-    logger.debug(f"Commit created: {commit_hash}")
+    if emitter:
+        emitter.log_message("DEBUG", f"Commit created: {commit_hash}")
     return commit_hash
 
 

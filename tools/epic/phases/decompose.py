@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import logging
 import re
+import traceback
 from pathlib import Path
 from typing import TYPE_CHECKING, Tuple, List, Callable, Coroutine, Any
 
@@ -11,14 +11,11 @@ if TYPE_CHECKING:
     from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
-from ..logging_setup import log_exception
 from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, EPIC_EXECUTION_CONTEXT, ATOMICITY_EXAMPLES, format_requirements
 from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
 from .execute import write_temp_file, InfeasibleSubtaskError
 from .magnitude import run_magnitude
 from .decompose_review import review_decomposition, MAX_REVIEW_ITERATIONS, DecomposeReviewError
-
-logger = logging.getLogger("epic")
 
 MAX_REPLAN_ATTEMPTS = 5  # How many times to try re-planning after failures
 MAX_PARENT_VERIFY_ATTEMPTS = 2  # How many times to amend plan before failing
@@ -54,20 +51,20 @@ async def run_decompose(
     Break down into 2-10 subtasks and recursively execute each.
     Includes re-planning capability if subtasks fail.
     """
-    logger.info("Phase 4: Decomposing task")
+    emitter.activity_update("Phase 4: Decomposing task")
 
     replan_attempts = 0
 
     # If subtasks already exist (resuming), skip decomposition
     if not state.subtasks:
-        await _create_initial_subtasks(state, project_root, claude)
+        await _create_initial_subtasks(state, project_root, claude, emitter)
     else:
-        logger.info(f"  → Resuming with {len(state.subtasks)} existing subtasks")
+        emitter.activity_update(f"Resuming with {len(state.subtasks)} existing subtasks")
 
     # Plan entire tree before execution (recursive magnitude + decompose)
-    logger.info("  → Planning subtask tree...")
+    emitter.activity_update("Planning subtask tree...")
     await _plan_all_recursively(state, project_root, claude, emitter)
-    logger.info("  → Planning complete, starting execution")
+    emitter.activity_update("Planning complete, starting execution")
 
     # Emit all planned subtasks so tree view can populate EXECUTE section
     all_subtasks = _collect_all_subtasks(state)
@@ -80,7 +77,7 @@ async def run_decompose(
 
         for i, subtask_entry in enumerate(state.subtasks):
             if subtask_entry.status == Status.COMPLETED:
-                logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description[:50]}...\" → SKIPPED (completed)")
+                emitter.activity_update(f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description[:50]}...\" → SKIPPED (completed)")
                 continue
 
             all_done = False
@@ -90,8 +87,8 @@ async def run_decompose(
                 failed_subtask = subtask_entry
                 break
 
-            logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → RUNNING")
-            logger.debug(f"Subtask ID: {subtask_entry.task_id}")
+            emitter.activity_update(f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → RUNNING")
+            emitter.log_message("DEBUG", f"Subtask ID: {subtask_entry.task_id}")
             subtask_entry.status = Status.RUNNING
             save_state(state, project_root)
             emitter.subtask_started(
@@ -106,23 +103,25 @@ async def run_decompose(
                 await run_subtask_fn(subtask_entry.task_id, project_root)
                 subtask_entry.status = Status.COMPLETED
                 subtask_entry.failure_reason = ""
-                logger.info(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
+                emitter.activity_update(f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → COMPLETED")
                 emitter.subtask_completed(subtask_entry.task_id, "COMPLETED")
             except InfeasibleSubtaskError as e:
                 # Infeasible subtasks should trigger immediate replan, not retry
-                log_exception(e, f"Subtask infeasible: {subtask_entry.description}")
+                tb = traceback.format_exception(type(e), e, e.__traceback__)
+                emitter.exception_logged(type(e).__name__, str(e), f"Subtask infeasible: {subtask_entry.description}", "".join(tb))
                 subtask_entry.status = Status.FAILED
                 subtask_entry.failure_reason = f"INFEASIBLE: {str(e)}"
-                logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → INFEASIBLE")
+                emitter.log_message("ERROR", f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → INFEASIBLE")
                 emitter.subtask_completed(subtask_entry.task_id, "INFEASIBLE")
                 save_state(state, project_root)
                 failed_subtask = subtask_entry
                 break
             except Exception as e:
-                log_exception(e, f"Subtask failed: {subtask_entry.description}")
+                tb = traceback.format_exception(type(e), e, e.__traceback__)
+                emitter.exception_logged(type(e).__name__, str(e), f"Subtask failed: {subtask_entry.description}", "".join(tb))
                 subtask_entry.status = Status.FAILED
                 subtask_entry.failure_reason = str(e)
-                logger.error(f"  [{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → FAILED: {e}")
+                emitter.log_message("ERROR", f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → FAILED: {e}")
                 emitter.subtask_completed(subtask_entry.task_id, "FAILED")
                 save_state(state, project_root)
                 failed_subtask = subtask_entry
@@ -139,7 +138,7 @@ async def run_decompose(
                     f"Parent objectives not met after {MAX_PARENT_VERIFY_ATTEMPTS} verification cycles"
                 )
 
-            logger.info(f"  → Verifying parent objectives (attempt {state.parent_verify_attempts}/{MAX_PARENT_VERIFY_ATTEMPTS})")
+            emitter.activity_update(f"Verifying parent objectives (attempt {state.parent_verify_attempts}/{MAX_PARENT_VERIFY_ATTEMPTS})")
             emitter.parent_verify_started(
                 state.task_id,
                 state.parent_verify_attempts,
@@ -157,11 +156,11 @@ async def run_decompose(
             )
 
             if result_type == "OBJECTIVES_MET":
-                logger.info("  → Parent objectives verified")
+                emitter.activity_update("Parent objectives verified")
                 break
             elif result_type == "GAPS_ADDRESSABLE":
-                logger.info(f"  → Gaps found, adding {len(additional_subtasks)} subtasks")
-                await _amend_plan_with_subtasks(state, project_root, additional_subtasks)
+                emitter.activity_update(f"Gaps found, adding {len(additional_subtasks)} subtasks")
+                await _amend_plan_with_subtasks(state, project_root, additional_subtasks, emitter)
                 # Continue loop to execute new subtasks
                 continue
             else:  # GAPS_UNADDRESSABLE
@@ -177,14 +176,14 @@ async def run_decompose(
                     f"{failed_subtask.description}\nReason: {failed_subtask.failure_reason}"
                 )
 
-            logger.info(f"  → Re-planning attempt {replan_attempts}/{MAX_REPLAN_ATTEMPTS}...")
+            emitter.activity_update(f"Re-planning attempt {replan_attempts}/{MAX_REPLAN_ATTEMPTS}...")
             emitter.replan_started(
                 state.task_id,
                 failed_subtask.description,
                 replan_attempts,
                 MAX_REPLAN_ATTEMPTS,
             )
-            await _replan_subtasks(state, project_root, claude, failed_subtask)
+            await _replan_subtasks(state, project_root, claude, failed_subtask, emitter)
 
     state.status = Status.COMPLETED
 
@@ -193,6 +192,7 @@ async def _create_initial_subtasks(
     state: EpicState,
     project_root: Path,
     claude: ClaudeClient,
+    emitter: "EventEmitter",
 ) -> None:
     """Create initial subtask decomposition with review."""
     # Get subtask count hint (stored in max_verification_attempts during magnitude phase)
@@ -221,7 +221,7 @@ async def _create_initial_subtasks(
         if rejection_feedback:
             prompt += f"\n\nPREVIOUS ATTEMPT REJECTED:\n{rejection_feedback}\n\nCreate a revised decomposition that addresses these issues."
 
-        logger.info(f"  → Breaking into {subtask_count} subtasks (attempt {review_iterations})...")
+        emitter.activity_update(f"Breaking into {subtask_count} subtasks (attempt {review_iterations})...")
         response = await claude.invoke(prompt, continue_session=False)
 
         subtask_data = parse_subtasks(response.result)
@@ -244,15 +244,15 @@ async def _create_initial_subtasks(
             state.subtasks.append(subtask_entry)
 
         # Review the decomposition
-        approved, feedback = await review_decomposition(state, project_root, claude)
+        approved, feedback = await review_decomposition(state, project_root, claude, emitter)
 
         if approved:
-            logger.info(f"  → Created {len(subtask_data)} subtasks (approved on attempt {review_iterations})")
+            emitter.activity_update(f"Created {len(subtask_data)} subtasks (approved on attempt {review_iterations})")
             save_state(state, project_root)
             return
 
         rejection_feedback = feedback
-        logger.info(f"  → Decomposition rejected, retrying...")
+        emitter.activity_update("Decomposition rejected, retrying...")
         state.subtasks = []  # Clear for retry
 
     raise DecomposeReviewError(
@@ -291,20 +291,20 @@ async def _plan_all_recursively(
         )
 
         # Run magnitude estimation
-        logger.info(f"  → Planning [{i+1}/{len(state.subtasks)}]: {sub.description[:50]}...")
-        await run_magnitude(embedded, project_root, claude)
+        emitter.activity_update(f"Planning [{i+1}/{len(state.subtasks)}]: {sub.description[:50]}...")
+        await run_magnitude(embedded, project_root, claude, emitter)
         save_state(state, project_root)
 
         if embedded.magnitude == Magnitude.LARGE:
             # Decompose this subtask
-            logger.info(f"    → LARGE: decomposing into subtasks")
-            await _create_initial_subtasks(embedded, project_root, claude)
+            emitter.activity_update("LARGE: decomposing into subtasks")
+            await _create_initial_subtasks(embedded, project_root, claude, emitter)
             save_state(state, project_root)
 
             # Recurse into children
             await _plan_all_recursively(embedded, project_root, claude, emitter)
         else:
-            logger.info(f"    → SMALL: ready for execution")
+            emitter.activity_update("SMALL: ready for execution")
 
 
 async def _replan_subtasks(
@@ -312,6 +312,7 @@ async def _replan_subtasks(
     project_root: Path,
     claude: ClaudeClient,
     failed_subtask: SubtaskState,
+    emitter: "EventEmitter",
 ) -> None:
     """Re-plan subtasks after a failure."""
     completed = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
@@ -341,7 +342,7 @@ async def _replan_subtasks(
     if not new_subtask_data:
         raise DecomposeError("Failed to parse revised subtasks from Claude response")
 
-    logger.info(f"  → Re-planned: {len(new_subtask_data)} new subtasks")
+    emitter.activity_update(f"Re-planned: {len(new_subtask_data)} new subtasks")
 
     # Remove failed and pending subtasks, keep completed ones
     state.subtasks = [s for s in state.subtasks if s.status == Status.COMPLETED]
@@ -398,7 +399,11 @@ async def _verify_parent_objectives(
 
 
 def _parse_parent_verify_response(response: str) -> Tuple[str, List[Tuple[str, str]]]:
-    """Parse PARENT_VERIFY response to extract result and additional subtasks."""
+    """Parse PARENT_VERIFY response to extract result and additional subtasks.
+
+    Note: This function does not log because it lacks emitter access.
+    Callers are responsible for error handling.
+    """
     # Look for RESULT: line
     result_match = re.search(
         r"RESULT:\s*(OBJECTIVES_MET|GAPS_ADDRESSABLE|GAPS_UNADDRESSABLE)",
@@ -407,7 +412,6 @@ def _parse_parent_verify_response(response: str) -> Tuple[str, List[Tuple[str, s
     )
     if not result_match:
         # Default to unaddressable if parse fails
-        logger.warning("Failed to parse parent verify response, defaulting to GAPS_UNADDRESSABLE")
         return ("GAPS_UNADDRESSABLE", [])
 
     result_type = result_match.group(1).upper()
@@ -416,7 +420,6 @@ def _parse_parent_verify_response(response: str) -> Tuple[str, List[Tuple[str, s
         # Parse ADDITIONAL_SUBTASKS section using existing parse_subtasks logic
         subtasks = parse_subtasks(response, section_marker="ADDITIONAL_SUBTASKS:")
         if not subtasks:
-            logger.warning("GAPS_ADDRESSABLE but no subtasks found, treating as GAPS_UNADDRESSABLE")
             return ("GAPS_UNADDRESSABLE", [])
         return (result_type, subtasks)
 
@@ -427,9 +430,10 @@ async def _amend_plan_with_subtasks(
     state: EpicState,
     project_root: Path,
     new_subtask_data: List[Tuple[str, str]],
+    emitter: "EventEmitter",
 ) -> None:
     """Add additional subtasks to address gaps in parent objectives."""
-    logger.info(f"  → Amending plan with {len(new_subtask_data)} additional subtasks")
+    emitter.activity_update(f"Amending plan with {len(new_subtask_data)} additional subtasks")
 
     # Add new subtasks (embedded in parent)
     descriptions = [d for d, _ in new_subtask_data]
