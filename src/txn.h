@@ -443,6 +443,8 @@ fds_size_t fds_txn_id(FDS_txn *txn);
  * Internal Transaction Functions
  *----------------------------------------------------------------------------*/
 
+namespace fds::internal {
+
 /** End a transaction, except successful commit of a nested transaction.
  * May be called twice for readonly txns: First reset it, then abort.
  * @param[in] txn the transaction handle to end
@@ -493,3 +495,14 @@ int fds_cursor_shadow(FDS_txn *src, FDS_txn *dst);
  * @param[in] merge if non-zero, merge cursor state back to parent
  */
 void fds_cursors_close(FDS_txn *txn, unsigned merge);
+
+} // namespace fds::internal
+
+// Bring internal transaction functions into global scope for backward compatibility
+using fds::internal::fds_txn_end;
+using fds::internal::fds_txn_renew0;
+using fds::internal::fds_txn_commit_inner;
+using fds::internal::fds_txn_abort_inner;
+using fds::internal::fds_dbis_update;
+using fds::internal::fds_cursor_shadow;
+using fds::internal::fds_cursors_close;

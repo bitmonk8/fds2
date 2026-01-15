@@ -29,6 +29,8 @@
 #include "dbi.h"
 #include "util.h"
 
+namespace fds::internal {
+
 /*============================================================================
  * Cursor Management Functions (for transactions)
  *============================================================================*/
@@ -282,6 +284,12 @@ fds_txn_renew0(FDS_txn *txn)
 	return rc;
 }
 
+} // namespace fds::internal
+
+/*============================================================================
+ * PUBLIC API: Transaction Renew
+ *============================================================================*/
+
 // Purpose: Reactivate a previously reset read-only transaction
 // Public: Only valid for read-only transactions that were reset with fds_txn_reset().
 //         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
@@ -454,6 +462,8 @@ fds_txn_id(FDS_txn *txn)
     return txn->mt_txnid;
 }
 
+namespace fds::internal {
+
 /*============================================================================
  * DBI Handle Management
  *============================================================================*/
@@ -601,6 +611,12 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 		free(txn);
 }
 
+} // namespace fds::internal
+
+/*============================================================================
+ * PUBLIC API: Transaction Reset
+ *============================================================================*/
+
 // Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
 // Public: Only valid for read-only transactions. After reset, use fds_txn_renew() to reactivate.
 //         No-op if txn is NULL or not read-only.
@@ -619,8 +635,10 @@ fds_txn_reset(FDS_txn *txn)
 	fds_txn_end(txn, FDS_END_RESET);
 }
 
+namespace fds::internal {
+
 /*============================================================================
- * Transaction Abort
+ * Transaction Abort (Internal)
  *============================================================================*/
 
 // Purpose: Internal abort implementation that recursively aborts child transactions first
@@ -639,6 +657,12 @@ fds_txn_abort_inner(FDS_txn *txn)
 	fds_txn_end(txn, FDS_END_ABORT|FDS_END_SLOT|FDS_END_FREE);
 }
 
+} // namespace fds::internal
+
+/*============================================================================
+ * PUBLIC API: Transaction Abort
+ *============================================================================*/
+
 // Purpose: Abort a transaction, discarding all changes
 // Public: Safe to call with NULL txn. Recursively aborts any nested child transactions.
 //         After abort, the txn handle is invalid and must not be reused.
@@ -650,8 +674,10 @@ fds_txn_abort(FDS_txn *txn)
 	fds_txn_abort_inner(txn);
 }
 
+namespace fds::internal {
+
 /*============================================================================
- * Transaction Commit
+ * Transaction Commit (Internal)
  *============================================================================*/
 
 // Purpose: Internal commit implementation - persist transaction changes to database
@@ -924,6 +950,12 @@ fds_txn_commit_inner(FDS_txn *txn)
 	fds_txn_end(txn, end_mode);
 	return FDS_SUCCESS;
 }
+
+} // namespace fds::internal
+
+/*============================================================================
+ * PUBLIC API: Transaction Commit
+ *============================================================================*/
 
 // Purpose: Commit a transaction, persisting all changes to the database
 // Public: Returns 0 on success. For read-only txns, equivalent to abort (no changes to persist).
