@@ -76,6 +76,40 @@ constexpr bool operator!(NodeFlags a) noexcept {
 	return static_cast<uint16_t>(a) == 0;
 }
 
+/*----------------------------------------------------------------------------
+ * NodeFlags Helper Functions
+ *----------------------------------------------------------------------------*/
+
+// Purpose: Test if a specific flag is set in NodeFlags
+// Public: Returns true if flag is present, false otherwise
+constexpr bool hasFlag(NodeFlags flags, NodeFlags flag) noexcept {
+	return (flags & flag) != NodeFlags::None;
+}
+
+// Purpose: Test if a specific flag is set in a raw uint16_t value
+// Public: Allows testing raw mn_flags values against NodeFlags enum values
+constexpr bool hasNodeFlag(uint16_t raw, NodeFlags flag) noexcept {
+	return (raw & static_cast<uint16_t>(flag)) != 0;
+}
+
+// Purpose: Convert raw uint16_t to NodeFlags (extracts only valid flag bits)
+// Public: Masks to valid NodeFlags bits (0x07 = BigData|SubData|DupData)
+constexpr NodeFlags toNodeFlags(uint16_t raw) noexcept {
+	return static_cast<NodeFlags>(raw & 0x07);
+}
+
+// Purpose: Convert NodeFlags to uint16_t for storage
+// Public: Used when assigning to mn_flags field
+constexpr uint16_t fromNodeFlags(NodeFlags flags) noexcept {
+	return static_cast<uint16_t>(flags);
+}
+
+// Purpose: Extract NodeFlags from unsigned int flags (strips FDS_RESERVE, FDS_APPEND, etc.)
+// Public: Used in node_add to extract node flags from combined operation flags
+constexpr NodeFlags extractNodeFlags(unsigned int flags) noexcept {
+	return static_cast<NodeFlags>(flags & 0x07);
+}
+
 } // namespace fds::internal
 
 /*============================================================================
@@ -113,6 +147,7 @@ namespace fds::internal {
 // Purpose: Header for a single key/data pair within a B-tree page (8 bytes)
 // Public: Access via NODEKEY(), NODEDATA(), NODEKSZ(), NODEDSZ(), NODEPGNO() macros
 // Internal: mn_lo/mn_hi store data size (leaf) or child pgno (branch); layout is endian-dependent
+// Note: mn_flags stores NodeFlags for leaf nodes, but upper pgno bits for branch nodes on 64-bit
 struct FDS_node {
 	/** part of data size or pgno
 	 *	@{ */
@@ -122,7 +157,9 @@ struct FDS_node {
 	unsigned short	mn_hi, mn_lo;
 #endif
 	/** @} */
-	unsigned short	mn_flags;		/**< @ref mdb_node (NodeFlags) */
+	// For leaf nodes: NodeFlags (BigData, SubData, DupData)
+	// For branch nodes on 64-bit: upper 16 bits of child page number
+	unsigned short	mn_flags;
 	unsigned short	mn_ksize;		/**< key size */
 	char		mn_data[1];			/**< key and data are appended here */
 };
@@ -218,6 +255,43 @@ inline void FDS_GET_KEY2(const FDS_node* node, FDS_val& key) noexcept {
 	key.mv_data = NODEKEY(node);
 }
 
+/*----------------------------------------------------------------------------
+ * Node Flag Convenience Functions
+ *----------------------------------------------------------------------------*/
+
+// Purpose: Get NodeFlags from a leaf node
+// Public: Only valid for leaf nodes; branch nodes store pgno bits in mn_flags
+inline NodeFlags getNodeFlags(const FDS_node* node) noexcept {
+	return toNodeFlags(node->mn_flags);
+}
+
+// Purpose: Set NodeFlags on a leaf node
+// Public: Only valid for leaf nodes
+inline void setNodeFlags(FDS_node* node, NodeFlags flags) noexcept {
+	node->mn_flags = static_cast<unsigned short>(flags);
+}
+
+// Purpose: Test if a leaf node has a specific flag
+// Public: Equivalent to F_ISSET(node->mn_flags, F_BIGDATA) etc.
+inline bool nodeHasFlag(const FDS_node* node, NodeFlags flag) noexcept {
+	return hasNodeFlag(node->mn_flags, flag);
+}
+
+// Purpose: Test if node data is on overflow page
+inline bool nodeIsBigData(const FDS_node* node) noexcept {
+	return hasNodeFlag(node->mn_flags, NodeFlags::BigData);
+}
+
+// Purpose: Test if node contains a sub-database
+inline bool nodeIsSubData(const FDS_node* node) noexcept {
+	return hasNodeFlag(node->mn_flags, NodeFlags::SubData);
+}
+
+// Purpose: Test if node has duplicate data
+inline bool nodeIsDupData(const FDS_node* node) noexcept {
+	return hasNodeFlag(node->mn_flags, NodeFlags::DupData);
+}
+
 } // namespace fds::internal
 
 // Backward compatibility - bring internal types into global scope
@@ -235,6 +309,19 @@ using fds::internal::NODEKSZ;
 using fds::internal::LEAF2KEY;
 using fds::internal::FDS_GET_KEY;
 using fds::internal::FDS_GET_KEY2;
+
+// NodeFlags helper functions
+using fds::internal::hasFlag;
+using fds::internal::hasNodeFlag;
+using fds::internal::toNodeFlags;
+using fds::internal::fromNodeFlags;
+using fds::internal::extractNodeFlags;
+using fds::internal::getNodeFlags;
+using fds::internal::setNodeFlags;
+using fds::internal::nodeHasFlag;
+using fds::internal::nodeIsBigData;
+using fds::internal::nodeIsSubData;
+using fds::internal::nodeIsDupData;
 
 namespace fds::internal {
 
