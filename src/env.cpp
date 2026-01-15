@@ -1339,7 +1339,7 @@ int fds_tls_nkeys;
 // Public: Not called directly; registered in PE TLS directory via .CRT$XLB section.
 // Internal: On DLL_THREAD_DETACH, iterates all registered TLS keys and calls db_reader_dest
 //   for each reader slot. Mimics pthread_key_create destructor behavior missing on Windows.
-static void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
+static void NTAPI tls_callback(PVOID module, DWORD reason, PVOID ptr)
 {
 	(void)module;
 	(void)ptr;
@@ -1360,9 +1360,9 @@ static void NTAPI fds_tls_callback(PVOID module, DWORD reason, PVOID ptr)
 }
 #ifdef __GNUC__
 #ifdef _WIN64
-const PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = fds_tls_callback;
+const PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = tls_callback;
 #else
-PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = fds_tls_callback;
+PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = tls_callback;
 #endif
 #else
 #ifdef _WIN64
@@ -1374,13 +1374,13 @@ PIMAGE_TLS_CALLBACK fds_tls_cbp __attribute__((section (".CRT$XLB"))) = fds_tls_
 #pragma comment(linker, "/INCLUDE:fds_tls_cbp")
 #pragma const_seg(".CRT$XLB")
 extern "C" const PIMAGE_TLS_CALLBACK fds_tls_cbp;
-extern "C" const PIMAGE_TLS_CALLBACK fds_tls_cbp = fds_tls_callback;
+extern "C" const PIMAGE_TLS_CALLBACK fds_tls_cbp = tls_callback;
 #pragma const_seg()
 #else	/* _WIN32 */
 #pragma comment(linker, "/INCLUDE:__tls_used")
 #pragma comment(linker, "/INCLUDE:_fds_tls_cbp")
 #pragma data_seg(".CRT$XLB")
-extern "C" PIMAGE_TLS_CALLBACK fds_tls_cbp = fds_tls_callback;
+extern "C" PIMAGE_TLS_CALLBACK fds_tls_cbp = tls_callback;
 #pragma data_seg()
 #endif	/* WIN 32/64 */
 #endif	/* !__GNUC__ */
