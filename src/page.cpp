@@ -27,6 +27,8 @@
 #include "meta.h"
 #include "util.h"
 
+namespace fds::internal {
+
 // Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
 // Public: Called by fds_page_search() after root is loaded. Cursor stack built on success.
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
@@ -250,3 +252,5 @@ fds_page_search(FDS_cursor *mc, FDS_val *key, int flags)
 		return fds_page_search_root(mc, key, flags);
 	}
 }
+
+} // namespace fds::internal

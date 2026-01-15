@@ -456,11 +456,8 @@ int fds_pages_xkeep(FDS_cursor *mc, unsigned pflags, int all);
 void fds_page_unref(FDS_txn *txn, FDS_page *mp);
 #endif
 
-} // namespace fds::internal
-
 /*----------------------------------------------------------------------------
- * Page Search Functions (implemented in page.cpp/btree.cpp)
- * Note: These will be moved to namespace by page.cpp sibling task
+ * Page Search Functions (implemented in page.cpp)
  *----------------------------------------------------------------------------*/
 
 /** Search for the page a given key should be in.
@@ -484,6 +481,13 @@ int fds_page_search_lowest(FDS_cursor *mc);
  * @return 0 on success, non-zero on failure.
  */
 int fds_page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
+
+} // namespace fds::internal
+
+// Bring page search functions into global scope for backward compatibility
+using fds::internal::fds_page_search;
+using fds::internal::fds_page_search_lowest;
+using fds::internal::fds_page_search_root;
 
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
@@ -564,8 +568,7 @@ using fds::internal::OVPAGES;
 
 // Bring page functions (implemented in core.cpp) into global scope for backward compatibility
 // Note: fds_cursor_push, fds_cursor_init, fds_cursor_unref are implemented in cursor.cpp
-// Note: fds_page_search, fds_page_search_lowest, fds_page_search_root are implemented in page.cpp/btree.cpp
-// Those will have using declarations added when their .cpp files are wrapped by sibling tasks
+// Note: fds_page_search, fds_page_search_lowest, fds_page_search_root are implemented in page.cpp (using declarations above)
 using fds::internal::fds_page_malloc;
 using fds::internal::fds_page_free;
 using fds::internal::fds_dpage_free;
