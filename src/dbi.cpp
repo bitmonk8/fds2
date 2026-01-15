@@ -28,7 +28,7 @@
 #include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
 #include "util.h"       /* For comparison functions */
 #include "btree.h"      /* For cursor_copy */
-#include "freelist.h"   /* For fds_midl_* functions */
+#include "freelist.h"   /* For midl_* functions */
 
 #if FDS_DEBUG
 /** Format a data item for debug output.
@@ -374,7 +374,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 							return rc;
 						}
 						fds_cassert(mc, IS_OVERFLOW(omp));
-						rc = fds_midl_append_range(&txn->mt_free_pgs,
+						rc = midl_append_range(&txn->mt_free_pgs,
 							pg, omp->mp_pages);
 						if (rc) {
 							txn->mt_flags |= FDS_TXN_ERROR;
@@ -397,7 +397,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 				if (!subs && !mc->mc_db->md_overflow_pages)
 					do_pop = true;
 			} else {
-				rc = fds_midl_need(&txn->mt_free_pgs, n);
+				rc = midl_need(&txn->mt_free_pgs, n);
 				if (rc != 0) {
 					txn->mt_flags |= FDS_TXN_ERROR;
 					mc->mc_flags &= ~C_INITIALIZED;
@@ -407,7 +407,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 					FDS_node *const ni = NODEPTR(mp, i);
 					const pgno_t pg = NODEPGNO(ni);
 					/* free it */
-					fds_midl_xappend(txn->mt_free_pgs, pg);
+					midl_xappend(txn->mt_free_pgs, pg);
 				}
 			}
 			if (!mc->mc_top)
@@ -437,7 +437,7 @@ fds_table_drop0(FDS_cursor *mc, int subs)
 			}
 		}
 		/* free it */
-		rc = fds_midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
+		rc = midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
 		if (rc)
 			txn->mt_flags |= FDS_TXN_ERROR;
 	} else if (rc == FDS_NOTFOUND) {

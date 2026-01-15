@@ -67,93 +67,93 @@ constexpr int FDS_IDL_DB_MAX = FDS_IDL_DB_SIZE - 1;
 constexpr int FDS_IDL_UM_MAX = FDS_IDL_UM_SIZE - 1;
 
 /** Size in bytes of an IDL including the count element */
-inline size_t fds_idl_sizeof(FDS_IDL ids) {
+inline size_t idl_sizeof(FDS_IDL ids) {
 	return (static_cast<size_t>(ids[0]) + 1) * sizeof(FDS_ID);
 }
 
 /** Check if IDL is empty */
-inline bool fds_idl_is_zero(FDS_IDL ids) {
+inline bool idl_is_zero(FDS_IDL ids) {
 	return ids[0] == 0;
 }
 
 /** Copy an IDL */
-inline void fds_idl_cpy(FDS_IDL dst, FDS_IDL src) {
-	memcpy(dst, src, fds_idl_sizeof(src));
+inline void idl_cpy(FDS_IDL dst, FDS_IDL src) {
+	memcpy(dst, src, idl_sizeof(src));
 }
 
 /** Get first ID in IDL */
-inline FDS_ID fds_idl_first(FDS_IDL ids) {
+inline FDS_ID idl_first(FDS_IDL ids) {
 	return ids[1];
 }
 
 /** Get last ID in IDL */
-inline FDS_ID fds_idl_last(FDS_IDL ids) {
+inline FDS_ID idl_last(FDS_IDL ids) {
 	return ids[ids[0]];
 }
 
-/** Current max length of an #fds_midl_alloc()ed IDL */
-inline FDS_ID fds_idl_alloclen(FDS_IDL ids) {
+/** Current max length of an #midl_alloc()ed IDL */
+inline FDS_ID idl_alloclen(FDS_IDL ids) {
 	return ids[-1];
 }
 
 /** Append ID to IDL. The IDL must be big enough. */
-inline void fds_midl_xappend(FDS_IDL idl, FDS_ID id) {
+inline void midl_xappend(FDS_IDL idl, FDS_ID id) {
 	const FDS_ID len = ++idl[0];
 	idl[len] = id;
 }
 
 // Backward compatibility macros
-#define FDS_IDL_SIZEOF(ids)      fds_idl_sizeof(ids)
-#define FDS_IDL_IS_ZERO(ids)     fds_idl_is_zero(ids)
-#define FDS_IDL_CPY(dst, src)    fds_idl_cpy(dst, src)
-#define FDS_IDL_FIRST(ids)       fds_idl_first(ids)
-#define FDS_IDL_LAST(ids)        fds_idl_last(ids)
-#define FDS_IDL_ALLOCLEN(ids)    fds_idl_alloclen(ids)
+#define FDS_IDL_SIZEOF(ids)      idl_sizeof(ids)
+#define FDS_IDL_IS_ZERO(ids)     idl_is_zero(ids)
+#define FDS_IDL_CPY(dst, src)    idl_cpy(dst, src)
+#define FDS_IDL_FIRST(ids)       idl_first(ids)
+#define FDS_IDL_LAST(ids)        idl_last(ids)
+#define FDS_IDL_ALLOCLEN(ids)    idl_alloclen(ids)
 
 	/** Search for an ID in an IDL.
 	 * @param[in] ids	The IDL to search.
 	 * @param[in] id	The ID to search for.
 	 * @return	The index of the first ID greater than or equal to \b id.
 	 */
-unsigned fds_midl_search( FDS_IDL ids, FDS_ID id );
+unsigned midl_search( FDS_IDL ids, FDS_ID id );
 
 	/** Allocate an IDL.
 	 * Allocates memory for an IDL of the given size.
 	 * @return	IDL on success, NULL on failure.
 	 */
-FDS_IDL fds_midl_alloc(int num);
+FDS_IDL midl_alloc(int num);
 
 	/** Free an IDL.
 	 * @param[in] ids	The IDL to free.
 	 */
-void fds_midl_free(FDS_IDL ids);
+void midl_free(FDS_IDL ids);
 
 	/** Shrink an IDL.
 	 * Return the IDL to the default size if it has grown larger.
 	 * @param[in,out] idp	Address of the IDL to shrink.
 	 */
-void fds_midl_shrink(FDS_IDL *idp);
+void midl_shrink(FDS_IDL *idp);
 
 	/** Make room for num additional elements in an IDL.
 	 * @param[in,out] idp	Address of the IDL.
 	 * @param[in] num	Number of elements to make room for.
 	 * @return	0 on success, ENOMEM on failure.
 	 */
-int fds_midl_need(FDS_IDL *idp, unsigned num);
+int midl_need(FDS_IDL *idp, unsigned num);
 
 	/** Append an ID onto an IDL.
 	 * @param[in,out] idp	Address of the IDL to append to.
 	 * @param[in] id	The ID to append.
 	 * @return	0 on success, ENOMEM if the IDL is too large.
 	 */
-int fds_midl_append( FDS_IDL *idp, FDS_ID id );
+int midl_append( FDS_IDL *idp, FDS_ID id );
 
 	/** Append an IDL onto an IDL.
 	 * @param[in,out] idp	Address of the IDL to append to.
 	 * @param[in] app	The IDL to append.
 	 * @return	0 on success, ENOMEM if the IDL is too large.
 	 */
-int fds_midl_append_list( FDS_IDL *idp, FDS_IDL app );
+int midl_append_list( FDS_IDL *idp, FDS_IDL app );
 
 	/** Append an ID range onto an IDL.
 	 * @param[in,out] idp	Address of the IDL to append to.
@@ -161,18 +161,18 @@ int fds_midl_append_list( FDS_IDL *idp, FDS_IDL app );
 	 * @param[in] n		Number of IDs to append.
 	 * @return	0 on success, ENOMEM if the IDL is too large.
 	 */
-int fds_midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n );
+int midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n );
 
 	/** Merge an IDL onto an IDL. The destination IDL must be big enough.
 	 * @param[in] idl	The IDL to merge into.
 	 * @param[in] merge	The IDL to merge.
 	 */
-void fds_midl_xmerge( FDS_IDL idl, FDS_IDL merge );
+void midl_xmerge( FDS_IDL idl, FDS_IDL merge );
 
 	/** Sort an IDL.
 	 * @param[in,out] ids	The IDL to sort.
 	 */
-void fds_midl_sort( FDS_IDL ids );
+void midl_sort( FDS_IDL ids );
 
 	/** An ID2 is an ID/pointer pair.
 	 */
@@ -193,7 +193,7 @@ typedef FDS_ID2 *FDS_ID2L;
 	 * @param[in] id	The ID to search for.
 	 * @return	The index of the first ID2 whose \b mid member is greater than or equal to \b id.
 	 */
-unsigned fds_mid2l_search( FDS_ID2L ids, FDS_ID id );
+unsigned mid2l_search( FDS_ID2L ids, FDS_ID id );
 
 
 	/** Insert an ID2 into a ID2L.
@@ -201,14 +201,14 @@ unsigned fds_mid2l_search( FDS_ID2L ids, FDS_ID id );
 	 * @param[in] id	The ID2 to insert.
 	 * @return	0 on success, -1 if the ID was already present in the ID2L.
 	 */
-int fds_mid2l_insert( FDS_ID2L ids, FDS_ID2 *id );
+int mid2l_insert( FDS_ID2L ids, FDS_ID2 *id );
 
 	/** Append an ID2 into a ID2L.
 	 * @param[in,out] ids	The ID2L to append into.
 	 * @param[in] id	The ID2 to append.
 	 * @return	0 on success, -2 if the ID2L is too big.
 	 */
-int fds_mid2l_append( FDS_ID2L ids, FDS_ID2 *id );
+int mid2l_append( FDS_ID2L ids, FDS_ID2 *id );
 
 #ifdef FDS_VL32
 struct FDS_ID3 {
@@ -220,8 +220,8 @@ struct FDS_ID3 {
 
 typedef FDS_ID3 *FDS_ID3L;
 
-unsigned fds_mid3l_search( FDS_ID3L ids, FDS_ID id );
-int fds_mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
+unsigned mid3l_search( FDS_ID3L ids, FDS_ID id );
+int mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
 
 #endif /* FDS_VL32 */
 
@@ -237,31 +237,31 @@ using fds::internal::FDS_IDL_DB_SIZE;
 using fds::internal::FDS_IDL_UM_SIZE;
 using fds::internal::FDS_IDL_DB_MAX;
 using fds::internal::FDS_IDL_UM_MAX;
-using fds::internal::fds_idl_sizeof;
-using fds::internal::fds_idl_is_zero;
-using fds::internal::fds_idl_cpy;
-using fds::internal::fds_idl_first;
-using fds::internal::fds_idl_last;
-using fds::internal::fds_idl_alloclen;
-using fds::internal::fds_midl_xappend;
-using fds::internal::fds_midl_search;
-using fds::internal::fds_midl_alloc;
-using fds::internal::fds_midl_free;
-using fds::internal::fds_midl_shrink;
-using fds::internal::fds_midl_need;
-using fds::internal::fds_midl_append;
-using fds::internal::fds_midl_append_list;
-using fds::internal::fds_midl_append_range;
-using fds::internal::fds_midl_xmerge;
-using fds::internal::fds_midl_sort;
-using fds::internal::fds_mid2l_search;
-using fds::internal::fds_mid2l_insert;
-using fds::internal::fds_mid2l_append;
+using fds::internal::idl_sizeof;
+using fds::internal::idl_is_zero;
+using fds::internal::idl_cpy;
+using fds::internal::idl_first;
+using fds::internal::idl_last;
+using fds::internal::idl_alloclen;
+using fds::internal::midl_xappend;
+using fds::internal::midl_search;
+using fds::internal::midl_alloc;
+using fds::internal::midl_free;
+using fds::internal::midl_shrink;
+using fds::internal::midl_need;
+using fds::internal::midl_append;
+using fds::internal::midl_append_list;
+using fds::internal::midl_append_range;
+using fds::internal::midl_xmerge;
+using fds::internal::midl_sort;
+using fds::internal::mid2l_search;
+using fds::internal::mid2l_insert;
+using fds::internal::mid2l_append;
 #ifdef FDS_VL32
 using fds::internal::FDS_ID3;
 using fds::internal::FDS_ID3L;
-using fds::internal::fds_mid3l_search;
-using fds::internal::fds_mid3l_insert;
+using fds::internal::mid3l_search;
+using fds::internal::mid3l_insert;
 #endif
 
 /** @} */

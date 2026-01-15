@@ -2131,7 +2131,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		/* silently ignore WRITEMAP when we're only getting read access */
 		flags &= ~FDS_WRITEMAP;
 	} else {
-		if (!((env->me_free_pgs = fds_midl_alloc(FDS_IDL_UM_MAX)) &&
+		if (!((env->me_free_pgs = midl_alloc(FDS_IDL_UM_MAX)) &&
 			  (env->me_dirty_list = (FDS_ID2L)calloc(FDS_IDL_UM_SIZE, sizeof(FDS_ID2))))) {
 			rc = ENOMEM;
 			return rc;
@@ -2292,7 +2292,7 @@ db_close0(FDS_db *env, int excl)
 	}
 #endif
 	free(env->me_txn0);
-	fds_midl_free(env->me_free_pgs);
+	midl_free(env->me_free_pgs);
 
 	if (env->me_flags & FDS_ENV_TXKEY) {
 		pthread_key_delete(env->me_txkey);

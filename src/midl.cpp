@@ -36,14 +36,14 @@ namespace fds::internal {
 // Purpose: Compare two values for ordering (internal template helper)
 // Internal: Returns -1 if x < y, 1 if x > y, 0 if equal; used by search functions
 template<typename T>
-constexpr int fds_cmp(T x, T y) {
+constexpr int cmp(T x, T y) {
 	return (x < y) ? -1 : (x > y);
 }
 
 // Purpose: Binary search for an ID in a descending-sorted ID list
 // Public: Returns 1-based index; if not found, returns insertion point for sorted order
 // Internal: Descending order means "greater than" = numerically smaller; O(log n)
-unsigned fds_midl_search( FDS_IDL ids, FDS_ID id )
+unsigned midl_search( FDS_IDL ids, FDS_ID id )
 {
 	unsigned base = 0;
 	unsigned cursor = 1;
@@ -53,7 +53,7 @@ unsigned fds_midl_search( FDS_IDL ids, FDS_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = fds_cmp(ids[cursor], id);
+		val = cmp(ids[cursor], id);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -74,11 +74,11 @@ unsigned fds_midl_search( FDS_IDL ids, FDS_ID id )
 }
 
 #if 0	/* superseded by append/sort */
-int fds_midl_insert( FDS_IDL ids, FDS_ID id )
+int midl_insert( FDS_IDL ids, FDS_ID id )
 {
 	unsigned x, i;
 
-	x = fds_midl_search( ids, id );
+	x = midl_search( ids, id );
 	assert( x > 0 );
 
 	if( x < 1 ) {
@@ -111,7 +111,7 @@ int fds_midl_insert( FDS_IDL ids, FDS_ID id )
 // Purpose: Allocate a new ID list with specified capacity
 // Public: Returns IDL pointer (ids[0] position) or NULL on failure; capacity stored at ids[-1]
 // Internal: Allocates num+2 elements: [capacity][count][data...]; returns pointer to count slot
-FDS_IDL fds_midl_alloc(int num)
+FDS_IDL midl_alloc(int num)
 {
 	FDS_IDL ids = (FDS_IDL)malloc((num+2) * sizeof(FDS_ID));
 	if (ids) {
@@ -121,10 +121,10 @@ FDS_IDL fds_midl_alloc(int num)
 	return ids;
 }
 
-// Purpose: Free an ID list allocated by fds_midl_alloc
+// Purpose: Free an ID list allocated by midl_alloc
 // Public: Safe to pass NULL; frees the underlying allocation
 // Internal: Adjusts pointer back by 1 to reach actual malloc'd address
-void fds_midl_free(FDS_IDL ids)
+void midl_free(FDS_IDL ids)
 {
 	if (ids)
 		free(ids-1);
@@ -133,7 +133,7 @@ void fds_midl_free(FDS_IDL ids)
 // Purpose: Shrink an oversized ID list back to default maximum capacity
 // Public: Call after large transactions to reclaim excess memory; no-op if already small
 // Internal: Only shrinks if capacity > FDS_IDL_UM_MAX; realloc may fail silently
-void fds_midl_shrink( FDS_IDL *idp )
+void midl_shrink( FDS_IDL *idp )
 {
 	FDS_IDL ids = *idp;
 	FDS_IDL idsm1 = ids - 1;
@@ -148,7 +148,7 @@ void fds_midl_shrink( FDS_IDL *idp )
 
 // Purpose: Grow ID list capacity by specified amount (internal helper)
 // Internal: Adds exactly 'num' to capacity; returns ENOMEM on failure
-static int fds_midl_grow( FDS_IDL *idp, int num )
+static int midl_grow( FDS_IDL *idp, int num )
 {
 	FDS_IDL idn = *idp-1;
 	/* grow it */
@@ -163,7 +163,7 @@ static int fds_midl_grow( FDS_IDL *idp, int num )
 // Purpose: Ensure ID list has room for 'num' additional elements
 // Public: Returns 0 on success, ENOMEM on failure; may reallocate with 25% headroom
 // Internal: Rounds up to 256-element boundaries: (needed + needed/4 + 258) & -256
-int fds_midl_need( FDS_IDL *idp, unsigned num )
+int midl_need( FDS_IDL *idp, unsigned num )
 {
 	FDS_IDL ids = *idp;
 	num += (unsigned)ids[0];
@@ -180,12 +180,12 @@ int fds_midl_need( FDS_IDL *idp, unsigned num )
 // Purpose: Append a single ID to the list, growing if necessary
 // Public: Returns 0 on success, ENOMEM if growth fails; does NOT maintain sort order
 // Internal: Grows by FDS_IDL_UM_MAX when capacity exhausted
-int fds_midl_append( FDS_IDL *idp, FDS_ID id )
+int midl_append( FDS_IDL *idp, FDS_ID id )
 {
 	FDS_IDL ids = *idp;
 	/* Too big? */
 	if (ids[0] >= ids[-1]) {
-		if (fds_midl_grow(idp, FDS_IDL_UM_MAX))
+		if (midl_grow(idp, FDS_IDL_UM_MAX))
 			return ENOMEM;
 		ids = *idp;
 	}
@@ -197,12 +197,12 @@ int fds_midl_append( FDS_IDL *idp, FDS_ID id )
 // Purpose: Append all IDs from another list, growing if necessary
 // Public: Returns 0 on success, ENOMEM if growth fails; does NOT maintain sort order
 // Internal: Uses memcpy for bulk append; grows by exact amount needed
-int fds_midl_append_list( FDS_IDL *idp, FDS_IDL app )
+int midl_append_list( FDS_IDL *idp, FDS_IDL app )
 {
 	FDS_IDL ids = *idp;
 	/* Too big? */
 	if (ids[0] + app[0] >= ids[-1]) {
-		if (fds_midl_grow(idp, (int)app[0]))
+		if (midl_grow(idp, (int)app[0]))
 			return ENOMEM;
 		ids = *idp;
 	}
@@ -214,12 +214,12 @@ int fds_midl_append_list( FDS_IDL *idp, FDS_IDL app )
 // Purpose: Append a contiguous range of IDs (id, id+1, ..., id+n-1)
 // Public: Returns 0 on success, ENOMEM if growth fails; used for overflow page ranges
 // Internal: Fills in reverse order (ids[len+n]=id, ids[len+n-1]=id+1, etc.)
-int fds_midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n )
+int midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n )
 {
 	FDS_ID *ids = *idp, len = ids[0];
 	/* Too big? */
 	if (len + n > ids[-1]) {
-		if (fds_midl_grow(idp, (int)(n | FDS_IDL_UM_MAX)))
+		if (midl_grow(idp, (int)(n | FDS_IDL_UM_MAX)))
 			return ENOMEM;
 		ids = *idp;
 	}
@@ -233,7 +233,7 @@ int fds_midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n )
 // Purpose: Merge a sorted list into another sorted list in-place
 // Public: Caller must ensure idl has capacity for idl[0] + merge[0] elements
 // Internal: Both lists must be descending-sorted; merges from end to avoid overwrites
-void fds_midl_xmerge( FDS_IDL idl, FDS_IDL merge )
+void midl_xmerge( FDS_IDL idl, FDS_IDL merge )
 {
 	FDS_ID i = merge[0], j = idl[0], k = i+j;
 	const FDS_ID total = k;
@@ -253,10 +253,10 @@ void fds_midl_xmerge( FDS_IDL idl, FDS_IDL merge )
 constexpr int SMALL = 8;
 
 // Purpose: Sort ID list in descending order (largest first)
-// Public: In-place sort; required before fds_midl_xmerge or binary search
+// Public: In-place sort; required before midl_xmerge or binary search
 // Internal: Hybrid quicksort with median-of-3 pivot; insertion sort for n < 8
 void
-fds_midl_sort( FDS_IDL ids )
+midl_sort( FDS_IDL ids )
 {
 	/* Max possible depth of int-indexed tree * 2 items/level */
 	int istack[sizeof(int)*CHAR_BIT * 2];
@@ -317,7 +317,7 @@ fds_midl_sort( FDS_IDL ids )
 // Purpose: Binary search for an ID in an ascending-sorted ID2 list
 // Public: Returns 1-based index; if not found, returns insertion point for sorted order
 // Internal: Ascending order (opposite of FDS_IDL); O(log n) complexity
-unsigned fds_mid2l_search( FDS_ID2L ids, FDS_ID id )
+unsigned mid2l_search( FDS_ID2L ids, FDS_ID id )
 {
 	unsigned base = 0;
 	unsigned cursor = 1;
@@ -327,7 +327,7 @@ unsigned fds_mid2l_search( FDS_ID2L ids, FDS_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = fds_cmp(id, ids[cursor].mid);
+		val = cmp(id, ids[cursor].mid);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -350,9 +350,9 @@ unsigned fds_mid2l_search( FDS_ID2L ids, FDS_ID id )
 // Purpose: Insert an ID2 pair into sorted position in an ID2 list
 // Public: Returns 0 on success, -1 if duplicate mid exists, -2 if list full or error
 // Internal: O(n) due to element shifting; maintains ascending order by mid field
-int fds_mid2l_insert( FDS_ID2L ids, FDS_ID2 *id )
+int mid2l_insert( FDS_ID2L ids, FDS_ID2 *id )
 {
-	const unsigned x = fds_mid2l_search( ids, id->mid );
+	const unsigned x = mid2l_search( ids, id->mid );
 
 	if( x < 1 ) {
 		/* internal error */
@@ -382,7 +382,7 @@ int fds_mid2l_insert( FDS_ID2L ids, FDS_ID2 *id )
 // Purpose: Append an ID2 pair to end of list without maintaining sort order
 // Public: Returns 0 on success, -2 if list full; O(1) but breaks sorted invariant
 // Internal: Caller responsible for sort order; used when building list incrementally
-int fds_mid2l_append( FDS_ID2L ids, FDS_ID2 *id )
+int mid2l_append( FDS_ID2L ids, FDS_ID2 *id )
 {
 	/* Too big? */
 	if (ids[0].mid >= FDS_IDL_UM_MAX) {
@@ -396,8 +396,8 @@ int fds_mid2l_append( FDS_ID2L ids, FDS_ID2 *id )
 #ifdef FDS_VL32
 // Purpose: Binary search for an ID in an ID3 list (VL32 mode only)
 // Public: Returns 1-based index; if not found, returns insertion point
-// Internal: Same algorithm as fds_mid2l_search; for 32-bit large database support
-unsigned fds_mid3l_search( FDS_ID3L ids, FDS_ID id )
+// Internal: Same algorithm as mid2l_search; for 32-bit large database support
+unsigned mid3l_search( FDS_ID3L ids, FDS_ID id )
 {
 	unsigned base = 0;
 	unsigned cursor = 1;
@@ -407,7 +407,7 @@ unsigned fds_mid3l_search( FDS_ID3L ids, FDS_ID id )
 	while( 0 < n ) {
 		unsigned pivot = n >> 1;
 		cursor = base + pivot + 1;
-		val = fds_cmp(id, ids[cursor].mid);
+		val = cmp(id, ids[cursor].mid);
 
 		if( val < 0 ) {
 			n = pivot;
@@ -429,10 +429,10 @@ unsigned fds_mid3l_search( FDS_ID3L ids, FDS_ID id )
 
 // Purpose: Insert an ID3 record into sorted position in an ID3 list (VL32 mode only)
 // Public: Returns 0 on success, -1 if duplicate, -2 on error
-// Internal: Same algorithm as fds_mid2l_insert; for 32-bit large database support
-int fds_mid3l_insert( FDS_ID3L ids, FDS_ID3 *id )
+// Internal: Same algorithm as mid2l_insert; for 32-bit large database support
+int mid3l_insert( FDS_ID3L ids, FDS_ID3 *id )
 {
-	const unsigned x = fds_mid3l_search( ids, id->mid );
+	const unsigned x = mid3l_search( ids, id->mid );
 
 	if( x < 1 ) {
 		/* internal error */

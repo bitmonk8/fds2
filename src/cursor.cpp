@@ -1276,7 +1276,7 @@ current:
 					id2.mid = pg;
 					id2.mptr = np;
 					/* Note - this page is already counted in parent's dirty_room */
-					rc2 = fds_mid2l_insert(mc->mc_txn->mt_u.dirty_list, &id2);
+					rc2 = mid2l_insert(mc->mc_txn->mt_u.dirty_list, &id2);
 					fds_cassert(mc, rc2 == 0);
 					/* Currently we make the page look as with put() in the
 					 * parent txn, in case the user peeks at FDS_RESERVEd

@@ -214,13 +214,13 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		pgno_t* const idl = static_cast<FDS_ID*>(data.mv_data);
 		const unsigned idlCount = static_cast<unsigned>(idl[0]);
 		if (!mop) {
-			env->me_pghead = fds_midl_alloc(static_cast<int>(idlCount));
+			env->me_pghead = midl_alloc(static_cast<int>(idlCount));
 			if (!env->me_pghead) {
 				return ENOMEM;
 			}
 			mop = env->me_pghead;
 		} else {
-			const int needRc = fds_midl_need(&env->me_pghead, idlCount);
+			const int needRc = midl_need(&env->me_pghead, idlCount);
 			if (needRc != 0) {
 				return needRc;
 			}
@@ -234,7 +234,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 			DPRINTF(("IDL %" Yu, idl[debugJ]));
 #endif
 		/* Merge in descending sorted order */
-		fds_midl_xmerge(mop, idl);
+		midl_xmerge(mop, idl);
 		mop_len = static_cast<unsigned>(mop[0]);
 	}
 
@@ -325,10 +325,10 @@ fds_freelist_save(FDS_txn *txn)
 		FDS_page *mp = txn->mt_loose_pgs;
 		FDS_ID2 *const dl = txn->mt_u.dirty_list;
 		unsigned x;
-		if ((rc = fds_midl_need(&txn->mt_free_pgs, txn->mt_loose_count)) != 0)
+		if ((rc = midl_need(&txn->mt_free_pgs, txn->mt_loose_count)) != 0)
 			return rc;
 		for (; mp; mp = NEXT_LOOSE_PAGE(mp)) {
-			fds_midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
+			midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
 			/* must also remove from dirty list */
 			if (txn->mt_flags & FDS_TXN_WRITEMAP) {
 				for (x=1; x<=dl[0].mid; x++)
@@ -336,7 +336,7 @@ fds_freelist_save(FDS_txn *txn)
 						break;
 				fds_tassert(txn, x <= dl[0].mid);
 			} else {
-				x = fds_mid2l_search(dl, mp->mp_pgno);
+				x = mid2l_search(dl, mp->mp_pgno);
 				fds_tassert(txn, dl[x].mid == mp->mp_pgno);
 				fds_dpage_free(env, mp);
 			}
@@ -408,7 +408,7 @@ fds_freelist_save(FDS_txn *txn)
 				/* Retry if mt_free_pgs[] grew during the Put() */
 				free_pgs = txn->mt_free_pgs;
 			} while (freecnt < free_pgs[0]);
-			fds_midl_sort(free_pgs);
+			midl_sort(free_pgs);
 			memcpy(data.mv_data, free_pgs, data.mv_size);
 #if (FDS_DEBUG) > 1
 			{
@@ -471,15 +471,15 @@ fds_freelist_save(FDS_txn *txn)
 		unsigned count = txn->mt_loose_count;
 		FDS_IDL loose;
 		/* Room for loose pages + temp IDL with same */
-		if ((rc = fds_midl_need(&env->me_pghead, 2*count+1)) != 0)
+		if ((rc = midl_need(&env->me_pghead, 2*count+1)) != 0)
 			return rc;
 		mop = env->me_pghead;
 		loose = mop + FDS_IDL_ALLOCLEN(mop) - count;
 		for (count = 0; mp; mp = NEXT_LOOSE_PAGE(mp))
 			loose[ ++count ] = mp->mp_pgno;
 		loose[0] = count;
-		fds_midl_sort(loose);
-		fds_midl_xmerge(mop, loose);
+		midl_sort(loose);
+		midl_xmerge(mop, loose);
 		txn->mt_loose_pgs = nullptr;
 		txn->mt_loose_count = 0;
 		mop_len = static_cast<ssize_t>(mop[0]);
@@ -542,9 +542,9 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 	if (env->me_pghead &&
 		!txn->mt_parent &&
 		((mp->mp_flags & P_DIRTY) ||
-		 (sl && (x = fds_midl_search(sl, pn)) <= sl[0] && sl[x] == pn)))
+		 (sl && (x = midl_search(sl, pn)) <= sl[0] && sl[x] == pn)))
 	{
-		int needRc = fds_midl_need(&env->me_pghead, ovpages);
+		int needRc = midl_need(&env->me_pghead, ovpages);
 		if (needRc)
 			return needRc;
 
@@ -593,7 +593,7 @@ fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
 			insert_into_pghead();
 		}
 	} else {
-		int appendRc = fds_midl_append_range(&txn->mt_free_pgs, pg, ovpages);
+		int appendRc = midl_append_range(&txn->mt_free_pgs, pg, ovpages);
 		if (appendRc)
 			return appendRc;
 	}

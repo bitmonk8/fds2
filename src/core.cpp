@@ -161,7 +161,7 @@ fds_page_unref(FDS_txn *txn, FDS_page *mp)
 		return;
 	const unsigned rem = mp->mp_pgno & (FDS_RPAGE_CHUNK-1);
 	const pgno_t pgno = mp->mp_pgno ^ rem;
-	unsigned x = fds_mid3l_search(tl, pgno);
+	unsigned x = mid3l_search(tl, pgno);
 	if (x != tl[0].mid && tl[x+1].mid == mp->mp_pgno)
 		x++;
 	if (tl[x].mref)
@@ -331,7 +331,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 
 	FDS_ID3 id3;
 	id3.mid = 0;
-	unsigned x = fds_mid3l_search(tl, pgno);
+	unsigned x = mid3l_search(tl, pgno);
 
 	/* Helper to compute final page pointer and return success */
 	auto return_success = [&]() -> int {
@@ -376,7 +376,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 				if (!tl[x].mref) {
 					MutexGuard guard(&env->me_rpmutex);
 					guard.lock();
-					unsigned i = fds_mid3l_search(el, tl[x].mid);
+					unsigned i = mid3l_search(el, tl[x].mid);
 					if (el[i].mref == 1) {
 						/* just us, replace it */
 						munmap(el[i].mptr, el[i].mcnt * env->me_psize);
@@ -418,7 +418,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 					munmap(tl[i].mptr, tl[i].mcnt * env->me_psize);
 					continue;
 				}
-				x = fds_mid3l_search(el, tl[i].mid);
+				x = mid3l_search(el, tl[i].mid);
 				el[x].mref--;
 			}
 		}
@@ -452,7 +452,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		id3.mref = 1;
 		if (id3.mid) {
 			/* Already have id3.mid set from overflow handling above */
-			fds_mid3l_insert(tl, &id3);
+			mid3l_insert(tl, &id3);
 			return return_success();
 		}
 
@@ -468,7 +468,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		MutexGuard guard(&env->me_rpmutex);
 		guard.lock();
 
-		x = fds_mid3l_search(el, pgno);
+		x = mid3l_search(el, pgno);
 		if (x <= el[0].mid && el[x].mid == pgno) {
 			id3.mptr = el[x].mptr;
 			id3.mcnt = el[x].mcnt;
@@ -489,13 +489,13 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 				} else {
 					id3.mid = pg0;
 					guard.unlock();
-					fds_mid3l_insert(tl, &id3);
+					mid3l_insert(tl, &id3);
 					return return_success();
 				}
 			}
 			el[x].mref++;
 			guard.unlock();
-			fds_mid3l_insert(tl, &id3);
+			mid3l_insert(tl, &id3);
 			return return_success();
 		}
 
@@ -551,10 +551,10 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 			if (rc)
 				return rc;  /* guard auto-unlocks */
 		}
-		fds_mid3l_insert(el, &id3);
+		mid3l_insert(el, &id3);
 		guard.unlock();
 
-		fds_mid3l_insert(tl, &id3);
+		mid3l_insert(tl, &id3);
 		return return_success();
 	} else {
 		return FDS_TXN_FULL;

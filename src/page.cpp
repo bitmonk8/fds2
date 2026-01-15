@@ -162,7 +162,7 @@ fds_page_loose(FDS_cursor *mc, FDS_page *mp)
 			 * dirty list.
 			 */
 			if (dl[0].mid) {
-				const unsigned x = fds_mid2l_search(dl, pgno);
+				const unsigned x = mid2l_search(dl, pgno);
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					if (mp != dl[x].mptr) { /* bad cursor? */
 						mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -185,7 +185,7 @@ fds_page_loose(FDS_cursor *mc, FDS_page *mp)
 		txn->mt_loose_count++;
 		mp->mp_flags |= P_LOOSE;
 	} else {
-		const int rc = fds_midl_append(&txn->mt_free_pgs, pgno);
+		const int rc = midl_append(&txn->mt_free_pgs, pgno);
 		if (rc)
 			return rc;
 	}
@@ -324,7 +324,7 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 		return FDS_SUCCESS;
 
 	if (!txn->mt_spill_pgs) {
-		txn->mt_spill_pgs = fds_midl_alloc(FDS_IDL_UM_MAX);
+		txn->mt_spill_pgs = midl_alloc(FDS_IDL_UM_MAX);
 		if (!txn->mt_spill_pgs)
 			return ENOMEM;
 	} else {
@@ -375,7 +375,7 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 			FDS_txn* tx2 = nullptr;
 			for (tx2 = txn->mt_parent; tx2; tx2 = tx2->mt_parent) {
 				if (tx2->mt_spill_pgs) {
-					const unsigned int searchIdx = fds_midl_search(tx2->mt_spill_pgs, pn);
+					const unsigned int searchIdx = midl_search(tx2->mt_spill_pgs, pn);
 					if (searchIdx <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[searchIdx] == pn) {
 						dp->mp_flags |= P_KEEP;
 						break;
@@ -385,12 +385,12 @@ fds_page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 			if (tx2)
 				continue;
 		}
-		rc = fds_midl_append(&txn->mt_spill_pgs, pn);
+		rc = midl_append(&txn->mt_spill_pgs, pn);
 		if (rc)
 			return rc;
 		need--;
 	}
-	fds_midl_sort(txn->mt_spill_pgs);
+	midl_sort(txn->mt_spill_pgs);
 
 	/* Flush the spilled part of dirty list */
 	rc = fds_page_flush(txn, static_cast<int>(i));
@@ -412,13 +412,13 @@ fds_page_dirty(FDS_txn *txn, FDS_page *mp)
 	int (*insert)(FDS_ID2L, FDS_ID2 *);
 #ifdef _WIN32	/* With Windows we always write dirty pages with WriteFile,
 				 * so we always want them ordered */
-	insert = fds_mid2l_insert;
+	insert = mid2l_insert;
 #else			/* but otherwise with writemaps, we just use msync, we
 				 * don't need the ordering and just append */
 	if (txn->mt_flags & FDS_TXN_WRITEMAP)
-		insert = fds_mid2l_append;
+		insert = mid2l_append;
 	else
-		insert = fds_mid2l_insert;
+		insert = mid2l_insert;
 #endif
 	FDS_ID2 mid;
 	mid.mid = mp->mp_pgno;
@@ -480,7 +480,7 @@ fds_page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 	for (const FDS_txn *tx2 = txn; tx2; tx2 = tx2->mt_parent) {
 		if (!tx2->mt_spill_pgs)
 			continue;
-		const unsigned x = fds_midl_search(tx2->mt_spill_pgs, pn);
+		const unsigned x = midl_search(tx2->mt_spill_pgs, pn);
 		if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
 			if (txn->mt_dirty_room == 0)
 				return FDS_TXN_FULL;
@@ -546,14 +546,14 @@ fds_page_touch(FDS_cursor *mc)
 			if (np)
 				goto done;
 		}
-		if ((rc = fds_midl_need(&txn->mt_free_pgs, 1)) ||
+		if ((rc = midl_need(&txn->mt_free_pgs, 1)) ||
 			(rc = fds_page_alloc(mc, 1, &np)))
 			goto fail;
 		pgno = np->mp_pgno;
 		DPRINTF(("touched db %d page %" Yu" -> %" Yu, DDBI(mc),
 			mp->mp_pgno, pgno));
 		fds_cassert(mc, mp->mp_pgno != pgno);
-		fds_midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
+		midl_xappend(txn->mt_free_pgs, mp->mp_pgno);
 		/* Update the parent page, if any, to point to the new page */
 		if (mc->mc_top) {
 			FDS_page *const parent = mc->mc_pg[mc->mc_top - 1];
@@ -569,7 +569,7 @@ fds_page_touch(FDS_cursor *mc)
 		 * dirty list.
 		 */
 		if (dl[0].mid) {
-			const unsigned x = fds_mid2l_search(dl, pgno);
+			const unsigned x = mid2l_search(dl, pgno);
 			if (x <= dl[0].mid && dl[x].mid == pgno) {
 				if (mp != dl[x].mptr) { /* bad cursor? */
 					mc->mc_flags &= ~(C_INITIALIZED|C_EOF);
@@ -587,7 +587,7 @@ fds_page_touch(FDS_cursor *mc)
 		FDS_ID2 mid;
 		mid.mid = pgno;
 		mid.mptr = np;
-		const int insertRc = fds_mid2l_insert(dl, &mid);
+		const int insertRc = mid2l_insert(dl, &mid);
 		fds_cassert(mc, insertRc == 0);
 	} else {
 		return 0;
@@ -902,7 +902,7 @@ fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 			 */
 			if (tx2->mt_spill_pgs) {
 				const FDS_ID pn = pgno << 1;
-				unsigned x = fds_midl_search(tx2->mt_spill_pgs, pn);
+				unsigned x = midl_search(tx2->mt_spill_pgs, pn);
 				if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
 					load_from_map = true;
 					found = true;
@@ -910,7 +910,7 @@ fds_page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 				}
 			}
 			if (dl[0].mid) {
-				const unsigned x = fds_mid2l_search(dl, pgno);
+				const unsigned x = mid2l_search(dl, pgno);
 				if (x <= dl[0].mid && dl[x].mid == pgno) {
 					p = (FDS_page *)dl[x].mptr;
 					found = true;

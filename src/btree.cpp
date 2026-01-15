@@ -236,7 +236,7 @@ rebalance(FDS_cursor *mc)
 			mc->mc_db->md_root = P_INVALID;
 			mc->mc_db->md_depth = 0;
 			mc->mc_db->md_leaf_pages = 0;
-			const int appendRc = fds_midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
+			const int appendRc = midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
 			if (appendRc)
 				return appendRc;
 			/* Adjust cursors pointing to mp */
@@ -263,7 +263,7 @@ rebalance(FDS_cursor *mc)
 			}
 		} else if (IS_BRANCH(mp) && NUMKEYS(mp) == 1) {
 			DPUTS("collapsing root page!");
-			const int appendRc = fds_midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
+			const int appendRc = midl_append(&mc->mc_txn->mt_free_pgs, mp->mp_pgno);
 			if (appendRc)
 				return appendRc;
 			mc->mc_db->md_root = NODEPGNO(NODEPTR(mp, 0));
