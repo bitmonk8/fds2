@@ -21,6 +21,7 @@ from .events import (
     ClaudeStreamClear,
     ClaudeStreamText,
     ClaudeStreamToolUse,
+    ExceptionLogged,
     ExecuteSubPhaseCompleted,
     ExecuteSubPhaseStarted,
     LogMessage,
@@ -32,6 +33,7 @@ from .events import (
     PlanningSubtask,
     ReplanStarted,
     StateUpdated,
+    SubprocessCompleted,
     SubtaskCompleted,
     SubtaskStarted,
     SubtasksReady,
@@ -182,10 +184,14 @@ class EpicApp(App):
 
     async def _run_orchestrator(self) -> None:
         """Run orchestrator asynchronously."""
-        from ..event_emitter import TUIEmitter
+        from ..event_emitter import TUIEmitter, CompositeEmitter
+        from ..logging_emitter import LoggingEmitter
         from ..orchestrator import Orchestrator
 
-        emitter = TUIEmitter(self)
+        # Create composite emitter: both TUI and log file receive all events
+        tui_emitter = TUIEmitter(self)
+        log_emitter = LoggingEmitter()
+        emitter = CompositeEmitter([tui_emitter, log_emitter])
 
         async def user_input(prompt: str) -> str:
             """User input callback (unused - requirements captured pre-TUI)."""
@@ -435,6 +441,17 @@ class EpicApp(App):
         """Handle all subtasks planned and ready for execution."""
         tree_panel = self.query_one("#task-tree", TaskTreePanel)
         tree_panel.populate_execute_subtasks(event.subtasks)
+
+    def on_subprocess_completed(self, event: SubprocessCompleted) -> None:
+        """Handle subprocess completion."""
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_subprocess(event.cmd, event.returncode, event.stdout, event.stderr)
+
+    def on_exception_logged(self, event: ExceptionLogged) -> None:
+        """Handle exception logging with prominent display."""
+        worklog = self.query_one("#worklog", WorkLog)
+        worklog.add_exception(event.exc_type, event.message, event.context)
+        self.call_later(self._take_screenshot)
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
         """Handle tree node click to jump to that section in WorkLog."""

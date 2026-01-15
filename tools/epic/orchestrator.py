@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .claude_client import ClaudeClient, ClaudeInvocationError, ErrorCategory
-from .event_emitter import EventEmitter, NullEmitter
-from .logging_setup import log_section, log_subsection, log_exception
+from .event_emitter import EventEmitter
+from .logging_emitter import LoggingEmitter
+from .logging_setup import log_section
 from .state import (
     EpicState,
     Phase,
@@ -56,7 +57,7 @@ class Orchestrator:
         self.project_root = project_root
         self.user_input_fn = user_input_fn
         self.user_output_fn = user_output_fn
-        self.emitter = emitter or NullEmitter()
+        self.emitter = emitter or LoggingEmitter()
         self.claude = ClaudeClient(project_root, self.emitter)
         self._environment_verified = False
 
@@ -167,7 +168,6 @@ class Orchestrator:
                 self._emit_state_update(state)
 
                 if state.phase == Phase.REQUIREMENTS_CAPTURE:
-                    log_subsection("Phase 0: Requirements Capture")
                     await run_requirements_capture(
                         state,
                         self.project_root,
@@ -177,11 +177,9 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.SETUP:
-                    log_subsection("Phase 1: Setup")
                     await run_setup(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.REQUIREMENTS:
-                    log_subsection("Phase 2: Requirements")
                     await run_requirements(
                         state,
                         self.project_root,
@@ -191,15 +189,12 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.RESEARCH:
-                    log_subsection("Phase 3: Research")
                     await run_research(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.MAGNITUDE:
-                    log_subsection("Phase 4: Magnitude")
                     await run_magnitude(state, self.project_root, self.claude)
 
                 elif state.phase == Phase.DECOMPOSE:
-                    log_subsection("Phase 5: Decompose")
                     await run_decompose(
                         state,
                         self.project_root,
@@ -209,7 +204,6 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.EXECUTE:
-                    log_subsection("Phase 6: Execute")
                     await run_execute(state, self.project_root, self.claude, self.emitter)
 
                 duration_ms = int(
@@ -229,7 +223,14 @@ class Orchestrator:
                     self.user_output_fn(f"\nTask completed. Branch: {state.branch}\n")
 
         except Exception as e:
-            log_exception(e, f"Error in phase {state.phase.value}")
+            import traceback
+            tb = traceback.format_exception(type(e), e, e.__traceback__)
+            self.emitter.exception_logged(
+                type(e).__name__,
+                str(e),
+                f"Error in phase {state.phase.value}",
+                "".join(tb),
+            )
             state.status = Status.FAILED
             state.error.phase = state.phase.value
 

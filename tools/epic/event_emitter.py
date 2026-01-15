@@ -129,6 +129,30 @@ class EventEmitter(ABC):
     ) -> None:
         """Emit when all subtasks are planned and ready for execution."""
 
+    @abstractmethod
+    def log_message(self, level: str, message: str) -> None:
+        """Emit a log message (INFO/WARNING/ERROR). Unified logging to both file and TUI."""
+
+    @abstractmethod
+    def subprocess_completed(
+        self,
+        cmd: list[str],
+        returncode: int,
+        stdout: str,
+        stderr: str,
+    ) -> None:
+        """Emit when a subprocess completes."""
+
+    @abstractmethod
+    def exception_logged(
+        self,
+        exc_type: str,
+        message: str,
+        context: str,
+        traceback: str,
+    ) -> None:
+        """Emit when an exception is logged."""
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode."""
@@ -227,6 +251,27 @@ class NullEmitter(EventEmitter):
     def subtasks_ready(
         self,
         subtasks: list[tuple[str, str | None, str]],
+    ) -> None:
+        pass
+
+    def log_message(self, level: str, message: str) -> None:
+        pass
+
+    def subprocess_completed(
+        self,
+        cmd: list[str],
+        returncode: int,
+        stdout: str,
+        stderr: str,
+    ) -> None:
+        pass
+
+    def exception_logged(
+        self,
+        exc_type: str,
+        message: str,
+        context: str,
+        traceback: str,
     ) -> None:
         pass
 
@@ -379,3 +424,180 @@ class TUIEmitter(EventEmitter):
         from .tui.events import SubtasksReady
 
         self.app.post_message(SubtasksReady(subtasks))
+
+    def log_message(self, level: str, message: str) -> None:
+        from .tui.events import LogMessage
+        from datetime import datetime
+
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        self.app.post_message(LogMessage(level, message, timestamp))
+
+    def subprocess_completed(
+        self,
+        cmd: list[str],
+        returncode: int,
+        stdout: str,
+        stderr: str,
+    ) -> None:
+        from .tui.events import SubprocessCompleted
+
+        self.app.post_message(SubprocessCompleted(cmd, returncode, stdout, stderr))
+
+    def exception_logged(
+        self,
+        exc_type: str,
+        message: str,
+        context: str,
+        traceback: str,
+    ) -> None:
+        from .tui.events import ExceptionLogged
+
+        self.app.post_message(ExceptionLogged(exc_type, message, context, traceback))
+
+
+class CompositeEmitter(EventEmitter):
+    """Emitter that forwards events to multiple emitters."""
+
+    def __init__(self, emitters: list[EventEmitter]):
+        self.emitters = emitters
+
+    def phase_started(self, phase: str, index: int, task_id: str | None = None) -> None:
+        for e in self.emitters:
+            e.phase_started(phase, index, task_id)
+
+    def phase_completed(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
+        for e in self.emitters:
+            e.phase_completed(phase, duration_ms, task_id)
+
+    def subtask_started(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        for e in self.emitters:
+            e.subtask_started(task_id, parent_task_id, description, index, total)
+
+    def subtask_completed(self, task_id: str, status: str) -> None:
+        for e in self.emitters:
+            e.subtask_completed(task_id, status)
+
+    def claude_started(self, prompt_preview: str) -> None:
+        for e in self.emitters:
+            e.claude_started(prompt_preview)
+
+    def claude_completed(
+        self,
+        cost_usd: float,
+        duration_ms: int,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+    ) -> None:
+        for e in self.emitters:
+            e.claude_completed(cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens)
+
+    def activity_update(self, message: str) -> None:
+        for e in self.emitters:
+            e.activity_update(message)
+
+    def state_updated(
+        self,
+        branch: Optional[str],
+        problem: Optional[str],
+        phase: Optional[str],
+        magnitude: Optional[str],
+        status: Optional[str],
+    ) -> None:
+        for e in self.emitters:
+            e.state_updated(branch, problem, phase, magnitude, status)
+
+    def stream_text(self, text: str) -> None:
+        for e in self.emitters:
+            e.stream_text(text)
+
+    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        for e in self.emitters:
+            e.stream_tool_use(tool_name, tool_input, status)
+
+    def stream_clear(self) -> None:
+        for e in self.emitters:
+            e.stream_clear()
+
+    def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
+        for e in self.emitters:
+            e.execute_sub_phase_started(task_id, sub_phase)
+
+    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
+        for e in self.emitters:
+            e.execute_sub_phase_completed(task_id, sub_phase, duration_ms, success)
+
+    def verify_step_started(self, task_id: str, step_name: str) -> None:
+        for e in self.emitters:
+            e.verify_step_started(task_id, step_name)
+
+    def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
+        for e in self.emitters:
+            e.verify_step_completed(task_id, step_name, success, duration_ms)
+
+    def replan_started(
+        self,
+        task_id: str,
+        failed_subtask: str,
+        attempt: int,
+        max_attempts: int,
+    ) -> None:
+        for e in self.emitters:
+            e.replan_started(task_id, failed_subtask, attempt, max_attempts)
+
+    def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
+        for e in self.emitters:
+            e.parent_verify_started(task_id, attempt, max_attempts)
+
+    def parent_verify_completed(self, task_id: str, result: str, gaps_count: int = 0) -> None:
+        for e in self.emitters:
+            e.parent_verify_completed(task_id, result, gaps_count)
+
+    def planning_subtask(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        for e in self.emitters:
+            e.planning_subtask(task_id, parent_task_id, description, index, total)
+
+    def subtasks_ready(
+        self,
+        subtasks: list[tuple[str, str | None, str]],
+    ) -> None:
+        for e in self.emitters:
+            e.subtasks_ready(subtasks)
+
+    def log_message(self, level: str, message: str) -> None:
+        for e in self.emitters:
+            e.log_message(level, message)
+
+    def subprocess_completed(
+        self,
+        cmd: list[str],
+        returncode: int,
+        stdout: str,
+        stderr: str,
+    ) -> None:
+        for e in self.emitters:
+            e.subprocess_completed(cmd, returncode, stdout, stderr)
+
+    def exception_logged(
+        self,
+        exc_type: str,
+        message: str,
+        context: str,
+        traceback: str,
+    ) -> None:
+        for e in self.emitters:
+            e.exception_logged(exc_type, message, context, traceback)
