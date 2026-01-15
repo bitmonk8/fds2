@@ -218,7 +218,7 @@ int fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 namespace fds::internal {
 
 // Native filename character type: wchar_t on Windows (UTF-16), char on Unix.
-// Used by FDS_name and fds_fopen for cross-platform file operations.
+// Used by FDS_name and fopen for cross-platform file operations.
 #ifdef _WIN32
 typedef wchar_t	fds_nchar_t;
 #else
@@ -247,7 +247,7 @@ constexpr int FDS_SUFFLEN = 9;
 # define FDS_FNAME(str)	str		/**< #fds_nchar_t[] string literal */
 #endif
 
-/** Destroy \b fname from #fds_fname_init() */
+/** Destroy \b fname from #fname_init() */
 #define fds_fname_destroy(fname) \
 	do { if ((fname).mn_alloced) free((fname).mn_val); } while (0)
 
@@ -262,12 +262,12 @@ namespace fds::internal {
 // File open modes for LMDB's different file handles: data file (RDONLY/RDWR),
 // meta file (META with sync flags), lock file (LOCKS), and backup (COPY).
 // On POSIX, values encode actual O_* flags; on Windows, they're symbolic.
-/** File type, access mode etc. for #fds_fopen() */
+/** File type, access mode etc. for #fopen() */
 enum fds_fopen_type {
 #ifdef _WIN32
 	FDS_O_RDONLY, FDS_O_RDWR, FDS_O_OVERLAPPED, FDS_O_META, FDS_O_COPY, FDS_O_LOCKS
 #else
-	/* A comment in fds_fopen() explains some O_* flag choices. */
+	/* A comment in fopen() explains some O_* flag choices. */
 	FDS_O_RDONLY= O_RDONLY,                            /**< for RDONLY me_fd */
 	FDS_O_RDWR  = O_RDWR  |O_CREAT,                    /**< for me_fd */
 	FDS_O_META  = O_WRONLY|FDS_DSYNC     |FDS_CLOEXEC, /**< for me_mfd */
@@ -310,18 +310,18 @@ namespace fds::internal {
  * It should be freed with #fds_fname_destroy().
  * On Windows, paths are converted from char *UTF-8 to wchar_t *UTF-16.
  */
-int fds_fname_init(const char *path, unsigned envflags, FDS_name *fname);
+int fname_init(const char *path, unsigned envflags, FDS_name *fname);
 
 /** Open an LMDB file.
  * @param[in] env	The LMDB environment.
- * @param[in,out] fname	Path from from #fds_fname_init().  A suffix is
+ * @param[in,out] fname	Path from from #fname_init().  A suffix is
  * appended if necessary to create the filename, without changing mn_len.
  * @param[in] which	Determines file type, access mode, etc.
  * @param[in] mode	The Unix permissions for the file, if we create it.
  * @param[out] res	Resulting file handle.
  * @return 0 on success, non-zero on failure.
  */
-int fds_fopen(const FDS_db *env, FDS_name *fname,
+int fopen(const FDS_db *env, FDS_name *fname,
 	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res);
 
@@ -330,7 +330,7 @@ int fds_fopen(const FDS_db *env, FDS_name *fname,
  * @param[out] size The size of the file.
  * @return 0 on success, non-zero on failure.
  */
-int fds_fsize(HANDLE fd, fds::size_t *size);
+int fsize(HANDLE fd, fds::size_t *size);
 
 /** Map the database file.
  * @param[in] env The environment handle.
@@ -341,7 +341,7 @@ int fds_db_map(FDS_db *env, void *addr);
 
 #ifdef _WIN32
 /** @brief Map a result from an NTAPI call to WIN32. */
-DWORD fds_nt2win32(NTSTATUS st);
+DWORD nt2win32(NTSTATUS st);
 
 /** Convert UTF-8 to UTF-16 (Windows only) */
 int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
@@ -394,7 +394,7 @@ int fds_db_excl_lock(FDS_db *env, int *excl);
 
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
- * @param[in] fname Filename + scratch area, from #fds_fname_init().
+ * @param[in] fname Filename + scratch area, from #fname_init().
  * @param[in] mode The Unix permissions for the file, if we create it.
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
@@ -492,12 +492,12 @@ using fds::internal::FDS_metabuf;
 
 // Bring internal functions into global scope for backward compatibility
 using fds::internal::fds_reader_pid;
-using fds::internal::fds_fname_init;
-using fds::internal::fds_fopen;
-using fds::internal::fds_fsize;
+using fds::internal::fname_init;
+using fds::internal::fopen;
+using fds::internal::fsize;
 using fds::internal::fds_db_map;
 #ifdef _WIN32
-using fds::internal::fds_nt2win32;
+using fds::internal::nt2win32;
 using fds::internal::utf8_to_utf16;
 #endif
 using fds::internal::fds_db_sync0;

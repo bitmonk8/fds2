@@ -559,11 +559,11 @@ fds_db_copyfd0(FDS_db *env, HANDLE fd)
 
 	fds::size_t w3 = txn->mt_next_pgno * env->me_psize;
 	{
-		fds::size_t fsize = 0;
-		if ((rc = fds_fsize(env->me_fd, &fsize)))
+		fds::size_t filesize = 0;
+		if ((rc = fsize(env->me_fd, &filesize)))
 			return rc;
-		if (w3 > fsize)
-			w3 = fsize;
+		if (w3 > filesize)
+			w3 = filesize;
 	}
 	fds::size_t wsize = w3 - meta_size;
 	while (wsize > 0) {
@@ -627,9 +627,9 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 	FDS_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
-	int rc = fds_fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
+	int rc = fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
 	if (rc == FDS_SUCCESS) {
-		rc = fds_fopen(env, &fname, FDS_O_COPY, 0666, &newfd);
+		rc = fopen(env, &fname, FDS_O_COPY, 0666, &newfd);
 		fds_fname_destroy(fname);
 	}
 	if (rc == FDS_SUCCESS) {

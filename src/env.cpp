@@ -356,7 +356,7 @@ fds_reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
 // Internal: Uses GetOverlappedResult trick to leverage OS's internal conversion.
 //           Called after NtCreateSection/NtMapViewOfSection failures.
 DWORD
-fds_nt2win32(NTSTATUS st)
+nt2win32(NTSTATUS st)
 {
 	OVERLAPPED o = {};
 	DWORD br;
@@ -373,12 +373,12 @@ fds_nt2win32(NTSTATUS st)
 #ifdef _WIN32
 // Purpose: Copy a wide-character filename string (Windows-only).
 // Internal: Wrapper around wmemcpy that includes null terminator. POSIX uses strcpy directly.
-static void fds_name_cpy(fds_nchar_t *dst, const fds_nchar_t *src) {
+static void name_cpy(fds_nchar_t *dst, const fds_nchar_t *src) {
 	const size_t len = wcslen(src) + 1;
 	wmemcpy(dst, src, len);
 }
 #else
-# define fds_name_cpy	strcpy	/**< Copy name (#fds_nchar_t string) */
+# define name_cpy	strcpy	/**< Copy name (#fds_nchar_t string) */
 #endif
 
 /** Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR] */
@@ -392,7 +392,7 @@ static const fds_nchar_t *const fds_suffixes[2][2] = {
 // Internal: With FDS_NOSUBDIR|FDS_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
 //           with space for suffix ("/data.mdb", "/lock.mdb", "-lock"). Windows version converts UTF-8 to UTF-16.
 int ESECT
-fds_fname_init(const char *path, unsigned envflags, FDS_name *fname)
+fname_init(const char *path, unsigned envflags, FDS_name *fname)
 {
 	const int no_suffix = F_ISSET(envflags, FDS_NOSUBDIR|FDS_NOLOCK);
 	fname->mn_alloced = 0;
@@ -420,7 +420,7 @@ fds_fname_init(const char *path, unsigned envflags, FDS_name *fname)
 // Public: Returns FDS_SUCCESS or system error code. Size returned via output parameter.
 // Internal: Uses GetFileSizeEx on Windows, fstat on POSIX.
 int ESECT
-fds_fsize(HANDLE fd, fds::size_t *size)
+fsize(HANDLE fd, fds::size_t *size)
 {
 #ifdef _WIN32
 	LARGE_INTEGER fsize = {};
@@ -446,7 +446,7 @@ fds_fsize(HANDLE fd, fds::size_t *size)
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
-fds_fopen(const FDS_db *env, FDS_name *fname,
+fopen(const FDS_db *env, FDS_name *fname,
 	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res)
 {
@@ -462,7 +462,7 @@ fds_fopen(const FDS_db *env, FDS_name *fname,
 #endif
 
 	if (fname->mn_alloced)		/* modifiable copy */
-		fds_name_cpy(fname->mn_val + fname->mn_len,
+		name_cpy(fname->mn_val + fname->mn_len,
 			fds_suffixes[which==FDS_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
 
 	/* The directory must already exist.  Usually the file need not.
@@ -629,7 +629,7 @@ fds_db_map(FDS_db *env, void *addr)
 	rc = NtCreateSection(&mh, access, nullptr, nullptr, secprot, SEC_RESERVE, env->me_fd);
 #endif
 	if (rc)
-		return static_cast<int>(fds_nt2win32(rc));
+		return static_cast<int>(nt2win32(rc));
 	map = addr;
 #ifdef FDS_VL32
 	msize = NUM_METAS * env->me_psize;
@@ -641,7 +641,7 @@ fds_db_map(FDS_db *env, void *addr)
 	NtClose(mh);
 #endif
 	if (rc)
-		return static_cast<int>(fds_nt2win32(rc));
+		return static_cast<int>(nt2win32(rc));
 	env->me_map = (char *)map;
 #else
 	int mmap_flags = MAP_SHARED;
@@ -1604,7 +1604,7 @@ fds_db_mname_init(FDS_db *env)
 
 // Purpose: Open/create the lock file and initialize or validate the shared lock region.
 // Public: Called from fds_db_open before opening the data file. Requires FDS_name from
-//         fds_fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
+//         fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
 //         Returns 0 on success, FDS_INVALID if magic mismatch, FDS_VERSION_MISMATCH if format differs.
 // Internal: Complex platform-specific logic:
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
@@ -1618,7 +1618,7 @@ fds_db_mname_init(FDS_db *env)
 //   Reader table allows up to me_maxreaders concurrent read transactions.
 /** Open and/or initialize the lock region for the environment.
  * @param[in] env The LMDB environment.
- * @param[in] fname Filename + scratch area, from #fds_fname_init().
+ * @param[in] fname Filename + scratch area, from #fname_init().
  * @param[in] mode The Unix permissions for the file, if we create it.
  * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
  * @return 0 on success, non-zero on failure.
@@ -1636,7 +1636,7 @@ fds_db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	union semun semu;
 #endif
 
-	int rc = fds_fopen(env, fname, FDS_O_LOCKS, mode, &env->me_lfd);
+	int rc = fopen(env, fname, FDS_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
 		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
@@ -2069,11 +2069,11 @@ static void ESECT fds_db_close1(FDS_db *env);
 //         mode: Unix file permissions (ignored on Windows). Returns 0 on success, or errno/FDS_ error.
 // Internal: Sequence:
 //   1. Validate env not already open and flags valid; merge with existing env->me_flags
-//   2. Initialize filename structures (fds_fname_init)
+//   2. Initialize filename structures (fname_init)
 //   3. For read-write: allocate free page list and dirty page list
 //   4. Allocate path copy, db arrays (me_dbxs, me_dbflags, me_dbiseqs)
 //   5. Set up lock region (fds_db_setup_locks) - order differs for RDONLY vs read-write
-//   6. Open data file (fds_fopen); Windows also opens overlapped I/O handle
+//   6. Open data file (fopen); Windows also opens overlapped I/O handle
 //   7. Call fds_db_open2 for meta/map setup
 //   8. Open meta file handle for synchronous meta writes (unless RDONLY or WRITEMAP)
 //   9. Downgrade exclusive lock to shared (fds_db_share_locks)
@@ -2098,7 +2098,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	flags |= env->me_flags;
 
 	FDS_name fname;
-	int rc = fds_fname_init(path, flags, &fname);
+	int rc = fname_init(path, flags, &fname);
 	if (rc)
 		return rc;
 
@@ -2173,13 +2173,13 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		}
 	}
 
-	rc = fds_fopen(env, &fname,
+	rc = fopen(env, &fname,
 		(flags & FDS_RDONLY) ? FDS_O_RDONLY : FDS_O_RDWR,
 		mode, &env->me_fd);
 	if (rc)
 		return rc;
 #ifdef _WIN32
-	rc = fds_fopen(env, &fname, FDS_O_OVERLAPPED, mode, &env->me_ovfd);
+	rc = fopen(env, &fname, FDS_O_OVERLAPPED, mode, &env->me_ovfd);
 	if (rc)
 		return rc;
 #endif
@@ -2198,7 +2198,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	 * FDS_NOSYNC/FDS_NOMETASYNC, in case these get reset.
 	 */
 	if (!(flags & (FDS_RDONLY|FDS_WRITEMAP))) {
-		rc = fds_fopen(env, &fname, FDS_O_META, mode, &env->me_mfd);
+		rc = fopen(env, &fname, FDS_O_META, mode, &env->me_mfd);
 		if (rc)
 			return rc;
 	}

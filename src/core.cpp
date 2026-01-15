@@ -313,7 +313,7 @@ fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 	addr = NULL; \
 	rc = NtMapViewOfSection(env->me_fmh, GetCurrentProcess(), &addr, 0, \
 		len, &off, &len, ViewUnmap, (env->me_flags & FDS_RDONLY) ? 0 : MEM_RESERVE, PAGE_READONLY); \
-	if (rc) rc = fds_nt2win32(rc)
+	if (rc) rc = nt2win32(rc)
 #else
 	off_t off;
 	size_t len;
