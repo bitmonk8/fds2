@@ -450,24 +450,24 @@ namespace fds::internal {
  * @param[in] txn the transaction handle to end
  * @param[in] mode mode flags (#FDS_END_OPMASK with #FDS_END_UPDATE, etc.)
  */
-void fds_txn_end(FDS_txn *txn, unsigned mode);
+void txn_end(FDS_txn *txn, unsigned mode);
 
 /** Common code for fds_txn_begin() and fds_txn_renew().
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int fds_txn_renew0(FDS_txn *txn);
+int txn_renew0(FDS_txn *txn);
 
 /** Internal implementation of fds_txn_commit().
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int fds_txn_commit_inner(FDS_txn *txn);
+int txn_commit_inner(FDS_txn *txn);
 
 /** Internal implementation of fds_txn_abort().
  * @param[in] txn the transaction handle
  */
-void fds_txn_abort_inner(FDS_txn *txn);
+void txn_abort_inner(FDS_txn *txn);
 
 /*----------------------------------------------------------------------------
  * Database Handle Update Functions
@@ -477,7 +477,7 @@ void fds_txn_abort_inner(FDS_txn *txn);
  * @param[in] txn the transaction handle
  * @param[in] keep if non-zero, export handles; if zero, close them
  */
-void fds_dbis_update(FDS_txn *txn, int keep);
+void dbis_update(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Cursor Management Functions (for transactions)
@@ -494,14 +494,14 @@ int cursor_shadow(FDS_txn *src, FDS_txn *dst);
  * @param[in] txn the transaction handle
  * @param[in] merge if non-zero, merge cursor state back to parent
  */
-void fds_cursors_close(FDS_txn *txn, unsigned merge);
+void cursors_close(FDS_txn *txn, unsigned merge);
 
 } // namespace fds::internal
 
 // Bring internal transaction functions into global scope for backward compatibility
-using fds::internal::fds_txn_end;
-using fds::internal::fds_txn_renew0;
-using fds::internal::fds_txn_commit_inner;
-using fds::internal::fds_txn_abort_inner;
-using fds::internal::fds_dbis_update;
-using fds::internal::fds_cursors_close;
+using fds::internal::txn_end;
+using fds::internal::txn_renew0;
+using fds::internal::txn_commit_inner;
+using fds::internal::txn_abort_inner;
+using fds::internal::dbis_update;
+using fds::internal::cursors_close;

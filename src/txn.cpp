@@ -87,7 +87,7 @@ cursor_shadow(FDS_txn *src, FDS_txn *dst)
  * @return 0 on success, non-zero on failure.
  */
 void
-fds_cursors_close(FDS_txn *txn, unsigned merge)
+cursors_close(FDS_txn *txn, unsigned merge)
 {
 	FDS_cursor **const cursors = txn->mt_cursors;
 
@@ -132,13 +132,13 @@ fds_cursors_close(FDS_txn *txn, unsigned merge)
 // Internal: For read txns: acquires reader slot from mti_readers[], handles FDS_NOTLS mode.
 //           For write txns: acquires write mutex, increments txn ID, sets up dirty list.
 //           Both: copies DB metadata from current meta page, initializes per-DB state arrays.
-//           Returns error and calls fds_txn_end() on failure.
+//           Returns error and calls txn_end() on failure.
 /** Common code for #fds_txn_begin() and #fds_txn_renew().
  * @param[in] txn the transaction handle to initialize
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_txn_renew0(FDS_txn *txn)
+txn_renew0(FDS_txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_txninfo *const ti = env->me_txns;
@@ -280,7 +280,7 @@ fds_txn_renew0(FDS_txn *txn)
 	} else {
 		return FDS_SUCCESS;
 	}
-	fds_txn_end(txn, new_notls /*0 or FDS_END_SLOT*/ | FDS_END_FAIL_BEGIN);
+	txn_end(txn, new_notls /*0 or FDS_END_SLOT*/ | FDS_END_FAIL_BEGIN);
 	return rc;
 }
 
@@ -293,14 +293,14 @@ fds_txn_renew0(FDS_txn *txn)
 // Purpose: Reactivate a previously reset read-only transaction
 // Public: Only valid for read-only transactions that were reset with fds_txn_reset().
 //         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
-// Internal: Validates txn state flags, then delegates to fds_txn_renew0() for reinitialization.
+// Internal: Validates txn state flags, then delegates to txn_renew0() for reinitialization.
 int
 fds_txn_renew(FDS_txn *txn)
 {
 	if (!txn || !F_ISSET(txn->mt_flags, FDS_TXN_RDONLY|FDS_TXN_FINISHED))
 		return EINVAL;
 
-	const int rc = fds_txn_renew0(txn);
+	const int rc = txn_renew0(txn);
 	if (rc == FDS_SUCCESS) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 			txn->mt_txnid, (txn->mt_flags & FDS_TXN_RDONLY) ? 'r' : 'w',
@@ -346,7 +346,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		size += tsize = sizeof(FDS_txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
-		 * fds_txn_renew0() succeeds, since it currently may be active.
+		 * txn_renew0() succeeds, since it currently may be active.
 		 */
 		txn = env->me_txn0;
 		goto renew;
@@ -413,11 +413,11 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		if (!rc)
 			rc = fds::internal::cursor_shadow(parent, txn);
 		if (rc)
-			fds_txn_end(txn, FDS_END_FAIL_BEGINCHILD);
+			txn_end(txn, FDS_END_FAIL_BEGINCHILD);
 	} else { /* FDS_RDONLY */
 		txn->mt_dbiseqs = env->me_dbiseqs;
 renew:
-		rc = fds_txn_renew0(txn);
+		rc = txn_renew0(txn);
 	}
 	if (rc) {
 		if (txn != env->me_txn0) {
@@ -469,13 +469,13 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Export or close DBI handles that were opened during this transaction
-// Public: Internal function called by fds_txn_end(). keep=1 on commit (export to env),
+// Public: Internal function called by txn_end(). keep=1 on commit (export to env),
 //         keep=0 on abort (close handles, free names, invalidate).
 // Internal: Iterates mt_dbflags looking for DB_NEW flag. On commit, copies flags to env.
 //           On abort, clears env's dbx entry, frees name string, bumps sequence number.
 /** Export or close DBI handles opened in this txn. */
 void
-fds_dbis_update(FDS_txn *txn, int keep)
+dbis_update(FDS_txn *txn, int keep)
 {
 	const FDS_tid n = txn->mt_numdbs;
 	FDS_db *const env = txn->mt_env;
@@ -508,7 +508,7 @@ fds_dbis_update(FDS_txn *txn, int keep)
 // Purpose: End a transaction with specified cleanup mode
 // Public: Internal function. mode contains operation code (FDS_END_COMMITTED, FDS_END_ABORT, etc.)
 //         plus flags (FDS_END_UPDATE, FDS_END_FREE, FDS_END_SLOT).
-// Internal: Calls fds_dbis_update() first. For read txns: releases reader slot. For write txns:
+// Internal: Calls dbis_update() first. For read txns: releases reader slot. For write txns:
 //           closes cursors, frees dirty list (non-WRITEMAP), frees spill list, restores parent
 //           state if nested, releases write mutex if root txn. Frees txn struct unless me_txn0.
 /** End a transaction, except successful commit of a nested transaction.
@@ -517,7 +517,7 @@ fds_dbis_update(FDS_txn *txn, int keep)
  * @param[in] mode why and how to end the transaction
  */
 void
-fds_txn_end(FDS_txn *txn, unsigned mode)
+txn_end(FDS_txn *txn, unsigned mode)
 {
 	FDS_db	*const env = txn->mt_env;
 #if FDS_DEBUG
@@ -525,7 +525,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 #endif
 
 	/* Export or close DBI handles opened in this txn */
-	fds_dbis_update(txn, static_cast<int>(mode & FDS_END_UPDATE));
+	dbis_update(txn, static_cast<int>(mode & FDS_END_UPDATE));
 
 	DPRINTF(("%s txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 		names[mode & FDS_END_OPMASK],
@@ -549,7 +549,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 		pgno_t *const pghead = env->me_pghead;
 
 		if (!(mode & FDS_END_UPDATE)) /* !(already closed cursors) */
-			fds_cursors_close(txn, 0);
+			cursors_close(txn, 0);
 		if (!(env->me_flags & FDS_WRITEMAP)) {
 			fds_dlist_free(txn);
 		}
@@ -620,7 +620,7 @@ fds_txn_end(FDS_txn *txn, unsigned mode)
 // Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
 // Public: Only valid for read-only transactions. After reset, use fds_txn_renew() to reactivate.
 //         No-op if txn is NULL or not read-only.
-// Internal: Calls fds_txn_end() with FDS_END_RESET mode, which releases reader lock but
+// Internal: Calls txn_end() with FDS_END_RESET mode, which releases reader lock but
 //           doesn't free the txn struct.
 void
 fds_txn_reset(FDS_txn *txn)
@@ -632,7 +632,7 @@ fds_txn_reset(FDS_txn *txn)
 	if (!(txn->mt_flags & FDS_TXN_RDONLY))
 		return;
 
-	fds_txn_end(txn, FDS_END_RESET);
+	txn_end(txn, FDS_END_RESET);
 }
 
 namespace fds::internal {
@@ -643,18 +643,18 @@ namespace fds::internal {
 
 // Purpose: Internal abort implementation that recursively aborts child transactions first
 // Public: Internal function called by fds_txn_abort()
-// Internal: If txn has a child, recursively aborts it first. Then calls fds_txn_end() with
+// Internal: If txn has a child, recursively aborts it first. Then calls txn_end() with
 //           abort flags to release resources, slots, and free the txn struct.
 void
-fds_txn_abort_inner(FDS_txn *txn)
+txn_abort_inner(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return;
 
 	if (txn->mt_child)
-		fds_txn_abort_inner(txn->mt_child);
+		txn_abort_inner(txn->mt_child);
 
-	fds_txn_end(txn, FDS_END_ABORT|FDS_END_SLOT|FDS_END_FREE);
+	txn_end(txn, FDS_END_ABORT|FDS_END_SLOT|FDS_END_FREE);
 }
 
 } // namespace fds::internal
@@ -666,12 +666,12 @@ fds_txn_abort_inner(FDS_txn *txn)
 // Purpose: Abort a transaction, discarding all changes
 // Public: Safe to call with NULL txn. Recursively aborts any nested child transactions.
 //         After abort, the txn handle is invalid and must not be reused.
-// Internal: Wrapper that adds tracing, then delegates to fds_txn_abort_inner().
+// Internal: Wrapper that adds tracing, then delegates to txn_abort_inner().
 void
 fds_txn_abort(FDS_txn *txn)
 {
 	FDS_TRACE(("%p", txn));
-	fds_txn_abort_inner(txn);
+	txn_abort_inner(txn);
 }
 
 namespace fds::internal {
@@ -685,20 +685,20 @@ namespace fds::internal {
 // Internal: For nested txns: merges dirty list, free pages, cursors, and DB state to parent,
 //           then frees child. For root write txns: closes cursors, updates DB roots in MAIN_TID,
 //           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
-//           Read-only txns just end with no persistence. Calls fds_txn_abort_inner() on failure.
+//           Read-only txns just end with no persistence. Calls txn_abort_inner() on failure.
 int
-fds_txn_commit_inner(FDS_txn *txn)
+txn_commit_inner(FDS_txn *txn)
 {
 	if (txn == nullptr)
 		return EINVAL;
 
-	/* fds_txn_end() mode for a commit which writes nothing */
+	/* txn_end() mode for a commit which writes nothing */
 	unsigned int end_mode = FDS_END_EMPTY_COMMIT|FDS_END_UPDATE|FDS_END_SLOT|FDS_END_FREE;
 
 	if (txn->mt_child) {
-		int rc = fds_txn_commit_inner(txn->mt_child);
+		int rc = txn_commit_inner(txn->mt_child);
 		if (rc) {
-			fds_txn_abort_inner(txn);
+			txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -706,7 +706,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	FDS_db* env = txn->mt_env;
 
 	if (F_ISSET(txn->mt_flags, FDS_TXN_RDONLY)) {
-		fds_txn_end(txn, end_mode);
+		txn_end(txn, end_mode);
 		return FDS_SUCCESS;
 	}
 
@@ -714,7 +714,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		DPUTS("txn has failed/finished, can't commit");
 		if (txn->mt_parent)
 			txn->mt_parent->mt_flags |= FDS_TXN_ERROR;
-		fds_txn_abort_inner(txn);
+		txn_abort_inner(txn);
 		return FDS_BAD_TXN;
 	}
 
@@ -726,7 +726,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		/* Append our free list to parent's */
 		int rc = fds_midl_append_list(&parent->mt_free_pgs, txn->mt_free_pgs);
 		if (rc) {
-			fds_txn_abort_inner(txn);
+			txn_abort_inner(txn);
 			return rc;
 		}
 		fds_midl_free(txn->mt_free_pgs);
@@ -738,7 +738,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 		parent->mt_flags = txn->mt_flags;
 
 		/* Merge our cursors into parent's and close them */
-		fds_cursors_close(txn, 1);
+		cursors_close(txn, 1);
 
 		/* Update parent's DB table. */
 		memcpy(parent->mt_dbs, txn->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
@@ -856,15 +856,15 @@ fds_txn_commit_inner(FDS_txn *txn)
 
 	if (txn != env->me_txn) {
 		DPUTS("attempt to commit unknown transaction");
-		fds_txn_abort_inner(txn);
+		txn_abort_inner(txn);
 		return EINVAL;
 	}
 
-	fds_cursors_close(txn, 0);
+	cursors_close(txn, 0);
 
 	if (!txn->mt_u.dirty_list[0].mid &&
 		!(txn->mt_flags & (FDS_TXN_DIRTY|FDS_TXN_SPILLS))) {
-		fds_txn_end(txn, end_mode);
+		txn_end(txn, end_mode);
 		return FDS_SUCCESS;
 	}
 
@@ -880,14 +880,14 @@ fds_txn_commit_inner(FDS_txn *txn)
 		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & DB_DIRTY) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
-					fds_txn_abort_inner(txn);
+					txn_abort_inner(txn);
 					return FDS_BAD_DBI;
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
 				int rc = fds_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
 					F_SUBDATA);
 				if (rc) {
-					fds_txn_abort_inner(txn);
+					txn_abort_inner(txn);
 					return rc;
 				}
 			}
@@ -897,7 +897,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	{
 		int rc = fds_freelist_save(txn);
 		if (rc) {
-			fds_txn_abort_inner(txn);
+			txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -913,7 +913,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	{
 		int rc = fds_page_flush(txn, 0);
 		if (rc) {
-			fds_txn_abort_inner(txn);
+			txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -921,7 +921,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	if (!F_ISSET(txn->mt_flags, FDS_TXN_NOSYNC)) {
 		int rc = db_sync0(env, 0, txn->mt_next_pgno);
 		if (rc) {
-			fds_txn_abort_inner(txn);
+			txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -929,7 +929,7 @@ fds_txn_commit_inner(FDS_txn *txn)
 	{
 		int rc = db_write_meta(txn);
 		if (rc) {
-			fds_txn_abort_inner(txn);
+			txn_abort_inner(txn);
 			return rc;
 		}
 	}
@@ -940,14 +940,14 @@ fds_txn_commit_inner(FDS_txn *txn)
 			int excl;
 			int rc = db_share_locks(env, &excl);
 			if (rc) {
-				fds_txn_abort_inner(txn);
+				txn_abort_inner(txn);
 				return rc;
 			}
 		}
 		env->me_flags ^= FDS_PREVSNAPSHOT;
 	}
 
-	fds_txn_end(txn, end_mode);
+	txn_end(txn, end_mode);
 	return FDS_SUCCESS;
 }
 
@@ -960,10 +960,10 @@ fds_txn_commit_inner(FDS_txn *txn)
 // Purpose: Commit a transaction, persisting all changes to the database
 // Public: Returns 0 on success. For read-only txns, equivalent to abort (no changes to persist).
 //         For write txns, flushes to disk and updates meta page. After commit, txn handle is invalid.
-// Internal: Wrapper that adds tracing, then delegates to fds_txn_commit_inner().
+// Internal: Wrapper that adds tracing, then delegates to txn_commit_inner().
 int
 fds_txn_commit(FDS_txn *txn)
 {
 	FDS_TRACE(("%p", txn));
-	return fds_txn_commit_inner(txn);
+	return txn_commit_inner(txn);
 }
