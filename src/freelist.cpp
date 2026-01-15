@@ -541,7 +541,7 @@ ovpage_free(FDS_cursor *mc, FDS_page *mp)
 	unsigned x = 0;
 	if (env->me_pghead &&
 		!txn->mt_parent &&
-		((mp->mp_flags & P_DIRTY) ||
+		((mp->mp_flags & to_uint16(PageFlags::Dirty)) ||
 		 (sl && (x = midl_search(sl, pn)) <= sl[0] && sl[x] == pn)))
 	{
 		int needRc = midl_need(&env->me_pghead, ovpages);
@@ -561,7 +561,7 @@ ovpage_free(FDS_cursor *mc, FDS_page *mp)
 			mop[0] += ovpages;
 		};
 
-		if (!(mp->mp_flags & P_DIRTY)) {
+		if (!(mp->mp_flags & to_uint16(PageFlags::Dirty))) {
 			/* This page is no longer spilled */
 			if (x == sl[0])
 				sl[0]--;

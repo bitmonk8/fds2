@@ -418,7 +418,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			mc->mc_ki[mc->mc_top] = 0;
 			return FDS_NOTFOUND;
 		}
-		if (MP_FLAGS(mp) & P_LEAF2) {
+		if (MP_FLAGS(mp) & to_uint16(PageFlags::Leaf2)) {
 			nodekey.mv_size = mc->mc_db->md_pad;
 			nodekey.mv_data = LEAF2KEY(mp, 0, nodekey.mv_size);
 		} else {
@@ -438,7 +438,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		if (rc > 0) {
 			const unsigned int nkeys = NUMKEYS(mp);
 			if (nkeys > 1) {
-				if (MP_FLAGS(mp) & P_LEAF2) {
+				if (MP_FLAGS(mp) & to_uint16(PageFlags::Leaf2)) {
 					nodekey.mv_data = LEAF2KEY(mp,
 						 nkeys-1, nodekey.mv_size);
 				} else {
@@ -456,7 +456,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 				if (rc < 0) {
 					if (mc->mc_ki[mc->mc_top] < NUMKEYS(mp)) {
 						/* This is definitely the right page, skip search_page */
-						if (MP_FLAGS(mp) & P_LEAF2) {
+						if (MP_FLAGS(mp) & to_uint16(PageFlags::Leaf2)) {
 							nodekey.mv_data = LEAF2KEY(mp,
 								 mc->mc_ki[mc->mc_top], nodekey.mv_size);
 						} else {
@@ -1032,7 +1032,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		FDS_page *np;
 		/* new database, write a root leaf page */
 		DPUTS("allocating new root leaf page");
-		if ((rc2 = page_new(mc, P_LEAF, 1, &np))) {
+		if ((rc2 = page_new(mc, to_uint16(PageFlags::Leaf), 1, &np))) {
 			return rc2;
 		}
 		cursor_push(mc, np);
@@ -1041,7 +1041,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		*mc->mc_dbflag |= DB_DIRTY;
 		if ((mc->mc_db->md_flags & (FDS_DUPSORT|FDS_DUPFIXED))
 			== FDS_DUPFIXED)
-			MP_FLAGS(np) |= P_LEAF2;
+			MP_FLAGS(np) |= to_uint16(PageFlags::Leaf2);
 		mc->mc_flags |= C_INITIALIZED;
 	} else {
 		/* make sure all cursor pages are writable */
@@ -1060,7 +1060,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			/* Too big for a node, insert in sub-DB.  Set up an empty
 			 * "old sub-page" for prep_subDB to expand to a full page.
 			 */
-			fp_flags = P_LEAF|P_DIRTY;
+			fp_flags = to_uint16(PageFlags::Leaf | PageFlags::Dirty);
 			fp = (FDS_page *)env->me_pbuf;
 			fp->mp_pad = (uint16_t)data->mv_size; /* used if FDS_DUPFIXED */
 			MP_LOWER(fp) = MP_UPPER(fp) = (PAGEHDRSZ-PAGEBASE);
@@ -1140,11 +1140,11 @@ more:
 				dkey.mv_data = memcpy(fp+1, olddata.mv_data, olddata.mv_size);
 
 				/* Make sub-page header for the dup items, with dummy body */
-				MP_FLAGS(fp) = P_LEAF|P_DIRTY|P_SUBP;
+				MP_FLAGS(fp) = to_uint16(PageFlags::Leaf | PageFlags::Dirty | PageFlags::Subp);
 				MP_LOWER(fp) = (PAGEHDRSZ-PAGEBASE);
 				xdata.mv_size = PAGEHDRSZ + dkey.mv_size + data->mv_size;
 				if (mc->mc_db->md_flags & FDS_DUPFIXED) {
-					MP_FLAGS(fp) |= P_LEAF2;
+					MP_FLAGS(fp) |= to_uint16(PageFlags::Leaf2);
 					fp->mp_pad = (uint16_t)data->mv_size;
 					xdata.mv_size += 2 * data->mv_size;	/* leave space for 2 more */
 				} else {
@@ -1174,7 +1174,7 @@ more:
 					}
 					/* FALLTHRU */ /* Big enough FDS_DUPFIXED sub-page */
 				case FDS_CURRENT:
-					MP_FLAGS(fp) |= P_DIRTY;
+					MP_FLAGS(fp) |= to_uint16(PageFlags::Dirty);
 					COPY_PGNO(MP_PGNO(fp), MP_PGNO(mp));
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = fp;
 					flags |= F_DUPDATA;
@@ -1186,10 +1186,10 @@ more:
 			fp_flags = MP_FLAGS(fp);
 			if (NODESIZE + NODEKSZ(leaf) + xdata.mv_size > env->me_nodemax) {
 					/* Too big for a sub-page, convert to sub-DB */
-					fp_flags &= ~P_SUBP;
+					fp_flags &= ~to_uint16(PageFlags::Subp);
 prep_subDB:
 					if (mc->mc_db->md_flags & FDS_DUPFIXED) {
-						fp_flags |= P_LEAF2;
+						fp_flags |= to_uint16(PageFlags::Leaf2);
 						dummy.md_pad = fp->mp_pad;
 						dummy.md_flags = FDS_DUPFIXED;
 						if (mc->mc_db->md_flags & FDS_INTEGERDUP)
@@ -1213,11 +1213,11 @@ prep_subDB:
 					sub_root = mp;
 			}
 			if (mp != fp) {
-				MP_FLAGS(mp) = fp_flags | P_DIRTY;
+				MP_FLAGS(mp) = fp_flags | to_uint16(PageFlags::Dirty);
 				MP_PAD(mp)   = MP_PAD(fp);
 				MP_LOWER(mp) = MP_LOWER(fp);
 				MP_UPPER(mp) = MP_UPPER(fp) + offset;
-				if (fp_flags & P_LEAF2) {
+				if (fp_flags & to_uint16(PageFlags::Leaf2)) {
 					memcpy(METADATA(mp), METADATA(fp), NUMKEYS(fp) * fp->mp_pad);
 				} else {
 					memcpy((char *)mp + MP_UPPER(mp) + PAGEBASE, (char *)fp + MP_UPPER(fp) + PAGEBASE,
@@ -1252,7 +1252,7 @@ current:
 
 			/* Is the ov page large enough? */
 			if (ovpages >= dpages) {
-			  if (!(omp->mp_flags & P_DIRTY) &&
+			  if (!(omp->mp_flags & to_uint16(PageFlags::Dirty)) &&
 				  (level || (env->me_flags & FDS_WRITEMAP)))
 			  {
 				rc = page_unspill(mc->mc_txn, omp, &omp);
@@ -1261,7 +1261,7 @@ current:
 				level = 0;		/* dirty in this txn or clean */
 			  }
 			  /* Is it dirty? */
-			  if (omp->mp_flags & P_DIRTY) {
+			  if (omp->mp_flags & to_uint16(PageFlags::Dirty)) {
 				/* yes, overwrite it. Note in this case we don't
 				 * bother to try shrinking the page if the new data
 				 * is smaller than the overflow threshold.

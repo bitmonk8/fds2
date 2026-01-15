@@ -175,22 +175,23 @@ void
 page_list(FDS_page *mp)
 {
 	const pgno_t pgno = dbg_pgno(mp);
-	const char *const state = (MP_FLAGS(mp) & P_DIRTY) ? ", dirty" : "";
+	const char *const state = (MP_FLAGS(mp) & to_uint16(PageFlags::Dirty)) ? ", dirty" : "";
 	const char *type = nullptr;
 	unsigned int total = 0;
 	DKBUF;
 
-	switch (MP_FLAGS(mp) & (P_BRANCH|P_LEAF|P_LEAF2|P_META|P_OVERFLOW|P_SUBP)) {
-	case P_BRANCH:              type = "Branch page";		break;
-	case P_LEAF:                type = "Leaf page";			break;
-	case P_LEAF|P_SUBP:         type = "Sub-page";			break;
-	case P_LEAF|P_LEAF2:        type = "LEAF2 page";		break;
-	case P_LEAF|P_LEAF2|P_SUBP: type = "LEAF2 sub-page";	break;
-	case P_OVERFLOW:
+	constexpr uint16_t TypeMask = to_uint16(PageFlags::Branch | PageFlags::Leaf | PageFlags::Leaf2 | PageFlags::Meta | PageFlags::Overflow | PageFlags::Subp);
+	switch (MP_FLAGS(mp) & TypeMask) {
+	case to_uint16(PageFlags::Branch):              type = "Branch page";		break;
+	case to_uint16(PageFlags::Leaf):                type = "Leaf page";			break;
+	case to_uint16(PageFlags::Leaf | PageFlags::Subp):         type = "Sub-page";			break;
+	case to_uint16(PageFlags::Leaf | PageFlags::Leaf2):        type = "LEAF2 page";		break;
+	case to_uint16(PageFlags::Leaf | PageFlags::Leaf2 | PageFlags::Subp): type = "LEAF2 sub-page";	break;
+	case to_uint16(PageFlags::Overflow):
 		fprintf(stderr, "Overflow page %" Yu" pages %u%s\n",
 			pgno, mp->mp_pages, state);
 		return;
-	case P_META:
+	case to_uint16(PageFlags::Meta):
 		fprintf(stderr, "Meta-page %" Yu" txnid %" Yu"\n",
 			pgno, ((FDS_meta *)METADATA(mp))->mm_txnid);
 		return;
@@ -979,7 +980,7 @@ db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 
 		FDS_page *const p = (FDS_page *)&pbuf;
 
-		if (!F_ISSET(p->mp_flags, P_META)) {
+		if (!(p->mp_flags & to_uint16(PageFlags::Meta))) {
 			DPRINTF(("page %" Yu" not a meta page", p->mp_pgno));
 			return FDS_INVALID;
 		}
@@ -1054,12 +1055,12 @@ db_init_meta(FDS_db *env, FDS_meta *meta)
 	if (!p)
 		return ENOMEM;
 	p->mp_pgno = 0;
-	p->mp_flags = P_META;
+	p->mp_flags = to_uint16(PageFlags::Meta);
 	*(FDS_meta *)METADATA(p) = *meta;
 
 	FDS_page *const q = (FDS_page *)((char *)p + psize);
 	q->mp_pgno = 1;
-	q->mp_flags = P_META;
+	q->mp_flags = to_uint16(PageFlags::Meta);
 	*(FDS_meta *)METADATA(q) = *meta;
 
 	int rc;

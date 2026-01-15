@@ -155,7 +155,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 	const pgno_t pgno = mp->mp_pgno;
 	FDS_txn *const txn = mc->mc_txn;
 
-	if ((mp->mp_flags & P_DIRTY) && mc->mc_dbi != FREE_TID) {
+	if ((mp->mp_flags & to_uint16(PageFlags::Dirty)) && mc->mc_dbi != FREE_TID) {
 		if (txn->mt_parent) {
 			FDS_ID2 *const dl = txn->mt_u.dirty_list;
 			/* If txn has a parent, make sure the page is in our
@@ -183,7 +183,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 		NEXT_LOOSE_PAGE(mp) = txn->mt_loose_pgs;
 		txn->mt_loose_pgs = mp;
 		txn->mt_loose_count++;
-		mp->mp_flags |= P_LOOSE;
+		mp->mp_flags |= to_uint16(PageFlags::Loose);
 	} else {
 		const int rc = midl_append(&txn->mt_free_pgs, pgno);
 		if (rc)
@@ -206,7 +206,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 int
 pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 {
-	enum { Mask = P_SUBP|P_DIRTY|P_LOOSE|P_KEEP };
+	constexpr uint16_t Mask = to_uint16(PageFlags::Subp | PageFlags::Dirty | PageFlags::Loose | PageFlags::Keep);
 	FDS_txn *const txn = mc->mc_txn;
 	FDS_cursor *const m0 = mc;
 	int rc = FDS_SUCCESS;
@@ -222,13 +222,13 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 				for (; j < m3->mc_snum; j++) {
 					mp = m3->mc_pg[j];
 					if ((mp->mp_flags & Mask) == pflags)
-						mp->mp_flags ^= P_KEEP;
+						mp->mp_flags ^= to_uint16(PageFlags::Keep);
 				}
 				mx = m3->mc_xcursor;
 				/* Proceed to mx if it is at a sub-database */
 				if (!(mx && (mx->mx_cursor.mc_flags & C_INITIALIZED)))
 					break;
-				if (!(mp && (mp->mp_flags & P_LEAF)))
+				if (!(mp && (mp->mp_flags & to_uint16(PageFlags::Leaf))))
 					break;
 				FDS_node *const leaf = NODEPTR(mp, m3->mc_ki[j-1]);
 				if (!(leaf->mn_flags & F_SUBDATA))
@@ -256,7 +256,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 				if ((rc = page_get(m0, pgno, &dp, &level)) != FDS_SUCCESS)
 					break;
 				if ((dp->mp_flags & Mask) == pflags && level <= 1)
-					dp->mp_flags ^= P_KEEP;
+					dp->mp_flags ^= to_uint16(PageFlags::Keep);
 			}
 		}
 	}
@@ -346,7 +346,7 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	});
 
 	/* Preserve pages which may soon be dirtied again */
-	rc = pages_xkeep(m0, P_DIRTY, 1);
+	rc = pages_xkeep(m0, to_uint16(PageFlags::Dirty), 1);
 	if (rc != FDS_SUCCESS)
 		return rc;
 
@@ -366,7 +366,7 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 	for (i = (unsigned)dl[0].mid; i && need; i--) {
 		const FDS_ID pn = dl[i].mid << 1;
 		FDS_page *const dp = (FDS_page *)dl[i].mptr;
-		if (dp->mp_flags & (P_LOOSE|P_KEEP))
+		if (dp->mp_flags & to_uint16(PageFlags::Loose | PageFlags::Keep))
 			continue;
 		/* Can't spill twice, make sure it's not already in a parent's
 		 * spill list.
@@ -377,7 +377,7 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 				if (tx2->mt_spill_pgs) {
 					const unsigned int searchIdx = midl_search(tx2->mt_spill_pgs, pn);
 					if (searchIdx <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[searchIdx] == pn) {
-						dp->mp_flags |= P_KEEP;
+						dp->mp_flags |= to_uint16(PageFlags::Keep);
 						break;
 					}
 				}
@@ -398,7 +398,7 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 		return rc;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
-	rc = pages_xkeep(m0, P_DIRTY|P_KEEP, static_cast<int>(i));
+	rc = pages_xkeep(m0, to_uint16(PageFlags::Dirty | PageFlags::Keep), static_cast<int>(i));
 	return rc;
 }
 
@@ -511,7 +511,7 @@ page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 				 */
 
 			page_dirty(txn, np);
-			np->mp_flags |= P_DIRTY;
+			np->mp_flags |= to_uint16(PageFlags::Dirty);
 			*ret = np;
 			break;
 		}
@@ -538,7 +538,7 @@ page_touch(FDS_cursor *mc)
 	int rc = 0;
 	FDS_cursor *m2 = nullptr;
 
-	if (!F_ISSET(MP_FLAGS(mp), P_DIRTY)) {
+	if (!(MP_FLAGS(mp) & to_uint16(PageFlags::Dirty))) {
 		if (txn->mt_flags & FDS_TXN_SPILLS) {
 			rc = page_unspill(txn, mp, &np);
 			if (rc)
@@ -595,7 +595,7 @@ page_touch(FDS_cursor *mc)
 
 	page_copy(np, mp, txn->mt_env->me_psize);
 	np->mp_pgno = pgno;
-	np->mp_flags |= P_DIRTY;
+	np->mp_flags |= to_uint16(PageFlags::Dirty);
 
 done:
 	/* Adjust cursors pointing to mp */
@@ -672,12 +672,12 @@ page_flush(FDS_txn *txn, int keep)
 		while (++i <= pagecount) {
 			dp = (FDS_page *)dl[i].mptr;
 			/* Don't flush this page yet */
-			if (dp->mp_flags & (P_LOOSE|P_KEEP)) {
-				dp->mp_flags &= ~P_KEEP;
+			if (dp->mp_flags & to_uint16(PageFlags::Loose | PageFlags::Keep)) {
+				dp->mp_flags &= ~to_uint16(PageFlags::Keep);
 				dl[++j] = dl[i];
 				continue;
 			}
-			dp->mp_flags &= ~P_DIRTY;
+			dp->mp_flags &= ~to_uint16(PageFlags::Dirty);
 		}
 		goto done;
 	}
@@ -708,14 +708,14 @@ page_flush(FDS_txn *txn, int keep)
 		if (++i <= pagecount) {
 			dp = (FDS_page *)dl[i].mptr;
 			/* Don't flush this page yet */
-			if (dp->mp_flags & (P_LOOSE|P_KEEP)) {
-				dp->mp_flags &= ~P_KEEP;
+			if (dp->mp_flags & to_uint16(PageFlags::Loose | PageFlags::Keep)) {
+				dp->mp_flags &= ~to_uint16(PageFlags::Keep);
 				dl[i].mid = 0;
 				continue;
 			}
 			pgno = dl[i].mid;
 			/* clear dirty flag */
-			dp->mp_flags &= ~P_DIRTY;
+			dp->mp_flags &= ~to_uint16(PageFlags::Dirty);
 			pos = static_cast<FDS_OFF_T>(pgno * psize);
 			size = psize;
 			if (IS_OVERFLOW(dp)) size *= dp->mp_pages;
@@ -984,7 +984,7 @@ page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 		return rc;
 	DPRINTF(("allocated new mpage %" Yu", page size %u",
 	    np->mp_pgno, mc->mc_txn->mt_env->me_psize));
-	np->mp_flags = flags | P_DIRTY;
+	np->mp_flags = static_cast<uint16_t>(flags) | to_uint16(PageFlags::Dirty);
 	np->mp_lower = (PAGEHDRSZ-PAGEBASE);
 	np->mp_upper = mc->mc_txn->mt_env->me_psize - PAGEBASE;
 

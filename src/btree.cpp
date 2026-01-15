@@ -427,7 +427,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 	int ptop = 0;
 	if (mc->mc_top < 1) {
 		FDS_page *pp = nullptr;
-		rc = page_new(mc, P_BRANCH, 1, &pp);
+		rc = page_new(mc, to_uint16(PageFlags::Branch), 1, &pp);
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;

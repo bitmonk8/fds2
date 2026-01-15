@@ -339,7 +339,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 			node_size = EVEN(node_size + sizeof(pgno_t));
 			if ((ssize_t)node_size > room)
 				return report_page_full();
-			const int rc = page_new(mc, P_OVERFLOW, ovpages, &ofp);
+			const int rc = page_new(mc, to_uint16(PageFlags::Overflow), ovpages, &ofp);
 			if (rc)
 				return rc;
 			DPRINTF(("allocated overflow page %" Yu, ofp->mp_pgno));

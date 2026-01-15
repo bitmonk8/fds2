@@ -423,14 +423,14 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 	FDS_page* mp = (FDS_page *)my.mc_wbuf[0];
 	memset(mp, 0, NUM_METAS * env->me_psize);
 	mp->mp_pgno = 0;
-	mp->mp_flags = P_META;
+	mp->mp_flags = to_uint16(PageFlags::Meta);
 	FDS_meta* mm = (FDS_meta *)METADATA(mp);
 	db_init_meta0(env, mm);
 	mm->mm_address = env->me_metas[0]->mm_address;
 
 	mp = (FDS_page *)(my.mc_wbuf[0] + env->me_psize);
 	mp->mp_pgno = 1;
-	mp->mp_flags = P_META;
+	mp->mp_flags = to_uint16(PageFlags::Meta);
 	*(FDS_meta *)METADATA(mp) = *mm;
 	mm = (FDS_meta *)METADATA(mp);
 

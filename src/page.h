@@ -79,22 +79,13 @@ constexpr PageFlags& operator^=(PageFlags& a, PageFlags b) noexcept {
 constexpr bool operator!(PageFlags a) noexcept {
 	return static_cast<uint16_t>(a) == 0;
 }
+/** Convert PageFlags to uint16_t for use with mp_flags field */
+constexpr uint16_t to_uint16(PageFlags f) noexcept {
+	return static_cast<uint16_t>(f);
+}
 
 } // namespace fds::internal
 
-/*============================================================================
- * Backward Compatibility Macros
- *============================================================================*/
-
-#define P_BRANCH   static_cast<uint16_t>(fds::internal::PageFlags::Branch)
-#define P_LEAF     static_cast<uint16_t>(fds::internal::PageFlags::Leaf)
-#define P_OVERFLOW static_cast<uint16_t>(fds::internal::PageFlags::Overflow)
-#define P_META     static_cast<uint16_t>(fds::internal::PageFlags::Meta)
-#define P_DIRTY    static_cast<uint16_t>(fds::internal::PageFlags::Dirty)
-#define P_LEAF2    static_cast<uint16_t>(fds::internal::PageFlags::Leaf2)
-#define P_SUBP     static_cast<uint16_t>(fds::internal::PageFlags::Subp)
-#define P_LOOSE    static_cast<uint16_t>(fds::internal::PageFlags::Loose)
-#define P_KEEP     static_cast<uint16_t>(fds::internal::PageFlags::Keep)
 /** @} */
 
 namespace fds::internal {
@@ -220,23 +211,23 @@ constexpr int FILL_THRESHOLD = 250;
 
 	/** Test if a page is a leaf page */
 inline bool IS_LEAF(const FDS_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_LEAF);
+	return (MP_FLAGS(p) & to_uint16(PageFlags::Leaf)) != 0;
 }
 	/** Test if a page is a LEAF2 page */
 inline bool IS_LEAF2(const FDS_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_LEAF2);
+	return (MP_FLAGS(p) & to_uint16(PageFlags::Leaf2)) != 0;
 }
 	/** Test if a page is a branch page */
 inline bool IS_BRANCH(const FDS_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_BRANCH);
+	return (MP_FLAGS(p) & to_uint16(PageFlags::Branch)) != 0;
 }
 	/** Test if a page is an overflow page */
 inline bool IS_OVERFLOW(const FDS_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_OVERFLOW);
+	return (MP_FLAGS(p) & to_uint16(PageFlags::Overflow)) != 0;
 }
 	/** Test if a page is a sub page */
 inline bool IS_SUBP(const FDS_page* p) noexcept {
-	return F_ISSET(MP_FLAGS(p), P_SUBP);
+	return (MP_FLAGS(p) & to_uint16(PageFlags::Subp)) != 0;
 }
 
 /*============================================================================
@@ -547,6 +538,7 @@ void page_list(FDS_page *mp);
 
 // Backward compatibility - bring internal types into global scope
 using fds::internal::PageFlags;
+using fds::internal::to_uint16;
 using fds::internal::FDS_page;
 using fds::internal::FDS_page2;
 using fds::internal::PAGEHDRSZ;
