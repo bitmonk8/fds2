@@ -28,7 +28,7 @@
 #include "meta.h"      /* For FDS_dbi */
 /* txn.h is included by cursor.h */
 #include "page.h"      /* For FDS_page, NUMKEYS, COPY_PGNO, MP_PGNO */
-#include "node.h"      /* For FDS_node, F_DUPDATA, F_SUBDATA, NODEDATA, NODEPTR */
+#include "node.h"      /* For FDS_node, NodeFlags, NODEDATA, NODEPTR */
 
 /*============================================================================
  * XCursor Structure
@@ -74,7 +74,7 @@ struct FDS_xcursor {
 	FDS_node *xr_node; \
 	if (!XCURSOR_INITED(mc) || (mc)->mc_ki[top] >= NUMKEYS(xr_pg)) break; \
 	xr_node = NODEPTR(xr_pg, (mc)->mc_ki[top]); \
-	if ((xr_node->mn_flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA) \
+	if ((xr_node->mn_flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData)) \
 		(mc)->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(xr_node); \
 } while (0)
 
@@ -109,7 +109,7 @@ void xcursor_init1(FDS_cursor *mc, FDS_node *node);
  *	xcursor had already been used.
  * @param[in] mc The main cursor whose sorted-dups cursor is to be fixed up.
  * @param[in] src_mx The xcursor of an up-to-date cursor.
- * @param[in] new_dupdata True if converting from a non-#F_DUPDATA item.
+ * @param[in] new_dupdata True if converting from a non-DupData item.
  */
 void xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
 

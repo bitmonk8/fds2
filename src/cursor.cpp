@@ -236,7 +236,7 @@ cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 
 	if (mc->mc_db->md_flags & FDS_DUPSORT) {
 		FDS_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
-		if (F_ISSET(dupLeaf->mn_flags, F_DUPDATA)) {
+		if (nodeIsDupData(dupLeaf)) {
 			if (op == FDS_NEXT || op == FDS_NEXT_DUP) {
 				const int xcursorRc = cursor_next(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_NEXT);
 				if (op != FDS_NEXT || xcursorRc != FDS_NOTFOUND) {
@@ -287,7 +287,7 @@ skip:
 	fds_cassert(mc, IS_LEAF(mp));
 	FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
-	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (nodeIsDupData(leaf)) {
 		xcursor_init1(mc, leaf);
 		const int firstRc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (firstRc != FDS_SUCCESS)
@@ -321,7 +321,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	if ((mc->mc_db->md_flags & FDS_DUPSORT) &&
 		mc->mc_ki[mc->mc_top] < NUMKEYS(mp)) {
 		FDS_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
-		if (F_ISSET(dupLeaf->mn_flags, F_DUPDATA)) {
+		if (nodeIsDupData(dupLeaf)) {
 			if (op == FDS_PREV || op == FDS_PREV_DUP) {
 				const int xcursorRc = cursor_prev(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_PREV);
 				if (op != FDS_PREV || xcursorRc != FDS_NOTFOUND) {
@@ -373,7 +373,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 
 	FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
-	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (nodeIsDupData(leaf)) {
 		xcursor_init1(mc, leaf);
 		const int lastRc = cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (lastRc != FDS_SUCCESS)
@@ -540,7 +540,7 @@ set1:
 		return FDS_SUCCESS;
 	}
 
-	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (nodeIsDupData(leaf)) {
 		xcursor_init1(mc, leaf);
 		if (op == FDS_SET || op == FDS_SET_KEY || op == FDS_SET_RANGE) {
 			rc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
@@ -616,7 +616,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 		return FDS_SUCCESS;
 	}
 
-	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (nodeIsDupData(leaf)) {
 		xcursor_init1(mc, leaf);
 		const int firstRc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (firstRc)
@@ -662,7 +662,7 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 		return FDS_SUCCESS;
 	}
 
-	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (nodeIsDupData(leaf)) {
 		xcursor_init1(mc, leaf);
 		const int lastRc = cursor_last(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		if (lastRc)
@@ -720,7 +720,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 				FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 				FDS_GET_KEY(leaf, key);
 				if (data) {
-					if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+					if (nodeIsDupData(leaf)) {
 						rc = fds_cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_GET_CURRENT);
 					} else {
 						rc = node_read(mc, leaf, data);
@@ -844,7 +844,7 @@ fetchm:
 		mc->mc_flags &= ~C_EOF;
 		{
 			FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-			if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+			if (!nodeIsDupData(leaf)) {
 				FDS_GET_KEY(leaf, key);
 				rc = node_read(mc, leaf, data);
 				break;
@@ -1119,7 +1119,7 @@ more:
 			mp->mp_pgno = mc->mc_pg[mc->mc_top]->mp_pgno;
 
 			/* Was a single item before, must convert now */
-			if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+			if (!nodeIsDupData(leaf)) {
 				FDS_cmp_func *dcmp;
 				/* Just overwrite the current item */
 				if (flags == FDS_CURRENT)
@@ -1153,9 +1153,9 @@ more:
 				}
 				MP_UPPER(fp) = (indx_t)(xdata.mv_size - PAGEBASE);
 				olddata.mv_size = xdata.mv_size; /* pretend olddata is fp */
-			} else if (leaf->mn_flags & F_SUBDATA) {
+			} else if (hasNodeFlag(leaf->mn_flags, NodeFlags::SubData)) {
 				/* Data is on sub-DB, just store it */
-				flags |= F_DUPDATA|F_SUBDATA;
+				flags |= fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData);
 				goto put_sub;
 			} else {
 				/* Data is on sub-page */
@@ -1177,7 +1177,7 @@ more:
 					MP_FLAGS(fp) |= to_uint16(PageFlags::Dirty);
 					COPY_PGNO(MP_PGNO(fp), MP_PGNO(mp));
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = fp;
-					flags |= F_DUPDATA;
+					flags |= fromNodeFlags(NodeFlags::DupData);
 					goto put_sub;
 				}
 				xdata.mv_size = olddata.mv_size + offset;
@@ -1208,7 +1208,7 @@ prep_subDB:
 					if ((rc = page_alloc(mc, 1, &mp)))
 						return rc;
 					offset = (unsigned)(env->me_psize - olddata.mv_size);
-					flags |= F_DUPDATA|F_SUBDATA;
+					flags |= fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData);
 					dummy.md_root = mp->mp_pgno;
 					sub_root = mp;
 			}
@@ -1229,18 +1229,18 @@ prep_subDB:
 			}
 
 			rdata = &xdata;
-			flags |= F_DUPDATA;
+			flags |= fromNodeFlags(NodeFlags::DupData);
 			do_sub = 1;
 			if (!insert_key)
 				node_del(mc, 0);
 			goto new_sub;
 		}
 current:
-		/* LMDB passes F_SUBDATA in 'flags' to write a DB record */
-		if ((leaf->mn_flags ^ flags) & F_SUBDATA)
+		/* LMDB passes SubData in 'flags' to write a DB record */
+		if ((leaf->mn_flags ^ flags) & fromNodeFlags(NodeFlags::SubData))
 			return FDS_INCOMPATIBLE;
 		/* overflow page overwrites need special handling */
-		if (F_ISSET(leaf->mn_flags, F_BIGDATA)) {
+		if (nodeIsBigData(leaf)) {
 			FDS_page *omp;
 			pgno_t pg;
 			int level, ovpages, dpages = (int)OVPAGES(data->mv_size, env->me_psize);
@@ -1332,7 +1332,7 @@ new_sub:
 	nflags = flags & NODE_ADD_FLAGS;
 	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : leaf_size(env, key, rdata);
 	if (SIZELEFT(mc->mc_pg[mc->mc_top]) < nsize) {
-		if (( flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA )
+		if ((flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData))
 			nflags &= ~FDS_APPEND; /* sub-page may need room to grow */
 		if (!insert_key)
 			nflags |= FDS_SPLIT_REPLACE;
@@ -1392,7 +1392,7 @@ put_sub:
 				/* we've done our job */
 				dkey.mv_size = 0;
 			}
-			if (!(leaf->mn_flags & F_SUBDATA) || sub_root) {
+			if (!hasNodeFlag(leaf->mn_flags, NodeFlags::SubData) || sub_root) {
 				/* Adjust other cursors pointing to mp */
 				FDS_cursor *m2;
 				FDS_xcursor *mx = mc->mc_xcursor;
@@ -1415,7 +1415,7 @@ put_sub:
 			if (flags & FDS_APPENDDUP)
 				xflags |= FDS_APPEND;
 			rc = cursor_put_inner(&mc->mc_xcursor->mx_cursor, data, &xdata, xflags);
-			if (flags & F_SUBDATA) {
+			if (flags & fromNodeFlags(NodeFlags::SubData)) {
 				void *db = NODEDATA(leaf);
 				memcpy(db, &mc->mc_xcursor->mx_db, sizeof(FDS_dbi));
 			}
@@ -1509,13 +1509,13 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 
 	FDS_node *leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
-	if (F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (nodeIsDupData(leaf)) {
 		if (flags & FDS_NODUPDATA) {
 			/* cursor_del0() will subtract the final entry */
 			mc->mc_db->md_entries -= mc->mc_xcursor->mx_db.md_entries - 1;
 			mc->mc_xcursor->mx_cursor.mc_flags &= ~C_INITIALIZED;
 		} else {
-			if (!F_ISSET(leaf->mn_flags, F_SUBDATA)) {
+			if (!nodeIsSubData(leaf)) {
 				mc->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(leaf);
 			}
 			rc = cursor_del_inner(&mc->mc_xcursor->mx_cursor, FDS_NOSPILL);
@@ -1523,7 +1523,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 				return rc;
 			/* If sub-DB still has entries, we're done */
 			if (mc->mc_xcursor->mx_db.md_entries) {
-				if (leaf->mn_flags & F_SUBDATA) {
+				if (hasNodeFlag(leaf->mn_flags, NodeFlags::SubData)) {
 					/* update subDB info */
 					void *db = NODEDATA(leaf);
 					memcpy(db, &mc->mc_xcursor->mx_db, sizeof(FDS_dbi));
@@ -1549,7 +1549,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 			/* otherwise fall thru and delete the sub-DB */
 		}
 
-		if (leaf->mn_flags & F_SUBDATA) {
+		if (hasNodeFlag(leaf->mn_flags, NodeFlags::SubData)) {
 			/* add all the child DB's pages to the free list */
 			rc = table_drop0(&mc->mc_xcursor->mx_cursor, 0);
 			if (rc) {
@@ -1558,14 +1558,14 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 			}
 		}
 	}
-	/* LMDB passes F_SUBDATA in 'flags' to delete a DB record */
-	else if ((leaf->mn_flags ^ flags) & F_SUBDATA) {
+	/* LMDB passes SubData in 'flags' to delete a DB record */
+	else if ((leaf->mn_flags ^ flags) & fromNodeFlags(NodeFlags::SubData)) {
 		mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 		return FDS_INCOMPATIBLE;
 	}
 
 	/* add overflow pages to free list */
-	if (F_ISSET(leaf->mn_flags, F_BIGDATA)) {
+	if (nodeIsBigData(leaf)) {
 		pgno_t pg;
 		memcpy(&pg, NODEDATA(leaf), sizeof(pg));
 		FDS_page *omp = nullptr;
@@ -1682,9 +1682,9 @@ cursor_del0(FDS_cursor *mc)
 					 * Else if node points to a subDB, nothing is needed.
 					 * Else (xcursor was initd, not a subDB) needs mc_pg[0] reset.
 					 */
-					if (node->mn_flags & F_DUPDATA) {
+					if (hasNodeFlag(node->mn_flags, NodeFlags::DupData)) {
 						if (m3->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED) {
-							if (!(node->mn_flags & F_SUBDATA))
+							if (!hasNodeFlag(node->mn_flags, NodeFlags::SubData))
 								m3->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(node);
 						} else {
 							xcursor_init1(m3, node);
@@ -1828,7 +1828,7 @@ fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 	}
 
 	FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-	if (!F_ISSET(leaf->mn_flags, F_DUPDATA)) {
+	if (!nodeIsDupData(leaf)) {
 		*countp = 1;
 	} else {
 		if (!(mc->mc_xcursor->mx_cursor.mc_flags & C_INITIALIZED))
@@ -1904,7 +1904,7 @@ cursor_chk(FDS_cursor *mc)
 		printf("ack!\n");
 	if (XCURSOR_INITED(mc)) {
 		FDS_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-		if (((node->mn_flags & (F_DUPDATA|F_SUBDATA)) == F_DUPDATA) &&
+		if (((node->mn_flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData)) &&
 			mc->mc_xcursor->mx_cursor.mc_pg[0] != NODEDATA(node)) {
 			printf("blah!\n");
 		}
