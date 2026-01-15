@@ -16,6 +16,7 @@ from .state import (
     Phase,
     Status,
     Magnitude,
+    TokenMetrics,
     load_state,
     save_state,
 )
@@ -218,6 +219,22 @@ class Orchestrator:
                 self.emitter.log_message("DEBUG", f"Final state: branch={state.branch}, commit={state.execution.commit_hash}")
                 self._emit_state_update(state)
                 if not state.is_subtask():
+                    # Emit completion with stats for root task
+                    duration_ms = int(
+                        (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
+                    )
+                    self.emitter.orchestrator_completed(
+                        success=True,
+                        error=None,
+                        total_duration_ms=duration_ms,
+                        total_cost_usd=self._estimate_cost(state.token_metrics),
+                        input_tokens=state.token_metrics.input_tokens,
+                        output_tokens=state.token_metrics.output_tokens,
+                        cached_tokens=state.token_metrics.cached_tokens,
+                        session_count=self.claude.session_count,
+                        subtask_count=len(state.subtasks),
+                        branch=state.branch,
+                    )
                     self.user_output_fn(f"\nTask completed. Branch: {state.branch}\n")
 
         except Exception as e:
@@ -252,6 +269,24 @@ class Orchestrator:
 
             save_state(state, self.project_root)
             self._emit_state_update(state)
+
+            # Emit failure completion with stats for root task
+            if not state.is_subtask():
+                duration_ms = int(
+                    (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
+                )
+                self.emitter.orchestrator_completed(
+                    success=False,
+                    error=state.error.message,
+                    total_duration_ms=duration_ms,
+                    total_cost_usd=self._estimate_cost(state.token_metrics),
+                    input_tokens=state.token_metrics.input_tokens,
+                    output_tokens=state.token_metrics.output_tokens,
+                    cached_tokens=state.token_metrics.cached_tokens,
+                    session_count=self.claude.session_count,
+                    subtask_count=len(state.subtasks),
+                    branch=state.branch,
+                )
             raise
 
     def _emit_state_update(self, state: EpicState) -> None:
@@ -264,6 +299,13 @@ class Orchestrator:
             magnitude=magnitude,
             status=state.status.value,
         )
+
+    def _estimate_cost(self, metrics: TokenMetrics) -> float:
+        """Estimate cost based on token usage (Claude Sonnet pricing approximation)."""
+        # Rough pricing: $3/1M input, $15/1M output
+        input_cost = (metrics.input_tokens / 1_000_000) * 3.0
+        output_cost = (metrics.output_tokens / 1_000_000) * 15.0
+        return input_cost + output_cost
 
     async def _run_subtask_wrapper(self, task_id: str, project_root: Path) -> None:
         """Wrapper to run subtask with a fresh orchestrator."""

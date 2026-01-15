@@ -713,6 +713,73 @@ class WorkLog(Widget):
         log.write("[bold red]════════════════════════════════════════[/bold red]")
         self._maybe_auto_scroll()
 
+    def add_completion_summary(
+        self,
+        success: bool,
+        total_duration_ms: int,
+        total_cost_usd: float,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int,
+        session_count: int,
+        subtask_count: int,
+        branch: str,
+        error: str | None = None,
+    ) -> None:
+        """Add prominent completion summary block."""
+        log = self._get_log()
+        log.write("")
+
+        if success:
+            log.write("[bold green]════════════════════════════════════════[/bold green]")
+            log.write("[bold green]  ✓ EPIC COMPLETED[/bold green]")
+            log.write("[bold green]════════════════════════════════════════[/bold green]")
+        else:
+            log.write("[bold red]════════════════════════════════════════[/bold red]")
+            log.write("[bold red]  ✗ EPIC FAILED[/bold red]")
+            log.write("[bold red]════════════════════════════════════════[/bold red]")
+
+        log.write("")
+
+        # Format duration
+        seconds = total_duration_ms // 1000
+        minutes = seconds // 60
+        hours = minutes // 60
+        if hours > 0:
+            duration_str = f"{hours}h {minutes % 60}m {seconds % 60}s"
+        elif minutes > 0:
+            duration_str = f"{minutes}m {seconds % 60}s"
+        else:
+            duration_str = f"{seconds}s"
+
+        # Format tokens
+        def fmt_tokens(count: int) -> str:
+            if count >= 1_000_000:
+                return f"{count / 1_000_000:.1f}M"
+            elif count >= 1000:
+                return f"{count / 1000:.1f}K"
+            return str(count)
+
+        if branch:
+            log.write(f"[bold]Branch:[/bold] {branch}")
+        log.write(f"[bold]Duration:[/bold] {duration_str}")
+        log.write(f"[bold]Sessions:[/bold] {session_count}")
+        log.write(f"[bold]Subtasks:[/bold] {subtask_count}")
+        log.write(f"[bold]Tokens:[/bold] {fmt_tokens(input_tokens)} in / {fmt_tokens(output_tokens)} out / {fmt_tokens(cached_tokens)} cached")
+        log.write(f"[bold]Est. Cost:[/bold] ${total_cost_usd:.4f}")
+
+        if error:
+            log.write("")
+            log.write(f"[red]Error: {escape(error[:200])}[/red]")
+
+        log.write("")
+        if success:
+            log.write("[dim]Press 'q' to exit[/dim]")
+        else:
+            log.write("[dim]Press 'q' to exit, check logs for details[/dim]")
+
+        self._maybe_auto_scroll()
+
     def clear(self) -> None:
         """Clear the work log."""
         self._get_log().clear()

@@ -156,6 +156,7 @@ class ClaudeClient:
         self.project_root = project_root
         self._emitter = emitter
         self._session_id: str | None = None
+        self.session_count: int = 0
 
     async def invoke(
         self,
@@ -182,12 +183,14 @@ class ClaudeClient:
 
         for attempt in range(MAX_RETRIES):
             try:
-                return await self._invoke_once(
+                result = await self._invoke_once(
                     prompt=prompt,
                     continue_session=continue_session,
                     output_schema=output_schema,
                     attempt=attempt,
                 )
+                self.session_count += 1
+                return result
             except ClaudeInvocationError as e:
                 last_error = e
                 category, is_retryable, hint = categorize_error(e)

@@ -223,16 +223,52 @@ def log_subprocess(cmd: list[str], returncode: int, stdout: str, stderr: str) ->
             handler.stream.flush()
 
 
-def finalize_log(status: str, error_message: Optional[str] = None) -> None:
+def finalize_log(
+    status: str,
+    error_message: Optional[str] = None,
+    total_duration_ms: int = 0,
+    total_cost_usd: float = 0.0,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    cached_tokens: int = 0,
+    session_count: int = 0,
+    subtask_count: int = 0,
+    branch: str = "",
+) -> None:
     """Write final summary to log file."""
     logger = logging.getLogger("epic")
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     for handler in logger.handlers:
         if isinstance(handler, MarkdownFileHandler):
-            handler.stream.write(f"\n---\n\n## Final Status\n\n")
+            handler.stream.write(f"\n---\n\n## Final Summary\n\n")
             handler.stream.write(f"- **Status**: {status}\n")
             handler.stream.write(f"- **Completed**: {timestamp}\n")
+            if branch:
+                handler.stream.write(f"- **Branch**: `{branch}`\n")
             if error_message:
                 handler.stream.write(f"- **Error**: {error_message}\n")
+
+            # Duration formatting
+            if total_duration_ms > 0:
+                seconds = total_duration_ms // 1000
+                minutes = seconds // 60
+                hours = minutes // 60
+                if hours > 0:
+                    duration_str = f"{hours}h {minutes % 60}m {seconds % 60}s"
+                elif minutes > 0:
+                    duration_str = f"{minutes}m {seconds % 60}s"
+                else:
+                    duration_str = f"{seconds}s"
+                handler.stream.write(f"- **Duration**: {duration_str}\n")
+
+            handler.stream.write(f"\n### Metrics\n\n")
+            handler.stream.write(f"| Metric | Value |\n")
+            handler.stream.write(f"|--------|-------|\n")
+            handler.stream.write(f"| Sessions | {session_count} |\n")
+            handler.stream.write(f"| Subtasks | {subtask_count} |\n")
+            handler.stream.write(f"| Input Tokens | {input_tokens:,} |\n")
+            handler.stream.write(f"| Output Tokens | {output_tokens:,} |\n")
+            handler.stream.write(f"| Cached Tokens | {cached_tokens:,} |\n")
+            handler.stream.write(f"| Estimated Cost | ${total_cost_usd:.4f} |\n")
             handler.stream.flush()
