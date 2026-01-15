@@ -127,9 +127,9 @@ typedef HANDLE fds_mutex_t, fds_mutexref_t;
 namespace fds::internal {
 typedef sem_t *fds_mutex_t, *fds_mutexref_t;
 /** Wait on a POSIX semaphore, handling EINTR */
-int fds_sem_wait(sem_t *sem);
+int sem_wait(sem_t *sem);
 } // namespace fds::internal
-#define LOCK_MUTEX0(mutex)		fds::internal::fds_sem_wait(mutex)
+#define LOCK_MUTEX0(mutex)		fds::internal::sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		sem_post(mutex)
 
 #elif defined FDS_USE_SYSV_SEM
@@ -143,10 +143,10 @@ struct fds_mutex {
 typedef fds_mutex fds_mutex_t[1];
 typedef fds_mutex *fds_mutexref_t;
 /** Wait on a SysV semaphore, handling EINTR and owner death */
-int fds_sem_wait(fds_mutexref_t sem);
+int sem_wait(fds_mutexref_t sem);
 } // namespace fds::internal
 
-#define LOCK_MUTEX0(mutex)		fds::internal::fds_sem_wait(mutex)
+#define LOCK_MUTEX0(mutex)		fds::internal::sem_wait(mutex)
 #define UNLOCK_MUTEX(mutex)		do { \
 	struct sembuf sb = { 0, 1, SEM_UNDO }; \
 	sb.sem_num = (mutex)->semnum; \
@@ -276,7 +276,7 @@ using fds::internal::fds_mutexref_t;
 using fds::internal::fds_mutex;
 #endif
 #if defined(FDS_USE_POSIX_SEM) || defined(FDS_USE_SYSV_SEM)
-using fds::internal::fds_sem_wait;
+using fds::internal::sem_wait;
 #endif
 #ifdef FDS_ROBUST_SUPPORTED
 using fds::internal::mutex_failed;

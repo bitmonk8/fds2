@@ -56,7 +56,7 @@ enum class CursorFlags : unsigned {
 	Untrack     = 0x40,						/**< Un-track cursor when closing */
 	WriteMap    = static_cast<unsigned>(TxnFlags::WriteMap),	/**< Copy of txn flag */
 	/** Read-only cursor into the txn's original snapshot in the map.
-	 *	Set for read-only txns, and in #fds_page_alloc() for #FREE_TID when
+	 *	Set for read-only txns, and in #page_alloc() for #FREE_TID when
 	 *	#FDS_DEVEL & 2. Only implements code which is necessary for this.
 	 */
 	OrigRdOnly  = static_cast<unsigned>(TxnFlags::RdOnly)

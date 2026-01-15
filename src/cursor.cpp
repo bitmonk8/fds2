@@ -1205,7 +1205,7 @@ prep_subDB:
 					dummy.md_entries = NUMKEYS(fp);
 					xdata.mv_size = sizeof(FDS_dbi);
 					xdata.mv_data = &dummy;
-					if ((rc = fds_page_alloc(mc, 1, &mp)))
+					if ((rc = page_alloc(mc, 1, &mp)))
 						return rc;
 					offset = (unsigned)(env->me_psize - olddata.mv_size);
 					flags |= F_DUPDATA|F_SUBDATA;
@@ -1303,7 +1303,7 @@ current:
 				return FDS_SUCCESS;
 			  }
 			}
-			if ((rc2 = fds_ovpage_free(mc, omp)) != FDS_SUCCESS)
+			if ((rc2 = ovpage_free(mc, omp)) != FDS_SUCCESS)
 				return rc2;
 		} else if (data->mv_size == olddata.mv_size) {
 			/* same size, just replace it. Note that we could
@@ -1574,7 +1574,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;
 		}
-		rc = fds_ovpage_free(mc, omp);
+		rc = ovpage_free(mc, omp);
 		if (rc) {
 			mc->mc_txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;

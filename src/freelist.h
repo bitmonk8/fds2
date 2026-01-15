@@ -42,13 +42,13 @@ namespace fds::internal {
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
- * When (FDS_DEVEL) & 2, the changes do not affect #fds_page_alloc(),
+ * When (FDS_DEVEL) & 2, the changes do not affect #page_alloc(),
  * it then uses the transaction's original snapshot of the freeDB.
  *
  * @param[in] txn the transaction handle
  * @return 0 on success, non-zero on failure.
  */
-int fds_freelist_save(FDS_txn *txn);
+int freelist_save(FDS_txn *txn);
 
 // Purpose: Return multi-page overflow record to the free page pool.
 // Public: Called when deleting large data nodes. mp must be overflow page header.
@@ -60,7 +60,7 @@ int fds_freelist_save(FDS_txn *txn);
  * @param[in] mp the overflow page to free
  * @return 0 on success, non-zero on failure.
  */
-int fds_ovpage_free(FDS_cursor *mc, FDS_page *mp);
+int ovpage_free(FDS_cursor *mc, FDS_page *mp);
 
 // Purpose: Allocate page(s) for writing; reuses free pages or extends file.
 // Public: Returns zeroed page(s) ready for use. num > 1 for overflow pages (contiguous).
@@ -77,7 +77,7 @@ int fds_ovpage_free(FDS_cursor *mc, FDS_page *mp);
  * @param[out] mp Address of the allocated page(s)
  * @return 0 on success, non-zero on failure.
  */
-int fds_page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
+int page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
 
 // Purpose: Determine which freeDB records can be safely recycled.
 // Public: Returns minimum txnid from reader table. Pages freed before this are reusable.
@@ -88,12 +88,12 @@ int fds_page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
  * @param[in] txn the transaction handle
  * @return the oldest transaction ID still in use
  */
-txnid_t fds_find_oldest(FDS_txn *txn);
+txnid_t find_oldest(FDS_txn *txn);
 
 } // namespace fds::internal
 
 // Backward compatibility - bring functions into global scope
-using fds::internal::fds_freelist_save;
-using fds::internal::fds_ovpage_free;
-using fds::internal::fds_page_alloc;
-using fds::internal::fds_find_oldest;
+using fds::internal::freelist_save;
+using fds::internal::ovpage_free;
+using fds::internal::page_alloc;
+using fds::internal::find_oldest;

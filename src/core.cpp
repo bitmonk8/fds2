@@ -154,7 +154,7 @@ namespace fds::internal {
 
 #ifdef FDS_VL32
 void
-fds_page_unref(FDS_txn *txn, FDS_page *mp)
+page_unref(FDS_txn *txn, FDS_page *mp)
 {
 	const FDS_ID3L tl = txn->mt_rpages;
 	if (mp->mp_flags & (P_SUBP|P_DIRTY))
@@ -299,7 +299,7 @@ public:
  * @return 0 on success, non-zero on failure.
  */
 static int
-fds_rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
+rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_ID3L const tl = txn->mt_rpages;

@@ -547,7 +547,7 @@ page_touch(FDS_cursor *mc)
 				goto done;
 		}
 		if ((rc = midl_need(&txn->mt_free_pgs, 1)) ||
-			(rc = fds_page_alloc(mc, 1, &np)))
+			(rc = page_alloc(mc, 1, &np)))
 			goto fail;
 		pgno = np->mp_pgno;
 		DPRINTF(("touched db %d page %" Yu" -> %" Yu, DDBI(mc),
@@ -943,7 +943,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	/* Load page from mmap */
 #ifdef FDS_VL32
 	{
-		int rc = fds_rpage_get(txn, pgno, &p);
+		int rc = rpage_get(txn, pgno, &p);
 		if (rc) {
 			txn->mt_flags |= FDS_TXN_ERROR;
 			return rc;
@@ -963,7 +963,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 }
 
 // Purpose: Allocate and initialize a new page for B-tree operations.
-// Public: Wrapper around fds_page_alloc() that sets page type flags and initializes header. (fds_page_alloc is in freelist.cpp)
+// Public: Wrapper around page_alloc() that sets page type flags and initializes header. (page_alloc is in freelist.cpp)
 // Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
 //   For overflow pages, sets mp_pages count. Updates database page counts.
 /** Allocate and initialize new pages for a database.
@@ -979,7 +979,7 @@ int
 page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 {
 	FDS_page *np = nullptr;
-	const int rc = fds_page_alloc(mc, num, &np);
+	const int rc = page_alloc(mc, num, &np);
 	if (rc)
 		return rc;
 	DPRINTF(("allocated new mpage %" Yu", page size %u",

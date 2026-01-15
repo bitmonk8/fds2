@@ -895,7 +895,7 @@ txn_commit_inner(FDS_txn *txn)
 	}
 
 	{
-		int rc = fds_freelist_save(txn);
+		int rc = freelist_save(txn);
 		if (rc) {
 			txn_abort_inner(txn);
 			return rc;

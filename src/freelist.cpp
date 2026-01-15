@@ -35,7 +35,7 @@ namespace fds::internal {
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
 /** Find oldest txnid still referenced. Expects txn->mt_txnid > 0. */
 txnid_t
-fds_find_oldest(FDS_txn *txn)
+find_oldest(FDS_txn *txn)
 {
 	txnid_t oldest = txn->mt_txnid - 1;
 	if (txn->mt_env->me_txns) {
@@ -63,7 +63,7 @@ fds_find_oldest(FDS_txn *txn)
  * Do not modify the freedB, just merge freeDB records into me_pghead[]
  * and move me_pglast to say which records were consumed.  Only this
  * function can create me_pghead and move me_pglast/mt_next_pgno.
- * When #FDS_DEVEL & 2, it is not affected by #fds_freelist_save(): it
+ * When #FDS_DEVEL & 2, it is not affected by #freelist_save(): it
  * then uses the transaction's original snapshot of the freeDB.
  * @param[in] mc cursor A cursor handle identifying the transaction and
  *	database for which we are allocating.
@@ -73,7 +73,7 @@ fds_find_oldest(FDS_txn *txn)
  * @return 0 on success, non-zero on failure.
  */
 int
-fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
+page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 {
 #ifdef FDS_PARANOID	/* Seems like we can ignore this now */
 	/* Get at most <Max_retries> more freeDB records once me_pghead
@@ -181,7 +181,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		/* Do not fetch more if the record will be too recent */
 		if (oldest <= last) {
 			if (!found_old) {
-				oldest = fds_find_oldest(txn);
+				oldest = find_oldest(txn);
 				env->me_pgoldest = oldest;
 				found_old = true;
 			}
@@ -197,7 +197,7 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		last = *static_cast<txnid_t*>(key.mv_data);
 		if (oldest <= last) {
 			if (!found_old) {
-				oldest = fds_find_oldest(txn);
+				oldest = find_oldest(txn);
 				env->me_pgoldest = oldest;
 				found_old = true;
 			}
@@ -290,11 +290,11 @@ fds_page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 /** Save the freelist as of this transaction to the freeDB.
  * This changes the freelist. Keep trying until it stabilizes.
  *
- * When (FDS_DEVEL) & 2, the changes do not affect #fds_page_alloc(),
+ * When (FDS_DEVEL) & 2, the changes do not affect #page_alloc(),
  * it then uses the transaction's original snapshot of the freeDB.
  */
 int
-fds_freelist_save(FDS_txn *txn)
+freelist_save(FDS_txn *txn)
 {
 	/* env->me_pghead[] can grow and shrink during this call.
 	 * env->me_pglast and txn->mt_free_pgs[] can only grow.
@@ -520,7 +520,7 @@ fds_freelist_save(FDS_txn *txn)
 // Internal: If dirty/spilled in current txn: return to me_pghead for immediate reuse.
 //   Otherwise: add range to mt_free_pgs for commit-time persistence to freeDB.
 int
-fds_ovpage_free(FDS_cursor *mc, FDS_page *mp)
+ovpage_free(FDS_cursor *mc, FDS_page *mp)
 {
 	FDS_txn *const txn = mc->mc_txn;
 	const pgno_t pg = mp->mp_pgno;
