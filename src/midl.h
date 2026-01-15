@@ -102,14 +102,6 @@ inline void midl_xappend(FDS_IDL idl, FDS_ID id) {
 	idl[len] = id;
 }
 
-// Backward compatibility macros
-#define FDS_IDL_SIZEOF(ids)      idl_sizeof(ids)
-#define FDS_IDL_IS_ZERO(ids)     idl_is_zero(ids)
-#define FDS_IDL_CPY(dst, src)    idl_cpy(dst, src)
-#define FDS_IDL_FIRST(ids)       idl_first(ids)
-#define FDS_IDL_LAST(ids)        idl_last(ids)
-#define FDS_IDL_ALLOCLEN(ids)    idl_alloclen(ids)
-
 	/** Search for an ID in an IDL.
 	 * @param[in] ids	The IDL to search.
 	 * @param[in] id	The ID to search for.

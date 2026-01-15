@@ -403,7 +403,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		FDS_ntxn *const ntxn = (FDS_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
 		if (env->me_pghead) {
-			const int pgheadSize = (int)FDS_IDL_SIZEOF(env->me_pghead);
+			const int pgheadSize = (int)idl_sizeof(env->me_pghead);
 			env->me_pghead = midl_alloc((int)env->me_pghead[0]);
 			if (env->me_pghead)
 				memcpy(env->me_pghead, ntxn->mnt_pgstate.mf_pghead, pgheadSize);

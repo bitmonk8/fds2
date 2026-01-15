@@ -401,7 +401,7 @@ freelist_save(FDS_txn *txn)
 			key.mv_data = &txn->mt_txnid;
 			do {
 				freecnt = free_pgs[0];
-				data.mv_size = FDS_IDL_SIZEOF(free_pgs);
+				data.mv_size = idl_sizeof(free_pgs);
 				rc = cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
 				if (rc)
 					return rc;
@@ -474,7 +474,7 @@ freelist_save(FDS_txn *txn)
 		if ((rc = midl_need(&env->me_pghead, 2*count+1)) != 0)
 			return rc;
 		mop = env->me_pghead;
-		loose = mop + FDS_IDL_ALLOCLEN(mop) - count;
+		loose = mop + idl_alloclen(mop) - count;
 		for (count = 0; mp; mp = NEXT_LOOSE_PAGE(mp))
 			loose[ ++count ] = mp->mp_pgno;
 		loose[0] = count;
