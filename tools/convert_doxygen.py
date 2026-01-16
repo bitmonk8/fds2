@@ -1010,7 +1010,7 @@ typedef void assert_func(db *env, const char *msg);'''
 \t * Disabled if liblmdb is built with NDEBUG.
 \t * @note This hack should become obsolete as lmdb's error handling matures.
 \t * @param[in] env A database handle returned by #fds_db_create().
-\t * @param[in] func An #FDS_assert_func function, or 0.
+\t * @param[in] func An #fds::assert_func function, or 0.
 \t * @return A non-zero error value on failure and 0 on success.
 \t */
 int  db_set_assert(db *env, assert_func *func);'''

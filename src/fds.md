@@ -265,8 +265,8 @@ The header is organized into sections using Doxygen groups:
 
 - `fds::cmp_func`: Key/data comparison callback `int(const fds::val*, const fds::val*)`
 - `fds::rel_func`: Relocation callback (unimplemented)
-- `FDS_msg_func`: Message printing callback for `fds_reader_list`
-- `FDS_assert_func`: Custom assert handler
+- `fds::msg_func`: Message printing callback for `fds_reader_list`
+- `fds::assert_func`: Custom assert handler
 
 ### Error Code Range
 

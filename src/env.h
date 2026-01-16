@@ -114,7 +114,7 @@ struct FDS_db {
 	unsigned int me_rpcheck;
 #endif
 	void		*me_userctx;	 // User-settable context
-	FDS_assert_func *me_assert_func; // Callback for assertion failures
+	fds::assert_func *me_assert_func; // Callback for assertion failures
 };
 
 namespace fds::internal {

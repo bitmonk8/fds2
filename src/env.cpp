@@ -828,7 +828,7 @@ fds_db_get_userctx(FDS_db *env)
 //         Only effective in debug builds (!NDEBUG). Callback is invoked before abort().
 // Internal: Stores function pointer in me_assert_func. If NDEBUG defined, this is a no-op.
 int ESECT
-fds_db_set_assert(FDS_db *env, FDS_assert_func *func)
+fds_db_set_assert(FDS_db *env, fds::assert_func *func)
 {
 	if (!env)
 		return EINVAL;
@@ -2437,7 +2437,7 @@ fds_db_info(FDS_db *env, fds::dbinfo *arg)
 //           Shows "(no reader locks)" if no lock region, "(no active readers)" if all empty.
 //           txnid=-1 displayed as "-" (reader between begin/end, hasn't read meta yet).
 int ESECT
-fds_reader_list(FDS_db *env, FDS_msg_func *func, void *ctx)
+fds_reader_list(FDS_db *env, fds::msg_func *func, void *ctx)
 {
 	if (!env || !func)
 		return -1;

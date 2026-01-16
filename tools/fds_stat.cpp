@@ -143,12 +143,12 @@ int main(int argc, char *argv[])
 
 	if (rdrinfo) {
 		printf("Reader Table Status\n");
-		rc = fds_reader_list(env, (FDS_msg_func *)fputs, stdout);
+		rc = fds_reader_list(env, (fds::msg_func *)fputs, stdout);
 		if (rdrinfo > 1) {
 			int dead = 0;
 			fds_reader_check(env, &dead);
 			printf("  %d stale readers cleared.\n", dead);
-			rc = fds_reader_list(env, (FDS_msg_func *)fputs, stdout);
+			rc = fds_reader_list(env, (fds::msg_func *)fputs, stdout);
 		}
 		if (!(subname || alldbs || freinfo))
 			goto env_close;

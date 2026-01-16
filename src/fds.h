@@ -1670,9 +1670,6 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 // the C++ namespace types to traditional C-style names for external use.
 // =============================================================================
 
-using FDS_assert_func = fds::assert_func;
-using FDS_msg_func = fds::msg_func;
-
 // =============================================================================
 // C API Function Declarations
 // Public API functions implemented in the library .cpp files.
@@ -1701,7 +1698,7 @@ int fds_db_set_max_tables(struct FDS_db* env, fds::tid dbs);
 int fds_db_get_max_keysize(struct FDS_db* env);
 int fds_db_set_userctx(struct FDS_db* env, void* ctx);
 void* fds_db_get_userctx(struct FDS_db* env);
-int fds_db_set_assert(struct FDS_db* env, FDS_assert_func* func);
+int fds_db_set_assert(struct FDS_db* env, fds::assert_func* func);
 int fds_txn_begin(struct FDS_db* env, struct FDS_txn* parent, unsigned int flags, struct FDS_txn** txn);
 struct FDS_db* fds_txn_db(struct FDS_txn* txn);
 fds::size_t fds_txn_id(struct FDS_txn* txn);
@@ -1732,7 +1729,7 @@ int fds_cursor_del(struct FDS_cursor* cursor, unsigned int flags);
 int fds_cursor_count(struct FDS_cursor* cursor, fds::size_t* countp);
 int fds_cmp(struct FDS_txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
 int fds_dcmp(struct FDS_txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
-int fds_reader_list(struct FDS_db* env, FDS_msg_func* func, void* ctx);
+int fds_reader_list(struct FDS_db* env, fds::msg_func* func, void* ctx);
 int fds_reader_check(struct FDS_db* env, int* dead);
 
 #endif /* __cplusplus */
