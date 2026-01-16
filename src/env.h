@@ -465,12 +465,6 @@ int reader_check0(FDS_db *env, int rlocked, int *dead);
 // Note: FDS_db is NOT in namespace - it's part of public API (declared in fds.h)
 
 // Bring internal functions into global scope for backward compatibility
-using fds::internal::db_map;
-#ifdef _WIN32
-using fds::internal::nt2win32;
-using fds::internal::utf8_to_utf16;
-#endif
-using fds::internal::db_sync0;
 using fds::internal::db_write_meta;
 using fds::internal::db_reader_dest;
 using fds::internal::db_share_locks;
