@@ -1,10 +1,8 @@
-/** @file mdb_node.h
- *	@brief LMDB Node Structures and Operations
- *
- *	This header contains node flag definitions (NodeFlags enum),
- *	node structures (FDS_node), node macros, and declarations
- *	for node manipulation functions.
- */
+// FDS Node Structures and Operations
+//
+// This header contains node flag definitions (NodeFlags enum),
+// node structures (FDS_node), node macros, and declarations
+// for node manipulation functions.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -28,50 +26,46 @@ namespace fds::internal {
  * Node Flags
  *============================================================================*/
 
-/** @defgroup mdb_node Node Flags
- *	@ingroup internal
- *	Flags for node headers.
- *	@{
- */
+// Flags for node headers.
 // Purpose: Categorizes node content type for leaf nodes in B-tree pages
 // Public: Use NodeFlags::BigData for overflow data, SubData for sub-databases, DupData for duplicate keys
 // Internal: Branch nodes do not use flags; mn_flags field stores upper bits of pgno on 64-bit systems
 enum class NodeFlags : uint16_t {
-	None    = 0x00,			/**< no flags */
-	BigData = 0x01,			/**< data put on overflow page */
-	SubData = 0x02,			/**< data is a sub-database */
-	DupData = 0x04			/**< data has duplicates */
+	None    = 0x00,         // no flags
+	BigData = 0x01,         // data put on overflow page
+	SubData = 0x02,         // data is a sub-database
+	DupData = 0x04          // data has duplicates
 };
 
-/** Bitwise OR for NodeFlags */
+// Bitwise OR for NodeFlags
 constexpr NodeFlags operator|(NodeFlags a, NodeFlags b) noexcept {
 	return static_cast<NodeFlags>(static_cast<uint16_t>(a) | static_cast<uint16_t>(b));
 }
-/** Bitwise AND for NodeFlags */
+// Bitwise AND for NodeFlags
 constexpr NodeFlags operator&(NodeFlags a, NodeFlags b) noexcept {
 	return static_cast<NodeFlags>(static_cast<uint16_t>(a) & static_cast<uint16_t>(b));
 }
-/** Bitwise XOR for NodeFlags */
+// Bitwise XOR for NodeFlags
 constexpr NodeFlags operator^(NodeFlags a, NodeFlags b) noexcept {
 	return static_cast<NodeFlags>(static_cast<uint16_t>(a) ^ static_cast<uint16_t>(b));
 }
-/** Bitwise NOT for NodeFlags */
+// Bitwise NOT for NodeFlags
 constexpr NodeFlags operator~(NodeFlags a) noexcept {
 	return static_cast<NodeFlags>(~static_cast<uint16_t>(a));
 }
-/** Bitwise OR-assign for NodeFlags */
+// Bitwise OR-assign for NodeFlags
 constexpr NodeFlags& operator|=(NodeFlags& a, NodeFlags b) noexcept {
 	return a = a | b;
 }
-/** Bitwise AND-assign for NodeFlags */
+// Bitwise AND-assign for NodeFlags
 constexpr NodeFlags& operator&=(NodeFlags& a, NodeFlags b) noexcept {
 	return a = a | b;
 }
-/** Bitwise XOR-assign for NodeFlags */
+// Bitwise XOR-assign for NodeFlags
 constexpr NodeFlags& operator^=(NodeFlags& a, NodeFlags b) noexcept {
 	return a = a ^ b;
 }
-/** Test if NodeFlags is non-zero (for use in boolean contexts) */
+// Test if NodeFlags is non-zero (for use in boolean contexts)
 constexpr bool operator!(NodeFlags a) noexcept {
 	return static_cast<uint16_t>(a) == 0;
 }
@@ -112,8 +106,6 @@ constexpr NodeFlags extractNodeFlags(unsigned int flags) noexcept {
 
 } // namespace fds::internal
 
-/** @} */
-
 namespace fds::internal {
 /*----------------------------------------------------------------------------
  * Node Add Flags Mask
@@ -129,38 +121,33 @@ constexpr unsigned int NODE_ADD_FLAGS_MASK =
  * Node Structure
  *============================================================================*/
 
-	/** Header for a single key/data pair within a page.
-	 * Used in pages of type #P_BRANCH and #P_LEAF without #P_LEAF2.
-	 * We guarantee 2-byte alignment for 'FDS_node's.
-	 *
-	 * #mn_lo and #mn_hi are used for data size on leaf nodes, and for child
-	 * pgno on branch nodes.  On 64 bit platforms, #mn_flags is also used
-	 * for pgno.  (Branch nodes have no flags).  Lo and hi are in host byte
-	 * order in case some accesses can be optimized to 32-bit word access.
-	 *
-	 * Leaf node flags describe node contents.  NodeFlags::BigData says the node's
-	 * data part is the page number of an overflow page with actual data.
-	 * NodeFlags::DupData and NodeFlags::SubData can be combined giving duplicate data in
-	 * a sub-page/sub-database, and named databases (just NodeFlags::SubData).
-	 */
 // Purpose: Header for a single key/data pair within a B-tree page (8 bytes)
 // Public: Access via NODEKEY(), NODEDATA(), NODEKSZ(), NODEDSZ(), NODEPGNO() macros
 // Internal: mn_lo/mn_hi store data size (leaf) or child pgno (branch); layout is endian-dependent
 // Note: mn_flags stores NodeFlags for leaf nodes, but upper pgno bits for branch nodes on 64-bit
+//
+// Used in pages of type P_BRANCH and P_LEAF without P_LEAF2.
+// We guarantee 2-byte alignment for FDS_node's.
+//
+// mn_lo and mn_hi are used for data size on leaf nodes, and for child pgno on branch nodes.
+// On 64-bit platforms, mn_flags is also used for pgno (branch nodes have no flags).
+// Lo and hi are in host byte order in case some accesses can be optimized to 32-bit word access.
+//
+// Leaf node flags describe node contents: NodeFlags::BigData means the data part is
+// the page number of an overflow page. NodeFlags::DupData and NodeFlags::SubData can be
+// combined for duplicate data in sub-page/sub-database, or named databases (just SubData).
 struct FDS_node {
-	/** part of data size or pgno
-	 *	@{ */
+	// part of data size or pgno
 #if BYTE_ORDER == LITTLE_ENDIAN
 	unsigned short	mn_lo, mn_hi;
 #else
 	unsigned short	mn_hi, mn_lo;
 #endif
-	/** @} */
 	// For leaf nodes: NodeFlags (BigData, SubData, DupData)
 	// For branch nodes on 64-bit: upper 16 bits of child page number
 	unsigned short	mn_flags;
-	unsigned short	mn_ksize;		/**< key size */
-	char		mn_data[1];			/**< key and data are appended here */
+	unsigned short	mn_ksize;       // key size
+	char		mn_data[1];         // key and data are appended here
 };
 
 } // namespace fds::internal
@@ -303,85 +290,56 @@ namespace fds::internal {
  * Node Search Functions
  *----------------------------------------------------------------------------*/
 
-/** Search for the page a given key should be in.
- * Searches the node entries in a B-tree page, finding the position
- * where a key should be, and returning the node if an exact match exists.
- * @param[in] mc The cursor for this operation.
- * @param[in] key The key to search for.
- * @param[out] exactp Set to 1 if an exact match was found, 0 otherwise.
- * @return The node containing the key, or nullptr if not found.
- */
+// Purpose: Search for a key within a B-tree page using binary search
+// Public: mc is cursor for operation, key is search key, exactp (out) is 1 if exact match, 0 otherwise
+// Returns: The node containing the key, or nullptr if not found. Updates mc->mc_ki with found index.
 FDS_node *node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
 
-/** Return the data associated with a given node.
- * @param[in] mc The cursor for this operation.
- * @param[in] leaf The node being read.
- * @param[out] data Updated to point to the node's data.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Return the data associated with a given node
+// Public: mc is cursor, leaf is the node to read, data (out) is updated to point to node's data
+// Returns: 0 on success, non-zero on failure. Handles overflow pages transparently.
 int node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
 
 /*----------------------------------------------------------------------------
  * Node Size Calculation Functions
  *----------------------------------------------------------------------------*/
 
-/** Calculate the size of a leaf node.
- * @param[in] env The environment handle.
- * @param[in] key The key for the node.
- * @param[in] data The data for the node.
- * @return The number of bytes needed to store the node.
- */
+// Purpose: Calculate the size of a leaf node
+// Public: env is environment handle, key and data are for the node
+// Returns: Number of bytes needed to store the node (includes indx_t slot, even-aligned)
 size_t leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
 
-/** Calculate the size of a branch node.
- * @param[in] env The environment handle.
- * @param[in] key The key for the node.
- * @return The number of bytes needed to store the node.
- */
+// Purpose: Calculate the size of a branch node (no data, just key + child pgno)
+// Public: env is environment handle, key is the key for the node
+// Returns: Number of bytes needed to store the node (includes indx_t slot)
 size_t branch_size(FDS_db *env, FDS_val *key);
 
 /*----------------------------------------------------------------------------
  * Node Manipulation Functions
  *----------------------------------------------------------------------------*/
 
-/** Add a node to the page pointed to by the cursor.
- * @param[in] mc The cursor for this operation.
- * @param[in] indx The index on the page where the new node should be added.
- * @param[in] key The key for the new node.
- * @param[in] data The data for the new node, if any.
- * @param[in] pgno The page number, if adding a branch node.
- * @param[in] flags Flags for the node.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Add a node to the page pointed to by the cursor
+// Public: mc is cursor, indx is insertion index, key/data are node content, pgno for branch nodes
+// Returns: 0 on success. ENOMEM if overflow allocation fails, FDS_PAGE_FULL if no room (shouldn't happen)
 int node_add(FDS_cursor *mc, indx_t indx,
     FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags);
 
-/** Delete the specified node from a page.
- * @param[in] mc Cursor pointing to the node to delete.
- * @param[in] ksize The size of a node. Only used if the page is
- * part of a #FDS_DUPFIXED database.
- */
+// Purpose: Delete the specified node from a page
+// Public: mc is cursor pointing to node to delete, ksize is used only for FDS_DUPFIXED databases
 void node_del(FDS_cursor *mc, int ksize);
 
-/** Compact the main page after deleting a node on a subpage.
- * @param[in] mp The main page to operate on.
- * @param[in] indx The index of the subpage on the main page.
- */
+// Purpose: Compact the main page after deleting a node on a subpage
+// Public: mp is the main page, indx is the index of the subpage on the main page
 void node_shrink(FDS_page *mp, indx_t indx);
 
-/** Move a node from csrc to cdst.
- * @param[in] csrc Cursor pointing to the source node.
- * @param[in] cdst Cursor pointing to the destination.
- * @param[in] fromleft True if moving from left sibling.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Move a node from source to destination cursor during B-tree rebalancing
+// Public: csrc is source cursor, cdst is destination cursor, fromleft indicates direction
+// Returns: 0 on success, non-zero on failure
 int node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
 
-/** Replace the key for a branch node with a new key.
- * @param[in] mc Cursor pointing to the node to operate on.
- * @param[in] key The new key to use.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Replace the key for a branch node with a new key
+// Public: mc is cursor pointing to the node, key is the new key value
+// Returns: 0 on success, non-zero on failure. May trigger page split if key is larger.
 int update_key(FDS_cursor *mc, FDS_val *key);
 
 } // namespace fds::internal

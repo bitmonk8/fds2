@@ -1,23 +1,20 @@
-/** @file node.cpp
- *	@brief FDS Node Module - Node manipulation functions
- *
- *	This file contains node function implementations for B-tree node
- *	operations including search, read, add, delete, and movement.
- *
- *	Node functions provided (declared in node.h):
- *	- node_search() - binary search for key in page
- *	- node_read() - read data from node, handle overflow
- *	- leaf_size() - calculate leaf node size
- *	- branch_size() - calculate branch node size
- *	- node_add() - add node to page
- *	- node_del() - delete node from page
- *	- node_shrink() - compact page after subpage deletion
- *	- update_key() - replace branch node key
- *	- node_move() - move node between pages
- *
- *	All functions are in namespace fds::internal with backward-compatible
- *	using declarations at global scope in node.h.
- */
+// FDS Node Module - Node manipulation functions
+//
+// This file contains node function implementations for B-tree node
+// operations including search, read, add, delete, and movement.
+//
+// Node functions provided (declared in node.h):
+// - node_search() - binary search for key in page
+// - node_read() - read data from node, handle overflow
+// - leaf_size() - calculate leaf node size
+// - branch_size() - calculate branch node size
+// - node_add() - add node to page
+// - node_del() - delete node from page
+// - node_shrink() - compact page after subpage deletion
+// - update_key() - replace branch node key
+// - node_move() - move node between pages
+//
+// All functions are in namespace fds::internal.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -52,13 +49,6 @@ namespace fds::internal {
 //   If exactp non-null, *exactp indicates exact match (1) or not (0).
 // Internal: Optimizes for integer keys on branch pages using cmp_int/long. LEAF2 pages use
 //   fixed-size key layout. Updates cursor key index regardless of match result.
-/** Search for key within a page, using binary search.
- * Returns the smallest entry larger or equal to the key.
- * If exactp is non-null, stores whether the found entry was an exact match
- * in *exactp (1 or 0).
- * Updates the cursor index with the index of the found entry.
- * If no entry larger or equal to the key is found, returns NULL.
- */
 FDS_node *
 node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 {
@@ -152,12 +142,6 @@ node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 // Public: data->mv_data points to the value; data->mv_size is set. Returns 0 on success.
 // Internal: For BigData nodes (overflow), reads overflow page chain via page_get. Caches overflow
 //   page in MC_OVPG to avoid repeated lookups. Caller must not modify returned data directly.
-/** Return the data associated with a given node.
- * @param[in] mc The cursor for this operation.
- * @param[in] leaf The node being read.
- * @param[out] data Updated to point to the node's data.
- * @return 0 on success, non-zero on failure.
- */
 int
 node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 {
@@ -196,17 +180,6 @@ node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 // Public: Returns byte count including indx_t slot. Used to check if data fits on page.
 // Internal: If data exceeds me_nodemax, only sizeof(pgno_t) is added (overflow page reference).
 //   Result is EVEN-aligned for 2-byte FDS_node header alignment.
-/** Calculate the size of a leaf node.
- * The size depends on the environment's page size; if a data item
- * is too large it will be put onto an overflow page and the node
- * size will only include the key and not the data. Sizes are always
- * rounded up to an even number of bytes, to guarantee 2-byte alignment
- * of the #FDS_node headers.
- * @param[in] env The environment handle.
- * @param[in] key The key for the node.
- * @param[in] data The data for the node.
- * @return The number of bytes needed to store the node.
- */
 size_t
 leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
 {
@@ -223,16 +196,6 @@ leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
 // Public: Returns byte count including indx_t slot. Branch nodes never store data values.
 // Internal: Large key overflow not implemented - sz > me_nodemax case is commented out.
 //   Result includes sizeof(indx_t) for the page index slot.
-/** Calculate the size of a branch node.
- * The size should depend on the environment's page size but since
- * we currently don't support spilling large keys onto overflow
- * pages, it's simply the size of the #FDS_node header plus the
- * size of the key. Sizes are always rounded up to an even number
- * of bytes, to guarantee 2-byte alignment of the #FDS_node headers.
- * @param[in] env The environment handle.
- * @param[in] key The key for the node.
- * @return The number of bytes needed to store the node.
- */
 size_t
 branch_size(FDS_db *env, FDS_val *key)
 {
@@ -256,22 +219,6 @@ branch_size(FDS_db *env, FDS_val *key)
 // Internal: Shifts existing node pointers up, writes node header + key + data at mp_upper.
 //   For large data (> me_nodemax), allocates overflow pages and sets NodeFlags::BigData.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
-/** Add a node to the page pointed to by the cursor.
- * Set TxnFlags::Error on failure.
- * @param[in] mc The cursor for this operation.
- * @param[in] indx The index on the page where the new node should be added.
- * @param[in] key The key for the new node.
- * @param[in] data The data for the new node, if any.
- * @param[in] pgno The page number, if adding a branch node.
- * @param[in] flags Flags for the node.
- * @return 0 on success, non-zero on failure. Possible errors are:
- * <ul>
- *	<li>ENOMEM - failed to allocate overflow pages for the node.
- *	<li>FDS_PAGE_FULL - there is insufficient room in the page. This error
- *	should never happen since all callers already calculate the
- *	page's free space before calling this function.
- * </ul>
- */
 int
 node_add(FDS_cursor *mc, indx_t indx,
     FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags)
@@ -407,11 +354,6 @@ node_add(FDS_cursor *mc, indx_t indx,
 // Public: mc->mc_ki[mc_top] specifies node to delete; ksize used only for DUPFIXED databases.
 // Internal: Calculates node size (EVEN-aligned), shifts node data down to fill gap, adjusts
 //   all mp_ptrs that pointed below the deleted node. Updates mp_lower/mp_upper bounds.
-/** Delete the specified node from a page.
- * @param[in] mc Cursor pointing to the node to delete.
- * @param[in] ksize The size of a node. Only used if the page is
- * part of a #FDS_DUPFIXED database.
- */
 void
 node_del(FDS_cursor *mc, int ksize)
 {
@@ -464,10 +406,6 @@ node_del(FDS_cursor *mc, int ksize)
 // Public: mp is the main page; indx is the position of the node containing the subpage.
 // Internal: Calculates free space (delta) in subpage, shifts main page content upward.
 //   For LEAF2 subpages, skips if result would be uneven-sized. Updates all mp_ptrs and mp_upper.
-/** Compact the main page after deleting a node on a subpage.
- * @param[in] mp The main page to operate on.
- * @param[in] indx The index of the subpage on the main page.
- */
 void
 node_shrink(FDS_page *mp, indx_t indx)
 {
@@ -508,12 +446,6 @@ node_shrink(FDS_page *mp, indx_t indx)
 // Public: mc points to the branch node; key is the new key. Returns 0 on success.
 // Internal: If EVEN(new size) != EVEN(old size), shifts page content to accommodate. If no room
 //   for larger key, falls back to delete + page split. Updates mn_ksize and copies key data.
-/** Replace the key for a branch node with a new key.
- * Set TxnFlags::Error on failure.
- * @param[in] mc Cursor pointing to the node to operate on.
- * @param[in] key The new key to use.
- * @return 0 on success, non-zero on failure.
- */
 int
 update_key(FDS_cursor *mc, FDS_val *key)
 {
@@ -581,8 +513,6 @@ update_key(FDS_cursor *mc, FDS_val *key)
 // Internal: Touches both pages (copy-on-write), extracts node from source, adds to destination.
 //   For branch nodes at position 0, finds lowest key in subtree. Updates all cursors tracking
 //   affected pages to maintain correct positions after the move.
-/** Move a node from csrc to cdst.
- */
 int
 node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 {
