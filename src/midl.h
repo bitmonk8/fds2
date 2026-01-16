@@ -219,43 +219,6 @@ int mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
 
 } // namespace fds::internal
 
-// Bring internal types into scope for backward compatibility during migration
-using fds::internal::FDS_ID;
-using fds::internal::FDS_IDL;
-using fds::internal::FDS_ID2;
-using fds::internal::FDS_ID2L;
-using fds::internal::FDS_IDL_LOGN;
-using fds::internal::FDS_IDL_DB_SIZE;
-using fds::internal::FDS_IDL_UM_SIZE;
-using fds::internal::FDS_IDL_DB_MAX;
-using fds::internal::FDS_IDL_UM_MAX;
-using fds::internal::idl_sizeof;
-using fds::internal::idl_is_zero;
-using fds::internal::idl_cpy;
-using fds::internal::idl_first;
-using fds::internal::idl_last;
-using fds::internal::idl_alloclen;
-using fds::internal::midl_xappend;
-using fds::internal::midl_search;
-using fds::internal::midl_alloc;
-using fds::internal::midl_free;
-using fds::internal::midl_shrink;
-using fds::internal::midl_need;
-using fds::internal::midl_append;
-using fds::internal::midl_append_list;
-using fds::internal::midl_append_range;
-using fds::internal::midl_xmerge;
-using fds::internal::midl_sort;
-using fds::internal::mid2l_search;
-using fds::internal::mid2l_insert;
-using fds::internal::mid2l_append;
-#ifdef FDS_VL32
-using fds::internal::FDS_ID3;
-using fds::internal::FDS_ID3L;
-using fds::internal::mid3l_search;
-using fds::internal::mid3l_insert;
-#endif
-
 /** @} */
 /** @} */
 

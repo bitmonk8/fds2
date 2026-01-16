@@ -375,9 +375,9 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	if (parent) {
 		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
-		txn->mt_u.dirty_list = (FDS_ID2L)malloc(sizeof(FDS_ID2)*fds::internal::FDS_IDL_UM_SIZE);
+		txn->mt_u.dirty_list = (fds::internal::FDS_ID2L)malloc(sizeof(fds::internal::FDS_ID2)*fds::internal::FDS_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
-			!(txn->mt_free_pgs = midl_alloc(fds::internal::FDS_IDL_UM_MAX)))
+			!(txn->mt_free_pgs = fds::internal::midl_alloc(fds::internal::FDS_IDL_UM_MAX)))
 		{
 			free(txn->mt_u.dirty_list);
 			free(txn);
@@ -403,8 +403,8 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		FDS_ntxn *const ntxn = (FDS_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
 		if (env->me_pghead) {
-			const int pgheadSize = (int)idl_sizeof(env->me_pghead);
-			env->me_pghead = midl_alloc((int)env->me_pghead[0]);
+			const int pgheadSize = (int)fds::internal::idl_sizeof(env->me_pghead);
+			env->me_pghead = fds::internal::midl_alloc((int)env->me_pghead[0]);
 			if (env->me_pghead)
 				memcpy(env->me_pghead, ntxn->mnt_pgstate.mf_pghead, pgheadSize);
 			else
