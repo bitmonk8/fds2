@@ -73,7 +73,7 @@ db_copythr(void *arg)
 		size_t wsize = my->mc_wlen[toggle];
 		char *ptr = my->mc_wbuf[toggle];
 again:
-		int rc = FDS_SUCCESS;
+		int rc = static_cast<int>(fds::Error::Success);
 		while (wsize > 0 && !my->mc_error.load(std::memory_order_relaxed)) {
 			DO_WRITE(rc, my->mc_fd, ptr, (DWORD)wsize, len);
 			if (!rc) {
@@ -89,7 +89,7 @@ again:
 #endif
 				break;
 			} else if (len > 0) {
-				rc = FDS_SUCCESS;
+				rc = static_cast<int>(fds::Error::Success);
 				ptr += len;
 				wsize -= len;
 				continue;
@@ -192,7 +192,7 @@ db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 
 	/* Empty DB, nothing to do */
 	if (*pg == P_INVALID)
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 
 	mc.mc_snum = 1;
 	mc.mc_txn = my->mc_txn;
@@ -436,7 +436,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 		cursor_init(&mc, txn, FREE_TID, nullptr);
 		while ((rc = fds::cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 			freecount += *(FDS_ID *)data.mv_data;
-		if (rc != FDS_NOTFOUND) {
+		if (rc != static_cast<int>(fds::Error::NotFound)) {
 			my.mc_error.store(rc, std::memory_order_relaxed);
 			return rc;
 		}
@@ -460,8 +460,8 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 
 	my.mc_wlen[0] = env->me_psize * NUM_METAS;
 	rc = db_cwalk(&my, &root, 0);
-	if (rc == FDS_SUCCESS && root != new_root) {
-		rc = FDS_INCOMPATIBLE;	/* page leak or corrupt DB */
+	if (rc == static_cast<int>(fds::Error::Success) && root != new_root) {
+		rc = static_cast<int>(fds::Error::Incompatible);	/* page leak or corrupt DB */
 	}
 
 	if (rc)
@@ -528,7 +528,7 @@ db_copyfd0(FDS_db *env, HANDLE fd)
 			rc = ErrCode();
 			break;
 		} else if (len > 0) {
-			rc = FDS_SUCCESS;
+			rc = static_cast<int>(fds::Error::Success);
 			ptr += len;
 			w2 -= len;
 			continue;
@@ -568,7 +568,7 @@ db_copyfd0(FDS_db *env, HANDLE fd)
 			rc = ErrCode();
 			break;
 		} else if (len > 0) {
-			rc = FDS_SUCCESS;
+			rc = static_cast<int>(fds::Error::Success);
 			ptr += len;
 			wsize -= len;
 			continue;
@@ -617,13 +617,13 @@ db_copy2(db *env, const char *path, unsigned int flags)
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
 	int rc = fds::internal::fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
-	if (rc == FDS_SUCCESS) {
+	if (rc == static_cast<int>(fds::Error::Success)) {
 		rc = fds::internal::fopen(env, &fname, fds::internal::FDS_O_COPY, 0666, &newfd);
 		fds_fname_destroy(fname);
 	}
-	if (rc == FDS_SUCCESS) {
+	if (rc == static_cast<int>(fds::Error::Success)) {
 		rc = db_copyfd2(env, newfd, flags);
-		if (close(newfd) < 0 && rc == FDS_SUCCESS)
+		if (close(newfd) < 0 && rc == static_cast<int>(fds::Error::Success))
 			rc = ErrCode();
 	}
 	return rc;

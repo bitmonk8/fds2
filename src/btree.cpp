@@ -89,7 +89,7 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		key.mv_data = METADATA(psrc);
 		for (unsigned int i = 0; i < NUMKEYS(psrc); i++, j++) {
 			const int addRc = node_add(cdst, j, &key, nullptr, 0, 0);
-			if (addRc != FDS_SUCCESS)
+			if (addRc != static_cast<int>(fds::Error::Success))
 				return addRc;
 			key.mv_data = (char *)key.mv_data + key.mv_size;
 		}
@@ -120,7 +120,7 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 			data.mv_size = NODEDSZ(srcnode);
 			data.mv_data = NODEDATA(srcnode);
 			const int addRc = node_add(cdst, j, &key, &data, NODEPGNO(srcnode), srcnode->mn_flags);
-			if (addRc != FDS_SUCCESS)
+			if (addRc != static_cast<int>(fds::Error::Success))
 				return addRc;
 		}
 	}
@@ -220,14 +220,14 @@ rebalance(FDS_cursor *mc)
 		NUMKEYS(mc->mc_pg[mc->mc_top]) >= minkeys) {
 		DPRINTF(("no need to rebalance page %" Yu", above fill threshold",
 		    dbg_pgno(mc->mc_pg[mc->mc_top])));
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	if (mc->mc_snum < 2) {
 		FDS_page *const mp = mc->mc_pg[0];
 		if (IS_SUBP(mp)) {
 			DPUTS("Can't rebalance a subpage, ignoring");
-			return FDS_SUCCESS;
+			return static_cast<int>(fds::Error::Success);
 		}
 		if (NUMKEYS(mp) == 0) {
 			DPUTS("tree is completely empty");
@@ -300,7 +300,7 @@ rebalance(FDS_cursor *mc)
 			}
 		} else
 			DPUTS("root page doesn't need rebalancing");
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	/* The parent (branch page) must have at least 2 pointers,
@@ -321,7 +321,7 @@ rebalance(FDS_cursor *mc)
 
 	indx_t oldki = mc->mc_ki[mc->mc_top];
 	int fromleft = 0;
-	int rc = FDS_SUCCESS;
+	int rc = static_cast<int>(fds::Error::Success);
 	if (mc->mc_ki[ptop] == 0) {
 		/* We're the leftmost leaf in our parent.
 		 */
@@ -443,7 +443,7 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 
 		/* Add left (implicit) pointer. */
 		rc = node_add(mc, 0, nullptr, nullptr, mp->mp_pgno, 0);
-		if (rc != FDS_SUCCESS) {
+		if (rc != static_cast<int>(fds::Error::Success)) {
 			/* undo the pre-push */
 			mc->mc_pg[0] = mc->mc_pg[1];
 			mc->mc_ki[0] = mc->mc_ki[1];
@@ -650,9 +650,9 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 		rc = node_add(&mn, mn.mc_ki[ptop], &sepkey, nullptr, rp->mp_pgno, 0);
 		mn.mc_top++;
 	}
-	if (rc != FDS_SUCCESS) {
-		if (rc == FDS_NOTFOUND) /* improper cursor_sibling() result */
-			rc = FDS_PROBLEM;
+	if (rc != static_cast<int>(fds::Error::Success)) {
+		if (rc == static_cast<int>(fds::Error::NotFound)) /* improper cursor_sibling() result */
+			rc = static_cast<int>(fds::Error::Problem);
 		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return rc;
 	}

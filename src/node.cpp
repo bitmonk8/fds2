@@ -152,7 +152,7 @@ node_read(FDS_cursor *mc, FDS_node *leaf, fds::val *data)
 	if (!nodeIsBigData(leaf)) {
 		data->mv_size = NODEDSZ(leaf);
 		data->mv_data = NODEDATA(leaf);
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	/* Read overflow data.
@@ -169,7 +169,7 @@ node_read(FDS_cursor *mc, FDS_node *leaf, fds::val *data)
 	data->mv_data = METADATA(omp);
 	MC_SET_OVPG(mc, omp);
 
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // ============================================================================
@@ -247,7 +247,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 		/* Just using these for counting */
 		MP_LOWER(mp) += sizeof(indx_t);
 		MP_UPPER(mp) -= (indx_t)(ksize - sizeof(indx_t));
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	const ssize_t room = (ssize_t)SIZELEFT(mp) - (ssize_t)sizeof(indx_t);
@@ -262,7 +262,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 		DPRINTF(("upper-lower = %u - %u = %" Z "d", MP_UPPER(mp), MP_LOWER(mp), room));
 		DPRINTF(("node size = %" Z "u", node_size));
 		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-		return FDS_PAGE_FULL;
+		return static_cast<int>(fds::Error::PageFull);
 	};
 
 	FDS_page* ofp = nullptr;  /* overflow page */
@@ -346,7 +346,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 			}
 		}
 
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 }
 
@@ -505,7 +505,7 @@ update_key(FDS_cursor *mc, fds::val *key)
 	if (key->mv_size)
 		memcpy(NODEKEY(node), key->mv_data, key->mv_size);
 
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Move a node from one sibling page to another during B-tree rebalancing operations.
@@ -523,9 +523,9 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 
 	/* Mark src and dst as dirty. */
 	int rc = page_touch(csrc);
-	if (rc == FDS_SUCCESS)
+	if (rc == static_cast<int>(fds::Error::Success))
 		rc = page_touch(cdst);
-	if (rc != FDS_SUCCESS)
+	if (rc != static_cast<int>(fds::Error::Success))
 		return rc;
 
 	pgno_t srcpg = 0;
@@ -601,7 +601,7 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	/* Add the node to the destination page.
 	 */
 	const int addRc = node_add(cdst, cdst->mc_ki[cdst->mc_top], &key, &data, srcpg, flags);
-	if (addRc != FDS_SUCCESS)
+	if (addRc != static_cast<int>(fds::Error::Success))
 		return addRc;
 
 	/* Delete the node from the source page.
@@ -694,7 +694,7 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			csrc->mc_ki[csrc->mc_top] = 0;
 			const int nullRc = update_key(csrc, &nullkey);
 			csrc->mc_ki[csrc->mc_top] = ix;
-			fds_cassert(csrc, nullRc == FDS_SUCCESS);
+			fds_cassert(csrc, nullRc == static_cast<int>(fds::Error::Success));
 		}
 	}
 
@@ -725,11 +725,11 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 			cdst->mc_ki[cdst->mc_top] = 0;
 			const int nullRc = update_key(cdst, &nullkey);
 			cdst->mc_ki[cdst->mc_top] = ix;
-			fds_cassert(cdst, nullRc == FDS_SUCCESS);
+			fds_cassert(cdst, nullRc == static_cast<int>(fds::Error::Success));
 		}
 	}
 
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 } // namespace fds::internal

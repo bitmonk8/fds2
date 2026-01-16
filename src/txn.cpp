@@ -71,7 +71,7 @@ cursor_shadow(FDS_txn *src, FDS_txn *dst)
 			}
 		}
 	}
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Close transaction's cursors and restore parent's cursors if nested
@@ -144,7 +144,7 @@ txn_renew0(FDS_txn *txn)
 				(FDS_reader *)pthread_getspecific(env->me_txkey);
 			if (r) {
 				if (r->mr_pid != env->me_pid || r->mr_txnid != (txnid_t)-1)
-					return FDS_BAD_RSLOT;
+					return static_cast<int>(fds::Error::BadRslot);
 			} else {
 				const FDS_PID_T pid = env->me_pid;
 				const FDS_THR_T tid = pthread_self();
@@ -167,7 +167,7 @@ txn_renew0(FDS_txn *txn)
 						break;
 				if (slotIdx == env->me_maxreaders) {
 					UNLOCK_MUTEX(rmutex);
-					return FDS_READERS_FULL;
+					return static_cast<int>(fds::Error::ReadersFull);
 				}
 				r = &ti->mti_readers[slotIdx];
 				/* Claim the reader slot, carefully since other code
@@ -262,11 +262,11 @@ txn_renew0(FDS_txn *txn)
 	int rc;
 	if (env->me_flags & FDS_FATAL_ERROR) {
 		DPUTS("environment had fatal error, must shutdown!");
-		rc = FDS_PANIC;
+		rc = static_cast<int>(fds::Error::Panic);
 	} else if (env->me_maxpg < txn->mt_next_pgno) {
-		rc = FDS_MAP_RESIZED;
+		rc = static_cast<int>(fds::Error::MapResized);
 	} else {
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 	txn_end(txn, new_notls /*0 or FDS_END_SLOT*/ | FDS_END_FAIL_BEGIN);
 	return rc;
@@ -291,7 +291,7 @@ txn_renew(txn *txn)
 		return EINVAL;
 
 	const int rc = fds::internal::txn_renew0(txn);
-	if (rc == FDS_SUCCESS) {
+	if (rc == static_cast<int>(fds::Error::Success)) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
 			txn->mt_txnid, (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? 'r' : 'w',
 			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_TID].md_root));
@@ -335,7 +335,7 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
 		if (flags & (FDS_RDONLY|FDS_WRITEMAP|static_cast<unsigned>(fds::internal::TxnFlags::Blocked))) {
-			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : FDS_BAD_TXN;
+			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(fds::Error::BadTxn);
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+sizeof(FDS_cursor *)+1));
@@ -733,7 +733,7 @@ txn_commit_inner(FDS_txn *txn)
 
 	if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly))) {
 		txn_end(txn, end_mode);
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::Finished)|static_cast<unsigned>(TxnFlags::Error))) {
@@ -741,7 +741,7 @@ txn_commit_inner(FDS_txn *txn)
 		if (txn->mt_parent)
 			txn->mt_parent->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		txn_abort_inner(txn);
-		return FDS_BAD_TXN;
+		return static_cast<int>(fds::Error::BadTxn);
 	}
 
 	if (txn->mt_parent) {
@@ -891,7 +891,7 @@ txn_commit_inner(FDS_txn *txn)
 	if (!txn->mt_u.dirty_list[0].mid &&
 		!(txn->mt_flags & (static_cast<unsigned>(TxnFlags::Dirty)|static_cast<unsigned>(TxnFlags::Spills)))) {
 		txn_end(txn, end_mode);
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	DPRINTF(("committing txn %" Yu" %p on mdbenv %p, root page %" Yu,
@@ -907,7 +907,7 @@ txn_commit_inner(FDS_txn *txn)
 			if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Dirty)) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
 					txn_abort_inner(txn);
-					return FDS_BAD_DBI;
+					return static_cast<int>(fds::Error::BadDbi);
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
 				int rc = fds_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
@@ -974,7 +974,7 @@ txn_commit_inner(FDS_txn *txn)
 	}
 
 	txn_end(txn, end_mode);
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 } // namespace fds::internal

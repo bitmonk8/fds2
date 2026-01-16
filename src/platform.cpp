@@ -60,7 +60,7 @@ sem_wait(fds_mutexref_t sem)
 	int rc;
 	do {
 		if (!semop(sem->semid, &sb, 1)) {
-			rc = *locked ? FDS_OWNERDEAD : FDS_SUCCESS;
+			rc = *locked ? FDS_OWNERDEAD : static_cast<int>(fds::Error::Success);
 			*locked = 1;
 			break;
 		}

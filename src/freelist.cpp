@@ -88,14 +88,14 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		DPRINTF(("db %d use loose page %" Yu, DDBI(mc), loosePage->mp_pgno));
 		*mp = loosePage;
 		error_guard.release();
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	*mp = nullptr;
 
 	/* If our dirty list is already full, we can't do anything */
 	if (txn->mt_dirty_room == 0) {
-		return FDS_TXN_FULL;
+		return static_cast<int>(fds::Error::TxnFull);
 	}
 
 	/* Track whether we found pages in freelist */
@@ -170,7 +170,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		}
 		const int cursorRc = fds_cursor_get(&m2, &key, nullptr, op);
 		if (cursorRc) {
-			if (cursorRc == FDS_NOTFOUND)
+			if (cursorRc == static_cast<int>(fds::Error::NotFound))
 				break;
 			return cursorRc;
 		}
@@ -187,7 +187,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		FDS_page* const cursorPage = m2.mc_pg[m2.mc_top];
 		FDS_node* const leaf = NODEPTR(cursorPage, m2.mc_ki[m2.mc_top]);
 		const int readRc = node_read(&m2, leaf, &data);
-		if (readRc != FDS_SUCCESS) {
+		if (readRc != static_cast<int>(fds::Error::Success)) {
 			return readRc;
 		}
 
@@ -223,7 +223,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 		alloc_pgno = txn->mt_next_pgno;
 		if (alloc_pgno + num >= env->me_maxpg) {
 			DPUTS("DB size maxed out");
-			return FDS_MAP_FULL;
+			return static_cast<int>(fds::Error::MapFull);
 		}
 #if defined(_WIN32) && !defined(FDS_VL32)
 		if (!(env->me_flags & FDS_RDONLY)) {
@@ -260,7 +260,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	*mp = np;
 
 	error_guard.release();
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Persist transaction's freed pages to the freeDB during commit.
@@ -288,7 +288,7 @@ freelist_save(FDS_txn *txn)
 	if (env->me_pghead) {
 		/* Make sure first page of freeDB is touched and on freelist */
 		rc = page_search(&mc, nullptr, FDS_PS_FIRST|FDS_PS_MODIFY);
-		if (rc && rc != FDS_NOTFOUND)
+		if (rc && rc != static_cast<int>(fds::Error::NotFound))
 			return rc;
 	}
 
@@ -366,7 +366,7 @@ freelist_save(FDS_txn *txn)
 			if (!freecnt) {
 				/* Make sure last page of freeDB is touched and on freelist */
 				rc = page_search(&mc, nullptr, FDS_PS_LAST|FDS_PS_MODIFY);
-				if (rc && rc != FDS_NOTFOUND)
+				if (rc && rc != static_cast<int>(fds::Error::NotFound))
 					return rc;
 			}
 			pgno_t *free_pgs = txn->mt_free_pgs;
@@ -460,7 +460,7 @@ freelist_save(FDS_txn *txn)
 	}
 
 	/* Fill in the reserved me_pghead records */
-	rc = FDS_SUCCESS;
+	rc = static_cast<int>(fds::Error::Success);
 	if (mop_len) {
 		fds::val key, data;
 
@@ -558,7 +558,7 @@ ovpage_free(FDS_cursor *mc, FDS_page *mp)
 					unsigned j = (unsigned)++(dl[0].mid);
 					dl[j] = ix;		/* Unsorted. OK when TxnFlags::Error. */
 					txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-					return FDS_PROBLEM;
+					return static_cast<int>(fds::Error::Problem);
 				}
 			}
 			txn->mt_dirty_room++;
