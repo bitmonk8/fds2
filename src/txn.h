@@ -212,7 +212,7 @@ struct FDS_txn {
 	FDS_db		*mt_env;		/**< the DB environment */
 	/** The list of pages that became unused during this transaction.
 	 */
-	FDS_IDL		mt_free_pgs;
+	fds::internal::FDS_IDL		mt_free_pgs;
 	/** The list of loose pages that became unused and may be reused
 	 *	in this transaction, linked through #NEXT_LOOSE_PAGE(page).
 	 */
@@ -223,10 +223,10 @@ struct FDS_txn {
 	 *	because the dirty list was full. page numbers in here are
 	 *	shifted left by 1, deleted slots have the LSB set.
 	 */
-	FDS_IDL		mt_spill_pgs;
+	fds::internal::FDS_IDL		mt_spill_pgs;
 	union {
 		/** For write txns: Modified pages. Sorted when not FDS_WRITEMAP. */
-		FDS_ID2L	dirty_list;
+		fds::internal::FDS_ID2L	dirty_list;
 		/** For read txns: This thread/txn's reader table slot, or NULL. */
 		FDS_reader	*reader;
 	} mt_u;
@@ -242,7 +242,7 @@ struct FDS_txn {
 	unsigned char	*mt_dbflags;
 #ifdef FDS_VL32
 	/** List of read-only pages (actually chunks) */
-	FDS_ID3L	mt_rpages;
+	fds::internal::FDS_ID3L	mt_rpages;
 	/** We map chunks of 16 pages. Even though Windows uses 4KB pages, all
 	 * mappings must begin on 64KB boundaries. So we round off all pgnos to
 	 * a chunk boundary. We do the same on Linux for symmetry, and also to

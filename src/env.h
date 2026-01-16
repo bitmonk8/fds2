@@ -82,9 +82,9 @@ struct FDS_db {
 #	define		me_pghead	me_pgstate.mf_pghead
 	fds::internal::FDS_page	*me_dpages;		/**< list of malloc'd blocks for re-use */
 	/** IDL of pages that became unused in a write txn */
-	FDS_IDL		me_free_pgs;
+	fds::internal::FDS_IDL		me_free_pgs;
 	/** ID2L of pages written during a write txn. Length FDS_IDL_UM_SIZE. */
-	FDS_ID2L	me_dirty_list;
+	fds::internal::FDS_ID2L	me_dirty_list;
 	/** Max number of freelist items that can fit in a single overflow page */
 	int			me_maxfree_1pg;
 	/** Max size of a node on a page */
@@ -110,7 +110,7 @@ struct FDS_db {
 # endif
 #endif
 #ifdef FDS_VL32
-	FDS_ID3L	me_rpages;	/**< like #mt_rpages, but global to env */
+	fds::internal::FDS_ID3L	me_rpages;	/**< like #mt_rpages, but global to env */
 	pthread_mutex_t	me_rpmutex;	/**< control access to #me_rpages */
 #define FDS_ERPAGE_SIZE	16384
 #define FDS_ERPAGE_MAX	(FDS_ERPAGE_SIZE-1)
