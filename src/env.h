@@ -464,9 +464,3 @@ int reader_check0(FDS_db *env, int rlocked, int *dead);
 
 // Note: FDS_db is NOT in namespace - it's part of public API (declared in fds.h)
 
-// Bring internal functions into global scope for backward compatibility
-using fds::internal::db_setup_locks;
-using fds::internal::db_open2;
-using fds::internal::table_stat0;
-using fds::internal::pid_insert;
-using fds::internal::reader_check0;

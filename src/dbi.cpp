@@ -261,7 +261,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		cursor_init(&mc, txn, dbi, &mx);
 	}
-	return table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
+	return fds::internal::table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
 }
 
 /*============================================================================
