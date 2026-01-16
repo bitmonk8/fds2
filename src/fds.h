@@ -384,49 +384,49 @@ typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 // Cursor Get operations.
 //
 // This is the set of all operations for retrieving data using a cursor.
-typedef enum cursor_op {
+enum class CursorOp {
 	// Position at first key/data item
-	FIRST,
+	First,
 	// Position at first data item of current key. Only for FDS_DUPSORT
-	FIRST_DUP,
+	FirstDup,
 	// Position at key/data pair. Only for FDS_DUPSORT
-	GET_BOTH,
+	GetBoth,
 	// position at key, nearest data. Only for FDS_DUPSORT
-	GET_BOTH_RANGE,
+	GetBothRange,
 	// Return key/data at current cursor position
-	GET_CURRENT,
+	GetCurrent,
 	// Return up to a page of duplicate data items from current cursor position.
-	// Move cursor to prepare for NEXT_MULTIPLE. Only for FDS_DUPFIXED
-	GET_MULTIPLE,
+	// Move cursor to prepare for NextMultiple. Only for FDS_DUPFIXED
+	GetMultiple,
 	// Position at last key/data item
-	LAST,
+	Last,
 	// Position at last data item of current key. Only for FDS_DUPSORT
-	LAST_DUP,
+	LastDup,
 	// Position at next data item
-	NEXT,
+	Next,
 	// Position at next data item of current key. Only for FDS_DUPSORT
-	NEXT_DUP,
+	NextDup,
 	// Return up to a page of duplicate data items from next cursor position.
-	// Move cursor to prepare for NEXT_MULTIPLE. Only for FDS_DUPFIXED
-	NEXT_MULTIPLE,
+	// Move cursor to prepare for NextMultiple. Only for FDS_DUPFIXED
+	NextMultiple,
 	// Position at first data item of next key
-	NEXT_NODUP,
+	NextNodup,
 	// Position at previous data item
-	PREV,
+	Prev,
 	// Position at previous data item of current key. Only for FDS_DUPSORT
-	PREV_DUP,
+	PrevDup,
 	// Position at last data item of previous key
-	PREV_NODUP,
+	PrevNodup,
 	// Position at specified key
-	SET,
+	Set,
 	// Position at specified key, return key + data
-	SET_KEY,
+	SetKey,
 	// Position at first key greater than or equal to specified key.
-	SET_RANGE,
+	SetRange,
 	// Position at previous page and return up to a page of duplicate data items.
 	// Only for FDS_DUPFIXED
-	PREV_MULTIPLE
-} cursor_op;
+	PrevMultiple
+};
 
 // --- Return Codes ---
 //
@@ -1394,12 +1394,12 @@ tid cursor_tid(cursor *cursor);
 //     cursor - A cursor handle returned by cursor_open()
 //     key    - [in,out] The key for a retrieved item
 //     data   - [in,out] The data of a retrieved item
-//     op     - A cursor operation (cursor_op enum)
+//     op     - A cursor operation (CursorOp enum)
 //   Returns: 0 on success, non-zero on failure
 //     FDS_NOTFOUND - No matching key found
 //     EINVAL       - An invalid parameter was specified
 int  cursor_get(cursor *cursor, val *key, val *data,
-			    cursor_op op);
+			    CursorOp op);
 
 // Purpose: Store key/data pairs by cursor.
 // Public:
@@ -1674,32 +1674,32 @@ typedef fds::tid FDS_tid;
 typedef fds::val FDS_val;
 typedef fds::stat FDS_stat;
 typedef fds::dbinfo FDS_dbinfo;
-using FDS_cursor_op = fds::cursor_op;
+using FDS_cursor_op = fds::CursorOp;
 using FDS_cmp_func = fds::cmp_func;
 using FDS_rel_func = fds::rel_func;
 using FDS_assert_func = fds::assert_func;
 using FDS_msg_func = fds::msg_func;
 
 // Cursor operation constants for C API
-constexpr fds::cursor_op FDS_FIRST = fds::FIRST;
-constexpr fds::cursor_op FDS_FIRST_DUP = fds::FIRST_DUP;
-constexpr fds::cursor_op FDS_GET_BOTH = fds::GET_BOTH;
-constexpr fds::cursor_op FDS_GET_BOTH_RANGE = fds::GET_BOTH_RANGE;
-constexpr fds::cursor_op FDS_GET_CURRENT = fds::GET_CURRENT;
-constexpr fds::cursor_op FDS_GET_MULTIPLE = fds::GET_MULTIPLE;
-constexpr fds::cursor_op FDS_LAST = fds::LAST;
-constexpr fds::cursor_op FDS_LAST_DUP = fds::LAST_DUP;
-constexpr fds::cursor_op FDS_NEXT = fds::NEXT;
-constexpr fds::cursor_op FDS_NEXT_DUP = fds::NEXT_DUP;
-constexpr fds::cursor_op FDS_NEXT_MULTIPLE = fds::NEXT_MULTIPLE;
-constexpr fds::cursor_op FDS_NEXT_NODUP = fds::NEXT_NODUP;
-constexpr fds::cursor_op FDS_PREV = fds::PREV;
-constexpr fds::cursor_op FDS_PREV_DUP = fds::PREV_DUP;
-constexpr fds::cursor_op FDS_PREV_NODUP = fds::PREV_NODUP;
-constexpr fds::cursor_op FDS_SET = fds::SET;
-constexpr fds::cursor_op FDS_SET_KEY = fds::SET_KEY;
-constexpr fds::cursor_op FDS_SET_RANGE = fds::SET_RANGE;
-constexpr fds::cursor_op FDS_PREV_MULTIPLE = fds::PREV_MULTIPLE;
+constexpr fds::CursorOp FDS_FIRST = fds::CursorOp::First;
+constexpr fds::CursorOp FDS_FIRST_DUP = fds::CursorOp::FirstDup;
+constexpr fds::CursorOp FDS_GET_BOTH = fds::CursorOp::GetBoth;
+constexpr fds::CursorOp FDS_GET_BOTH_RANGE = fds::CursorOp::GetBothRange;
+constexpr fds::CursorOp FDS_GET_CURRENT = fds::CursorOp::GetCurrent;
+constexpr fds::CursorOp FDS_GET_MULTIPLE = fds::CursorOp::GetMultiple;
+constexpr fds::CursorOp FDS_LAST = fds::CursorOp::Last;
+constexpr fds::CursorOp FDS_LAST_DUP = fds::CursorOp::LastDup;
+constexpr fds::CursorOp FDS_NEXT = fds::CursorOp::Next;
+constexpr fds::CursorOp FDS_NEXT_DUP = fds::CursorOp::NextDup;
+constexpr fds::CursorOp FDS_NEXT_MULTIPLE = fds::CursorOp::NextMultiple;
+constexpr fds::CursorOp FDS_NEXT_NODUP = fds::CursorOp::NextNodup;
+constexpr fds::CursorOp FDS_PREV = fds::CursorOp::Prev;
+constexpr fds::CursorOp FDS_PREV_DUP = fds::CursorOp::PrevDup;
+constexpr fds::CursorOp FDS_PREV_NODUP = fds::CursorOp::PrevNodup;
+constexpr fds::CursorOp FDS_SET = fds::CursorOp::Set;
+constexpr fds::CursorOp FDS_SET_KEY = fds::CursorOp::SetKey;
+constexpr fds::CursorOp FDS_SET_RANGE = fds::CursorOp::SetRange;
+constexpr fds::CursorOp FDS_PREV_MULTIPLE = fds::CursorOp::PrevMultiple;
 
 // =============================================================================
 // C API Function Declarations
