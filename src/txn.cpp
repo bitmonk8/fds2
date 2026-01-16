@@ -140,7 +140,7 @@ txn_renew0(FDS_txn *txn)
 			txn->mt_txnid = meta->mm_txnid;
 			txn->mt_u.reader = nullptr;
 		} else {
-			FDS_reader *r = (env->me_flags & FDS_NOTLS) ? txn->mt_u.reader :
+			FDS_reader *r = (env->me_flags & static_cast<unsigned>(fds::DbFlags::NoTls)) ? txn->mt_u.reader :
 				(FDS_reader *)pthread_getspecific(env->me_txkey);
 			if (r) {
 				if (r->mr_pid != env->me_pid || r->mr_txnid != (txnid_t)-1)
@@ -186,7 +186,7 @@ txn_renew0(FDS_txn *txn)
 				r->mr_pid = pid;
 				UNLOCK_MUTEX(rmutex);
 
-				new_notls = static_cast<int>(env->me_flags & FDS_NOTLS);
+				new_notls = static_cast<int>(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoTls));
 				if (!new_notls) {
 					const int setspecificRc = pthread_setspecific(env->me_txkey, r);
 					if (setspecificRc) {
@@ -198,7 +198,7 @@ txn_renew0(FDS_txn *txn)
 			do /* LY: Retry on a race, ITS#7970. */
 				r->mr_txnid = ti->mti_txnid;
 			while(r->mr_txnid != ti->mti_txnid);
-			if (!r->mr_txnid && (env->me_flags & FDS_RDONLY)) {
+			if (!r->mr_txnid && (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
 				meta = db_pick_meta(env);
 				r->mr_txnid = meta->mm_txnid;
 			} else {
@@ -326,21 +326,21 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
 	flags &= static_cast<unsigned>(fds::internal::TxnFlags::BeginFlags);
-	flags |= env->me_flags & FDS_WRITEMAP;
+	flags |= env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap);
 
-	if (env->me_flags & FDS_RDONLY & ~flags) /* write txn in RDONLY env */
+	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly) & ~flags) /* write txn in RDONLY env */
 		return EACCES;
 
 	if (parent) {
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
-		if (flags & (FDS_RDONLY|FDS_WRITEMAP|static_cast<unsigned>(fds::internal::TxnFlags::Blocked))) {
+		if (flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::WriteMap) | static_cast<unsigned>(fds::internal::TxnFlags::Blocked))) {
 			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(fds::Error::BadTxn);
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+sizeof(FDS_cursor *)+1));
 		size += tsize = sizeof(FDS_ntxn);
-	} else if (flags & FDS_RDONLY) {
+	} else if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+1));
 		size += tsize = sizeof(FDS_txn);
 	} else {
@@ -428,7 +428,7 @@ renew:
 		txn->mt_flags |= flags;	/* could not change txn=me_txn0 earlier */
 		*ret = txn;
 		DPRINTF(("begin txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
-			txn->mt_txnid, (flags & FDS_RDONLY) ? 'r' : 'w',
+			txn->mt_txnid, (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	FDS_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
@@ -543,7 +543,7 @@ txn_end(FDS_txn *txn, unsigned mode)
 	if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly))) {
 		if (txn->mt_u.reader) {
 			txn->mt_u.reader->mr_txnid = (txnid_t)-1;
-			if (!(env->me_flags & FDS_NOTLS)) {
+			if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoTls))) {
 				txn->mt_u.reader = nullptr; /* txn does not own reader */
 			} else if (mode & FDS_END_SLOT) {
 				txn->mt_u.reader->mr_pid = 0;
@@ -558,7 +558,7 @@ txn_end(FDS_txn *txn, unsigned mode)
 
 		if (!(mode & FDS_END_UPDATE)) /* !(already closed cursors) */
 			cursors_close(txn, 0);
-		if (!(env->me_flags & FDS_WRITEMAP)) {
+		if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap))) {
 			dlist_free(txn);
 		}
 
@@ -961,8 +961,8 @@ txn_commit_inner(FDS_txn *txn)
 	}
 
 	end_mode = FDS_END_COMMITTED|FDS_END_UPDATE;
-	if (env->me_flags & FDS_PREVSNAPSHOT) {
-		if (!(env->me_flags & FDS_NOLOCK)) {
+	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) {
+		if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoLock))) {
 			int excl;
 			int rc = db_share_locks(env, &excl);
 			if (rc) {
@@ -970,7 +970,7 @@ txn_commit_inner(FDS_txn *txn)
 				return rc;
 			}
 		}
-		env->me_flags ^= FDS_PREVSNAPSHOT;
+		env->me_flags ^= static_cast<unsigned>(fds::DbFlags::PrevSnapshot);
 	}
 
 	txn_end(txn, end_mode);

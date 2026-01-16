@@ -71,7 +71,7 @@ page_malloc(FDS_txn *txn, unsigned num)
 	}
 	if ((ret = (FDS_page *)malloc(sz)) != nullptr) {
 		VGMEMP_ALLOC(env, ret, sz);
-		if (!(env->me_flags & FDS_NOMEMINIT)) {
+		if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoMemInit))) {
 			memset((char *)ret + off, 0, psize);
 			ret->mp_pad = 0;
 		}
@@ -411,7 +411,7 @@ page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 				return static_cast<int>(fds::Error::TxnFull);
 			const int num = IS_OVERFLOW(mp) ? static_cast<int>(mp->mp_pages) : 1;
 			FDS_page *np = nullptr;
-			if (env->me_flags & FDS_WRITEMAP) {
+			if (env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 				np = mp;
 			} else {
 				np = page_malloc(txn, num);
@@ -568,7 +568,7 @@ page_flush(FDS_txn *txn, int keep)
 	OVERLAPPED *ov = env->ov;
 	FDS_page *wdp = nullptr;
 	int async_i = 0;
-	HANDLE const fd = (env->me_flags & FDS_NOSYNC) ? env->me_fd : env->me_ovfd;
+	HANDLE const fd = (env->me_flags & static_cast<unsigned>(fds::DbFlags::NoSync)) ? env->me_fd : env->me_ovfd;
 #else
 	struct iovec iov[FDS_COMMIT_PAGES];
 	HANDLE const fd = env->me_fd;
@@ -579,11 +579,11 @@ page_flush(FDS_txn *txn, int keep)
 	int n = 0;
 
 	j = i = keep;
-	if (env->me_flags & FDS_WRITEMAP
+	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)
 #ifdef _WIN32
 		/* In windows, we still do writes to the file (with write-through enabled in sync mode),
 		 * as this is faster than FlushViewOfFile/FlushFileBuffers */
-		&& (env->me_flags & FDS_NOSYNC)
+		&& (env->me_flags & static_cast<unsigned>(fds::DbFlags::NoSync))
 #endif
 		) {
 		/* Clear dirty flags */
@@ -651,7 +651,7 @@ page_flush(FDS_txn *txn, int keep)
 			 * the write offset, to at least save the overhead of a Seek
 			 * system call.
 			 */
-			|| !(env->me_flags & FDS_WRITEMAP)
+			|| !(env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap))
 #endif
 			) {
 			if (n) {
@@ -666,7 +666,7 @@ retry_write:
 				this_ov->Internal = 0;
 				this_ov->Offset = (DWORD)(wpos & 0xffffffff);
 				this_ov->OffsetHigh = (DWORD)(wpos >> 16 >> 16);
-				if (!F_ISSET(env->me_flags, FDS_NOSYNC) && !this_ov->hEvent) {
+				if (!F_ISSET(env->me_flags, static_cast<unsigned>(fds::DbFlags::NoSync)) && !this_ov->hEvent) {
 					HANDLE const event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 					if (!event) {
 						rc = ErrCode();
@@ -739,7 +739,7 @@ retry_seek:
 #endif
 
 #ifdef _WIN32
-	if (!F_ISSET(env->me_flags, FDS_NOSYNC)) {
+	if (!F_ISSET(env->me_flags, static_cast<unsigned>(fds::DbFlags::NoSync))) {
 		/* Now wait for all the asynchronous/overlapped sync/write-through writes to complete.
 		* We start with the last one so that all the others should already be complete and
 		* we reduce thread suspend/resuming (in practice, typically about 99.5% of writes are
@@ -760,7 +760,7 @@ retry_seek:
 	}
 #endif	/* _WIN32 */
 
-	if (!(env->me_flags & FDS_WRITEMAP)) {
+	if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap))) {
 		/* Don't free pages when using writemap (can only get here in NOSYNC mode in Windows)
 		 * MIPS has cache coherency issues, this is a no-op everywhere else
 		 * Note: for any size >= on-chip cache size, entire on-chip cache is

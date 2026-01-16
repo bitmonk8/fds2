@@ -389,7 +389,7 @@ const fds_nchar_t *const fds_suffixes[2][2] = {
 int ESECT
 fname_init(const char *path, unsigned envflags, FDS_name *fname)
 {
-	const int no_suffix = F_ISSET(envflags, FDS_NOSUBDIR|FDS_NOLOCK);
+	const int no_suffix = F_ISSET(envflags, static_cast<unsigned>(fds::DbFlags::NoSubDir) | static_cast<unsigned>(fds::DbFlags::NoLock));
 	fname->mn_alloced = 0;
 #ifdef _WIN32
 	return utf8_to_utf16(path, fname, no_suffix ? 0 : FDS_SUFFLEN);
@@ -458,7 +458,7 @@ fopen(const FDS_db *env, FDS_name *fname,
 
 	if (fname->mn_alloced)		/* modifiable copy */
 		name_cpy(fname->mn_val + fname->mn_len,
-			fds_suffixes[which==fds::internal::FDS_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
+			fds_suffixes[which==fds::internal::FDS_O_LOCKS][F_ISSET(env->me_flags, static_cast<unsigned>(fds::DbFlags::NoSubDir))]);
 
 	/* The directory must already exist.  Usually the file need not.
 	 * FDS_O_META requires the file because we already created it using
@@ -605,11 +605,11 @@ db_map(FDS_db *env, void *addr)
 	ULONG secprot = PAGE_READONLY;
 	ULONG alloctype = 0;
 
-	if (flags & FDS_WRITEMAP) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		access |= SECTION_MAP_WRITE;
 		pageprot = PAGE_READWRITE;
 	}
-	if (flags & FDS_RDONLY) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		secprot = PAGE_READONLY;
 		msize = 0;
 		alloctype = 0;
@@ -649,7 +649,7 @@ db_map(FDS_db *env, void *addr)
 	int mmap_flags = MAP_SHARED;
 	int prot = PROT_READ;
 #ifdef MAP_NOSYNC	/* Used on FreeBSD */
-	if (flags & FDS_NOSYNC)
+	if (flags & static_cast<unsigned>(fds::DbFlags::NoSync))
 		mmap_flags |= MAP_NOSYNC;
 #endif
 #ifdef FDS_VL32
@@ -661,7 +661,7 @@ db_map(FDS_db *env, void *addr)
 		return ErrCode();
 	}
 #else
-	if (flags & FDS_WRITEMAP) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		prot |= PROT_WRITE;
 		if (ftruncate(env->me_fd, env->me_mapsize) < 0)
 			return ErrCode();
@@ -673,7 +673,7 @@ db_map(FDS_db *env, void *addr)
 		return ErrCode();
 	}
 
-	if (flags & FDS_NORDAHEAD) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::NoRdAhead)) {
 		/* Turn off readahead. It's harmful when the DB is larger than RAM. */
 #ifdef MADV_RANDOM
 		madvise(env->me_map, env->me_mapsize, MADV_RANDOM);
@@ -738,7 +738,7 @@ db_set_mapsize(db *env, fds::size_t size)
 		 */
 		munmap(env->me_map, env->me_mapsize);
 		env->me_mapsize = size;
-		void *const old = (env->me_flags & FDS_FIXEDMAP) ? env->me_map : nullptr;
+		void *const old = (env->me_flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? env->me_map : nullptr;
 		const int rc = fds::internal::db_map(env, old);
 		if (rc)
 			return rc;
@@ -1156,7 +1156,7 @@ db_write_meta(FDS_txn* txn)
 	};
 
 #ifndef _WIN32 /* We don't want to ever use MSYNC/FlushViewOfFile in Windows */
-	if (flags & FDS_WRITEMAP) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		mp->mm_mapsize = mapsize;
 		mp->mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
 		mp->mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
@@ -1167,9 +1167,9 @@ db_write_meta(FDS_txn* txn)
 		__sync_synchronize();
 #endif
 		mp->mm_txnid = txn->mt_txnid;
-		if (!(flags & (FDS_NOMETASYNC|FDS_NOSYNC))) {
+		if (!(flags & (static_cast<unsigned>(fds::DbFlags::NoMetaSync) | static_cast<unsigned>(fds::DbFlags::NoSync)))) {
 			unsigned meta_size = env->me_psize;
-			int sync_flags = (env->me_flags & FDS_MAPASYNC) ? MS_ASYNC : MS_SYNC;
+			int sync_flags = (env->me_flags & static_cast<unsigned>(fds::DbFlags::MapAsync)) ? MS_ASYNC : MS_SYNC;
 			char* ptr = (char*)mp - PAGEHDRSZ;
 			/* POSIX msync() requires ptr = start of OS page */
 			const int r2 = (ptr - env->me_map) & (env->me_os_psize - 1);
@@ -1204,7 +1204,7 @@ db_write_meta(FDS_txn* txn)
 	 * (me_mfd goes to the same file as me_fd, but writing to it
 	 * also syncs to disk.  Avoids a separate fdatasync() call.)
 	 */
-	const HANDLE mfd = (flags & (FDS_NOSYNC|FDS_NOMETASYNC)) ? env->me_fd : env->me_mfd;
+	const HANDLE mfd = (flags & (static_cast<unsigned>(fds::DbFlags::NoSync) | static_cast<unsigned>(fds::DbFlags::NoMetaSync))) ? env->me_fd : env->me_mfd;
 
 	/* Helper to write old meta back on failure (prevents stale pagecache data) */
 	auto write_old_meta_and_fail = [&](int rc) {
@@ -1267,7 +1267,7 @@ db_pick_meta(const FDS_db *env)
 {
 	FDS_meta *const *metas = env->me_metas;
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
-		((env->me_flags & FDS_PREVSNAPSHOT) != 0) ];
+		((env->me_flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) != 0) ];
 }
 
 namespace fds::internal {
@@ -1284,15 +1284,15 @@ int
 db_sync0(FDS_db *env, int force, pgno_t numpgs)
 {
 	int rc = 0;
-	if (env->me_flags & FDS_RDONLY)
+	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))
 		return EACCES;
 	if (force
 #ifndef _WIN32	/* Sync is normally achieved in Windows by doing WRITE_THROUGH writes */
-		|| !(env->me_flags & FDS_NOSYNC)
+		|| !(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoSync))
 #endif
 		) {
-		if (env->me_flags & FDS_WRITEMAP) {
-			const int flags = ((env->me_flags & FDS_MAPASYNC) && !force)
+		if (env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
+			const int flags = ((env->me_flags & static_cast<unsigned>(fds::DbFlags::MapAsync)) && !force)
 				? MS_ASYNC : MS_SYNC;
 			if (FDS_MSYNC(env->me_map, env->me_psize * numpgs, flags))
 				rc = ErrCode();
@@ -1654,13 +1654,13 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	int rc = fopen(env, fname, fds::internal::FDS_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
-		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
+		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
 			return 0;
 		}
 		return rc;
 	}
 
-	if (!(env->me_flags & FDS_NOTLS)) {
+	if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoTls))) {
 		rc = pthread_key_create(&env->me_txkey, db_reader_dest);
 		if (rc)
 			return rc;
@@ -1993,7 +1993,7 @@ db_open2(FDS_db *env, int prev)
 	}
 	meta.mm_mapsize = env->me_mapsize;
 
-	if (newenv && !(flags & FDS_FIXEDMAP)) {
+	if (newenv && !(flags & static_cast<unsigned>(fds::DbFlags::FixedMap))) {
 		/* db_map() may grow the datafile.  Write the metapages
 		 * first, so the file will be valid if initialization fails.
 		 * Except with FIXEDMAP, since we do not yet know mm_address.
@@ -2018,12 +2018,12 @@ db_open2(FDS_db *env, int prev)
 	}
 #endif
 
-	rc = db_map(env, (flags & FDS_FIXEDMAP) ? meta.mm_address : nullptr);
+	rc = db_map(env, (flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? meta.mm_address : nullptr);
 	if (rc)
 		return rc;
 
 	if (newenv) {
-		if (flags & FDS_FIXEDMAP)
+		if (flags & static_cast<unsigned>(fds::DbFlags::FixedMap))
 			meta.mm_address = env->me_map;
 		const int initMetaRc = db_init_meta(env, &meta);
 		if (initMetaRc != 0) {
@@ -2103,11 +2103,11 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		return EINVAL;
 
 #ifdef FDS_VL32
-	if (flags & FDS_WRITEMAP) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		/* silently ignore WRITEMAP in 32 bit mode */
-		flags ^= FDS_WRITEMAP;
+		flags ^= static_cast<unsigned>(fds::DbFlags::WriteMap);
 	}
-	if (flags & FDS_FIXEDMAP) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) {
 		/* cannot support FIXEDMAP */
 		return EINVAL;
 	}
@@ -2144,9 +2144,9 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 #endif
 	flags |= FDS_ENV_ACTIVE;	/* tell db_close0() to clean up */
 
-	if (flags & FDS_RDONLY) {
+	if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		/* silently ignore WRITEMAP when we're only getting read access */
-		flags &= ~FDS_WRITEMAP;
+		flags &= ~static_cast<unsigned>(fds::DbFlags::WriteMap);
 	} else {
 		if (!((env->me_free_pgs = midl_alloc(fds::internal::FDS_IDL_UM_MAX)) &&
 			  (env->me_dirty_list = (FDS_ID2L)calloc(fds::internal::FDS_IDL_UM_SIZE, sizeof(FDS_ID2))))) {
@@ -2180,18 +2180,18 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	env->me_dbxs[FREE_TID].md_cmp = cmp_long; /* aligned FDS_INTEGERKEY */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
-	if (!(flags & (FDS_RDONLY|FDS_NOLOCK))) {
+	if (!(flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::NoLock)))) {
 		rc = db_setup_locks(env, &fname, mode, &excl);
 		if (rc)
 			return rc;
-		if ((flags & FDS_PREVSNAPSHOT) && !excl) {
+		if ((flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) && !excl) {
 			rc = EAGAIN;
 			return rc;
 		}
 	}
 
 	rc = fopen(env, &fname,
-		(flags & FDS_RDONLY) ? fds::internal::FDS_O_RDONLY : fds::internal::FDS_O_RDWR,
+		(flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? fds::internal::FDS_O_RDONLY : fds::internal::FDS_O_RDWR,
 		mode, &env->me_fd);
 	if (rc)
 		return rc;
@@ -2201,31 +2201,31 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		return rc;
 #endif
 
-	if ((flags & (FDS_RDONLY|FDS_NOLOCK)) == FDS_RDONLY) {
+	if ((flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::NoLock))) == static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		rc = db_setup_locks(env, &fname, mode, &excl);
 		if (rc)
 			return rc;
 	}
 
-	rc = db_open2(env, static_cast<int>(flags & FDS_PREVSNAPSHOT));
+	rc = db_open2(env, static_cast<int>(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)));
 	if (rc)
 		return rc;
 
 	/* Synchronous fd for meta writes. Needed even with
 	 * FDS_NOSYNC/FDS_NOMETASYNC, in case these get reset.
 	 */
-	if (!(flags & (FDS_RDONLY|FDS_WRITEMAP))) {
+	if (!(flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::WriteMap)))) {
 		rc = fopen(env, &fname, fds::internal::FDS_O_META, mode, &env->me_mfd);
 		if (rc)
 			return rc;
 	}
 	DPRINTF(("opened dbenv %p", (void *) env));
-	if (excl > 0 && !(flags & FDS_PREVSNAPSHOT)) {
+	if (excl > 0 && !(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot))) {
 		rc = db_share_locks(env, &excl);
 		if (rc)
 			return rc;
 	}
-	if (!(flags & FDS_RDONLY)) {
+	if (!(flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
 		const int tsize = static_cast<int>(sizeof(FDS_txn));
 		const int size = tsize + static_cast<int>(env->me_maxdbs *
 			(sizeof(FDS_dbi)+sizeof(FDS_cursor *)+sizeof(unsigned int)+1));

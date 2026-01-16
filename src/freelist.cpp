@@ -226,10 +226,10 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 			return static_cast<int>(fds::Error::MapFull);
 		}
 #if defined(_WIN32) && !defined(FDS_VL32)
-		if (!(env->me_flags & FDS_RDONLY)) {
+		if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
 			void* p = reinterpret_cast<FDS_page*>(env->me_map + env->me_psize * alloc_pgno);
 			p = VirtualAlloc(p, env->me_psize * num, MEM_COMMIT,
-				(env->me_flags & FDS_WRITEMAP) ? PAGE_READWRITE : PAGE_READONLY);
+				(env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) ? PAGE_READWRITE : PAGE_READONLY);
 			if (!p) {
 				DPUTS("VirtualAlloc failed");
 				return ErrCode();
@@ -239,7 +239,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	}
 
 	FDS_page* np = nullptr;
-	if (env->me_flags & FDS_WRITEMAP) {
+	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		np = reinterpret_cast<FDS_page*>(env->me_map + env->me_psize * alloc_pgno);
 	} else {
 		np = page_malloc(txn, num);
@@ -337,7 +337,7 @@ freelist_save(FDS_txn *txn)
 	}
 
 	/* FDS_RESERVE cancels meminit in ovpage malloc (when no WRITEMAP) */
-	const ssize_t clean_limit = (env->me_flags & (FDS_NOMEMINIT|FDS_WRITEMAP))
+	const ssize_t clean_limit = (env->me_flags & (static_cast<unsigned>(fds::DbFlags::NoMemInit) | static_cast<unsigned>(fds::DbFlags::WriteMap)))
 		? SSIZE_MAX : maxfree_1pg;
 
 	for (;;) {
@@ -562,7 +562,7 @@ ovpage_free(FDS_cursor *mc, FDS_page *mp)
 				}
 			}
 			txn->mt_dirty_room++;
-			if (!(env->me_flags & FDS_WRITEMAP))
+			if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)))
 				dpage_free(env, mp);
 			insert_into_pghead();
 		}

@@ -400,7 +400,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 	guard.thread_started = true;
 
 	FDS_txn* txn = nullptr;
-	rc = fds::txn_begin(env, nullptr, FDS_RDONLY, &txn);
+	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
@@ -487,7 +487,7 @@ db_copyfd0(FDS_db *env, HANDLE fd)
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
 	FDS_txn* txn = nullptr;
-	int rc = fds::txn_begin(env, nullptr, FDS_RDONLY, &txn);
+	int rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc)
 		return rc;
 
@@ -616,7 +616,7 @@ db_copy2(db *env, const char *path, unsigned int flags)
 	FDS_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
-	int rc = fds::internal::fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
+	int rc = fds::internal::fname_init(path, env->me_flags | static_cast<unsigned>(fds::DbFlags::NoLock), &fname);
 	if (rc == static_cast<int>(fds::Error::Success)) {
 		rc = fds::internal::fopen(env, &fname, fds::internal::FDS_O_COPY, 0666, &newfd);
 		fds_fname_destroy(fname);

@@ -307,7 +307,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 #define MAP(rc,env,addr,len,off)	\
 	addr = NULL; \
 	rc = NtMapViewOfSection(env->me_fmh, GetCurrentProcess(), &addr, 0, \
-		len, &off, &len, ViewUnmap, (env->me_flags & FDS_RDONLY) ? 0 : MEM_RESERVE, PAGE_READONLY); \
+		len, &off, &len, ViewUnmap, (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? 0 : MEM_RESERVE, PAGE_READONLY); \
 	if (rc) rc = nt2win32(rc)
 #else
 	off_t off;
@@ -452,7 +452,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		}
 
 		/* don't map past last written page in read-only envs */
-		if ((env->me_flags & FDS_RDONLY) && pgno + FDS_RPAGE_CHUNK-1 > txn->mt_last_pgno)
+		if ((env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) && pgno + FDS_RPAGE_CHUNK-1 > txn->mt_last_pgno)
 			id3.mcnt = txn->mt_last_pgno + 1 - pgno;
 		else
 			id3.mcnt = FDS_RPAGE_CHUNK;

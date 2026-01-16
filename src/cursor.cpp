@@ -1253,7 +1253,7 @@ current:
 			/* Is the ov page large enough? */
 			if (ovpages >= dpages) {
 			  if (!(omp->mp_flags & to_uint16(PageFlags::Dirty)) &&
-				  (level || (env->me_flags & FDS_WRITEMAP)))
+				  (level || (env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap))))
 			  {
 				rc = page_unspill(mc->mc_txn, omp, &omp);
 				if (rc)
