@@ -140,9 +140,10 @@ void midl_shrink( FDS_IDL *idp )
 	}
 }
 
+namespace {
 // Purpose: Grow ID list capacity by specified amount (internal helper)
 // Internal: Adds exactly 'num' to capacity; returns ENOMEM on failure
-static int midl_grow( FDS_IDL *idp, int num )
+int midl_grow( FDS_IDL *idp, int num )
 {
 	FDS_IDL idn = *idp-1;
 	/* grow it */
@@ -153,6 +154,7 @@ static int midl_grow( FDS_IDL *idp, int num )
 	*idp = newidn;
 	return 0;
 }
+} // anonymous namespace
 
 // Purpose: Ensure ID list has room for 'num' additional elements
 // Public: Returns 0 on success, ENOMEM on failure; may reallocate with 25% headroom

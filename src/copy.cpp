@@ -36,11 +36,12 @@ using namespace fds::internal;
 
 namespace fds::internal {
 
+namespace {
 // Purpose: Dedicated writer thread for compacting copy, consuming filled buffers from provider
 // Public: Internal only; spawned by db_copyfd1, terminates on FDS_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
 //   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
-static THREAD_RET ESECT CALL_CONV
+THREAD_RET ESECT CALL_CONV
 db_copythr(void *arg)
 {
 	fds_copy *const my = (fds_copy *)arg;
@@ -117,6 +118,7 @@ again:
 	return (THREAD_RET)0;
 #undef DO_WRITE
 }
+} // anonymous namespace
 
 // Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
 // Public: Called by db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate
