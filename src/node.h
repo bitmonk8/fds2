@@ -399,14 +399,3 @@ int node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
 int update_key(FDS_cursor *mc, FDS_val *key);
 
 } // namespace fds::internal
-
-// Backward compatibility - bring node functions into global scope
-using fds::internal::node_search;
-using fds::internal::node_read;
-using fds::internal::leaf_size;
-using fds::internal::branch_size;
-using fds::internal::node_add;
-using fds::internal::node_del;
-using fds::internal::node_shrink;
-using fds::internal::node_move;
-using fds::internal::update_key;
