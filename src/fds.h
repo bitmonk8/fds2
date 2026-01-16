@@ -1674,32 +1674,10 @@ typedef fds::tid FDS_tid;
 typedef fds::val FDS_val;
 typedef fds::stat FDS_stat;
 typedef fds::dbinfo FDS_dbinfo;
-using FDS_cursor_op = fds::CursorOp;
 using FDS_cmp_func = fds::cmp_func;
 using FDS_rel_func = fds::rel_func;
 using FDS_assert_func = fds::assert_func;
 using FDS_msg_func = fds::msg_func;
-
-// Cursor operation constants for C API
-constexpr fds::CursorOp FDS_FIRST = fds::CursorOp::First;
-constexpr fds::CursorOp FDS_FIRST_DUP = fds::CursorOp::FirstDup;
-constexpr fds::CursorOp FDS_GET_BOTH = fds::CursorOp::GetBoth;
-constexpr fds::CursorOp FDS_GET_BOTH_RANGE = fds::CursorOp::GetBothRange;
-constexpr fds::CursorOp FDS_GET_CURRENT = fds::CursorOp::GetCurrent;
-constexpr fds::CursorOp FDS_GET_MULTIPLE = fds::CursorOp::GetMultiple;
-constexpr fds::CursorOp FDS_LAST = fds::CursorOp::Last;
-constexpr fds::CursorOp FDS_LAST_DUP = fds::CursorOp::LastDup;
-constexpr fds::CursorOp FDS_NEXT = fds::CursorOp::Next;
-constexpr fds::CursorOp FDS_NEXT_DUP = fds::CursorOp::NextDup;
-constexpr fds::CursorOp FDS_NEXT_MULTIPLE = fds::CursorOp::NextMultiple;
-constexpr fds::CursorOp FDS_NEXT_NODUP = fds::CursorOp::NextNodup;
-constexpr fds::CursorOp FDS_PREV = fds::CursorOp::Prev;
-constexpr fds::CursorOp FDS_PREV_DUP = fds::CursorOp::PrevDup;
-constexpr fds::CursorOp FDS_PREV_NODUP = fds::CursorOp::PrevNodup;
-constexpr fds::CursorOp FDS_SET = fds::CursorOp::Set;
-constexpr fds::CursorOp FDS_SET_KEY = fds::CursorOp::SetKey;
-constexpr fds::CursorOp FDS_SET_RANGE = fds::CursorOp::SetRange;
-constexpr fds::CursorOp FDS_PREV_MULTIPLE = fds::CursorOp::PrevMultiple;
 
 // =============================================================================
 // C API Function Declarations
