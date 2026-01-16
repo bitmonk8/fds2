@@ -2366,13 +2366,13 @@ namespace fds::internal {
  * Environment Statistics Functions
  *============================================================================*/
 
-// Purpose: Populate FDS_stat structure from environment and database metadata.
+// Purpose: Populate fds::stat structure from environment and database metadata.
 // Internal: Used internally by fds_table_stat() and fds_db_stat().
 //         Always returns FDS_SUCCESS; caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
 int ESECT
-table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
+table_stat0(FDS_db *env, FDS_dbi *db, fds::stat *arg)
 {
 	arg->ms_psize = env->me_psize;
 	arg->ms_depth = db->md_depth;
@@ -2387,12 +2387,12 @@ table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
 } // namespace fds::internal
 
 // Purpose: Return statistics about the main database in the environment.
-// Public: Fills FDS_stat with page size, B-tree depth, page counts, and entry count.
+// Public: Fills fds::stat with page size, B-tree depth, page counts, and entry count.
 //         Returns EINVAL if env or arg is nullptr. Stats reflect latest committed txn.
 // Internal: Reads from current meta page (db_pick_meta). No locking - provides
 //           snapshot view. For stats on named databases, use fds_table_stat() instead.
 int ESECT
-fds_db_stat(FDS_db *env, FDS_stat *arg)
+fds_db_stat(FDS_db *env, fds::stat *arg)
 {
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;
@@ -2403,13 +2403,13 @@ fds_db_stat(FDS_db *env, FDS_stat *arg)
 }
 
 // Purpose: Return information about the environment configuration and state.
-// Public: Fills FDS_dbinfo with map address, map size, max readers, current readers,
+// Public: Fills fds::dbinfo with map address, map size, max readers, current readers,
 //         last page number, and last transaction ID. Returns EINVAL if nullptr args.
 // Internal: Reads map size and max readers from env struct. Last page/txnid from
 //           current meta page. Reader count from lock region (0 if no lock region).
 //           No locking - provides snapshot view of environment state.
 int ESECT
-fds_db_info(FDS_db *env, FDS_dbinfo *arg)
+fds_db_info(FDS_db *env, fds::dbinfo *arg)
 {
 	if (env == nullptr || arg == nullptr)
 		return EINVAL;

@@ -79,7 +79,7 @@ void verify_copy(const char *copy_path, int expected_count) {
     fds::tid dbi{};
     REQUIRE(fds_table_open(txn, nullptr, 0, &dbi) == FDS_SUCCESS);
 
-    FDS_stat stat{};
+    fds::stat stat{};
     REQUIRE(fds_table_stat(txn, dbi, &stat) == FDS_SUCCESS);
     CHECK(stat.ms_entries == static_cast<size_t>(expected_count));
 

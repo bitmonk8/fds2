@@ -20,7 +20,7 @@
 #define Z	FDS_FMT_Z
 #define Yu	FDS_PRIy(u)
 
-static void prstat(FDS_stat *ms)
+static void prstat(fds::stat *ms)
 {
 #if 0
 	printf("  Page size: %u\n", ms->ms_psize);
@@ -117,7 +117,7 @@ int main(int argc, char *argv[])
 	// Declare variables that must survive goto jumps before the first goto
 	FDS_txn *txn = nullptr;
 	fds::tid dbi = 0;
-	FDS_stat mst;
+	fds::stat mst;
 
 	rc = fds_db_open(env, envname, envflags | FDS_RDONLY, 0664);
 	if (rc) {
@@ -126,8 +126,8 @@ int main(int argc, char *argv[])
 	}
 
 	if (envinfo) {
-		FDS_stat envMst;
-		FDS_dbinfo mei;
+		fds::stat envMst;
+		fds::dbinfo mei;
 		(void)fds_db_stat(env, &envMst);
 		(void)fds_db_info(env, &mei);
 		printf("Environment Info\n");

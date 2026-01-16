@@ -408,9 +408,9 @@ namespace fds::internal {
 // Common code for fds_table_stat() and fds_db_stat().
 // env: The environment to operate in
 // db: The FDS_dbi record containing the stats to return
-// arg: [out] Address of an FDS_stat structure to receive the stats
+// arg: [out] Address of a fds::stat structure to receive the stats
 // Returns: 0, this function always succeeds
-int table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg);
+int table_stat0(FDS_db *env, FDS_dbi *db, fds::stat *arg);
 
 /*============================================================================
  * Reader Management Function Declarations

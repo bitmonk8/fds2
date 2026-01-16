@@ -46,7 +46,7 @@ TEST_CASE("FDS_DUPSORT database creation") {
 
     // Verify all three values are stored
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 3);
     fds_txn_abort(txn);
@@ -85,7 +85,7 @@ TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
 
     // Verify only 2 entries exist
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 2);
     fds_txn_abort(txn);
@@ -218,7 +218,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
 
     // Verify all entries are gone
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 0);
     fds_txn_abort(txn);
@@ -322,7 +322,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor

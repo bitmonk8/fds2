@@ -44,7 +44,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
 
     // Verify records exist
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat stat{};
+    fds::stat stat{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == FDS_SUCCESS);
     CHECK(stat.ms_entries == 3);
     fds_txn_abort(txn);
@@ -96,7 +96,7 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
     REQUIRE(fds_table_open(txn, "test_db", FDS_CREATE, &new_dbi) == FDS_SUCCESS);
 
     // New database should be empty
-    FDS_stat stat{};
+    fds::stat stat{};
     REQUIRE(fds_table_stat(txn, new_dbi, &stat) == FDS_SUCCESS);
     CHECK(stat.ms_entries == 0);
 
@@ -125,7 +125,7 @@ TEST_CASE("fds_table_drop on main database empties but cannot delete") {
 
     // Verify empty
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat stat{};
+    fds::stat stat{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &stat) == FDS_SUCCESS);
     CHECK(stat.ms_entries == 0);
     fds_txn_abort(txn);

@@ -238,7 +238,7 @@ int fds_table_flags(FDS_txn *txn, fds::tid dbi, unsigned int *flags)
 // Public: Returns FDS_SUCCESS with arg populated, or EINVAL/FDS_BAD_TXN
 // Internal: Handles stale DBs by re-reading root via cursor; delegates to table_stat0
 int ESECT
-fds_table_stat(FDS_txn *txn, fds::tid dbi, FDS_stat *arg)
+fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg)
 {
 	if (!arg || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;

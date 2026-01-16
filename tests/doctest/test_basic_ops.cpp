@@ -57,7 +57,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify stat
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
 
@@ -237,7 +237,7 @@ TEST_CASE("Deletion with fds_del") {
     fds_txn_abort(txn);
 
     // Verify count
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 50);
 }
@@ -288,7 +288,7 @@ TEST_CASE("Cursor deletion") {
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify remaining
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 50);
 }
@@ -458,7 +458,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor

@@ -26,7 +26,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("fds_db_info returns valid environment information") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 126);
 
-    FDS_dbinfo info;
+    fds::dbinfo info;
     REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);
 
     CHECK(info.me_mapsize == test_utils::DEFAULT_MAP_SIZE);
@@ -38,7 +38,7 @@ TEST_CASE("fds_db_info returns valid environment information") {
 TEST_CASE("fds_db_info tracks transaction ID after writes") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_dbinfo info_before{};
+    fds::dbinfo info_before{};
     REQUIRE(fds_db_info(tenv.env, &info_before) == FDS_SUCCESS);
 
     FDS_txn *txn = nullptr;
@@ -53,7 +53,7 @@ TEST_CASE("fds_db_info tracks transaction ID after writes") {
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    FDS_dbinfo info_after{};
+    fds::dbinfo info_after{};
     REQUIRE(fds_db_info(tenv.env, &info_after) == FDS_SUCCESS);
 
     CHECK(info_after.me_last_txnid > info_before.me_last_txnid);
@@ -160,7 +160,7 @@ TEST_CASE("fds_db_set_userctx and fds_db_get_userctx roundtrip") {
 TEST_CASE("fds_db_info tracks reader count") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 4);
 
-    FDS_dbinfo info{};
+    fds::dbinfo info{};
     REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);
     const unsigned int readers_before = info.me_numreaders;
 

@@ -55,7 +55,7 @@ static char *prog;
 
 static int Eof;
 
-static FDS_dbinfo info;
+static fds::dbinfo info;
 
 static fds::val kbuf, dbuf;
 static fds::val k0buf;

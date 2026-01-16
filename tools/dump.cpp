@@ -110,11 +110,11 @@ static int dumpit(FDS_txn *txn, fds::tid dbi, char *name)
 	int rc = fds_table_flags(txn, dbi, &flags);
 	if (rc) return rc;
 
-	FDS_stat ms;
+	fds::stat ms;
 	rc = fds_table_stat(txn, dbi, &ms);
 	if (rc) return rc;
 
-	FDS_dbinfo info;
+	fds::dbinfo info;
 	rc = fds_db_info(fds_txn_db(txn), &info);
 	if (rc) return rc;
 

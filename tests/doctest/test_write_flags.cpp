@@ -127,7 +127,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
-        FDS_stat stat{};
+        fds::stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == FDS_SUCCESS);
         CHECK(stat.ms_entries == 5);
@@ -272,7 +272,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
-        FDS_stat stat{};
+        fds::stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == FDS_SUCCESS);
         CHECK(stat.ms_entries == 3);
@@ -449,7 +449,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
-        FDS_stat stat{};
+        fds::stat stat{};
         const int statRc = fds_table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == FDS_SUCCESS);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each

@@ -37,7 +37,7 @@ TEST_CASE("Cursor put with FDS_NODUPDATA") {
 
     // Verify entry exists
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 1);
     fds_txn_abort(txn);
@@ -75,7 +75,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
 
     // Verify only 2 entries exist
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 2);
     fds_txn_abort(txn);
@@ -120,7 +120,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
 
     // Verify entries stored (count depends on duplicates)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries > 0);
     CHECK(mst.ms_entries <= 32);
@@ -291,7 +291,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor

@@ -23,7 +23,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     tenv.open_dbi(txn, "id6", FDS_CREATE | FDS_INTEGERKEY);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_stat mst{};
+    fds::stat mst{};
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
 
     char *const sval = static_cast<char *>(calloc(1, mst.ms_psize / 4));

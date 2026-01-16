@@ -69,7 +69,7 @@ int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del);
 
 // Retrieve statistics for a database.
 // See fds.h for full documentation.
-int fds_table_stat(FDS_txn *txn, fds::tid dbi, FDS_stat *arg);
+int fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg);
 
 /*============================================================================
  * Internal DBI Function Declarations

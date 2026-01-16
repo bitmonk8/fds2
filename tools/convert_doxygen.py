@@ -501,7 +501,7 @@ def convert_db_stat_info(content):
     old = '''\t/** @brief Return statistics about the LMDB database.
 \t *
 \t * @param[in] env A database handle returned by #fds_db_create()
-\t * @param[out] stat The address of an #FDS_stat structure
+\t * @param[out] stat The address of an #fds::stat structure
 \t * \twhere the statistics will be copied
 \t */
 int  db_stat(db *env, stat *stat);'''
@@ -510,7 +510,7 @@ int  db_stat(db *env, stat *stat);'''
 //
 // Params:
 //   env - A database handle returned by fds_db_create()
-//   stat - The address of a stat structure where the statistics will be copied (output)
+//   stat - The address of a fds::stat structure where the statistics will be copied (output)
 int  db_stat(db *env, stat *stat);'''
 
     content = content.replace(old, new)
@@ -519,7 +519,7 @@ int  db_stat(db *env, stat *stat);'''
     old = '''\t/** @brief Return information about the LMDB database.
 \t *
 \t * @param[in] env A database handle returned by #fds_db_create()
-\t * @param[out] stat The address of an #FDS_dbinfo structure
+\t * @param[out] stat The address of an #fds::dbinfo structure
 \t * \twhere the information will be copied
 \t */
 int  db_info(db *env, dbinfo *stat);'''
@@ -528,7 +528,7 @@ int  db_info(db *env, dbinfo *stat);'''
 //
 // Params:
 //   env - A database handle returned by fds_db_create()
-//   stat - The address of a dbinfo structure where the information will be copied (output)
+//   stat - The address of a fds::dbinfo structure where the information will be copied (output)
 int  db_info(db *env, dbinfo *stat);'''
 
     content = content.replace(old, new)

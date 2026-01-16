@@ -38,7 +38,7 @@ TEST_CASE("FDS_DUPFIXED database creation") {
 
     // Verify all 10 values are stored
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;  // Output parameter
+    fds::stat mst;  // Output parameter
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == 10);
     fds_txn_abort(txn);
@@ -156,7 +156,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify page is full
-    FDS_stat mst;  // Output parameter
+    fds::stat mst;  // Output parameter
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Test split branch 1 - new key in lower half
@@ -306,7 +306,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    FDS_stat mst;  // Output parameter
+    fds::stat mst;  // Output parameter
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor (should have one full page of dups)

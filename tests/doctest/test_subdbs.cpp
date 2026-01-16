@@ -96,7 +96,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
 
     // Verify entry count in the named sub-database
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == FDS_SUCCESS);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
     fds_txn_abort(txn);
@@ -370,7 +370,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    FDS_stat mst;
+    fds::stat mst;
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
 
     // Phase 2: Read all with cursor

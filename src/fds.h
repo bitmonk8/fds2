@@ -1139,7 +1139,7 @@ int  table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 //   Parameters:
 //     txn  - A transaction handle returned by fds_txn_begin()
 //     dbi  - A table handle returned by fds_table_open()
-//     stat - Address of an FDS_stat structure where the statistics will be copied
+//     stat - Address of a fds::stat structure where the statistics will be copied
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
 int  table_stat(txn *txn, tid dbi, stat *stat);
@@ -1670,8 +1670,6 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 // the C++ namespace types to traditional C-style names for external use.
 // =============================================================================
 
-typedef fds::stat FDS_stat;
-typedef fds::dbinfo FDS_dbinfo;
 using FDS_cmp_func = fds::cmp_func;
 using FDS_rel_func = fds::rel_func;
 using FDS_assert_func = fds::assert_func;
@@ -1690,8 +1688,8 @@ int fds_db_copy(struct FDS_db* env, const char* path);
 int fds_db_copyfd(struct FDS_db* env, fds::filehandle_t fd);
 int fds_db_copy2(struct FDS_db* env, const char* path, unsigned int flags);
 int fds_db_copyfd2(struct FDS_db* env, fds::filehandle_t fd, unsigned int flags);
-int fds_db_stat(struct FDS_db* env, FDS_stat* stat);
-int fds_db_info(struct FDS_db* env, FDS_dbinfo* info);
+int fds_db_stat(struct FDS_db* env, fds::stat* stat);
+int fds_db_info(struct FDS_db* env, fds::dbinfo* info);
 int fds_db_sync(struct FDS_db* env, int force);
 void fds_db_close(struct FDS_db* env);
 int fds_db_set_flags(struct FDS_db* env, unsigned int flags, int onoff);
@@ -1714,7 +1712,7 @@ void fds_txn_abort(struct FDS_txn* txn);
 void fds_txn_reset(struct FDS_txn* txn);
 int fds_txn_renew(struct FDS_txn* txn);
 int fds_table_open(struct FDS_txn* txn, const char* name, unsigned int flags, fds::tid* dbi);
-int fds_table_stat(struct FDS_txn* txn, fds::tid dbi, FDS_stat* stat);
+int fds_table_stat(struct FDS_txn* txn, fds::tid dbi, fds::stat* stat);
 int fds_table_flags(struct FDS_txn* txn, fds::tid dbi, unsigned int* flags);
 void fds_table_close(struct FDS_db* env, fds::tid dbi);
 int fds_table_drop(struct FDS_txn* txn, fds::tid dbi, int del);
