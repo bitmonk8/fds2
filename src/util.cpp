@@ -118,7 +118,7 @@ char* fds_strerror(int err) {
 namespace fds::internal {
 
 // Purpose: Compare two aligned fds::size_t values for B-tree ordering
-// Public: Used for FDS_INTEGERKEY databases with sizeof(fds::size_t) keys
+// Public: Used for TableFlags::IntegerKey databases with sizeof(fds::size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
 cmp_long(const fds::val *a, const fds::val *b)
@@ -128,7 +128,7 @@ cmp_long(const fds::val *a, const fds::val *b)
 }
 
 // Purpose: Compare two aligned unsigned int values for B-tree ordering
-// Public: Used for FDS_INTEGERKEY (int-sized) and FDS_INTEGERDUP|FDS_DUPFIXED databases
+// Public: Used for TableFlags::IntegerKey (int-sized) and TableFlags::IntegerDup|TableFlags::DupFixed databases
 // Internal: Direct pointer dereference; assumes proper alignment
 int
 cmp_int(const fds::val *a, const fds::val *b)
@@ -138,7 +138,7 @@ cmp_int(const fds::val *a, const fds::val *b)
 }
 
 // Purpose: Compare integers with potentially unknown alignment, safe for 2-byte aligned data
-// Public: Used via cmp_clong macro for FDS_INTEGERKEY when alignment not guaranteed
+// Public: Used via cmp_clong macro for TableFlags::IntegerKey when alignment not guaranteed
 // Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
 int
 cmp_cint(const fds::val *a, const fds::val *b)
@@ -181,7 +181,7 @@ cmp_memn(const fds::val *a, const fds::val *b)
 }
 
 // Purpose: Reverse-order lexicographic comparison, comparing from end of buffers
-// Public: Used with FDS_REVERSEKEY and FDS_REVERSEDUP database flags
+// Public: Used with TableFlags::ReverseKey and TableFlags::ReverseDup database flags
 // Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches
 int
 cmp_memnr(const fds::val *a, const fds::val *b)

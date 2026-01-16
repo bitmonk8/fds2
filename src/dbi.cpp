@@ -62,14 +62,14 @@ default_cmp(FDS_txn *txn, fds::tid dbi)
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
 	txn->mt_dbxs[dbi].md_cmp =
-		(f & FDS_REVERSEKEY) ? cmp_memnr :
-		(f & FDS_INTEGERKEY) ? cmp_cint  : cmp_memn;
+		(f & static_cast<uint16_t>(fds::TableFlags::ReverseKey)) ? cmp_memnr :
+		(f & static_cast<uint16_t>(fds::TableFlags::IntegerKey)) ? cmp_cint  : cmp_memn;
 
 	txn->mt_dbxs[dbi].md_dcmp =
-		!(f & FDS_DUPSORT) ? nullptr :
-		((f & FDS_INTEGERDUP)
-		 ? ((f & FDS_DUPFIXED)   ? cmp_int   : cmp_cint)
-		 : ((f & FDS_REVERSEDUP) ? cmp_memnr : cmp_memn));
+		!(f & static_cast<uint16_t>(fds::TableFlags::DupSort)) ? nullptr :
+		((f & static_cast<uint16_t>(fds::TableFlags::IntegerDup))
+		 ? ((f & static_cast<uint16_t>(fds::TableFlags::DupFixed))   ? cmp_int   : cmp_cint)
+		 : ((f & static_cast<uint16_t>(fds::TableFlags::ReverseDup)) ? cmp_memnr : cmp_memn));
 }
 
 } // namespace fds::internal
@@ -131,8 +131,8 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		return static_cast<int>(fds::Error::DbsFull);
 
 	/* Cannot mix named databases with some mainDB flags */
-	if (txn->mt_dbs[MAIN_TID].md_flags & (FDS_DUPSORT|FDS_INTEGERKEY))
-		return (flags & FDS_CREATE) ? static_cast<int>(fds::Error::Incompatible) : static_cast<int>(fds::Error::NotFound);
+	if (txn->mt_dbs[MAIN_TID].md_flags & (static_cast<uint16_t>(fds::TableFlags::DupSort)|static_cast<uint16_t>(fds::TableFlags::IntegerKey)))
+		return (flags & static_cast<unsigned>(fds::TableFlags::Create)) ? static_cast<int>(fds::Error::Incompatible) : static_cast<int>(fds::Error::NotFound);
 
 	/* Find the DB info */
 	int dbflag = static_cast<unsigned char>(DbStateFlags::New)|static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid);
@@ -150,7 +150,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		if (nodeIsDupData(node) || !nodeIsSubData(node))
 			return static_cast<int>(fds::Error::Incompatible);
 	} else {
-		if (rc != static_cast<int>(fds::Error::NotFound) || !(flags & FDS_CREATE))
+		if (rc != static_cast<int>(fds::Error::NotFound) || !(flags & static_cast<unsigned>(fds::TableFlags::Create)))
 			return rc;
 		if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 			return EACCES;
@@ -162,7 +162,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		return ENOMEM;
 
 	if (rc) {
-		/* fds::Error::NotFound and FDS_CREATE: Create new DB */
+		/* fds::Error::NotFound and TableFlags::Create: Create new DB */
 		FDS_dbi dummy;
 		memset(&dummy, 0, sizeof(dummy));
 		dummy.md_root = P_INVALID;
@@ -274,7 +274,7 @@ int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 }
 
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
-// Public: Returns fds::Error::Success or EINVAL; only effective for databases with FDS_DUPSORT
+// Public: Returns fds::Error::Success or EINVAL; only effective for databases with TableFlags::DupSort
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
 int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 {
@@ -468,7 +468,7 @@ int table_drop(txn *txn, tid dbi, int del)
 	});
 
 	FDS_TRACE(("%u, %d", dbi, del));
-	rc = table_drop0(mc, mc->mc_db->md_flags & FDS_DUPSORT);
+	rc = table_drop0(mc, mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort));
 	/* Invalidate the dropped DB's cursors */
 	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);

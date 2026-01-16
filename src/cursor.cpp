@@ -227,7 +227,7 @@ cursor_next(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 		mc->mc_flags ^= CursorFlags::Eof;
 	}
 
-	if (mc->mc_db->md_flags & FDS_DUPSORT) {
+	if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 		FDS_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 		if (nodeIsDupData(dupLeaf)) {
 			if (op == fds::CursorOp::Next || op == fds::CursorOp::NextDup) {
@@ -311,7 +311,7 @@ cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 
 	FDS_page *mp = mc->mc_pg[mc->mc_top];
 
-	if ((mc->mc_db->md_flags & FDS_DUPSORT) &&
+	if ((mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) &&
 		mc->mc_ki[mc->mc_top] < NUMKEYS(mp)) {
 		FDS_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 		if (nodeIsDupData(dupLeaf)) {
@@ -749,7 +749,7 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
+		if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
@@ -763,7 +763,7 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
+		if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
@@ -787,7 +787,7 @@ fetchm:
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
+		if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
@@ -949,7 +949,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 	if (flags & FDS_MULTIPLE) {
 		dcount = (unsigned)data[1].mv_size;
 		data[1].mv_size = 0;
-		if (!F_ISSET(mc->mc_db->md_flags, FDS_DUPFIXED))
+		if (!F_ISSET(mc->mc_db->md_flags, static_cast<uint16_t>(fds::TableFlags::DupFixed)))
 			return static_cast<int>(fds::Error::Incompatible);
 	}
 
@@ -963,10 +963,10 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 		return static_cast<int>(fds::Error::BadValsize);
 
 #if SIZE_MAX > MAXDATASIZE
-	if (data->mv_size > ((mc->mc_db->md_flags & FDS_DUPSORT) ? ENV_MAXKEY(env) : MAXDATASIZE))
+	if (data->mv_size > ((mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) ? ENV_MAXKEY(env) : MAXDATASIZE))
 		return static_cast<int>(fds::Error::BadValsize);
 #else
-	if ((mc->mc_db->md_flags & FDS_DUPSORT) && data->mv_size > ENV_MAXKEY(env))
+	if ((mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) && data->mv_size > ENV_MAXKEY(env))
 		return static_cast<int>(fds::Error::BadValsize);
 #endif
 
@@ -1039,8 +1039,8 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 		mc->mc_db->md_root = np->mp_pgno;
 		mc->mc_db->md_depth++;
 		*mc->mc_dbflag |= static_cast<unsigned char>(DbStateFlags::Dirty);
-		if ((mc->mc_db->md_flags & (FDS_DUPSORT|FDS_DUPFIXED))
-			== FDS_DUPFIXED)
+		if ((mc->mc_db->md_flags & (static_cast<uint16_t>(fds::TableFlags::DupSort)|static_cast<uint16_t>(fds::TableFlags::DupFixed)))
+			== static_cast<uint16_t>(fds::TableFlags::DupFixed))
 			MP_FLAGS(np) |= to_uint16(PageFlags::Leaf2);
 		mc->mc_flags |= CursorFlags::Initialized;
 	} else {
@@ -1054,7 +1054,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 	if (insert_key) {
 		/* The key does not exist */
 		DPRINTF(("inserting key at index %i", mc->mc_ki[mc->mc_top]));
-		if ((mc->mc_db->md_flags & FDS_DUPSORT) &&
+		if ((mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) &&
 			LEAFSIZE(key, data) > env->me_nodemax)
 		{
 			/* Too big for a node, insert in sub-DB.  Set up an empty
@@ -1062,7 +1062,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 			 */
 			fp_flags = to_uint16(PageFlags::Leaf | PageFlags::Dirty);
 			fp = (FDS_page *)env->me_pbuf;
-			fp->mp_pad = (uint16_t)data->mv_size; /* used if FDS_DUPFIXED */
+			fp->mp_pad = (uint16_t)data->mv_size; /* used if TableFlags::DupFixed */
 			MP_LOWER(fp) = MP_UPPER(fp) = (PAGEHDRSZ-PAGEBASE);
 			olddata.mv_size = PAGEHDRSZ;
 			goto prep_subDB;
@@ -1106,7 +1106,7 @@ more:
 		olddata.mv_data = NODEDATA(leaf);
 
 		/* DB has dups? */
-		if (F_ISSET(mc->mc_db->md_flags, FDS_DUPSORT)) {
+		if (F_ISSET(mc->mc_db->md_flags, static_cast<uint16_t>(fds::TableFlags::DupSort))) {
 			/* Prepare (sub-)page/sub-DB to accept the new item,
 			 * if needed.  fp: old sub-page or a header faking
 			 * it.  mp: new (sub-)page.  offset: growth in page
@@ -1143,7 +1143,7 @@ more:
 				MP_FLAGS(fp) = to_uint16(PageFlags::Leaf | PageFlags::Dirty | PageFlags::Subp);
 				MP_LOWER(fp) = (PAGEHDRSZ-PAGEBASE);
 				xdata.mv_size = PAGEHDRSZ + dkey.mv_size + data->mv_size;
-				if (mc->mc_db->md_flags & FDS_DUPFIXED) {
+				if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed)) {
 					MP_FLAGS(fp) |= to_uint16(PageFlags::Leaf2);
 					fp->mp_pad = (uint16_t)data->mv_size;
 					xdata.mv_size += 2 * data->mv_size;	/* leave space for 2 more */
@@ -1162,7 +1162,7 @@ more:
 				fp = (FDS_page *)olddata.mv_data;
 				switch (flags) {
 				default:
-					if (!(mc->mc_db->md_flags & FDS_DUPFIXED)) {
+					if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 						offset = EVEN(NODESIZE + sizeof(indx_t) +
 							data->mv_size);
 						break;
@@ -1172,7 +1172,7 @@ more:
 						offset *= 4; /* space for 4 more */
 						break;
 					}
-					/* FALLTHRU */ /* Big enough FDS_DUPFIXED sub-page */
+					/* FALLTHRU */ /* Big enough TableFlags::DupFixed sub-page */
 				case FDS_CURRENT:
 					MP_FLAGS(fp) |= to_uint16(PageFlags::Dirty);
 					COPY_PGNO(MP_PGNO(fp), MP_PGNO(mp));
@@ -1188,12 +1188,12 @@ more:
 					/* Too big for a sub-page, convert to sub-DB */
 					fp_flags &= ~to_uint16(PageFlags::Subp);
 prep_subDB:
-					if (mc->mc_db->md_flags & FDS_DUPFIXED) {
+					if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed)) {
 						fp_flags |= to_uint16(PageFlags::Leaf2);
 						dummy.md_pad = fp->mp_pad;
-						dummy.md_flags = FDS_DUPFIXED;
-						if (mc->mc_db->md_flags & FDS_INTEGERDUP)
-							dummy.md_flags |= FDS_INTEGERKEY;
+						dummy.md_flags = static_cast<uint16_t>(fds::TableFlags::DupFixed);
+						if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::IntegerDup))
+							dummy.md_flags |= static_cast<uint16_t>(fds::TableFlags::IntegerKey);
 					} else {
 						dummy.md_pad = 0;
 						dummy.md_flags = 0;
@@ -1639,7 +1639,7 @@ cursor_del0(FDS_cursor *mc)
 			if (m3->mc_pg[mc->mc_top] == mp) {
 				if (m3->mc_ki[mc->mc_top] == ki) {
 					m3->mc_flags |= CursorFlags::Del;
-					if (mc->mc_db->md_flags & FDS_DUPSORT) {
+					if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 						/* Sub-cursor referred into dataset which is gone */
 						m3->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 					}
@@ -1745,7 +1745,7 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx)
 	mc->mc_ki[0] = 0;
 	MC_SET_OVPG(mc, NULL);
 	mc->mc_flags = txn->mt_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap);
-	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
+	if (txn->mt_dbs[dbi].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 		fds_tassert(txn, mx != nullptr);
 		mc->mc_xcursor = mx;
 		xcursor_init0(mc);
@@ -1779,7 +1779,7 @@ cursor_open(txn *txn, tid dbi, cursor **ret)
 	if (dbi == fds::internal::FREE_TID && !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)))
 		return EINVAL;
 
-	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
+	if (txn->mt_dbs[dbi].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort))
 		size += sizeof(fds::internal::FDS_xcursor);
 
 	if ((mc = (cursor *)malloc(size)) != nullptr) {

@@ -149,7 +149,7 @@ namespace {
 char *
 dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf)
 {
-	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
+	if (txn->mt_dbs[dbi].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 		dkey(data, buf+1);
 		*buf = '[';
 		strcpy(buf + data->mv_size * 2 + 1, "]");
@@ -269,7 +269,7 @@ void audit(FDS_txn *txn)
 		count += txn->mt_dbs[i].md_branch_pages +
 			txn->mt_dbs[i].md_leaf_pages +
 			txn->mt_dbs[i].md_overflow_pages;
-		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
+		if (txn->mt_dbs[i].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 			rc = page_search(&mc, nullptr, FDS_PS_FIRST);
 			for (; rc == 0; rc = cursor_sibling(&mc, 1)) {
 				FDS_page *const mp = mc.mc_pg[mc.mc_top];
@@ -1052,7 +1052,7 @@ db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 
 // Purpose: Initialize meta page structure with default values for a new database.
 // Public: Called when creating new database file. Sets magic, version, page size, empty roots.
-// Internal: Sets FREE_TID flags to FDS_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
+// Internal: Sets FREE_TID flags to TableFlags::IntegerKey (txnid keys). Both md_root = P_INVALID (empty).
 void ESECT
 db_init_meta0(FDS_db *env, FDS_meta *meta)
 {
@@ -1062,7 +1062,7 @@ db_init_meta0(FDS_db *env, FDS_meta *meta)
 	meta->mm_psize = env->me_psize;
 	meta->mm_last_pg = NUM_METAS-1;
 	meta->mm_flags = env->me_flags & 0xffff;
-	meta->mm_flags |= FDS_INTEGERKEY; /* this is mm_dbs[FREE_TID].md_flags */
+	meta->mm_flags |= static_cast<unsigned>(fds::TableFlags::IntegerKey); /* this is mm_dbs[FREE_TID].md_flags */
 	meta->mm_dbs[FREE_TID].md_root = P_INVALID;
 	meta->mm_dbs[MAIN_TID].md_root = P_INVALID;
 }
@@ -2177,7 +2177,7 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 		rc = ENOMEM;
 		return rc;
 	}
-	env->me_dbxs[FREE_TID].md_cmp = cmp_long; /* aligned FDS_INTEGERKEY */
+	env->me_dbxs[FREE_TID].md_cmp = cmp_long; /* aligned TableFlags::IntegerKey */
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::NoLock)))) {

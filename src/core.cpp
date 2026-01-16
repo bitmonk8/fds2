@@ -137,9 +137,9 @@ cmp(txn *txn, tid dbi, const val *a, const val *b)
 }
 
 // Purpose: Compare two data values using the database's configured data comparison function.
-// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have FDS_DUPSORT flag. Uses custom comparator
+// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have TableFlags::DupSort flag. Uses custom comparator
 //   set via fds_set_dupsort() or default lexicographic.
-// Internal: Special handling for FDS_INTEGERDUP: switches to cmp_clong when data size equals fds::size_t
+// Internal: Special handling for TableFlags::IntegerDup: switches to cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
 dcmp(txn *txn, tid dbi, const val *a, const val *b)
@@ -688,11 +688,11 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 		mx->mx_cursor.mc_flags |= CursorFlags::Initialized;
 		mx->mx_cursor.mc_pg[0] = fp;
 		mx->mx_cursor.mc_ki[0] = 0;
-		if (mc->mc_db->md_flags & FDS_DUPFIXED) {
-			mx->mx_db.md_flags = FDS_DUPFIXED;
+		if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed)) {
+			mx->mx_db.md_flags = static_cast<uint16_t>(fds::TableFlags::DupFixed);
 			mx->mx_db.md_pad = fp->mp_pad;
-			if (mc->mc_db->md_flags & FDS_INTEGERDUP)
-				mx->mx_db.md_flags |= FDS_INTEGERKEY;
+			if (mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::IntegerDup))
+				mx->mx_db.md_flags |= static_cast<uint16_t>(fds::TableFlags::IntegerKey);
 		}
 	}
 	DPRINTF(("Sub-db -%u root page %" Yu, mx->mx_cursor.mc_dbi,
@@ -762,7 +762,7 @@ del(txn *txn, tid dbi, val *key, val *data)
 	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
 		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
 
-	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, FDS_DUPSORT)) {
+	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, static_cast<uint16_t>(fds::TableFlags::DupSort))) {
 		/* must ignore any data */
 		data = nullptr;
 	}
