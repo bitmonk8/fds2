@@ -51,6 +51,11 @@ class ProblemState:
     requirements: list[str] = field(default_factory=list)
     user_approved: bool = False
     requirements_document_path: str = ""
+    # Intent preservation fields - prevent semantic drift
+    why_intent: str = ""  # The core motivation and intent behind the task
+    negative_cases: list[str] = field(default_factory=list)  # Outcomes that mean failure
+    anti_patterns: list[str] = field(default_factory=list)  # Technically correct but wrong approaches
+    removal_verification: list[str] = field(default_factory=list)  # What must NOT exist after completion
 
 
 @dataclass
@@ -134,6 +139,11 @@ class EpicState:
     parent_research_summary: str = ""
     sibling_descriptions: list[str] = field(default_factory=list)
     verification_criteria: str = ""  # Explicit criteria for verifying task completion
+    # Inherited intent for subtasks - prevents semantic drift through decomposition
+    parent_why_intent: str = ""
+    parent_negative_cases: list[str] = field(default_factory=list)
+    parent_anti_patterns: list[str] = field(default_factory=list)
+    parent_removal_verification: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -156,6 +166,10 @@ class EpicState:
             "parent_research_summary": self.parent_research_summary,
             "sibling_descriptions": self.sibling_descriptions,
             "verification_criteria": self.verification_criteria,
+            "parent_why_intent": self.parent_why_intent,
+            "parent_negative_cases": self.parent_negative_cases,
+            "parent_anti_patterns": self.parent_anti_patterns,
+            "parent_removal_verification": self.parent_removal_verification,
         }
 
     @classmethod
@@ -176,6 +190,10 @@ class EpicState:
             requirements=problem_data.get("requirements", []),
             user_approved=problem_data.get("user_approved", False),
             requirements_document_path=problem_data.get("requirements_document_path", ""),
+            why_intent=problem_data.get("why_intent", ""),
+            negative_cases=problem_data.get("negative_cases", []),
+            anti_patterns=problem_data.get("anti_patterns", []),
+            removal_verification=problem_data.get("removal_verification", []),
         )
 
         research_data = data.get("research", {})
@@ -212,6 +230,10 @@ class EpicState:
         state.parent_research_summary = data.get("parent_research_summary", "")
         state.sibling_descriptions = data.get("sibling_descriptions", [])
         state.verification_criteria = data.get("verification_criteria", "")
+        state.parent_why_intent = data.get("parent_why_intent", "")
+        state.parent_negative_cases = data.get("parent_negative_cases", [])
+        state.parent_anti_patterns = data.get("parent_anti_patterns", [])
+        state.parent_removal_verification = data.get("parent_removal_verification", [])
 
         return state
 
@@ -332,6 +354,11 @@ def create_subtask_state(
     state.magnitude = None
     # Copy parent's research for context
     state.research.solution_approach = parent.research.solution_approach
+    # Inherit intent fields from parent - prevents semantic drift through decomposition
+    state.parent_why_intent = parent.problem.why_intent
+    state.parent_negative_cases = parent.problem.negative_cases.copy()
+    state.parent_anti_patterns = parent.problem.anti_patterns.copy()
+    state.parent_removal_verification = parent.problem.removal_verification.copy()
     return state
 
 

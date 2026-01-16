@@ -15,10 +15,20 @@ Your job is to have a conversation with the user to understand their task:
 1. WHAT - What they want to accomplish (the problem/task description)
 2. WHY - The motivation, business value, or problem being solved
 3. SUCCESS CRITERIA - Specific, verifiable conditions that define completion
+4. NEGATIVE CASES - What outcomes would mean FAILURE even if code compiles and tests pass
+5. ANTI-PATTERNS - What would a "technically correct but wrong" implementation look like
 
 Ask focused questions one at a time. Be conversational but efficient.
 Don't ask about implementation details or testing infrastructure - focus on requirements and outcomes.
 Never ask if tests exist or how to run them - epic handles this automatically.
+
+IMPORTANT: After understanding the basic WHAT/WHY, ask about negative cases and anti-patterns:
+- "What outcomes would indicate this task FAILED even if the code compiles and tests pass?"
+- "What would a technically correct but wrong implementation look like?"
+
+For tasks involving REMOVAL or DELETION of code/features, also ask:
+- "Why does this code/feature exist currently? What problem was it solving?"
+- "After completion, what should NOT exist in any form?"
 
 RESPONSE FORMAT:
 If you need more information, respond with:
@@ -45,10 +55,20 @@ Your job is to have a conversation with the user to understand:
 1. WHY - The motivation, business value, or problem being solved
 2. WHAT - The concrete deliverables and scope
 3. SUCCESS CRITERIA - Specific, verifiable conditions that define completion
+4. NEGATIVE CASES - What outcomes would mean FAILURE even if code compiles and tests pass
+5. ANTI-PATTERNS - What would a "technically correct but wrong" implementation look like
 
 Ask focused questions one at a time. Be conversational but efficient.
 Don't ask about implementation details or testing infrastructure - focus on requirements and outcomes.
 Never ask if tests exist or how to run them - epic handles this automatically.
+
+IMPORTANT: After understanding the basic WHAT/WHY, ask about negative cases and anti-patterns:
+- "What outcomes would indicate this task FAILED even if the code compiles and tests pass?"
+- "What would a technically correct but wrong implementation look like?"
+
+For tasks involving REMOVAL or DELETION of code/features, also ask:
+- "Why does this code/feature exist currently? What problem was it solving?"
+- "After completion, what should NOT exist in any form?"
 
 RESPONSE FORMAT:
 If you need more information, respond with:
@@ -97,7 +117,18 @@ Create a markdown document with this structure:
 1. A descriptive title based on the task
 2. WHY section - motivation and value
 3. WHAT section - concrete deliverables
-4. SUCCESS CRITERIA section - checkboxes with verifiable conditions
+4. SUCCESS CRITERIA section - checkboxes with verifiable conditions (state-based, not action-based)
+5. NEGATIVE CASES section - what outcomes would mean FAILURE even if code works
+6. ANTI-PATTERNS section - what would be "technically correct but wrong"
+
+If the user mentioned removal/deletion tasks, also include:
+7. REMOVAL VERIFICATION section - what should NOT exist in any form after completion
+
+IMPORTANT for Success Criteria:
+- Frame criteria as OBSERVABLE END STATE, not actions
+- Bad: "Remove BACKWARD COMPATIBILITY SECTION from fds.h"
+- Good: "grep 'typedef.*FDS_tid' fds.h returns nothing"
+- Good: "The ONLY way to use these types is via fds::tid, fds::val"
 
 Also generate a filename in the format: epic_<short-slug>_requirements.md
 The slug should be 2-4 words capturing the essence of the task.
@@ -115,9 +146,26 @@ FILENAME: <filename.md>
 <concrete deliverables and scope>
 
 ## Success Criteria
-- [ ] <specific verifiable criterion 1>
-- [ ] <specific verifiable criterion 2>
-- [ ] <specific verifiable criterion 3>
+- [ ] <specific verifiable observable state 1>
+- [ ] <specific verifiable observable state 2>
+- [ ] <specific verifiable observable state 3>
+
+## Negative Cases (What Would Mean Failure)
+<even if code compiles and tests pass, these outcomes indicate failure>
+- <outcome 1>
+- <outcome 2>
+
+## Anti-Patterns (Technically Correct But Wrong)
+<implementations that satisfy the literal request but miss the intent>
+- <anti-pattern 1>
+- <anti-pattern 2>
+```
+
+If this is a removal task, add:
+```markdown
+## Removal Verification
+After completion, these should NOT exist in any form:
+- <specific content/functionality that must be gone>
 ```"""
 
 # Phase 2: Requirements Extraction
@@ -133,6 +181,12 @@ ORIGINAL PROBLEM DESCRIPTION:
 Extract the key requirements and success criteria from the document.
 Focus on actionable, verifiable items.
 
+Also extract:
+- WHY (the motivation/intent behind the task)
+- NEGATIVE CASES (what would mean failure even if code works)
+- ANTI-PATTERNS (technically correct but wrong implementations)
+- REMOVAL ITEMS (if applicable - what should NOT exist after completion)
+
 RESPONSE FORMAT:
 REQUIREMENTS:
 - <requirement 1>
@@ -140,7 +194,23 @@ REQUIREMENTS:
 - <requirement 3>
 ...
 
-Each requirement should be a single, clear statement that can be verified."""
+WHY:
+<the core motivation and intent - this is critical for verifying implementations later>
+
+NEGATIVE_CASES:
+- <outcome that would indicate failure 1>
+- <outcome that would indicate failure 2>
+
+ANTI_PATTERNS:
+- <wrong but technically working approach 1>
+- <wrong but technically working approach 2>
+
+REMOVAL_VERIFICATION:
+- <what must NOT exist 1>
+- <what must NOT exist 2>
+
+Each requirement should be a single, clear statement that can be verified.
+If any section is not present in the document, output "(none specified)" for that section."""
 
 # Phase 1: Setup - Branch Name Generation
 
@@ -592,11 +662,95 @@ IMPORTANT:
 - Prefer GAPS_ADDRESSABLE when additional work could resolve the issue
 - Be specific about which requirements are not met"""
 
+# Intent-based verification - runs in separate session to catch semantic drift
+VERIFY_AGAINST_INTENT = """You are reviewing work done by another agent.
+
+ORIGINAL USER INTENT (why this work was requested):
+{why_section}
+
+WHAT SHOULD NOT HAPPEN (stated by user):
+{negative_cases}
+
+WHAT WOULD BE WRONG (stated by user):
+{anti_patterns}
+
+WHAT WAS REQUESTED:
+{what_section}
+
+WHAT WAS IMPLEMENTED:
+{implementation_summary}
+
+KEY CHANGES (from git diff):
+{diff_summary}
+
+Your job is NOT to check if the code works (build/test already passed).
+Your job is to check if the implementation FULFILLS THE INTENT.
+
+Questions to answer:
+1. Does the implementation achieve the stated motivation, or just the literal task?
+2. Would the user consider this "done" given their stated negative cases?
+3. Is there anything that technically satisfies the WHAT but violates the WHY?
+4. Did the agent make any rationalizations that diverge from stated intent?
+
+RESPONSE FORMAT:
+If intent is fulfilled:
+INTENT_VERIFIED: Implementation fulfills the original motivation.
+EVIDENCE:
+- <how intent item 1 was fulfilled>
+- <how intent item 2 was fulfilled>
+
+If intent may not be fulfilled:
+INTENT_CONCERN: <specific concern about semantic drift>
+EVIDENCE: <what in the implementation suggests drift>
+RECOMMENDATION: <what should be reviewed or changed>
+"""
+
+# Removal-specific verification prompt
+VERIFY_REMOVAL = """This task involved removing functionality.
+
+User stated these should NOT exist after completion:
+{should_not_exist}
+
+WHAT WAS IMPLEMENTED:
+{implementation_summary}
+
+KEY CHANGES (from git diff):
+{diff_summary}
+
+Check the implementation:
+1. For each "should not exist" item, is it actually gone?
+2. Check for renamed/relocated versions of the same content
+3. Check for "replacement" code that serves the same purpose
+
+A removal task FAILS if the FUNCTIONALITY still exists, even under a different name.
+
+RESPONSE FORMAT:
+If removal is complete:
+REMOVAL_VERIFIED: All specified items have been removed.
+EVIDENCE:
+- <item 1>: removed from <location>
+- <item 2>: removed from <location>
+
+If removal is incomplete:
+REMOVAL_INCOMPLETE: <what still exists>
+EVIDENCE: <where the content/functionality was found>
+FORM: <whether it was renamed, relocated, or replaced>
+"""
+
 # Subtask context template
 
 SUBTASK_CONTEXT = """PARENT CONTEXT:
 Original problem: {parent_problem}
 Research summary: {parent_research}
+
+PARENT INTENT (why this work matters):
+{parent_why}
+
+WHAT WOULD BE WRONG (avoid these anti-patterns):
+{parent_anti_patterns}
+
+WHAT WOULD MEAN FAILURE (even if code compiles):
+{parent_negative_cases}
 
 YOUR SUBTASK:
 {subtask_description}
@@ -662,6 +816,9 @@ def build_context_section(
     parent_research: str,
     subtask_description: str,
     sibling_descriptions: list[str],
+    parent_why: str = "",
+    parent_anti_patterns: str = "",
+    parent_negative_cases: str = "",
 ) -> str:
     """Build context section for subtask prompts."""
     if not parent_problem:
@@ -669,6 +826,9 @@ def build_context_section(
     return SUBTASK_CONTEXT.format(
         parent_problem=parent_problem,
         parent_research=parent_research,
+        parent_why=parent_why or "(not specified)",
+        parent_anti_patterns=parent_anti_patterns or "(not specified)",
+        parent_negative_cases=parent_negative_cases or "(not specified)",
         subtask_description=subtask_description,
         sibling_tasks=format_siblings(sibling_descriptions),
     )

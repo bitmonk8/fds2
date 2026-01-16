@@ -5,13 +5,22 @@ from __future__ import annotations
 import re
 import traceback
 from pathlib import Path
-from typing import TYPE_CHECKING, Tuple, List, Callable, Coroutine, Any
+from typing import TYPE_CHECKING, Tuple, List
 
 if TYPE_CHECKING:
     from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
-from ..prompts import DECOMPOSE_TASK, REPLAN_SUBTASKS, PARENT_VERIFY, EPIC_EXECUTION_CONTEXT, ATOMICITY_EXAMPLES, format_requirements
+from ..prompts import (
+    DECOMPOSE_TASK,
+    REPLAN_SUBTASKS,
+    PARENT_VERIFY,
+    VERIFY_AGAINST_INTENT,
+    VERIFY_REMOVAL,
+    EPIC_EXECUTION_CONTEXT,
+    ATOMICITY_EXAMPLES,
+    format_requirements,
+)
 from ..state import EpicState, SubtaskState, Status, Magnitude, create_subtask_state, save_state
 from .execute import write_temp_file, InfeasibleSubtaskError
 from .magnitude import run_magnitude
@@ -158,6 +167,33 @@ async def run_decompose(
 
             if result_type == "OBJECTIVES_MET":
                 emitter.activity_update("Parent objectives verified")
+
+                # Run intent-based verification (fresh session)
+                # This catches semantic drift where code works but doesn't fulfill the WHY
+                if state.problem.why_intent or state.problem.negative_cases or state.problem.anti_patterns:
+                    intent_result, intent_details = await _verify_against_intent(
+                        state, project_root, claude, emitter
+                    )
+                    if intent_result == "INTENT_CONCERN":
+                        emitter.log_message("WARNING", f"Intent verification concern: {intent_details}")
+                        # Log but don't block - user captured intent is advisory
+                    else:
+                        emitter.activity_update("Intent verification passed")
+
+                # Run removal verification if applicable
+                if state.problem.removal_verification:
+                    removal_result, removal_details = await _verify_removal(
+                        state, project_root, claude, emitter
+                    )
+                    if removal_result == "REMOVAL_INCOMPLETE":
+                        emitter.log_message("WARNING", f"Removal incomplete: {removal_details}")
+                        # Create additional subtask to complete removal
+                        additional_subtasks = [("Complete removal of specified items", "All removal_verification items are gone")]
+                        await _amend_plan_with_subtasks(state, project_root, additional_subtasks, emitter)
+                        continue  # Continue loop to execute new subtask
+                    else:
+                        emitter.activity_update("Removal verification passed")
+
                 break
             elif result_type == "GAPS_ADDRESSABLE":
                 emitter.activity_update(f"Gaps found, adding {len(additional_subtasks)} subtasks")
@@ -506,6 +542,133 @@ def parse_subtasks(
             subtasks.append((description, verification))
 
     return subtasks
+
+
+async def _verify_against_intent(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+    emitter: "EventEmitter",
+) -> Tuple[str, str]:
+    """
+    Verify implementation fulfills original user intent (WHY, not just WHAT).
+
+    Runs in fresh Claude session after parent verification passes.
+    This catches semantic drift where code works but doesn't fulfill the motivation.
+
+    Returns:
+        Tuple of (result_type, details) where result_type is:
+        - "INTENT_VERIFIED" if intent is fulfilled
+        - "INTENT_CONCERN" if semantic drift detected
+    """
+    emitter.activity_update("Verifying implementation against original intent...")
+
+    # Build implementation summary from completed subtasks
+    completed = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
+    implementation_summary = "\n".join(f"- {d}" for d in completed) if completed else "(no subtasks completed)"
+
+    # Get git diff summary
+    import subprocess
+    try:
+        # Get diff from branch point
+        diff_result = subprocess.run(
+            ["git", "diff", "--stat", "main...HEAD"],
+            cwd=project_root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        diff_summary = diff_result.stdout if diff_result.returncode == 0 else "(diff unavailable)"
+    except Exception:
+        diff_summary = "(diff unavailable)"
+
+    # Format intent fields
+    def format_list(items: list[str]) -> str:
+        if not items:
+            return "(not specified by user)"
+        return "\n".join(f"- {item}" for item in items)
+
+    prompt = VERIFY_AGAINST_INTENT.format(
+        why_section=state.problem.why_intent or "(not specified by user)",
+        negative_cases=format_list(state.problem.negative_cases),
+        anti_patterns=format_list(state.problem.anti_patterns),
+        what_section=state.problem.description,
+        implementation_summary=implementation_summary,
+        diff_summary=diff_summary,
+    )
+
+    response = await claude.invoke(prompt, continue_session=False)  # Fresh session
+    result = response.result.strip()
+
+    # Parse result
+    if "INTENT_VERIFIED" in result:
+        return ("INTENT_VERIFIED", result)
+    elif "INTENT_CONCERN" in result:
+        return ("INTENT_CONCERN", result)
+    else:
+        # If we can't parse, assume verified but log the raw response
+        return ("INTENT_VERIFIED", result)
+
+
+async def _verify_removal(
+    state: EpicState,
+    project_root: Path,
+    claude: ClaudeClient,
+    emitter: "EventEmitter",
+) -> Tuple[str, str]:
+    """
+    Verify removal task - ensure specified items do NOT exist.
+
+    Runs for tasks with removal_verification items.
+    Catches cases where content was renamed instead of removed.
+
+    Returns:
+        Tuple of (result_type, details) where result_type is:
+        - "REMOVAL_VERIFIED" if all items are gone
+        - "REMOVAL_INCOMPLETE" if content still exists
+    """
+    if not state.problem.removal_verification:
+        return ("REMOVAL_VERIFIED", "No removal verification required")
+
+    emitter.activity_update("Verifying removal completion...")
+
+    # Build implementation summary from completed subtasks
+    completed = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
+    implementation_summary = "\n".join(f"- {d}" for d in completed) if completed else "(no subtasks completed)"
+
+    # Get git diff summary
+    import subprocess
+    try:
+        diff_result = subprocess.run(
+            ["git", "diff", "--stat", "main...HEAD"],
+            cwd=project_root,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        diff_summary = diff_result.stdout if diff_result.returncode == 0 else "(diff unavailable)"
+    except Exception:
+        diff_summary = "(diff unavailable)"
+
+    should_not_exist = "\n".join(f"- {item}" for item in state.problem.removal_verification)
+
+    prompt = VERIFY_REMOVAL.format(
+        should_not_exist=should_not_exist,
+        implementation_summary=implementation_summary,
+        diff_summary=diff_summary,
+    )
+
+    response = await claude.invoke(prompt, continue_session=False)  # Fresh session
+    result = response.result.strip()
+
+    # Parse result
+    if "REMOVAL_VERIFIED" in result:
+        return ("REMOVAL_VERIFIED", result)
+    elif "REMOVAL_INCOMPLETE" in result:
+        return ("REMOVAL_INCOMPLETE", result)
+    else:
+        # If we can't parse, assume incomplete to be safe
+        return ("REMOVAL_INCOMPLETE", result)
 
 
 class DecomposeError(Exception):

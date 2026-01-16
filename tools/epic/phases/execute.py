@@ -107,11 +107,21 @@ async def run_execute(
     task_id = state.task_id
 
     requirements_text = format_requirements(state.problem.requirements)
+
+    # Format intent fields for subtask context
+    def format_list_or_default(items: list[str], default: str = "(not specified)") -> str:
+        if not items:
+            return default
+        return "\n".join(f"- {item}" for item in items)
+
     context_section = build_context_section(
         state.parent_problem_description,
         state.parent_research_summary,
         state.problem.description,
         state.sibling_descriptions,
+        parent_why=state.parent_why_intent,
+        parent_anti_patterns=format_list_or_default(state.parent_anti_patterns),
+        parent_negative_cases=format_list_or_default(state.parent_negative_cases),
     )
 
     # Wrap execution in try/except to rollback on failure
