@@ -88,7 +88,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
 	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
-		return FDS_BAD_TXN;
+		return static_cast<int>(fds::Error::BadTxn);
 
 	/* main DB? */
 	if (!name) {
@@ -103,7 +103,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		}
 		default_cmp(txn, MAIN_TID);
 		FDS_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 	}
 
 	if (txn->mt_dbxs[MAIN_TID].md_cmp == nullptr) {
@@ -122,17 +122,17 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		if (len == txn->mt_dbxs[i].md_name.mv_size &&
 			!strncmp(name, (const char *)txn->mt_dbxs[i].md_name.mv_data, len)) {
 			*dbi = i;
-			return FDS_SUCCESS;
+			return static_cast<int>(fds::Error::Success);
 		}
 	}
 
 	/* If no free slot and max hit, fail */
 	if (!unused && txn->mt_numdbs >= txn->mt_env->me_maxdbs)
-		return FDS_DBS_FULL;
+		return static_cast<int>(fds::Error::DbsFull);
 
 	/* Cannot mix named databases with some mainDB flags */
 	if (txn->mt_dbs[MAIN_TID].md_flags & (FDS_DUPSORT|FDS_INTEGERKEY))
-		return (flags & FDS_CREATE) ? FDS_INCOMPATIBLE : FDS_NOTFOUND;
+		return (flags & FDS_CREATE) ? static_cast<int>(fds::Error::Incompatible) : static_cast<int>(fds::Error::NotFound);
 
 	/* Find the DB info */
 	int dbflag = static_cast<unsigned char>(DbStateFlags::New)|static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid);
@@ -144,13 +144,13 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 	fds::val data;
 	int exact = 0;
 	int rc = fds::internal::cursor_set(&mc, &key, &data, fds::CursorOp::Set, &exact);
-	if (rc == FDS_SUCCESS) {
+	if (rc == static_cast<int>(fds::Error::Success)) {
 		/* make sure this is actually a DB */
 		FDS_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
 		if (nodeIsDupData(node) || !nodeIsSubData(node))
-			return FDS_INCOMPATIBLE;
+			return static_cast<int>(fds::Error::Incompatible);
 	} else {
-		if (rc != FDS_NOTFOUND || !(flags & FDS_CREATE))
+		if (rc != static_cast<int>(fds::Error::NotFound) || !(flags & FDS_CREATE))
 			return rc;
 		if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 			return EACCES;
@@ -229,7 +229,7 @@ int table_flags(txn *txn, tid dbi, unsigned int *flags)
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 	*flags = txn->mt_dbs[dbi].md_flags & PERSISTENT_FLAGS;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 /*============================================================================
@@ -246,7 +246,7 @@ table_stat(txn *txn, tid dbi, stat *arg)
 		return EINVAL;
 
 	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
-		return FDS_BAD_TXN;
+		return static_cast<int>(fds::Error::BadTxn);
 
 	if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
 		FDS_cursor mc;
@@ -270,7 +270,7 @@ int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_cmp = cmp;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
@@ -282,7 +282,7 @@ int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_dcmp = cmp;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Set relocation callback for fixed-address database items
@@ -294,7 +294,7 @@ int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_rel = rel;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Set context pointer passed to relocation callback
@@ -306,7 +306,7 @@ int set_relctx(txn *txn, tid dbi, void *ctx)
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_relctx = ctx;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 } // namespace fds
@@ -324,7 +324,7 @@ int
 table_drop0(FDS_cursor *mc, int subs)
 {
 	int rc = page_search(mc, nullptr, FDS_PS_FIRST);
-	if (rc == FDS_SUCCESS) {
+	if (rc == static_cast<int>(fds::Error::Success)) {
 		FDS_txn *const txn = mc->mc_txn;
 		FDS_cursor mx;
 
@@ -409,7 +409,7 @@ table_drop0(FDS_cursor *mc, int subs)
 				mc->mc_ki[mc->mc_top] = i;
 				rc = cursor_sibling(mc, 1);
 				if (rc) {
-					if (rc != FDS_NOTFOUND) {
+					if (rc != static_cast<int>(fds::Error::NotFound)) {
 						txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 						mc->mc_flags &= ~CursorFlags::Initialized;
 						return rc;
@@ -433,8 +433,8 @@ table_drop0(FDS_cursor *mc, int subs)
 		rc = midl_append(&txn->mt_free_pgs, mc->mc_db->md_root);
 		if (rc)
 			txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-	} else if (rc == FDS_NOTFOUND) {
-		rc = FDS_SUCCESS;
+	} else if (rc == static_cast<int>(fds::Error::NotFound)) {
+		rc = static_cast<int>(fds::Error::Success);
 	}
 	mc->mc_flags &= ~CursorFlags::Initialized;
 	return rc;
@@ -456,7 +456,7 @@ int table_drop(txn *txn, tid dbi, int del)
 		return EACCES;
 
 	if (TXN_DBI_CHANGED(txn, dbi))
-		return FDS_BAD_DBI;
+		return static_cast<int>(fds::Error::BadDbi);
 
 	FDS_cursor *mc = nullptr;
 	int rc = cursor_open(txn, dbi, &mc);

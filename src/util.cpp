@@ -68,8 +68,8 @@ errstr(int err)
 	if (!err)
 		return (char *)"Successful return: 0";
 
-	if (err >= FDS_KEYEXIST && err <= FDS_LAST_ERRCODE) {
-		const int i = err - FDS_KEYEXIST;
+	if (err >= static_cast<int>(fds::Error::KeyExist) && err <= static_cast<int>(fds::Error::Problem)) {
+		const int i = err - static_cast<int>(fds::Error::KeyExist);
 		return (char *)fds_errstr[i];
 	}
 

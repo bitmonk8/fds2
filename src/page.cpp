@@ -145,7 +145,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 					if (mp != dl[x].mptr) { /* bad cursor? */
 						mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 						txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-						return FDS_PROBLEM;
+						return static_cast<int>(fds::Error::Problem);
 					}
 					/* ok, it's ours */
 					loose = 1;
@@ -168,7 +168,7 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 			return rc;
 	}
 
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Toggle P_KEEP flag on dirty pages tracked by cursors to preserve them during spill operations.
@@ -180,7 +180,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 	constexpr uint16_t Mask = to_uint16(PageFlags::Subp | PageFlags::Dirty | PageFlags::Loose | PageFlags::Keep);
 	FDS_txn *const txn = mc->mc_txn;
 	FDS_cursor *const m0 = mc;
-	int rc = FDS_SUCCESS;
+	int rc = static_cast<int>(fds::Error::Success);
 
 	/* Mark pages seen by cursors: First m0, then tracked cursors */
 	bool done_marking = false;
@@ -224,7 +224,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 					continue;
 				FDS_page* dp = nullptr;
 				int level = 0;
-				if ((rc = page_get(m0, pgno, &dp, &level)) != FDS_SUCCESS)
+				if ((rc = page_get(m0, pgno, &dp, &level)) != static_cast<int>(fds::Error::Success))
 					break;
 				if ((dp->mp_flags & Mask) == pflags && level <= 1)
 					dp->mp_flags ^= to_uint16(PageFlags::Keep);
@@ -246,7 +246,7 @@ page_spill(FDS_cursor *m0, fds::val *key, fds::val *data)
 	FDS_txn *const txn = m0->mc_txn;
 
 	if (m0->mc_flags & CursorFlags::Sub)
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 
 	/* Estimate how much space this op will take */
 	unsigned i = m0->mc_db->md_depth;
@@ -260,7 +260,7 @@ page_spill(FDS_cursor *m0, fds::val *key, fds::val *data)
 	unsigned need = i;
 
 	if (txn->mt_dirty_room > i)
-		return FDS_SUCCESS;
+		return static_cast<int>(fds::Error::Success);
 
 	if (!txn->mt_spill_pgs) {
 		txn->mt_spill_pgs = midl_alloc(FDS_IDL_UM_MAX);
@@ -279,14 +279,14 @@ page_spill(FDS_cursor *m0, fds::val *key, fds::val *data)
 	}
 
 	/* Set transaction flags on any exit path from this point */
-	int rc = FDS_SUCCESS;
+	int rc = static_cast<int>(fds::Error::Success);
 	auto flag_guard = make_scope_exit([&]{
 		txn->mt_flags |= rc ? static_cast<unsigned>(TxnFlags::Error) : static_cast<unsigned>(TxnFlags::Spills);
 	});
 
 	/* Preserve pages which may soon be dirtied again */
 	rc = pages_xkeep(m0, to_uint16(PageFlags::Dirty), 1);
-	if (rc != FDS_SUCCESS)
+	if (rc != static_cast<int>(fds::Error::Success))
 		return rc;
 
 	/* Less aggressive spill - we originally spilled the entire dirty list,
@@ -333,7 +333,7 @@ page_spill(FDS_cursor *m0, fds::val *key, fds::val *data)
 
 	/* Flush the spilled part of dirty list */
 	rc = page_flush(txn, static_cast<int>(i));
-	if (rc != FDS_SUCCESS)
+	if (rc != static_cast<int>(fds::Error::Success))
 		return rc;
 
 	/* Reset any dirty pages we kept that page_flush didn't see */
@@ -408,7 +408,7 @@ page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 		const unsigned x = midl_search(tx2->mt_spill_pgs, pn);
 		if (x <= tx2->mt_spill_pgs[0] && tx2->mt_spill_pgs[x] == pn) {
 			if (txn->mt_dirty_room == 0)
-				return FDS_TXN_FULL;
+				return static_cast<int>(fds::Error::TxnFull);
 			const int num = IS_OVERFLOW(mp) ? static_cast<int>(mp->mp_pages) : 1;
 			FDS_page *np = nullptr;
 			if (env->me_flags & FDS_WRITEMAP) {
@@ -441,7 +441,7 @@ page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 			break;
 		}
 	}
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Implement copy-on-write for a page; makes it writable for modification.
@@ -494,9 +494,9 @@ page_touch(FDS_cursor *mc)
 				if (mp != dl[x].mptr) { /* bad cursor? */
 					mc->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 					txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-					return FDS_PROBLEM;
+					return static_cast<int>(fds::Error::Problem);
 				}
-				return 0;
+				return static_cast<int>(fds::Error::Success);
 			}
 		}
 		fds_cassert(mc, dl[0].mid < FDS_IDL_UM_MAX);
@@ -784,7 +784,7 @@ done:
 	i--;
 	txn->mt_dirty_room += i - j;
 	dl[0].mid = j;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Find a page by page number; searches dirty list, spill list, or memory map.
@@ -835,7 +835,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 			*ret = p;
 			if (lvl)
 				*lvl = level;
-			return FDS_SUCCESS;
+			return static_cast<int>(fds::Error::Success);
 		}
 	}
 
@@ -843,7 +843,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	if (!load_from_map && pgno >= txn->mt_next_pgno) {
 		DPRINTF(("page %" Yu" not found", pgno));
 		txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-		return FDS_PAGE_NOTFOUND;
+		return static_cast<int>(fds::Error::PageNotFound);
 	}
 
 	if (!load_from_map) {
@@ -869,7 +869,7 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	*ret = p;
 	if (lvl)
 		*lvl = level;
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Allocate and initialize a new page for B-tree operations.
@@ -981,7 +981,7 @@ ready:
 		DPRINTF(("internal error, index points to a %02X page!?",
 		    mp->mp_flags));
 		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
-		return FDS_CORRUPTED;
+		return static_cast<int>(fds::Error::Corrupted);
 	}
 
 	DPRINTF(("found leaf page %" Yu" for key [%s]", mp->mp_pgno,
@@ -989,7 +989,7 @@ ready:
 	mc->mc_flags |= CursorFlags::Initialized;
 	mc->mc_flags &= ~CursorFlags::Eof;
 
-	return FDS_SUCCESS;
+	return static_cast<int>(fds::Error::Success);
 }
 
 // Purpose: Navigate to leftmost leaf under current branch page (for rebalancing operations).
@@ -1028,13 +1028,13 @@ page_search(FDS_cursor *mc, fds::val *key, int flags)
 	 */
 	if (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked)) {
 		DPUTS("transaction may not be used now");
-		return FDS_BAD_TXN;
+		return static_cast<int>(fds::Error::BadTxn);
 	} else {
 		/* Make sure we're using an up-to-date root */
 		if (*mc->mc_dbflag & static_cast<unsigned char>(DbStateFlags::Stale)) {
 				FDS_cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
-					return FDS_BAD_DBI;
+					return static_cast<int>(fds::Error::BadDbi);
 				cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);
 				const int searchRc = page_search(&mc2, &mc->mc_dbx->md_name, 0);
 				if (searchRc)
@@ -1045,9 +1045,9 @@ page_search(FDS_cursor *mc, fds::val *key, int flags)
 					FDS_node *const leaf = node_search(&mc2,
 						&mc->mc_dbx->md_name, &exact);
 					if (!exact)
-						return FDS_BAD_DBI;
+						return static_cast<int>(fds::Error::BadDbi);
 					if (nodeIsDupData(leaf) || !nodeIsSubData(leaf))
-						return FDS_INCOMPATIBLE; /* not a named DB */
+						return static_cast<int>(fds::Error::Incompatible); /* not a named DB */
 					const int readRc = node_read(&mc2, leaf, &data);
 					if (readRc)
 						return readRc;
@@ -1058,7 +1058,7 @@ page_search(FDS_cursor *mc, fds::val *key, int flags)
 					 * have dropped and recreated the DB with other flags.
 					 */
 					if ((mc->mc_db->md_flags & PERSISTENT_FLAGS) != dbFlags)
-						return FDS_INCOMPATIBLE;
+						return static_cast<int>(fds::Error::Incompatible);
 					memcpy(mc->mc_db, data.mv_data, sizeof(FDS_dbi));
 				}
 				*mc->mc_dbflag &= ~static_cast<unsigned char>(DbStateFlags::Stale);
@@ -1067,7 +1067,7 @@ page_search(FDS_cursor *mc, fds::val *key, int flags)
 
 		if (root == P_INVALID) {		/* Tree is empty. */
 			DPUTS("tree is empty");
-			return FDS_NOTFOUND;
+			return static_cast<int>(fds::Error::NotFound);
 		}
 
 		fds_cassert(mc, root > 1);
@@ -1100,7 +1100,7 @@ page_search(FDS_cursor *mc, fds::val *key, int flags)
 		}
 
 		if (flags & FDS_PS_ROOTONLY)
-			return FDS_SUCCESS;
+			return static_cast<int>(fds::Error::Success);
 
 		return page_search_root(mc, key, flags);
 	}
