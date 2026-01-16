@@ -157,7 +157,7 @@ void
 page_unref(FDS_txn *txn, FDS_page *mp)
 {
 	const FDS_ID3L tl = txn->mt_rpages;
-	if (mp->mp_flags & (P_SUBP|P_DIRTY))
+	if (mp->mp_flags & to_uint16(PageFlags::Subp | PageFlags::Dirty))
 		return;
 	const unsigned rem = mp->mp_pgno & (FDS_RPAGE_CHUNK-1);
 	const pgno_t pgno = mp->mp_pgno ^ rem;
