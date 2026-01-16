@@ -514,7 +514,7 @@ void cursor_unref(FDS_cursor *mc);
  * @param[in] mp the page
  * @return the page number
  */
-pgno_t dbg_pgno(FDS_page *mp);
+pgno_t dbg_pgno(fds::internal::FDS_page *mp);
 
 /** Return a string describing the type of a leaf node.
  * @param[in] n the node
@@ -533,14 +533,10 @@ char *dkey(FDS_val *key, char *buf);
  * Debug function to dump page contents to stderr.
  * @param[in] mp the page to display
  */
-void page_list(FDS_page *mp);
+void page_list(fds::internal::FDS_page *mp);
 #endif /* FDS_DEBUG */
 
 // Backward compatibility - bring internal types into global scope
-using fds::internal::PageFlags;
-using fds::internal::to_uint16;
-using fds::internal::FDS_page;
-using fds::internal::FDS_page2;
 using fds::internal::PAGEHDRSZ;
 using fds::internal::METADATA;
 using fds::internal::PAGEBASE;

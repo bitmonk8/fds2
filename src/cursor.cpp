@@ -705,7 +705,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 		} else {
-			FDS_page *const mp = mc->mc_pg[mc->mc_top];
+			fds::internal::FDS_page *const mp = mc->mc_pg[mc->mc_top];
 			const int nkeys = NUMKEYS(mp);
 			if (!nkeys || mc->mc_ki[mc->mc_top] >= nkeys) {
 				mc->mc_ki[mc->mc_top] = nkeys;
