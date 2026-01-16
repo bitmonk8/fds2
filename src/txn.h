@@ -155,8 +155,8 @@ constexpr bool operator!(TxnFlags a) noexcept {
 // Main transaction handle: tracks txn ID, environment, dirty/free pages, DB state arrays,
 // cursors, and nested transaction linkage. Read txns hold reader slot; write txns hold dirty list.
 struct FDS_txn {
-	FDS_txn		*mt_parent;		// parent of a nested txn
-	FDS_txn		*mt_child;		// nested txn under this txn (set with TxnFlags::HasChild)
+	fds::txn	*mt_parent;		// parent of a nested txn
+	fds::txn	*mt_child;		// nested txn under this txn (set with TxnFlags::HasChild)
 	fds::internal::pgno_t		mt_next_pgno;	// next unallocated page
 #ifdef FDS_VL32
 	fds::internal::pgno_t		mt_last_pgno;	// last written page
@@ -164,7 +164,7 @@ struct FDS_txn {
 	// Transaction ID - integers incrementing from 1. Only committed write txns increment.
 	// Aborted txn's ID may be reused by next writer.
 	fds::internal::txnid_t		mt_txnid;
-	FDS_db		*mt_env;		// the DB environment
+	fds::db		*mt_env;		// the DB environment
 	fds::internal::FDS_IDL		mt_free_pgs;	// pages that became unused during this txn
 	// Loose pages: unused pages that may be reused in this txn (linked via NEXT_LOOSE_PAGE)
 	fds::internal::FDS_page	*mt_loose_pgs;
@@ -179,7 +179,7 @@ struct FDS_txn {
 	FDS_dbx		*mt_dbxs;		// array of records for each DB known in env
 	fds::internal::FDS_dbi		*mt_dbs;	// array of FDS_dbi records for each known DB
 	unsigned int	*mt_dbiseqs;	// array of sequence numbers for each DB handle
-	FDS_cursor	**mt_cursors;	// write txns: array of cursors for each DB
+	fds::cursor	**mt_cursors;	// write txns: array of cursors for each DB
 	unsigned char	*mt_dbflags;	// array of flags for each DB
 #ifdef FDS_VL32
 	fds::internal::FDS_ID3L	mt_rpages;	// list of read-only pages (actually chunks)
@@ -273,25 +273,25 @@ enum {
  *----------------------------------------------------------------------------*/
 
 // Create a transaction for use with the environment
-int fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **txn);
+int fds_txn_begin(fds::db *env, fds::txn *parent, unsigned int flags, fds::txn **txn);
 
 // Commit all operations of a transaction into the database
-int fds_txn_commit(FDS_txn *txn);
+int fds_txn_commit(fds::txn *txn);
 
 // Abandon all operations of the transaction instead of saving them
-void fds_txn_abort(FDS_txn *txn);
+void fds_txn_abort(fds::txn *txn);
 
 // Reset a read-only transaction (keeps handle for reuse with fds_txn_renew)
-void fds_txn_reset(FDS_txn *txn);
+void fds_txn_reset(fds::txn *txn);
 
 // Renew a read-only transaction that was reset
-int fds_txn_renew(FDS_txn *txn);
+int fds_txn_renew(fds::txn *txn);
 
-// Return the transaction's FDS_db environment handle
-FDS_db *fds_txn_db(FDS_txn *txn);
+// Return the transaction's fds::db environment handle
+fds::db *fds_txn_db(fds::txn *txn);
 
 // Return the transaction's ID (snapshot ID for read txns, unique for write txns)
-fds::size_t fds_txn_id(FDS_txn *txn);
+fds::size_t fds_txn_id(fds::txn *txn);
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
@@ -300,33 +300,33 @@ fds::size_t fds_txn_id(FDS_txn *txn);
 namespace fds::internal {
 
 // End a transaction (may be called twice for readonly txns: reset, then abort)
-void txn_end(FDS_txn *txn, unsigned mode);
+void txn_end(fds::txn *txn, unsigned mode);
 
 // Common code for fds_txn_begin() and fds_txn_renew()
-int txn_renew0(FDS_txn *txn);
+int txn_renew0(fds::txn *txn);
 
 // Internal implementation of fds_txn_commit()
-int txn_commit_inner(FDS_txn *txn);
+int txn_commit_inner(fds::txn *txn);
 
 // Internal implementation of fds_txn_abort()
-void txn_abort_inner(FDS_txn *txn);
+void txn_abort_inner(fds::txn *txn);
 
 /*----------------------------------------------------------------------------
  * Database Handle Update Functions
  *----------------------------------------------------------------------------*/
 
 // Export or close DBI handles opened in this txn
-void dbis_update(FDS_txn *txn, int keep);
+void dbis_update(fds::txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
  * Cursor Management Functions (for transactions)
  *----------------------------------------------------------------------------*/
 
 // Back up parent txn's cursors, then grab the originals for tracking
-int cursor_shadow(FDS_txn *src, FDS_txn *dst);
+int cursor_shadow(fds::txn *src, fds::txn *dst);
 
 // Close this write txn's cursors, give parent txn's cursors back to parent
-void cursors_close(FDS_txn *txn, unsigned merge);
+void cursors_close(fds::txn *txn, unsigned merge);
 
 } // namespace fds::internal
 
