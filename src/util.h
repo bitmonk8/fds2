@@ -1,5 +1,5 @@
 // util.h
-// LMDB Utility Functions
+// FDS Utility Functions
 //
 // Error strings, comparison functions, and debug/assertion helpers.
 /*
@@ -67,7 +67,7 @@ int cmp_memnr(const fds::val *a, const fds::val *b);
  * Assertion Macros
  *
  * These macros expand to calls to assert_fail() which is defined in
- * mdb.cpp (because it needs access to the full FDS_db struct).
+ * mdb.cpp (because it needs access to the full fds::db struct).
  *============================================================================*/
 
 // assert(3) variant in cursor context
@@ -90,8 +90,8 @@ namespace fds::internal {
 // line: Line number where assertion failed.
 //
 // This function is defined in mdb.cpp because it requires access to
-// the full FDS_db struct definition (for me_assert_func callback).
-void assert_fail(FDS_db *env, const char *expr_txt,
+// the full fds::db struct definition (for me_assert_func callback).
+void assert_fail(fds::db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
 } // namespace fds::internal
 #else

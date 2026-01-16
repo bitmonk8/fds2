@@ -1,5 +1,5 @@
 // util.cpp
-// LMDB Utility Functions Implementation
+// FDS Utility Functions Implementation
 //
 // Error strings and comparison functions.
 /*
@@ -210,7 +210,7 @@ cmp_memnr(const fds::val *a, const fds::val *b)
  * Assertion Handling
  *
  * assert_fail() remains in mdb.cpp because it requires access to
- * the full FDS_db struct definition (for me_assert_func callback).
+ * the full fds::db struct definition (for me_assert_func callback).
  * The assert macros are defined in mdb_util.h and expand to calls to
  * assert_fail() which is declared in this header.
  *============================================================================*/
