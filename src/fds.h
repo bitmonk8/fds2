@@ -434,7 +434,7 @@ enum class CursorOp {
 
 #ifdef __cplusplus
 // Strongly-typed error codes for LMDB operations
-enum class error : int {
+enum class Error : int {
 	// Successful result
 	Success = 0,
 	// key/data pair already exists
@@ -482,7 +482,7 @@ enum class error : int {
 };
 
 // The last defined error code (enum value)
-constexpr error FDS_LAST_ERRCODE_VAL = error::Problem;
+constexpr Error FDS_LAST_ERRCODE_VAL = Error::Problem;
 #endif /* __cplusplus */
 
 // Backward-compatible macro aliases
@@ -1522,13 +1522,13 @@ namespace fds {
 // =============================================================================
 // C++ Type-Safe Flag Enums
 // =============================================================================
-// Type-safe enum classes for LMDB flags with bitwise operator support.
+// Type-safe enum classes for FDS flags with bitwise operator support.
 // These are only available in C++ compilation units.
 // Note: These are defined after extern "C" to support being included within
 // extern "C" blocks.
 
 // Database flags as type-safe enum class. Use bitwise operators to combine flags.
-enum class db_flags : unsigned int {
+enum class DbFlags : unsigned int {
 	None         = 0,
 	FixedMap     = 0x01,       // mmap at a fixed address (experimental)
 	NoSubDir     = 0x4000,     // no database directory
@@ -1544,30 +1544,30 @@ enum class db_flags : unsigned int {
 	PrevSnapshot = 0x2000000   // use the previous snapshot rather than the latest one
 };
 
-constexpr db_flags operator|(db_flags a, db_flags b) noexcept {
-	return static_cast<db_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr DbFlags operator|(DbFlags a, DbFlags b) noexcept {
+	return static_cast<DbFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr db_flags operator&(db_flags a, db_flags b) noexcept {
-	return static_cast<db_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr DbFlags operator&(DbFlags a, DbFlags b) noexcept {
+	return static_cast<DbFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr db_flags operator^(db_flags a, db_flags b) noexcept {
-	return static_cast<db_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr DbFlags operator^(DbFlags a, DbFlags b) noexcept {
+	return static_cast<DbFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr db_flags operator~(db_flags a) noexcept {
-	return static_cast<db_flags>(~static_cast<unsigned>(a));
+constexpr DbFlags operator~(DbFlags a) noexcept {
+	return static_cast<DbFlags>(~static_cast<unsigned>(a));
 }
-constexpr db_flags& operator|=(db_flags& a, db_flags b) noexcept {
+constexpr DbFlags& operator|=(DbFlags& a, DbFlags b) noexcept {
 	return a = a | b;
 }
-constexpr db_flags& operator&=(db_flags& a, db_flags b) noexcept {
+constexpr DbFlags& operator&=(DbFlags& a, DbFlags b) noexcept {
 	return a = a & b;
 }
-constexpr db_flags& operator^=(db_flags& a, db_flags b) noexcept {
+constexpr DbFlags& operator^=(DbFlags& a, DbFlags b) noexcept {
 	return a = a ^ b;
 }
 
 // Table open flags as type-safe enum class. Use bitwise operators to combine flags.
-enum class table_open_flags : unsigned int {
+enum class TableFlags : unsigned int {
 	None       = 0,
 	ReverseKey = 0x02,    // use reverse string keys
 	DupSort    = 0x04,    // use sorted duplicates
@@ -1578,30 +1578,30 @@ enum class table_open_flags : unsigned int {
 	Create     = 0x40000  // create table if not already existing
 };
 
-constexpr table_open_flags operator|(table_open_flags a, table_open_flags b) noexcept {
-	return static_cast<table_open_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr TableFlags operator|(TableFlags a, TableFlags b) noexcept {
+	return static_cast<TableFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr table_open_flags operator&(table_open_flags a, table_open_flags b) noexcept {
-	return static_cast<table_open_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr TableFlags operator&(TableFlags a, TableFlags b) noexcept {
+	return static_cast<TableFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr table_open_flags operator^(table_open_flags a, table_open_flags b) noexcept {
-	return static_cast<table_open_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr TableFlags operator^(TableFlags a, TableFlags b) noexcept {
+	return static_cast<TableFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr table_open_flags operator~(table_open_flags a) noexcept {
-	return static_cast<table_open_flags>(~static_cast<unsigned>(a));
+constexpr TableFlags operator~(TableFlags a) noexcept {
+	return static_cast<TableFlags>(~static_cast<unsigned>(a));
 }
-constexpr table_open_flags& operator|=(table_open_flags& a, table_open_flags b) noexcept {
+constexpr TableFlags& operator|=(TableFlags& a, TableFlags b) noexcept {
 	return a = a | b;
 }
-constexpr table_open_flags& operator&=(table_open_flags& a, table_open_flags b) noexcept {
+constexpr TableFlags& operator&=(TableFlags& a, TableFlags b) noexcept {
 	return a = a & b;
 }
-constexpr table_open_flags& operator^=(table_open_flags& a, table_open_flags b) noexcept {
+constexpr TableFlags& operator^=(TableFlags& a, TableFlags b) noexcept {
 	return a = a ^ b;
 }
 
 // Write flags as type-safe enum class. Use bitwise operators to combine flags.
-enum class write_flags : unsigned int {
+enum class WriteFlags : unsigned int {
 	None        = 0,
 	NoOverwrite = 0x10,    // For put: Don't write if the key already exists
 	NoDupData   = 0x20,    // For put: don't write if key/data pair exists; For del: remove all dups
@@ -1612,53 +1612,53 @@ enum class write_flags : unsigned int {
 	Multiple    = 0x80000  // Store multiple data items in one call. Only for DupFixed
 };
 
-constexpr write_flags operator|(write_flags a, write_flags b) noexcept {
-	return static_cast<write_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr WriteFlags operator|(WriteFlags a, WriteFlags b) noexcept {
+	return static_cast<WriteFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr write_flags operator&(write_flags a, write_flags b) noexcept {
-	return static_cast<write_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr WriteFlags operator&(WriteFlags a, WriteFlags b) noexcept {
+	return static_cast<WriteFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr write_flags operator^(write_flags a, write_flags b) noexcept {
-	return static_cast<write_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr WriteFlags operator^(WriteFlags a, WriteFlags b) noexcept {
+	return static_cast<WriteFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr write_flags operator~(write_flags a) noexcept {
-	return static_cast<write_flags>(~static_cast<unsigned>(a));
+constexpr WriteFlags operator~(WriteFlags a) noexcept {
+	return static_cast<WriteFlags>(~static_cast<unsigned>(a));
 }
-constexpr write_flags& operator|=(write_flags& a, write_flags b) noexcept {
+constexpr WriteFlags& operator|=(WriteFlags& a, WriteFlags b) noexcept {
 	return a = a | b;
 }
-constexpr write_flags& operator&=(write_flags& a, write_flags b) noexcept {
+constexpr WriteFlags& operator&=(WriteFlags& a, WriteFlags b) noexcept {
 	return a = a & b;
 }
-constexpr write_flags& operator^=(write_flags& a, write_flags b) noexcept {
+constexpr WriteFlags& operator^=(WriteFlags& a, WriteFlags b) noexcept {
 	return a = a ^ b;
 }
 
 // Copy flags as type-safe enum class. Use bitwise operators to combine flags.
-enum class copy_flags : unsigned int {
+enum class CopyFlags : unsigned int {
 	None    = 0,
 	Compact = 0x01  // Compacting copy: Omit free space from copy, and renumber all pages sequentially
 };
 
-constexpr copy_flags operator|(copy_flags a, copy_flags b) noexcept {
-	return static_cast<copy_flags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+constexpr CopyFlags operator|(CopyFlags a, CopyFlags b) noexcept {
+	return static_cast<CopyFlags>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-constexpr copy_flags operator&(copy_flags a, copy_flags b) noexcept {
-	return static_cast<copy_flags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
+constexpr CopyFlags operator&(CopyFlags a, CopyFlags b) noexcept {
+	return static_cast<CopyFlags>(static_cast<unsigned>(a) & static_cast<unsigned>(b));
 }
-constexpr copy_flags operator^(copy_flags a, copy_flags b) noexcept {
-	return static_cast<copy_flags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
+constexpr CopyFlags operator^(CopyFlags a, CopyFlags b) noexcept {
+	return static_cast<CopyFlags>(static_cast<unsigned>(a) ^ static_cast<unsigned>(b));
 }
-constexpr copy_flags operator~(copy_flags a) noexcept {
-	return static_cast<copy_flags>(~static_cast<unsigned>(a));
+constexpr CopyFlags operator~(CopyFlags a) noexcept {
+	return static_cast<CopyFlags>(~static_cast<unsigned>(a));
 }
-constexpr copy_flags& operator|=(copy_flags& a, copy_flags b) noexcept {
+constexpr CopyFlags& operator|=(CopyFlags& a, CopyFlags b) noexcept {
 	return a = a | b;
 }
-constexpr copy_flags& operator&=(copy_flags& a, copy_flags b) noexcept {
+constexpr CopyFlags& operator&=(CopyFlags& a, CopyFlags b) noexcept {
 	return a = a & b;
 }
-constexpr copy_flags& operator^=(copy_flags& a, copy_flags b) noexcept {
+constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 	return a = a ^ b;
 }
 
