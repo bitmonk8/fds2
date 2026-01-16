@@ -309,7 +309,7 @@ void cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
 } // namespace fds::internal
 
 // Backward compatibility using declarations for cursor functions
-using fds::internal::FDS_xcursor;
+// Note: FDS_xcursor removed - use fds::internal::FDS_xcursor
 /* Note: node_search and node_read are declared in node.h */
 
 namespace fds::internal {

@@ -30,7 +30,7 @@
 
 struct FDS_cursor;
 namespace fds::internal { struct FDS_xcursor; }
-using fds::internal::FDS_xcursor;
+// Note: FDS_xcursor using declaration removed - use fds::internal::FDS_xcursor
 struct FDS_db;
 
 // Bring internal types into scope for FDS_txn, FDS_pgstate structures

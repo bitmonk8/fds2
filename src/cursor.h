@@ -145,7 +145,7 @@ using fds::internal::CursorFlags;
 	FDS_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
 	if ((mn).mc_flags & CursorFlags::Sub) { \
 		dummy.mc_flags = static_cast<unsigned>(CursorFlags::Initialized); \
-		dummy.mc_xcursor = (FDS_xcursor *)&(mn);	\
+		dummy.mc_xcursor = (fds::internal::FDS_xcursor *)&(mn);	\
 		tracked = &dummy; \
 	} else { \
 		tracked = &(mn); \
@@ -177,7 +177,7 @@ struct FDS_cursor {
 	/** Backup of the original cursor if this cursor is a shadow */
 	FDS_cursor	*mc_backup;
 	/** Context used for databases with #FDS_DUPSORT, otherwise NULL */
-	struct FDS_xcursor	*mc_xcursor;
+	struct fds::internal::FDS_xcursor	*mc_xcursor;
 	/** The transaction that owns this cursor */
 	FDS_txn		*mc_txn;
 	/** The database handle this cursor operates on */

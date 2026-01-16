@@ -1761,10 +1761,10 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 		return EINVAL;
 
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
-		size += sizeof(FDS_xcursor);
+		size += sizeof(fds::internal::FDS_xcursor);
 
 	if ((mc = (FDS_cursor *)malloc(size)) != nullptr) {
-		fds::internal::cursor_init(mc, txn, dbi, (FDS_xcursor *)(mc + 1));
+		fds::internal::cursor_init(mc, txn, dbi, (fds::internal::FDS_xcursor *)(mc + 1));
 		if (txn->mt_cursors) {
 			mc->mc_next = txn->mt_cursors[dbi];
 			txn->mt_cursors[dbi] = mc;
