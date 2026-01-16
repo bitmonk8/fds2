@@ -1,4 +1,4 @@
-/* sample-mdb.txt - MDB toy/sample
+/* sample-fds.txt - FDS sample
  *
  * Do a line-by-line comparison of this and sample-bdb.txt
  */
@@ -20,19 +20,19 @@
 int main(int argc,char * argv[])
 {
 	int rc;
-	FDS_db *env;
-	FDS_tid dbi;
-	FDS_val key, data;
-	FDS_txn *txn;
-	FDS_cursor *cursor;
+	fds::db *env;
+	fds::tid dbi;
+	fds::val key, data;
+	fds::txn *txn;
+	fds::cursor *cursor;
 	char sval[32];
 
 	/* Note: Most error checking omitted for simplicity */
 
-	rc = fds_db_create(&env);
-	rc = fds_db_open(env, "./testdb", 0, 0664);
-	rc = fds_txn_begin(env, NULL, 0, &txn);
-	rc = fds_table_open(txn, NULL, 0, &dbi);
+	rc = fds::db_create(&env);
+	rc = fds::db_open(env, "./testdb", 0, 0664);
+	rc = fds::txn_begin(env, NULL, 0, &txn);
+	rc = fds::table_open(txn, NULL, 0, &dbi);
 
 	key.mv_size = sizeof(int);
 	key.mv_data = sval;
@@ -40,23 +40,23 @@ int main(int argc,char * argv[])
 	data.mv_data = sval;
 
 	sprintf(sval, "%03x %d foo bar", 32, 3141592);
-	rc = fds_put(txn, dbi, &key, &data, 0);
-	rc = fds_txn_commit(txn);
+	rc = fds::put(txn, dbi, &key, &data, 0);
+	rc = fds::txn_commit(txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_commit: (%d) %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::txn_commit: (%d) %s\n", rc, fds::strerror(rc));
 		goto leave;
 	}
-	rc = fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
-	rc = fds_cursor_open(txn, dbi, &cursor);
-	while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == 0) {
+	rc = fds::txn_begin(env, NULL, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	rc = fds::cursor_open(txn, dbi, &cursor);
+	while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
 		printf("key: %p %.*s, data: %p %.*s\n",
 			key.mv_data,  (int) key.mv_size,  (char *) key.mv_data,
 			data.mv_data, (int) data.mv_size, (char *) data.mv_data);
 	}
-	fds_cursor_close(cursor);
-	fds_txn_abort(txn);
+	fds::cursor_close(cursor);
+	fds::txn_abort(txn);
 leave:
-	fds_table_close(env, dbi);
-	fds_db_close(env);
+	fds::table_close(env, dbi);
+	fds::db_close(env);
 	return 0;
 }

@@ -110,7 +110,7 @@ def cmd_test(args):
         output_shown = False
         if info["needs_testdb"]:
             # Legacy tests need a testdb directory in their working directory
-            with tempfile.TemporaryDirectory(prefix=f"lmdb_{name}_") as temp_dir:
+            with tempfile.TemporaryDirectory(prefix=f"fds_{name}_") as temp_dir:
                 testdb_dir = Path(temp_dir) / "testdb"
                 testdb_dir.mkdir()
                 result = subprocess.run(

@@ -245,7 +245,7 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 	FDS_VERINT(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH)
 
 // A stringifier for the version info
-#define FDS_VERSTR(a,b,c,d)	"LMDB " #a "." #b "." #c ": (" d ")"
+#define FDS_VERSTR(a,b,c,d)	"FDS " #a "." #b "." #c ": (" d ")"
 
 // A helper for the stringifier macro
 #define FDS_VERFOO(a,b,c,d)	FDS_VERSTR(a,b,c,d)

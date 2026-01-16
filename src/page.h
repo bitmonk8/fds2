@@ -303,7 +303,7 @@ void cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
 namespace fds::internal {
 
 /*----------------------------------------------------------------------------
- * Page Allocation Functions (implemented in core.cpp)
+ * Page Allocation Functions (implemented in page.cpp)
  *----------------------------------------------------------------------------*/
 
 // Allocate memory for a page.
@@ -329,7 +329,7 @@ void dlist_free(FDS_txn *txn);
 void page_copy(FDS_page *dst, FDS_page *src, unsigned int psize);
 
 /*----------------------------------------------------------------------------
- * Page State Management Functions (implemented in core.cpp)
+ * Page State Management Functions (implemented in page.cpp)
  *----------------------------------------------------------------------------*/
 
 // Mark a page as dirty.
@@ -362,7 +362,7 @@ int page_loose(FDS_cursor *mc, FDS_page *mp);
 int page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **mp, int *lvl);
 
 /*----------------------------------------------------------------------------
- * Page Spill/Unspill Functions (implemented in core.cpp)
+ * Page Spill/Unspill Functions (implemented in page.cpp)
  *----------------------------------------------------------------------------*/
 
 // Find a page in the spill list and make it writable.
@@ -383,7 +383,7 @@ int page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
 int page_flush(FDS_txn *txn, int keep);
 
 /*----------------------------------------------------------------------------
- * Helper Functions (implemented in core.cpp)
+ * Helper Functions (implemented in page.cpp)
  *----------------------------------------------------------------------------*/
 
 // Keep or mark pages for spilling.
