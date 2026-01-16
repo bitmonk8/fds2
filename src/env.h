@@ -64,8 +64,8 @@ struct FDS_db {
 	fds::internal::FDS_txninfo	*me_txns;		// The memory map of the lock file or NULL
 	fds::internal::FDS_meta	*me_metas[fds::internal::NUM_METAS];	// Pointers to the two meta pages
 	void		*me_pbuf;		// Scratch area for DUPSORT put()
-	FDS_txn		*me_txn;		// Current write transaction
-	FDS_txn		*me_txn0;		// Prealloc'd write transaction
+	fds::txn	*me_txn;		// Current write transaction
+	fds::txn	*me_txn0;		// Prealloc'd write transaction
 	fds::size_t	me_mapsize;		// Size of the data memory map
 	FDS_OFF_T	me_size;		// Current file size
 	fds::internal::pgno_t		me_maxpg;		// me_mapsize / me_psize
@@ -184,7 +184,7 @@ namespace fds::internal {
 //   op: The operation (Pidset or Pidcheck).
 //   pid: The process ID to set/check.
 // Returns: 0 on success/process dead, non-zero on error/process alive.
-int reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
+int reader_pid(fds::db *env, enum Pidlock_op op, FDS_PID_T pid);
 
 /*============================================================================
  * Environment Flags
@@ -284,7 +284,7 @@ int fname_init(const char *path, unsigned envflags, FDS_name *fname);
 // mode: The Unix permissions for the file, if we create it
 // res: [out] Resulting file handle
 // Returns: 0 on success, non-zero on failure
-int fopen(const FDS_db *env, FDS_name *fname,
+int fopen(const fds::db *env, FDS_name *fname,
 	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res);
 
@@ -298,7 +298,7 @@ int fsize(HANDLE fd, fds::size_t *size);
 // env: The environment handle
 // addr: The address to map at (or NULL)
 // Returns: 0 on success, non-zero on failure
-int db_map(FDS_db *env, void *addr);
+int db_map(fds::db *env, void *addr);
 
 #ifdef _WIN32
 // Map a result from an NTAPI call to WIN32.
@@ -318,13 +318,13 @@ int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
 // force: Force a synchronous flush even if FDS_NOSYNC is set
 // numpgs: Number of pages to sync
 // Returns: 0 on success, non-zero on failure
-int db_sync0(FDS_db *env, int force, pgno_t numpgs);
+int db_sync0(fds::db *env, int force, pgno_t numpgs);
 
 // Write transaction meta data to commit the transaction.
 // Called by fds_txn_commit.
 // txn: The transaction handle
 // Returns: 0 on success, non-zero on failure
-int db_write_meta(FDS_txn *txn);
+int db_write_meta(fds::txn *txn);
 
 /*============================================================================
  * Locking and Setup Function Declarations
@@ -339,14 +339,14 @@ void db_reader_dest(void *ptr);
 // env: The environment handle
 // excl: [in,out] Lock state: -1 none, 0 shared, 1 exclusive
 // Returns: 0 on success, non-zero on failure
-int db_share_locks(FDS_db *env, int *excl);
+int db_share_locks(fds::db *env, int *excl);
 
 // Try to get exclusive lock, otherwise shared.
 // Maintains *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
 // env: The environment handle
 // excl: [in,out] Lock state: -1 none, 0 shared, 1 exclusive
 // Returns: 0 on success, non-zero on failure
-int db_excl_lock(FDS_db *env, int *excl);
+int db_excl_lock(fds::db *env, int *excl);
 
 // Open and/or initialize the lock region for the environment.
 // env: The LMDB environment
@@ -354,7 +354,7 @@ int db_excl_lock(FDS_db *env, int *excl);
 // mode: The Unix permissions for the file, if we create it
 // excl: [in,out] In -1, out lock type: -1 none, 0 shared, 1 exclusive
 // Returns: 0 on success, non-zero on failure
-int db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
+int db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl);
 
 /*============================================================================
  * MUTEXNAME Macro - used by locking functions and fds_db_close
@@ -376,7 +376,7 @@ int db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
 // env: The environment handle
 // prev: Whether to use the previous (backup) meta page
 // Returns: 0 on success, non-zero on failure
-int db_open2(FDS_db *env, int prev);
+int db_open2(fds::db *env, int prev);
 
 } // namespace fds::internal (before Windows TLS globals)
 
@@ -410,7 +410,7 @@ namespace fds::internal {
 // db: The FDS_dbi record containing the stats to return
 // arg: [out] Address of a fds::stat structure to receive the stats
 // Returns: 0, this function always succeeds
-int table_stat0(FDS_db *env, FDS_dbi *db, fds::stat *arg);
+int table_stat0(fds::db *env, FDS_dbi *db, fds::stat *arg);
 
 /*============================================================================
  * Reader Management Function Declarations
@@ -427,7 +427,7 @@ int pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
 // rlocked: Whether caller already holds the reader mutex
 // dead: [out] Number of stale readers cleared
 // Returns: 0 on success, non-zero on failure
-int reader_check0(FDS_db *env, int rlocked, int *dead);
+int reader_check0(fds::db *env, int rlocked, int *dead);
 
 } // namespace fds::internal
 
@@ -435,5 +435,5 @@ int reader_check0(FDS_db *env, int rlocked, int *dead);
  * Backward Compatibility - bring internal functions into global scope
  *============================================================================*/
 
-// Note: FDS_db is NOT in namespace - it's part of public API (declared in fds.h)
+// Note: struct FDS_db is at global scope - fds::db is the typedef alias (declared in fds.h)
 
