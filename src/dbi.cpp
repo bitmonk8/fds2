@@ -78,10 +78,12 @@ default_cmp(FDS_txn *txn, fds::tid dbi)
  * Database Open/Close Operations
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Open named database within environment, creating if requested
 // Public: Returns FDS_SUCCESS with *dbi set, or FDS_DBS_FULL, FDS_INCOMPATIBLE, FDS_NOTFOUND
 // Internal: Searches MAIN_TID for DB record; allocates slot in txn arrays; sets default comparators
-int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, fds::tid *dbi)
+int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 {
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
@@ -202,7 +204,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, fds::tid 
 // Purpose: Close database handle, invalidating it across all transactions
 // Public: Only for named DBs (dbi >= CORE_DBS); safe to call multiple times
 // Internal: Frees name string, clears dbx entry, increments sequence to invalidate cached handles
-void fds_table_close(FDS_db *env, fds::tid dbi)
+void table_close(db *env, tid dbi)
 {
 	if (dbi < CORE_DBS || dbi >= env->me_maxdbs)
 		return;
@@ -221,7 +223,7 @@ void fds_table_close(FDS_db *env, fds::tid dbi)
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
 // Public: Returns FDS_SUCCESS with *flags set, or EINVAL if DBI invalid
 // Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
-int fds_table_flags(FDS_txn *txn, fds::tid dbi, unsigned int *flags)
+int table_flags(txn *txn, tid dbi, unsigned int *flags)
 {
 	/* We could return the flags for the FREE_TID too but what's the point? */
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
@@ -238,7 +240,7 @@ int fds_table_flags(FDS_txn *txn, fds::tid dbi, unsigned int *flags)
 // Public: Returns FDS_SUCCESS with arg populated, or EINVAL/FDS_BAD_TXN
 // Internal: Handles stale DBs by re-reading root via cursor; delegates to table_stat0
 int ESECT
-fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg)
+table_stat(txn *txn, tid dbi, stat *arg)
 {
 	if (!arg || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
@@ -262,7 +264,7 @@ fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg)
 // Purpose: Set custom key comparison function for database
 // Public: Returns FDS_SUCCESS or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
-int fds_set_compare(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp)
+int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -274,7 +276,7 @@ int fds_set_compare(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp)
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
 // Public: Returns FDS_SUCCESS or EINVAL; only effective for databases with FDS_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
-int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp)
+int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -286,7 +288,7 @@ int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp)
 // Purpose: Set relocation callback for fixed-address database items
 // Public: Returns FDS_SUCCESS or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
-int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, fds::rel_func *rel)
+int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -298,7 +300,7 @@ int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, fds::rel_func *rel)
 // Purpose: Set context pointer passed to relocation callback
 // Public: Returns FDS_SUCCESS or EINVAL; used with fds_set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
-int fds_set_relctx(FDS_txn *txn, fds::tid dbi, void *ctx)
+int set_relctx(txn *txn, tid dbi, void *ctx)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -306,6 +308,8 @@ int fds_set_relctx(FDS_txn *txn, fds::tid dbi, void *ctx)
 	txn->mt_dbxs[dbi].md_relctx = ctx;
 	return FDS_SUCCESS;
 }
+
+} // namespace fds
 
 /*============================================================================
  * Database Drop Operations
@@ -438,10 +442,12 @@ table_drop0(FDS_cursor *mc, int subs)
 
 } // namespace fds::internal
 
+namespace fds {
+
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns FDS_SUCCESS or error
 // Internal: Opens cursor, calls table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
-int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del)
+int table_drop(txn *txn, tid dbi, int del)
 {
 	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -453,12 +459,12 @@ int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del)
 		return FDS_BAD_DBI;
 
 	FDS_cursor *mc = nullptr;
-	int rc = fds_cursor_open(txn, dbi, &mc);
+	int rc = cursor_open(txn, dbi, &mc);
 	if (rc)
 		return rc;
 
 	auto cursor_guard = fds::internal::make_scope_exit([&]{
-		fds_cursor_close(mc);
+		cursor_close(mc);
 	});
 
 	FDS_TRACE(("%u, %d", dbi, del));
@@ -474,7 +480,7 @@ int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del)
 		rc = del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, fromNodeFlags(NodeFlags::SubData));
 		if (!rc) {
 			txn->mt_dbflags[dbi] = static_cast<unsigned char>(DbStateFlags::Stale);
-			fds_table_close(txn->mt_env, dbi);
+			table_close(txn->mt_env, dbi);
 		} else {
 			txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		}
@@ -492,6 +498,8 @@ int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del)
 	}
 	return rc;
 }
+
+} // namespace fds
 
 /*============================================================================
  * Internal Delete Operation
@@ -546,3 +554,43 @@ del0(FDS_txn *txn, fds::tid dbi,
 }
 
 } // namespace fds::internal
+
+// ============================================================================
+// Backward-Compatible Wrapper Functions
+// ============================================================================
+
+int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, fds::tid *dbi) {
+	return fds::table_open(txn, name, flags, dbi);
+}
+
+void fds_table_close(FDS_db *env, fds::tid dbi) {
+	fds::table_close(env, dbi);
+}
+
+int fds_table_flags(FDS_txn *txn, fds::tid dbi, unsigned int *flags) {
+	return fds::table_flags(txn, dbi, flags);
+}
+
+int fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg) {
+	return fds::table_stat(txn, dbi, arg);
+}
+
+int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del) {
+	return fds::table_drop(txn, dbi, del);
+}
+
+int fds_set_compare(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp) {
+	return fds::set_compare(txn, dbi, cmp);
+}
+
+int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp) {
+	return fds::set_dupsort(txn, dbi, cmp);
+}
+
+int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, fds::rel_func *rel) {
+	return fds::set_relfunc(txn, dbi, rel);
+}
+
+int fds_set_relctx(FDS_txn *txn, fds::tid dbi, void *ctx) {
+	return fds::set_relctx(txn, dbi, ctx);
+}

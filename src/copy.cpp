@@ -400,7 +400,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 	guard.thread_started = true;
 
 	FDS_txn* txn = nullptr;
-	rc = fds_txn_begin(env, nullptr, FDS_RDONLY, &txn);
+	rc = fds::txn_begin(env, nullptr, FDS_RDONLY, &txn);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
@@ -434,7 +434,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 		fds::val key = {};
 		fds::val data = {};
 		cursor_init(&mc, txn, FREE_TID, nullptr);
-		while ((rc = fds_cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
+		while ((rc = fds::cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 			freecount += *(FDS_ID *)data.mv_data;
 		if (rc != FDS_NOTFOUND) {
 			my.mc_error.store(rc, std::memory_order_relaxed);
@@ -487,7 +487,7 @@ db_copyfd0(FDS_db *env, HANDLE fd)
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
 	FDS_txn* txn = nullptr;
-	int rc = fds_txn_begin(env, nullptr, FDS_RDONLY, &txn);
+	int rc = fds::txn_begin(env, nullptr, FDS_RDONLY, &txn);
 	if (rc)
 		return rc;
 
@@ -584,11 +584,13 @@ db_copyfd0(FDS_db *env, HANDLE fd)
 
 } // namespace fds::internal
 
+namespace fds {
+
 // Purpose: Copy environment to file descriptor with optional compaction
 // Public: Entry point for fd-based copy; FDS_CP_COMPACT flag selects compacting vs direct copy
 // Internal: Dispatches to db_copyfd1 (compact) or db_copyfd0 (direct) based on flags
 int ESECT
-fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
+db_copyfd2(db *env, HANDLE fd, unsigned int flags)
 {
 	if (flags & FDS_CP_COMPACT)
 		return fds::internal::db_copyfd1(env, fd);
@@ -597,19 +599,19 @@ fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags)
 }
 
 // Purpose: Copy environment to file descriptor without compaction
-// Public: Convenience wrapper for fds_db_copyfd2(env, fd, 0)
-// Internal: Delegates to fds_db_copyfd2 with flags=0
+// Public: Convenience wrapper for db_copyfd2(env, fd, 0)
+// Internal: Delegates to db_copyfd2 with flags=0
 int ESECT
-fds_db_copyfd(FDS_db *env, HANDLE fd)
+db_copyfd(db *env, HANDLE fd)
 {
-	return fds_db_copyfd2(env, fd, 0);
+	return db_copyfd2(env, fd, 0);
 }
 
 // Purpose: Copy environment to filesystem path with optional compaction
 // Public: Primary path-based copy API; creates file at path, FDS_CP_COMPACT for compaction
-// Internal: Opens destination file (mode 0666), delegates to fds_db_copyfd2, closes fd
+// Internal: Opens destination file (mode 0666), delegates to db_copyfd2, closes fd
 int ESECT
-fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
+db_copy2(db *env, const char *path, unsigned int flags)
 {
 	FDS_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
@@ -620,7 +622,7 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 		fds_fname_destroy(fname);
 	}
 	if (rc == FDS_SUCCESS) {
-		rc = fds_db_copyfd2(env, newfd, flags);
+		rc = db_copyfd2(env, newfd, flags);
 		if (close(newfd) < 0 && rc == FDS_SUCCESS)
 			rc = ErrCode();
 	}
@@ -628,10 +630,29 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 }
 
 // Purpose: Copy environment to filesystem path without compaction
-// Public: Convenience wrapper for fds_db_copy2(env, path, 0)
-// Internal: Delegates to fds_db_copy2 with flags=0
+// Public: Convenience wrapper for db_copy2(env, path, 0)
+// Internal: Delegates to db_copy2 with flags=0
 int ESECT
-fds_db_copy(FDS_db *env, const char *path)
+db_copy(db *env, const char *path)
 {
-	return fds_db_copy2(env, path, 0);
+	return db_copy2(env, path, 0);
+}
+
+} // namespace fds
+
+// Backward-compatible wrappers
+int fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags) {
+	return fds::db_copyfd2(env, fd, flags);
+}
+
+int fds_db_copyfd(FDS_db *env, HANDLE fd) {
+	return fds::db_copyfd(env, fd);
+}
+
+int fds_db_copy2(FDS_db *env, const char *path, unsigned int flags) {
+	return fds::db_copy2(env, path, flags);
+}
+
+int fds_db_copy(FDS_db *env, const char *path) {
+	return fds::db_copy(env, path);
 }

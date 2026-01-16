@@ -676,12 +676,13 @@ cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data)
  * Public Get Function
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Main public interface for cursor positioning and data retrieval
 // Public: Dispatches to appropriate handler based on op (FIRST, NEXT, SET, etc.)
 // Internal: Switch on op routes to cursor_first/next/prev/set/last; handles DUPSORT ops
 int
-fds_cursor_get(FDS_cursor *mc, fds::val *key, fds::val *data,
-    fds::CursorOp op)
+cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 {
 	int rc;
 	int exact = 0;
@@ -714,7 +715,7 @@ fds_cursor_get(FDS_cursor *mc, fds::val *key, fds::val *data,
 				fds::internal::FDS_GET_KEY(leaf, key);
 				if (data) {
 					if (fds::internal::nodeIsDupData(leaf)) {
-						rc = fds_cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, fds::CursorOp::GetCurrent);
+						rc = cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, CursorOp::GetCurrent);
 					} else {
 						rc = fds::internal::node_read(mc, leaf, data);
 					}
@@ -865,6 +866,13 @@ fetchm:
 		mc->mc_flags ^= fds::internal::CursorFlags::Del;
 
 	return rc;
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+int fds_cursor_get(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
+	return fds::cursor_get(mc, key, data, op);
 }
 
 namespace fds::internal {
@@ -1448,12 +1456,13 @@ bad_sub:
 
 } // namespace fds::internal
 
+namespace fds {
+
 // Purpose: Public wrapper for cursor_put_inner with debug tracing
 // Public: Store key/data pair; flags control overwrite, append, reserve behavior
 // Internal: Delegates to cursor_put_inner; adds FDS_TRACE logging
 int
-fds_cursor_put(FDS_cursor *mc, fds::val *key, fds::val *data,
-    unsigned int flags)
+cursor_put(cursor *mc, val *key, val *data, unsigned int flags)
 {
 	DKBUF;
 	DDBUF;
@@ -1462,6 +1471,13 @@ fds_cursor_put(FDS_cursor *mc, fds::val *key, fds::val *data,
 		mc, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
 			data ? dval(mc->mc_txn, mc->mc_dbi, data, dbuf):"", flags));
 	return rc;
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+int fds_cursor_put(FDS_cursor *mc, fds::val *key, fds::val *data, unsigned int flags) {
+	return fds::cursor_put(mc, key, data, flags);
 }
 
 namespace fds::internal {
@@ -1578,15 +1594,24 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 
 } // namespace fds::internal
 
+namespace fds {
+
 // Purpose: Public wrapper for cursor_del_inner with debug tracing
 // Public: Delete current item; FDS_NODUPDATA deletes all duplicates for key
 // Internal: Delegates to cursor_del_inner; adds FDS_TRACE logging
 int
-fds_cursor_del(FDS_cursor *mc, unsigned int flags)
+cursor_del(cursor *mc, unsigned int flags)
 {
 	FDS_TRACE(("%p, %u",
 		mc, flags));
 	return fds::internal::cursor_del_inner(mc, flags);
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+int fds_cursor_del(FDS_cursor *mc, unsigned int flags) {
+	return fds::cursor_del(mc, flags);
 }
 
 namespace fds::internal {
@@ -1734,14 +1759,16 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx)
 
 } // namespace fds::internal
 
+namespace fds {
+
 // Purpose: Allocate and initialize cursor for database access
 // Public: Returns FDS_SUCCESS with *ret set, EINVAL, ENOMEM, or FDS_BAD_TXN
 // Internal: Allocates cursor+xcursor together; links into txn->mt_cursors for write txns
 int
-fds_cursor_open(FDS_txn *txn, fds::tid dbi, FDS_cursor **ret)
+cursor_open(txn *txn, tid dbi, cursor **ret)
 {
-	FDS_cursor	*mc;
-	size_t size = sizeof(FDS_cursor);
+	cursor *mc;
+	size_t size = sizeof(cursor);
 
 	if (!ret || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
 		return EINVAL;
@@ -1755,7 +1782,7 @@ fds_cursor_open(FDS_txn *txn, fds::tid dbi, FDS_cursor **ret)
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
 		size += sizeof(fds::internal::FDS_xcursor);
 
-	if ((mc = (FDS_cursor *)malloc(size)) != nullptr) {
+	if ((mc = (cursor *)malloc(size)) != nullptr) {
 		fds::internal::cursor_init(mc, txn, dbi, (fds::internal::FDS_xcursor *)(mc + 1));
 		if (txn->mt_cursors) {
 			mc->mc_next = txn->mt_cursors[dbi];
@@ -1776,7 +1803,7 @@ fds_cursor_open(FDS_txn *txn, fds::tid dbi, FDS_cursor **ret)
 // Public: Returns FDS_SUCCESS or EINVAL; cursor must not be tracked (untracked read cursors only)
 // Internal: Re-initializes cursor state while keeping allocated memory
 int
-fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
+cursor_renew(txn *txn, cursor *mc)
 {
 	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
 		return EINVAL;
@@ -1796,7 +1823,7 @@ fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 // Public: Returns FDS_SUCCESS with *countp set, or FDS_INCOMPATIBLE if not DUPSORT
 // Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
 int
-fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
+cursor_count(cursor *mc, size_t *countp)
 {
 	if (mc == nullptr || countp == nullptr)
 		return EINVAL;
@@ -1835,7 +1862,7 @@ fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 // Public: Safe to call with NULL; cursor memory freed unless it's a backup cursor
 // Internal: Unrefs pages in VL32 mode; unlinks from txn->mt_cursors if tracked
 void
-fds_cursor_close(FDS_cursor *mc)
+cursor_close(cursor *mc)
 {
 	FDS_TRACE(("%p", mc));
 	if (mc) {
@@ -1847,7 +1874,7 @@ fds_cursor_close(FDS_cursor *mc)
 		 * so do not peek inside it.  Only write txns track cursors.
 		 */
 		if ((mc->mc_flags & fds::internal::CursorFlags::Untrack) && mc->mc_txn->mt_cursors) {
-			FDS_cursor **prev = &mc->mc_txn->mt_cursors[mc->mc_dbi];
+			cursor **prev = &mc->mc_txn->mt_cursors[mc->mc_dbi];
 			while (*prev && *prev != mc) prev = &(*prev)->mc_next;
 			if (*prev == mc)
 				*prev = mc->mc_next;
@@ -1858,8 +1885,8 @@ fds_cursor_close(FDS_cursor *mc)
 
 // Purpose: Get transaction handle associated with cursor
 // Public: Returns mc_txn pointer or NULL if cursor is NULL
-FDS_txn *
-fds_cursor_txn(FDS_cursor *mc)
+txn *
+cursor_txn(cursor *mc)
 {
 	if (!mc) return nullptr;
 	return mc->mc_txn;
@@ -1867,10 +1894,37 @@ fds_cursor_txn(FDS_cursor *mc)
 
 // Purpose: Get database handle associated with cursor
 // Public: Returns mc_dbi index; undefined behavior if cursor is NULL
-fds::tid
-fds_cursor_tid(FDS_cursor *mc)
+tid
+cursor_tid(cursor *mc)
 {
 	return mc->mc_dbi;
+}
+
+} // namespace fds
+
+// Backward-compatible wrappers
+int fds_cursor_open(FDS_txn *txn, fds::tid dbi, FDS_cursor **ret) {
+	return fds::cursor_open(txn, dbi, ret);
+}
+
+int fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc) {
+	return fds::cursor_renew(txn, mc);
+}
+
+int fds_cursor_count(FDS_cursor *mc, fds::size_t *countp) {
+	return fds::cursor_count(mc, countp);
+}
+
+void fds_cursor_close(FDS_cursor *mc) {
+	fds::cursor_close(mc);
+}
+
+FDS_txn* fds_cursor_txn(FDS_cursor *mc) {
+	return fds::cursor_txn(mc);
+}
+
+fds::tid fds_cursor_tid(FDS_cursor *mc) {
+	return fds::cursor_tid(mc);
 }
 
 /*============================================================================

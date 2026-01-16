@@ -48,11 +48,13 @@ const char *const fds_errstr[] = {
 };
 } // anonymous namespace
 
+namespace fds {
+
 // Purpose: Convert FDS or system error code to human-readable string
 // Public: Thread-safe on POSIX; Windows uses static buffer (4KB stack padding hack)
 // Internal: LMDB errors from fds_errstr table; system errors via strerror/FormatMessageA
 char *
-fds_strerror(int err)
+errstr(int err)
 {
 #ifdef _WIN32
 	// HACK: pad 4KB on stack over the buf. Return system msgs in buf.
@@ -100,6 +102,13 @@ fds_strerror(int err)
 		return (char *)"Invalid error code";
 	return strerror(err);
 #endif
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+char* fds_strerror(int err) {
+	return fds::errstr(err);
 }
 
 /*============================================================================

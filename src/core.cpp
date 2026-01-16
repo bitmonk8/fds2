@@ -125,11 +125,13 @@ namespace fds::internal {
 
 } // namespace fds::internal
 
+namespace fds {
+
 // Purpose: Compare two key values using the database's configured key comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via fds_set_compare() or default.
 // Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
 int
-fds_cmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
+cmp(txn *txn, tid dbi, const val *a, const val *b)
 {
 	return txn->mt_dbxs[dbi].md_cmp(a, b);
 }
@@ -140,12 +142,23 @@ fds_cmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
 // Internal: Special handling for FDS_INTEGERDUP: switches to cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
-fds_dcmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
+dcmp(txn *txn, tid dbi, const val *a, const val *b)
 {
-	fds::cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
+	cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
 		dcmp = cmp_clong;
 	return dcmp(a, b);
+}
+
+} // namespace fds
+
+// Backward-compatible wrappers
+int fds_cmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
+	return fds::cmp(txn, dbi, a, b);
+}
+
+int fds_dcmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
+	return fds::dcmp(txn, dbi, a, b);
 }
 
 namespace fds::internal {
@@ -551,7 +564,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 
 } // namespace fds::internal
 
-// fds_get is PUBLIC API - remains at global scope
+namespace fds {
 
 // Purpose: Retrieve the data associated with a key from a database.
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
@@ -560,8 +573,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 // Internal: Uses temporary cursor with cursor_set(CursorOp::Set). Cursor is stack-allocated with xcursor
 //   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
 int
-fds_get(FDS_txn *txn, fds::tid dbi,
-    fds::val *key, fds::val *data)
+get(txn *txn, tid dbi, val *key, val *data)
 {
 	DKBUF;
 
@@ -577,12 +589,19 @@ fds_get(FDS_txn *txn, fds::tid dbi,
 	FDS_xcursor mx;
 	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
-	const int rc = fds::internal::cursor_set(&mc, key, data, fds::CursorOp::Set, &exact);
+	const int rc = fds::internal::cursor_set(&mc, key, data, CursorOp::Set, &exact);
 	/* unref all the pages when FDS_VL32 - caller must copy the data
 	 * before doing anything else
 	 */
 	FDS_CURSOR_UNREF(&mc, 1);
 	return rc;
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+int fds_get(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
+	return fds::get(txn, dbi, key, data);
 }
 
 namespace fds::internal {
@@ -724,7 +743,7 @@ xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 
 } // namespace fds::internal
 
-// fds_del is PUBLIC API - remains at global scope
+namespace fds {
 
 // Purpose: Delete a key/data pair from a database.
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key/data not found, EINVAL for invalid params,
@@ -733,8 +752,7 @@ xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 // Internal: Validates params and txn state, then delegates to del0. For non-DUPSORT, forces data=nullptr
 //   to ensure data param is ignored regardless of what caller passed.
 int
-fds_del(FDS_txn *txn, fds::tid dbi,
-    fds::val *key, fds::val *data)
+del(txn *txn, tid dbi, val *key, val *data)
 {
 	DKBUF;
 	DDBUF;
@@ -755,8 +773,6 @@ fds_del(FDS_txn *txn, fds::tid dbi,
 	return del0(txn, dbi, key, data, 0);
 }
 
-/* del0 now in dbi.cpp */
-
 // Purpose: Store a key/data pair in a database.
 // Public: Returns FDS_SUCCESS on success, FDS_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
 //   FDS_MAP_FULL if database full, FDS_TXN_FULL if too many dirty pages, EACCES for read-only txn,
@@ -766,8 +782,7 @@ fds_del(FDS_txn *txn, fds::tid dbi,
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
 //   delegates to cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
-fds_put(FDS_txn *txn, fds::tid dbi,
-    fds::val *key, fds::val *data, unsigned int flags)
+put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 {
 	FDS_cursor mc;
 	FDS_xcursor mx;
@@ -791,6 +806,17 @@ fds_put(FDS_txn *txn, fds::tid dbi,
 	const int rc = fds::internal::cursor_put_inner(&mc, key, data, flags);
 	txn->mt_cursors[dbi] = mc.mc_next;
 	return rc;
+}
+
+} // namespace fds
+
+// Backward-compatible wrappers
+int fds_del(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
+	return fds::del(txn, dbi, key, data);
+}
+
+int fds_put(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data, unsigned int flags) {
+	return fds::put(txn, dbi, key, data, flags);
 }
 
 /* Copy functions (fds_copy struct, db_copythr, db_cthr_toggle,

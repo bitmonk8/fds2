@@ -278,12 +278,14 @@ txn_renew0(FDS_txn *txn)
  * PUBLIC API: Transaction Renew
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Reactivate a previously reset read-only transaction
 // Public: Only valid for read-only transactions that were reset with fds_txn_reset().
 //         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
 // Internal: Validates txn state flags, then delegates to txn_renew0() for reinitialization.
 int
-fds_txn_renew(FDS_txn *txn)
+txn_renew(txn *txn)
 {
 	if (!txn || !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)|static_cast<unsigned>(fds::internal::TxnFlags::Finished)))
 		return EINVAL;
@@ -297,9 +299,18 @@ fds_txn_renew(FDS_txn *txn)
 	return rc;
 }
 
+} // namespace fds
+
+// Backward-compatible wrapper
+int fds_txn_renew(FDS_txn *txn) {
+	return fds::txn_renew(txn);
+}
+
 /*============================================================================
  * Transaction Begin
  *============================================================================*/
+
+namespace fds {
 
 // Purpose: Create a new transaction for database operations
 // Public: parent=NULL for top-level txn, non-NULL for nested. flags: FDS_RDONLY for read-only.
@@ -309,7 +320,7 @@ fds_txn_renew(FDS_txn *txn)
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
+txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 {
 	FDS_txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
@@ -432,8 +443,8 @@ renew:
 // Purpose: Get the environment handle associated with a transaction
 // Public: Returns NULL if txn is NULL, otherwise returns txn->mt_env
 // Internal: Simple accessor with null check
-FDS_db *
-fds_txn_db(FDS_txn *txn)
+db *
+txn_db(txn *txn)
 {
 	if(!txn) return nullptr;
 	return txn->mt_env;
@@ -443,11 +454,26 @@ fds_txn_db(FDS_txn *txn)
 // Public: Returns 0 if txn is NULL. For read txns, this is the snapshot ID (may be shared).
 //         For write txns, this is unique and increments on each successful commit.
 // Internal: Simple accessor with null check
-fds::size_t
-fds_txn_id(FDS_txn *txn)
+size_t
+txn_id(txn *txn)
 {
     if(!txn) return 0;
     return txn->mt_txnid;
+}
+
+} // namespace fds
+
+// Backward-compatible wrappers
+int fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret) {
+	return fds::txn_begin(env, parent, flags, ret);
+}
+
+FDS_db* fds_txn_db(FDS_txn *txn) {
+	return fds::txn_db(txn);
+}
+
+fds::size_t fds_txn_id(FDS_txn *txn) {
+	return fds::txn_id(txn);
 }
 
 namespace fds::internal {
@@ -599,13 +625,15 @@ txn_end(FDS_txn *txn, unsigned mode)
  * PUBLIC API: Transaction Reset
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
 // Public: Only valid for read-only transactions. After reset, use fds_txn_renew() to reactivate.
 //         No-op if txn is NULL or not read-only.
 // Internal: Calls txn_end() with FDS_END_RESET mode, which releases reader lock but
 //           doesn't free the txn struct.
 void
-fds_txn_reset(FDS_txn *txn)
+txn_reset(txn *txn)
 {
 	if (txn == nullptr)
 		return;
@@ -615,6 +643,13 @@ fds_txn_reset(FDS_txn *txn)
 		return;
 
 	fds::internal::txn_end(txn, FDS_END_RESET);
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+void fds_txn_reset(FDS_txn *txn) {
+	fds::txn_reset(txn);
 }
 
 namespace fds::internal {
@@ -645,15 +680,24 @@ txn_abort_inner(FDS_txn *txn)
  * PUBLIC API: Transaction Abort
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Abort a transaction, discarding all changes
 // Public: Safe to call with NULL txn. Recursively aborts any nested child transactions.
 //         After abort, the txn handle is invalid and must not be reused.
 // Internal: Wrapper that adds tracing, then delegates to txn_abort_inner().
 void
-fds_txn_abort(FDS_txn *txn)
+txn_abort(txn *txn)
 {
 	FDS_TRACE(("%p", txn));
 	fds::internal::txn_abort_inner(txn);
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+void fds_txn_abort(FDS_txn *txn) {
+	fds::txn_abort(txn);
 }
 
 namespace fds::internal {
@@ -939,13 +983,22 @@ txn_commit_inner(FDS_txn *txn)
  * PUBLIC API: Transaction Commit
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Commit a transaction, persisting all changes to the database
 // Public: Returns 0 on success. For read-only txns, equivalent to abort (no changes to persist).
 //         For write txns, flushes to disk and updates meta page. After commit, txn handle is invalid.
 // Internal: Wrapper that adds tracing, then delegates to txn_commit_inner().
 int
-fds_txn_commit(FDS_txn *txn)
+txn_commit(txn *txn)
 {
 	FDS_TRACE(("%p", txn));
 	return fds::internal::txn_commit_inner(txn);
+}
+
+} // namespace fds
+
+// Backward-compatible wrapper
+int fds_txn_commit(FDS_txn *txn) {
+	return fds::txn_commit(txn);
 }
