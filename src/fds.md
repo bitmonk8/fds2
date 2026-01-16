@@ -138,15 +138,15 @@ fds_cursor_txn(cursor)                     // Get transaction handle
 fds_cursor_tid(cursor)                     // Get database handle
 ```
 
-**Cursor Operations** (`FDS_cursor_op` for `fds_cursor_get`):
-- `FDS_FIRST`, `FDS_LAST` - Move to first/last entry
-- `FDS_NEXT`, `FDS_PREV` - Move to next/previous entry
-- `FDS_SET`, `FDS_SET_KEY`, `FDS_SET_RANGE` - Position at/near key
-- `FDS_GET_CURRENT` - Get current position
-- `FDS_GET_BOTH`, `FDS_GET_BOTH_RANGE` - Position at key+data (DUPSORT)
-- `FDS_FIRST_DUP`, `FDS_LAST_DUP`, `FDS_NEXT_DUP`, `FDS_PREV_DUP` - Navigate duplicates
-- `FDS_NEXT_NODUP`, `FDS_PREV_NODUP` - Skip to next/prev unique key
-- `FDS_GET_MULTIPLE`, `FDS_NEXT_MULTIPLE`, `FDS_PREV_MULTIPLE` - Bulk retrieve (DUPFIXED)
+**Cursor Operations** (`fds::CursorOp` for `fds_cursor_get`):
+- `CursorOp::First`, `CursorOp::Last` - Move to first/last entry
+- `CursorOp::Next`, `CursorOp::Prev` - Move to next/previous entry
+- `CursorOp::Set`, `CursorOp::SetKey`, `CursorOp::SetRange` - Position at/near key
+- `CursorOp::GetCurrent` - Get current position
+- `CursorOp::GetBoth`, `CursorOp::GetBothRange` - Position at key+data (DUPSORT)
+- `CursorOp::FirstDup`, `CursorOp::LastDup`, `CursorOp::NextDup`, `CursorOp::PrevDup` - Navigate duplicates
+- `CursorOp::NextNodup`, `CursorOp::PrevNodup` - Skip to next/prev unique key
+- `CursorOp::GetMultiple`, `CursorOp::NextMultiple`, `CursorOp::PrevMultiple` - Bulk retrieve (DUPFIXED)
 
 ### Comparison Functions
 
@@ -249,7 +249,7 @@ The header is organized into sections using Doxygen groups:
 - Version macros and functions
 - Opaque handle type declarations
 - Flag definitions (environment, database, write, copy)
-- `FDS_cursor_op` enumeration
+- `fds::CursorOp` enumeration
 - Error codes
 - Statistics structures (`FDS_stat`, `FDS_dbinfo`)
 - Function declarations by category

@@ -305,7 +305,7 @@ fds_txn_abort() → changes discarded
 ```
 fds_cursor_open() → FDS_cursor created
     │
-fds_cursor_get(FDS_SET/FDS_FIRST/etc)
+fds_cursor_get(CursorOp::Set/CursorOp::First/etc)
     ├── mdb_page_search() [mdb_page.cpp]
     │   └── mdb_node_search() - binary search in page
     └── Position updated in mc_pg[], mc_ki[]

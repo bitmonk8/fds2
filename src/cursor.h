@@ -236,7 +236,7 @@ int cursor_sibling(FDS_cursor *mc, int move_right);
 // data: [out] the next data
 // op: cursor operation type
 // Returns 0 on success, non-zero on failure.
-int cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
+int cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op);
 
 // Move to previous item in the database.
 // mc: cursor to move
@@ -244,7 +244,7 @@ int cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
 // data: [out] the previous data
 // op: cursor operation type
 // Returns 0 on success, non-zero on failure.
-int cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
+int cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op);
 
 // Set cursor to a specified key.
 // mc: cursor to position
@@ -253,7 +253,7 @@ int cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op);
 // op: cursor operation type
 // exactp: [out] if non-NULL, set to 1 if exact match, 0 otherwise
 // Returns 0 on success, non-zero on failure.
-int cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op,
+int cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op,
 		int *exactp);
 
 // Move cursor to first item in the database.

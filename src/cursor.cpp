@@ -211,7 +211,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at end, or error
 // Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets CursorFlags::Eof at end
 int
-cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
+cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op)
 {
 	if ((mc->mc_flags & CursorFlags::Del) && op == fds::CursorOp::NextDup)
 		return FDS_NOTFOUND;
@@ -300,7 +300,7 @@ skip:
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at beginning, or error
 // Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears CursorFlags::Eof
 int
-cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
+cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op)
 {
 	if (!(mc->mc_flags & CursorFlags::Initialized)) {
 		const int lastRc = cursor_last(mc, key, data);
@@ -387,7 +387,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 // Internal: Optimizes by checking current page first; uses page_search for full lookup
 int
 cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
-    FDS_cursor_op op, int *exactp)
+    fds::CursorOp op, int *exactp)
 {
 	int rc;
 	FDS_node *leaf = nullptr;
@@ -681,7 +681,7 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 // Internal: Switch on op routes to cursor_first/next/prev/set/last; handles DUPSORT ops
 int
 fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
-    FDS_cursor_op op)
+    fds::CursorOp op)
 {
 	int rc;
 	int exact = 0;

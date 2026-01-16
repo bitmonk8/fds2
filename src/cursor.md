@@ -12,7 +12,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 - `fds_cursor_open(txn, dbi, &cursor)`: Create cursor for database, returns FDS_SUCCESS or error
 - `fds_cursor_close(cursor)`: Free cursor resources, removes from transaction tracking
 - `fds_cursor_renew(txn, cursor)`: Reuse cursor with new read-only transaction
-- `fds_cursor_get(cursor, &key, &data, op)`: Retrieve data using cursor operation (FDS_FIRST, FDS_NEXT, FDS_SET, etc.)
+- `fds_cursor_get(cursor, &key, &data, op)`: Retrieve data using cursor operation (CursorOp::First, CursorOp::Next, CursorOp::Set, etc.)
 - `fds_cursor_put(cursor, &key, &data, flags)`: Store data at cursor position
 - `fds_cursor_del(cursor, flags)`: Delete current item, optionally all duplicates (FDS_NODUPDATA)
 - `fds_cursor_count(cursor, &count)`: Get duplicate count for current key (DUPSORT only)
@@ -23,7 +23,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 - Cursor must be opened within active transaction
 - Write operations require write transaction (not FDS_TXN_RDONLY)
 - Cursor becomes invalid if transaction is aborted/reset
-- For DUPSORT databases, use FDS_GET_BOTH to position on specific key+data pair
+- For DUPSORT databases, use CursorOp::GetBoth to position on specific key+data pair
 
 ## Internal
 **Architecture:**

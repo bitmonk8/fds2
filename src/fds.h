@@ -1754,7 +1754,7 @@ void fds_cursor_close(struct FDS_cursor* cursor);
 int fds_cursor_renew(struct FDS_txn* txn, struct FDS_cursor* cursor);
 struct FDS_txn* fds_cursor_txn(struct FDS_cursor* cursor);
 FDS_tid fds_cursor_tid(struct FDS_cursor* cursor);
-int fds_cursor_get(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, FDS_cursor_op op);
+int fds_cursor_get(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, fds::CursorOp op);
 int fds_cursor_put(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, unsigned int flags);
 int fds_cursor_del(struct FDS_cursor* cursor, unsigned int flags);
 int fds_cursor_count(struct FDS_cursor* cursor, fds::size_t* countp);
