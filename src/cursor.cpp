@@ -38,9 +38,6 @@
 #include "freelist.h"
 #include "util.h"
 
-// Bring internal namespace into scope for implementation
-using namespace fds::internal;
-
 /*============================================================================
  * Local Macros
  *============================================================================*/
@@ -720,7 +717,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 				key->mv_size = mc->mc_db->md_pad;
 				key->mv_data = fds::internal::LEAF2KEY(mp, mc->mc_ki[mc->mc_top], key->mv_size);
 			} else {
-				FDS_node *const leaf = fds::internal::NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+				fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 				fds::internal::FDS_GET_KEY(leaf, key);
 				if (data) {
 					if (fds::internal::nodeIsDupData(leaf)) {
@@ -846,7 +843,7 @@ fetchm:
 		}
 		mc->mc_flags &= ~fds::internal::CursorFlags::Eof;
 		{
-			FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+			fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!fds::internal::nodeIsDupData(leaf)) {
 				fds::internal::FDS_GET_KEY(leaf, key);
 				rc = fds::internal::node_read(mc, leaf, data);
@@ -1760,7 +1757,7 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 	if (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
-	if (dbi == fds::internal::FREE_TID && !F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)))
+	if (dbi == fds::internal::FREE_TID && !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)))
 		return EINVAL;
 
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
@@ -1830,7 +1827,7 @@ fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 		mc->mc_flags ^= fds::internal::CursorFlags::Eof;
 	}
 
-	FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+	fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 	if (!fds::internal::nodeIsDupData(leaf)) {
 		*countp = 1;
 	} else {
