@@ -700,12 +700,12 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	if (mc == nullptr)
 		return EINVAL;
 
-	if (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (mc->mc_txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
 	switch (op) {
 	case FDS_GET_CURRENT:
-		if (!(mc->mc_flags & CursorFlags::Initialized)) {
+		if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 		} else {
 			FDS_page *const mp = mc->mc_pg[mc->mc_top];
@@ -716,17 +716,17 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 				break;
 			}
 			rc = FDS_SUCCESS;
-			if (IS_LEAF2(mp)) {
+			if (fds::internal::IS_LEAF2(mp)) {
 				key->mv_size = mc->mc_db->md_pad;
-				key->mv_data = LEAF2KEY(mp, mc->mc_ki[mc->mc_top], key->mv_size);
+				key->mv_data = fds::internal::LEAF2KEY(mp, mc->mc_ki[mc->mc_top], key->mv_size);
 			} else {
-				FDS_node *const leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
-				FDS_GET_KEY(leaf, key);
+				FDS_node *const leaf = fds::internal::NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+				fds::internal::FDS_GET_KEY(leaf, key);
 				if (data) {
-					if (nodeIsDupData(leaf)) {
+					if (fds::internal::nodeIsDupData(leaf)) {
 						rc = fds_cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_GET_CURRENT);
 					} else {
-						rc = node_read(mc, leaf, data);
+						rc = fds::internal::node_read(mc, leaf, data);
 					}
 				}
 			}
@@ -754,7 +754,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		}
 		break;
 	case FDS_GET_MULTIPLE:
-		if (data == nullptr || !(mc->mc_flags & CursorFlags::Initialized)) {
+		if (data == nullptr || !(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
@@ -763,8 +763,8 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			break;
 		}
 		rc = FDS_SUCCESS;
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized) ||
-			(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Eof))
+		if (!(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) ||
+			(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Eof))
 			break;
 		goto fetchm;
 	case FDS_NEXT_MULTIPLE:
@@ -778,13 +778,13 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		}
 		rc = fds::internal::cursor_next(mc, key, data, FDS_NEXT_DUP);
 		if (rc == FDS_SUCCESS) {
-			if (mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized) {
+			if (mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) {
 				FDS_cursor *mx;
 fetchm:
 				mx = &mc->mc_xcursor->mx_cursor;
 				data->mv_size = NUMKEYS(mx->mc_pg[mx->mc_top]) *
 					mx->mc_db->md_pad;
-				data->mv_data = METADATA(mx->mc_pg[mx->mc_top]);
+				data->mv_data = fds::internal::METADATA(mx->mc_pg[mx->mc_top]);
 				mx->mc_ki[mx->mc_top] = NUMKEYS(mx->mc_pg[mx->mc_top])-1;
 			} else {
 				rc = FDS_NOTFOUND;
@@ -800,13 +800,13 @@ fetchm:
 			rc = FDS_INCOMPATIBLE;
 			break;
 		}
-		if (!(mc->mc_flags & CursorFlags::Initialized))
+		if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized))
 			rc = fds::internal::cursor_last(mc, key, data);
 		else
 			rc = FDS_SUCCESS;
 		if (rc == FDS_SUCCESS) {
 			FDS_cursor *const mx = &mc->mc_xcursor->mx_cursor;
-			if (mx->mc_flags & CursorFlags::Initialized) {
+			if (mx->mc_flags & fds::internal::CursorFlags::Initialized) {
 				rc = fds::internal::cursor_sibling(mx, 0);
 				if (rc == FDS_SUCCESS)
 					goto fetchm;
@@ -831,7 +831,7 @@ fetchm:
 	case FDS_FIRST_DUP:
 		mfunc = fds::internal::cursor_first;
 	mmove:
-		if (data == nullptr || !(mc->mc_flags & CursorFlags::Initialized)) {
+		if (data == nullptr || !(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
@@ -844,16 +844,16 @@ fetchm:
 			rc = FDS_NOTFOUND;
 			break;
 		}
-		mc->mc_flags &= ~CursorFlags::Eof;
+		mc->mc_flags &= ~fds::internal::CursorFlags::Eof;
 		{
-			FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-			if (!nodeIsDupData(leaf)) {
-				FDS_GET_KEY(leaf, key);
-				rc = node_read(mc, leaf, data);
+			FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+			if (!fds::internal::nodeIsDupData(leaf)) {
+				fds::internal::FDS_GET_KEY(leaf, key);
+				rc = fds::internal::node_read(mc, leaf, data);
 				break;
 			}
 		}
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized)) {
+		if (!(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
@@ -871,8 +871,8 @@ fetchm:
 		break;
 	}
 
-	if (mc->mc_flags & CursorFlags::Del)
-		mc->mc_flags ^= CursorFlags::Del;
+	if (mc->mc_flags & fds::internal::CursorFlags::Del)
+		mc->mc_flags ^= fds::internal::CursorFlags::Del;
 
 	return rc;
 }
