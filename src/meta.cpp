@@ -1,11 +1,9 @@
-/** @file mdb_meta.cpp
- *	@brief LMDB Meta Page Operations Implementation
- *
- *	This file currently serves as a compilation unit for the meta module.
- *	Meta-related functions (fds_db_read_header, fds_db_pick_meta,
- *	fds_db_init_meta0, fds_db_init_meta) will be moved here in a future
- *	phase when FDS_db is extracted to its own header.
- */
+// LMDB Meta Page Operations Implementation
+//
+// This file currently serves as a compilation unit for the meta module.
+// Meta-related functions (fds_db_read_header, fds_db_pick_meta,
+// fds_db_init_meta0, fds_db_init_meta) will be moved here in a future
+// phase when FDS_db is extracted to its own header.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

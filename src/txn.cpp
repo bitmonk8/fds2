@@ -1,13 +1,11 @@
-/** @file mdb_txn.cpp
- *	@brief LMDB Transaction Operations
- *
- *	This file contains all transaction-related function implementations:
- *	- Transaction lifecycle: begin, commit, abort, reset, renew
- *	- Transaction info: env, id
- *	- Internal helpers: renew0, end, commit_inner, abort_inner
- *	- Cursor management: cursor_shadow, cursors_close
- *	- DBI updates: dbis_update
- */
+// LMDB Transaction Operations
+//
+// This file contains all transaction-related function implementations:
+// - Transaction lifecycle: begin, commit, abort, reset, renew
+// - Transaction info: env, id
+// - Internal helpers: renew0, end, commit_inner, abort_inner
+// - Cursor management: cursor_shadow, cursors_close
+// - DBI updates: dbis_update
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -40,7 +38,6 @@ namespace fds::internal {
 // Internal: Allocates shadow copies of each cursor, stores in mc_backup. Original cursors
 //           are redirected to point to child txn's DB state. Shadows preserve parent state
 //           for rollback if child aborts.
-/** Back up parent txn's cursors, then grab the originals for tracking */
 int
 cursor_shadow(FDS_txn *src, FDS_txn *dst)
 {
@@ -81,11 +78,6 @@ cursor_shadow(FDS_txn *src, FDS_txn *dst)
 // Public: merge=1 on commit (preserve cursor positions), merge=0 on abort (restore originals)
 // Internal: Frees shadow cursor copies. If merge=1, cursor keeps child's position in parent.
 //           If merge=0, cursor reverts to shadow's saved state. Clears mt_cursors array.
-/** Close this write txn's cursors, give parent txn's cursors back to parent.
- * @param[in] txn the transaction handle.
- * @param[in] merge true to keep changes to parent cursors, false to revert.
- * @return 0 on success, non-zero on failure.
- */
 void
 cursors_close(FDS_txn *txn, unsigned merge)
 {
@@ -133,10 +125,6 @@ cursors_close(FDS_txn *txn, unsigned merge)
 //           For write txns: acquires write mutex, increments txn ID, sets up dirty list.
 //           Both: copies DB metadata from current meta page, initializes per-DB state arrays.
 //           Returns error and calls txn_end() on failure.
-/** Common code for #fds_txn_begin() and #fds_txn_renew().
- * @param[in] txn the transaction handle to initialize
- * @return 0 on success, non-zero on failure.
- */
 int
 txn_renew0(FDS_txn *txn)
 {
@@ -473,7 +461,6 @@ namespace fds::internal {
 //         keep=0 on abort (close handles, free names, invalidate).
 // Internal: Iterates mt_dbflags looking for DB_NEW flag. On commit, copies flags to env.
 //           On abort, clears env's dbx entry, frees name string, bumps sequence number.
-/** Export or close DBI handles opened in this txn. */
 void
 dbis_update(FDS_txn *txn, int keep)
 {
@@ -511,11 +498,6 @@ dbis_update(FDS_txn *txn, int keep)
 // Internal: Calls dbis_update() first. For read txns: releases reader slot. For write txns:
 //           closes cursors, frees dirty list (non-WRITEMAP), frees spill list, restores parent
 //           state if nested, releases write mutex if root txn. Frees txn struct unless me_txn0.
-/** End a transaction, except successful commit of a nested transaction.
- * May be called twice for readonly txns: First reset it, then abort.
- * @param[in] txn the transaction handle to end
- * @param[in] mode why and how to end the transaction
- */
 void
 txn_end(FDS_txn *txn, unsigned mode)
 {
