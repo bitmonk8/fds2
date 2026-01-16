@@ -1,10 +1,8 @@
-/** @file mdb_env.h
- *	@brief LMDB Environment Structure Definition
- *
- *	This header contains the FDS_db struct definition which represents
- *	the database environment. It is used by multiple modules that need
- *	access to environment properties like page size, node max, flags, etc.
- */
+// env.h - FDS Environment Structure Definition
+//
+// This header contains the FDS_db struct definition which represents
+// the database environment. It is used by multiple modules that need
+// access to environment properties like page size, node max, flags, etc.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
