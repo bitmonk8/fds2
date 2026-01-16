@@ -375,9 +375,9 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	if (parent) {
 		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
-		txn->mt_u.dirty_list = (FDS_ID2L)malloc(sizeof(FDS_ID2)*FDS_IDL_UM_SIZE);
+		txn->mt_u.dirty_list = (FDS_ID2L)malloc(sizeof(FDS_ID2)*fds::internal::FDS_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
-			!(txn->mt_free_pgs = midl_alloc(FDS_IDL_UM_MAX)))
+			!(txn->mt_free_pgs = midl_alloc(fds::internal::FDS_IDL_UM_MAX)))
 		{
 			free(txn->mt_u.dirty_list);
 			free(txn);
