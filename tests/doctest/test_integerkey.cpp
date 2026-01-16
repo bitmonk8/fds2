@@ -30,9 +30,9 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     REQUIRE(sval != nullptr);
 
     long kval = 0;
-    FDS_val key = {sizeof(long), &kval};
-    const FDS_val sdata = {mst.ms_psize / 4 - 30, sval};
-    FDS_val data{};
+    fds::val key = {sizeof(long), &kval};
+    const fds::val sdata = {mst.ms_psize / 4 - 30, sval};
+    fds::val data{};
 
     // Batch 1: keys 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55
     for (int i = 0; i < 12; i++) {
@@ -91,10 +91,10 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     tenv.open_dbi(txn, "intsort", FDS_CREATE | FDS_INTEGERKEY);
 
     long kval = 0;
-    FDS_val key = {sizeof(long), &kval};
+    fds::val key = {sizeof(long), &kval};
 
     const char *const val = "test";
-    FDS_val data = {5, const_cast<char *>(val)};
+    fds::val data = {5, const_cast<char *>(val)};
 
     // Insert keys 1, 10, 2, 20, 3 - would sort as "1","10","2","20","3"
     // lexicographically

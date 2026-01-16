@@ -47,8 +47,8 @@ TEST_CASE("fds_db_info tracks transaction ID after writes") {
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_data";
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);

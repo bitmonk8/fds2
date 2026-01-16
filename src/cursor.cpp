@@ -64,7 +64,7 @@ int table_drop0(FDS_cursor *mc, int subs);
 // data: The data value to display.
 // buf: Buffer for the output string.
 // Returns the buffer containing the formatted string.
-char *dval(FDS_txn *txn, fds::tid dbi, FDS_val *data, char *buf);
+char *dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -211,7 +211,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at end, or error
 // Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets CursorFlags::Eof at end
 int
-cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op)
+cursor_next(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 {
 	if ((mc->mc_flags & CursorFlags::Del) && op == fds::CursorOp::NextDup)
 		return FDS_NOTFOUND;
@@ -300,7 +300,7 @@ skip:
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at beginning, or error
 // Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears CursorFlags::Eof
 int
-cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op)
+cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 {
 	if (!(mc->mc_flags & CursorFlags::Initialized)) {
 		const int lastRc = cursor_last(mc, key, data);
@@ -386,7 +386,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op)
 // Public: Returns FDS_SUCCESS, FDS_NOTFOUND if key missing (and exactp set), or error
 // Internal: Optimizes by checking current page first; uses page_search for full lookup
 int
-cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
+cursor_set(FDS_cursor *mc, fds::val *key, fds::val *data,
     fds::CursorOp op, int *exactp)
 {
 	int rc;
@@ -404,7 +404,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 	/* See if we're already on the right page */
 	FDS_page *mp = nullptr;
 	if (mc->mc_flags & CursorFlags::Initialized) {
-		FDS_val nodekey;
+		fds::val nodekey;
 
 		mp = mc->mc_pg[mc->mc_top];
 		if (!NUMKEYS(mp)) {
@@ -546,7 +546,7 @@ set1:
 		}
 	} else if (data) {
 		if (op == fds::CursorOp::GetBoth || op == fds::CursorOp::GetBothRange) {
-			FDS_val olddata;
+			fds::val olddata;
 			if ((rc = node_read(mc, leaf, &olddata)) != FDS_SUCCESS)
 				return rc;
 			FDS_cmp_func *dcmp = mc->mc_dbx->md_dcmp;
@@ -581,7 +581,7 @@ set1:
 // Public: Returns FDS_SUCCESS with key/data, or error; key/data may be NULL
 // Internal: Uses page_search with FDS_PS_FIRST to find leftmost leaf
 int
-cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
+cursor_first(FDS_cursor *mc, fds::val *key, fds::val *data)
 {
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
@@ -629,7 +629,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 // Public: Returns FDS_SUCCESS with key/data, or error; sets CursorFlags::Eof flag
 // Internal: Uses page_search with FDS_PS_LAST to find rightmost leaf
 int
-cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
+cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data)
 {
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
@@ -680,12 +680,12 @@ cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 // Public: Dispatches to appropriate handler based on op (FIRST, NEXT, SET, etc.)
 // Internal: Switch on op routes to cursor_first/next/prev/set/last; handles DUPSORT ops
 int
-fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
+fds_cursor_get(FDS_cursor *mc, fds::val *key, fds::val *data,
     fds::CursorOp op)
 {
 	int rc;
 	int exact = 0;
-	int (*mfunc)(FDS_cursor *mc, FDS_val *key, FDS_val *data) = nullptr;
+	int (*mfunc)(FDS_cursor *mc, fds::val *key, fds::val *data) = nullptr;
 
 	if (mc == nullptr)
 		return EINVAL;
@@ -914,14 +914,14 @@ cursor_touch(FDS_cursor *mc)
 // Public: Returns FDS_SUCCESS, FDS_KEYEXIST (NOOVERWRITE), FDS_BAD_VALSIZE, or error
 // Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, FDS_MULTIPLE batch insert
 int
-cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
+cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
     unsigned int flags)
 {
 	FDS_db		*env;
 	FDS_node	*leaf = nullptr;
 	FDS_page	*fp, *mp, *sub_root = nullptr;
 	uint16_t	fp_flags;
-	FDS_val		xdata, *rdata, dkey, olddata;
+	fds::val		xdata, *rdata, dkey, olddata;
 	FDS_dbi dummy;
 	int do_sub = 0, insert_key, insert_data;
 	unsigned int mcount = 0, dcount = 0, nospill;
@@ -979,9 +979,9 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		rc = FDS_NO_ROOT;
 	} else {
 		int exact = 0;
-		FDS_val d2;
+		fds::val d2;
 		if (flags & FDS_APPEND) {
-			FDS_val k2;
+			fds::val k2;
 			rc = cursor_last(mc, &k2, &d2);
 			if (rc == 0) {
 				rc = mc->mc_dbx->md_cmp(key, &k2);
@@ -1452,7 +1452,7 @@ bad_sub:
 // Public: Store key/data pair; flags control overwrite, append, reserve behavior
 // Internal: Delegates to cursor_put_inner; adds FDS_TRACE logging
 int
-fds_cursor_put(FDS_cursor *mc, FDS_val *key, FDS_val *data,
+fds_cursor_put(FDS_cursor *mc, fds::val *key, fds::val *data,
     unsigned int flags)
 {
 	DKBUF;

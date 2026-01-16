@@ -25,15 +25,15 @@ TEST_CASE("Named sub-database creation with FDS_CREATE") {
     // Verify we can put data in the named database
     char kbuf[] = "testkey";
     char dbuf[] = "testdata";
-    FDS_val key = {strlen(kbuf) + 1, kbuf};
-    FDS_val data = {strlen(dbuf) + 1, dbuf};
+    fds::val key = {strlen(kbuf) + 1, kbuf};
+    fds::val data = {strlen(dbuf) + 1, dbuf};
 
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
     // Verify data persists
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_val rdata{};
+    fds::val rdata{};
     REQUIRE(fds_get(txn, tenv.dbi, &key, &rdata) == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "testdata") == 0);
     fds_txn_abort(txn);
@@ -74,8 +74,8 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
     char sval[32] = "";
     int duplicates = 0;
 
-    FDS_val key = {sizeof(int), sval};
-    FDS_val data{};
+    fds::val key = {sizeof(int), sval};
+    fds::val data{};
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
@@ -118,8 +118,8 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     for (int i = 0; i < 100; i++) {
         snprintf(kbuf, sizeof(kbuf), "key%03d", i);
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
-        FDS_val key = {strlen(kbuf) + 1, kbuf};
-        FDS_val data = {strlen(dbuf) + 1, dbuf};
+        fds::val key = {strlen(kbuf) + 1, kbuf};
+        fds::val data = {strlen(dbuf) + 1, dbuf};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
@@ -129,8 +129,8 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val key{};
-    FDS_val data{};
+    fds::val key{};
+    fds::val data{};
     int entry_count = 0;
     int rc = 0;
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
@@ -157,8 +157,8 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     for (int i = 0; i < 50; i++) {
         snprintf(kbuf, sizeof(kbuf), "key%03d", i);
         snprintf(dbuf, sizeof(dbuf), "data%03d", i);
-        FDS_val key = {strlen(kbuf) + 1, kbuf};
-        FDS_val data = {strlen(dbuf) + 1, dbuf};
+        fds::val key = {strlen(kbuf) + 1, kbuf};
+        fds::val data = {strlen(dbuf) + 1, dbuf};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
@@ -169,8 +169,8 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Start from end (CursorOp::Last) and navigate backwards
-    FDS_val key{};
-    FDS_val data{};
+    fds::val key{};
+    fds::val data{};
     const int lastRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Last);
     REQUIRE(lastRc == FDS_SUCCESS);
 
@@ -206,8 +206,8 @@ TEST_CASE("Deletion in named sub-database") {
     char sval[32] = "";
     int duplicateCount = 0;
 
-    FDS_val key = {sizeof(int), sval};
-    FDS_val data{};
+    fds::val key = {sizeof(int), sval};
+    fds::val data{};
 
     // Insert values
     for (int i = 0; i < count; i++) {
@@ -230,7 +230,7 @@ TEST_CASE("Deletion in named sub-database") {
     // Random deletion pattern (matching mtest2.c)
     srand(test_utils::FIXED_SEED + 1);
     int deleted = 0;
-    FDS_val delKey = {sizeof(int), sval};
+    fds::val delKey = {sizeof(int), sval};
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
         deleted++;
         txn = nullptr;
@@ -267,18 +267,18 @@ TEST_CASE("Multiple named sub-databases") {
 
     // Put different data in each
     char kbuf[] = "key";
-    FDS_val key = {strlen(kbuf) + 1, kbuf};
+    fds::val key = {strlen(kbuf) + 1, kbuf};
 
     char dbuf1[] = "data_from_db1";
-    FDS_val data1 = {strlen(dbuf1) + 1, dbuf1};
+    fds::val data1 = {strlen(dbuf1) + 1, dbuf1};
     REQUIRE(fds_put(txn, dbi1, &key, &data1, 0) == FDS_SUCCESS);
 
     char dbuf2[] = "data_from_db2";
-    FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
+    fds::val data2 = {strlen(dbuf2) + 1, dbuf2};
     REQUIRE(fds_put(txn, dbi2, &key, &data2, 0) == FDS_SUCCESS);
 
     char dbuf3[] = "data_from_db3";
-    FDS_val data3 = {strlen(dbuf3) + 1, dbuf3};
+    fds::val data3 = {strlen(dbuf3) + 1, dbuf3};
     REQUIRE(fds_put(txn, dbi3, &key, &data3, 0) == FDS_SUCCESS);
 
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
@@ -286,7 +286,7 @@ TEST_CASE("Multiple named sub-databases") {
     // Verify each database has its own data
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_val rdata{};
+    fds::val rdata{};
     REQUIRE(fds_get(txn, dbi1, &key, &rdata) == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "data_from_db1") == 0);
 
@@ -351,8 +351,8 @@ TEST_CASE("Full mtest2.c workflow replication") {
     char sval[32] = "";
     int duplicateCount = 0;
 
-    FDS_val key = {sizeof(int), sval};
-    FDS_val data{};
+    fds::val key = {sizeof(int), sval};
+    fds::val data{};
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
@@ -391,7 +391,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     // Phase 3: Random deletion
     srand(test_utils::FIXED_SEED + 1);
     int deleteCount = 0;
-    FDS_val delKey = {sizeof(int), sval};
+    fds::val delKey = {sizeof(int), sval};
     for (int i = count - 1; i > -1; i -= (rand() % 5) + 1) {
         deleteCount++;
         txn = nullptr;
@@ -415,8 +415,8 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Forward (CursorOp::Next)
-    FDS_val navKey{};
-    FDS_val navData{};
+    fds::val navKey{};
+    fds::val navData{};
     int forward_count = 0;
     while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Next)) == FDS_SUCCESS) {
         forward_count++;

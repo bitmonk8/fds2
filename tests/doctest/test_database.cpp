@@ -36,8 +36,8 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
         {"key1", "value1"}, {"key2", "value2"}, {"key3", "value3"}};
 
     for (const auto &rec : records) {
-        FDS_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
-        FDS_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
+        fds::val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
+        fds::val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
@@ -64,8 +64,8 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     const char *const newKey = "new_key";
     const char *const newValue = "new_value";
-    FDS_val key{strlen(newKey), const_cast<char *>(newKey)};
-    FDS_val data{strlen(newValue), const_cast<char *>(newValue)};
+    fds::val key{strlen(newKey), const_cast<char *>(newKey)};
+    fds::val data{strlen(newValue), const_cast<char *>(newValue)};
     CHECK(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     fds_txn_abort(txn);
 }
@@ -80,8 +80,8 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
     // Insert records
     const char *const k = "key1";
     const char *const v = "value1";
-    FDS_val key{strlen(k), const_cast<char *>(k)};
-    FDS_val data{strlen(v), const_cast<char *>(v)};
+    fds::val key{strlen(k), const_cast<char *>(k)};
+    fds::val data{strlen(v), const_cast<char *>(v)};
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
@@ -113,8 +113,8 @@ TEST_CASE("fds_table_drop on main database empties but cannot delete") {
     // Insert records
     const char *const k = "key1";
     const char *const v = "value1";
-    FDS_val key{strlen(k), const_cast<char *>(k)};
-    FDS_val data{strlen(v), const_cast<char *>(v)};
+    fds::val key{strlen(k), const_cast<char *>(k)};
+    fds::val data{strlen(v), const_cast<char *>(v)};
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
@@ -140,8 +140,8 @@ TEST_CASE("fds_table_drop in read-only transaction fails") {
 
     const char *const k = "key1";
     const char *const v = "value1";
-    FDS_val key{strlen(k), const_cast<char *>(k)};
-    FDS_val data{strlen(v), const_cast<char *>(v)};
+    fds::val key{strlen(k), const_cast<char *>(k)};
+    fds::val data{strlen(v), const_cast<char *>(v)};
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
@@ -243,7 +243,7 @@ TEST_CASE("fds_table_flags in read-only transaction") {
 // =============================================================================
 
 // Custom comparison: reverse lexicographic order
-static int reverse_compare(const FDS_val *a, const FDS_val *b) {
+static int reverse_compare(const fds::val *a, const fds::val *b) {
     size_t len = std::min(a->mv_size, b->mv_size);
     int cmp = memcmp(a->mv_data, b->mv_data, len);
     if (cmp == 0) {
@@ -270,9 +270,9 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     // Insert keys - will be stored in reverse order
     const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
     for (const auto &k : keys) {
-        FDS_val key{k.size(), const_cast<char *>(k.c_str())};
+        fds::val key{k.size(), const_cast<char *>(k.c_str())};
         const char *const v = "val";
-        FDS_val data{strlen(v), const_cast<char *>(v)};
+        fds::val data{strlen(v), const_cast<char *>(v)};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
 
@@ -280,8 +280,8 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val iterKey{};
-    FDS_val iterData{};
+    fds::val iterKey{};
+    fds::val iterData{};
     std::vector<std::string> result;
     int rc = fds_cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::First);
     while (rc == FDS_SUCCESS) {
@@ -299,7 +299,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
 }
 
 // Case-insensitive comparison
-static int case_insensitive_compare(const FDS_val *a, const FDS_val *b) {
+static int case_insensitive_compare(const fds::val *a, const fds::val *b) {
     size_t len = std::min(a->mv_size, b->mv_size);
     const char *pa = static_cast<const char *>(a->mv_data);
     const char *pb = static_cast<const char *>(b->mv_data);
@@ -332,8 +332,8 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
         {"Apple", "1"}, {"BANANA", "2"}, {"cherry", "3"}};
 
     for (const auto &rec : records) {
-        FDS_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
-        FDS_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
+        fds::val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
+        fds::val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
 
@@ -341,8 +341,8 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val iterKey{};
-    FDS_val iterData{};
+    fds::val iterKey{};
+    fds::val iterData{};
     std::vector<std::string> result;
     int rc = fds_cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::First);
     while (rc == FDS_SUCCESS) {
@@ -371,9 +371,9 @@ TEST_CASE("fds_set_compare must be set on each database open") {
 
         const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
         for (const auto &k : keys) {
-            FDS_val key{k.size(), const_cast<char *>(k.c_str())};
+            fds::val key{k.size(), const_cast<char *>(k.c_str())};
             const char *const v = "val";
-            FDS_val data{strlen(v), const_cast<char *>(v)};
+            fds::val data{strlen(v), const_cast<char *>(v)};
             REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
         }
         REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
@@ -392,7 +392,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         FDS_cursor *cursor = nullptr;
         REQUIRE(fds_cursor_open(txn, dbi, &cursor) == FDS_SUCCESS);
 
-        FDS_val key{}, data{};
+        fds::val key{}, data{};
         REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
         CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) ==
               "ccc");
@@ -407,7 +407,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
 // =============================================================================
 
 // Custom duplicate sort: reverse order
-static int reverse_dupsort(const FDS_val *a, const FDS_val *b) {
+static int reverse_dupsort(const fds::val *a, const fds::val *b) {
     size_t len = std::min(a->mv_size, b->mv_size);
     int cmp = memcmp(a->mv_data, b->mv_data, len);
     if (cmp == 0) {
@@ -434,8 +434,8 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     const std::vector<std::string> values = {"aaa", "bbb", "ccc"};
 
     for (const auto &v : values) {
-        FDS_val key{strlen(k), const_cast<char *>(k)};
-        FDS_val data{v.size(), const_cast<char *>(v.c_str())};
+        fds::val key{strlen(k), const_cast<char *>(k)};
+        fds::val data{v.size(), const_cast<char *>(v.c_str())};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
 
@@ -443,8 +443,8 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val searchKey{strlen(k), const_cast<char *>(k)};
-    FDS_val iterData{};
+    fds::val searchKey{strlen(k), const_cast<char *>(k)};
+    fds::val iterData{};
 
     std::vector<std::string> result;
     int rc = fds_cursor_get(cursor, &searchKey, &iterData, fds::CursorOp::Set);
@@ -465,7 +465,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
 }
 
 // Numeric duplicate sort (for fixed-size integer values)
-static int numeric_dupsort(const FDS_val *a, const FDS_val *b) {
+static int numeric_dupsort(const fds::val *a, const fds::val *b) {
     if (a->mv_size != sizeof(int) || b->mv_size != sizeof(int)) {
         return memcmp(a->mv_data, b->mv_data, std::min(a->mv_size, b->mv_size));
     }
@@ -493,8 +493,8 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     const std::vector<int> nums = {42, 7, 100, 1, 55};
 
     for (int n : nums) {
-        FDS_val key{strlen(k), const_cast<char *>(k)};
-        FDS_val data{sizeof(int), &n};
+        fds::val key{strlen(k), const_cast<char *>(k)};
+        fds::val data{sizeof(int), &n};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
 
@@ -502,8 +502,8 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val searchKey{strlen(k), const_cast<char *>(k)};
-    FDS_val iterData{};
+    fds::val searchKey{strlen(k), const_cast<char *>(k)};
+    fds::val iterData{};
 
     std::vector<int> result;
     int rc = fds_cursor_get(cursor, &searchKey, &iterData, fds::CursorOp::Set);
@@ -565,8 +565,8 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
         {"key2", "val_d"}};
 
     for (const auto &rec : records) {
-        FDS_val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
-        FDS_val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
+        fds::val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
+        fds::val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     }
 
@@ -574,8 +574,8 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val iterKey{};
-    FDS_val iterData{};
+    fds::val iterKey{};
+    fds::val iterData{};
     std::vector<std::pair<std::string, std::string>> result;
     int rc = fds_cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::First);
     while (rc == FDS_SUCCESS) {

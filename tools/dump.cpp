@@ -73,7 +73,7 @@ static void hex(unsigned char c)
 	putchar(hexc[c & 0xf]);
 }
 
-static void text(FDS_val *v)
+static void text(fds::val *v)
 {
 	putchar(' ');
 	unsigned char *c = (unsigned char *)v->mv_data;
@@ -92,7 +92,7 @@ static void text(FDS_val *v)
 	putchar('\n');
 }
 
-static void byte(FDS_val *v)
+static void byte(fds::val *v)
 {
 	putchar(' ');
 	unsigned char *c = (unsigned char *)v->mv_data;
@@ -142,7 +142,7 @@ static int dumpit(FDS_txn *txn, fds::tid dbi, char *name)
 	rc = fds_cursor_open(txn, dbi, &mc);
 	if (rc) return rc;
 
-	FDS_val key, data;
+	fds::val key, data;
 	while ((rc = fds_cursor_get(mc, &key, &data, fds::CursorOp::Next) == FDS_SUCCESS)) {
 		if (gotsig) {
 			rc = EINTR;
@@ -278,7 +278,7 @@ int main(int argc, char *argv[])
 
 	if (alldbs) {
 		FDS_cursor *cursor = nullptr;
-		FDS_val key;
+		fds::val key;
 		int count = 0;
 
 		rc = fds_cursor_open(txn, dbi, &cursor);

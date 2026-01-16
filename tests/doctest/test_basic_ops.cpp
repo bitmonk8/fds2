@@ -31,7 +31,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
         values[i] = rand() % 1024;
     }
 
-    FDS_val key, data;
+    fds::val key, data;
     char sval[32] = "";
     int duplicates = 0;
 
@@ -73,7 +73,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -113,7 +113,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 50; i++) {
@@ -159,7 +159,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 20; i++) {
@@ -196,7 +196,7 @@ TEST_CASE("Deletion with fds_del") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -251,7 +251,7 @@ TEST_CASE("Cursor deletion") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -302,7 +302,7 @@ TEST_CASE("Cursor restart within transaction") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -359,7 +359,7 @@ TEST_CASE("Cursor restart outside transaction") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[32], dbuf[64];
 
     for (int i = 0; i < 100; i++) {
@@ -435,7 +435,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
-    FDS_val key, data;
+    fds::val key, data;
     char sval[32] = "";
     int duplicateCount = 0;
 

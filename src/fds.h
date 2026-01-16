@@ -1670,7 +1670,6 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 // the C++ namespace types to traditional C-style names for external use.
 // =============================================================================
 
-typedef fds::val FDS_val;
 typedef fds::stat FDS_stat;
 typedef fds::dbinfo FDS_dbinfo;
 using FDS_cmp_func = fds::cmp_func;
@@ -1723,20 +1722,20 @@ int fds_set_compare(struct FDS_txn* txn, fds::tid dbi, FDS_cmp_func* cmp);
 int fds_set_dupsort(struct FDS_txn* txn, fds::tid dbi, FDS_cmp_func* cmp);
 int fds_set_relfunc(struct FDS_txn* txn, fds::tid dbi, FDS_rel_func* rel);
 int fds_set_relctx(struct FDS_txn* txn, fds::tid dbi, void* ctx);
-int fds_get(struct FDS_txn* txn, fds::tid dbi, FDS_val* key, FDS_val* data);
-int fds_put(struct FDS_txn* txn, fds::tid dbi, FDS_val* key, FDS_val* data, unsigned int flags);
-int fds_del(struct FDS_txn* txn, fds::tid dbi, FDS_val* key, FDS_val* data);
+int fds_get(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
+int fds_put(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data, unsigned int flags);
+int fds_del(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
 int fds_cursor_open(struct FDS_txn* txn, fds::tid dbi, struct FDS_cursor** cursor);
 void fds_cursor_close(struct FDS_cursor* cursor);
 int fds_cursor_renew(struct FDS_txn* txn, struct FDS_cursor* cursor);
 struct FDS_txn* fds_cursor_txn(struct FDS_cursor* cursor);
 fds::tid fds_cursor_tid(struct FDS_cursor* cursor);
-int fds_cursor_get(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, fds::CursorOp op);
-int fds_cursor_put(struct FDS_cursor* cursor, FDS_val* key, FDS_val* data, unsigned int flags);
+int fds_cursor_get(struct FDS_cursor* cursor, fds::val* key, fds::val* data, fds::CursorOp op);
+int fds_cursor_put(struct FDS_cursor* cursor, fds::val* key, fds::val* data, unsigned int flags);
 int fds_cursor_del(struct FDS_cursor* cursor, unsigned int flags);
 int fds_cursor_count(struct FDS_cursor* cursor, fds::size_t* countp);
-int fds_cmp(struct FDS_txn* txn, fds::tid dbi, const FDS_val* a, const FDS_val* b);
-int fds_dcmp(struct FDS_txn* txn, fds::tid dbi, const FDS_val* a, const FDS_val* b);
+int fds_cmp(struct FDS_txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
+int fds_dcmp(struct FDS_txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
 int fds_reader_list(struct FDS_db* env, FDS_msg_func* func, void* ctx);
 int fds_reader_check(struct FDS_db* env, int* dead);
 

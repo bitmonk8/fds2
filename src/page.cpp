@@ -241,7 +241,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
 //   Marks txn with TxnFlags::Spills flag on success, TxnFlags::Error on failure.
 int
-page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
+page_spill(FDS_cursor *m0, fds::val *key, fds::val *data)
 {
 	FDS_txn *const txn = m0->mc_txn;
 
@@ -907,7 +907,7 @@ page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
 //   FDS_PS_FIRST/LAST optimize for min/max key access. Returns FDS_CORRUPTED if leaf not found.
 int
-page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
+page_search_root(FDS_cursor *mc, fds::val *key, int flags)
 {
 	FDS_page	*mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
@@ -1021,7 +1021,7 @@ page_search_lowest(FDS_cursor *mc)
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
 //   page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
 int
-page_search(FDS_cursor *mc, FDS_val *key, int flags)
+page_search(FDS_cursor *mc, fds::val *key, int flags)
 {
 	/* Make sure the txn is still viable, then find the root from
 	 * the txn's db table and set it as the root of the cursor's stack.
@@ -1040,7 +1040,7 @@ page_search(FDS_cursor *mc, FDS_val *key, int flags)
 				if (searchRc)
 					return searchRc;
 				{
-					FDS_val data;
+					fds::val data;
 					int exact = 0;
 					FDS_node *const leaf = node_search(&mc2,
 						&mc->mc_dbx->md_name, &exact);

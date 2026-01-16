@@ -375,7 +375,7 @@ int page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret);
 // pages that should remain dirty.
 // Params: m0 - cursor, key - key being added (or NULL), data - data being added (or NULL)
 // Returns: 0 on success, non-zero on failure.
-int page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data);
+int page_spill(FDS_cursor *m0, fds::val *key, fds::val *data);
 
 // Flush (write to disk) a sorted list of dirty pages.
 // Params: txn - transaction handle, keep - number of pages to keep in dirty list
@@ -404,7 +404,7 @@ void page_unref(FDS_txn *txn, FDS_page *mp);
 // Search for the page a given key should be in.
 // Params: mc - cursor, key - key to search for (NULL for first/last), flags - search flags (FDS_PS_*)
 // Returns: 0 on success, non-zero on failure.
-int page_search(FDS_cursor *mc, FDS_val *key, int flags);
+int page_search(FDS_cursor *mc, fds::val *key, int flags);
 
 // Search for the lowest key under the current branch page.
 // Params: mc - cursor
@@ -414,7 +414,7 @@ int page_search_lowest(FDS_cursor *mc);
 // Search for the page a given key should be in, starting at root.
 // Params: mc - cursor, key - key to search for, modify - if true, page may be modified
 // Returns: 0 on success, non-zero on failure.
-int page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
+int page_search_root(FDS_cursor *mc, fds::val *key, int modify);
 
 } // namespace fds::internal
 
@@ -462,7 +462,7 @@ const char *leafnode_type(FDS_node *n);
 // Display a key in hexadecimal and return the address of the result.
 // Params: key - key to display, buf - buffer to write into (should always be DKBUF)
 // Returns: The key in hexadecimal form.
-char *dkey(FDS_val *key, char *buf);
+char *dkey(fds::val *key, char *buf);
 
 // Display all the keys in the page.
 // Debug function to dump page contents to stderr.

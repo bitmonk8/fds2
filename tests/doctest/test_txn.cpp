@@ -52,8 +52,8 @@ TEST_CASE("fds_txn_id returns unique transaction IDs") {
 
     char kbuf[] = "key1";
     char dbuf[] = "data1";
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(fds_put(txn1, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn1) == FDS_SUCCESS);
@@ -90,8 +90,8 @@ TEST_CASE("fds_txn_reset and fds_txn_renew for read-only transactions") {
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_value";
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(fds_put(write_txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == FDS_SUCCESS);
@@ -99,7 +99,7 @@ TEST_CASE("fds_txn_reset and fds_txn_renew for read-only transactions") {
     FDS_txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) == FDS_SUCCESS);
 
-    FDS_val retrieved{};
+    fds::val retrieved{};
     REQUIRE(fds_get(read_txn, tenv.dbi, &key, &retrieved) == FDS_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
@@ -122,8 +122,8 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
 
     char kbuf[] = "key1";
     char dbuf1[] = "value1";
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf1), dbuf1};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf1), dbuf1};
 
     REQUIRE(fds_put(write_txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == FDS_SUCCESS);
@@ -131,7 +131,7 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
     FDS_txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) == FDS_SUCCESS);
 
-    FDS_val retrieved{};
+    fds::val retrieved{};
     REQUIRE(fds_get(read_txn, tenv.dbi, &key, &retrieved) == FDS_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
@@ -139,7 +139,7 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &write_txn) == FDS_SUCCESS);
     char dbuf2[] = "value2_updated";
-    FDS_val updatedData = {sizeof(dbuf2), dbuf2};
+    fds::val updatedData = {sizeof(dbuf2), dbuf2};
     REQUIRE(fds_put(write_txn, tenv.dbi, &key, &updatedData, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == FDS_SUCCESS);
 
@@ -210,13 +210,13 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
 
     char kbuf[] = "nested_key";
     char dbuf[] = "nested_value";
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     REQUIRE(fds_put(child, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(child) == FDS_SUCCESS);
 
-    FDS_val retrieved{};
+    fds::val retrieved{};
     REQUIRE(fds_get(parent, tenv.dbi, &key, &retrieved) == FDS_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
@@ -232,8 +232,8 @@ TEST_CASE("nested transaction abort does not affect parent") {
 
     char kbuf1[] = "parent_key";
     char dbuf1[] = "parent_value";
-    FDS_val key1 = {sizeof(kbuf1), kbuf1};
-    FDS_val data1 = {sizeof(dbuf1), dbuf1};
+    fds::val key1 = {sizeof(kbuf1), kbuf1};
+    fds::val data1 = {sizeof(dbuf1), dbuf1};
 
     REQUIRE(fds_put(parent, tenv.dbi, &key1, &data1, 0) == FDS_SUCCESS);
 
@@ -242,13 +242,13 @@ TEST_CASE("nested transaction abort does not affect parent") {
 
     char kbuf2[] = "child_key";
     char dbuf2[] = "child_value";
-    FDS_val key2 = {sizeof(kbuf2), kbuf2};
-    FDS_val data2 = {sizeof(dbuf2), dbuf2};
+    fds::val key2 = {sizeof(kbuf2), kbuf2};
+    fds::val data2 = {sizeof(dbuf2), dbuf2};
 
     REQUIRE(fds_put(child, tenv.dbi, &key2, &data2, 0) == FDS_SUCCESS);
     fds_txn_abort(child);
 
-    FDS_val retrieved{};
+    fds::val retrieved{};
     REQUIRE(fds_get(parent, tenv.dbi, &key1, &retrieved) == FDS_SUCCESS);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 

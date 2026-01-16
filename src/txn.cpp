@@ -857,7 +857,7 @@ txn_commit_inner(FDS_txn *txn)
 	if (txn->mt_numdbs > CORE_DBS) {
 		FDS_cursor mc;
 		cursor_init(&mc, txn, MAIN_TID, nullptr);
-		FDS_val data;
+		fds::val data;
 		data.mv_size = sizeof(FDS_dbi);
 		for (fds::tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Dirty)) {

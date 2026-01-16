@@ -24,10 +24,10 @@ TEST_CASE("Cursor put with FDS_NODUPDATA") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     char kbuf[] = "testkey";
-    FDS_val key = {strlen(kbuf) + 1, kbuf};
+    fds::val key = {strlen(kbuf) + 1, kbuf};
 
     char dbuf[] = "testdata";
-    FDS_val data = {strlen(dbuf) + 1, dbuf};
+    fds::val data = {strlen(dbuf) + 1, dbuf};
 
     // Insert using cursor with FDS_NODUPDATA
     REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == FDS_SUCCESS);
@@ -53,10 +53,10 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     char kbuf[] = "key";
-    FDS_val key = {strlen(kbuf) + 1, kbuf};
+    fds::val key = {strlen(kbuf) + 1, kbuf};
 
     char dbuf[] = "samedata";
-    FDS_val data = {strlen(dbuf) + 1, dbuf};
+    fds::val data = {strlen(dbuf) + 1, dbuf};
 
     // First insert should succeed
     REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == FDS_SUCCESS);
@@ -67,7 +67,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
 
     // Different data with same key should succeed
     char dbuf2[] = "different";
-    FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
+    fds::val data2 = {strlen(dbuf2) + 1, dbuf2};
     REQUIRE(fds_cursor_put(cursor, &key, &data2, FDS_NODUPDATA) == FDS_SUCCESS);
 
     fds_cursor_close(cursor);
@@ -94,8 +94,8 @@ TEST_CASE("Cursor put with key reuse pattern") {
     char sval[32];
     memset(sval, 0, sizeof(sval));
 
-    FDS_val key = {sizeof(int), kval};
-    FDS_val data = {sizeof(sval), sval};
+    fds::val key = {sizeof(int), kval};
+    fds::val data = {sizeof(sval), sval};
 
     // Insert 32 entries with key changing every 16 entries (like mtest5.c)
     int values[32];
@@ -137,19 +137,19 @@ TEST_CASE("Deletion of specific duplicates") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     char kbuf[] = "key";
-    FDS_val key = {strlen(kbuf) + 1, kbuf};
+    fds::val key = {strlen(kbuf) + 1, kbuf};
 
     // Insert three data values for same key using cursor
     char dbuf1[] = "data1";
-    FDS_val data1 = {strlen(dbuf1) + 1, dbuf1};
+    fds::val data1 = {strlen(dbuf1) + 1, dbuf1};
     REQUIRE(fds_cursor_put(cursor, &key, &data1, FDS_NODUPDATA) == FDS_SUCCESS);
 
     char dbuf2[] = "data2";
-    FDS_val data2 = {strlen(dbuf2) + 1, dbuf2};
+    fds::val data2 = {strlen(dbuf2) + 1, dbuf2};
     REQUIRE(fds_cursor_put(cursor, &key, &data2, FDS_NODUPDATA) == FDS_SUCCESS);
 
     char dbuf3[] = "data3";
-    FDS_val data3 = {strlen(dbuf3) + 1, dbuf3};
+    fds::val data3 = {strlen(dbuf3) + 1, dbuf3};
     REQUIRE(fds_cursor_put(cursor, &key, &data3, FDS_NODUPDATA) == FDS_SUCCESS);
 
     fds_cursor_close(cursor);
@@ -157,7 +157,7 @@ TEST_CASE("Deletion of specific duplicates") {
 
     // Delete only data2 by specifying both key and data
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
-    FDS_val delData = {strlen(dbuf2) + 1, dbuf2};
+    fds::val delData = {strlen(dbuf2) + 1, dbuf2};
     REQUIRE(fds_del(txn, tenv.dbi, &key, &delData) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
@@ -165,7 +165,7 @@ TEST_CASE("Deletion of specific duplicates") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val data{};
+    fds::val data{};
     const int rc1 = fds_cursor_get(cursor, &key, &data, fds::CursorOp::First);
     REQUIRE(rc1 == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data1") == 0);
@@ -194,12 +194,12 @@ TEST_CASE("Cursor navigation after deletion") {
     for (int k = 0; k < 3; k++) {
         char kbuf[16];
         snprintf(kbuf, sizeof(kbuf), "key%d", k);
-        FDS_val key = {strlen(kbuf) + 1, kbuf};
+        fds::val key = {strlen(kbuf) + 1, kbuf};
 
         for (int d = 0; d < 4; d++) {
             char dbuf[16];
             snprintf(dbuf, sizeof(dbuf), "data%d_%d", k, d);
-            FDS_val data = {strlen(dbuf) + 1, dbuf};
+            fds::val data = {strlen(dbuf) + 1, dbuf};
             REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) ==
                     FDS_SUCCESS);
         }
@@ -210,9 +210,9 @@ TEST_CASE("Cursor navigation after deletion") {
     // Delete some entries
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     char delKbuf[] = "key1";
-    FDS_val delKey = {strlen(delKbuf) + 1, delKbuf};
+    fds::val delKey = {strlen(delKbuf) + 1, delKbuf};
     char delDbuf[] = "data1_2";
-    FDS_val delData = {strlen(delDbuf) + 1, delDbuf};
+    fds::val delData = {strlen(delDbuf) + 1, delDbuf};
     REQUIRE(fds_del(txn, tenv.dbi, &delKey, &delData) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
@@ -221,8 +221,8 @@ TEST_CASE("Cursor navigation after deletion") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Forward iteration
-    FDS_val key{};
-    FDS_val data{};
+    fds::val key{};
+    fds::val data{};
     int forward_count = 0;
     int rc = 0;
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
@@ -271,8 +271,8 @@ TEST_CASE("Full mtest5.c workflow replication") {
     char kval[sizeof(int)];
     memset(sval, 0, sizeof(sval));
 
-    FDS_val key = {sizeof(int), kval};
-    FDS_val data = {sizeof(sval), sval};
+    fds::val key = {sizeof(int), kval};
+    fds::val data = {sizeof(sval), sval};
 
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
@@ -321,8 +321,8 @@ TEST_CASE("Full mtest5.c workflow replication") {
         snprintf(kval, sizeof(kval), "%03x", values[i & ~0x0f]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        FDS_val delKey = {sizeof(int), kval};
-        FDS_val delData = {sizeof(sval), sval};
+        fds::val delKey = {sizeof(int), kval};
+        fds::val delData = {sizeof(sval), sval};
 
         const int delRc = fds_del(txn, tenv.dbi, &delKey, &delData);
         if (delRc == FDS_NOTFOUND) {
@@ -341,8 +341,8 @@ TEST_CASE("Full mtest5.c workflow replication") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Forward (CursorOp::Next)
-    FDS_val navKey{};
-    FDS_val navData{};
+    fds::val navKey{};
+    fds::val navData{};
     int forward_count = 0;
     while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Next)) == FDS_SUCCESS) {
         forward_count++;

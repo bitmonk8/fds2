@@ -50,13 +50,13 @@ namespace fds::internal {
 // Internal: Optimizes for integer keys on branch pages using cmp_int/long. LEAF2 pages use
 //   fixed-size key layout. Updates cursor key index regardless of match result.
 FDS_node *
-node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
+node_search(FDS_cursor *mc, fds::val *key, int *exactp)
 {
 	unsigned int i = 0;
 	int rc = 0;
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	FDS_node *node = nullptr;
-	FDS_val nodekey;
+	fds::val nodekey;
 	DKBUF;
 
 	const unsigned int nkeys = NUMKEYS(mp);
@@ -143,7 +143,7 @@ node_search(FDS_cursor *mc, FDS_val *key, int *exactp)
 // Internal: For BigData nodes (overflow), reads overflow page chain via page_get. Caches overflow
 //   page in MC_OVPG to avoid repeated lookups. Caller must not modify returned data directly.
 int
-node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
+node_read(FDS_cursor *mc, FDS_node *leaf, fds::val *data)
 {
 	if (MC_OVPG(mc)) {
 		FDS_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
@@ -181,7 +181,7 @@ node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data)
 // Internal: If data exceeds me_nodemax, only sizeof(pgno_t) is added (overflow page reference).
 //   Result is EVEN-aligned for 2-byte FDS_node header alignment.
 size_t
-leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
+leaf_size(FDS_db *env, fds::val *key, fds::val *data)
 {
 	size_t sz = LEAFSIZE(key, data);
 	if (sz > env->me_nodemax) {
@@ -197,7 +197,7 @@ leaf_size(FDS_db *env, FDS_val *key, FDS_val *data)
 // Internal: Large key overflow not implemented - sz > me_nodemax case is commented out.
 //   Result includes sizeof(indx_t) for the page index slot.
 size_t
-branch_size(FDS_db *env, FDS_val *key)
+branch_size(FDS_db *env, fds::val *key)
 {
 	const size_t sz = INDXSIZE(key);
 	if (sz > env->me_nodemax) {
@@ -221,7 +221,7 @@ branch_size(FDS_db *env, FDS_val *key)
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
 int
 node_add(FDS_cursor *mc, indx_t indx,
-    FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags)
+    fds::val *key, fds::val *data, pgno_t pgno, unsigned int flags)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
@@ -447,7 +447,7 @@ node_shrink(FDS_page *mp, indx_t indx)
 // Internal: If EVEN(new size) != EVEN(old size), shifts page content to accommodate. If no room
 //   for larger key, falls back to delete + page split. Updates mn_ksize and copies key data.
 int
-update_key(FDS_cursor *mc, FDS_val *key)
+update_key(FDS_cursor *mc, fds::val *key)
 {
 	DKBUF;
 
@@ -457,7 +457,7 @@ update_key(FDS_cursor *mc, FDS_val *key)
 	const indx_t ptr = mp->mp_ptrs[indx];
 #if FDS_DEBUG
 	{
-		FDS_val	k2;
+		fds::val	k2;
 		char kbuf2[DKBUF_MAXKEYSIZE*2+1];
 		k2.mv_data = NODEKEY(node);
 		k2.mv_size = node->mn_ksize;
@@ -516,7 +516,7 @@ update_key(FDS_cursor *mc, FDS_val *key)
 int
 node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 {
-	FDS_val key, data;    // Key/data pair being moved (reused across function)
+	fds::val key, data;    // Key/data pair being moved (reused across function)
 	FDS_cursor mn;        // Temp cursor for separator key updates (reused)
 
 	DKBUF;
@@ -569,7 +569,7 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 	mn.mc_xcursor = nullptr;
 	if (IS_BRANCH(cdst->mc_pg[cdst->mc_top]) && cdst->mc_ki[cdst->mc_top] == 0) {
 		unsigned int snum = cdst->mc_snum;
-		FDS_val bkey;
+		fds::val bkey;
 		/* must find the lowest key below dst */
 		cursor_copy(cdst, &mn);
 		const int searchRc = page_search_lowest(&mn);
@@ -689,7 +689,7 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 				return srcSepRc;
 		}
 		if (IS_BRANCH(csrc->mc_pg[csrc->mc_top])) {
-			FDS_val nullkey = {0, nullptr};
+			fds::val nullkey = {0, nullptr};
 			const indx_t ix = csrc->mc_ki[csrc->mc_top];
 			csrc->mc_ki[csrc->mc_top] = 0;
 			const int nullRc = update_key(csrc, &nullkey);
@@ -720,7 +720,7 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 				return dstSepRc;
 		}
 		if (IS_BRANCH(cdst->mc_pg[cdst->mc_top])) {
-			FDS_val nullkey = {0, nullptr};
+			fds::val nullkey = {0, nullptr};
 			const indx_t ix = cdst->mc_ki[cdst->mc_top];
 			cdst->mc_ki[cdst->mc_top] = 0;
 			const int nullRc = update_key(cdst, &nullkey);

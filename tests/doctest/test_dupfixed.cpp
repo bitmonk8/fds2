@@ -26,8 +26,8 @@ TEST_CASE("FDS_DUPFIXED database creation") {
     memcpy(kbuf, "001", 4);
     char dbuf[8] = {0};
 
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     for (int i = 0; i < 10; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
@@ -55,8 +55,8 @@ TEST_CASE("FDS_NODUPDATA with DUPFIXED prevents duplicate data") {
     memcpy(kbuf, "001", 4);
     char dbuf[8] = {0};
 
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
@@ -84,8 +84,8 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     memcpy(kbuf, "001", 4);
     char dbuf[8] = {0};
 
-    FDS_val key = {sizeof(kbuf), kbuf};
-    FDS_val data = {sizeof(dbuf), dbuf};
+    fds::val key = {sizeof(kbuf), kbuf};
+    fds::val data = {sizeof(dbuf), dbuf};
 
     // Insert 20 fixed-size values
     for (int i = 0; i < 20; i++) {
@@ -139,8 +139,8 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     memcpy(kval, "001", 4);
     char sval[8] = {0};
 
-    FDS_val key = {sizeof(int), kval};
-    FDS_val data = {sizeof(sval), sval};
+    fds::val key = {sizeof(int), kval};
+    fds::val data = {sizeof(sval), sval};
 
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
@@ -205,8 +205,8 @@ TEST_CASE("Random deletion causes B-tree merges") {
     memcpy(kval, "001", 4);
     char sval[8] = {0};
 
-    FDS_val key = {sizeof(int), kval};
-    FDS_val data = {sizeof(sval), sval};
+    fds::val key = {sizeof(int), kval};
+    fds::val data = {sizeof(sval), sval};
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
@@ -291,8 +291,8 @@ TEST_CASE("Full mtest4.c workflow replication") {
     memcpy(kval, "001", 4);
     char sval[8] = {0};
 
-    FDS_val key = {sizeof(int), kval};
-    FDS_val data = {sizeof(sval), sval};
+    fds::val key = {sizeof(int), kval};
+    fds::val data = {sizeof(sval), sval};
 
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {

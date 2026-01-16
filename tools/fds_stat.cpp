@@ -161,8 +161,8 @@ int main(int argc, char *argv[])
 	}
 
 	if (freinfo) {
-		FDS_val key;
-		FDS_val data;
+		fds::val key;
+		fds::val data;
 		fds::size_t pages = 0;
 
 		printf("Freelist Status\n");
@@ -229,7 +229,7 @@ int main(int argc, char *argv[])
 	prstat(&mst);
 
 	if (alldbs) {
-		FDS_val key;
+		fds::val key;
 		FDS_cursor *cursor = nullptr;
 		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {

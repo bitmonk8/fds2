@@ -28,53 +28,53 @@ TEST_CASE("fds_cmp with default comparator") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     SUBCASE("equal strings") {
-        FDS_val a = {5, const_cast<char *>("hello")};
-        FDS_val b = {5, const_cast<char *>("hello")};
+        fds::val a = {5, const_cast<char *>("hello")};
+        fds::val b = {5, const_cast<char *>("hello")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("lexicographic less than") {
-        FDS_val a = {5, const_cast<char *>("apple")};
-        FDS_val b = {6, const_cast<char *>("banana")};
+        fds::val a = {5, const_cast<char *>("apple")};
+        fds::val b = {6, const_cast<char *>("banana")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("lexicographic greater than") {
-        FDS_val a = {5, const_cast<char *>("zebra")};
-        FDS_val b = {5, const_cast<char *>("apple")};
+        fds::val a = {5, const_cast<char *>("zebra")};
+        fds::val b = {5, const_cast<char *>("apple")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     SUBCASE("prefix comparison - shorter is less") {
-        FDS_val a = {3, const_cast<char *>("abc")};
-        FDS_val b = {6, const_cast<char *>("abcdef")};
+        fds::val a = {3, const_cast<char *>("abc")};
+        fds::val b = {6, const_cast<char *>("abcdef")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("prefix comparison - longer is greater") {
-        FDS_val a = {6, const_cast<char *>("abcdef")};
-        FDS_val b = {3, const_cast<char *>("abc")};
+        fds::val a = {6, const_cast<char *>("abcdef")};
+        fds::val b = {3, const_cast<char *>("abc")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     SUBCASE("empty vs non-empty") {
-        FDS_val a = {0, const_cast<char *>("")};
-        FDS_val b = {3, const_cast<char *>("abc")};
+        fds::val a = {0, const_cast<char *>("")};
+        fds::val b = {3, const_cast<char *>("abc")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
         CHECK(fds_cmp(txn, tenv.dbi, &b, &a) > 0);
     }
 
     SUBCASE("both empty") {
-        FDS_val a = {0, nullptr};
-        FDS_val b = {0, nullptr};
+        fds::val a = {0, nullptr};
+        fds::val b = {0, nullptr};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("binary data comparison") {
         unsigned char data_a[] = {0x00, 0x01, 0x02};
         unsigned char data_b[] = {0x00, 0x01, 0x03};
-        FDS_val a = {3, data_a};
-        FDS_val b = {3, data_b};
+        fds::val a = {3, data_a};
+        fds::val b = {3, data_b};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
@@ -93,15 +93,15 @@ TEST_CASE("fds_cmp with FDS_REVERSEKEY") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     SUBCASE("equal strings") {
-        FDS_val a = {5, const_cast<char *>("hello")};
-        FDS_val b = {5, const_cast<char *>("hello")};
+        fds::val a = {5, const_cast<char *>("hello")};
+        fds::val b = {5, const_cast<char *>("hello")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("reverse comparison - suffix differs") {
         // "abc1" vs "abc2" - suffix comparison means '1' < '2'
-        FDS_val a = {4, const_cast<char *>("abc1")};
-        FDS_val b = {4, const_cast<char *>("abc2")};
+        fds::val a = {4, const_cast<char *>("abc1")};
+        fds::val b = {4, const_cast<char *>("abc2")};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
@@ -121,32 +121,32 @@ TEST_CASE("fds_cmp with FDS_INTEGERKEY") {
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
         unsigned int val2 = 42;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("less than") {
         unsigned int val1 = 10;
         unsigned int val2 = 100;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("greater than") {
         unsigned int val1 = 1000;
         unsigned int val2 = 100;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
     SUBCASE("boundary values") {
         unsigned int val1 = 0;
         unsigned int val2 = UINT_MAX;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_cmp(txn, tenv.dbi, &a, &b) < 0);
         CHECK(fds_cmp(txn, tenv.dbi, &b, &a) > 0);
     }
@@ -165,20 +165,20 @@ TEST_CASE("fds_dcmp with default comparator") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     SUBCASE("equal data") {
-        FDS_val a = {5, const_cast<char *>("value")};
-        FDS_val b = {5, const_cast<char *>("value")};
+        fds::val a = {5, const_cast<char *>("value")};
+        fds::val b = {5, const_cast<char *>("value")};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("lexicographic comparison") {
-        FDS_val a = {5, const_cast<char *>("alpha")};
-        FDS_val b = {4, const_cast<char *>("beta")};
+        fds::val a = {5, const_cast<char *>("alpha")};
+        fds::val b = {4, const_cast<char *>("beta")};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("prefix comparison") {
-        FDS_val a = {3, const_cast<char *>("abc")};
-        FDS_val b = {5, const_cast<char *>("abcde")};
+        fds::val a = {3, const_cast<char *>("abc")};
+        fds::val b = {5, const_cast<char *>("abcde")};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
@@ -196,14 +196,14 @@ TEST_CASE("fds_dcmp with FDS_REVERSEDUP") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     SUBCASE("equal data") {
-        FDS_val a = {5, const_cast<char *>("value")};
-        FDS_val b = {5, const_cast<char *>("value")};
+        fds::val a = {5, const_cast<char *>("value")};
+        fds::val b = {5, const_cast<char *>("value")};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("reverse comparison") {
-        FDS_val a = {4, const_cast<char *>("abc1")};
-        FDS_val b = {4, const_cast<char *>("abc2")};
+        fds::val a = {4, const_cast<char *>("abc1")};
+        fds::val b = {4, const_cast<char *>("abc2")};
         // In REVERSEDUP, comparison is from end of values
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
@@ -225,24 +225,24 @@ TEST_CASE("fds_dcmp with FDS_INTEGERDUP") {
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
         unsigned int val2 = 42;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) == 0);
     }
 
     SUBCASE("less than") {
         unsigned int val1 = 10;
         unsigned int val2 = 100;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) < 0);
     }
 
     SUBCASE("greater than") {
         unsigned int val1 = 500;
         unsigned int val2 = 50;
-        FDS_val a = {sizeof(unsigned int), &val1};
-        FDS_val b = {sizeof(unsigned int), &val2};
+        fds::val a = {sizeof(unsigned int), &val1};
+        fds::val b = {sizeof(unsigned int), &val2};
         CHECK(fds_dcmp(txn, tenv.dbi, &a, &b) > 0);
     }
 
@@ -259,8 +259,8 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     // Insert keys in arbitrary order
     const char *keys[] = {"zebra", "apple", "banana", "cherry", "date"};
     for (const char *k : keys) {
-        FDS_val key = {strlen(k), const_cast<char *>(k)};
-        FDS_val val = {4, const_cast<char *>("data")};
+        fds::val key = {strlen(k), const_cast<char *>(k)};
+        fds::val val = {4, const_cast<char *>("data")};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == FDS_SUCCESS);
     }
 
@@ -272,9 +272,9 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val prev_key = {0, nullptr};
-    FDS_val key{};
-    FDS_val val{};
+    fds::val prev_key = {0, nullptr};
+    fds::val key{};
+    fds::val val{};
     int count = 0;
 
     while (fds_cursor_get(cursor, &key, &val, count == 0 ? fds::CursorOp::First : fds::CursorOp::Next)
@@ -302,9 +302,9 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
 
     // Insert duplicates in arbitrary order
     const char *dups[] = {"value_c", "value_a", "value_e", "value_b", "value_d"};
-    FDS_val key = {4, const_cast<char *>("key1")};
+    fds::val key = {4, const_cast<char *>("key1")};
     for (const char *v : dups) {
-        FDS_val val = {strlen(v), const_cast<char *>(v)};
+        fds::val val = {strlen(v), const_cast<char *>(v)};
         REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == FDS_SUCCESS);
     }
 
@@ -316,9 +316,9 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    FDS_val prev_val = {0, nullptr};
-    FDS_val k = key;
-    FDS_val val{};
+    fds::val prev_val = {0, nullptr};
+    fds::val k = key;
+    fds::val val{};
     int count = 0;
 
     const int rc = fds_cursor_get(cursor, &k, &val, fds::CursorOp::Set);

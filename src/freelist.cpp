@@ -110,7 +110,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	FDS_cursor m2;
 
 	for (fds::CursorOp op = fds::CursorOp::First;; op = fds::CursorOp::Next) {
-		FDS_val key, data;
+		fds::val key, data;
 
 		/* Seek a big enough contiguous page range. Prefer
 		 * pages at the tail, just truncating the list.
@@ -342,7 +342,7 @@ freelist_save(FDS_txn *txn)
 
 	for (;;) {
 		/* Come back here after each Put() in case freelist changed */
-		FDS_val key, data;
+		fds::val key, data;
 		pgno_t *pgs;
 		ssize_t j;
 
@@ -462,7 +462,7 @@ freelist_save(FDS_txn *txn)
 	/* Fill in the reserved me_pghead records */
 	rc = FDS_SUCCESS;
 	if (mop_len) {
-		FDS_val key, data;
+		fds::val key, data;
 
 		mop += mop_len;
 		rc = cursor_first(&mc, &key, &data);

@@ -253,7 +253,7 @@ static void delcrs(void *tcrs)
 void child()
 {
 	int rc = 0;
-	FDS_val key, data;
+	fds::val key, data;
 
 	while (fgets(inbuf, sizeof(inbuf), stdin)) {
 		char *ptr = inbuf;

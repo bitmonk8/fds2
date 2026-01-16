@@ -35,7 +35,7 @@ using namespace fds::internal;
 #if FDS_DEBUG
 // Format a data item for debug output.
 // Declared in mdb_env.cpp.
-char *dval(FDS_txn *txn, fds::tid dbi, FDS_val *data, char *buf);
+char *dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -134,12 +134,12 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, fds::tid 
 
 	/* Find the DB info */
 	int dbflag = static_cast<unsigned char>(DbStateFlags::New)|static_cast<unsigned char>(DbStateFlags::Valid)|static_cast<unsigned char>(DbStateFlags::UsrValid);
-	FDS_val key;
+	fds::val key;
 	key.mv_size = len;
 	key.mv_data = (void *)name;
 	FDS_cursor mc;
 	fds::internal::cursor_init(&mc, txn, MAIN_TID, nullptr);
-	FDS_val data;
+	fds::val data;
 	int exact = 0;
 	int rc = fds::internal::cursor_set(&mc, &key, &data, fds::CursorOp::Set, &exact);
 	if (rc == FDS_SUCCESS) {
@@ -504,7 +504,7 @@ namespace fds::internal {
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
 del0(FDS_txn *txn, fds::tid dbi,
-	FDS_val *key, FDS_val *data, unsigned flags)
+	fds::val *key, fds::val *data, unsigned flags)
 {
 	DKBUF;
 	DPRINTF(("====> delete db %u key [%s]", dbi, DKEY(key)));
@@ -513,8 +513,8 @@ del0(FDS_txn *txn, fds::tid dbi,
 	FDS_cursor mc;
 	cursor_init(&mc, txn, dbi, &mx);
 
-	FDS_val rdata;  /* Must be at function scope - xdata may point to it */
-	FDS_val *xdata = nullptr;
+	fds::val rdata;  /* Must be at function scope - xdata may point to it */
+	fds::val *xdata = nullptr;
 	fds::CursorOp op;
 	if (data) {
 		op = fds::CursorOp::GetBoth;

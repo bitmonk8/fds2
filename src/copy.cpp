@@ -431,8 +431,8 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 		 */
 		FDS_ID freecount = 0;
 		FDS_cursor mc;
-		FDS_val key = {};
-		FDS_val data = {};
+		fds::val key = {};
+		fds::val data = {};
 		cursor_init(&mc, txn, FREE_TID, nullptr);
 		while ((rc = fds_cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 			freecount += *(FDS_ID *)data.mv_data;

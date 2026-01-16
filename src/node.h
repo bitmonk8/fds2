@@ -165,12 +165,12 @@ namespace fds::internal {
 constexpr int PGNO_TOPWORD = (static_cast<pgno_t>(-1) > 0xffffffffu) ? 32 : 0;
 
 // Purpose: Calculate bytes needed for a branch node (header + key, no data)
-inline size_t INDXSIZE(const FDS_val* k) noexcept {
+inline size_t INDXSIZE(const fds::val* k) noexcept {
 	return NODESIZE + (k == nullptr ? 0 : k->mv_size);
 }
 
 // Purpose: Calculate bytes needed for a leaf node (header + key + data)
-inline size_t LEAFSIZE(const FDS_val* k, const FDS_val* d) noexcept {
+inline size_t LEAFSIZE(const fds::val* k, const fds::val* d) noexcept {
 	return NODESIZE + k->mv_size + d->mv_size;
 }
 
@@ -227,16 +227,16 @@ inline char* LEAF2KEY(const FDS_page* p, size_t i, size_t ks) noexcept {
 	return (char*)(p) + PAGEHDRSZ + (i * ks);
 }
 
-// Purpose: Copy node's key size and pointer into FDS_val if keyptr is not null
-inline void FDS_GET_KEY(const FDS_node* node, FDS_val* keyptr) noexcept {
+// Purpose: Copy node's key size and pointer into fds::val if keyptr is not null
+inline void FDS_GET_KEY(const FDS_node* node, fds::val* keyptr) noexcept {
 	if (keyptr != nullptr) {
 		keyptr->mv_size = NODEKSZ(node);
 		keyptr->mv_data = NODEKEY(node);
 	}
 }
 
-// Purpose: Copy node's key size and pointer into FDS_val reference (always sets)
-inline void FDS_GET_KEY2(const FDS_node* node, FDS_val& key) noexcept {
+// Purpose: Copy node's key size and pointer into fds::val reference (always sets)
+inline void FDS_GET_KEY2(const FDS_node* node, fds::val& key) noexcept {
 	key.mv_size = NODEKSZ(node);
 	key.mv_data = NODEKEY(node);
 }
@@ -293,12 +293,12 @@ namespace fds::internal {
 // Purpose: Search for a key within a B-tree page using binary search
 // Public: mc is cursor for operation, key is search key, exactp (out) is 1 if exact match, 0 otherwise
 // Returns: The node containing the key, or nullptr if not found. Updates mc->mc_ki with found index.
-FDS_node *node_search(FDS_cursor *mc, FDS_val *key, int *exactp);
+FDS_node *node_search(FDS_cursor *mc, fds::val *key, int *exactp);
 
 // Purpose: Return the data associated with a given node
 // Public: mc is cursor, leaf is the node to read, data (out) is updated to point to node's data
 // Returns: 0 on success, non-zero on failure. Handles overflow pages transparently.
-int node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
+int node_read(FDS_cursor *mc, FDS_node *leaf, fds::val *data);
 
 /*----------------------------------------------------------------------------
  * Node Size Calculation Functions
@@ -307,12 +307,12 @@ int node_read(FDS_cursor *mc, FDS_node *leaf, FDS_val *data);
 // Purpose: Calculate the size of a leaf node
 // Public: env is environment handle, key and data are for the node
 // Returns: Number of bytes needed to store the node (includes indx_t slot, even-aligned)
-size_t leaf_size(FDS_db *env, FDS_val *key, FDS_val *data);
+size_t leaf_size(FDS_db *env, fds::val *key, fds::val *data);
 
 // Purpose: Calculate the size of a branch node (no data, just key + child pgno)
 // Public: env is environment handle, key is the key for the node
 // Returns: Number of bytes needed to store the node (includes indx_t slot)
-size_t branch_size(FDS_db *env, FDS_val *key);
+size_t branch_size(FDS_db *env, fds::val *key);
 
 /*----------------------------------------------------------------------------
  * Node Manipulation Functions
@@ -322,7 +322,7 @@ size_t branch_size(FDS_db *env, FDS_val *key);
 // Public: mc is cursor, indx is insertion index, key/data are node content, pgno for branch nodes
 // Returns: 0 on success. ENOMEM if overflow allocation fails, FDS_PAGE_FULL if no room (shouldn't happen)
 int node_add(FDS_cursor *mc, indx_t indx,
-    FDS_val *key, FDS_val *data, pgno_t pgno, unsigned int flags);
+    fds::val *key, fds::val *data, pgno_t pgno, unsigned int flags);
 
 // Purpose: Delete the specified node from a page
 // Public: mc is cursor pointing to node to delete, ksize is used only for FDS_DUPFIXED databases
@@ -340,6 +340,6 @@ int node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft);
 // Purpose: Replace the key for a branch node with a new key
 // Public: mc is cursor pointing to the node, key is the new key value
 // Returns: 0 on success, non-zero on failure. May trigger page split if key is larger.
-int update_key(FDS_cursor *mc, FDS_val *key);
+int update_key(FDS_cursor *mc, fds::val *key);
 
 } // namespace fds::internal

@@ -37,8 +37,8 @@ TEST_SUITE("LMDB Error Conditions") {
             int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
             if (rc != FDS_SUCCESS) break;
 
-            FDS_val key = {sizeof(i), &i};
-            FDS_val val = {large_value.size(), large_value.data()};
+            fds::val key = {sizeof(i), &i};
+            fds::val val = {large_value.size(), large_value.data()};
 
             rc = fds_put(txn, te.dbi, &key, &val, 0);
 
@@ -80,8 +80,8 @@ TEST_SUITE("LMDB Error Conditions") {
         std::vector<char> oversized_key(static_cast<size_t>(maxkeysize) + 1, 'k');
         const char *const value = "test_value";
 
-        FDS_val key = {oversized_key.size(), oversized_key.data()};
-        FDS_val val = {strlen(value), const_cast<char*>(value)};
+        fds::val key = {oversized_key.size(), oversized_key.data()};
+        fds::val val = {strlen(value), const_cast<char*>(value)};
 
         const int putRc = fds_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == FDS_BAD_VALSIZE);
@@ -105,8 +105,8 @@ TEST_SUITE("LMDB Error Conditions") {
         std::vector<char> oversized_data(static_cast<size_t>(maxkeysize) + 1, 'd');
         const char *const key_str = "test_key";
 
-        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        FDS_val val = {oversized_data.size(), oversized_data.data()};
+        fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
+        fds::val val = {oversized_data.size(), oversized_data.data()};
 
         const int putRc = fds_put(txn, te.dbi, &key, &val, 0);
         CHECK(putRc == FDS_BAD_VALSIZE);
@@ -159,8 +159,8 @@ TEST_SUITE("LMDB Error Conditions") {
         // Attempt write in read-only transaction
         const char *const key_str = "test_key";
         const char *const val_str = "test_value";
-        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        FDS_val val = {strlen(val_str), const_cast<char*>(val_str)};
+        fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
+        fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
         const int putRc = fds_put(read_txn, te.dbi, &key, &val, 0);
         CHECK(putRc == EACCES); // EACCES is returned for write in read-only txn
@@ -180,8 +180,8 @@ TEST_SUITE("LMDB Error Conditions") {
 
         const char *const key_str = "key1";
         const char *const val_str = "value1";
-        FDS_val key = {strlen(key_str), const_cast<char*>(key_str)};
-        FDS_val val = {strlen(val_str), const_cast<char*>(val_str)};
+        fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
+        fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
         const int putRc = fds_put(setup_txn, te.dbi, &key, &val, 0);
         REQUIRE(putRc == FDS_SUCCESS);
@@ -201,7 +201,7 @@ TEST_SUITE("LMDB Error Conditions") {
         fds_txn_reset(read_txn);
 
         // Cursor operations on reset transaction should fail
-        FDS_val out_key{}, out_val{};
+        fds::val out_key{}, out_val{};
         const int cursorGetRc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::First);
         CHECK(cursorGetRc == FDS_BAD_TXN);
 

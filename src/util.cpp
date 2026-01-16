@@ -112,7 +112,7 @@ namespace fds::internal {
 // Public: Used for FDS_INTEGERKEY databases with sizeof(fds::size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-cmp_long(const FDS_val *a, const FDS_val *b)
+cmp_long(const fds::val *a, const fds::val *b)
 {
 	return (*(fds::size_t *)a->mv_data < *(fds::size_t *)b->mv_data) ? -1 :
 		*(fds::size_t *)a->mv_data > *(fds::size_t *)b->mv_data;
@@ -122,7 +122,7 @@ cmp_long(const FDS_val *a, const FDS_val *b)
 // Public: Used for FDS_INTEGERKEY (int-sized) and FDS_INTEGERDUP|FDS_DUPFIXED databases
 // Internal: Direct pointer dereference; assumes proper alignment
 int
-cmp_int(const FDS_val *a, const FDS_val *b)
+cmp_int(const fds::val *a, const fds::val *b)
 {
 	return (*(unsigned int *)a->mv_data < *(unsigned int *)b->mv_data) ? -1 :
 		*(unsigned int *)a->mv_data > *(unsigned int *)b->mv_data;
@@ -132,7 +132,7 @@ cmp_int(const FDS_val *a, const FDS_val *b)
 // Public: Used via cmp_clong macro for FDS_INTEGERKEY when alignment not guaranteed
 // Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
 int
-cmp_cint(const FDS_val *a, const FDS_val *b)
+cmp_cint(const fds::val *a, const fds::val *b)
 {
 #if BYTE_ORDER == LITTLE_ENDIAN
 	unsigned short *u = (unsigned short *) ((char *) a->mv_data + a->mv_size);
@@ -158,7 +158,7 @@ cmp_cint(const FDS_val *a, const FDS_val *b)
 // Public: Default comparison for non-integer keys; shorter prefix < longer string
 // Internal: Uses memcmp on common prefix, then length comparison for tie-breaking
 int
-cmp_memn(const FDS_val *a, const FDS_val *b)
+cmp_memn(const fds::val *a, const fds::val *b)
 {
 	unsigned int len = (unsigned int)a->mv_size;
 	ssize_t len_diff = (ssize_t) a->mv_size - (ssize_t) b->mv_size;
@@ -175,7 +175,7 @@ cmp_memn(const FDS_val *a, const FDS_val *b)
 // Public: Used with FDS_REVERSEKEY and FDS_REVERSEDUP database flags
 // Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches
 int
-cmp_memnr(const FDS_val *a, const FDS_val *b)
+cmp_memnr(const fds::val *a, const fds::val *b)
 {
 	const unsigned char *p1_lim = (const unsigned char *)a->mv_data;
 	const unsigned char *p1 = (const unsigned char *)a->mv_data + a->mv_size;

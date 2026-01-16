@@ -25,23 +25,23 @@ namespace fds::internal {
  *============================================================================*/
 
 // Compare two items pointing at aligned fds::size_t's
-int cmp_long(const FDS_val *a, const FDS_val *b);
+int cmp_long(const fds::val *a, const fds::val *b);
 
 // Compare two items pointing at aligned unsigned int's.
 //
 // This is also set as FDS_INTEGERDUP|FDS_DUPFIXED's FDS_dbx.md_dcmp,
 // but cmp_clong() is called instead if the data type is fds::size_t.
-int cmp_int(const FDS_val *a, const FDS_val *b);
+int cmp_int(const fds::val *a, const fds::val *b);
 
 // Compare two items pointing at unsigned ints of unknown alignment.
 // Nodes and keys are guaranteed to be 2-byte aligned.
-int cmp_cint(const FDS_val *a, const FDS_val *b);
+int cmp_cint(const fds::val *a, const fds::val *b);
 
 // Compare two items lexically
-int cmp_memn(const FDS_val *a, const FDS_val *b);
+int cmp_memn(const fds::val *a, const fds::val *b);
 
 // Compare two items in reverse byte order
-int cmp_memnr(const FDS_val *a, const FDS_val *b);
+int cmp_memnr(const fds::val *a, const fds::val *b);
 
 } // namespace fds::internal
 

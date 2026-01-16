@@ -110,7 +110,7 @@ dbg_pgno(FDS_page *mp)
 // Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
 //           "FDS_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
 char *
-dkey(FDS_val *key, char *buf)
+dkey(fds::val *key, char *buf)
 {
 	if (!key)
 		return (char *)"";
@@ -138,7 +138,7 @@ namespace {
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 char *
-dval(FDS_txn *txn, fds::tid dbi, FDS_val *data, char *buf)
+dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
 		dkey(data, buf+1);
@@ -197,7 +197,7 @@ page_list(FDS_page *mp)
 	fprintf(stderr, "%s %" Yu" numkeys %d%s\n", type, pgno, nkeys, state);
 
 	for (unsigned int i = 0; i < nkeys; i++) {
-		FDS_val key;
+		fds::val key;
 		if (IS_LEAF2(mp)) {	/* LEAF2 pages have no mp_ptrs[] or node headers */
 			const unsigned int nsize = mp->mp_pad;
 			key.mv_size = nsize;
@@ -240,7 +240,7 @@ namespace {
 void audit(FDS_txn *txn)
 {
 	FDS_cursor mc;
-	FDS_val key, data;
+	fds::val key, data;
 	FDS_ID freecount = 0;
 	int rc;
 

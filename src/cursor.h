@@ -236,7 +236,7 @@ int cursor_sibling(FDS_cursor *mc, int move_right);
 // data: [out] the next data
 // op: cursor operation type
 // Returns 0 on success, non-zero on failure.
-int cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op);
+int cursor_next(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
 
 // Move to previous item in the database.
 // mc: cursor to move
@@ -244,7 +244,7 @@ int cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op);
 // data: [out] the previous data
 // op: cursor operation type
 // Returns 0 on success, non-zero on failure.
-int cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op);
+int cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
 
 // Set cursor to a specified key.
 // mc: cursor to position
@@ -253,7 +253,7 @@ int cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op);
 // op: cursor operation type
 // exactp: [out] if non-NULL, set to 1 if exact match, 0 otherwise
 // Returns 0 on success, non-zero on failure.
-int cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op,
+int cursor_set(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op,
 		int *exactp);
 
 // Move cursor to first item in the database.
@@ -261,14 +261,14 @@ int cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data, fds::CursorOp op,
 // key: [out] the first key
 // data: [out] the first data
 // Returns 0 on success, non-zero on failure.
-int cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data);
+int cursor_first(FDS_cursor *mc, fds::val *key, fds::val *data);
 
 // Move cursor to last item in the database.
 // mc: cursor to move
 // key: [out] the last key
 // data: [out] the last data
 // Returns 0 on success, non-zero on failure.
-int cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data);
+int cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data);
 
 // Internal implementation of cursor put.
 // mc: cursor to use
@@ -276,7 +276,7 @@ int cursor_last(FDS_cursor *mc, FDS_val *key, FDS_val *data);
 // data: the data to store
 // flags: put operation flags
 // Returns 0 on success, non-zero on failure.
-int cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data, unsigned int flags);
+int cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data, unsigned int flags);
 
 // Internal implementation of cursor delete.
 // mc: cursor to use

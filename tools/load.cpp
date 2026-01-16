@@ -57,8 +57,8 @@ static int Eof;
 
 static FDS_dbinfo info;
 
-static FDS_val kbuf, dbuf;
-static FDS_val k0buf;
+static fds::val kbuf, dbuf;
+static fds::val k0buf;
 
 #define Yu	FDS_PRIy(u)
 
@@ -187,7 +187,7 @@ static unsigned char unhex(unsigned char *c2)
 	return static_cast<unsigned char>(c);
 }
 
-static int readline(FDS_val *out, FDS_val *buf)
+static int readline(fds::val *out, fds::val *buf)
 {
 	unsigned char *c1 = nullptr;
 	unsigned char *c2 = nullptr;
@@ -300,7 +300,7 @@ static void usage()
 	exit(EXIT_FAILURE);
 }
 
-static int greater(const FDS_val *a, const FDS_val *b)
+static int greater(const fds::val *a, const fds::val *b)
 {
 	(void)a;
 	(void)b;
@@ -380,7 +380,7 @@ int main(int argc, char *argv[])
 	FDS_txn *txn = nullptr;
 	FDS_cursor *mc = nullptr;
 	fds::tid dbi = 0;
-	FDS_val prevk;
+	fds::val prevk;
 
 	int rc = fds_db_create(&env);
 	if (rc) {
@@ -412,7 +412,7 @@ int main(int argc, char *argv[])
 	prevk.mv_data = k0buf.mv_data;
 
 	while(!Eof) {
-		FDS_val key, data;
+		fds::val key, data;
 		int batch = 0;
 		int appflag = 0;
 
@@ -495,7 +495,7 @@ int main(int argc, char *argv[])
 					goto txn_abort;
 				}
 				if (append) {
-					FDS_val k, d;
+					fds::val k, d;
 					fds_cursor_get(mc, &k, &d, fds::CursorOp::Last);
 					memcpy(prevk.mv_data, k.mv_data, k.mv_size);
 					prevk.mv_size = k.mv_size;

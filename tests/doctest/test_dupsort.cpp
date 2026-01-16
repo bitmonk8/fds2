@@ -22,7 +22,7 @@ TEST_CASE("FDS_DUPSORT database creation") {
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Verify we can put multiple data values for the same key
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[] = "testkey";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -59,7 +59,7 @@ TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[] = "testkey";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -98,7 +98,7 @@ TEST_CASE("Sorted duplicate ordering") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[] = "key";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -139,7 +139,7 @@ TEST_CASE("Deletion with key+data specification") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[] = "key";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -196,7 +196,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
-    FDS_val key, data;
+    fds::val key, data;
     char kbuf[] = "key";
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
@@ -231,7 +231,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
-    FDS_val key, data;
+    fds::val key, data;
 
     // Create multiple keys with multiple data values each
     for (int k = 0; k < 3; k++) {
@@ -296,7 +296,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id2", FDS_CREATE | FDS_DUPSORT);
 
-    FDS_val key, data;
+    fds::val key, data;
     char sval[32];
     char kval[sizeof(int)];
     memset(sval, 0, sizeof(sval));

@@ -97,7 +97,7 @@ void default_cmp(FDS_txn *txn, fds::tid dbi);
 // data: Optional data value for FDS_DUPSORT databases.
 // flags: Delete operation flags.
 // Returns: 0 on success, non-zero on failure.
-int del0(FDS_txn *txn, fds::tid dbi, FDS_val *key, FDS_val *data, unsigned flags);
+int del0(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data, unsigned flags);
 
 } // namespace fds::internal
 

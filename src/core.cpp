@@ -129,7 +129,7 @@ namespace fds::internal {
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via fds_set_compare() or default.
 // Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
 int
-fds_cmp(FDS_txn *txn, fds::tid dbi, const FDS_val *a, const FDS_val *b)
+fds_cmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
 {
 	return txn->mt_dbxs[dbi].md_cmp(a, b);
 }
@@ -140,7 +140,7 @@ fds_cmp(FDS_txn *txn, fds::tid dbi, const FDS_val *a, const FDS_val *b)
 // Internal: Special handling for FDS_INTEGERDUP: switches to cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
-fds_dcmp(FDS_txn *txn, fds::tid dbi, const FDS_val *a, const FDS_val *b)
+fds_dcmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
 {
 	FDS_cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
@@ -561,7 +561,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 //   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
 int
 fds_get(FDS_txn *txn, fds::tid dbi,
-    FDS_val *key, FDS_val *data)
+    fds::val *key, fds::val *data)
 {
 	DKBUF;
 
@@ -734,7 +734,7 @@ xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 //   to ensure data param is ignored regardless of what caller passed.
 int
 fds_del(FDS_txn *txn, fds::tid dbi,
-    FDS_val *key, FDS_val *data)
+    fds::val *key, fds::val *data)
 {
 	DKBUF;
 	DDBUF;
@@ -767,7 +767,7 @@ fds_del(FDS_txn *txn, fds::tid dbi,
 //   delegates to cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
 fds_put(FDS_txn *txn, fds::tid dbi,
-    FDS_val *key, FDS_val *data, unsigned int flags)
+    fds::val *key, fds::val *data, unsigned int flags)
 {
 	FDS_cursor mc;
 	FDS_xcursor mx;

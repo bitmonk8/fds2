@@ -55,8 +55,8 @@ void populate_db(FDS_db *env, fds::tid dbi, int count) {
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
         snprintf(val_buf, sizeof(val_buf), "value_%05d_data", i);
 
-        FDS_val key = {strlen(key_buf), key_buf};
-        FDS_val val = {strlen(val_buf), val_buf};
+        fds::val key = {strlen(key_buf), key_buf};
+        fds::val val = {strlen(val_buf), val_buf};
         REQUIRE(fds_put(txn, dbi, &key, &val, 0) == FDS_SUCCESS);
     }
 
@@ -118,8 +118,8 @@ TEST_CASE("fds_db_sync basic") {
             snprintf(key_buf, sizeof(key_buf), "batch_%d", batch);
             snprintf(val_buf, sizeof(val_buf), "batch_value_%d", batch);
 
-            FDS_val key = {strlen(key_buf), key_buf};
-            FDS_val val = {strlen(val_buf), val_buf};
+            fds::val key = {strlen(key_buf), key_buf};
+            fds::val val = {strlen(val_buf), val_buf};
             REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == FDS_SUCCESS);
             REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
         }
@@ -175,7 +175,7 @@ TEST_CASE("fds_db_copy2 with flags") {
     for (int i = 0; i < RECORD_COUNT; i += 2) {
         char key_buf[32];
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
-        FDS_val key = {strlen(key_buf), key_buf};
+        fds::val key = {strlen(key_buf), key_buf};
         fds_del(txn, tenv.dbi, &key, nullptr);
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);

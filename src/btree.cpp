@@ -60,7 +60,7 @@ cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
 int
 page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 {
-	FDS_val		 key, data;
+	fds::val		 key, data;
 
 	FDS_page *const psrc = csrc->mc_pg[csrc->mc_top];
 	FDS_page *pdst = cdst->mc_pg[cdst->mc_top];
@@ -387,7 +387,7 @@ rebalance(FDS_cursor *mc)
 // Public: Updates cursor to new location after split; sets TxnFlags::Error on failure
 // Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
-page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
+page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
 	FDS_db *const env = mc->mc_txn->mt_env;
@@ -466,10 +466,10 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 	mn.mc_pg[mn.mc_top] = rp;
 	mn.mc_ki[ptop] = mc->mc_ki[ptop] + 1;
 
-	FDS_val sepkey;
-	FDS_val rkey;
-	FDS_val xdata;
-	FDS_val *rdata = &xdata;
+	fds::val sepkey;
+	fds::val rkey;
+	fds::val xdata;
+	fds::val *rdata = &xdata;
 	int split_indx = 0;
 	int did_split = 0;
 
