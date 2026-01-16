@@ -1,9 +1,7 @@
-/** @file mdb_internal.h
- *	@brief LMDB internal shared definitions.
- *
- *	This header contains shared macros, constants, typedefs, and forward
- *	declarations used across LMDB internal modules.
- */
+// FDS internal shared definitions.
+//
+// This header contains shared macros, constants, typedefs, and forward
+// declarations used across FDS internal modules.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -36,11 +34,8 @@
 // Platform wrapper for string duplication - maps to _strdup on Windows
 #define fds_strdup _strdup
 
-/** getpid() returns int; MinGW defines pid_t but MinGW64 typedefs it
- *  as int64 which is wrong. MSVC doesn't define it at all, so just
- *  don't use it.
- */
 // Platform-specific process ID type - avoids MinGW64's incorrect int64 typedef
+// (getpid() returns int; MinGW64 incorrectly typedefs pid_t as int64)
 #define FDS_PID_T	int
 // Platform-specific thread ID type - DWORD on Windows, pthread_t on POSIX
 #define FDS_THR_T	DWORD
@@ -87,12 +82,9 @@
 #endif
 
 // Linux ext3/ext4 fdatasync bug workaround - kernels < 3.6 may lose data
+// See description in db_open2 comments. Define FDS_FDATASYNC_WORKS if this
+// code will only run on kernels 3.6 and newer.
 #if defined(__linux) && !defined(FDS_FDATASYNC_WORKS)
-/** fdatasync is broken on ext3/ext4fs on older kernels, see
- *	description in #db_open2 comments. You can safely
- *	define FDS_FDATASYNC_WORKS if this code will only be run
- *	on kernels 3.6 and newer.
- */
 #define	BROKEN_FDATASYNC
 #endif
 
@@ -232,8 +224,6 @@ union semun {
 #endif
 
 // Marks infrequently-used functions as "cold" for size optimization and section grouping
-/** Mark infrequently used env functions as cold. This puts them in a separate
- *  section, and optimizes them for size */
 #if (((__clang_major__ << 8) | __clang_minor__) >= 0x0302) || (((__GNUC__ << 8) | __GNUC_MINOR__) >= 0x0403)
 #define ESECT __attribute__ ((cold))
 #else
@@ -257,25 +247,19 @@ union semun {
 #define CALL_CONV
 #endif
 
-/** @defgroup internal	LMDB Internals
- *	@{
- */
-/** @defgroup compat	Compatibility Macros
- *	A bunch of macros to minimize the amount of platform-specific ifdefs
- *	needed throughout the rest of the code. When the features this library
- *	needs are similar enough to POSIX to be hidden in a one-or-two line
- *	replacement, this macro approach is used.
- *	@{
- */
+// ===========================================================================
+// FDS Internals - Compatibility Macros
+// ===========================================================================
+// Macros to minimize platform-specific ifdefs. When features are similar
+// enough to POSIX to be hidden in a one-or-two line replacement, this
+// macro approach is used.
 
 	// Development/debug build flag - non-zero enables experimental features and version 999
-	/** Features under development */
 #ifndef FDS_DEVEL
 #define FDS_DEVEL 0
 #endif
 
 	// Portable function name macro for debug messages - uses __func__ (C99) or __FUNCTION__
-	/** Wrapper around __func__, which is a C99 feature */
 #if __STDC_VERSION__ >= 199901L
 # define fds_func_	__func__
 #elif __GNUC__ >= 2 || _MSC_VER >= 1300
@@ -295,7 +279,7 @@ union semun {
 #elif defined FDS_USE_SYSV_SEM
 #define FDS_OWNERDEAD	(FDS_LAST_ERRCODE + 11)
 #elif defined(FDS_USE_POSIX_MUTEX) && defined(EOWNERDEAD)
-#define FDS_OWNERDEAD	EOWNERDEAD	/**< #LOCK_MUTEX0() result if dead owner */
+#define FDS_OWNERDEAD	EOWNERDEAD	// LOCK_MUTEX0() result if dead owner
 #endif
 
 // glibc version encoding for feature detection (major << 16 | minor)
@@ -303,14 +287,8 @@ union semun {
 #define	GLIBC_VER	((__GLIBC__ << 16 )| __GLIBC_MINOR__)
 #endif
 // Robust mutex support detection - disabled on platforms lacking kernel support
-/** Some platforms define the EOWNERDEAD error code
- * even though they don't support Robust Mutexes.
- * Compile with -DFDS_USE_ROBUST=0, or use some other
- * mechanism like -DFDS_USE_SYSV_SEM instead of
- * -DFDS_USE_POSIX_MUTEX. (SysV semaphores are
- * also Robust, but some systems don't support them
- * either.)
- */
+// Some platforms define EOWNERDEAD even though they don't support Robust Mutexes.
+// Compile with -DFDS_USE_ROBUST=0, or use -DFDS_USE_SYSV_SEM instead.
 #ifndef FDS_USE_ROBUST
 /* Android currently lacks Robust Mutex support. So does glibc < 2.4. */
 # if defined(FDS_USE_POSIX_MUTEX) && (defined(__ANDROID__) || \
@@ -337,12 +315,10 @@ union semun {
 #define FDS_ROBUST_SUPPORTED	1
 #endif
 
-/** @} */
-
 // Printf format macros for portable size_t/fds::size_t formatting
-#define	Z	FDS_FMT_Z	/**< printf/scanf format modifier for size_t */
-#define	Yu	FDS_PRIy(u)	/**< printf format for #fds::size_t */
-#define	Yd	FDS_PRIy(d)	/**< printf format for 'signed #fds::size_t' */
+#define	Z	FDS_FMT_Z	// printf/scanf format modifier for size_t
+#define	Yu	FDS_PRIy(u)	// printf format for fds::size_t (unsigned)
+#define	Yd	FDS_PRIy(d)	// printf format for signed fds::size_t
 
 // Size of mutex name storage - varies by synchronization primitive type
 #ifdef FDS_USE_SYSV_SEM
@@ -352,9 +328,7 @@ union semun {
 #endif
 
 // Named mutex prefix for process-shared synchronization objects
-/** Initial part of #FDS_db.me_mutexname[].
- *	Changes to this code must be reflected in #FDS_LOCK_FORMAT.
- */
+// Changes to this code must be reflected in FDS_LOCK_FORMAT.
 #ifdef _WIN32
 #define MUTEXNAME_PREFIX		"Global\\MDB"
 #elif defined FDS_USE_POSIX_SEM
@@ -364,31 +338,20 @@ union semun {
 namespace fds::internal {
 
 	// Page number type - indexes pages within the memory-mapped database file
-	/** A page number in the database.
-	 *	Note that 64 bit page numbers are overkill, since pages themselves
-	 *	already represent 12-13 bits of addressable memory, and the OS will
-	 *	always limit applications to a maximum of 63 bits of address space.
-	 *
-	 *	@note In the #FDS_node structure, we only store 48 bits of this value,
-	 *	which thus limits us to only 60 bits of addressable data.
-	 */
+	// Note: 64-bit page numbers are overkill since pages represent 12-13 bits
+	// of addressable memory. In FDS_node, we only store 48 bits, limiting us
+	// to 60 bits of addressable data.
 typedef FDS_ID	pgno_t;
 
 	// Transaction ID type - monotonically increasing, used for MVCC versioning
-	/** A transaction ID.
-	 *	See struct FDS_txn.mt_txnid for details.
-	 */
+	// See struct FDS_txn.mt_txnid for details.
 typedef FDS_ID	txnid_t;
 
-/** @defgroup debug	Debug Macros
- *	@{
- */
+// ===========================================================================
+// Debug Macros
+// ===========================================================================
 // Debug verbosity: 0=off (production), 1=info messages, 2=full trace with IDL dumps
 #ifndef FDS_DEBUG
-	/**	Enable debug output.  Needs variable argument macros (a C99 feature).
-	 *	Set this to 1 for copious tracing. Set to 2 to add dumps of all IDLs
-	 *	read from and written to the database (used for free space management).
-	 */
 #define FDS_DEBUG 0
 #endif
 
@@ -404,14 +367,11 @@ inline int fds_debug = FDS_DBG_TRACE;
 inline txnid_t fds_debug_start;
 
 	// Debug printf with function name and line number context
-	/**	Print a debug message with printf formatting.
-	 *	Requires double parenthesis around 2 or more args.
-	 */
+	// Requires double parenthesis around 2 or more args.
 # define DPRINTF(args) ((void) ((fds_debug & FDS_DBG_INFO) && DPRINTF0 args))
 # define DPRINTF0(fmt, ...) \
 	fprintf(stderr, "%s:%d " fmt "\n", fds_func_, __LINE__, __VA_ARGS__)
 	// Trace output for replay debugging - includes PID for multi-process scenarios
-	/** Trace info for replaying */
 # define FDS_TRACE(args)	((void) ((fds_debug & FDS_DBG_TRACE) && DPRINTF1 args))
 # define DPRINTF1(fmt, ...) \
 	fprintf(stderr, ">%d:%s: " fmt "\n", getpid(), fds_func_, __VA_ARGS__)
@@ -421,82 +381,42 @@ inline txnid_t fds_debug_start;
 # define FDS_TRACE(args)	((void) 0)
 #endif
 	// Debug print literal string (no format arguments)
-	/**	Print a debug string.
-	 *	The string is printed literally, with no format processing.
-	 */
 #define DPUTS(arg)	DPRINTF(("%s", arg))
 	// Format cursor DBI for debug output - negative value indicates sub-cursor
-	/** Debugging output value of a cursor DBI: Negative in a sub-cursor. */
 #define DDBI(mc) \
 	(((mc)->mc_flags & fds::internal::CursorFlags::Sub) ? -(int)(mc)->mc_dbi : (int)(mc)->mc_dbi)
-/** @} */
 
 	// Maximum page size limit - 64KB if PAGEBASE, else 32KB (constrained by mp_upper field)
-	/**	@brief The maximum size of a database page.
-	 *
-	 *	It is 32k or 64k, since value-PAGEBASE must fit in
-	 *	#FDS_page.%mp_upper.
-	 *
-	 *	LMDB will use database pages < OS pages if needed.
-	 *	That causes more I/O in write transactions: The OS must
-	 *	know (read) the whole page before writing a partial page.
-	 *
-	 *	Note that we don't currently support Huge pages. On Linux,
-	 *	regular data files cannot use Huge pages, and in general
-	 *	Huge pages aren't actually pageable. We rely on the OS
-	 *	demand-pager to read our data and page it out when memory
-	 *	pressure from other processes is high. So until OSs have
-	 *	actual paging support for Huge pages, they're not viable.
-	 */
+	// FDS uses database pages < OS pages if needed, causing more I/O in write
+	// transactions as the OS must read the whole page before writing a partial page.
+	// Huge pages are not supported - they aren't actually pageable, and we rely on
+	// the OS demand-pager for memory pressure management.
 #define MAX_PAGESIZE	 (fds::internal::PAGEBASE ? 0x10000 : 0x8000)
 
 	// Minimum keys per B-tree page - must be >= 2 to maintain tree structure
-	/** The minimum number of keys required in a database page.
-	 *	Setting this to a larger value will place a smaller bound on the
-	 *	maximum size of a data item. Data items larger than this size will
-	 *	be pushed into overflow pages instead of being stored directly in
-	 *	the B-tree node. This value used to default to 4. With a page size
-	 *	of 4096 bytes that meant that any item larger than 1024 bytes would
-	 *	go into an overflow page. That also meant that on average 2-3KB of
-	 *	each overflow page was wasted space. The value cannot be lower than
-	 *	2 because then there would no longer be a tree structure. With this
-	 *	value, items larger than 2KB will go into overflow pages, and on
-	 *	average only 1KB will be wasted.
-	 */
+	// Setting this to a larger value places a smaller bound on max data item size.
+	// Items larger than (page_size / FDS_MINKEYS) go into overflow pages.
 constexpr int FDS_MINKEYS = 2;
 
 	// Database file magic number - detects file format and byte order mismatches
-	/**	A stamp that identifies a file as an LMDB file.
-	 *	There's nothing special about this value other than that it is easily
-	 *	recognizable, and it will reflect any byte order mismatches.
-	 */
 constexpr uint32_t FDS_MAGIC = 0xBEEFC0DE;
 
 	// File format versions - 999 in development builds, stable values in production
-	/**	The version number for a database's datafile format. */
+	// Datafile format version
 #define FDS_DATA_VERSION	 ((FDS_DEVEL) ? 999 : 1)
-	/**	The version number for a database's lockfile format. */
+	// Lockfile format version
 #define FDS_LOCK_VERSION	 ((FDS_DEVEL) ? 999 : 2)
 	// Bits reserved for lock version in FDS_LOCK_FORMAT - remaining bits for lock descriptor
-	/** Number of bits representing #FDS_LOCK_VERSION in #FDS_LOCK_FORMAT.
-	 *	The remaining bits must leave room for #FDS_lock_desc.
-	 */
 #define FDS_LOCK_VERSION_BITS 12
 
 	// Maximum key size - 0 means computed at runtime from page size
-	/**	@brief The max size of a key we can write, or 0 for computed max.
-	 *
-	 *	When set to 0, max key size is computed at runtime based on page size.
-	 *	Data items in an #FDS_DUPSORT database are also limited to
-	 *	this size, since they're actually keys of a sub-DB.  Keys and
-	 *	#FDS_DUPSORT data items must fit on a node in a regular page.
-	 */
+	// Data items in an FDS_DUPSORT database are also limited to this size,
+	// since they're actually keys of a sub-DB.
 #ifndef FDS_MAXKEYSIZE
 #define FDS_MAXKEYSIZE	 0
 #endif
 
 	// Get maximum key size for environment - compile-time constant or per-env value
-	/**	The maximum size of a key we can write to the environment. */
 #if FDS_MAXKEYSIZE
 #define ENV_MAXKEY(env)	((void)(env), (FDS_MAXKEYSIZE))
 #else
@@ -504,35 +424,17 @@ constexpr uint32_t FDS_MAGIC = 0xBEEFC0DE;
 #endif
 
 	// Maximum data value size - limited by 32-bit node size field
-	/**	@brief The maximum size of a data item.
-	 *
-	 *	We only store a 32 bit value for node sizes.
-	 */
 constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 
 // Debug key/data buffer macros for hex dump output
 #if FDS_DEBUG
-	/**	Key size which fits in a #DKBUF.
-	 *	@ingroup debug
-	 */
+	// Key size which fits in a DKBUF (debug buffer)
 #define DKBUF_MAXKEYSIZE 511
 	// Buffer for hex-formatted key output (2 hex chars per byte + null)
-	/**	A key buffer.
-	 *	@ingroup debug
-	 *	This is used for printing a hex dump of a key's contents.
-	 */
 #define DKBUF	char kbuf[DKBUF_MAXKEYSIZE*2+1]
 	// Buffer for hex-formatted DUPSORT data output
-	/**	A data value buffer.
-	 *	@ingroup debug
-	 *	This is used for printing a hex dump of a #FDS_DUPSORT value's contents.
-	 */
 #define DDBUF	char dbuf[DKBUF_MAXKEYSIZE*2+1+2]
 	// Convert key to hex string using DKBUF buffer
-	/**	Display a key in hex.
-	 *	@ingroup debug
-	 *	Invoke a function to display a key in hex.
-	 */
 #define	DKEY(x)	dkey(x, kbuf)
 #else
 // No-op debug buffer macros in production
@@ -542,34 +444,26 @@ constexpr unsigned long MAXDATASIZE = 0xffffffffUL;
 #endif
 
 	// Invalid page number sentinel - indicates empty tree or null page reference
-	/** An invalid page number.
-	 *	Mainly used to denote an empty tree.
-	 */
 constexpr pgno_t P_INVALID = ~static_cast<pgno_t>(0);
 
 	// Bitwise flag test - returns true if ALL flags in f are set in word w
-	/** Test if the flags \b f are set in a flag word \b w. */
 inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
 	return (w & f) == f;
 }
 
 	// Round up to even number - used for alignment calculations
-	/** Round \b n up to an even number. */
 #define EVEN(n)		(((n) + 1U) & -2) /* sign-extending -2 to match n+1U */
 
 	// Extract least significant 1-bit - for power-of-2 detection and alignment
-	/** Least significant 1-bit of \b n.  n must be of an unsigned type. */
 #define LOW_BIT(n)		((n) & (size_t)(-(ssize_t)(n)))
 
 	// Compute (log2(p2) % n) efficiently for power-of-2 p2 - used in page calculations
-	/** (log2(\b p2) % \b n), for p2 = power of 2 and 0 < n < 8. */
 #define LOG2_MOD(p2, n)	(7 - 86 / ((p2) % ((1U<<(n))-1) + 11))
 	/* Explanation: Let p2 = 2**(n*y + x), x<n and M = (1U<<n)-1. Now p2 =
 	 * (M+1)**y * 2**x = 2**x (mod M). Finally "/" "happens" to return 7-x.
 	 */
 
 	// Portable alignment-of operator - uses alignof in C++, offsetof trick in C
-	/** Should be alignment of \b type. Ensure it is a power of 2. */
 #ifdef __cplusplus
 #define ALIGNOF2(type)	alignof(type)
 #else
@@ -578,80 +472,61 @@ inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
 #endif
 
 	// 16-bit page offset type - sufficient for offsets within 4-64KB pages
-	/**	Used for offsets within a single page.
-	 *	Since memory pages are typically 4 or 8KB in size, 12-13 bits,
-	 *	this is plenty.
-	 */
 typedef uint16_t	 indx_t;
 
 // Hash type for environment/file identification
 typedef unsigned long long	fds_hash_t;
 
 	// Default memory map size (1MB) - applications should set explicitly via fds_db_set_mapsize()
-	/**	Default size of memory map.
-	 *	This is certainly too small for any actual applications. Apps should always set
-	 *	the size explicitly using #fds_db_set_mapsize().
-	 */
 constexpr size_t DEFAULT_MAPSIZE = 1048576;
 
-/**	@defgroup readers	Reader Lock Table
- *	Readers don't acquire any locks for their data access. Instead, they
- *	simply record their transaction ID in the reader table. The reader
- *	mutex is needed just to find an empty slot in the reader table. The
- *	slot's address is saved in thread-specific data so that subsequent read
- *	transactions started by the same thread need no further locking to proceed.
- *
- *	If #FDS_NOTLS is set, the slot address is not saved in thread-specific data.
- *
- *	No reader table is used if the database is on a read-only filesystem, or
- *	if #FDS_NOLOCK is set.
- *
- *	Since the database uses multi-version concurrency control, readers don't
- *	actually need any locking. This table is used to keep track of which
- *	readers are using data from which old transactions, so that we'll know
- *	when a particular old transaction is no longer in use. Old transactions
- *	that have discarded any data pages can then have those pages reclaimed
- *	for use by a later write transaction.
- *
- *	The lock table is constructed such that reader slots are aligned with the
- *	processor's cache line size. Any slot is only ever used by one thread.
- *	This alignment guarantees that there will be no contention or cache
- *	thrashing as threads update their own slot info, and also eliminates
- *	any need for locking when accessing a slot.
- *
- *	A writer thread will scan every slot in the table to determine the oldest
- *	outstanding reader transaction. Any freed pages older than this will be
- *	reclaimed by the writer. The writer doesn't use any locks when scanning
- *	this table. This means that there's no guarantee that the writer will
- *	see the most up-to-date reader info, but that's not required for correct
- *	operation - all we need is to know the upper bound on the oldest reader,
- *	we don't care at all about the newest reader. So the only consequence of
- *	reading stale information here is that old pages might hang around a
- *	while longer before being reclaimed. That's actually good anyway, because
- *	the longer we delay reclaiming old pages, the more likely it is that a
- *	string of contiguous pages can be found after coalescing old pages from
- *	many old transactions together.
- *	@{
- */
+// ===========================================================================
+// Reader Lock Table
+// ===========================================================================
+// Readers don't acquire any locks for their data access. Instead, they
+// simply record their transaction ID in the reader table. The reader
+// mutex is needed just to find an empty slot in the reader table. The
+// slot's address is saved in thread-specific data so that subsequent read
+// transactions started by the same thread need no further locking to proceed.
+//
+// If FDS_NOTLS is set, the slot address is not saved in thread-specific data.
+// No reader table is used if the database is on a read-only filesystem, or
+// if FDS_NOLOCK is set.
+//
+// Since the database uses multi-version concurrency control, readers don't
+// actually need any locking. This table is used to keep track of which
+// readers are using data from which old transactions, so that we'll know
+// when a particular old transaction is no longer in use. Old transactions
+// that have discarded any data pages can then have those pages reclaimed
+// for use by a later write transaction.
+//
+// The lock table is constructed such that reader slots are aligned with the
+// processor's cache line size. Any slot is only ever used by one thread.
+// This alignment guarantees that there will be no contention or cache
+// thrashing as threads update their own slot info, and also eliminates
+// any need for locking when accessing a slot.
+//
+// A writer thread will scan every slot in the table to determine the oldest
+// outstanding reader transaction. Any freed pages older than this will be
+// reclaimed by the writer. The writer doesn't use any locks when scanning
+// this table. This means that there's no guarantee that the writer will
+// see the most up-to-date reader info, but that's not required for correct
+// operation - all we need is to know the upper bound on the oldest reader,
+// we don't care at all about the newest reader. So the only consequence of
+// reading stale information here is that old pages might hang around a
+// while longer before being reclaimed. That's actually good anyway, because
+// the longer we delay reclaiming old pages, the more likely it is that a
+// string of contiguous pages can be found after coalescing old pages from
+// many old transactions together.
 	// Default reader table slots (126) - fits in 8KB with two mutexes on typical systems
-	/**	Number of slots in the reader table.
-	 *	This value was chosen somewhat arbitrarily. 126 readers plus a
-	 *	couple mutexes fit exactly into 8KB on my development machine.
-	 *	Applications should set the table size using #fds_db_set_max_readers().
-	 */
+	// Applications should set the table size using fds_db_set_max_readers().
 constexpr unsigned DEFAULT_READERS = 126;
 
 	// CPU cache line size (64 bytes) - for avoiding false sharing in lock structures
-	/**	The size of a CPU cache line in bytes. We want our lock structures
-	 *	aligned to this size to avoid false cache line sharing in the
-	 *	lock table.
-	 *	This value works for most CPUs. For Itanium this should be 128.
-	 */
+	// This value works for most CPUs. For Itanium this should be 128.
 #ifndef CACHELINE
 constexpr int CACHELINE = 64;
 #endif
-
-/** @} */
 
 // Forward declarations for all major internal structures - minimizes header dependencies
 /*
