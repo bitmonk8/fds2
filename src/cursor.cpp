@@ -672,7 +672,7 @@ cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data)
 namespace fds {
 
 // Purpose: Main public interface for cursor positioning and data retrieval
-// Public: Dispatches to appropriate handler based on op (FIRST, NEXT, SET, etc.)
+// Public: Dispatches to appropriate handler based on op (CursorOp::First, CursorOp::Next, etc.)
 // Internal: Switch on op routes to cursor_first/next/prev/set/last; handles DUPSORT ops
 int
 cursor_get(cursor *mc, val *key, val *data, CursorOp op)

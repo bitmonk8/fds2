@@ -1440,8 +1440,8 @@ int  cursor_put(cursor *cursor, val *key, val *data,
 // Purpose: Delete the current key/data pair.
 // Public:
 //   Deletes the key/data pair to which the cursor refers. This does not
-//   invalidate the cursor, so operations such as NEXT can still be used.
-//   Both NEXT and GET_CURRENT will return the same record after this operation.
+//   invalidate the cursor, so operations such as CursorOp::Next can still be used.
+//   Both CursorOp::Next and CursorOp::GetCurrent will return the same record after this operation.
 //
 //   Parameters:
 //     cursor - A cursor handle returned by cursor_open()
