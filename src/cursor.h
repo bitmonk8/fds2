@@ -23,7 +23,7 @@
  */
 #pragma once
 
-#include "txn.h"       /* For FDS_txn, FDS_dbx, FDS_dbi, TxnFlags, CURSOR_STACK */
+#include "txn.h"       /* For FDS_txn, FDS_dbx, TxnFlags, CURSOR_STACK */
 
 /*============================================================================
  * Forward Declarations
@@ -180,7 +180,7 @@ struct FDS_cursor {
 	/** The database handle this cursor operates on */
 	FDS_tid		mc_dbi;
 	/** The database record for this cursor */
-	FDS_dbi		*mc_db;
+	fds::internal::FDS_dbi		*mc_db;
 	/** The database auxiliary record for this cursor */
 	FDS_dbx		*mc_dbx;
 	/** The @ref mt_dbflag for this database */

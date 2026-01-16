@@ -339,10 +339,10 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : FDS_BAD_TXN;
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
-		size = static_cast<int>(env->me_maxdbs * (sizeof(FDS_dbi)+sizeof(FDS_cursor *)+1));
+		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+sizeof(FDS_cursor *)+1));
 		size += tsize = sizeof(FDS_ntxn);
 	} else if (flags & FDS_RDONLY) {
-		size = static_cast<int>(env->me_maxdbs * (sizeof(FDS_dbi)+1));
+		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+1));
 		size += tsize = sizeof(FDS_txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
@@ -367,7 +367,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	}
 #endif
 	txn->mt_dbxs = env->me_dbxs;	/* static */
-	txn->mt_dbs = (FDS_dbi *) ((char *)txn + tsize);
+	txn->mt_dbs = (fds::internal::FDS_dbi *) ((char *)txn + tsize);
 	txn->mt_dbflags = (unsigned char *)txn + size - env->me_maxdbs;
 	txn->mt_flags = flags;
 	txn->mt_env = env;
@@ -395,7 +395,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 #ifdef FDS_VL32
 		txn->mt_rpages = parent->mt_rpages;
 #endif
-		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
+		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(fds::internal::FDS_dbi));
 		/* Copy parent's mt_dbflags, but clear DB_NEW */
 		for (unsigned int dbIdx = 0; dbIdx < txn->mt_numdbs; dbIdx++)
 			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~static_cast<unsigned char>(fds::internal::DbStateFlags::New);

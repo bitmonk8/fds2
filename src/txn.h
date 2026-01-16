@@ -33,11 +33,8 @@ namespace fds::internal { struct FDS_xcursor; }
 // Note: FDS_xcursor using declaration removed - use fds::internal::FDS_xcursor
 struct FDS_db;
 
-// Bring internal types into scope for FDS_txn, FDS_pgstate structures
-using fds::internal::pgno_t;
-using fds::internal::txnid_t;
-using fds::internal::FDS_reader;
-using fds::internal::FDS_dbi;
+// Note: pgno_t, txnid_t, FDS_reader, FDS_dbi using declarations removed
+// Use fds::internal:: prefix in FDS_txn and FDS_pgstate structures
 
 /*============================================================================
  * Auxiliary Database Info Structure
@@ -197,15 +194,15 @@ struct FDS_txn {
 	FDS_txn		*mt_parent;		/**< parent of a nested txn */
 	/** Nested txn under this txn, set together with flag TxnFlags::HasChild */
 	FDS_txn		*mt_child;
-	pgno_t		mt_next_pgno;	/**< next unallocated page */
+	fds::internal::pgno_t		mt_next_pgno;	/**< next unallocated page */
 #ifdef FDS_VL32
-	pgno_t		mt_last_pgno;	/**< last written page */
+	fds::internal::pgno_t		mt_last_pgno;	/**< last written page */
 #endif
 	/** The ID of this transaction. IDs are integers incrementing from 1.
 	 *	Only committed write transactions increment the ID. If a transaction
 	 *	aborts, the ID may be re-used by the next writer.
 	 */
-	txnid_t		mt_txnid;
+	fds::internal::txnid_t		mt_txnid;
 	FDS_db		*mt_env;		/**< the DB environment */
 	/** The list of pages that became unused during this transaction.
 	 */
@@ -225,12 +222,12 @@ struct FDS_txn {
 		/** For write txns: Modified pages. Sorted when not FDS_WRITEMAP. */
 		fds::internal::FDS_ID2L	dirty_list;
 		/** For read txns: This thread/txn's reader table slot, or NULL. */
-		FDS_reader	*reader;
+		fds::internal::FDS_reader	*reader;
 	} mt_u;
 	/** Array of records for each DB known in the environment. */
 	FDS_dbx		*mt_dbxs;
 	/** Array of FDS_dbi records for each known DB */
-	FDS_dbi		*mt_dbs;
+	fds::internal::FDS_dbi		*mt_dbs;
 	/** Array of sequence numbers for each DB handle */
 	unsigned int	*mt_dbiseqs;
 	/** In write txns, array of cursors for each DB */
@@ -283,8 +280,8 @@ constexpr int CURSOR_STACK = 32;
 // Saved freelist state for nested transaction rollback: reclaimed pages and last-used ID
 	/** State of FreeDB old pages, stored in the FDS_db */
 struct FDS_pgstate {
-	pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
-	txnid_t		mf_pglast;	/**< ID of last used record, or 0 if !mf_pghead */
+	fds::internal::pgno_t		*mf_pghead;	/**< Reclaimed freeDB pages, or NULL before use */
+	fds::internal::txnid_t		mf_pglast;	/**< ID of last used record, or 0 if !mf_pghead */
 };
 
 /*============================================================================
