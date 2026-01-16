@@ -1754,24 +1754,24 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 	FDS_cursor	*mc;
 	size_t size = sizeof(FDS_cursor);
 
-	if (!ret || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
+	if (!ret || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
 		return EINVAL;
 
-	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
-	if (dbi == FREE_TID && !F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
+	if (dbi == fds::internal::FREE_TID && !F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)))
 		return EINVAL;
 
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT)
 		size += sizeof(FDS_xcursor);
 
 	if ((mc = (FDS_cursor *)malloc(size)) != nullptr) {
-		cursor_init(mc, txn, dbi, (FDS_xcursor *)(mc + 1));
+		fds::internal::cursor_init(mc, txn, dbi, (FDS_xcursor *)(mc + 1));
 		if (txn->mt_cursors) {
 			mc->mc_next = txn->mt_cursors[dbi];
 			txn->mt_cursors[dbi] = mc;
-			mc->mc_flags |= CursorFlags::Untrack;
+			mc->mc_flags |= fds::internal::CursorFlags::Untrack;
 		}
 	} else {
 		return ENOMEM;
@@ -1789,16 +1789,16 @@ fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
 int
 fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 {
-	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
+	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
 		return EINVAL;
 
-	if ((mc->mc_flags & CursorFlags::Untrack) || txn->mt_cursors)
+	if ((mc->mc_flags & fds::internal::CursorFlags::Untrack) || txn->mt_cursors)
 		return EINVAL;
 
-	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
-	cursor_init(mc, txn, mc->mc_dbi, mc->mc_xcursor);
+	fds::internal::cursor_init(mc, txn, mc->mc_dbi, mc->mc_xcursor);
 	return FDS_SUCCESS;
 }
 
@@ -1815,26 +1815,26 @@ fds_cursor_count(FDS_cursor *mc, fds::size_t *countp)
 	if (mc->mc_xcursor == nullptr)
 		return FDS_INCOMPATIBLE;
 
-	if (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (mc->mc_txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
 		return FDS_BAD_TXN;
 
-	if (!(mc->mc_flags & CursorFlags::Initialized))
+	if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized))
 		return EINVAL;
 
 	if (!mc->mc_snum)
 		return FDS_NOTFOUND;
 
-	if (mc->mc_flags & CursorFlags::Eof) {
+	if (mc->mc_flags & fds::internal::CursorFlags::Eof) {
 		if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mc->mc_pg[mc->mc_top]))
 			return FDS_NOTFOUND;
-		mc->mc_flags ^= CursorFlags::Eof;
+		mc->mc_flags ^= fds::internal::CursorFlags::Eof;
 	}
 
-	FDS_node *const leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-	if (!nodeIsDupData(leaf)) {
+	FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+	if (!fds::internal::nodeIsDupData(leaf)) {
 		*countp = 1;
 	} else {
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized))
+		if (!(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized))
 			return EINVAL;
 
 		*countp = mc->mc_xcursor->mx_db.md_entries;
@@ -1857,7 +1857,7 @@ fds_cursor_close(FDS_cursor *mc)
 		 * A read-only txn (!CursorFlags::Untrack) may have been freed already,
 		 * so do not peek inside it.  Only write txns track cursors.
 		 */
-		if ((mc->mc_flags & CursorFlags::Untrack) && mc->mc_txn->mt_cursors) {
+		if ((mc->mc_flags & fds::internal::CursorFlags::Untrack) && mc->mc_txn->mt_cursors) {
 			FDS_cursor **prev = &mc->mc_txn->mt_cursors[mc->mc_dbi];
 			while (*prev && *prev != mc) prev = &(*prev)->mc_next;
 			if (*prev == mc)
