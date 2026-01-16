@@ -277,19 +277,6 @@ enum fds_fopen_type {
 
 } // namespace fds::internal
 
-// Bring fds_fopen_type and its values into global scope
-using fds::internal::fds_fopen_type;
-using fds::internal::FDS_O_RDONLY;
-using fds::internal::FDS_O_RDWR;
-using fds::internal::FDS_O_META;
-using fds::internal::FDS_O_COPY;
-using fds::internal::FDS_O_LOCKS;
-#ifdef _WIN32
-using fds::internal::FDS_O_OVERLAPPED;
-#else
-using fds::internal::FDS_O_MASK;
-#endif
-
 // Bring filename types into global scope
 using fds::internal::fds_nchar_t;
 using fds::internal::FDS_name;

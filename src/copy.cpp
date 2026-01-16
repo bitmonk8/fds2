@@ -629,7 +629,7 @@ fds_db_copy2(FDS_db *env, const char *path, unsigned int flags)
 
 	int rc = fname_init(path, env->me_flags | FDS_NOLOCK, &fname);
 	if (rc == FDS_SUCCESS) {
-		rc = fopen(env, &fname, FDS_O_COPY, 0666, &newfd);
+		rc = fopen(env, &fname, fds::internal::FDS_O_COPY, 0666, &newfd);
 		fds_fname_destroy(fname);
 	}
 	if (rc == FDS_SUCCESS) {

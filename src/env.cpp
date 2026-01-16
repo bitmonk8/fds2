@@ -451,7 +451,7 @@ fsize(HANDLE fd, fds::size_t *size)
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
 fopen(const FDS_db *env, FDS_name *fname,
-	enum fds_fopen_type which, fds::mode_t mode,
+	enum fds::internal::fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res)
 {
 	int rc = FDS_SUCCESS;
@@ -467,7 +467,7 @@ fopen(const FDS_db *env, FDS_name *fname,
 
 	if (fname->mn_alloced)		/* modifiable copy */
 		name_cpy(fname->mn_val + fname->mn_len,
-			fds_suffixes[which==FDS_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
+			fds_suffixes[which==fds::internal::FDS_O_LOCKS][F_ISSET(env->me_flags, FDS_NOSUBDIR)]);
 
 	/* The directory must already exist.  Usually the file need not.
 	 * FDS_O_META requires the file because we already created it using
@@ -485,21 +485,21 @@ fopen(const FDS_db *env, FDS_name *fname,
 
 #ifdef _WIN32
 	switch (which) {
-	case FDS_O_OVERLAPPED: 	/* for unbuffered asynchronous writes (write-through mode)*/
+	case fds::internal::FDS_O_OVERLAPPED: 	/* for unbuffered asynchronous writes (write-through mode)*/
 		acc = GENERIC_WRITE;
 		disp = OPEN_EXISTING;
 		attrs = FILE_FLAG_OVERLAPPED|FILE_FLAG_WRITE_THROUGH;
 		break;
-	case FDS_O_RDONLY:			/* read-only datafile */
+	case fds::internal::FDS_O_RDONLY:			/* read-only datafile */
 		acc = GENERIC_READ;
 		disp = OPEN_EXISTING;
 		break;
-	case FDS_O_META:			/* for writing metapages */
+	case fds::internal::FDS_O_META:			/* for writing metapages */
 		acc = GENERIC_WRITE;
 		disp = OPEN_EXISTING;
 		attrs = FILE_ATTRIBUTE_NORMAL|FILE_FLAG_WRITE_THROUGH;
 		break;
-	case FDS_O_COPY:			/* fds_db_copy() & co */
+	case fds::internal::FDS_O_COPY:			/* fds_db_copy() & co */
 		acc = GENERIC_WRITE;
 		share = 0;
 		disp = CREATE_NEW;
@@ -509,19 +509,19 @@ fopen(const FDS_db *env, FDS_name *fname,
 	}
 	HANDLE fd = CreateFileW(fname->mn_val, acc, share, nullptr, disp, attrs, nullptr);
 #else
-	HANDLE fd = open(fname->mn_val, which & FDS_O_MASK, mode);
+	HANDLE fd = open(fname->mn_val, which & fds::internal::FDS_O_MASK, mode);
 #endif
 
 	if (fd == INVALID_HANDLE_VALUE)
 		rc = ErrCode();
 #ifndef _WIN32
 	else {
-		if (which != FDS_O_RDONLY && which != FDS_O_RDWR) {
+		if (which != fds::internal::FDS_O_RDONLY && which != fds::internal::FDS_O_RDWR) {
 			/* Set CLOEXEC if we could not pass it to open() */
 			if (!FDS_CLOEXEC && (flags = fcntl(fd, F_GETFD)) != -1)
 				(void) fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
 		}
-		if (which == FDS_O_COPY && env->me_psize >= env->me_os_psize) {
+		if (which == fds::internal::FDS_O_COPY && env->me_psize >= env->me_os_psize) {
 			/* This may require buffer alignment.  There is no portable
 			 * way to ask how much, so we require OS pagesize alignment.
 			 */
@@ -1640,7 +1640,7 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	union semun semu;
 #endif
 
-	int rc = fopen(env, fname, FDS_O_LOCKS, mode, &env->me_lfd);
+	int rc = fopen(env, fname, fds::internal::FDS_O_LOCKS, mode, &env->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
 		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
@@ -2178,12 +2178,12 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	}
 
 	rc = fopen(env, &fname,
-		(flags & FDS_RDONLY) ? FDS_O_RDONLY : FDS_O_RDWR,
+		(flags & FDS_RDONLY) ? fds::internal::FDS_O_RDONLY : fds::internal::FDS_O_RDWR,
 		mode, &env->me_fd);
 	if (rc)
 		return rc;
 #ifdef _WIN32
-	rc = fopen(env, &fname, FDS_O_OVERLAPPED, mode, &env->me_ovfd);
+	rc = fopen(env, &fname, fds::internal::FDS_O_OVERLAPPED, mode, &env->me_ovfd);
 	if (rc)
 		return rc;
 #endif
@@ -2202,7 +2202,7 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	 * FDS_NOSYNC/FDS_NOMETASYNC, in case these get reset.
 	 */
 	if (!(flags & (FDS_RDONLY|FDS_WRITEMAP))) {
-		rc = fopen(env, &fname, FDS_O_META, mode, &env->me_mfd);
+		rc = fopen(env, &fname, fds::internal::FDS_O_META, mode, &env->me_mfd);
 		if (rc)
 			return rc;
 	}
