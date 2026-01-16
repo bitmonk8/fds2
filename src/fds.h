@@ -1324,279 +1324,224 @@ int  put(txn *txn, tid dbi, val *key, val *data,
 //     EINVAL - An invalid parameter was specified
 int  del(txn *txn, tid dbi, val *key, val *data);
 
-	/** @brief Create a cursor handle.
-	 *
-	 * A cursor is associated with a specific transaction and table.
-	 * A cursor cannot be used when its table handle is closed.  Nor
-	 * when its transaction has ended, except with #fds_cursor_renew().
-	 * It can be discarded with #fds_cursor_close().
-	 * A cursor in a write-transaction can be closed before its transaction
-	 * ends, and will otherwise be closed when its transaction ends.
-	 * A cursor in a read-only transaction must be closed explicitly, before
-	 * or after its transaction ends. It can be reused with
-	 * #fds_cursor_renew() before finally closing it.
-	 * @note Earlier documentation said that cursors in every transaction
-	 * were closed when the transaction committed or aborted.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[out] cursor Address where the new #FDS_cursor handle will be stored
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Create a cursor handle for navigating table data.
+// Public:
+//   A cursor is associated with a specific transaction and table. It cannot be
+//   used when its table handle is closed, nor when its transaction has ended
+//   (except with cursor_renew()). It can be discarded with cursor_close().
+//
+//   Write-transaction cursors can be closed before transaction ends, or will be
+//   closed automatically when the transaction ends. Read-only transaction cursors
+//   must be closed explicitly (before or after transaction ends), and can be
+//   reused with cursor_renew() before finally closing.
+//
+//   Note: Earlier documentation incorrectly stated all cursors were closed when
+//   their transaction committed or aborted.
+//
+//   Parameters:
+//     txn    - A transaction handle returned by txn_begin()
+//     dbi    - A table handle returned by table_open()
+//     cursor - Address where the new cursor handle will be stored
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  cursor_open(txn *txn, tid dbi, cursor **cursor);
 
-	/** @brief Close a cursor handle.
-	 *
-	 * The cursor handle will be freed and must not be used again after this call.
-	 * Its transaction must still be live if it is a write-transaction.
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 */
+// Purpose: Close a cursor handle.
+// Public:
+//   The cursor handle will be freed and must not be used again after this call.
+//   Its transaction must still be live if it is a write-transaction.
+//
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
 void cursor_close(cursor *cursor);
 
-	/** @brief Renew a cursor handle.
-	 *
-	 * A cursor is associated with a specific transaction and table.
-	 * Cursors that are only used in read-only
-	 * transactions may be re-used, to avoid unnecessary malloc/free overhead.
-	 * The cursor may be associated with a new read-only transaction, and
-	 * referencing the same table handle as it was created with.
-	 * This may be done whether the previous transaction is live or dead.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Renew a cursor handle for reuse in a new read-only transaction.
+// Public:
+//   Cursors used only in read-only transactions may be re-used to avoid
+//   unnecessary malloc/free overhead. The cursor may be associated with a new
+//   read-only transaction while referencing the same table handle it was created
+//   with. This may be done whether the previous transaction is live or dead.
+//
+//   Parameters:
+//     txn    - A transaction handle returned by txn_begin()
+//     cursor - A cursor handle returned by cursor_open()
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  cursor_renew(txn *txn, cursor *cursor);
 
-	/** @brief Return the cursor's transaction handle.
-	 *
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 */
+// Purpose: Return the cursor's transaction handle.
+// Public:
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
+//   Returns: The transaction handle associated with this cursor
 txn *cursor_txn(cursor *cursor);
 
-	/** @brief Return the cursor's table handle.
-	 *
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 */
+// Purpose: Return the cursor's table handle.
+// Public:
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
+//   Returns: The table handle (tid) associated with this cursor
 tid cursor_tid(cursor *cursor);
 
-	/** @brief Retrieve by cursor.
-	 *
-	 * This function retrieves key/data pairs from the database. The address and length
-	 * of the key are returned in the object to which \b key refers (except for the
-	 * case of the #FDS_SET option, in which the \b key object is unchanged), and
-	 * the address and length of the data are returned in the object to which \b data
-	 * refers.
-	 * See #fds_get() for restrictions on using the output values.
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 * @param[in,out] key The key for a retrieved item
-	 * @param[in,out] data The data of a retrieved item
-	 * @param[in] op A cursor operation #FDS_cursor_op
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_NOTFOUND - no matching key found.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Retrieve key/data pairs by cursor.
+// Public:
+//   Retrieves key/data pairs from the database. The address and length of the
+//   key are returned in the key object (except for SET, where key is unchanged),
+//   and the address and length of the data are returned in the data object.
+//   See get() for restrictions on using the output values.
+//
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
+//     key    - [in,out] The key for a retrieved item
+//     data   - [in,out] The data of a retrieved item
+//     op     - A cursor operation (cursor_op enum)
+//   Returns: 0 on success, non-zero on failure
+//     FDS_NOTFOUND - No matching key found
+//     EINVAL       - An invalid parameter was specified
 int  cursor_get(cursor *cursor, val *key, val *data,
 			    cursor_op op);
 
-	/** @brief Store by cursor.
-	 *
-	 * This function stores key/data pairs into the table.
-	 * The cursor is positioned at the new item, or on failure usually near it.
-	 * @note Earlier documentation incorrectly said errors would leave the
-	 * state of the cursor unchanged.
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 * @param[in] key The key operated on.
-	 * @param[in] data The data operated on.
-	 * @param[in] flags Options for this operation. This parameter
-	 * must be set to 0 or one of the values described here.
-	 * <ul>
-	 *	<li>#FDS_CURRENT - replace the item at the current cursor position.
-	 *		The \b key parameter must still be provided, and must match it.
-	 *		If using sorted duplicates (#FDS_DUPSORT) the data item must still
-	 *		sort into the same place. This is intended to be used when the
-	 *		new data is the same size as the old. Otherwise it will simply
-	 *		perform a delete of the old record followed by an insert.
-	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
-	 *		already appear in the table. This flag may only be specified
-	 *		if the table was opened with #FDS_DUPSORT. The function will
-	 *		return #FDS_KEYEXIST if the key/data pair already appears in the
-	 *		table.
-	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
-	 *		does not already appear in the table. The function will return
-	 *		#FDS_KEYEXIST if the key already appears in the table, even if
-	 *		the table supports duplicates (#FDS_DUPSORT).
-	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
-	 *		don't copy the given data. Instead, return a pointer to the
-	 *		reserved space, which the caller can fill in later - before
-	 *		the next update operation or the transaction ends. This saves
-	 *		an extra memcpy if the data is being generated later. This flag
-	 *		must not be specified if the table was opened with #FDS_DUPSORT.
-	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
-	 *		table. No key comparisons are performed. This option allows
-	 *		fast bulk loading when keys are already known to be in the
-	 *		correct order. Loading unsorted keys with this flag will cause
-	 *		a #FDS_KEYEXIST error.
-	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
-	 *	<li>#FDS_MULTIPLE - store multiple contiguous data elements in a
-	 *		single request. This flag may only be specified if the table
-	 *		was opened with #FDS_DUPFIXED. The \b data argument must be an
-	 *		array of two FDS_vals. The mv_size of the first FDS_val must be
-	 *		the size of a single data element. The mv_data of the first FDS_val
-	 *		must point to the beginning of the array of contiguous data elements.
-	 *		The mv_size of the second FDS_val must be the count of the number
-	 *		of data elements to store. On return this field will be set to
-	 *		the count of the number of elements actually written. The mv_data
-	 *		of the second FDS_val is unused.
-	 * </ul>
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_MAP_FULL - the database is full, see #fds_db_set_mapsize().
-	 *	<li>#FDS_TXN_FULL - the transaction has too many dirty pages.
-	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Store key/data pairs by cursor.
+// Public:
+//   Stores key/data pairs into the table. The cursor is positioned at the new
+//   item, or on failure usually near it.
+//
+//   Note: Earlier documentation incorrectly said errors would leave the cursor
+//   state unchanged.
+//
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
+//     key    - The key operated on
+//     data   - The data operated on
+//     flags  - Options for this operation (0 or bitwise OR of):
+//              FDS_CURRENT     - Replace item at current cursor position;
+//                                key must match; with FDS_DUPSORT data must sort
+//                                to same place. Best when new data is same size.
+//              FDS_NODUPDATA   - Enter key/data pair only if it doesn't exist
+//                                (requires FDS_DUPSORT, returns FDS_KEYEXIST if exists)
+//              FDS_NOOVERWRITE - Enter key/data pair only if key doesn't exist
+//                                (returns FDS_KEYEXIST if key exists)
+//              FDS_RESERVE     - Reserve space for data but don't copy it; returns
+//                                pointer to reserved space (not with FDS_DUPSORT)
+//              FDS_APPEND      - Append to end of table for fast bulk loading
+//                                (keys must be in order, else FDS_KEYEXIST)
+//              FDS_APPENDDUP   - As above, but for sorted dup data
+//              FDS_MULTIPLE    - Store multiple contiguous data elements; requires
+//                                FDS_DUPFIXED; data is array of two vals: first has
+//                                element size and data pointer, second has count
+//   Returns: 0 on success, non-zero on failure
+//     FDS_MAP_FULL - Database is full (see db_set_mapsize())
+//     FDS_TXN_FULL - Transaction has too many dirty pages
+//     EACCES       - Attempt to write in a read-only transaction
+//     EINVAL       - An invalid parameter was specified
 int  cursor_put(cursor *cursor, val *key, val *data,
 				unsigned int flags);
 
-	/** @brief Delete current key/data pair
-	 *
-	 * This function deletes the key/data pair to which the cursor refers.
-	 * This does not invalidate the cursor, so operations such as FDS_NEXT
-	 * can still be used on it.
-	 * Both FDS_NEXT and FDS_GET_CURRENT will return the same record after
-	 * this operation.
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 * @param[in] flags Options for this operation. This parameter
-	 * must be set to 0 or one of the values described here.
-	 * <ul>
-	 *	<li>#FDS_NODUPDATA - delete all of the data items for the current key.
-	 *		This flag may only be specified if the table was opened with #FDS_DUPSORT.
-	 * </ul>
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Delete the current key/data pair.
+// Public:
+//   Deletes the key/data pair to which the cursor refers. This does not
+//   invalidate the cursor, so operations such as NEXT can still be used.
+//   Both NEXT and GET_CURRENT will return the same record after this operation.
+//
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
+//     flags  - Options for this operation (0 or):
+//              FDS_NODUPDATA - Delete all data items for the current key
+//                              (requires table opened with FDS_DUPSORT)
+//   Returns: 0 on success, non-zero on failure
+//     EACCES - Attempt to write in a read-only transaction
+//     EINVAL - An invalid parameter was specified
 int  cursor_del(cursor *cursor, unsigned int flags);
 
-	/** @brief Return count of duplicates for current key.
-	 *
-	 * This call is only valid on tables that support sorted duplicate
-	 * data items #FDS_DUPSORT.
-	 * @param[in] cursor A cursor handle returned by #fds_cursor_open()
-	 * @param[out] countp Address where the count will be stored
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - cursor is not initialized, or an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Return count of duplicates for current key.
+// Public:
+//   Only valid on tables that support sorted duplicate data items (FDS_DUPSORT).
+//
+//   Parameters:
+//     cursor - A cursor handle returned by cursor_open()
+//     countp - Address where the count will be stored
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - Cursor is not initialized, or an invalid parameter was specified
 int  cursor_count(cursor *cursor, size_t *countp);
 
-	/** @brief Compare two data items according to a particular table.
-	 *
-	 * This returns a comparison as if the two data items were keys in the
-	 * specified table.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] a The first item to compare
-	 * @param[in] b The second item to compare
-	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
-	 */
+// Purpose: Compare two data items according to a particular table's key ordering.
+// Public:
+//   Returns a comparison as if the two data items were keys in the specified table.
+//
+//   Parameters:
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
+//     a   - The first item to compare
+//     b   - The second item to compare
+//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
 int  cmp(txn *txn, tid dbi, const val *a, const val *b);
 
-	/** @brief Compare two data items according to a particular table.
-	 *
-	 * This returns a comparison as if the two items were data items of
-	 * the specified table. The table must have the #FDS_DUPSORT flag.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] a The first item to compare
-	 * @param[in] b The second item to compare
-	 * @return < 0 if a < b, 0 if a == b, > 0 if a > b
-	 */
+// Purpose: Compare two data items according to a particular table's data ordering.
+// Public:
+//   Returns a comparison as if the two items were data items of the specified
+//   table. The table must have the FDS_DUPSORT flag.
+//
+//   Parameters:
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
+//     a   - The first item to compare
+//     b   - The second item to compare
+//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
 int  dcmp(txn *txn, tid dbi, const val *a, const val *b);
 
-	/** @brief A callback function used to print a message from the library.
-	 *
-	 * @param[in] msg The string to be printed.
-	 * @param[in] ctx An arbitrary context pointer for the callback.
-	 * @return < 0 on failure, >= 0 on success.
-	 */
+// A callback function type used to print a message from the library.
+//   msg - The string to be printed
+//   ctx - An arbitrary context pointer for the callback
+//   Returns: < 0 on failure, >= 0 on success
 typedef int (msg_func)(const char *msg, void *ctx);
 
-	/** @brief Dump the entries in the reader lock table.
-	 *
-	 * @param[in] env A database handle returned by #fds_db_create()
-	 * @param[in] func A #FDS_msg_func function
-	 * @param[in] ctx Anything the message function needs
-	 * @return < 0 on failure, >= 0 on success.
-	 */
+// Purpose: Dump the entries in the reader lock table.
+// Public:
+//   Parameters:
+//     env  - A database handle returned by db_create()
+//     func - A msg_func callback function
+//     ctx  - Anything the message function needs
+//   Returns: < 0 on failure, >= 0 on success
 int	reader_list(db *env, msg_func *func, void *ctx);
 
-	/** @brief Check for stale entries in the reader lock table.
-	 *
-	 * @param[in] env A database handle returned by #fds_db_create()
-	 * @param[out] dead Number of stale slots that were cleared
-	 * @return 0 on success, non-zero on failure.
-	 */
+// Purpose: Check for stale entries in the reader lock table.
+// Public:
+//   Parameters:
+//     env  - A database handle returned by db_create()
+//     dead - Address where the number of stale slots cleared will be stored
+//   Returns: 0 on success, non-zero on failure
 int	reader_check(db *env, int *dead);
-/**	@} */
 
 #ifdef __cplusplus
 } // extern "C"
 } // namespace fds
 #endif
 
-/** @page tools LMDB Command Line Tools
-	The following describes the command line tools that are available for LMDB.
-	\li \ref mdb_copy_1
-	\li \ref mdb_dump_1
-	\li \ref mdb_load_1
-	\li \ref fds_stat_1
-*/
-
 #ifdef __cplusplus
 namespace fds {
-/** @defgroup fds_cpp C++ Type-Safe Flag Enums
- *  @{
- *  Type-safe enum classes for LMDB flags with bitwise operator support.
- *  These are only available in C++ compilation units.
- *  Note: These are defined after extern "C" to support being included within
- *  extern "C" blocks.
- */
+// =============================================================================
+// C++ Type-Safe Flag Enums
+// =============================================================================
+// Type-safe enum classes for LMDB flags with bitwise operator support.
+// These are only available in C++ compilation units.
+// Note: These are defined after extern "C" to support being included within
+// extern "C" blocks.
 
-/** @brief Database flags as type-safe enum class.
- *  Use bitwise operators to combine flags.
- */
+// Database flags as type-safe enum class. Use bitwise operators to combine flags.
 enum class db_flags : unsigned int {
 	None         = 0,
-	FixedMap     = 0x01,       /**< mmap at a fixed address (experimental) */
-	NoSubDir     = 0x4000,     /**< no database directory */
-	NoSync       = 0x10000,    /**< don't fsync after commit */
-	RdOnly       = 0x20000,    /**< read only */
-	NoMetaSync   = 0x40000,    /**< don't fsync metapage after commit */
-	WriteMap     = 0x80000,    /**< use writable mmap */
-	MapAsync     = 0x100000,   /**< use asynchronous msync when WriteMap is used */
-	NoTls        = 0x200000,   /**< tie reader locktable slots to fds::txn objects instead of threads */
-	NoLock       = 0x400000,   /**< don't do any locking, caller must manage their own locks */
-	NoRdAhead    = 0x800000,   /**< don't do readahead (no effect on Windows) */
-	NoMemInit    = 0x1000000,  /**< don't initialize malloc'd memory before writing to datafile */
-	PrevSnapshot = 0x2000000   /**< use the previous snapshot rather than the latest one */
+	FixedMap     = 0x01,       // mmap at a fixed address (experimental)
+	NoSubDir     = 0x4000,     // no database directory
+	NoSync       = 0x10000,    // don't fsync after commit
+	RdOnly       = 0x20000,    // read only
+	NoMetaSync   = 0x40000,    // don't fsync metapage after commit
+	WriteMap     = 0x80000,    // use writable mmap
+	MapAsync     = 0x100000,   // use asynchronous msync when WriteMap is used
+	NoTls        = 0x200000,   // tie reader locktable slots to fds::txn objects instead of threads
+	NoLock       = 0x400000,   // don't do any locking, caller must manage their own locks
+	NoRdAhead    = 0x800000,   // don't do readahead (no effect on Windows)
+	NoMemInit    = 0x1000000,  // don't initialize malloc'd memory before writing to datafile
+	PrevSnapshot = 0x2000000   // use the previous snapshot rather than the latest one
 };
 
 constexpr db_flags operator|(db_flags a, db_flags b) noexcept {
@@ -1621,18 +1566,16 @@ constexpr db_flags& operator^=(db_flags& a, db_flags b) noexcept {
 	return a = a ^ b;
 }
 
-/** @brief Table open flags as type-safe enum class.
- *  Use bitwise operators to combine flags.
- */
+// Table open flags as type-safe enum class. Use bitwise operators to combine flags.
 enum class table_open_flags : unsigned int {
 	None       = 0,
-	ReverseKey = 0x02,    /**< use reverse string keys */
-	DupSort    = 0x04,    /**< use sorted duplicates */
-	IntegerKey = 0x08,    /**< numeric keys in native byte order */
-	DupFixed   = 0x10,    /**< with DupSort, sorted dup items have fixed size */
-	IntegerDup = 0x20,    /**< with DupSort, dups are IntegerKey-style integers */
-	ReverseDup = 0x40,    /**< with DupSort, use reverse string dups */
-	Create     = 0x40000  /**< create table if not already existing */
+	ReverseKey = 0x02,    // use reverse string keys
+	DupSort    = 0x04,    // use sorted duplicates
+	IntegerKey = 0x08,    // numeric keys in native byte order
+	DupFixed   = 0x10,    // with DupSort, sorted dup items have fixed size
+	IntegerDup = 0x20,    // with DupSort, dups are IntegerKey-style integers
+	ReverseDup = 0x40,    // with DupSort, use reverse string dups
+	Create     = 0x40000  // create table if not already existing
 };
 
 constexpr table_open_flags operator|(table_open_flags a, table_open_flags b) noexcept {
@@ -1657,18 +1600,16 @@ constexpr table_open_flags& operator^=(table_open_flags& a, table_open_flags b) 
 	return a = a ^ b;
 }
 
-/** @brief Write flags as type-safe enum class.
- *  Use bitwise operators to combine flags.
- */
+// Write flags as type-safe enum class. Use bitwise operators to combine flags.
 enum class write_flags : unsigned int {
 	None        = 0,
-	NoOverwrite = 0x10,    /**< For put: Don't write if the key already exists */
-	NoDupData   = 0x20,    /**< For put: don't write if key/data pair exists; For del: remove all dups */
-	Current     = 0x40,    /**< For cursor_put: overwrite the current key/data pair */
-	Reserve     = 0x10000, /**< For put: Just reserve space for data, don't copy it */
-	Append      = 0x20000, /**< Data is being appended, don't split full pages */
-	AppendDup   = 0x40000, /**< Duplicate data is being appended, don't split full pages */
-	Multiple    = 0x80000  /**< Store multiple data items in one call. Only for DupFixed */
+	NoOverwrite = 0x10,    // For put: Don't write if the key already exists
+	NoDupData   = 0x20,    // For put: don't write if key/data pair exists; For del: remove all dups
+	Current     = 0x40,    // For cursor_put: overwrite the current key/data pair
+	Reserve     = 0x10000, // For put: Just reserve space for data, don't copy it
+	Append      = 0x20000, // Data is being appended, don't split full pages
+	AppendDup   = 0x40000, // Duplicate data is being appended, don't split full pages
+	Multiple    = 0x80000  // Store multiple data items in one call. Only for DupFixed
 };
 
 constexpr write_flags operator|(write_flags a, write_flags b) noexcept {
@@ -1693,12 +1634,10 @@ constexpr write_flags& operator^=(write_flags& a, write_flags b) noexcept {
 	return a = a ^ b;
 }
 
-/** @brief Copy flags as type-safe enum class.
- *  Use bitwise operators to combine flags.
- */
+// Copy flags as type-safe enum class. Use bitwise operators to combine flags.
 enum class copy_flags : unsigned int {
 	None    = 0,
-	Compact = 0x01  /**< Compacting copy: Omit free space from copy, and renumber all pages sequentially */
+	Compact = 0x01  // Compacting copy: Omit free space from copy, and renumber all pages sequentially
 };
 
 constexpr copy_flags operator|(copy_flags a, copy_flags b) noexcept {
@@ -1723,7 +1662,6 @@ constexpr copy_flags& operator^=(copy_flags& a, copy_flags b) noexcept {
 	return a = a ^ b;
 }
 
-/** @} */
 } // namespace fds
 
 // =============================================================================
