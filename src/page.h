@@ -536,23 +536,3 @@ char *dkey(FDS_val *key, char *buf);
 void page_list(fds::internal::FDS_page *mp);
 #endif /* FDS_DEBUG */
 
-// Bring page functions (implemented in core.cpp) into global scope for backward compatibility
-// Note: cursor_push, cursor_init, cursor_unref are implemented in cursor.cpp
-// Note: page_search, page_search_lowest, page_search_root are implemented in page.cpp (using declarations above)
-using fds::internal::page_malloc;
-using fds::internal::page_free;
-using fds::internal::dpage_free;
-using fds::internal::dlist_free;
-using fds::internal::page_copy;
-using fds::internal::page_dirty;
-using fds::internal::page_new;
-using fds::internal::page_touch;
-using fds::internal::page_loose;
-using fds::internal::page_get;
-using fds::internal::page_unspill;
-using fds::internal::page_spill;
-using fds::internal::page_flush;
-using fds::internal::pages_xkeep;
-#ifdef FDS_VL32
-using fds::internal::page_unref;
-#endif
