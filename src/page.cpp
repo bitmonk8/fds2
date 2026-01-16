@@ -1,11 +1,9 @@
-/** @file mdb_page.cpp
- *	@brief LMDB Page Module - Page search implementations
- *
- *	This file contains page search implementations for LMDB:
- *	- page_search_root() - B-tree traversal from root to leaf
- *	- page_search_lowest() - Navigate to leftmost leaf
- *	- page_search() - Main entry point for page search
- */
+// page.cpp - Page Module - Page search implementations
+//
+// This file contains page search implementations:
+// - page_search_root() - B-tree traversal from root to leaf
+// - page_search_lowest() - Navigate to leftmost leaf
+// - page_search() - Main entry point for page search
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -33,23 +31,19 @@
 
 namespace fds::internal {
 
-	/** max number of pages to commit in one writev() call */
+// max number of pages to commit in one writev() call
 #define FDS_COMMIT_PAGES	 64
 #if defined(IOV_MAX) && IOV_MAX < FDS_COMMIT_PAGES
 #undef FDS_COMMIT_PAGES
 #define FDS_COMMIT_PAGES	IOV_MAX
 #endif
 
-	/** max bytes to write in one call */
+// max bytes to write in one call
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
 // Purpose: Allocate memory buffer for page(s); reuses cached single pages from me_dpages.
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
 // Internal: Initializes memory unless FDS_NOMEMINIT. Sets TxnFlags::Error on malloc failure.
-/** Allocate memory for a page.
- * Re-use old malloc'd pages first for singletons, otherwise just malloc.
- * Set TxnFlags::Error on failure.
- */
 FDS_page *
 page_malloc(FDS_txn *txn, unsigned num)
 {
@@ -89,10 +83,6 @@ page_malloc(FDS_txn *txn, unsigned num)
 // Purpose: Return single-page memory to the cached page pool for reuse.
 // Public: Only for single pages; overflow pages use dpage_free() instead.
 // Internal: Links page into me_dpages list via mp_next pointer.
-/** Free a single page.
- * Saves single pages to a list, for future reuse.
- * (This is not used for multi-page overflow pages.)
- */
 void
 page_free(FDS_db *env, FDS_page *mp)
 {
@@ -104,7 +94,6 @@ page_free(FDS_db *env, FDS_page *mp)
 // Purpose: Free a dirty page's memory; handles both single and overflow pages.
 // Public: Called during transaction cleanup. Single pages go to cache, overflow freed directly.
 // Internal: Checks IS_OVERFLOW and mp_pages to determine handling.
-/** Free a dirty page */
 void
 dpage_free(FDS_db *env, FDS_page *dp)
 {
@@ -120,7 +109,6 @@ dpage_free(FDS_db *env, FDS_page *dp)
 // Purpose: Free all pages in transaction's dirty list during abort or cleanup.
 // Public: Called by fds_txn_abort() and after commit. Resets dirty list to empty.
 // Internal: Iterates dirty_list, calling dpage_free() for each entry.
-/**	Return all dirty pages to dpage list */
 void
 dlist_free(FDS_txn *txn)
 {
@@ -138,16 +126,6 @@ dlist_free(FDS_txn *txn)
 // Public: Called when deleting nodes. Loose pages bypass freeDB for faster reallocation.
 // Internal: If page was dirtied in this txn, add to mt_loose_pgs. Otherwise add to mt_free_pgs.
 //   Nested txns check dirty_list ownership. Returns FDS_PROBLEM on cursor/page mismatch.
-/** Loosen or free a single page.
- * Saves single pages to a list for future reuse
- * in this same txn. It has been pulled from the freeDB
- * and already resides on the dirty list, but has been
- * deleted. Use these pages first before pulling again
- * from the freeDB.
- *
- * If the page wasn't dirtied in this txn, just add it
- * to this txn's free list.
- */
 int
 page_loose(FDS_cursor *mc, FDS_page *mp)
 {
@@ -196,13 +174,6 @@ page_loose(FDS_cursor *mc, FDS_page *mp)
 // Purpose: Toggle P_KEEP flag on dirty pages tracked by cursors to preserve them during spill operations.
 // Public: Pass P_DIRTY to set P_KEEP, P_DIRTY|P_KEEP to clear it. Returns 0 on success.
 // Internal: Iterates all cursors in txn, marks their current pages. When all=1, also marks dirty DB root pages.
-/** Set or clear P_KEEP in dirty, non-overflow, non-sub pages watched by txn.
- * @param[in] mc A cursor handle for the current operation.
- * @param[in] pflags Flags of the pages to update:
- * P_DIRTY to set P_KEEP, P_DIRTY|P_KEEP to clear it.
- * @param[in] all No shortcuts. Needed except after a full #page_flush().
- * @return 0 on success, non-zero on failure.
- */
 int
 pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 {
@@ -269,38 +240,6 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 // Internal: Estimates needed space, spills 1/8th of dirty pages (empirically optimal tradeoff).
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
 //   Marks txn with TxnFlags::Spills flag on success, TxnFlags::Error on failure.
-/**	Spill pages from the dirty list back to disk.
- * This is intended to prevent running into #FDS_TXN_FULL situations,
- * but note that they may still occur in a few cases:
- *	1) our estimate of the txn size could be too small. Currently this
- *	 seems unlikely, except with a large number of #FDS_MULTIPLE items.
- *	2) child txns may run out of space if their parents dirtied a
- *	 lot of pages and never spilled them. TODO: we probably should do
- *	 a preemptive spill during #fds_txn_begin() of a child txn, if
- *	 the parent's dirty_room is below a given threshold.
- *
- * Otherwise, if not using nested txns, it is expected that apps will
- * not run into #FDS_TXN_FULL any more. The pages are flushed to disk
- * the same way as for a txn commit, e.g. their P_DIRTY flag is cleared.
- * If the txn never references them again, they can be left alone.
- * If the txn only reads them, they can be used without any fuss.
- * If the txn writes them again, they can be dirtied immediately without
- * going thru all of the work of #page_touch(). Such references are
- * handled by #page_unspill().
- *
- * Also note, we never spill DB root pages, nor pages of active cursors,
- * because we'll need these back again soon anyway. And in nested txns,
- * we can't spill a page in a child txn if it was already spilled in a
- * parent txn. That would alter the parent txns' data even though
- * the child hasn't committed yet, and we'd have no way to undo it if
- * the child aborted.
- *
- * @param[in] m0 cursor A cursor handle identifying the transaction and
- *	database for which we are checking space.
- * @param[in] key For a put operation, the key being stored.
- * @param[in] data For a put operation, the data being stored.
- * @return 0 on success, non-zero on failure.
- */
 int
 page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 {
@@ -405,7 +344,6 @@ page_spill(FDS_cursor *m0, FDS_val *key, FDS_val *data)
 // Purpose: Register a page in the transaction's dirty list for commit-time write.
 // Public: Called after CoW copy or new allocation. Page must not already be in list.
 // Internal: Uses sorted insert on Windows, append with writemap. Decrements dirty_room.
-/** Add a page to the txn's dirty list */
 void
 page_dirty(FDS_txn *txn, FDS_page *mp)
 {
@@ -432,11 +370,6 @@ page_dirty(FDS_txn *txn, FDS_page *mp)
 // Public: dst and src must be valid page pointers; psize is the page size from env->me_psize.
 // Internal: For non-full pages, copies header + keys and data regions separately, skipping free space.
 //   Uses pgno_t alignment to enable word-sized memcpy. LEAF2 pages are copied contiguously.
-/** Copy the used portions of a non-overflow page.
- * @param[in] dst page to copy into
- * @param[in] src page to copy from
- * @param[in] psize size of a page
- */
 void
 page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
 {
@@ -462,14 +395,6 @@ page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
 // Public: mp is the read-only spilled page; *ret receives writable copy if found. Returns 0 on success.
 // Internal: Searches current and parent txn spill lists. For non-writemap mode, allocates new page
 //   and copies content. Marks page in spill list as unspilled (LSB=1) in current txn only.
-/** Pull a page off the txn's spill list, if present.
- * If a page being referenced was spilled to disk in this txn, bring
- * it back and make it dirty/writable again.
- * @param[in] txn the transaction handle.
- * @param[in] mp the page being referenced. It must not be dirty.
- * @param[out] ret the writable page, if any. ret is unchanged if
- * mp wasn't spilled.
- */
 int
 page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 {
@@ -523,11 +448,6 @@ page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
 // Public: Call before modifying any page. Returns with cursor pointing to dirty copy.
 // Internal: If clean: allocates new page, copies content, adds old pgno to mt_free_pgs.
 //   If already dirty in parent txn: copies to child's dirty list. Updates all cursors on page.
-/** Touch a page: make it dirty and re-insert into tree with updated pgno.
- * Set TxnFlags::Error on failure.
- * @param[in] mc cursor pointing to the page to be touched
- * @return 0 on success, non-zero on failure.
- */
 int
 page_touch(FDS_cursor *mc)
 {
@@ -627,11 +547,9 @@ fail:
 	return rc;
 }
 
-/** Flush (some) dirty pages to the map, after clearing their dirty flag.
- * @param[in] txn the transaction that's being committed
- * @param[in] keep number of initial pages in dirty_list to keep dirty.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Flush (some) dirty pages to the map, after clearing their dirty flag.
+// Params: txn - transaction being committed, keep - number of initial pages in dirty_list to keep dirty
+// Returns: 0 on success, non-zero on failure.
 int
 page_flush(FDS_txn *txn, int keep)
 {
@@ -873,14 +791,6 @@ done:
 // Public: mc->mc_txn identifies transaction context. *ret receives page pointer. Returns 0 on success.
 // Internal: Checks dirty_list first (parent chain for nested txns), then spill_pgs, finally me_map.
 //   lvl output indicates where found (0=mmap, >0=dirty list level). Validates pgno bounds.
-/** Find the address of the page corresponding to a given page number.
- * Set TxnFlags::Error on failure.
- * @param[in] mc the cursor accessing the page.
- * @param[in] pgno the page number for the page to retrieve.
- * @param[out] ret address of a pointer where the page's address will be stored.
- * @param[out] lvl dirty_list inheritance level of found page. 1=current txn, 0=mapped page.
- * @return 0 on success, non-zero on failure.
- */
 int
 page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 {
@@ -966,15 +876,6 @@ page_get(FDS_cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 // Public: Wrapper around page_alloc() that sets page type flags and initializes header. (page_alloc is in freelist.cpp)
 // Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
 //   For overflow pages, sets mp_pages count. Updates database page counts.
-/** Allocate and initialize new pages for a database.
- * Set TxnFlags::Error on failure.
- * @param[in] mc a cursor on the database being added to.
- * @param[in] flags flags defining what type of page is being allocated.
- * @param[in] num the number of pages to allocate. This is usually 1,
- * unless allocating overflow pages for a large record.
- * @param[out] mp Address of a page, or NULL on failure.
- * @return 0 on success, non-zero on failure.
- */
 int
 page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 {
@@ -1005,9 +906,6 @@ page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 // Public: Called by page_search() after root is loaded. Cursor stack built on success.
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
 //   FDS_PS_FIRST/LAST optimize for min/max key access. Returns FDS_CORRUPTED if leaf not found.
-/** Finish #page_search() / #page_search_lowest().
- *	The cursor is at the root page, set up the rest of it.
- */
 int
 page_search_root(FDS_cursor *mc, FDS_val *key, int flags)
 {
@@ -1097,12 +995,6 @@ ready:
 // Purpose: Navigate to leftmost leaf under current branch page (for rebalancing operations).
 // Public: Cursor must be on a branch page. Updates cursor to point to leftmost leaf.
 // Internal: Bypasses NUMKEYS validation since callers know page is underfilled during rebalance.
-/** Search for the lowest key under the current branch page.
- * This just bypasses a NUMKEYS check in the current page
- * before calling page_search_root(), because the callers
- * are all in situations where the current page is known to
- * be underfilled.
- */
 int
 page_search_lowest(FDS_cursor *mc)
 {
@@ -1128,17 +1020,6 @@ page_search_lowest(FDS_cursor *mc)
 // Public: Call with cursor, key (or NULL for first/last), and FDS_PS_* flags. Builds cursor stack.
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
 //   page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
-/** Search for the page a given key should be in.
- * Push it and its parent pages on the cursor stack.
- * @param[in,out] mc the cursor for this operation.
- * @param[in] key the key to search for, or NULL for first/last page.
- * @param[in] flags If FDS_PS_MODIFY is set, visited pages in the DB
- *   are touched (updated with new page numbers).
- *   If FDS_PS_FIRST or FDS_PS_LAST is set, find first or last leaf.
- *   This is used by #cursor_first() and #cursor_last().
- *   If FDS_PS_ROOTONLY set, just fetch root node, no further lookups.
- * @return 0 on success, non-zero on failure.
- */
 int
 page_search(FDS_cursor *mc, FDS_val *key, int flags)
 {
