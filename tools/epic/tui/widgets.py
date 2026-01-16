@@ -13,7 +13,7 @@ from textual.widget import Widget
 from textual.widgets import Static, Tree, RichLog
 
 
-class SummaryPanel(Static):
+class OverviewPanel(Static):
     """Top panel showing branch, problem, phase, magnitude, elapsed."""
 
     branch: reactive[str] = reactive("")
@@ -28,6 +28,7 @@ class SummaryPanel(Static):
     session_count: reactive[int] = reactive(0)
 
     def compose(self) -> ComposeResult:
+        self.border_title = "Overview"
         yield Static(id="summary-content")
 
     def on_mount(self) -> None:
@@ -69,14 +70,20 @@ class SummaryPanel(Static):
 
         return " ".join(parts)
 
+    def _clamp_text(self, text: str, max_width: int) -> str:
+        """Clamp text to max_width, preserving rightmost chars (more important)."""
+        if len(text) <= max_width:
+            return text
+        if max_width <= 3:
+            return "..."[:max_width]
+        return "..." + text[-(max_width - 3):]
+
     def _update_display(self) -> None:
         elapsed = "--:--"
         if self.started_at:
             delta = datetime.now() - self.started_at
             total_seconds = int(delta.total_seconds())
             elapsed = self._format_duration(total_seconds)
-
-        problem_display = self.problem
 
         status_color = {
             "RUNNING": "green",
@@ -85,10 +92,20 @@ class SummaryPanel(Static):
             "PENDING": "yellow",
         }.get(self.status, "white")
 
+        # Calculate available widths based on panel width (default ~80 chars minus border/padding)
+        # Line 1: "EPIC: " (6) + branch + " " (1) + "[STATUS]" (~10) = branch gets ~63
+        # Line 2: "Problem: " (9) = problem gets ~71
+        panel_width = 80  # approximate, conservative
+        branch_max = panel_width - 6 - 1 - len(self.status) - 2  # "[" and "]"
+        problem_max = panel_width - 9
+
+        branch_display = self._clamp_text(self.branch or '--', branch_max)
+        problem_display = self._clamp_text(self.problem, problem_max)
+
         # input_tokens from API is total context; cached_tokens shown separately
         total_input = self.input_tokens
         content = (
-            f"[b]EPIC:[/b] {self.branch or '--'} "
+            f"[b]EPIC:[/b] {branch_display} "
             f"[{status_color}][{self.status}][/{status_color}]\n"
             f"[b]Problem:[/b] {problem_display}\n"
             f"[b]Phase:[/b] {self.current_phase}  "
@@ -118,7 +135,7 @@ PHASE_DISPLAY = {
 }
 
 
-class TaskTreePanel(Widget):
+class PlanPanel(Widget):
     """Tree view of phases and subtasks with status icons."""
 
     def __init__(self, **kwargs) -> None:
@@ -126,8 +143,16 @@ class TaskTreePanel(Widget):
         self._task_nodes: dict[str, "TreeNode"] = {}
         self._tail_mode: bool = True  # Start in tail mode
         self._current_node_key: str | None = None  # Key of current/active node
+        self._active_task_id: str | None = None  # Currently active SMALL task
+        # Cached plan state for full re-render
+        self._plan_state: dict = {
+            "phases": {},  # phase -> {"status": str, "duration_ms": int|None}
+            "subtasks": {},  # task_id -> {"parent": str|None, "desc": str, "status": str}
+            "active_activity": None,  # (task_id, activity_name) for currently active task
+        }
 
     def compose(self) -> ComposeResult:
+        self.border_title = "Plan"
         tree: Tree[dict] = Tree("Task Progress", id="task-tree-inner")
         tree.root.expand()
         for phase in PHASE_NAMES:
@@ -138,6 +163,8 @@ class TaskTreePanel(Widget):
             node = tree.root.add(label, data={"phase": phase, "status": "pending"}, allow_expand=allow_expand)
             # Track root phase nodes for tail mode selection
             self._task_nodes[f"phase:{phase}"] = node
+            # Initialize phase state
+            self._plan_state["phases"][phase] = {"status": "pending", "duration_ms": None}
         yield tree
 
     def _format_status_label(self, name: str, status: str, duration_str: str = "") -> str:
@@ -180,27 +207,105 @@ class TaskTreePanel(Widget):
             return text[:available - 3] + "..."
         return text
 
+    def _rebuild_tree(self) -> None:
+        """Rebuild entire tree from cached plan state.
+
+        Called on any plan change to ensure tree stays in sync.
+        Implements collapsed non-active tasks: only active task shows detail.
+        """
+        tree = self.query_one("#task-tree-inner", Tree)
+
+        # Clear all nodes except root
+        tree.root.remove_children()
+        self._task_nodes.clear()
+
+        # Rebuild phase nodes
+        for phase in PHASE_NAMES:
+            display_name = PHASE_DISPLAY.get(phase, phase)
+            phase_state = self._plan_state["phases"].get(phase, {})
+            status = phase_state.get("status", "pending")
+            duration_ms = phase_state.get("duration_ms")
+
+            duration_str = ""
+            if duration_ms is not None:
+                seconds = duration_ms // 1000
+                minutes = seconds // 60
+                secs = seconds % 60
+                duration_str = f" [{minutes:02d}:{secs:02d}]"
+
+            label = self._format_status_label(display_name, status, duration_str)
+            allow_expand = phase in ("EXECUTE", "DECOMPOSE")
+            node = tree.root.add(label, data={"phase": phase, "status": status}, allow_expand=allow_expand)
+            self._task_nodes[f"phase:{phase}"] = node
+
+        # Rebuild subtasks under their parent phases
+        subtasks = self._plan_state.get("subtasks", {})
+        active_activity = self._plan_state.get("active_activity")  # (task_id, activity_name)
+
+        # Build subtasks in order (root-level first, then nested)
+        for task_id, task_state in subtasks.items():
+            parent_id = task_state.get("parent")
+            description = task_state.get("desc", "")
+            status = task_state.get("status", "pending")
+            under_phase = task_state.get("under_phase", "EXECUTE")
+
+            # Find parent node
+            if parent_id and parent_id in self._task_nodes:
+                parent_node = self._task_nodes[parent_id]
+            else:
+                phase_key = f"phase:{under_phase}"
+                parent_node = self._task_nodes.get(phase_key)
+                if parent_node is None:
+                    continue
+
+            # Truncate description for tree width
+            desc_short = self._truncate_for_tree(description, parent_node)
+
+            # Format label based on status (collapsed view)
+            if status == "completed":
+                label = f"[green][✓] {desc_short}[/green]"
+            elif status == "failed":
+                label = f"[red][✗] {desc_short}[/red]"
+            elif status == "running":
+                label = f"[yellow][→] {desc_short}[/yellow]"
+            else:  # pending
+                label = f"[dim][ ] {desc_short}[/dim]"
+
+            # Active task can expand, others are leaf nodes
+            is_active = (self._active_task_id == task_id)
+            node = parent_node.add(label, data={
+                "task_id": task_id,
+                "status": status,
+                "description": description,
+            }, allow_expand=is_active)
+
+            self._task_nodes[task_id] = node
+            parent_node.expand()
+
+            # Only show activity child for active task
+            if is_active and active_activity and active_activity[0] == task_id:
+                activity_name = active_activity[1]
+                activity_label = f"[yellow][→] {activity_name}...[/yellow]"
+                node.add(activity_label, data={"activity": activity_name}, allow_expand=False)
+                node.expand()
+
+        # Auto-scroll to current node if in tail mode
+        if self._tail_mode and self._current_node_key:
+            self._select_and_reveal_current()
+
     def update_phase_status(
         self, phase: str, status: str, duration_ms: Optional[int] = None
     ) -> None:
         """Update a phase node's status with color coding."""
-        tree = self.query_one("#task-tree-inner", Tree)
+        # Update cached state
+        if phase not in self._plan_state["phases"]:
+            self._plan_state["phases"][phase] = {}
+        self._plan_state["phases"][phase]["status"] = status
+        if duration_ms is not None:
+            self._plan_state["phases"][phase]["duration_ms"] = duration_ms
 
-        for node in tree.root.children:
-            node_data = node.data or {}
-            if node_data.get("phase") == phase:
-                display_name = PHASE_DISPLAY.get(phase, phase)
-                duration_str = ""
-                if duration_ms is not None:
-                    seconds = duration_ms // 1000
-                    minutes = seconds // 60
-                    secs = seconds % 60
-                    duration_str = f" [{minutes:02d}:{secs:02d}]"
-                node.set_label(self._format_status_label(display_name, status, duration_str))
-                node_data["status"] = status
-                if duration_ms is not None:
-                    node_data["duration_ms"] = duration_ms
-                break
+        # Full re-render
+        self._rebuild_tree()
 
     def add_subtask(
         self,
@@ -210,41 +315,25 @@ class TaskTreePanel(Widget):
         status: str = "pending",
     ) -> None:
         """Add a subtask, nesting under parent if provided."""
-        # If task already exists (pre-populated), just update its status
-        if task_id in self._task_nodes:
+        # If task already exists, just update its status
+        if task_id in self._plan_state["subtasks"]:
             self.update_subtask_status(task_id, status)
             return
 
-        tree = self.query_one("#task-tree-inner", Tree)
-
-        # Find parent node
-        if parent_task_id and parent_task_id in self._task_nodes:
-            parent_node = self._task_nodes[parent_task_id]
-        else:
-            # Default to EXECUTE phase for root task's subtasks
-            parent_node = None
-            for node in tree.root.children:
-                node_data = node.data or {}
-                if node_data.get("phase") == "EXECUTE":
-                    parent_node = node
-                    break
-            if parent_node is None:
-                parent_node = tree.root
-
-        desc_short = self._truncate_for_tree(description, parent_node)
-        label = self._format_status_label(desc_short, status)
-        node = parent_node.add(label, data={
-            "task_id": task_id,
+        # Store in plan state
+        self._plan_state["subtasks"][task_id] = {
+            "parent": parent_task_id,
+            "desc": description,
             "status": status,
-            "description": description,
-        })
-        parent_node.expand()
+            "under_phase": "EXECUTE",
+        }
 
-        # Track for future nesting
-        self._task_nodes[task_id] = node
+        # Set as active task if running
+        if status == "running":
+            self._active_task_id = task_id
 
-        # Auto-scroll to node
-        tree.scroll_to_node(node)
+        # Full re-render
+        self._rebuild_tree()
 
     def add_planning_subtask(
         self,
@@ -255,97 +344,55 @@ class TaskTreePanel(Widget):
         total: int,
     ) -> None:
         """Add a subtask node in planning state (before execution)."""
-        tree = self.query_one("#task-tree-inner", Tree)
-
-        # Find parent node (DECOMPOSE phase or parent task)
-        if parent_task_id and parent_task_id in self._task_nodes:
-            parent_node = self._task_nodes[parent_task_id]
-        else:
-            # Default to DECOMPOSE phase for root task's subtasks
-            parent_node = None
-            for node in tree.root.children:
-                node_data = node.data or {}
-                if node_data.get("phase") == "DECOMPOSE":
-                    parent_node = node
-                    break
-            if parent_node is None:
-                parent_node = tree.root
-
-        # Account for "[X/Y] " prefix in available width
-        prefix = f"[{index + 1}/{total}] "
-        desc_short = self._truncate_for_tree(description, parent_node, extra_prefix_len=len(prefix))
-        label = self._format_status_label(f"{prefix}{desc_short}", "planning")
-        node = parent_node.add(label, data={
-            "task_id": task_id,
+        # Store in plan state under DECOMPOSE phase
+        self._plan_state["subtasks"][task_id] = {
+            "parent": parent_task_id,
+            "desc": f"[{index + 1}/{total}] {description}",
             "status": "planning",
-            "description": description,
-        })
-        parent_node.expand()
+            "under_phase": "DECOMPOSE",
+        }
 
-        # Track for future nesting
-        self._task_nodes[task_id] = node
-
-        # Auto-scroll to node
-        tree.scroll_to_node(node)
+        # Full re-render
+        self._rebuild_tree()
 
     def populate_execute_subtasks(
         self,
         subtasks: list[tuple[str, str | None, str]],  # (task_id, parent_task_id, description)
     ) -> None:
         """Populate EXECUTE phase with all planned subtasks in pending state."""
-        tree = self.query_one("#task-tree-inner", Tree)
-
-        # Find EXECUTE phase node
-        execute_node = None
-        for node in tree.root.children:
-            node_data = node.data or {}
-            if node_data.get("phase") == "EXECUTE":
-                execute_node = node
-                break
-
-        if execute_node is None:
-            return
-
-        # Add each subtask under its parent (or EXECUTE if root-level)
+        # Add each subtask to plan state under EXECUTE
         for task_id, parent_task_id, description in subtasks:
-            # Skip if already added
-            if task_id in self._task_nodes:
+            # Skip if already in state
+            if task_id in self._plan_state["subtasks"]:
                 continue
 
-            # Find parent node
-            if parent_task_id and parent_task_id in self._task_nodes:
-                parent_node = self._task_nodes[parent_task_id]
-            else:
-                parent_node = execute_node
-
-            desc_short = self._truncate_for_tree(description, parent_node)
-            label = self._format_status_label(desc_short, "pending")
-            node = parent_node.add(label, data={
-                "task_id": task_id,
+            self._plan_state["subtasks"][task_id] = {
+                "parent": parent_task_id,
+                "desc": description,
                 "status": "pending",
-                "description": description,
-            })
+                "under_phase": "EXECUTE",
+            }
 
-            self._task_nodes[task_id] = node
-
-        # Expand EXECUTE to show subtasks
-        execute_node.expand()
+        # Full re-render
+        self._rebuild_tree()
 
     def update_subtask_status(self, task_id: str, status: str) -> None:
         """Update a subtask's status with color coding."""
-        if task_id not in self._task_nodes:
+        if task_id not in self._plan_state["subtasks"]:
             return
 
-        node = self._task_nodes[task_id]
-        data = node.data or {}
-        desc = data.get("description", "")
-        # Use parent node for depth calculation (or node itself if no parent)
-        parent = node.parent if node.parent else node
-        desc_short = self._truncate_for_tree(desc, parent)
+        # Update state
+        self._plan_state["subtasks"][task_id]["status"] = status
 
-        node.set_label(self._format_status_label(desc_short, status))
-        if node.data:
-            node.data["status"] = status
+        # Track active task
+        if status == "running":
+            self._active_task_id = task_id
+        elif self._active_task_id == task_id and status in ("completed", "failed"):
+            self._active_task_id = None
+            self._plan_state["active_activity"] = None
+
+        # Full re-render
+        self._rebuild_tree()
 
     def add_parent_verify_node(
         self,
@@ -425,49 +472,28 @@ class TaskTreePanel(Widget):
         status: str,
         duration_ms: Optional[int] = None,
     ) -> None:
-        """Update or create a phase node under a subtask.
+        """Update subtask phase - tracks activity for collapsed view.
 
-        EXECUTE phase is skipped since its sub-phases are shown directly under the subtask.
+        EXECUTE phase is skipped since its sub-phases are shown directly.
         """
-        if task_id not in self._task_nodes:
+        if task_id not in self._plan_state["subtasks"]:
             return
 
         # Skip EXECUTE phase node - its sub-phases are flattened directly under subtask
         if phase == "EXECUTE":
             return
 
-        subtask_node = self._task_nodes[task_id]
-        phase_key = f"{task_id}:{phase}"
         display_name = PHASE_DISPLAY.get(phase, phase)
 
-        duration_str = ""
-        if duration_ms is not None:
-            seconds = duration_ms // 1000
-            minutes = seconds // 60
-            secs = seconds % 60
-            duration_str = f" [{minutes:02d}:{secs:02d}]"
+        # Track active activity for collapsed view
+        if status == "running":
+            self._plan_state["active_activity"] = (task_id, display_name)
+        elif status in ("completed", "failed"):
+            if self._plan_state["active_activity"] == (task_id, display_name):
+                self._plan_state["active_activity"] = None
 
-        label = self._format_status_label(display_name, status, duration_str)
-
-        if phase_key in self._task_nodes:
-            # Update existing phase node
-            phase_node = self._task_nodes[phase_key]
-            phase_node.set_label(label)
-            if phase_node.data:
-                phase_node.data["status"] = status
-        else:
-            # Create new phase node under subtask (leaf node, no expand arrow)
-            phase_node = subtask_node.add(label, data={
-                "phase": phase,
-                "task_id": task_id,
-                "status": status,
-            }, allow_expand=False)
-            subtask_node.expand()
-            self._task_nodes[phase_key] = phase_node
-
-            # Auto-scroll to new node
-            tree = self.query_one("#task-tree-inner", Tree)
-            tree.scroll_to_node(phase_node)
+        # Full re-render
+        self._rebuild_tree()
 
     def update_execute_sub_phase(
         self,
@@ -476,49 +502,26 @@ class TaskTreePanel(Widget):
         status: str,
         duration_ms: Optional[int] = None,
     ) -> None:
-        """Update or create an execute sub-phase node (Analyze, Implement, Verify, Commit).
+        """Update execute sub-phase (Analyze, Implement, Verify, Commit).
 
-        Sub-phases are shown directly under the subtask node (flattened, no Execute wrapper).
-        Verify sub-phase is renamed to "Review" to distinguish from Build/Lint/Test steps.
+        Updates activity tracking for collapsed view.
         """
-        # Parent directly under subtask node (flattened structure)
-        if task_id not in self._task_nodes:
+        if task_id not in self._plan_state["subtasks"]:
             return
-        parent_node = self._task_nodes[task_id]
 
-        sub_phase_key = f"{task_id}:EXECUTE:{sub_phase}"
-
-        # Rename "Verify" to "Review" for display (agent review vs Build/Lint/Test)
+        # Rename "Verify" to "Review" for display
         display_name = "Review" if sub_phase == "Verify" else sub_phase
 
-        duration_str = ""
-        if duration_ms is not None:
-            seconds = duration_ms // 1000
-            minutes = seconds // 60
-            secs = seconds % 60
-            duration_str = f" [{minutes:02d}:{secs:02d}]"
+        # Track active activity for collapsed view
+        if status == "running":
+            self._plan_state["active_activity"] = (task_id, f"{display_name}ing")
+        elif status in ("completed", "failed"):
+            current = self._plan_state.get("active_activity")
+            if current and current[0] == task_id:
+                self._plan_state["active_activity"] = None
 
-        label = self._format_status_label(display_name, status, duration_str)
-
-        if sub_phase_key in self._task_nodes:
-            # Update existing sub-phase node
-            sub_phase_node = self._task_nodes[sub_phase_key]
-            sub_phase_node.set_label(label)
-            if sub_phase_node.data:
-                sub_phase_node.data["status"] = status
-        else:
-            # Create new sub-phase node (leaf node, no expand arrow)
-            sub_phase_node = parent_node.add(label, data={
-                "sub_phase": sub_phase,
-                "task_id": task_id,
-                "status": status,
-            }, allow_expand=False)
-            parent_node.expand()
-            self._task_nodes[sub_phase_key] = sub_phase_node
-
-            # Auto-scroll to new node
-            tree = self.query_one("#task-tree-inner", Tree)
-            tree.scroll_to_node(sub_phase_node)
+        # Full re-render
+        self._rebuild_tree()
 
     def update_verify_step(
         self,
@@ -527,45 +530,23 @@ class TaskTreePanel(Widget):
         status: str,
         duration_ms: Optional[int] = None,
     ) -> None:
-        """Update or create a verification step node (Build, Lint, Test).
+        """Update verification step (Build, Lint, Test).
 
-        Steps are shown directly under the subtask node (flattened, no Verify wrapper).
+        Updates activity tracking for collapsed view.
         """
-        # Parent directly under subtask node (flattened structure)
-        if task_id not in self._task_nodes:
+        if task_id not in self._plan_state["subtasks"]:
             return
-        parent_node = self._task_nodes[task_id]
 
-        step_key = f"{task_id}:EXECUTE:Verify:{step_name}"
+        # Track active activity for collapsed view
+        if status == "running":
+            self._plan_state["active_activity"] = (task_id, step_name)
+        elif status in ("completed", "failed"):
+            current = self._plan_state.get("active_activity")
+            if current and current[0] == task_id:
+                self._plan_state["active_activity"] = None
 
-        duration_str = ""
-        if duration_ms is not None:
-            seconds = duration_ms // 1000
-            minutes = seconds // 60
-            secs = seconds % 60
-            duration_str = f" [{minutes:02d}:{secs:02d}]"
-
-        label = self._format_status_label(step_name, status, duration_str)
-
-        if step_key in self._task_nodes:
-            # Update existing step node
-            step_node = self._task_nodes[step_key]
-            step_node.set_label(label)
-            if step_node.data:
-                step_node.data["status"] = status
-        else:
-            # Create new step node (leaf node, no expand arrow)
-            step_node = parent_node.add(label, data={
-                "step_name": step_name,
-                "task_id": task_id,
-                "status": status,
-            }, allow_expand=False)
-            parent_node.expand()
-            self._task_nodes[step_key] = step_node
-
-            # Auto-scroll to new node
-            tree = self.query_one("#task-tree-inner", Tree)
-            tree.scroll_to_node(step_node)
+        # Full re-render
+        self._rebuild_tree()
 
     def enable_tail_mode(self) -> None:
         """Enable tail mode - follow current task in tree."""
@@ -594,11 +575,11 @@ class TaskTreePanel(Widget):
         tree.scroll_to_node(node)
 
 
-class WorkLog(Widget):
+class LogPanel(Widget):
     """Unified timeline panel combining activity, stream, and log views."""
 
     DEFAULT_CSS = """
-    WorkLog {
+    LogPanel {
         height: 1fr;
         border: solid cyan;
         padding: 0 1;
@@ -612,6 +593,7 @@ class WorkLog(Widget):
         self._auto_scroll: bool = True
 
     def compose(self) -> ComposeResult:
+        self.border_title = "Log"
         # auto_scroll=False - we manage scrolling manually for click-to-jump support
         yield RichLog(id="worklog", highlight=True, markup=True, auto_scroll=False, wrap=True)
 

@@ -40,7 +40,7 @@ from .events import (
     VerifyStepCompleted,
     VerifyStepStarted,
 )
-from .widgets import SummaryPanel, TaskTreePanel, WorkLog
+from .widgets import OverviewPanel, PlanPanel, LogPanel
 from ..state import cleanup_state_file
 
 
@@ -113,10 +113,10 @@ class EpicApp(App):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        yield SummaryPanel(id="summary")
+        yield OverviewPanel(id="summary")
         yield Horizontal(
-            TaskTreePanel(id="task-tree"),
-            WorkLog(id="worklog"),
+            PlanPanel(id="task-tree"),
+            LogPanel(id="worklog"),
             id="main-area",
         )
         yield Footer()
@@ -124,7 +124,7 @@ class EpicApp(App):
     def on_mount(self) -> None:
         self._setup_logging()
 
-        summary = self.query_one("#summary", SummaryPanel)
+        summary = self.query_one("#summary", OverviewPanel)
         summary.started_at = self.started_at
         if self.problem_description:
             summary.problem = self.problem_description
@@ -223,8 +223,8 @@ class EpicApp(App):
 
     # Event handlers
     def on_phase_completed(self, event: PhaseCompleted) -> None:
-        tree = self.query_one("#task-tree", TaskTreePanel)
-        worklog = self.query_one("#worklog", WorkLog)
+        tree = self.query_one("#task-tree", PlanPanel)
+        worklog = self.query_one("#worklog", LogPanel)
         if event.task_id:
             # Subtask phase completed
             tree.update_subtask_phase(event.task_id, event.phase, "completed", event.duration_ms)
@@ -235,7 +235,7 @@ class EpicApp(App):
         self.call_later(self._take_screenshot)
 
     def on_subtask_started(self, event: SubtaskStarted) -> None:
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.add_subtask(
             event.task_id,
             event.parent_task_id,
@@ -245,46 +245,46 @@ class EpicApp(App):
         # Track current node for tail mode
         tree.set_current_node(event.task_id)
 
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_anchor(f"subtask:{event.task_id}")
         worklog.add_activity(f"Subtask [{event.index}/{event.total}]: {event.description}")
         self.call_later(self._take_screenshot)
 
     def on_subtask_completed(self, event: SubtaskCompleted) -> None:
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.update_subtask_status(event.task_id, event.status)
         self.call_later(self._take_screenshot)
 
     def on_claude_invocation_started(self, event: ClaudeInvocationStarted) -> None:
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         # Add separator line before each Claude session for readability
         worklog.add_separator()
         worklog.add_activity(f"Claude: {event.prompt_preview}")
 
     def on_claude_invocation_completed(self, event: ClaudeInvocationCompleted) -> None:
         """Handle Claude invocation completion with token metrics."""
-        summary = self.query_one("#summary", SummaryPanel)
+        summary = self.query_one("#summary", OverviewPanel)
         summary.input_tokens += event.input_tokens
         summary.output_tokens += event.output_tokens
         summary.cached_tokens += event.cached_tokens
         summary.session_count += 1
 
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_metrics(
             event.cost_usd, event.duration_ms, event.input_tokens, event.output_tokens
         )
         self.call_later(self._take_screenshot)
 
     def on_activity_update(self, event: ActivityUpdate) -> None:
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_activity(event.message)
 
     def on_log_message(self, event: LogMessage) -> None:
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_log(event.level, event.message)
 
     def on_state_updated(self, event: StateUpdated) -> None:
-        summary = self.query_one("#summary", SummaryPanel)
+        summary = self.query_one("#summary", OverviewPanel)
         if event.branch:
             summary.branch = event.branch
         if event.problem:
@@ -297,8 +297,8 @@ class EpicApp(App):
             summary.status = event.status
 
     def on_orchestrator_complete(self, event: OrchestratorComplete) -> None:
-        worklog = self.query_one("#worklog", WorkLog)
-        summary = self.query_one("#summary", SummaryPanel)
+        worklog = self.query_one("#worklog", LogPanel)
+        summary = self.query_one("#summary", OverviewPanel)
 
         if event.success:
             summary.status = "COMPLETED"
@@ -324,23 +324,23 @@ class EpicApp(App):
 
     def on_claude_stream_text(self, event: ClaudeStreamText) -> None:
         """Handle streamed text from Claude."""
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_text(event.text)
 
     def on_claude_stream_tool_use(self, event: ClaudeStreamToolUse) -> None:
         """Handle tool use from Claude."""
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_tool_use(event.tool_name, event.tool_input, event.status)
 
     def on_claude_stream_clear(self, event: ClaudeStreamClear) -> None:
         """Clear the work log."""
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.clear()
 
     def on_phase_started(self, event: PhaseStarted) -> None:
         """Handle phase start."""
-        tree = self.query_one("#task-tree", TaskTreePanel)
-        worklog = self.query_one("#worklog", WorkLog)
+        tree = self.query_one("#task-tree", PlanPanel)
+        worklog = self.query_one("#worklog", LogPanel)
 
         # Take first screenshot when meaningful content appears
         if not self._first_content_shown:
@@ -356,7 +356,7 @@ class EpicApp(App):
                 tree.set_current_node(f"{event.task_id}:{event.phase}")
         else:
             # Root task phase
-            summary = self.query_one("#summary", SummaryPanel)
+            summary = self.query_one("#summary", OverviewPanel)
             summary.current_phase = event.phase
             tree.update_phase_status(event.phase, "running")
             worklog.add_anchor(f"phase:{event.phase}")
@@ -366,53 +366,53 @@ class EpicApp(App):
 
     def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
         """Handle execute sub-phase start (Analyze, Implement, Verify, Commit)."""
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.update_execute_sub_phase(event.task_id, event.sub_phase, "running")
         # Track current node for tail mode
         tree.set_current_node(f"{event.task_id}:EXECUTE:{event.sub_phase}")
 
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_anchor(f"subphase:{event.task_id}:{event.sub_phase}")
         worklog.add_activity(f"Execute: {event.sub_phase}")
 
     def on_execute_sub_phase_completed(self, event: ExecuteSubPhaseCompleted) -> None:
         """Handle execute sub-phase completion."""
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.update_execute_sub_phase(event.task_id, event.sub_phase, "completed", event.duration_ms)
         self.call_later(self._take_screenshot)
 
     def on_verify_step_started(self, event: VerifyStepStarted) -> None:
         """Handle verification step start (Build/Lint/Test)."""
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.update_verify_step(event.task_id, event.step_name, "running")
         # Track current node for tail mode
         tree.set_current_node(f"{event.task_id}:EXECUTE:Verify:{event.step_name}")
 
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_anchor(f"step:{event.task_id}:{event.step_name}")
         worklog.add_activity(f"Running {event.step_name}...")
 
     def on_verify_step_completed(self, event: VerifyStepCompleted) -> None:
         """Handle verification step completion."""
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         status = "completed" if event.success else "failed"
         tree.update_verify_step(event.task_id, event.step_name, status, event.duration_ms)
 
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         result = "passed" if event.success else "FAILED"
         worklog.add_activity(f"{event.step_name} {result}")
         self.call_later(self._take_screenshot)
 
     def on_replan_started(self, event: ReplanStarted) -> None:
         """Handle subtask replanning after failure."""
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_replan(event.failed_subtask, event.attempt, event.max_attempts)
         self.call_later(self._take_screenshot)
 
     def on_parent_verify_started(self, event: ParentVerifyStarted) -> None:
         """Handle parent task verification start."""
-        worklog = self.query_one("#worklog", WorkLog)
-        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+        worklog = self.query_one("#worklog", LogPanel)
+        tree_panel = self.query_one("#task-tree", PlanPanel)
 
         # Add parent verify node to task tree (left panel)
         tree_panel.add_parent_verify_node(
@@ -433,8 +433,8 @@ class EpicApp(App):
 
     def on_parent_verify_completed(self, event: ParentVerifyCompleted) -> None:
         """Handle parent task verification completion."""
-        worklog = self.query_one("#worklog", WorkLog)
-        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+        worklog = self.query_one("#worklog", LogPanel)
+        tree_panel = self.query_one("#task-tree", PlanPanel)
 
         # Determine status based on result
         if event.result == "OBJECTIVES_MET":
@@ -459,8 +459,8 @@ class EpicApp(App):
 
     def on_planning_subtask(self, event: PlanningSubtask) -> None:
         """Handle subtask planning (magnitude + decompose) before execution."""
-        worklog = self.query_one("#worklog", WorkLog)
-        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+        worklog = self.query_one("#worklog", LogPanel)
+        tree_panel = self.query_one("#task-tree", PlanPanel)
 
         # Add planning node to tree (similar to subtask but marked as planning)
         tree_panel.add_planning_subtask(
@@ -484,30 +484,30 @@ class EpicApp(App):
 
     def on_subtasks_ready(self, event: SubtasksReady) -> None:
         """Handle all subtasks planned and ready for execution."""
-        tree_panel = self.query_one("#task-tree", TaskTreePanel)
+        tree_panel = self.query_one("#task-tree", PlanPanel)
         tree_panel.populate_execute_subtasks(event.subtasks)
 
     def on_subprocess_completed(self, event: SubprocessCompleted) -> None:
         """Handle subprocess completion."""
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_subprocess(event.cmd, event.returncode, event.stdout, event.stderr)
 
     def on_exception_logged(self, event: ExceptionLogged) -> None:
         """Handle exception logging with prominent display."""
-        worklog = self.query_one("#worklog", WorkLog)
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.add_exception(event.exc_type, event.message, event.context)
         self.call_later(self._take_screenshot)
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
-        """Handle tree node click to jump to that section in WorkLog."""
+        """Handle tree node click to jump to that section in LogPanel."""
         # User clicked - disable tail mode in both panels
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.disable_tail_mode()
 
         node_data = event.node.data or {}
         anchor_key = self._compute_anchor_key(node_data)
         if anchor_key:
-            worklog = self.query_one("#worklog", WorkLog)
+            worklog = self.query_one("#worklog", LogPanel)
             worklog.scroll_to_anchor(anchor_key)
 
     def _compute_anchor_key(self, node_data: dict) -> str | None:
@@ -528,8 +528,8 @@ class EpicApp(App):
         return None
 
     def action_tail_mode(self) -> None:
-        """Resume tail-follow mode in WorkLog and TaskTree."""
-        worklog = self.query_one("#worklog", WorkLog)
+        """Resume tail-follow mode in LogPanel and TaskTree."""
+        worklog = self.query_one("#worklog", LogPanel)
         worklog.enable_tail_mode()
-        tree = self.query_one("#task-tree", TaskTreePanel)
+        tree = self.query_one("#task-tree", PlanPanel)
         tree.enable_tail_mode()
