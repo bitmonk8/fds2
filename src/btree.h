@@ -1,9 +1,7 @@
-/** @file mdb_btree.h
- *	@brief LMDB B-tree Operations
- *
- *	This header contains declarations for B-tree rebalancing,
- *	page splitting, and page merging operations.
- */
+// mdb_btree.h - LMDB B-tree Operations
+//
+// This header contains declarations for B-tree rebalancing,
+// page splitting, and page merging operations.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

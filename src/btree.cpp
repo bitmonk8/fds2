@@ -1,8 +1,6 @@
-/** @file mdb_btree.cpp
- *	@brief LMDB B-tree Operations Implementation
- *
- *	Implementation of B-tree page merge, rebalance, and split operations.
- */
+// mdb_btree.cpp - LMDB B-tree Operations Implementation
+//
+// Implementation of B-tree page merge, rebalance, and split operations.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

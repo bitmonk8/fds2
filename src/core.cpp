@@ -1,9 +1,7 @@
-/** @file mdb_core.cpp
- *	@brief Lightning memory-mapped database library - Core functions
- *
- *	A Btree-based database management library modeled loosely on the
- *	BerkeleyDB API, but much simplified.
- */
+// mdb_core.cpp - Lightning memory-mapped database library - Core functions
+//
+// A Btree-based database management library modeled loosely on the
+// BerkeleyDB API, but much simplified.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -221,7 +219,7 @@ cursor_adjust(FDS_cursor *mc, func)
 
 
 #ifdef FDS_VL32
-/** RAII guard for pthread_mutex_t to ensure proper unlock on scope exit. */
+// RAII guard for pthread_mutex_t to ensure proper unlock on scope exit.
 namespace {
 class MutexGuard {
 	pthread_mutex_t* mutex_;
@@ -249,55 +247,39 @@ public:
 };
 } // anonymous namespace
 
-/** Map a read-only page.
- * There are two levels of tracking in use, a per-txn list and a per-env list.
- * ref'ing and unref'ing the per-txn list is faster since it requires no
- * locking. Pages are cached in the per-env list for global reuse, and a lock
- * is required. Pages are not immediately unmapped when their refcnt goes to
- * zero; they hang around in case they will be reused again soon.
- *
- * When the per-txn list gets full, all pages with refcnt=0 are purged from the
- * list and their refcnts in the per-env list are decremented.
- *
- * When the per-env list gets full, all pages with refcnt=0 are purged from the
- * list and their pages are unmapped.
- *
- * @note "full" means the list has reached its respective rpcheck threshold.
- * This threshold slowly raises if no pages could be purged on a given check,
- * and returns to its original value when enough pages were purged.
- *
- * If purging doesn't free any slots, filling the per-txn list will return
- * FDS_TXN_FULL, and filling the per-env list returns FDS_MAP_FULL.
- *
- * Reference tracking in a txn is imperfect, pages can linger with non-zero
- * refcnt even without active references. It was deemed to be too invasive
- * to add unrefs in every required location. However, all pages are unref'd
- * at the end of the transaction. This guarantees that no stale references
- * linger in the per-env list.
- *
- * Usually we map chunks of 16 pages at a time, but if an overflow page begins
- * at the tail of the chunk we extend the chunk to include the entire overflow
- * page. Unfortunately, pages can be turned into overflow pages after their
- * chunk was already mapped. In that case we must remap the chunk if the
- * overflow page is referenced. If the chunk's refcnt is 0 we can just remap
- * it, otherwise we temporarily map a new chunk just for the overflow page.
- *
- * @note this chunk handling means we cannot guarantee that a data item
- * returned from the DB will stay alive for the duration of the transaction:
- *   We unref pages as soon as a cursor moves away from the page
- *   A subsequent op may cause a purge, which may unmap any unref'd chunks
- * The caller must copy the data if it must be used later in the same txn.
- *
- * Also - our reference counting revolves around cursors, but overflow pages
- * aren't pointed to by a cursor's page stack. We have to remember them
- * explicitly, in the added mc_ovpg field. A single cursor can only hold a
- * reference to one overflow page at a time.
- *
- * @param[in] txn the transaction for this access.
- * @param[in] pgno the page number for the page to retrieve.
- * @param[out] ret address of a pointer where the page's address will be stored.
- * @return 0 on success, non-zero on failure.
- */
+// Purpose: Map a read-only page for FDS_VL32 mode (32-bit value page access).
+// Public: Returns 0 on success, FDS_TXN_FULL if txn page list full, FDS_MAP_FULL if env list full.
+//   Returned page pointer valid until purge or txn end - caller must copy data if needed later.
+// Internal: Two-level page tracking (per-txn for speed, per-env for global reuse with locking).
+//   Pages cached with refcnt; unmapped on purge when refcnt=0. Chunks of 16 pages mapped at a time,
+//   extended for overflow pages. Overflow pages stored in mc_ovpg field (one per cursor max).
+//
+//   When the per-txn list gets full, all pages with refcnt=0 are purged from the
+//   list and their refcnts in the per-env list are decremented.
+//
+//   When the per-env list gets full, all pages with refcnt=0 are purged from the
+//   list and their pages are unmapped.
+//
+//   "Full" means the list has reached its respective rpcheck threshold.
+//   This threshold slowly raises if no pages could be purged on a given check,
+//   and returns to its original value when enough pages were purged.
+//
+//   Reference tracking in a txn is imperfect, pages can linger with non-zero
+//   refcnt even without active references. It was deemed to be too invasive
+//   to add unrefs in every required location. However, all pages are unref'd
+//   at the end of the transaction. This guarantees that no stale references
+//   linger in the per-env list.
+//
+//   Chunk handling means we cannot guarantee that a data item returned from
+//   the DB will stay alive for the duration of the transaction:
+//   - We unref pages as soon as a cursor moves away from the page
+//   - A subsequent op may cause a purge, which may unmap any unref'd chunks
+//   The caller must copy the data if it must be used later in the same txn.
+//
+//   Also - our reference counting revolves around cursors, but overflow pages
+//   aren't pointed to by a cursor's page stack. We have to remember them
+//   explicitly, in the added mc_ovpg field. A single cursor can only hold a
+//   reference to one overflow page at a time.
 static int
 rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 {
@@ -617,18 +599,17 @@ namespace fds::internal {
 // Public: mc must have an allocated mc_xcursor. Sets fields that depend only on parent DB.
 // Internal: Copies txn, dbi, flags from parent cursor. Sets md_cmp to parent's md_dcmp for
 //   duplicate comparison. Sub-cursor is marked CursorFlags::Sub to distinguish from main cursors.
-/** Initial setup of a sorted-dups cursor.
- * Sorted duplicates are implemented as a sub-database for the given key.
- * The duplicate data items are actually keys of the sub-database.
- * Operations on the duplicate data items are performed using a sub-cursor
- * initialized when the sub-database is first accessed. This function does
- * the preliminary setup of the sub-cursor, filling in the fields that
- * depend only on the parent DB.
- * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
- *
- * NOTE: This function is declared in mdb_xcursor.h but implemented here
- * because it requires access to FDS_cursor struct and cursor flags.
- */
+//
+// Initial setup of a sorted-dups cursor.
+// Sorted duplicates are implemented as a sub-database for the given key.
+// The duplicate data items are actually keys of the sub-database.
+// Operations on the duplicate data items are performed using a sub-cursor
+// initialized when the sub-database is first accessed. This function does
+// the preliminary setup of the sub-cursor, filling in the fields that
+// depend only on the parent DB.
+//
+// NOTE: This function is declared in mdb_xcursor.h but implemented here
+// because it requires access to FDS_cursor struct and cursor flags.
 void
 xcursor_init0(FDS_cursor *mc)
 {
@@ -656,15 +637,12 @@ xcursor_init0(FDS_cursor *mc)
 // Internal: For NodeFlags::SubData, copies FDS_dbi metadata and leaves sub-cursor unpositioned.
 //   For inline subpage, sets up single-page sub-database with page pointer and entry count.
 //   Handles DUPFIXED/INTEGERDUP flags and adjusts comparator for large keys if needed.
-/** Final setup of a sorted-dups cursor.
- *	Sets up the fields that depend on the data from the main cursor.
- * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
- * @param[in] node The data containing the #FDS_dbi record for the
- * sorted-dup database.
- *
- * NOTE: This function is declared in mdb_xcursor.h but implemented here
- * because it requires access to FDS_cursor struct and cursor flags.
- */
+//
+// Final setup of a sorted-dups cursor.
+// Sets up the fields that depend on the data from the main cursor.
+//
+// NOTE: This function is declared in mdb_xcursor.h but implemented here
+// because it requires access to FDS_cursor struct and cursor flags.
 void
 xcursor_init1(FDS_cursor *mc, FDS_node *node)
 {
@@ -710,17 +688,14 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 // Public: src_mx provides current sub-DB state; new_dupdata indicates conversion from non-DUPSORT.
 // Internal: If new_dupdata, initializes cursor stack for first-time use. Copies mx_db and root
 //   page pointer from source. Used when cursors share sub-database after modifications.
-/** Fixup a sorted-dups cursor due to underlying update.
- *	Sets up some fields that depend on the data from the main cursor.
- *	Almost the same as init1, but skips initialization steps if the
- *	xcursor had already been used.
- * @param[in] mc The main cursor whose sorted-dups cursor is to be fixed up.
- * @param[in] src_mx The xcursor of an up-to-date cursor.
- * @param[in] new_dupdata True if converting from a non-NodeFlags::DupData item.
- *
- * NOTE: This function is declared in mdb_xcursor.h but implemented here
- * because it requires access to FDS_cursor struct and cursor flags.
- */
+//
+// Fixup a sorted-dups cursor due to underlying update.
+// Sets up some fields that depend on the data from the main cursor.
+// Almost the same as init1, but skips initialization steps if the
+// xcursor had already been used.
+//
+// NOTE: This function is declared in mdb_xcursor.h but implemented here
+// because it requires access to FDS_cursor struct and cursor flags.
 void
 xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 {
@@ -830,5 +805,3 @@ fds_put(FDS_txn *txn, FDS_tid dbi,
 
 /* Reader management functions (fds_reader_list, pid_insert, fds_reader_check,
  * reader_check0, mutex_failed) now in mdb_env.cpp */
-
-/** @} */
