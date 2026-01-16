@@ -1,5 +1,4 @@
-/**	@file midl.c
- *	@brief ldap bdb back-end ID List functions */
+// midl.cpp - FDS ID List functions
 /* $OpenLDAP$ */
 /* This work is part of OpenLDAP Software <http://www.openldap.org/>.
  *
@@ -24,12 +23,7 @@
 #include <sys/types.h>
 #include "midl.h"
 
-/** @defgroup internal	LMDB Internals
- *	@{
- */
-/** @defgroup idls	ID List Management
- *	@{
- */
+// FDS Internals - ID List Management
 
 namespace fds::internal {
 
@@ -455,6 +449,3 @@ int mid3l_insert( FDS_ID3L ids, FDS_ID3 *id )
 #endif /* FDS_VL32 */
 
 } // namespace fds::internal
-
-/** @} */
-/** @} */

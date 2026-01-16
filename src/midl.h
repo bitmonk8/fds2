@@ -1,13 +1,11 @@
-/**	@file midl.h
- *	@brief LMDB ID List header file.
- *
- *	This file was originally part of back-bdb but has been
- *	modified for use in libmdb. Most of the macros defined
- *	in this file are unused, just left over from the original.
- *
- *	This file is only used internally in libmdb and its definitions
- *	are not exposed publicly.
- */
+// midl.h - FDS ID List header file.
+//
+// This file was originally part of back-bdb but has been
+// modified for use in libfds. Most of the macros defined
+// in this file are unused, just left over from the original.
+//
+// This file is only used internally in libfds and its definitions
+// are not exposed publicly.
 /* $OpenLDAP$ */
 /* This work is part of OpenLDAP Software <http://www.openldap.org/>.
  *
@@ -31,27 +29,19 @@
 
 #include <cstring>
 
-/** @defgroup internal	LMDB Internals
- *	@{
- */
-
-/** @defgroup idls	ID List Management
- *	@{
- */
+// FDS Internals - ID List Management
 
 namespace fds::internal {
 
-	/** A generic unsigned ID number. These were entryIDs in back-bdb.
-	 *	Preferably it should have the same size as a pointer.
-	 */
+// A generic unsigned ID number. These were entryIDs in back-bdb.
+// Preferably it should have the same size as a pointer.
 typedef fds::size_t FDS_ID;
 
-	/** An IDL is an ID List, a sorted array of IDs. The first
-	 * element of the array is a counter for how many actual
-	 * IDs are in the list. In the original back-bdb code, IDLs are
-	 * sorted in ascending order. For libmdb IDLs are sorted in
-	 * descending order.
-	 */
+// An IDL is an ID List, a sorted array of IDs. The first
+// element of the array is a counter for how many actual
+// IDs are in the list. In the original back-bdb code, IDLs are
+// sorted in ascending order. For libfds IDLs are sorted in
+// descending order.
 typedef FDS_ID *FDS_IDL;
 
 /* IDL sizes - likely should be even bigger
@@ -66,148 +56,133 @@ constexpr int FDS_IDL_UM_SIZE = 1 << (FDS_IDL_LOGN + 1);
 constexpr int FDS_IDL_DB_MAX = FDS_IDL_DB_SIZE - 1;
 constexpr int FDS_IDL_UM_MAX = FDS_IDL_UM_SIZE - 1;
 
-/** Size in bytes of an IDL including the count element */
+// Size in bytes of an IDL including the count element
 inline size_t idl_sizeof(FDS_IDL ids) {
 	return (static_cast<size_t>(ids[0]) + 1) * sizeof(FDS_ID);
 }
 
-/** Check if IDL is empty */
+// Check if IDL is empty
 inline bool idl_is_zero(FDS_IDL ids) {
 	return ids[0] == 0;
 }
 
-/** Copy an IDL */
+// Copy an IDL
 inline void idl_cpy(FDS_IDL dst, FDS_IDL src) {
 	memcpy(dst, src, idl_sizeof(src));
 }
 
-/** Get first ID in IDL */
+// Get first ID in IDL
 inline FDS_ID idl_first(FDS_IDL ids) {
 	return ids[1];
 }
 
-/** Get last ID in IDL */
+// Get last ID in IDL
 inline FDS_ID idl_last(FDS_IDL ids) {
 	return ids[ids[0]];
 }
 
-/** Current max length of an #midl_alloc()ed IDL */
+// Current max length of a midl_alloc()ed IDL
 inline FDS_ID idl_alloclen(FDS_IDL ids) {
 	return ids[-1];
 }
 
-/** Append ID to IDL. The IDL must be big enough. */
+// Append ID to IDL. The IDL must be big enough.
 inline void midl_xappend(FDS_IDL idl, FDS_ID id) {
 	const FDS_ID len = ++idl[0];
 	idl[len] = id;
 }
 
-	/** Search for an ID in an IDL.
-	 * @param[in] ids	The IDL to search.
-	 * @param[in] id	The ID to search for.
-	 * @return	The index of the first ID greater than or equal to \b id.
-	 */
+// Search for an ID in an IDL.
+// ids: The IDL to search.
+// id: The ID to search for.
+// Returns: The index of the first ID greater than or equal to id.
 unsigned midl_search( FDS_IDL ids, FDS_ID id );
 
-	/** Allocate an IDL.
-	 * Allocates memory for an IDL of the given size.
-	 * @return	IDL on success, NULL on failure.
-	 */
+// Allocate an IDL.
+// Allocates memory for an IDL of the given size.
+// Returns: IDL on success, NULL on failure.
 FDS_IDL midl_alloc(int num);
 
-	/** Free an IDL.
-	 * @param[in] ids	The IDL to free.
-	 */
+// Free an IDL.
+// ids: The IDL to free.
 void midl_free(FDS_IDL ids);
 
-	/** Shrink an IDL.
-	 * Return the IDL to the default size if it has grown larger.
-	 * @param[in,out] idp	Address of the IDL to shrink.
-	 */
+// Shrink an IDL.
+// Return the IDL to the default size if it has grown larger.
+// idp: Address of the IDL to shrink.
 void midl_shrink(FDS_IDL *idp);
 
-	/** Make room for num additional elements in an IDL.
-	 * @param[in,out] idp	Address of the IDL.
-	 * @param[in] num	Number of elements to make room for.
-	 * @return	0 on success, ENOMEM on failure.
-	 */
+// Make room for num additional elements in an IDL.
+// idp: Address of the IDL.
+// num: Number of elements to make room for.
+// Returns: 0 on success, ENOMEM on failure.
 int midl_need(FDS_IDL *idp, unsigned num);
 
-	/** Append an ID onto an IDL.
-	 * @param[in,out] idp	Address of the IDL to append to.
-	 * @param[in] id	The ID to append.
-	 * @return	0 on success, ENOMEM if the IDL is too large.
-	 */
+// Append an ID onto an IDL.
+// idp: Address of the IDL to append to.
+// id: The ID to append.
+// Returns: 0 on success, ENOMEM if the IDL is too large.
 int midl_append( FDS_IDL *idp, FDS_ID id );
 
-	/** Append an IDL onto an IDL.
-	 * @param[in,out] idp	Address of the IDL to append to.
-	 * @param[in] app	The IDL to append.
-	 * @return	0 on success, ENOMEM if the IDL is too large.
-	 */
+// Append an IDL onto an IDL.
+// idp: Address of the IDL to append to.
+// app: The IDL to append.
+// Returns: 0 on success, ENOMEM if the IDL is too large.
 int midl_append_list( FDS_IDL *idp, FDS_IDL app );
 
-	/** Append an ID range onto an IDL.
-	 * @param[in,out] idp	Address of the IDL to append to.
-	 * @param[in] id	The lowest ID to append.
-	 * @param[in] n		Number of IDs to append.
-	 * @return	0 on success, ENOMEM if the IDL is too large.
-	 */
+// Append an ID range onto an IDL.
+// idp: Address of the IDL to append to.
+// id: The lowest ID to append.
+// n: Number of IDs to append.
+// Returns: 0 on success, ENOMEM if the IDL is too large.
 int midl_append_range( FDS_IDL *idp, FDS_ID id, unsigned n );
 
-	/** Merge an IDL onto an IDL. The destination IDL must be big enough.
-	 * @param[in] idl	The IDL to merge into.
-	 * @param[in] merge	The IDL to merge.
-	 */
+// Merge an IDL onto an IDL. The destination IDL must be big enough.
+// idl: The IDL to merge into.
+// merge: The IDL to merge.
 void midl_xmerge( FDS_IDL idl, FDS_IDL merge );
 
-	/** Sort an IDL.
-	 * @param[in,out] ids	The IDL to sort.
-	 */
+// Sort an IDL.
+// ids: The IDL to sort.
 void midl_sort( FDS_IDL ids );
 
-	/** An ID2 is an ID/pointer pair.
-	 */
+// An ID2 is an ID/pointer pair.
 struct FDS_ID2 {
-	FDS_ID mid;		/**< The ID */
-	void *mptr;		/**< The pointer */
+	FDS_ID mid;		// The ID
+	void *mptr;		// The pointer
 };
 
-	/** An ID2L is an ID2 List, a sorted array of ID2s.
-	 * The first element's \b mid member is a count of how many actual
-	 * elements are in the array. The \b mptr member of the first element is unused.
-	 * The array is sorted in ascending order by \b mid.
-	 */
+// An ID2L is an ID2 List, a sorted array of ID2s.
+// The first element's mid member is a count of how many actual
+// elements are in the array. The mptr member of the first element is unused.
+// The array is sorted in ascending order by mid.
 typedef FDS_ID2 *FDS_ID2L;
 
-	/** Search for an ID in an ID2L.
-	 * @param[in] ids	The ID2L to search.
-	 * @param[in] id	The ID to search for.
-	 * @return	The index of the first ID2 whose \b mid member is greater than or equal to \b id.
-	 */
+// Search for an ID in an ID2L.
+// ids: The ID2L to search.
+// id: The ID to search for.
+// Returns: The index of the first ID2 whose mid member is greater than or equal to id.
 unsigned mid2l_search( FDS_ID2L ids, FDS_ID id );
 
 
-	/** Insert an ID2 into a ID2L.
-	 * @param[in,out] ids	The ID2L to insert into.
-	 * @param[in] id	The ID2 to insert.
-	 * @return	0 on success, -1 if the ID was already present in the ID2L.
-	 */
+// Insert an ID2 into a ID2L.
+// ids: The ID2L to insert into.
+// id: The ID2 to insert.
+// Returns: 0 on success, -1 if the ID was already present in the ID2L.
 int mid2l_insert( FDS_ID2L ids, FDS_ID2 *id );
 
-	/** Append an ID2 into a ID2L.
-	 * @param[in,out] ids	The ID2L to append into.
-	 * @param[in] id	The ID2 to append.
-	 * @return	0 on success, -2 if the ID2L is too big.
-	 */
+// Append an ID2 into a ID2L.
+// ids: The ID2L to append into.
+// id: The ID2 to append.
+// Returns: 0 on success, -2 if the ID2L is too big.
 int mid2l_append( FDS_ID2L ids, FDS_ID2 *id );
 
 #ifdef FDS_VL32
 struct FDS_ID3 {
-	FDS_ID mid;		/**< The ID */
-	void *mptr;		/**< The pointer */
-	unsigned int mcnt;		/**< Number of pages */
-	unsigned int mref;		/**< Refcounter */
+	FDS_ID mid;		// The ID
+	void *mptr;		// The pointer
+	unsigned int mcnt;		// Number of pages
+	unsigned int mref;		// Refcounter
 };
 
 typedef FDS_ID3 *FDS_ID3L;
@@ -218,8 +193,5 @@ int mid3l_insert( FDS_ID3L ids, FDS_ID3 *id );
 #endif /* FDS_VL32 */
 
 } // namespace fds::internal
-
-/** @} */
-/** @} */
 
 #endif	/* _FDS_MIDL_H_ */
