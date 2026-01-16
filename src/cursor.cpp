@@ -1,20 +1,18 @@
-/** @file mdb_cursor.cpp
- *	@brief LMDB Cursor Operations Implementation
- *
- *	This file contains implementations of all cursor-related functions:
- *	navigation, put, delete, open, close, and helper functions.
- *
- *	Functions implemented here:
- *	- cursor_pop, cursor_push, cursor_sibling
- *	- cursor_next, cursor_prev, cursor_set
- *	- cursor_first, cursor_last, fds_cursor_get
- *	- cursor_touch, cursor_put_inner, fds_cursor_put
- *	- cursor_del_inner, fds_cursor_del, cursor_del0
- *	- cursor_init, fds_cursor_open, fds_cursor_renew
- *	- fds_cursor_count, fds_cursor_close
- *	- fds_cursor_txn, fds_cursor_tid
- *	- cursor_unref, cursor_chk
- */
+// cursor.cpp - LMDB Cursor Operations Implementation
+//
+// This file contains implementations of all cursor-related functions:
+// navigation, put, delete, open, close, and helper functions.
+//
+// Functions implemented here:
+// - cursor_pop, cursor_push, cursor_sibling
+// - cursor_next, cursor_prev, cursor_set
+// - cursor_first, cursor_last, fds_cursor_get
+// - cursor_touch, cursor_put_inner, fds_cursor_put
+// - cursor_del_inner, fds_cursor_del, cursor_del0
+// - cursor_init, fds_cursor_open, fds_cursor_renew
+// - fds_cursor_count, fds_cursor_close
+// - fds_cursor_txn, fds_cursor_tid
+// - cursor_unref, cursor_chk
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -42,7 +40,7 @@
  * Local Macros
  *============================================================================*/
 
-/** Do not spill pages to disk if txn is getting full, may fail instead */
+// Do not spill pages to disk if txn is getting full, may fail instead
 #define FDS_NOSPILL	0x8000
 
 /*============================================================================
@@ -53,21 +51,19 @@
  *============================================================================*/
 
 namespace fds::internal {
-/** Delete all the pages and data items in a specified database.
- * @param[in] mc Cursor pointing to the database.
- * @param[in] subs If true, free pages from child databases too.
- * @return 0 on success, non-zero on failure.
- */
+// Delete all the pages and data items in a specified database.
+// mc: Cursor pointing to the database.
+// subs: If true, free pages from child databases too.
+// Returns 0 on success, non-zero on failure.
 int table_drop0(FDS_cursor *mc, int subs);
 
 #if FDS_DEBUG
-/** Display a data value in debug output.
- * @param[in] txn The transaction.
- * @param[in] dbi The database index.
- * @param[in] data The data value to display.
- * @param[in] buf Buffer for the output string.
- * @return The buffer containing the formatted string.
- */
+// Display a data value in debug output.
+// txn: The transaction.
+// dbi: The database index.
+// data: The data value to display.
+// buf: Buffer for the output string.
+// Returns the buffer containing the formatted string.
 char *dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
@@ -102,7 +98,7 @@ cursor_unref(FDS_cursor *mc)
  * Stack Operations
  *============================================================================*/
 
-/** Pop a page off the top of the cursor's stack. */
+// Pop a page off the top of the cursor's stack.
 // Purpose: Remove top page from cursor's navigation stack during tree traversal
 // Public: Not directly called; used internally by sibling navigation
 // Internal: Decrements mc_snum/mc_top; clears CursorFlags::Initialized when stack empty
@@ -122,9 +118,8 @@ cursor_pop(FDS_cursor *mc)
 	}
 }
 
-/** Push a page onto the top of the cursor's stack.
- * Set TxnFlags::Error on failure.
- */
+// Push a page onto the top of the cursor's stack.
+// Sets TxnFlags::Error on failure.
 // Purpose: Add page to cursor stack when descending tree toward leaf
 // Public: Returns FDS_SUCCESS or FDS_CURSOR_FULL if stack overflow
 // Internal: Increments mc_snum, sets mc_pg[mc_top]=mp, initializes mc_ki[mc_top]=0
@@ -150,12 +145,10 @@ cursor_push(FDS_cursor *mc, FDS_page *mp)
  * Navigation Functions
  *============================================================================*/
 
-/** Move the cursor to a sibling node.
- * @param[in] mc The cursor for this operation.
- * @param[in] move_right Non-zero if the right sibling is requested,
- * otherwise the left sibling.
- * @return 0 on success, non-zero on failure.
- */
+// Move the cursor to a sibling node.
+// mc: The cursor for this operation.
+// move_right: Non-zero if the right sibling is requested, otherwise the left sibling.
+// Returns 0 on success, non-zero on failure.
 // Purpose: Navigate horizontally to adjacent page at same tree level
 // Public: Returns FDS_SUCCESS or FDS_NOTFOUND if no sibling exists
 // Internal: Pops stack, moves parent index, pushes sibling; recursive if parent exhausted
@@ -213,7 +206,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 	return FDS_SUCCESS;
 }
 
-/** Move the cursor to the next data item. */
+// Move the cursor to the next data item.
 // Purpose: Advance cursor to next key/data pair in sort order
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at end, or error
 // Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets CursorFlags::Eof at end
@@ -302,7 +295,7 @@ skip:
 	return FDS_SUCCESS;
 }
 
-/** Move the cursor to the previous data item. */
+// Move the cursor to the previous data item.
 // Purpose: Move cursor to previous key/data pair in reverse sort order
 // Public: Returns FDS_SUCCESS with key/data, FDS_NOTFOUND at beginning, or error
 // Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears CursorFlags::Eof
@@ -388,7 +381,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	return FDS_SUCCESS;
 }
 
-/** Set the cursor on a specific data item. */
+// Set the cursor on a specific data item.
 // Purpose: Position cursor at specified key, optionally with exact match requirement
 // Public: Returns FDS_SUCCESS, FDS_NOTFOUND if key missing (and exactp set), or error
 // Internal: Optimizes by checking current page first; uses page_search for full lookup
@@ -583,7 +576,7 @@ set1:
 	return rc;
 }
 
-/** Move the cursor to the first item in the database. */
+// Move the cursor to the first item in the database.
 // Purpose: Position cursor at first (smallest) key in database
 // Public: Returns FDS_SUCCESS with key/data, or error; key/data may be NULL
 // Internal: Uses page_search with FDS_PS_FIRST to find leftmost leaf
@@ -631,7 +624,7 @@ cursor_first(FDS_cursor *mc, FDS_val *key, FDS_val *data)
 	return FDS_SUCCESS;
 }
 
-/** Move the cursor to the last item in the database. */
+// Move the cursor to the last item in the database.
 // Purpose: Position cursor at last (largest) key in database
 // Public: Returns FDS_SUCCESS with key/data, or error; sets CursorFlags::Eof flag
 // Internal: Uses page_search with FDS_PS_LAST to find rightmost leaf
@@ -880,10 +873,9 @@ namespace fds::internal {
  * Touch Function
  *============================================================================*/
 
-/** Touch all the pages in the cursor stack. Set mc_top.
- *	Makes sure all the pages are writable, before attempting a write operation.
- * @param[in] mc The cursor to operate on.
- */
+// Touch all the pages in the cursor stack. Set mc_top.
+// Makes sure all the pages are writable, before attempting a write operation.
+// mc: The cursor to operate on.
 // Purpose: Ensure all pages in cursor stack are writable before modification
 // Public: Returns FDS_SUCCESS or error; called internally before put/del
 // Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via page_touch
@@ -1599,7 +1591,7 @@ fds_cursor_del(FDS_cursor *mc, unsigned int flags)
 
 namespace fds::internal {
 
-/** Complete a delete operation started by #fds_cursor_del(). */
+// Complete a delete operation started by fds_cursor_del().
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
 // Public: Returns FDS_SUCCESS or error; sets CursorFlags::Del flag on affected cursors
 // Internal: Calls node_del then rebalance; updates sibling cursor positions
@@ -1708,7 +1700,7 @@ cursor_del0(FDS_cursor *mc)
  * Cursor Initialization and Management
  *============================================================================*/
 
-/** Initialize a cursor for a given transaction and database. */
+// Initialize a cursor for a given transaction and database.
 // Purpose: Set up cursor structure for database access within transaction
 // Public: Not directly called; use fds_cursor_open for public API
 // Internal: Links to txn arrays (dbs, dbxs, dbflags); sets up xcursor for DUPSORT; handles stale DBs
@@ -1799,7 +1791,7 @@ fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc)
 	return FDS_SUCCESS;
 }
 
-/* Return the count of duplicate data items for the current key */
+// Return the count of duplicate data items for the current key
 // Purpose: Get number of duplicate values for current key in DUPSORT database
 // Public: Returns FDS_SUCCESS with *countp set, or FDS_INCOMPATIBLE if not DUPSORT
 // Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
