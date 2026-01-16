@@ -127,11 +127,9 @@ namespace fds::internal {
 
 // Stack-allocated buffer for building meta pages before writing to disk.
 // Union layout ensures proper alignment for both page header and meta content.
-/** Buffer for a stack-allocated meta page.
- *	The members define size and alignment, and silence type
- *	aliasing warnings.  They are not used directly; that could
- *	mean incorrectly using several union members in parallel.
- */
+// The members define size and alignment, and silence type aliasing warnings.
+// They are not used directly; that could mean incorrectly using several
+// union members in parallel.
 union FDS_metabuf {
 	FDS_page	mb_page;
 	struct {
@@ -161,7 +159,6 @@ namespace fds::internal {
 // Operations for reader liveness checking: Pidset acquires a lock for the
 // current process, Pidcheck tests if another process still holds its lock.
 // On POSIX, maps to F_SETLK/F_GETLK fcntl operations; on Windows, uses handles.
-/** Operations for reader_pid() */
 #if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 enum Pidlock_op {
 	Pidset, Pidcheck
@@ -180,26 +177,25 @@ namespace fds::internal {
  * Internal Environment Function Declarations
  *============================================================================*/
 
-/** Set or check a pid lock.
- * Set returns 0 on success.
- * Check returns 0 if the process is certainly dead, nonzero if it may
- * be alive (the lock exists or an error happened so we do not know).
- *
- * @param[in] env The environment handle.
- * @param[in] op The operation (Pidset or Pidcheck).
- * @param[in] pid The process ID to set/check.
- * @return 0 on success/process dead, non-zero on error/process alive.
- */
+// Set or check a pid lock.
+// Set returns 0 on success.
+// Check returns 0 if the process is certainly dead, nonzero if it may
+// be alive (the lock exists or an error happened so we do not know).
+// Parameters:
+//   env: The environment handle.
+//   op: The operation (Pidset or Pidcheck).
+//   pid: The process ID to set/check.
+// Returns: 0 on success/process dead, non-zero on error/process alive.
 int reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid);
 
 /*============================================================================
  * Environment Flags
  *============================================================================*/
 
-/** Flags changeable at runtime with fds_db_set_flags() */
+// Flags changeable at runtime with fds_db_set_flags()
 #define	CHANGEABLE	(FDS_NOSYNC|FDS_NOMETASYNC|FDS_MAPASYNC|FDS_NOMEMINIT)
 
-/** Flags not changeable at runtime */
+// Flags not changeable at runtime
 #define	CHANGELESS	(FDS_FIXEDMAP|FDS_NOSUBDIR|FDS_RDONLY| \
 	FDS_WRITEMAP|FDS_NOTLS|FDS_NOLOCK|FDS_NORDAHEAD|FDS_PREVSNAPSHOT)
 
@@ -216,21 +212,19 @@ namespace fds::internal {
 #ifdef _WIN32
 typedef wchar_t	fds_nchar_t;
 #else
-/** Character type for file names: char on Unix, wchar_t on Windows */
 typedef char	fds_nchar_t;
 #endif
 
 // Filename wrapper for cross-platform path handling. Stores the base path
 // with room for suffix appending (e.g., "-lock"). On Windows, converts
 // UTF-8 to UTF-16; on Unix, stores char* directly. Free with fds_fname_destroy().
-/** Filename - string of #fds_nchar_t[] */
 struct FDS_name {
-	int mn_len;					/**< Length  */
-	int mn_alloced;				/**< True if #mn_val was malloced */
-	fds_nchar_t	*mn_val;		/**< Contents */
+	int mn_len;					// Length
+	int mn_alloced;				// True if mn_val was malloced
+	fds_nchar_t	*mn_val;		// Contents
 };
 
-/** Max string length in #fds_suffixes[] */
+// Max string length in fds_suffixes[]
 constexpr int FDS_SUFFLEN = 9;
 
 } // namespace fds::internal
@@ -238,10 +232,10 @@ constexpr int FDS_SUFFLEN = 9;
 #ifdef _WIN32
 # define FDS_FNAME(str)	L##str
 #else
-# define FDS_FNAME(str)	str		/**< #fds_nchar_t[] string literal */
+# define FDS_FNAME(str)	str		// fds_nchar_t[] string literal
 #endif
 
-/** Destroy \b fname from #fname_init() */
+// Destroy fname from fname_init()
 #define fds_fname_destroy(fname) \
 	do { if ((fname).mn_alloced) free((fname).mn_val); } while (0)
 
@@ -256,21 +250,19 @@ namespace fds::internal {
 // File open modes for LMDB's different file handles: data file (RDONLY/RDWR),
 // meta file (META with sync flags), lock file (LOCKS), and backup (COPY).
 // On POSIX, values encode actual O_* flags; on Windows, they're symbolic.
-/** File type, access mode etc. for #fopen() */
 enum fds_fopen_type {
 #ifdef _WIN32
 	FDS_O_RDONLY, FDS_O_RDWR, FDS_O_OVERLAPPED, FDS_O_META, FDS_O_COPY, FDS_O_LOCKS
 #else
 	/* A comment in fopen() explains some O_* flag choices. */
-	FDS_O_RDONLY= O_RDONLY,                            /**< for RDONLY me_fd */
-	FDS_O_RDWR  = O_RDWR  |O_CREAT,                    /**< for me_fd */
-	FDS_O_META  = O_WRONLY|FDS_DSYNC     |FDS_CLOEXEC, /**< for me_mfd */
-	FDS_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|FDS_CLOEXEC, /**< for #fds_db_copy() */
-	/** Bitmask for open() flags in enum #fds_fopen_type.  The other bits
-	 * distinguish otherwise-equal FDS_O_* constants from each other.
-	 */
+	FDS_O_RDONLY= O_RDONLY,                            // for RDONLY me_fd
+	FDS_O_RDWR  = O_RDWR  |O_CREAT,                    // for me_fd
+	FDS_O_META  = O_WRONLY|FDS_DSYNC     |FDS_CLOEXEC, // for me_mfd
+	FDS_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|FDS_CLOEXEC, // for fds_db_copy()
+	// Bitmask for open() flags in enum fds_fopen_type. The other bits
+	// distinguish otherwise-equal FDS_O_* constants from each other.
 	FDS_O_MASK  = FDS_O_RDWR|FDS_CLOEXEC | FDS_O_RDONLY|FDS_O_META|FDS_O_COPY,
-	FDS_O_LOCKS = FDS_O_RDWR|FDS_CLOEXEC | ((FDS_O_MASK+1) & ~FDS_O_MASK) /**< for me_lfd */
+	FDS_O_LOCKS = FDS_O_RDWR|FDS_CLOEXEC | ((FDS_O_MASK+1) & ~FDS_O_MASK) // for me_lfd
 #endif
 };
 
