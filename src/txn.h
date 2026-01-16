@@ -230,7 +230,7 @@ struct FDS_pgstate {
 
 // Nested transaction wrapper: contains fds::txn plus saved parent freelist state for rollback
 struct FDS_ntxn {
-	FDS_txn		mnt_txn;		// the transaction
+	fds::txn	mnt_txn;		// the transaction
 	FDS_pgstate	mnt_pgstate;	// parent transaction's saved freestate
 };
 
