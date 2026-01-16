@@ -42,7 +42,7 @@ namespace fds::internal {
 // Internal: mx_cursor navigates dup sub-DB; parent's md_dcmp becomes mx_dbx.md_cmp for dup sorting
 struct FDS_xcursor {
 	// Sub-cursor for traversing the Dup DB
-	FDS_cursor mx_cursor;
+	fds::cursor mx_cursor;
 	// Database record for this Dup DB
 	FDS_dbi	mx_db;
 	// Auxiliary DB record for this Dup DB
@@ -87,13 +87,13 @@ namespace fds::internal {
 //           the preliminary setup of the sub-cursor, filling in the fields that
 //           depend only on the parent DB.
 // Param mc: The main cursor whose sorted-dups cursor is to be initialized
-void xcursor_init0(FDS_cursor *mc);
+void xcursor_init0(fds::cursor *mc);
 
 // Purpose: Final setup of a sorted-dups cursor
 // Internal: Sets up the fields that depend on the data from the main cursor
 // Param mc: The main cursor whose sorted-dups cursor is to be initialized
 // Param node: The data containing the FDS_dbi record for the sorted-dup database
-void xcursor_init1(FDS_cursor *mc, FDS_node *node);
+void xcursor_init1(fds::cursor *mc, FDS_node *node);
 
 // Purpose: Fixup a sorted-dups cursor due to underlying update
 // Internal: Sets up some fields that depend on the data from the main cursor.
@@ -102,6 +102,6 @@ void xcursor_init1(FDS_cursor *mc, FDS_node *node);
 // Param mc: The main cursor whose sorted-dups cursor is to be fixed up
 // Param src_mx: The xcursor of an up-to-date cursor
 // Param new_dupdata: True if converting from a non-DupData item
-void xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
+void xcursor_init2(fds::cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
 
 } // namespace fds::internal

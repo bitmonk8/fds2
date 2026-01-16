@@ -130,7 +130,7 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
 
 // Perform `act` while tracking temporary cursor `mn`
 #define WITH_CURSOR_TRACKING(mn, act) do { \
-	FDS_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
+	fds::cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
 	if ((mn).mc_flags & fds::internal::CursorFlags::Sub) { \
 		dummy.mc_flags = static_cast<unsigned>(fds::internal::CursorFlags::Initialized); \
 		dummy.mc_xcursor = (fds::internal::FDS_xcursor *)&(mn);	\
@@ -158,10 +158,10 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
 // when data moves. Exception: An xcursor's pointer to a Subp page can be stale.
 // (A node with NodeFlags::DupData but no NodeFlags::SubData contains a subpage).
 struct FDS_cursor {
-	FDS_cursor	*mc_next;      // Next cursor on this DB in this txn
-	FDS_cursor	*mc_backup;    // Backup of the original cursor if this cursor is a shadow
+	fds::cursor	*mc_next;      // Next cursor on this DB in this txn
+	fds::cursor	*mc_backup;    // Backup of the original cursor if this cursor is a shadow
 	struct fds::internal::FDS_xcursor	*mc_xcursor;  // Context used for databases with DUPSORT, otherwise NULL
-	FDS_txn		*mc_txn;       // The transaction that owns this cursor
+	fds::txn	*mc_txn;       // The transaction that owns this cursor
 	fds::tid		mc_dbi;        // The database handle this cursor operates on
 	fds::internal::FDS_dbi		*mc_db;   // The database record for this cursor
 	FDS_dbx		*mc_dbx;       // The database auxiliary record for this cursor
@@ -218,7 +218,7 @@ namespace fds::internal {
 
 // Pop a page from the cursor's stack.
 // mc: cursor to pop from
-void cursor_pop(FDS_cursor *mc);
+void cursor_pop(fds::cursor *mc);
 
 // cursor_push is declared in page.h
 // cursor_init is declared in page.h
@@ -228,7 +228,7 @@ void cursor_pop(FDS_cursor *mc);
 // mc: cursor to move
 // move_right: if non-zero, move to right sibling; otherwise left
 // Returns 0 on success, non-zero on failure.
-int cursor_sibling(FDS_cursor *mc, int move_right);
+int cursor_sibling(fds::cursor *mc, int move_right);
 
 // Move to next item in the database.
 // mc: cursor to move
@@ -236,7 +236,7 @@ int cursor_sibling(FDS_cursor *mc, int move_right);
 // data: [out] the next data
 // op: cursor operation type
 // Returns 0 on success, non-zero on failure.
-int cursor_next(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
+int cursor_next(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
 
 // Move to previous item in the database.
 // mc: cursor to move
@@ -244,7 +244,7 @@ int cursor_next(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 // data: [out] the previous data
 // op: cursor operation type
 // Returns 0 on success, non-zero on failure.
-int cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
+int cursor_prev(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
 
 // Set cursor to a specified key.
 // mc: cursor to position
@@ -253,7 +253,7 @@ int cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 // op: cursor operation type
 // exactp: [out] if non-NULL, set to 1 if exact match, 0 otherwise
 // Returns 0 on success, non-zero on failure.
-int cursor_set(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op,
+int cursor_set(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op,
 		int *exactp);
 
 // Move cursor to first item in the database.
@@ -261,14 +261,14 @@ int cursor_set(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op,
 // key: [out] the first key
 // data: [out] the first data
 // Returns 0 on success, non-zero on failure.
-int cursor_first(FDS_cursor *mc, fds::val *key, fds::val *data);
+int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data);
 
 // Move cursor to last item in the database.
 // mc: cursor to move
 // key: [out] the last key
 // data: [out] the last data
 // Returns 0 on success, non-zero on failure.
-int cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data);
+int cursor_last(fds::cursor *mc, fds::val *key, fds::val *data);
 
 // Internal implementation of cursor put.
 // mc: cursor to use
@@ -276,31 +276,31 @@ int cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data);
 // data: the data to store
 // flags: put operation flags
 // Returns 0 on success, non-zero on failure.
-int cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data, unsigned int flags);
+int cursor_put_inner(fds::cursor *mc, fds::val *key, fds::val *data, unsigned int flags);
 
 // Internal implementation of cursor delete.
 // mc: cursor to use
 // flags: delete operation flags
 // Returns 0 on success, non-zero on failure.
-int cursor_del_inner(FDS_cursor *mc, unsigned int flags);
+int cursor_del_inner(fds::cursor *mc, unsigned int flags);
 
 // Delete a key/data pair with cursor positioned at that pair.
 // Handles actual node deletion after all checks are done.
 // mc: cursor positioned at the item to delete
 // Returns 0 on success, non-zero on failure.
-int cursor_del0(FDS_cursor *mc);
+int cursor_del0(fds::cursor *mc);
 
 // Touch all the pages in the cursor stack.
 // Makes all pages in the cursor's stack writable (copies from parent txn if needed).
 // mc: cursor whose pages to touch
 // Returns 0 on success, non-zero on failure.
-int cursor_touch(FDS_cursor *mc);
+int cursor_touch(fds::cursor *mc);
 
 #if FDS_DEBUG
 // Check cursor consistency.
 // Debug function to verify cursor stack integrity.
 // mc: cursor to check
-void cursor_chk(FDS_cursor *mc);
+void cursor_chk(fds::cursor *mc);
 #endif
 
 } // namespace fds::internal
