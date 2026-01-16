@@ -1,11 +1,11 @@
-// cursor.h - LMDB Cursor Structures and Operations
+// cursor.h - FDS Cursor Structures and Operations
 //
-// This header contains the FDS_cursor struct definition, CursorFlags
+// This header contains the fds::cursor struct definition, CursorFlags
 // enum class with bitwise operators, cursor macros (MC_OVPG, MC_SET_OVPG,
 // FDS_CURSOR_UNREF, WITH_CURSOR_TRACKING), and declarations for cursor-related functions.
 //
 // IMPORTANT: xcursor.h must be included AFTER this header because
-// FDS_xcursor contains FDS_cursor as a full member (not a pointer).
+// fds::internal::FDS_xcursor contains fds::cursor as a full member (not a pointer).
 // This header only forward-declares FDS_xcursor.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include "txn.h"       /* For FDS_txn, FDS_dbx, TxnFlags, CURSOR_STACK */
+#include "txn.h"       /* For fds::txn, FDS_dbx, TxnFlags, CURSOR_STACK */
 
 /*============================================================================
  * Forward Declarations
@@ -209,7 +209,7 @@ struct FDS_cursor {
 /*============================================================================
  * Internal Cursor Function Declarations
  *
- * These functions are used internally by LMDB but need to be accessible
+ * These functions are used internally by FDS but need to be accessible
  * across multiple compilation units. Public API functions are declared
  * in fds.h.
  *============================================================================*/

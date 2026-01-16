@@ -1,6 +1,6 @@
-// LMDB Transaction Structures and Operations
+// FDS Transaction Structures and Operations
 //
-// This header contains the transaction structures (FDS_txn, FDS_ntxn),
+// This header contains the transaction structures (fds::txn, FDS_ntxn),
 // transaction state flags (DbStateFlags, TxnFlags), the auxiliary
 // database info structure (FDS_dbx), transaction end constants,
 // and declarations for all transaction-related functions.
@@ -32,7 +32,7 @@ namespace fds::internal { struct FDS_xcursor; }
 struct FDS_db;
 
 // Note: pgno_t, txnid_t, FDS_reader, FDS_dbi using declarations removed
-// Use fds::internal:: prefix in FDS_txn and FDS_pgstate structures
+// Use fds::internal:: prefix in fds::txn and FDS_pgstate structures
 
 /*============================================================================
  * Auxiliary Database Info Structure
@@ -109,12 +109,12 @@ enum class TxnFlags : unsigned {
 	NoMetaSync = FDS_NOMETASYNC,	// don't sync meta for this txn on commit
 	NoSync     = FDS_NOSYNC,		// don't sync this txn on commit
 	RdOnly     = FDS_RDONLY,		// read-only transaction
-	WriteMap   = FDS_WRITEMAP,		// copy of FDS_db flag in writers
+	WriteMap   = FDS_WRITEMAP,		// copy of fds::db flag in writers
 	Finished   = 0x01,				// txn is finished or never began
 	Error      = 0x02,				// txn is unusable after an error
 	Dirty      = 0x04,				// must write, even if dirty list is empty
 	Spills     = 0x08,				// txn or a parent has spilled pages
-	HasChild   = 0x10,				// txn has an FDS_txn.mt_child
+	HasChild   = 0x10,				// txn has an fds::txn.mt_child
 	Blocked    = 0x01|0x02|0x10		// Finished|Error|HasChild - most ops illegal
 };
 
@@ -222,7 +222,7 @@ struct FDS_pgstate {
  * Nested Transaction Structure
  *============================================================================*/
 
-// Nested transaction wrapper: contains FDS_txn plus saved parent freelist state for rollback
+// Nested transaction wrapper: contains fds::txn plus saved parent freelist state for rollback
 struct FDS_ntxn {
 	FDS_txn		mnt_txn;		// the transaction
 	FDS_pgstate	mnt_pgstate;	// parent transaction's saved freestate
@@ -247,7 +247,7 @@ enum {
 
 #define FDS_END_OPMASK	0x0F	// mask for fds_txn_end() operation number
 #define FDS_END_UPDATE	0x10	// update env state (DBIs)
-#define FDS_END_FREE	0x20	// free txn unless it is FDS_db.me_txn0
+#define FDS_END_FREE	0x20	// free txn unless it is fds::db.me_txn0
 #define FDS_END_SLOT FDS_NOTLS	// release any reader slot if FDS_NOTLS
 
 /*============================================================================

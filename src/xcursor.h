@@ -4,8 +4,8 @@
 // record handling, xcursor macros (XCURSOR_INITED, XCURSOR_REFRESH),
 // and declarations for xcursor initialization functions.
 //
-// FDS_cursor is included via cursor.h, which provides the full
-// struct definition needed since FDS_xcursor contains FDS_cursor as
+// fds::cursor is included via cursor.h, which provides the full
+// struct definition needed since fds::internal::FDS_xcursor contains fds::cursor as
 // a full member (not a pointer).
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -22,7 +22,7 @@
 #pragma once
 
 #include "internal.h"
-#include "cursor.h"    /* For FDS_cursor, CursorFlags */
+#include "cursor.h"    /* For fds::cursor, CursorFlags */
 #include "meta.h"      /* For FDS_dbi */
 /* txn.h is included by cursor.h */
 #include "page.h"      /* For FDS_page, NUMKEYS, COPY_PGNO, MP_PGNO */

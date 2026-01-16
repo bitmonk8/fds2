@@ -344,7 +344,7 @@ namespace fds::internal {
 typedef FDS_ID	pgno_t;
 
 	// Transaction ID type - monotonically increasing, used for MVCC versioning
-	// See struct FDS_txn.mt_txnid for details.
+	// See fds::txn.mt_txnid for details.
 typedef FDS_ID	txnid_t;
 
 // ===========================================================================
@@ -531,7 +531,7 @@ constexpr int CACHELINE = 64;
 // Forward declarations for all major internal structures - minimizes header dependencies
 /*
  * Forward declarations for major structures
- * Note: FDS_db, FDS_txn, FDS_cursor are typedef'd in fds.h to their namespaced versions
+ * Note: FDS_db, FDS_txn, FDS_cursor structs are typedef'd in fds.h to fds::db, fds::txn, fds::cursor
  * Note: FDS_xcursor, FDS_dbx, FDS_pgstate, FDS_ntxn are defined at global scope in their headers
  */
 struct FDS_page;     // Memory-mapped page structure

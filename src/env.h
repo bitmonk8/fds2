@@ -1,6 +1,6 @@
 // env.h - FDS Environment Structure Definition
 //
-// This header contains the FDS_db struct definition which represents
+// This header contains the fds::db struct definition which represents
 // the database environment. It is used by multiple modules that need
 // access to environment properties like page size, node max, flags, etc.
 /*
@@ -20,7 +20,7 @@
 #include "internal.h"
 #include "lock.h"      /* For FDS_txninfo, fds_mutex_t */
 #include "meta.h"      /* For FDS_meta, FDS_pgstate */
-#include "txn.h"       /* For FDS_txn, FDS_dbx */
+#include "txn.h"       /* For fds::txn, FDS_dbx */
 #include "page.h"      /* For FDS_page */
 
 #include <atomic>
@@ -30,7 +30,7 @@
  *============================================================================*/
 
 // Central coordinator for an LMDB database instance, holding file handles,
-// memory maps, configuration, and shared state. One FDS_db per open database
+// memory maps, configuration, and shared state. One fds::db per open database
 // directory; shared across threads but not processes.
 struct FDS_db {
 	HANDLE		me_fd;		// The main data file
@@ -245,7 +245,7 @@ constexpr int FDS_SUFFLEN = 9;
 
 namespace fds::internal {
 
-// File open modes for LMDB's different file handles: data file (RDONLY/RDWR),
+// File open modes for FDS's different file handles: data file (RDONLY/RDWR),
 // meta file (META with sync flags), lock file (LOCKS), and backup (COPY).
 // On POSIX, values encode actual O_* flags; on Windows, they're symbolic.
 enum fds_fopen_type {
@@ -277,7 +277,7 @@ namespace fds::internal {
 // On Windows, paths are converted from UTF-8 to UTF-16.
 int fname_init(const char *path, unsigned envflags, FDS_name *fname);
 
-// Open an LMDB file.
+// Open an FDS file.
 // env: The LMDB environment
 // fname: [in,out] Path from fname_init(); suffix appended as needed without changing mn_len
 // which: Determines file type, access mode, etc.
@@ -349,7 +349,7 @@ int db_share_locks(fds::db *env, int *excl);
 int db_excl_lock(fds::db *env, int *excl);
 
 // Open and/or initialize the lock region for the environment.
-// env: The LMDB environment
+// env: The FDS environment
 // fname: Filename + scratch area from fname_init()
 // mode: The Unix permissions for the file, if we create it
 // excl: [in,out] In -1, out lock type: -1 none, 0 shared, 1 exclusive

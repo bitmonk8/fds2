@@ -103,7 +103,7 @@ namespace fds::internal {
 // A node with flag NodeFlags::DupData but not NodeFlags::SubData contains a sub-page.
 // (Duplicate data can also go in sub-databases, which use normal pages.)
 //
-// P_META pages contain FDS_meta, the start point of an LMDB snapshot.
+// P_META pages contain FDS_meta, the start point of an FDS snapshot.
 //
 // Each non-metapage up to FDS_meta.mm_last_pg is reachable exactly once
 // in the snapshot: Either used by a database or listed in a freeDB record.
@@ -230,7 +230,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
 
 } // namespace fds::internal
 
-// Link in FDS_txn.mt_loose_pgs list.
+// Link in fds::txn.mt_loose_pgs list.
 // Kept outside the page header, which is needed when reusing the page.
 #define NEXT_LOOSE_PAGE(p)		(*(fds::internal::FDS_page **)((p) + 2))
 
