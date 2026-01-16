@@ -135,16 +135,13 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
 }
 
 } // namespace fds::internal
-
-// Bring CursorFlags into global scope for backward compatibility
-using fds::internal::CursorFlags;
 /** @} */
 
 /** Perform \b act while tracking temporary cursor \b mn */
 #define WITH_CURSOR_TRACKING(mn, act) do { \
 	FDS_cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
-	if ((mn).mc_flags & CursorFlags::Sub) { \
-		dummy.mc_flags = static_cast<unsigned>(CursorFlags::Initialized); \
+	if ((mn).mc_flags & fds::internal::CursorFlags::Sub) { \
+		dummy.mc_flags = static_cast<unsigned>(fds::internal::CursorFlags::Initialized); \
 		dummy.mc_xcursor = (fds::internal::FDS_xcursor *)&(mn);	\
 		tracked = &dummy; \
 	} else { \
@@ -222,8 +219,8 @@ struct FDS_cursor {
  */
 #ifdef FDS_VL32
 #define FDS_CURSOR_UNREF(mc, force) \
-	(((force) || ((mc)->mc_flags & CursorFlags::Initialized)) \
-	 ? cursor_unref(mc) \
+	(((force) || ((mc)->mc_flags & fds::internal::CursorFlags::Initialized)) \
+	 ? fds::internal::cursor_unref(mc) \
 	 : (void)0)
 #else
 #define FDS_CURSOR_UNREF(mc, force) ((void)0)

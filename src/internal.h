@@ -428,7 +428,7 @@ inline txnid_t fds_debug_start;
 	// Format cursor DBI for debug output - negative value indicates sub-cursor
 	/** Debugging output value of a cursor DBI: Negative in a sub-cursor. */
 #define DDBI(mc) \
-	(((mc)->mc_flags & CursorFlags::Sub) ? -(int)(mc)->mc_dbi : (int)(mc)->mc_dbi)
+	(((mc)->mc_flags & fds::internal::CursorFlags::Sub) ? -(int)(mc)->mc_dbi : (int)(mc)->mc_dbi)
 /** @} */
 
 	// Maximum page size limit - 64KB if PAGEBASE, else 32KB (constrained by mp_upper field)

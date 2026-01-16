@@ -63,7 +63,7 @@ struct FDS_xcursor {
 
 	/** Check if there is an inited xcursor */
 #define XCURSOR_INITED(mc) \
-	((mc)->mc_xcursor && ((mc)->mc_xcursor->mx_cursor.mc_flags & CursorFlags::Initialized))
+	((mc)->mc_xcursor && ((mc)->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized))
 
 	/** Update the xcursor's sub-page pointer, if any, in \b mc.  Needed
 	 *	when the node which contains the sub-page may have moved.  Called
