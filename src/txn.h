@@ -26,13 +26,19 @@
  * Forward Declarations
  *============================================================================*/
 
-struct FDS_cursor;
-namespace fds::internal { struct FDS_xcursor; }
-// Note: FDS_xcursor using declaration removed - use fds::internal::FDS_xcursor
-struct FDS_db;
+// Forward declarations for types aliased as fds::cursor and fds::db in fds.h.
+// These must be at global scope because fds.h contains:
+//   typedef struct FDS_cursor cursor;  // creates fds::cursor
+//   typedef struct FDS_db db;          // creates fds::db
+// The actual struct definitions are in cursor.h and env.h respectively.
+struct FDS_cursor;  // Aliased as fds::cursor in fds.h
+struct FDS_db;      // Aliased as fds::db in fds.h
 
-// Note: pgno_t, txnid_t, FDS_reader, FDS_dbi using declarations removed
-// Use fds::internal:: prefix in fds::txn and FDS_pgstate structures
+// Internal forward declaration for xcursor (not part of public API)
+namespace fds::internal { struct FDS_xcursor; }
+
+// Note: pgno_t, txnid_t, FDS_reader, FDS_dbi are in fds::internal namespace
+// Use fds::internal:: prefix when referencing them in fds::txn and FDS_pgstate
 
 /*============================================================================
  * Auxiliary Database Info Structure
