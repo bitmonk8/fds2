@@ -992,124 +992,102 @@ typedef void assert_func(db *env, const char *msg);
 // Note: This hack should become obsolete as error handling matures.
 int  db_set_assert(db *env, assert_func *func);
 
-	/** @brief Create a transaction for use with the database.
-	 *
-	 * The transaction handle may be discarded using #fds_txn_abort() or #fds_txn_commit().
-	 * @note A transaction and its cursors must only be used by a single
-	 * thread, and a thread may only have a single transaction at a time.
-	 * If #FDS_NOTLS is in use, this does not apply to read-only transactions.
-	 * @note Cursors may not span transactions.
-	 * @param[in] env A database handle returned by #fds_db_create()
-	 * @param[in] parent If this parameter is non-NULL, the new transaction
-	 * will be a nested transaction, with the transaction indicated by \b parent
-	 * as its parent. Transactions may be nested to any level. A parent
-	 * transaction and its cursors may not issue any other operations than
-	 * fds_txn_commit and fds_txn_abort while it has active child transactions.
-	 * @param[in] flags Special options for this transaction. This parameter
-	 * must be set to 0 or by bitwise OR'ing together one or more of the
-	 * values described here.
-	 * <ul>
-	 *	<li>#FDS_RDONLY
-	 *		This transaction will not perform any write operations.
-	 *	<li>#FDS_NOSYNC
-	 *		Don't flush system buffers to disk when committing this transaction.
-	 *	<li>#FDS_NOMETASYNC
-	 *		Flush system buffers but omit metadata flush when committing this transaction.
-	 * </ul>
-	 * @param[out] txn Address where the new #FDS_txn handle will be stored
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the database
-	 *		must be shut down.
-	 *	<li>#FDS_MAP_RESIZED - another process wrote data beyond this FDS_db's
-	 *		mapsize and this database's map must be resized as well.
-	 *		See #fds_db_set_mapsize().
-	 *	<li>#FDS_READERS_FULL - a read-only transaction was requested and
-	 *		the reader lock table is full. See #fds_db_set_max_readers().
-	 *	<li>ENOMEM - out of memory.
-	 * </ul>
-	 */
+// Purpose: Create a transaction for use with the database.
+// Public: A transaction and its cursors must only be used by a single thread,
+//   and a thread may only have a single transaction at a time (unless FDS_NOTLS
+//   is in use for read-only transactions). Cursors may not span transactions.
+//   The transaction handle may be discarded using txn_abort() or txn_commit().
+// Internal: Acquires reader lock slot for read-only txns; nested txns share parent's lock.
+//
+// Params:
+//   env - A database handle returned by fds_db_create()
+//   parent - If non-NULL, creates a nested transaction with parent as its parent.
+//            Transactions may be nested to any level. A parent transaction and its
+//            cursors may not issue any operations other than txn_commit and txn_abort
+//            while it has active child transactions.
+//   flags - Special options for this transaction. Must be 0 or bitwise OR of:
+//           FDS_RDONLY - This transaction will not perform any write operations.
+//           FDS_NOSYNC - Don't flush system buffers to disk when committing.
+//           FDS_NOMETASYNC - Flush system buffers but omit metadata flush.
+//   txn - Address where the new transaction handle will be stored (output)
+// Returns: 0 on success, non-zero on failure. Possible errors:
+//   FDS_PANIC - a fatal error occurred earlier and the database must be shut down.
+//   FDS_MAP_RESIZED - another process wrote data beyond this db's mapsize.
+//                     See fds_db_set_mapsize().
+//   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
+//                      See fds_db_set_max_readers().
+//   ENOMEM - out of memory.
 int  txn_begin(db *env, txn *parent, unsigned int flags, txn **txn);
 
-	/** @brief Returns the transaction's #FDS_db
-	 *
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 */
+// Purpose: Returns the transaction's database handle.
+// Public: Returns the db associated with this transaction.
+// Internal: Simple accessor to txn->mt_env field.
+//
+// Params:
+//   txn - A transaction handle returned by txn_begin()
+// Returns: The database handle for this transaction.
 db *txn_db(txn *txn);
 
-	/** @brief Return the transaction's ID.
-	 *
-	 * This returns the identifier associated with this transaction. For a
-	 * read-only transaction, this corresponds to the snapshot being read;
-	 * concurrent readers will frequently have the same transaction ID.
-	 *
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @return A transaction ID, valid if input is an active transaction.
-	 */
+// Purpose: Return the transaction's ID.
+// Public: For read-only transactions, this corresponds to the snapshot being read;
+//   concurrent readers will frequently have the same transaction ID. For write
+//   transactions, this is the commit ID that will be assigned if the transaction commits.
+// Internal: Returns txn->mt_txnid; value is only meaningful for active transactions.
+//
+// Params:
+//   txn - A transaction handle returned by txn_begin()
+// Returns: A transaction ID, valid if input is an active transaction.
 size_t txn_id(txn *txn);
 
-	/** @brief Commit all the operations of a transaction into the database.
-	 *
-	 * The transaction handle is freed. It and its cursors must not be used
-	 * again after this call, except with #fds_cursor_renew().
-	 * @note Earlier documentation incorrectly said all cursors would be freed.
-	 * Only write-transactions free cursors.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 *	<li>ENOSPC - no more disk space.
-	 *	<li>EIO - a low-level I/O error occurred while writing.
-	 *	<li>ENOMEM - out of memory.
-	 * </ul>
-	 */
+// Purpose: Commit all the operations of a transaction into the database.
+// Public: The transaction handle is freed. It and its cursors must not be used
+//   again after this call, except with cursor_renew(). Note: only write transactions
+//   free cursors; read-only transaction cursors can be renewed.
+// Internal: Flushes dirty pages, updates meta page, releases locks, frees txn resources.
+//
+// Params:
+//   txn - A transaction handle returned by txn_begin()
+// Returns: 0 on success, non-zero on failure. Possible errors:
+//   EINVAL - an invalid parameter was specified.
+//   ENOSPC - no more disk space.
+//   EIO - a low-level I/O error occurred while writing.
+//   ENOMEM - out of memory.
 int  txn_commit(txn *txn);
 
-	/** @brief Abandon all the operations of the transaction instead of saving them.
-	 *
-	 * The transaction handle is freed. It and its cursors must not be used
-	 * again after this call, except with #fds_cursor_renew().
-	 * @note Earlier documentation incorrectly said all cursors would be freed.
-	 * Only write-transactions free cursors.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 */
+// Purpose: Abandon all operations of the transaction instead of saving them.
+// Public: The transaction handle is freed. It and its cursors must not be used
+//   again after this call, except with cursor_renew(). Note: only write transactions
+//   free cursors; read-only transaction cursors can be renewed.
+// Internal: Discards dirty pages, releases locks, frees txn resources without writing.
+//
+// Params:
+//   txn - A transaction handle returned by txn_begin()
 void txn_abort(txn *txn);
 
-	/** @brief Reset a read-only transaction.
-	 *
-	 * Abort the transaction like #fds_txn_abort(), but keep the transaction
-	 * handle. #fds_txn_renew() may reuse the handle. This saves allocation
-	 * overhead if the process will start a new read-only transaction soon,
-	 * and also locking overhead if #FDS_NOTLS is in use. The reader table
-	 * lock is released, but the table slot stays tied to its thread or
-	 * #FDS_txn. Use fds_txn_abort() to discard a reset handle, and to free
-	 * its lock table slot if FDS_NOTLS is in use.
-	 * Cursors opened within the transaction must not be used
-	 * again after this call, except with #fds_cursor_renew().
-	 * Reader locks generally don't interfere with writers, but they keep old
-	 * versions of database pages allocated. Thus they prevent the old pages
-	 * from being reused when writers commit new data, and so under heavy load
-	 * the database size may grow much more rapidly than otherwise.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 */
+// Purpose: Reset a read-only transaction.
+// Public: Aborts the transaction like txn_abort(), but keeps the handle for reuse
+//   via txn_renew(). This saves allocation overhead for repeated read-only transactions,
+//   and locking overhead if FDS_NOTLS is in use. Cursors opened within the transaction
+//   must not be used again after this call, except with cursor_renew().
+//   Use txn_abort() to fully discard the handle and free its lock table slot.
+// Internal: Reader table lock is released, but slot stays tied to thread or txn object.
+//   Reader locks keep old page versions allocated, preventing reuse by writers, so
+//   database may grow faster under heavy load if readers hold old snapshots.
+//
+// Params:
+//   txn - A transaction handle returned by txn_begin()
 void txn_reset(txn *txn);
 
-	/** @brief Renew a read-only transaction.
-	 *
-	 * This acquires a new reader lock for a transaction handle that had been
-	 * released by #fds_txn_reset(). It must be called before a reset transaction
-	 * may be used again.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_PANIC - a fatal error occurred earlier and the database
-	 *		must be shut down.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Renew a read-only transaction.
+// Public: Acquires a new reader lock for a transaction handle that was released by
+//   txn_reset(). Must be called before a reset transaction may be used again.
+// Internal: Re-acquires reader slot (may be same slot if FDS_NOTLS) and updates txnid.
+//
+// Params:
+//   txn - A transaction handle returned by txn_begin()
+// Returns: 0 on success, non-zero on failure. Possible errors:
+//   FDS_PANIC - a fatal error occurred earlier and the database must be shut down.
+//   EINVAL - an invalid parameter was specified.
 int  txn_renew(txn *txn);
 
 /** Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project */
