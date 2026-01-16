@@ -1,9 +1,7 @@
-/** @file mdb_platform.h
- *	@brief LMDB Platform Abstraction Layer
- *
- *	OS-specific abstractions for Windows NT API, POSIX threading,
- *	mutex implementations, and file I/O operations.
- */
+// platform.h - LMDB Platform Abstraction Layer
+//
+// OS-specific abstractions for Windows NT API, POSIX threading,
+// mutex implementations, and file I/O operations.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -119,14 +117,14 @@ typedef HANDLE fds_mutex_t, fds_mutexref_t;
 #define THREAD_CREATE(thr,start,arg)	pthread_create(&thr,NULL,start,arg)
 #define THREAD_FINISH(thr)	pthread_join(thr,NULL)
 
-	/** For FDS_LOCK_FORMAT: True if readers take a pid lock in the lockfile */
+// True if readers take a pid lock in the lockfile (for FDS_LOCK_FORMAT)
 #define FDS_PIDLOCK			1
 
 #ifdef FDS_USE_POSIX_SEM
 // POSIX semaphore pointer type - named semaphore for macOS cross-process sync
 namespace fds::internal {
 typedef sem_t *fds_mutex_t, *fds_mutexref_t;
-/** Wait on a POSIX semaphore, handling EINTR */
+// Wait on a POSIX semaphore, handling EINTR
 int sem_wait(sem_t *sem);
 } // namespace fds::internal
 #define LOCK_MUTEX0(mutex)		fds::internal::sem_wait(mutex)
@@ -142,7 +140,7 @@ struct fds_mutex {
 };
 typedef fds_mutex fds_mutex_t[1];
 typedef fds_mutex *fds_mutexref_t;
-/** Wait on a SysV semaphore, handling EINTR and owner death */
+// Wait on a SysV semaphore, handling EINTR and owner death
 int sem_wait(fds_mutexref_t sem);
 } // namespace fds::internal
 
@@ -157,50 +155,31 @@ int sem_wait(fds_mutexref_t sem);
 #define fds_mutex_consistent(mutex)	0
 
 #else	/* FDS_USE_POSIX_MUTEX: */
-	/** Shared mutex/semaphore as the original is stored.
-	 *
-	 *	Not for copies.  Instead it can be assigned to an #fds_mutexref_t.
-	 *	When fds_mutexref_t is a pointer and fds_mutex_t is not, then it
-	 *	is array[size 1] so it can be assigned to the pointer.
-	 */
 // POSIX mutex array type - allows assignment to pointer for consistent API across platforms
+// Stored as array[1] so it can be assigned to a pointer type (fds_mutexref_t).
 namespace fds::internal {
 typedef pthread_mutex_t fds_mutex_t[1];
-	/** Reference to an #fds_mutex_t */
+// Reference to an fds_mutex_t
 typedef pthread_mutex_t *fds_mutexref_t;
 } // namespace fds::internal
-	/** Lock the reader or writer mutex.
-	 *	Returns 0 or a code to give #mutex_failed(), as in #LOCK_MUTEX().
-	 */
+// Lock the reader or writer mutex. Returns 0 or error code for mutex_failed().
 #define LOCK_MUTEX0(mutex)	pthread_mutex_lock(mutex)
-	/** Unlock the reader or writer mutex.
-	 */
+// Unlock the reader or writer mutex.
 #define UNLOCK_MUTEX(mutex)	pthread_mutex_unlock(mutex)
-	/** Mark mutex-protected data as repaired, after death of previous owner.
-	 */
+// Mark mutex-protected data as repaired, after death of previous owner.
 #define fds_mutex_consistent(mutex)	pthread_mutex_consistent(mutex)
 #endif	/* FDS_USE_POSIX_SEM || FDS_USE_SYSV_SEM */
 
-	/** Get the error code for the last failed system function.
-	 */
+// Get the error code for the last failed system function.
 #define	ErrCode()	errno
 
-	/** An abstraction for a file handle.
-	 *	On POSIX systems file handles are small integers. On Windows
-	 *	they're opaque pointers.
-	 */
+// File handle abstraction. POSIX: small int, Windows: opaque pointer.
 #define	HANDLE	int
 
-	/**	A value for an invalid file handle.
-	 *	Mainly used to initialize file variables and signify that they are
-	 *	unused.
-	 */
+// Invalid file handle value, used to initialize unused handle variables.
 #define INVALID_HANDLE_VALUE	(-1)
 
-	/** Get the size of a memory page for the system.
-	 *	This is the basic size that the platform's memory manager uses, and is
-	 *	fundamental to the use of memory-mapped files.
-	 */
+// Get system memory page size, fundamental to memory-mapped files.
 #define	GET_PAGESIZE(x)	((x) = sysconf(_SC_PAGE_SIZE))
 #endif /* _WIN32 */
 
@@ -208,19 +187,12 @@ typedef pthread_mutex_t *fds_mutexref_t;
  * LOCK_MUTEX Macro (with robust mutex support)
  *============================================================================*/
 #ifdef FDS_ROBUST_SUPPORTED
-	/** Lock mutex, handle any error, set rc = result.
-	 *	Return 0 on success, nonzero (not rc) on error.
-	 */
+// Lock mutex, handle any error, set rc = result. Return 0 on success.
 #define LOCK_MUTEX(rc, env, mutex) \
 	(((rc) = LOCK_MUTEX0(mutex)) && \
 	 ((rc) = fds::internal::mutex_failed(env, mutex, rc)))
-/** Handle #LOCK_MUTEX0() failure.
- * Try to repair the lock file if the mutex owner died.
- * @param[in] env The environment handle.
- * @param[in] mutex LOCK_MUTEX0() mutex.
- * @param[in] rc LOCK_MUTEX0() error (nonzero).
- * @return 0 on success with the mutex locked, or an error code on failure.
- */
+// Handle LOCK_MUTEX0() failure. Try to repair the lock file if owner died.
+// Returns 0 on success with mutex locked, or an error code on failure.
 namespace fds::internal {
 int mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 } // namespace fds::internal
@@ -233,14 +205,9 @@ int mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
  * File I/O Abstractions
  *============================================================================*/
 #ifndef _WIN32
-/**	A flag for opening a file and requesting synchronous data writes.
- *	This is only used when writing a meta page. It's not strictly needed;
- *	we could just do a normal write and then immediately perform a flush.
- *	But if this flag is available it saves us an extra system call.
- *
- *	@note If O_DSYNC is undefined but exists in /usr/include,
- * preferably set some compiler flag to get the definition.
- */
+// Synchronous data write flag for meta page writes. Saves a syscall vs
+// normal write + flush. If O_DSYNC is undefined but exists in /usr/include,
+// preferably set a compiler flag to get the definition.
 #ifndef FDS_DSYNC
 # ifdef O_DSYNC
 # define FDS_DSYNC	O_DSYNC
@@ -250,9 +217,7 @@ int mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
 #endif
 #endif
 
-/** Function for flushing the data of a file. Define this to fsync
- *	if fdatasync() is not supported.
- */
+// Flush file data to disk. Define as fsync if fdatasync() unavailable.
 #ifndef FDS_FDATASYNC
 # define FDS_FDATASYNC	fdatasync
 #endif

@@ -1,8 +1,6 @@
-/** @file mdb_platform.cpp
- *	@brief LMDB Platform Abstraction Layer Implementation
- *
- *	Implementation of OS-specific platform abstractions.
- */
+// platform.cpp - LMDB Platform Abstraction Layer Implementation
+//
+// Implementation of OS-specific platform abstractions.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

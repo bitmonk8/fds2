@@ -1,9 +1,7 @@
-/** @file mdb_lock.cpp
- *	@brief LMDB lock operations implementation.
- *
- *	This file currently serves as a compilation unit for the lock module.
- *	Lock-related functions will be moved here in a future phase.
- */
+// lock.cpp - LMDB lock operations implementation
+//
+// This file currently serves as a compilation unit for the lock module.
+// Lock-related functions will be moved here in a future phase.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
