@@ -294,8 +294,6 @@ inline bool nodeIsDupData(const FDS_node* node) noexcept {
 } // namespace fds::internal
 
 // Backward compatibility - bring internal types into global scope
-using fds::internal::NodeFlags;
-using fds::internal::FDS_node;
 using fds::internal::PGNO_TOPWORD;
 using fds::internal::INDXSIZE;
 using fds::internal::LEAFSIZE;

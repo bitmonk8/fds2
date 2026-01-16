@@ -70,12 +70,12 @@ struct FDS_xcursor {
 	 *	with leaf page \b mp = mc->mc_pg[\b top].
 	 */
 #define XCURSOR_REFRESH(mc, top, mp) do { \
-	FDS_page *xr_pg = (mp); \
-	FDS_node *xr_node; \
+	fds::internal::FDS_page *xr_pg = (mp); \
+	fds::internal::FDS_node *xr_node; \
 	if (!XCURSOR_INITED(mc) || (mc)->mc_ki[top] >= NUMKEYS(xr_pg)) break; \
 	xr_node = NODEPTR(xr_pg, (mc)->mc_ki[top]); \
-	if ((xr_node->mn_flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData)) \
-		(mc)->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(xr_node); \
+	if ((xr_node->mn_flags & fds::internal::fromNodeFlags(fds::internal::NodeFlags::DupData | fds::internal::NodeFlags::SubData)) == fds::internal::fromNodeFlags(fds::internal::NodeFlags::DupData)) \
+		(mc)->mc_xcursor->mx_cursor.mc_pg[0] = (fds::internal::FDS_page *)NODEDATA(xr_node); \
 } while (0)
 
 /*============================================================================
