@@ -33,10 +33,6 @@
 // Flag indicating db_copyfd1() is done reading
 #define FDS_EOF		0x10
 
-/* Forward declarations */
-struct FDS_db;
-struct FDS_txn;
-
 namespace fds::internal {
 
 /*============================================================================
@@ -45,8 +41,8 @@ namespace fds::internal {
 
 // State needed for a double-buffering compacting copy.
 struct fds_copy {
-	::FDS_db *mc_env;
-	::FDS_txn *mc_txn;
+	fds::db *mc_env;
+	fds::txn *mc_txn;
 	pthread_mutex_t mc_mutex;
 	pthread_cond_t mc_cond;  // Condition variable for mc_new
 	char *mc_wbuf[2];
@@ -70,13 +66,13 @@ struct fds_copy {
 // env: The environment handle.
 // fd: The file descriptor to copy to.
 // Returns 0 on success, non-zero on failure.
-int ESECT db_copyfd1(::FDS_db *env, HANDLE fd);
+int ESECT db_copyfd1(fds::db *env, HANDLE fd);
 
 // Copy environment as-is (no compaction).
 // env: The environment handle.
 // fd: The file descriptor to copy to.
 // Returns 0 on success, non-zero on failure.
-int ESECT db_copyfd0(::FDS_db *env, HANDLE fd);
+int ESECT db_copyfd0(fds::db *env, HANDLE fd);
 
 // Give buffer and/or FDS_EOF to writer thread, await unused buffer.
 // my: control structure.
@@ -102,16 +98,16 @@ int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
 
 // Copy an FDS environment to the specified path.
 // See fds.h for full documentation.
-int fds_db_copy(FDS_db *env, const char *path);
+int fds_db_copy(fds::db *env, const char *path);
 
 // Copy an FDS environment to the specified path, with options.
 // See fds.h for full documentation.
-int fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
+int fds_db_copy2(fds::db *env, const char *path, unsigned int flags);
 
 // Copy an FDS environment to the specified file descriptor.
 // See fds.h for full documentation.
-int fds_db_copyfd(FDS_db *env, HANDLE fd);
+int fds_db_copyfd(fds::db *env, HANDLE fd);
 
 // Copy an FDS environment to the specified file descriptor, with options.
 // See fds.h for full documentation.
-int fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);
+int fds_db_copyfd2(fds::db *env, HANDLE fd, unsigned int flags);

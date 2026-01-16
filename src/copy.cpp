@@ -188,7 +188,7 @@ struct CopyfdResources {
 int ESECT
 db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 {
-	FDS_cursor mc = {};
+	fds::cursor mc = {};
 
 	/* Empty DB, nothing to do */
 	if (*pg == P_INVALID)
@@ -338,7 +338,7 @@ again:
 // Internal: Spawns writer thread, traverses B-tree via db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 int ESECT
-db_copyfd1(FDS_db *env, HANDLE fd)
+db_copyfd1(fds::db *env, HANDLE fd)
 {
 	fds_copy my = {};
 	my.mc_env = env;
@@ -399,7 +399,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 		return rc;
 	guard.thread_started = true;
 
-	FDS_txn* txn = nullptr;
+	fds::txn* txn = nullptr;
 	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
@@ -430,7 +430,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 		 * to find the new last_pg, which also becomes the new root.
 		 */
 		FDS_ID freecount = 0;
-		FDS_cursor mc;
+		fds::cursor mc;
 		fds::val key = {};
 		fds::val data = {};
 		cursor_init(&mc, txn, FREE_TID, nullptr);
@@ -475,7 +475,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 // Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
 //   uses MAX_WRITE chunks to handle platform write size limits
 int ESECT
-db_copyfd0(FDS_db *env, HANDLE fd)
+db_copyfd0(fds::db *env, HANDLE fd)
 {
 #ifdef _WIN32
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
@@ -486,7 +486,7 @@ db_copyfd0(FDS_db *env, HANDLE fd)
 	/* Do the lock/unlock of the reader mutex before starting the
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
-	FDS_txn* txn = nullptr;
+	fds::txn* txn = nullptr;
 	int rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc)
 		return rc;
@@ -641,18 +641,18 @@ db_copy(db *env, const char *path)
 } // namespace fds
 
 // Backward-compatible wrappers
-int fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags) {
+int fds_db_copyfd2(fds::db *env, HANDLE fd, unsigned int flags) {
 	return fds::db_copyfd2(env, fd, flags);
 }
 
-int fds_db_copyfd(FDS_db *env, HANDLE fd) {
+int fds_db_copyfd(fds::db *env, HANDLE fd) {
 	return fds::db_copyfd(env, fd);
 }
 
-int fds_db_copy2(FDS_db *env, const char *path, unsigned int flags) {
+int fds_db_copy2(fds::db *env, const char *path, unsigned int flags) {
 	return fds::db_copy2(env, path, flags);
 }
 
-int fds_db_copy(FDS_db *env, const char *path) {
+int fds_db_copy(fds::db *env, const char *path) {
 	return fds::db_copy(env, path);
 }
