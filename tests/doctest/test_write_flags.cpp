@@ -198,7 +198,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_val k = {strlen(key), const_cast<char*>(key)};
         FDS_val v{};
-        rc = fds_cursor_get(cursor, &k, &v, FDS_SET);
+        rc = fds_cursor_get(cursor, &k, &v, fds::CursorOp::Set);
         REQUIRE(rc == FDS_SUCCESS);
 
         size_t count = 0;
@@ -332,7 +332,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         FDS_val out_key = {strlen(key_str), const_cast<char*>(key_str)};
         FDS_val out_val{};
-        rc = fds_cursor_get(cursor, &out_key, &out_val, FDS_SET);
+        rc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::Set);
         REQUIRE(rc == FDS_SUCCESS);
 
         size_t count = 0;
@@ -341,7 +341,7 @@ TEST_SUITE("LMDB Write Flags") {
         CHECK(count == NUM_ITEMS);
 
         // Verify each item
-        rc = fds_cursor_get(cursor, &out_key, &out_val, FDS_FIRST_DUP);
+        rc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::FirstDup);
         REQUIRE(rc == FDS_SUCCESS);
 
         for (size_t i = 0; i < NUM_ITEMS; i++) {
@@ -360,7 +360,7 @@ TEST_SUITE("LMDB Write Flags") {
             CHECK(match);
 
             if (i < NUM_ITEMS - 1) {
-                rc = fds_cursor_get(cursor, &out_key, &out_val, FDS_NEXT_DUP);
+                rc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::NextDup);
                 REQUIRE(rc == FDS_SUCCESS);
             }
         }

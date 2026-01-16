@@ -166,15 +166,15 @@ TEST_CASE("Deletion of specific duplicates") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     FDS_val data{};
-    const int rc1 = fds_cursor_get(cursor, &key, &data, FDS_FIRST);
+    const int rc1 = fds_cursor_get(cursor, &key, &data, fds::CursorOp::First);
     REQUIRE(rc1 == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data1") == 0);
 
-    const int rc2 = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
+    const int rc2 = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
     REQUIRE(rc2 == FDS_SUCCESS);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data3") == 0);
 
-    const int rc3 = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
+    const int rc3 = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
     CHECK(rc3 == FDS_NOTFOUND);
 
     fds_cursor_close(cursor);
@@ -216,7 +216,7 @@ TEST_CASE("Cursor navigation after deletion") {
     REQUIRE(fds_del(txn, tenv.dbi, &delKey, &delData) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    // Navigate forward (FDS_NEXT) and backward (FDS_PREV)
+    // Navigate forward (CursorOp::Next) and backward (CursorOp::Prev)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
@@ -225,18 +225,18 @@ TEST_CASE("Cursor navigation after deletion") {
     FDS_val data{};
     int forward_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
         forward_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
     CHECK(forward_count == 11);  // 12 - 1 deleted
 
-    // Backward iteration (cursor is unpositioned after forward FDS_NOTFOUND)
-    // First FDS_PREV returns last entry, then continues backwards
+    // Backward iteration (cursor is unpositioned after forward NOTFOUND)
+    // First CursorOp::Prev returns last entry, then continues backwards
     // After forward exhaustion, backward count is N-1 because cursor was at
     // last entry when NOTFOUND
     int backward_count = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == FDS_SUCCESS) {
         backward_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
@@ -300,7 +300,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
 
     int read_count = 0;
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
         read_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
@@ -340,19 +340,19 @@ TEST_CASE("Full mtest5.c workflow replication") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    // Forward (FDS_NEXT)
+    // Forward (CursorOp::Next)
     FDS_val navKey{};
     FDS_val navData{};
     int forward_count = 0;
-    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_NEXT)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Next)) == FDS_SUCCESS) {
         forward_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
     CHECK(forward_count > 0);
 
-    // Backward (FDS_PREV)
+    // Backward (CursorOp::Prev)
     int backward_count = 0;
-    while ((rc = fds_cursor_get(cursor, &navKey, &navData, FDS_PREV)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Prev)) == FDS_SUCCESS) {
         backward_count++;
     }
     CHECK(rc == FDS_NOTFOUND);

@@ -64,7 +64,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
     free(values);
 }
 
-TEST_CASE("Cursor forward navigation (FDS_NEXT)") {
+TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
     int rc;
@@ -94,7 +94,7 @@ TEST_CASE("Cursor forward navigation (FDS_NEXT)") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int entry_count = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
         entry_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
@@ -104,7 +104,7 @@ TEST_CASE("Cursor forward navigation (FDS_NEXT)") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Cursor backward navigation (FDS_LAST, FDS_PREV)") {
+TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
     int rc;
@@ -136,12 +136,12 @@ TEST_CASE("Cursor backward navigation (FDS_LAST, FDS_PREV)") {
     // Go to last
     key = {};
     data = {};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_LAST) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Last) == FDS_SUCCESS);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key049", 6) == 0);
 
     // Walk backwards
     int entry_count = 1;  // Already at last
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == FDS_SUCCESS) {
         entry_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
@@ -151,7 +151,7 @@ TEST_CASE("Cursor backward navigation (FDS_LAST, FDS_PREV)") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Cursor FDS_FIRST navigation") {
+TEST_CASE("Cursor CursorOp::First navigation") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
 
@@ -173,7 +173,7 @@ TEST_CASE("Cursor FDS_FIRST navigation") {
     }
     REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
 
-    // Use FDS_FIRST
+    // Use CursorOp::First
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     FDS_cursor *cursor = nullptr;
@@ -181,7 +181,7 @@ TEST_CASE("Cursor FDS_FIRST navigation") {
 
     key = {};
     data = {};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_FIRST) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key000", 6) == 0);
 
     fds_cursor_close(cursor);
@@ -273,7 +273,7 @@ TEST_CASE("Cursor deletion") {
 
     int deleted = 0;
     for (int i = 0; i < 50; i++) {
-        rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
+        rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
@@ -324,7 +324,7 @@ TEST_CASE("Cursor restart within transaction") {
 
     // Delete first 50
     for (int i = 0; i < 50; i++) {
-        rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
+        rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
@@ -333,14 +333,14 @@ TEST_CASE("Cursor restart within transaction") {
 
     // Restart cursor from beginning within same transaction
     int restart_count = 0;
-    FDS_cursor_op op = FDS_FIRST;
+    fds::CursorOp op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
-        op = FDS_NEXT;
+        op = fds::CursorOp::Next;
     }
     // Should see remaining 50 entries (or up to 33 if limited by loop)
     CHECK(restart_count <= 50);
@@ -380,7 +380,7 @@ TEST_CASE("Cursor restart outside transaction") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     for (int i = 0; i < 50; i++) {
-        rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT);
+        rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
@@ -395,14 +395,14 @@ TEST_CASE("Cursor restart outside transaction") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int restart_count = 0;
-    FDS_cursor_op op = FDS_FIRST;
+    fds::CursorOp op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
-        op = FDS_NEXT;
+        op = fds::CursorOp::Next;
     }
 
     // Should see up to 33 of the remaining 50 entries
@@ -419,7 +419,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     FDS_txn *txn = nullptr;
     FDS_cursor *cursor = nullptr;
     FDS_cursor *cur2 = nullptr;
-    FDS_cursor_op op;
+    fds::CursorOp op;
     int rc;
 
     srand(test_utils::FIXED_SEED);
@@ -466,7 +466,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int read_count = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
         read_count++;
     }
     CHECK(rc == FDS_NOTFOUND);
@@ -502,25 +502,25 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Forward
-    while ((rc = fds_cursor_get(cursor, &key, &data, FDS_NEXT)) == FDS_SUCCESS) {
+    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == FDS_SUCCESS) {
     }
     CHECK(rc == FDS_NOTFOUND);
 
     // Last
-    rc = fds_cursor_get(cursor, &key, &data, FDS_LAST);
+    rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Last);
     // May be FDS_NOTFOUND if all entries deleted
     CHECK((rc == FDS_SUCCESS || rc == FDS_NOTFOUND));
 
     if (rc == FDS_SUCCESS) {
         // Backward from last
-        while ((rc = fds_cursor_get(cursor, &key, &data, FDS_PREV)) ==
+        while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) ==
                FDS_SUCCESS) {
         }
         CHECK(rc == FDS_NOTFOUND);
 
         // Last/prev sequence
-        REQUIRE(fds_cursor_get(cursor, &key, &data, FDS_LAST) == FDS_SUCCESS);
-        rc = fds_cursor_get(cursor, &key, &data, FDS_PREV);
+        REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Last) == FDS_SUCCESS);
+        rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev);
         // May succeed or NOTFOUND depending on entry count
         CHECK((rc == FDS_SUCCESS || rc == FDS_NOTFOUND));
     }
@@ -533,7 +533,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cur2) == FDS_SUCCESS);
 
     for (int i = 0; i < 50; i++) {
-        rc = fds_cursor_get(cur2, &key, &data, FDS_NEXT);
+        rc = fds_cursor_get(cur2, &key, &data, fds::CursorOp::Next);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
@@ -542,14 +542,14 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 6: Restart cursor within txn
     int restart_count = 0;
-    op = FDS_FIRST;
+    op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cur2, &key, &data, op);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
-        op = FDS_NEXT;
+        op = fds::CursorOp::Next;
     }
 
     fds_cursor_close(cur2);
@@ -560,14 +560,14 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     restart_count = 0;
-    op = FDS_FIRST;
+    op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
         if (rc == FDS_NOTFOUND)
             break;
         REQUIRE(rc == FDS_SUCCESS);
         restart_count++;
-        op = FDS_NEXT;
+        op = fds::CursorOp::Next;
     }
     (void)restart_count;
 
