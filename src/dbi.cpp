@@ -1,5 +1,5 @@
 // dbi.cpp
-// LMDB Database Handle (DBI) Operations
+// FDS Database Handle (DBI) Operations
 //
 // Implementation of database handle operations: opening/closing databases,
 // setting comparison functions, retrieving statistics, and dropping databases.
@@ -18,9 +18,9 @@
 
 #include "dbi.h"
 #include "scope_exit.h"
-#include "env.h"        /* For FDS_db, table_stat0 */
-#include "txn.h"        /* For FDS_txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
-#include "cursor.h"     /* For FDS_cursor, cursor functions */
+#include "env.h"        /* For fds::db, table_stat0 */
+#include "txn.h"        /* For fds::txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
+#include "cursor.h"     /* For fds::cursor, cursor functions */
 #include "xcursor.h"    /* For FDS_xcursor, xcursor_init1 */
 #include "page.h"       /* For FDS_page, page_search, page_get */
 #include "node.h"       /* For FDS_node, NODEPTR, NodeFlags, etc. */
@@ -35,7 +35,7 @@ using namespace fds::internal;
 #if FDS_DEBUG
 // Format a data item for debug output.
 // Declared in mdb_env.cpp.
-char *dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf);
+char *dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -57,7 +57,7 @@ namespace fds::internal {
 // Public: Called automatically by fds_table_open; user can override with fds_set_compare/dupsort
 // Internal: Maps REVERSEKEY->cmp_memnr, INTEGERKEY->cmp_cint, default->cmp_memn
 void
-default_cmp(FDS_txn *txn, fds::tid dbi)
+default_cmp(fds::txn *txn, fds::tid dbi)
 {
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
@@ -139,7 +139,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 	fds::val key;
 	key.mv_size = len;
 	key.mv_data = (void *)name;
-	FDS_cursor mc;
+	fds::cursor mc;
 	fds::internal::cursor_init(&mc, txn, MAIN_TID, nullptr);
 	fds::val data;
 	int exact = 0;
@@ -249,7 +249,7 @@ table_stat(txn *txn, tid dbi, stat *arg)
 		return static_cast<int>(fds::Error::BadTxn);
 
 	if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
-		FDS_cursor mc;
+		fds::cursor mc;
 		fds::internal::FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		cursor_init(&mc, txn, dbi, &mx);
@@ -321,12 +321,12 @@ namespace fds::internal {
 // Public: Returns fds::Error::Success or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
-table_drop0(FDS_cursor *mc, int subs)
+table_drop0(fds::cursor *mc, int subs)
 {
 	int rc = page_search(mc, nullptr, FDS_PS_FIRST);
 	if (rc == static_cast<int>(fds::Error::Success)) {
-		FDS_txn *const txn = mc->mc_txn;
-		FDS_cursor mx;
+		fds::txn *const txn = mc->mc_txn;
+		fds::cursor mx;
 
 		/* DUPSORT sub-DBs have no ovpages/DBs. Omit scanning leaves.
 		 * This also avoids any P_LEAF2 pages, which have no nodes.
@@ -458,7 +458,7 @@ int table_drop(txn *txn, tid dbi, int del)
 	if (TXN_DBI_CHANGED(txn, dbi))
 		return static_cast<int>(fds::Error::BadDbi);
 
-	FDS_cursor *mc = nullptr;
+	fds::cursor *mc = nullptr;
 	int rc = cursor_open(txn, dbi, &mc);
 	if (rc)
 		return rc;
@@ -470,7 +470,7 @@ int table_drop(txn *txn, tid dbi, int del)
 	FDS_TRACE(("%u, %d", dbi, del));
 	rc = table_drop0(mc, mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort));
 	/* Invalidate the dropped DB's cursors */
-	for (FDS_cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
+	for (fds::cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	if (rc)
 		return rc;
@@ -511,14 +511,14 @@ namespace fds::internal {
 // Public: Returns fds::Error::Success, fds::Error::NotFound, or error; used by fds_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
-del0(FDS_txn *txn, fds::tid dbi,
+del0(fds::txn *txn, fds::tid dbi,
 	fds::val *key, fds::val *data, unsigned flags)
 {
 	DKBUF;
 	DPRINTF(("====> delete db %u key [%s]", dbi, DKEY(key)));
 
 	FDS_xcursor mx;
-	FDS_cursor mc;
+	fds::cursor mc;
 	cursor_init(&mc, txn, dbi, &mx);
 
 	fds::val rdata;  /* Must be at function scope - xdata may point to it */
@@ -559,38 +559,38 @@ del0(FDS_txn *txn, fds::tid dbi,
 // Backward-Compatible Wrapper Functions
 // ============================================================================
 
-int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, fds::tid *dbi) {
+int fds_table_open(fds::txn *txn, const char *name, unsigned int flags, fds::tid *dbi) {
 	return fds::table_open(txn, name, flags, dbi);
 }
 
-void fds_table_close(FDS_db *env, fds::tid dbi) {
+void fds_table_close(fds::db *env, fds::tid dbi) {
 	fds::table_close(env, dbi);
 }
 
-int fds_table_flags(FDS_txn *txn, fds::tid dbi, unsigned int *flags) {
+int fds_table_flags(fds::txn *txn, fds::tid dbi, unsigned int *flags) {
 	return fds::table_flags(txn, dbi, flags);
 }
 
-int fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg) {
+int fds_table_stat(fds::txn *txn, fds::tid dbi, fds::stat *arg) {
 	return fds::table_stat(txn, dbi, arg);
 }
 
-int fds_table_drop(FDS_txn *txn, fds::tid dbi, int del) {
+int fds_table_drop(fds::txn *txn, fds::tid dbi, int del) {
 	return fds::table_drop(txn, dbi, del);
 }
 
-int fds_set_compare(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp) {
+int fds_set_compare(fds::txn *txn, fds::tid dbi, fds::cmp_func *cmp) {
 	return fds::set_compare(txn, dbi, cmp);
 }
 
-int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp) {
+int fds_set_dupsort(fds::txn *txn, fds::tid dbi, fds::cmp_func *cmp) {
 	return fds::set_dupsort(txn, dbi, cmp);
 }
 
-int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, fds::rel_func *rel) {
+int fds_set_relfunc(fds::txn *txn, fds::tid dbi, fds::rel_func *rel) {
 	return fds::set_relfunc(txn, dbi, rel);
 }
 
-int fds_set_relctx(FDS_txn *txn, fds::tid dbi, void *ctx) {
+int fds_set_relctx(fds::txn *txn, fds::tid dbi, void *ctx) {
 	return fds::set_relctx(txn, dbi, ctx);
 }
