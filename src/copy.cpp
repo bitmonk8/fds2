@@ -1,9 +1,7 @@
-/** @file mdb_copy.cpp
- *	@brief LMDB Database Copy/Backup Operations
- *
- *	This file contains the implementation of environment copy/backup
- *	operations including compacting copy and direct copy.
- */
+// copy.cpp - FDS Database Copy/Backup Operations
+//
+// This file contains the implementation of environment copy/backup
+// operations including compacting copy and direct copy.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -33,7 +31,7 @@
 // remain at global scope as they are part of the public interface.
 using namespace fds::internal;
 
-/** Limit of write size per call for copy operations */
+// Limit of write size per call for copy operations
 #define MAX_WRITE		(0x40000000U >> (int)(sizeof(ssize_t) == 4))
 
 namespace fds::internal {
@@ -42,7 +40,6 @@ namespace fds::internal {
 // Public: Internal only; spawned by db_copyfd1, terminates on FDS_EOF signal
 // Internal: Waits on mc_cond for buffers, writes via WriteFile/write, handles overflow tails,
 //   sets mc_error on failure, blocks SIGPIPE on POSIX to prevent process termination
-	/** Dedicated writer thread for compacting copy. */
 static THREAD_RET ESECT CALL_CONV
 db_copythr(void *arg)
 {
@@ -124,11 +121,6 @@ again:
 // Purpose: Hand off filled buffer to writer thread and wait for an empty buffer
 // Public: Called by db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate
 // Internal: Increments mc_new, signals mc_cond, waits while both buffers in use, returns mc_error
-	/** Give buffer and/or #FDS_EOF to writer thread, await unused buffer.
-	 *
-	 * @param[in] my control structure.
-	 * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
-	 */
 int ESECT
 db_cthr_toggle(fds_copy *my, int adjust)
 {
@@ -191,11 +183,6 @@ struct CopyfdResources {
 };
 } // anonymous namespace
 
-	/** Depth-first tree traversal for compacting copy.
-	 * @param[in] my control structure.
-	 * @param[in,out] pg database root.
-	 * @param[in] flags includes NodeFlags::DupData if it is a sorted-duplicate sub-DB.
-	 */
 int ESECT
 db_cwalk(fds_copy *my, pgno_t *pg, int flags)
 {
@@ -348,7 +335,6 @@ again:
 // Public: Called via fds_db_copyfd2 with FDS_CP_COMPACT flag; produces minimal-size copy
 // Internal: Spawns writer thread, traverses B-tree via db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
-	/** Copy environment with compaction. */
 int ESECT
 db_copyfd1(FDS_db *env, HANDLE fd)
 {
@@ -486,7 +472,6 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 // Public: Called via fds_db_copyfd2 without FDS_CP_COMPACT; fast but preserves fragmentation
 // Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
 //   uses MAX_WRITE chunks to handle platform write size limits
-	/** Copy environment as-is. */
 int ESECT
 db_copyfd0(FDS_db *env, HANDLE fd)
 {

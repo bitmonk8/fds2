@@ -1,9 +1,7 @@
-/** @file mdb_copy.h
- *	@brief LMDB Database Copy/Backup Operations
- *
- *	This header contains the mdb_copy structure for managing backup
- *	operations and declarations for copy-related functions.
- */
+// copy.h - FDS Database Copy/Backup Operations
+//
+// This header contains the fds_copy structure for managing backup
+// operations and declarations for copy-related functions.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -27,12 +25,12 @@
  * Copy Operation Constants
  *============================================================================*/
 
-/** Default size of copy buffer */
+// Default size of copy buffer
 #ifndef FDS_WBUF
 #define FDS_WBUF (1024*1024)
 #endif
 
-/** Flag indicating #db_copyfd1() is done reading */
+// Flag indicating db_copyfd1() is done reading
 #define FDS_EOF		0x10
 
 /* Forward declarations */
@@ -45,23 +43,22 @@ namespace fds::internal {
  * Copy State Structure
  *============================================================================*/
 
-	/** State needed for a double-buffering compacting copy. */
+// State needed for a double-buffering compacting copy.
 struct fds_copy {
 	::FDS_db *mc_env;
 	::FDS_txn *mc_txn;
 	pthread_mutex_t mc_mutex;
-	pthread_cond_t mc_cond;	/**< Condition variable for #mc_new */
+	pthread_cond_t mc_cond;  // Condition variable for mc_new
 	char *mc_wbuf[2];
 	char *mc_over[2];
 	size_t mc_wlen[2];
 	size_t mc_olen[2];
 	pgno_t mc_next_pgno;
 	HANDLE mc_fd;
-	int mc_toggle;			/**< Buffer number in provider */
-	int mc_new;				/**< (0-2 buffers to write) | (#FDS_EOF at end) */
-	/** Error code.  Never cleared if set.  Both threads can set nonzero
-	 *	to fail the copy.  Not mutex-protected, uses std::atomic for thread safety.
-	 */
+	int mc_toggle;  // Buffer number in provider
+	int mc_new;     // (0-2 buffers to write) | (FDS_EOF at end)
+	// Error code. Never cleared if set. Both threads can set nonzero
+	// to fail the copy. Not mutex-protected, uses std::atomic for thread safety.
 	std::atomic<int> mc_error;
 };
 
@@ -69,33 +66,29 @@ struct fds_copy {
  * Internal Copy Function Declarations
  *============================================================================*/
 
-/** Copy environment with compaction.
- * @param[in] env The environment handle.
- * @param[in] fd The file descriptor to copy to.
- * @return 0 on success, non-zero on failure.
- */
+// Copy environment with compaction.
+// env: The environment handle.
+// fd: The file descriptor to copy to.
+// Returns 0 on success, non-zero on failure.
 int ESECT db_copyfd1(::FDS_db *env, HANDLE fd);
 
-/** Copy environment as-is (no compaction).
- * @param[in] env The environment handle.
- * @param[in] fd The file descriptor to copy to.
- * @return 0 on success, non-zero on failure.
- */
+// Copy environment as-is (no compaction).
+// env: The environment handle.
+// fd: The file descriptor to copy to.
+// Returns 0 on success, non-zero on failure.
 int ESECT db_copyfd0(::FDS_db *env, HANDLE fd);
 
-/** Give buffer and/or #FDS_EOF to writer thread, await unused buffer.
- * @param[in] my control structure.
- * @param[in] adjust (1 to hand off 1 buffer) | (FDS_EOF when ending).
- * @return Error code from writer thread.
- */
+// Give buffer and/or FDS_EOF to writer thread, await unused buffer.
+// my: control structure.
+// adjust: (1 to hand off 1 buffer) | (FDS_EOF when ending).
+// Returns error code from writer thread.
 int ESECT db_cthr_toggle(fds_copy *my, int adjust);
 
-/** Depth-first tree traversal for compacting copy.
- * @param[in] my control structure.
- * @param[in,out] pg database root.
- * @param[in] flags includes NodeFlags::DupData if it is a sorted-duplicate sub-DB.
- * @return 0 on success, non-zero on failure.
- */
+// Depth-first tree traversal for compacting copy.
+// my: control structure.
+// pg: database root (in/out).
+// flags: includes NodeFlags::DupData if it is a sorted-duplicate sub-DB.
+// Returns 0 on success, non-zero on failure.
 int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
 
 } // namespace fds::internal
@@ -107,22 +100,18 @@ int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
  * They are redeclared here for internal use within the library.
  *============================================================================*/
 
-/** @brief Copy an LMDB environment to the specified path.
- * See fds.h for full documentation.
- */
+// Copy an FDS environment to the specified path.
+// See fds.h for full documentation.
 int fds_db_copy(FDS_db *env, const char *path);
 
-/** @brief Copy an LMDB environment to the specified path, with options.
- * See fds.h for full documentation.
- */
+// Copy an FDS environment to the specified path, with options.
+// See fds.h for full documentation.
 int fds_db_copy2(FDS_db *env, const char *path, unsigned int flags);
 
-/** @brief Copy an LMDB environment to the specified file descriptor.
- * See fds.h for full documentation.
- */
+// Copy an FDS environment to the specified file descriptor.
+// See fds.h for full documentation.
 int fds_db_copyfd(FDS_db *env, HANDLE fd);
 
-/** @brief Copy an LMDB environment to the specified file descriptor, with options.
- * See fds.h for full documentation.
- */
+// Copy an FDS environment to the specified file descriptor, with options.
+// See fds.h for full documentation.
 int fds_db_copyfd2(FDS_db *env, HANDLE fd, unsigned int flags);

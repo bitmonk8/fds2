@@ -1,9 +1,7 @@
-/** @file mdb_freelist.cpp
- *	@brief LMDB Freelist Management Implementation
- *
- *	This file contains the implementation of freelist and page allocation
- *	functions for managing free pages in the database.
- */
+// freelist.cpp - FDS Freelist Management Implementation
+//
+// This file contains the implementation of freelist and page allocation
+// functions for managing free pages in the database.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -33,7 +31,6 @@ namespace fds::internal {
 // Purpose: Scan reader table to find minimum active transaction ID for page recycling.
 // Public: Returns oldest txnid still in use. Pages freed before this can be reused.
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
-/** Find oldest txnid still referenced. Expects txn->mt_txnid > 0. */
 txnid_t
 find_oldest(FDS_txn *txn)
 {
@@ -55,23 +52,6 @@ find_oldest(FDS_txn *txn)
 // Public: Cursor identifies txn. Returns contiguous pages in *mp. num > 1 for overflow.
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
 //   Maintains me_pglast cursor. FDS_TXN_FULL if dirty_room exhausted. FDS_MAP_FULL if file at limit.
-/** Allocate page numbers and memory for writing.  Maintain me_pglast,
- * me_pghead and mt_next_pgno.  Set TxnFlags::Error on failure.
- *
- * If there are free pages available from older transactions, they
- * are re-used first. Otherwise allocate a new page at mt_next_pgno.
- * Do not modify the freedB, just merge freeDB records into me_pghead[]
- * and move me_pglast to say which records were consumed.  Only this
- * function can create me_pghead and move me_pglast/mt_next_pgno.
- * When #FDS_DEVEL & 2, it is not affected by #freelist_save(): it
- * then uses the transaction's original snapshot of the freeDB.
- * @param[in] mc cursor A cursor handle identifying the transaction and
- *	database for which we are allocating.
- * @param[in] num the number of pages to allocate.
- * @param[out] mp Address of the allocated page(s). Requests for multiple pages
- *  will always be satisfied by a single contiguous chunk of memory.
- * @return 0 on success, non-zero on failure.
- */
 int
 page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 {
@@ -287,12 +267,6 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 // Public: Called by fds_txn_commit(). Must complete before meta page update.
 // Internal: Iterates until stable (writing may require page allocation which changes freelist).
 //   Handles loose pages, mt_free_pgs, and me_pghead. Deletes consumed freeDB records.
-/** Save the freelist as of this transaction to the freeDB.
- * This changes the freelist. Keep trying until it stabilizes.
- *
- * When (FDS_DEVEL) & 2, the changes do not affect #page_alloc(),
- * it then uses the transaction's original snapshot of the freeDB.
- */
 int
 freelist_save(FDS_txn *txn)
 {

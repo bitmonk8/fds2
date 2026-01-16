@@ -1,14 +1,7 @@
-/** @file mdb_freelist.h
- *	@brief LMDB Freelist Management
- *
- *	This header contains declarations for freelist and loose page management,
- *	including saving the freelist during commit and overflow page operations.
- *
- *	Note: Function implementations remain in mdb.cpp for now as they require
- *	access to cursor, page, and environment operations which are not yet
- *	extracted. They will be moved to mdb_freelist.cpp when those modules
- *	are extracted.
- */
+// freelist.h - FDS Freelist Management
+//
+// This header contains declarations for freelist and loose page management,
+// including saving the freelist during commit and overflow page operations.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -39,55 +32,22 @@ namespace fds::internal {
 // Purpose: Persist freed page list to freeDB during transaction commit.
 // Public: Called internally by fds_txn_commit(). Not for external use.
 // Internal: Iterates until freelist stabilizes (writing may require new pages).
-/** Save the freelist as of this transaction to the freeDB.
- * This changes the freelist. Keep trying until it stabilizes.
- *
- * When (FDS_DEVEL) & 2, the changes do not affect #page_alloc(),
- * it then uses the transaction's original snapshot of the freeDB.
- *
- * @param[in] txn the transaction handle
- * @return 0 on success, non-zero on failure.
- */
 int freelist_save(FDS_txn *txn);
 
 // Purpose: Return multi-page overflow record to the free page pool.
 // Public: Called when deleting large data nodes. mp must be overflow page header.
 // Internal: Adds all pages in overflow chain to mt_free_pgs or mt_loose_pgs depending on origin.
-/** Free an overflow page.
- * Return overflow pages to the freelist or add to mt_free_pgs.
- *
- * @param[in] mc cursor pointing to the page
- * @param[in] mp the overflow page to free
- * @return 0 on success, non-zero on failure.
- */
 int ovpage_free(FDS_cursor *mc, FDS_page *mp);
 
 // Purpose: Allocate page(s) for writing; reuses free pages or extends file.
 // Public: Returns zeroed page(s) ready for use. num > 1 for overflow pages (contiguous).
 // Internal: Priority: loose pages > me_pghead > freeDB records > extend mt_next_pgno.
 //   Maintains me_pglast cursor into freeDB. Sets FDS_TXN_ERROR on failure.
-/** Allocate page numbers and memory for writing.
- * Maintain me_pglast, me_pghead and mt_next_pgno.
- *
- * If there are free pages available from older transactions, they
- * are re-used first. Otherwise allocate a new page at mt_next_pgno.
- *
- * @param[in] mc cursor handle identifying the transaction and database
- * @param[in] num the number of pages to allocate
- * @param[out] mp Address of the allocated page(s)
- * @return 0 on success, non-zero on failure.
- */
 int page_alloc(FDS_cursor *mc, int num, FDS_page **mp);
 
 // Purpose: Determine which freeDB records can be safely recycled.
 // Public: Returns minimum txnid from reader table. Pages freed before this are reusable.
 // Internal: Scans mti_readers[] array. Result cached in me_pgoldest for efficiency.
-/** Find oldest txnid still referenced.
- * Expects txn->mt_txnid > 0.
- *
- * @param[in] txn the transaction handle
- * @return the oldest transaction ID still in use
- */
 txnid_t find_oldest(FDS_txn *txn);
 
 } // namespace fds::internal
