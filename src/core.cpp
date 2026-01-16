@@ -337,7 +337,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		}
 #endif
 		*ret = p;
-		return FDS_SUCCESS;
+		return 0;
 	};
 
 	/* Check if found in local txn page list */
@@ -424,7 +424,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 			 * if we're out of room, fail.
 			 */
 			if (tl[0].mid >= FDS_TRPAGE_MAX)
-				return FDS_TXN_FULL;
+				return static_cast<int>(fds::Error::TxnFull);
 			/* otherwise, raise threshold for next time around
 			 * and let this go.
 			 */
@@ -513,7 +513,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 						continue;  /* retry loop */
 					}
 					if (el[0].mid >= FDS_ERPAGE_MAX) {
-						return FDS_MAP_FULL;  /* guard auto-unlocks */
+						return static_cast<int>(fds::Error::MapFull);  /* guard auto-unlocks */
 					}
 					env->me_rpcheck /= 2;
 				} else {
@@ -552,7 +552,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 		mid3l_insert(tl, &id3);
 		return return_success();
 	} else {
-		return FDS_TXN_FULL;
+		return static_cast<int>(fds::Error::TxnFull);
 	}
 }
 #endif
@@ -583,7 +583,7 @@ get(txn *txn, tid dbi, val *key, val *data)
 		return EINVAL;
 
 	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
-		return FDS_BAD_TXN;
+		return static_cast<int>(fds::Error::BadTxn);
 
 	FDS_cursor mc;
 	FDS_xcursor mx;
@@ -760,7 +760,7 @@ del(txn *txn, tid dbi, val *key, val *data)
 		return EINVAL;
 
 	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
-		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : FDS_BAD_TXN;
+		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
 
 	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, FDS_DUPSORT)) {
 		/* must ignore any data */
@@ -796,7 +796,7 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 		return EINVAL;
 
 	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
-		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : FDS_BAD_TXN;
+		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
 		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, dval(txn, dbi, data, dbuf), flags));

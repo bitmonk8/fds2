@@ -256,7 +256,7 @@ void audit(FDS_txn *txn)
 	cursor_init(&mc, txn, FREE_TID, nullptr);
 	while ((rc = fds_cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 		freecount += *(FDS_ID *)data.mv_data;
-	fds_tassert(txn, rc == FDS_NOTFOUND);
+	fds_tassert(txn, rc == static_cast<int>(fds::Error::NotFound));
 
 	FDS_ID count = 0;
 	for (fds::tid i = 0; i < txn->mt_numdbs; i++) {
@@ -271,7 +271,7 @@ void audit(FDS_txn *txn)
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & FDS_DUPSORT) {
 			rc = page_search(&mc, nullptr, FDS_PS_FIRST);
-			for (; rc == FDS_SUCCESS; rc = cursor_sibling(&mc, 1)) {
+			for (; rc == 0; rc = cursor_sibling(&mc, 1)) {
 				FDS_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
 					FDS_node *const leaf = NODEPTR(mp, j);
@@ -283,7 +283,7 @@ void audit(FDS_txn *txn)
 					}
 				}
 			}
-			fds_tassert(txn, rc == FDS_NOTFOUND);
+			fds_tassert(txn, rc == static_cast<int>(fds::Error::NotFound));
 		}
 	}
 	if (freecount + count + NUM_METAS != txn->mt_next_pgno) {
@@ -403,7 +403,7 @@ fname_init(const char *path, unsigned envflags, FDS_name *fname)
 	}
 	else
 		return ENOMEM;
-	return FDS_SUCCESS;
+	return 0;
 #endif
 }
 
@@ -432,7 +432,7 @@ fsize(HANDLE fd, fds::size_t *size)
 
 	*size = st.st_size;
 #endif
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Open a database or lock file with appropriate flags for the requested operation type.
@@ -445,7 +445,7 @@ fopen(const FDS_db *env, FDS_name *fname,
 	enum fds::internal::fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res)
 {
-	int rc = FDS_SUCCESS;
+	int rc = 0;
 #ifdef _WIN32
 	DWORD acc = GENERIC_READ | GENERIC_WRITE;
 	DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE;
@@ -570,7 +570,7 @@ db_create(db **env)
 	VGMEMP_CREATE(e,0,0);
 	*env = e;
 	FDS_TRACE(("%p", e));
-	return FDS_SUCCESS;
+	return 0;
 }
 
 } // namespace fds
@@ -698,7 +698,7 @@ db_map(FDS_db *env, void *addr)
 	env->me_metas[0] = (FDS_meta *)METADATA(p);
 	env->me_metas[1] = (FDS_meta *)((char *)env->me_metas[0] + env->me_psize);
 
-	return FDS_SUCCESS;
+	return 0;
 }
 
 } // namespace fds::internal
@@ -748,7 +748,7 @@ db_set_mapsize(db *env, fds::size_t size)
 	if (env->me_psize)
 		env->me_maxpg = env->me_mapsize / env->me_psize;
 	FDS_TRACE(("%p, %" Yu"", env, size));
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Set the maximum number of named databases allowed in the environment.
@@ -762,7 +762,7 @@ db_set_max_tables(db *env, fds::tid dbs)
 		return EINVAL;
 	env->me_maxdbs = dbs + CORE_DBS;
 	FDS_TRACE(("%p, %u", env, dbs));
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Set the maximum number of concurrent reader slots in the lock table.
@@ -776,7 +776,7 @@ db_set_max_readers(db *env, unsigned int readers)
 		return EINVAL;
 	env->me_maxreaders = readers;
 	FDS_TRACE(("%p, %u", env, readers));
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Get the maximum number of reader slots configured for the environment.
@@ -788,7 +788,7 @@ db_get_max_readers(db *env, unsigned int *readers)
 	if (!env || !readers)
 		return EINVAL;
 	*readers = env->me_maxreaders;
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Set or clear runtime-changeable environment flags.
@@ -804,7 +804,7 @@ db_set_flags(db *env, unsigned int flag, int onoff)
 		env->me_flags |= flag;
 	else
 		env->me_flags &= ~flag;
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Get the current environment flags.
@@ -818,7 +818,7 @@ db_get_flags(db *env, unsigned int *arg)
 		return EINVAL;
 
 	*arg = env->me_flags & (CHANGEABLE|CHANGELESS);
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Store an arbitrary user-provided pointer in the environment for later retrieval.
@@ -831,7 +831,7 @@ db_set_userctx(db *env, void *ctx)
 	if (!env)
 		return EINVAL;
 	env->me_userctx = ctx;
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Retrieve the user-provided context pointer previously stored via db_set_userctx.
@@ -855,7 +855,7 @@ db_set_assert(db *env, fds::assert_func *func)
 #ifndef NDEBUG
 	env->me_assert_func = func;
 #endif
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Get the path that was used to open the environment.
@@ -869,7 +869,7 @@ db_get_path(db *env, const char **arg)
 		return EINVAL;
 
 	*arg = env->me_path;
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Get the file descriptor/handle for the database file.
@@ -883,7 +883,7 @@ db_get_fd(db *env, fds::filehandle_t *arg)
 		return EINVAL;
 
 	*arg = env->me_fd;
-	return FDS_SUCCESS;
+	return 0;
 }
 
 // Purpose: Get the maximum key size supported by this environment.
@@ -979,7 +979,7 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
 		dst->mn_alloced = 1;
 		dst->mn_len = need - 1;
 		dst->mn_val = result;
-		return FDS_SUCCESS;
+		return 0;
 	}
 }
 #endif /* defined(_WIN32) */
@@ -1020,7 +1020,7 @@ db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 		if (rc != Size) {
 			if (rc == 0 && off == 0)
 				return ENOENT;
-			rc = rc < 0 ? (int)ErrCode() : FDS_INVALID;
+			rc = rc < 0 ? (int)ErrCode() : static_cast<int>(fds::Error::Invalid);
 			DPRINTF(("read: %s", fds_strerror(rc)));
 			return rc;
 		}
@@ -1029,19 +1029,19 @@ db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 
 		if (!(p->mp_flags & to_uint16(PageFlags::Meta))) {
 			DPRINTF(("page %" Yu" not a meta page", p->mp_pgno));
-			return FDS_INVALID;
+			return static_cast<int>(fds::Error::Invalid);
 		}
 
 		FDS_meta *const m = (FDS_meta *)METADATA(p);
 		if (m->mm_magic != FDS_MAGIC) {
 			DPUTS("meta has invalid magic");
-			return FDS_INVALID;
+			return static_cast<int>(fds::Error::Invalid);
 		}
 
 		if (m->mm_version != FDS_DATA_VERSION) {
 			DPRINTF(("database is version %u, expected version %u",
 				m->mm_version, FDS_DATA_VERSION));
-			return FDS_VERSION_MISMATCH;
+			return static_cast<int>(fds::Error::VersionMismatch);
 		}
 
 		if (off == 0 || (prev ? m->mm_txnid < meta->mm_txnid : m->mm_txnid > meta->mm_txnid))
@@ -1109,7 +1109,7 @@ db_init_meta(FDS_db *env, FDS_meta *meta)
 	if (!rc)
 		rc = ErrCode();
 	else if ((unsigned)len == psize * NUM_METAS)
-		rc = FDS_SUCCESS;
+		rc = 0;
 	else
 		rc = ENOSPC;
 	free(p);
@@ -1147,7 +1147,7 @@ db_write_meta(FDS_txn* txn)
 		 */
 		if (env->me_txns)
 			env->me_txns->mti_txnid = txn->mt_txnid;
-		return FDS_SUCCESS;
+		return 0;
 	};
 
 	auto fail_exit = [&](int rc) {
@@ -1655,7 +1655,7 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
 		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & FDS_RDONLY)) {
-			return FDS_SUCCESS;
+			return 0;
 		}
 		return rc;
 	}
@@ -1668,7 +1668,7 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 #ifdef _WIN32
 		/* Windows TLS callbacks need help finding their TLS info. */
 		if (fds_tls_nkeys >= MAX_TLS_KEYS) {
-			return FDS_TLS_FULL;
+			return static_cast<int>(fds::Error::TlsFull);
 		}
 		fds_tls_keys[fds_tls_nkeys++] = env->me_txkey;
 #endif
@@ -1823,12 +1823,12 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 #endif
 		if (env->me_txns->mti_magic != FDS_MAGIC) {
 			DPUTS("lock region has invalid magic");
-			return FDS_INVALID;
+			return static_cast<int>(fds::Error::Invalid);
 		}
 		if (env->me_txns->mti_format != FDS_LOCK_FORMAT) {
 			DPRINTF(("lock region has format+version 0x%x, expected 0x%x",
 				env->me_txns->mti_format, FDS_LOCK_FORMAT));
-			return FDS_VERSION_MISMATCH;
+			return static_cast<int>(fds::Error::VersionMismatch);
 		}
 		int rc = ErrCode();
 		if (rc && rc != EACCES && rc != EAGAIN) {
@@ -1866,7 +1866,7 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 	env->me_wmutex->locked = &env->me_txns->mti_wlocked;
 #endif
 
-	return FDS_SUCCESS;
+	return 0;
 }
 
 /*============================================================================
@@ -1901,16 +1901,16 @@ db_open2(FDS_db *env, int prev)
 	if (!NtCreateSection) {
 		HMODULE const h = GetModuleHandleW(L"NTDLL.DLL");
 		if (!h)
-			return FDS_PROBLEM;
+			return static_cast<int>(fds::Error::Problem);
 		NtClose = (NtCloseFunc *)GetProcAddress(h, "NtClose");
 		if (!NtClose)
-			return FDS_PROBLEM;
+			return static_cast<int>(fds::Error::Problem);
 		NtMapViewOfSection = (NtMapViewOfSectionFunc *)GetProcAddress(h, "NtMapViewOfSection");
 		if (!NtMapViewOfSection)
-			return FDS_PROBLEM;
+			return static_cast<int>(fds::Error::Problem);
 		NtCreateSection = (NtCreateSectionFunc *)GetProcAddress(h, "NtCreateSection");
 		if (!NtCreateSection)
-			return FDS_PROBLEM;
+			return static_cast<int>(fds::Error::Problem);
 	}
 	env->ovs = 0;
 #endif /* _WIN32 */
@@ -2026,7 +2026,7 @@ db_open2(FDS_db *env, int prev)
 		if (flags & FDS_FIXEDMAP)
 			meta.mm_address = env->me_map;
 		const int initMetaRc = db_init_meta(env, &meta);
-		if (initMetaRc != FDS_SUCCESS) {
+		if (initMetaRc != 0) {
 			return initMetaRc;
 		}
 	}
@@ -2059,7 +2059,7 @@ db_open2(FDS_db *env, int prev)
 	}
 #endif
 
-	return FDS_SUCCESS;
+	return 0;
 }
 
 } // namespace fds::internal
@@ -2479,7 +2479,7 @@ table_stat0(FDS_db *env, FDS_dbi *db, fds::stat *arg)
 	arg->ms_overflow_pages = db->md_overflow_pages;
 	arg->ms_entries = db->md_entries;
 
-	return FDS_SUCCESS;
+	return 0;
 }
 
 } // namespace fds::internal
@@ -2522,7 +2522,7 @@ db_info(db *env, fds::dbinfo *arg)
 	arg->me_mapsize = env->me_mapsize;
 	arg->me_maxreaders = env->me_maxreaders;
 	arg->me_numreaders = env->me_txns ? env->me_txns->mti_numreaders : 0;
-	return FDS_SUCCESS;
+	return 0;
 }
 
 } // namespace fds
@@ -2653,7 +2653,7 @@ reader_check(db *env, int *dead)
 		return EINVAL;
 	if (dead)
 		*dead = 0;
-	return env->me_txns ? fds::internal::reader_check0(env, 0, dead) : FDS_SUCCESS;
+	return env->me_txns ? fds::internal::reader_check0(env, 0, dead) : 0;
 }
 
 } // namespace fds
@@ -2686,7 +2686,7 @@ reader_check0(FDS_db *env, int rlocked, int *dead)
 		return ENOMEM;
 	pids[0] = 0;
 	FDS_reader *const mr = env->me_txns->mti_readers;
-	int rc = FDS_SUCCESS;
+	int rc = 0;
 	int count = 0;
 	for (unsigned int i = 0; i < rdrs; i++) {
 		const FDS_PID_T pid = mr[i].mr_pid;
@@ -2741,7 +2741,7 @@ mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 {
 	if (rc == FDS_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */
-		rc = FDS_SUCCESS;
+		rc = 0;
 		const int rlocked = (mutex == env->me_rmutex);
 		if (!rlocked) {
 			/* Keep mti_txnid updated, otherwise next writer can
@@ -2753,7 +2753,7 @@ mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 			if (env->me_txn) {
 				env->me_flags |= FDS_FATAL_ERROR;
 				env->me_txn = nullptr;
-				rc = FDS_PANIC;
+				rc = static_cast<int>(fds::Error::Panic);
 			}
 		}
 		DPRINTF(("%cmutex owner died, %s", (rlocked ? 'r' : 'w'),
