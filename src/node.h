@@ -297,15 +297,6 @@ inline bool nodeIsDupData(const FDS_node* node) noexcept {
 using fds::internal::PGNO_TOPWORD;
 using fds::internal::INDXSIZE;
 using fds::internal::LEAFSIZE;
-using fds::internal::NODEPTR;
-using fds::internal::NODEKEY;
-using fds::internal::NODEDATA;
-using fds::internal::NODEPGNO;
-using fds::internal::NODEDSZ;
-using fds::internal::NODEKSZ;
-using fds::internal::LEAF2KEY;
-using fds::internal::FDS_GET_KEY;
-using fds::internal::FDS_GET_KEY2;
 
 // NodeFlags helper functions
 using fds::internal::hasFlag;
