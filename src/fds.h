@@ -1095,309 +1095,233 @@ int  txn_renew(txn *txn);
 /** Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project */
 #define mdb_close(env,dbi)				fds_table_close(env,dbi)
 
-	/** @brief Open a table in the database.
-	 *
-	 * A table handle denotes the name and parameters of a table,
-	 * independently of whether such a table exists.
-	 * The table handle may be discarded by calling #fds_table_close().
-	 * The old table handle is returned if the table was already open.
-	 * The handle may only be closed once.
-	 *
-	 * The table handle will be private to the current transaction until
-	 * the transaction is successfully committed. If the transaction is
-	 * aborted the handle will be closed automatically.
-	 * After a successful commit the handle will reside in the shared
-	 * database, and may be used by other transactions.
-	 *
-	 * This function must not be called from multiple concurrent
-	 * transactions in the same process. A transaction that uses
-	 * this function must finish (either commit or abort) before
-	 * any other transaction in the process may use this function.
-	 *
-	 * To use named tables (with name != NULL), #fds_db_set_max_tables()
-	 * must be called before opening the database.  Table names are
-	 * keys in the unnamed table, and may be read but not written.
-	 *
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] name The name of the table to open. If only a single
-	 * 	table is needed in the database, this value may be NULL.
-	 * @param[in] flags Special options for this table. This parameter
-	 * must be set to 0 or by bitwise OR'ing together one or more of the
-	 * values described here.
-	 * <ul>
-	 *	<li>#FDS_REVERSEKEY
-	 *		Keys are strings to be compared in reverse order, from the end
-	 *		of the strings to the beginning. By default, Keys are treated as strings and
-	 *		compared from beginning to end.
-	 *	<li>#FDS_DUPSORT
-	 *		Duplicate keys may be used in the table. (Or, from another perspective,
-	 *		keys may have multiple data items, stored in sorted order.) By default
-	 *		keys must be unique and may have only a single data item.
-	 *	<li>#FDS_INTEGERKEY
-	 *		Keys are binary integers in native byte order, either unsigned int
-	 *		or #fds_size_t, and will be sorted as such.
-	 *		(lmdb expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
-	 *		The keys must all be of the same size.
-	 *	<li>#FDS_DUPFIXED
-	 *		This flag may only be used in combination with #FDS_DUPSORT. This option
-	 *		tells the library that the data items for this table are all the same
-	 *		size, which allows further optimizations in storage and retrieval. When
-	 *		all data items are the same size, the #FDS_GET_MULTIPLE, #FDS_NEXT_MULTIPLE
-	 *		and #FDS_PREV_MULTIPLE cursor operations may be used to retrieve multiple
-	 *		items at once.
-	 *	<li>#FDS_INTEGERDUP
-	 *		This option specifies that duplicate data items are binary integers,
-	 *		similar to #FDS_INTEGERKEY keys.
-	 *	<li>#FDS_REVERSEDUP
-	 *		This option specifies that duplicate data items should be compared as
-	 *		strings in reverse order.
-	 *	<li>#FDS_CREATE
-	 *		Create the named table if it doesn't exist. This option is not
-	 *		allowed in a read-only transaction or a read-only database.
-	 * </ul>
-	 * @param[out] dbi Address where the new #FDS_tid handle will be stored
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_NOTFOUND - the specified table doesn't exist in the database
-	 *		and #FDS_CREATE was not specified.
-	 *	<li>#FDS_DBS_FULL - too many tables have been opened. See #fds_db_set_max_tables().
-	 * </ul>
-	 */
+// Purpose: Open a table in the database.
+// Public:
+//   A table handle denotes the name and parameters of a table, independently of
+//   whether such a table exists. The table handle may be discarded by calling
+//   fds_table_close(). The old table handle is returned if the table was already open.
+//   The handle may only be closed once.
+//
+//   The table handle will be private to the current transaction until the transaction
+//   is successfully committed. If the transaction is aborted the handle will be closed
+//   automatically. After a successful commit the handle will reside in the shared
+//   database, and may be used by other transactions.
+//
+//   This function must not be called from multiple concurrent transactions in the same
+//   process. A transaction that uses this function must finish (either commit or abort)
+//   before any other transaction in the process may use this function.
+//
+//   To use named tables (with name != NULL), fds_db_set_max_tables() must be called
+//   before opening the database. Table names are keys in the unnamed table, and may
+//   be read but not written.
+//
+//   Parameters:
+//     txn   - A transaction handle returned by fds_txn_begin()
+//     name  - The name of the table to open. If only a single table is needed in the
+//             database, this value may be NULL.
+//     flags - Special options for this table (0 or bitwise OR of):
+//             FDS_REVERSEKEY - Keys are strings compared in reverse order
+//             FDS_DUPSORT    - Duplicate keys may be used in the table
+//             FDS_INTEGERKEY - Keys are binary integers in native byte order
+//             FDS_DUPFIXED   - Data items are all the same size (requires FDS_DUPSORT)
+//             FDS_INTEGERDUP - Duplicate data items are binary integers
+//             FDS_REVERSEDUP - Duplicate data items compared in reverse order
+//             FDS_CREATE     - Create the named table if it doesn't exist
+//     dbi   - Address where the new FDS_tid handle will be stored
+//
+//   Returns: 0 on success, non-zero on failure
+//     FDS_NOTFOUND - The specified table doesn't exist and FDS_CREATE was not specified
+//     FDS_DBS_FULL - Too many tables have been opened (see fds_db_set_max_tables())
 int  table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 
-	/** @brief Retrieve statistics for a table.
-	 *
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[out] stat The address of an #FDS_stat structure
-	 * 	where the statistics will be copied
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Retrieve statistics for a table.
+// Public:
+//   Parameters:
+//     txn  - A transaction handle returned by fds_txn_begin()
+//     dbi  - A table handle returned by fds_table_open()
+//     stat - Address of an FDS_stat structure where the statistics will be copied
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  table_stat(txn *txn, tid dbi, stat *stat);
 
-	/** @brief Retrieve the flags for a table handle.
-	 *
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[out] flags Address where the flags will be returned.
-	 * @return A non-zero error value on failure and 0 on success.
-	 */
+// Purpose: Retrieve the flags for a table handle.
+// Public:
+//   Parameters:
+//     txn   - A transaction handle returned by fds_txn_begin()
+//     dbi   - A table handle returned by fds_table_open()
+//     flags - Address where the flags will be returned
+//   Returns: 0 on success, non-zero on failure
 int table_flags(txn *txn, tid dbi, unsigned int *flags);
 
-	/** @brief Close a table handle. Normally unnecessary. Use with care:
-	 *
-	 * This call is not mutex protected. Handles should only be closed by
-	 * a single thread, and only if no other threads are going to reference
-	 * the table handle or one of its cursors any further. Do not close
-	 * a handle if an existing transaction has modified its table.
-	 * Doing so can cause misbehavior from database corruption to errors
-	 * like FDS_BAD_VALSIZE (since the table name is gone).
-	 *
-	 * Closing a table handle is not necessary, but lets #fds_table_open()
-	 * reuse the handle value.  Usually it's better to set a bigger
-	 * #fds_db_set_max_tables(), unless that value would be large.
-	 *
-	 * @param[in] env A database handle returned by #fds_db_create()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 */
+// Purpose: Close a table handle. Normally unnecessary. Use with care.
+// Public:
+//   This call is not mutex protected. Handles should only be closed by a single
+//   thread, and only if no other threads are going to reference the table handle
+//   or one of its cursors any further. Do not close a handle if an existing
+//   transaction has modified its table. Doing so can cause misbehavior from
+//   database corruption to errors like FDS_BAD_VALSIZE (since the table name is gone).
+//
+//   Closing a table handle is not necessary, but lets fds_table_open() reuse the
+//   handle value. Usually it's better to set a bigger fds_db_set_max_tables(),
+//   unless that value would be large.
+//
+//   Parameters:
+//     env - A database handle returned by fds_db_create()
+//     dbi - A table handle returned by fds_table_open()
 void table_close(db *env, tid dbi);
 
-	/** @brief Empty or delete+close a table.
-	 *
-	 * See #fds_table_close() for restrictions about closing the table handle.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] del 0 to empty the table, 1 to delete it from the
-	 * database and close the table handle.
-	 * @return A non-zero error value on failure and 0 on success.
-	 */
+// Purpose: Empty or delete+close a table.
+// Public:
+//   See fds_table_close() for restrictions about closing the table handle.
+//   Parameters:
+//     txn - A transaction handle returned by fds_txn_begin()
+//     dbi - A table handle returned by fds_table_open()
+//     del - 0 to empty the table, 1 to delete it from the database and close the handle
+//   Returns: 0 on success, non-zero on failure
 int  table_drop(txn *txn, tid dbi, int del);
 
-	/** @brief Set a custom key comparison function for a table.
-	 *
-	 * The comparison function is called whenever it is necessary to compare a
-	 * key specified by the application with a key currently stored in the table.
-	 * If no comparison function is specified, and no special key flags were specified
-	 * with #fds_table_open(), the keys are compared lexically, with shorter keys collating
-	 * before longer keys.
-	 * @warning This function must be called before any data access functions are used,
-	 * otherwise data corruption may occur. The same comparison function must be used by every
-	 * program accessing the table, every time the table is used.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] cmp A #FDS_cmp_func function
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Set a custom key comparison function for a table.
+// Public:
+//   The comparison function is called whenever it is necessary to compare a key
+//   specified by the application with a key currently stored in the table. If no
+//   comparison function is specified, and no special key flags were specified with
+//   fds_table_open(), the keys are compared lexically, with shorter keys collating
+//   before longer keys.
+//
+//   WARNING: This function must be called before any data access functions are used,
+//   otherwise data corruption may occur. The same comparison function must be used
+//   by every program accessing the table, every time the table is used.
+//
+//   Parameters:
+//     txn - A transaction handle returned by fds_txn_begin()
+//     dbi - A table handle returned by fds_table_open()
+//     cmp - A FDS_cmp_func function
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
 
-	/** @brief Set a custom data comparison function for a #FDS_DUPSORT table.
-	 *
-	 * This comparison function is called whenever it is necessary to compare a data
-	 * item specified by the application with a data item currently stored in the table.
-	 * This function only takes effect if the table was opened with the #FDS_DUPSORT
-	 * flag.
-	 * If no comparison function is specified, and no special key flags were specified
-	 * with #fds_table_open(), the data items are compared lexically, with shorter items collating
-	 * before longer items.
-	 * @warning This function must be called before any data access functions are used,
-	 * otherwise data corruption may occur. The same comparison function must be used by every
-	 * program accessing the table, every time the table is used.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] cmp A #FDS_cmp_func function
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Set a custom data comparison function for a FDS_DUPSORT table.
+// Public:
+//   This comparison function is called whenever it is necessary to compare a data
+//   item specified by the application with a data item currently stored in the table.
+//   This function only takes effect if the table was opened with the FDS_DUPSORT flag.
+//   If no comparison function is specified, and no special key flags were specified
+//   with fds_table_open(), the data items are compared lexically, with shorter items
+//   collating before longer items.
+//
+//   WARNING: This function must be called before any data access functions are used,
+//   otherwise data corruption may occur. The same comparison function must be used
+//   by every program accessing the table, every time the table is used.
+//
+//   Parameters:
+//     txn - A transaction handle returned by fds_txn_begin()
+//     dbi - A table handle returned by fds_table_open()
+//     cmp - A FDS_cmp_func function
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
 
-	/** @brief Set a relocation function for a #FDS_FIXEDMAP table.
-	 *
-	 * @todo The relocation function is called whenever it is necessary to move the data
-	 * of an item to a different position in the table (e.g. through tree
-	 * balancing operations, shifts as a result of adds or deletes, etc.). It is
-	 * intended to allow address/position-dependent data items to be stored in
-	 * a table in a database opened with the #FDS_FIXEDMAP option.
-	 * Currently the relocation feature is unimplemented and setting
-	 * this function has no effect.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] rel A #FDS_rel_func function
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Set a relocation function for a FDS_FIXEDMAP table.
+// Public:
+//   The relocation function is called whenever it is necessary to move the data
+//   of an item to a different position in the table (e.g. through tree balancing
+//   operations, shifts as a result of adds or deletes, etc.). It is intended to
+//   allow address/position-dependent data items to be stored in a table in a
+//   database opened with the FDS_FIXEDMAP option.
+//
+//   NOTE: Currently the relocation feature is unimplemented and setting this
+//   function has no effect.
+//
+//   Parameters:
+//     txn - A transaction handle returned by fds_txn_begin()
+//     dbi - A table handle returned by fds_table_open()
+//     rel - A FDS_rel_func function
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 
-	/** @brief Set a context pointer for a #FDS_FIXEDMAP table's relocation function.
-	 *
-	 * See #fds_set_relfunc and #FDS_rel_func for more details.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] ctx An arbitrary pointer for whatever the application needs.
-	 * It will be passed to the callback function set by #fds_set_relfunc
-	 * as its \b relctx parameter whenever the callback is invoked.
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Set a context pointer for a FDS_FIXEDMAP table's relocation function.
+// Public:
+//   See fds_set_relfunc and FDS_rel_func for more details.
+//   Parameters:
+//     txn - A transaction handle returned by fds_txn_begin()
+//     dbi - A table handle returned by fds_table_open()
+//     ctx - An arbitrary pointer for whatever the application needs. It will be
+//           passed to the callback function set by fds_set_relfunc as its relctx
+//           parameter whenever the callback is invoked.
+//   Returns: 0 on success, non-zero on failure
+//     EINVAL - An invalid parameter was specified
 int  set_relctx(txn *txn, tid dbi, void *ctx);
 
-	/** @brief Get items from a table.
-	 *
-	 * This function retrieves key/data pairs from the table. The address
-	 * and length of the data associated with the specified \b key are returned
-	 * in the structure to which \b data refers.
-	 * If the table supports duplicate keys (#FDS_DUPSORT) then the
-	 * first data item for the key will be returned. Retrieval of other
-	 * items requires the use of #fds_cursor_get().
-	 *
-	 * @note The memory pointed to by the returned values is owned by the
-	 * database. The caller need not dispose of the memory, and may not
-	 * modify it in any way. For values returned in a read-only transaction
-	 * any modification attempts will cause a SIGSEGV.
-	 * @note Values returned from the database are valid only until a
-	 * subsequent update operation, or the end of the transaction.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] key The key to search for in the table
-	 * @param[out] data The data corresponding to the key
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_NOTFOUND - the key was not in the table.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Get items from a table.
+// Public:
+//   This function retrieves key/data pairs from the table. The address and length
+//   of the data associated with the specified key are returned in the structure to
+//   which data refers. If the table supports duplicate keys (FDS_DUPSORT) then the
+//   first data item for the key will be returned. Retrieval of other items requires
+//   the use of fds_cursor_get().
+//
+//   NOTE: The memory pointed to by the returned values is owned by the database.
+//   The caller need not dispose of the memory, and may not modify it in any way.
+//   For values returned in a read-only transaction any modification attempts will
+//   cause a SIGSEGV. Values returned from the database are valid only until a
+//   subsequent update operation, or the end of the transaction.
+//
+//   Parameters:
+//     txn  - A transaction handle returned by fds_txn_begin()
+//     dbi  - A table handle returned by fds_table_open()
+//     key  - The key to search for in the table
+//     data - [out] The data corresponding to the key
+//   Returns: 0 on success, non-zero on failure
+//     FDS_NOTFOUND - The key was not in the table
+//     EINVAL       - An invalid parameter was specified
 int  get(txn *txn, tid dbi, val *key, val *data);
 
-	/** @brief Store items into a table.
-	 *
-	 * This function stores key/data pairs in the table. The default behavior
-	 * is to enter the new key/data pair, replacing any previously existing key
-	 * if duplicates are disallowed, or adding a duplicate data item if
-	 * duplicates are allowed (#FDS_DUPSORT).
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] key The key to store in the table
-	 * @param[in,out] data The data to store
-	 * @param[in] flags Special options for this operation. This parameter
-	 * must be set to 0 or by bitwise OR'ing together one or more of the
-	 * values described here.
-	 * <ul>
-	 *	<li>#FDS_NODUPDATA - enter the new key/data pair only if it does not
-	 *		already appear in the table. This flag may only be specified
-	 *		if the table was opened with #FDS_DUPSORT. The function will
-	 *		return #FDS_KEYEXIST if the key/data pair already appears in the
-	 *		table.
-	 *	<li>#FDS_NOOVERWRITE - enter the new key/data pair only if the key
-	 *		does not already appear in the table. The function will return
-	 *		#FDS_KEYEXIST if the key already appears in the table, even if
-	 *		the table supports duplicates (#FDS_DUPSORT). The \b data
-	 *		parameter will be set to point to the existing item.
-	 *	<li>#FDS_RESERVE - reserve space for data of the given size, but
-	 *		don't copy the given data. Instead, return a pointer to the
-	 *		reserved space, which the caller can fill in later - before
-	 *		the next update operation or the transaction ends. This saves
-	 *		an extra memcpy if the data is being generated later.
-	 *		LMDB does nothing else with this memory, the caller is expected
-	 *		to modify all of the space requested. This flag must not be
-	 *		specified if the table was opened with #FDS_DUPSORT.
-	 *	<li>#FDS_APPEND - append the given key/data pair to the end of the
-	 *		table. This option allows fast bulk loading when keys are
-	 *		already known to be in the correct order. Loading unsorted keys
-	 *		with this flag will cause a #FDS_KEYEXIST error.
-	 *	<li>#FDS_APPENDDUP - as above, but for sorted dup data.
-	 * </ul>
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>#FDS_MAP_FULL - the database is full, see #fds_db_set_mapsize().
-	 *	<li>#FDS_TXN_FULL - the transaction has too many dirty pages.
-	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Store items into a table.
+// Public:
+//   This function stores key/data pairs in the table. The default behavior is to
+//   enter the new key/data pair, replacing any previously existing key if duplicates
+//   are disallowed, or adding a duplicate data item if duplicates are allowed (FDS_DUPSORT).
+//
+//   Parameters:
+//     txn   - A transaction handle returned by fds_txn_begin()
+//     dbi   - A table handle returned by fds_table_open()
+//     key   - The key to store in the table
+//     data  - [in,out] The data to store
+//     flags - Special options for this operation (0 or bitwise OR of):
+//             FDS_NODUPDATA   - Enter new key/data pair only if it doesn't exist
+//                               (requires FDS_DUPSORT, returns FDS_KEYEXIST if exists)
+//             FDS_NOOVERWRITE - Enter new key/data pair only if key doesn't exist
+//                               (returns FDS_KEYEXIST if exists, sets data to existing item)
+//             FDS_RESERVE     - Reserve space for data but don't copy it; returns pointer
+//                               to reserved space for caller to fill (not with FDS_DUPSORT)
+//             FDS_APPEND      - Append key/data pair to end (fast bulk loading for sorted keys)
+//             FDS_APPENDDUP   - As above, but for sorted dup data
+//   Returns: 0 on success, non-zero on failure
+//     FDS_MAP_FULL - The database is full (see fds_db_set_mapsize())
+//     FDS_TXN_FULL - The transaction has too many dirty pages
+//     EACCES       - Attempt to write in a read-only transaction
+//     EINVAL       - An invalid parameter was specified
 int  put(txn *txn, tid dbi, val *key, val *data,
 			    unsigned int flags);
 
-	/** @brief Delete items from a table.
-	 *
-	 * This function removes key/data pairs from the table.
-	 * If the table does not support sorted duplicate data items
-	 * (#FDS_DUPSORT) the data parameter is ignored.
-	 * If the table supports sorted duplicates and the data parameter
-	 * is NULL, all of the duplicate data items for the key will be
-	 * deleted. Otherwise, if the data parameter is non-NULL
-	 * only the matching data item will be deleted.
-	 * This function will return #FDS_NOTFOUND if the specified key/data
-	 * pair is not in the table.
-	 * @param[in] txn A transaction handle returned by #fds_txn_begin()
-	 * @param[in] dbi A table handle returned by #fds_table_open()
-	 * @param[in] key The key to delete from the table
-	 * @param[in] data The data to delete
-	 * @return A non-zero error value on failure and 0 on success. Some possible
-	 * errors are:
-	 * <ul>
-	 *	<li>EACCES - an attempt was made to write in a read-only transaction.
-	 *	<li>EINVAL - an invalid parameter was specified.
-	 * </ul>
-	 */
+// Purpose: Delete items from a table.
+// Public:
+//   This function removes key/data pairs from the table. If the table does not
+//   support sorted duplicate data items (FDS_DUPSORT) the data parameter is ignored.
+//   If the table supports sorted duplicates and the data parameter is NULL, all of
+//   the duplicate data items for the key will be deleted. Otherwise, if the data
+//   parameter is non-NULL only the matching data item will be deleted. This function
+//   will return FDS_NOTFOUND if the specified key/data pair is not in the table.
+//
+//   Parameters:
+//     txn  - A transaction handle returned by fds_txn_begin()
+//     dbi  - A table handle returned by fds_table_open()
+//     key  - The key to delete from the table
+//     data - The data to delete (NULL to delete all duplicates for the key)
+//   Returns: 0 on success, non-zero on failure
+//     EACCES - Attempt to write in a read-only transaction
+//     EINVAL - An invalid parameter was specified
 int  del(txn *txn, tid dbi, val *key, val *data);
 
 	/** @brief Create a cursor handle.
