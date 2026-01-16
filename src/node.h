@@ -293,20 +293,6 @@ inline bool nodeIsDupData(const FDS_node* node) noexcept {
 
 } // namespace fds::internal
 
-// NodeFlags helper functions
-using fds::internal::hasFlag;
-using fds::internal::hasNodeFlag;
-using fds::internal::toNodeFlags;
-using fds::internal::fromNodeFlags;
-using fds::internal::extractNodeFlags;
-using fds::internal::NODE_ADD_FLAGS_MASK;
-using fds::internal::getNodeFlags;
-using fds::internal::setNodeFlags;
-using fds::internal::nodeHasFlag;
-using fds::internal::nodeIsBigData;
-using fds::internal::nodeIsSubData;
-using fds::internal::nodeIsDupData;
-
 namespace fds::internal {
 
 /*============================================================================
