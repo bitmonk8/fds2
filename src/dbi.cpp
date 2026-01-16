@@ -257,7 +257,7 @@ fds_table_stat(FDS_txn *txn, FDS_tid dbi, FDS_stat *arg)
 
 	if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
 		FDS_cursor mc;
-		FDS_xcursor mx;
+		fds::internal::FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		cursor_init(&mc, txn, dbi, &mx);
 	}
