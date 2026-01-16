@@ -1,6 +1,6 @@
 // LMDB Meta Page Structures and Operations
 //
-// This header contains the database info structures (FDS_dbi),
+// This header contains the database info structures (fds::internal::FDS_dbi),
 // meta page structures (FDS_meta), database index constants,
 // and declarations for meta page functions.
 //
@@ -98,22 +98,19 @@ struct FDS_meta {
  * Meta Page Functions
  *
  * Note: Function implementations remain in mdb.cpp for now as they require
- * access to FDS_db which is not yet extracted. They will be moved to
- * mdb_meta.cpp when FDS_db is extracted to mdb_env.h.
+ * access to fds::db which is not yet extracted. They will be moved to
+ * mdb_meta.cpp when fds::db is extracted to mdb_env.h.
  *============================================================================*/
 
-/* Forward declaration - full definition in env.h */
-struct FDS_db;
-
 // Read the environment parameters of a DB environment from the meta pages
-int ESECT db_read_header(FDS_db *env, int prev, fds::internal::FDS_meta *meta);
+int ESECT db_read_header(fds::db *env, int prev, fds::internal::FDS_meta *meta);
 
 // Pick the meta page with the newest txnid (or oldest if FDS_PREVSNAPSHOT)
-fds::internal::FDS_meta *db_pick_meta(const FDS_db *env);
+fds::internal::FDS_meta *db_pick_meta(const fds::db *env);
 
 // Fill in most of the zeroed FDS_meta for an empty database environment
-void ESECT db_init_meta0(FDS_db *env, fds::internal::FDS_meta *meta);
+void ESECT db_init_meta0(fds::db *env, fds::internal::FDS_meta *meta);
 
 // Write the environment parameters of a freshly created DB environment
-int ESECT db_init_meta(FDS_db *env, fds::internal::FDS_meta *meta);
+int ESECT db_init_meta(fds::db *env, fds::internal::FDS_meta *meta);
 
