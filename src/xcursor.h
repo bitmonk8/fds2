@@ -1,14 +1,12 @@
-/** @file mdb_xcursor.h
- *	@brief LMDB XCursor (Sorted-Duplicate Cursor) Structures and Operations
- *
- *	This header contains the FDS_xcursor struct definition for sorted-dup
- *	record handling, xcursor macros (XCURSOR_INITED, XCURSOR_REFRESH),
- *	and declarations for xcursor initialization functions.
- *
- *	FDS_cursor is included via mdb_cursor.h, which provides the full
- *	struct definition needed since FDS_xcursor contains FDS_cursor as
- *	a full member (not a pointer).
- */
+// XCursor (Sorted-Duplicate Cursor) Structures and Operations
+//
+// This header contains the FDS_xcursor struct definition for sorted-dup
+// record handling, xcursor macros (XCURSOR_INITED, XCURSOR_REFRESH),
+// and declarations for xcursor initialization functions.
+//
+// FDS_cursor is included via cursor.h, which provides the full
+// struct definition needed since FDS_xcursor contains FDS_cursor as
+// a full member (not a pointer).
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -36,22 +34,20 @@
 
 namespace fds::internal {
 
-	/** Context for sorted-dup records.
-	 *	We could have gone to a fully recursive design, with arbitrarily
-	 *	deep nesting of sub-databases. But for now we only handle these
-	 *	levels - main DB, optional sub-DB, sorted-duplicate DB.
-	 */
+// Context for sorted-dup records
+// Design note: Could support arbitrarily deep nesting of sub-databases,
+// but currently only handles: main DB, optional sub-DB, sorted-duplicate DB.
 // Purpose: Container for nested cursor state when navigating sorted duplicate values
 // Public: Access via mc_xcursor from parent cursor; use XCURSOR_INITED macro to check validity
 // Internal: mx_cursor navigates dup sub-DB; parent's md_dcmp becomes mx_dbx.md_cmp for dup sorting
 struct FDS_xcursor {
-	/** A sub-cursor for traversing the Dup DB */
+	// Sub-cursor for traversing the Dup DB
 	FDS_cursor mx_cursor;
-	/** The database record for this Dup DB */
+	// Database record for this Dup DB
 	FDS_dbi	mx_db;
-	/**	The auxiliary DB record for this Dup DB */
+	// Auxiliary DB record for this Dup DB
 	FDS_dbx	mx_dbx;
-	/** The @ref mt_dbflag for this Dup DB */
+	// Database flags for this Dup DB (see mt_dbflag)
 	unsigned char mx_dbflag;
 };
 
@@ -61,14 +57,13 @@ struct FDS_xcursor {
  * XCursor Macros
  *============================================================================*/
 
-	/** Check if there is an inited xcursor */
+// Check if xcursor is initialized
 #define XCURSOR_INITED(mc) \
 	((mc)->mc_xcursor && ((mc)->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized))
 
-	/** Update the xcursor's sub-page pointer, if any, in \b mc.  Needed
-	 *	when the node which contains the sub-page may have moved.  Called
-	 *	with leaf page \b mp = mc->mc_pg[\b top].
-	 */
+// Update the xcursor's sub-page pointer, if any, in mc
+// Needed when the node which contains the sub-page may have moved
+// Called with leaf page mp = mc->mc_pg[top]
 #define XCURSOR_REFRESH(mc, top, mp) do { \
 	fds::internal::FDS_page *xr_pg = (mp); \
 	fds::internal::FDS_node *xr_node; \
@@ -84,33 +79,29 @@ struct FDS_xcursor {
 
 namespace fds::internal {
 
-/** Initial setup of a sorted-dups cursor.
- * Sorted duplicates are implemented as a sub-database for the given key.
- * The duplicate data items are actually keys of the sub-database.
- * Operations on the duplicate data items are performed using a sub-cursor
- * initialized when the sub-database is first accessed. This function does
- * the preliminary setup of the sub-cursor, filling in the fields that
- * depend only on the parent DB.
- * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
- */
+// Purpose: Initial setup of a sorted-dups cursor
+// Internal: Sorted duplicates are implemented as a sub-database for the given key.
+//           The duplicate data items are actually keys of the sub-database.
+//           Operations on the duplicate data items are performed using a sub-cursor
+//           initialized when the sub-database is first accessed. This function does
+//           the preliminary setup of the sub-cursor, filling in the fields that
+//           depend only on the parent DB.
+// Param mc: The main cursor whose sorted-dups cursor is to be initialized
 void xcursor_init0(FDS_cursor *mc);
 
-/** Final setup of a sorted-dups cursor.
- *	Sets up the fields that depend on the data from the main cursor.
- * @param[in] mc The main cursor whose sorted-dups cursor is to be initialized.
- * @param[in] node The data containing the #FDS_dbi record for the
- * sorted-dup database.
- */
+// Purpose: Final setup of a sorted-dups cursor
+// Internal: Sets up the fields that depend on the data from the main cursor
+// Param mc: The main cursor whose sorted-dups cursor is to be initialized
+// Param node: The data containing the FDS_dbi record for the sorted-dup database
 void xcursor_init1(FDS_cursor *mc, FDS_node *node);
 
-/** Fixup a sorted-dups cursor due to underlying update.
- *	Sets up some fields that depend on the data from the main cursor.
- *	Almost the same as init1, but skips initialization steps if the
- *	xcursor had already been used.
- * @param[in] mc The main cursor whose sorted-dups cursor is to be fixed up.
- * @param[in] src_mx The xcursor of an up-to-date cursor.
- * @param[in] new_dupdata True if converting from a non-DupData item.
- */
+// Purpose: Fixup a sorted-dups cursor due to underlying update
+// Internal: Sets up some fields that depend on the data from the main cursor.
+//           Almost the same as init1, but skips initialization steps if the
+//           xcursor had already been used.
+// Param mc: The main cursor whose sorted-dups cursor is to be fixed up
+// Param src_mx: The xcursor of an up-to-date cursor
+// Param new_dupdata: True if converting from a non-DupData item
 void xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata);
 
 } // namespace fds::internal
