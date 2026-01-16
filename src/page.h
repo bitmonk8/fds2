@@ -473,11 +473,6 @@ int page_search_root(FDS_cursor *mc, FDS_val *key, int modify);
 
 } // namespace fds::internal
 
-// Bring page search functions into global scope for backward compatibility
-using fds::internal::page_search;
-using fds::internal::page_search_lowest;
-using fds::internal::page_search_root;
-
 /*----------------------------------------------------------------------------
  * Page Merge/Split Functions
  * Note: page_merge and page_split are declared in btree.h
