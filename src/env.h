@@ -175,11 +175,6 @@ enum Pidlock_op {
 
 } // namespace fds::internal
 
-// Bring Pidlock_op and its values into global scope
-using fds::internal::Pidlock_op;
-using fds::internal::Pidset;
-using fds::internal::Pidcheck;
-
 namespace fds::internal {
 
 /*============================================================================
@@ -486,9 +481,6 @@ int reader_check0(FDS_db *env, int rlocked, int *dead);
  *============================================================================*/
 
 // Note: FDS_db is NOT in namespace - it's part of public API (declared in fds.h)
-// Other types (Pidlock_op, fds_fopen_type, FDS_name, etc.) are brought into
-// global scope near their definitions above.
-using fds::internal::FDS_metabuf;
 
 // Bring internal functions into global scope for backward compatibility
 using fds::internal::reader_pid;
