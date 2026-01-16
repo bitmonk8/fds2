@@ -104,7 +104,7 @@ static void byte(FDS_val *v)
 }
 
 /* Dump in BDB-compatible format */
-static int dumpit(FDS_txn *txn, FDS_tid dbi, char *name)
+static int dumpit(FDS_txn *txn, fds::tid dbi, char *name)
 {
 	unsigned int flags = 0;
 	int rc = fds_table_flags(txn, dbi, &flags);
@@ -246,7 +246,7 @@ int main(int argc, char *argv[])
 	char *const envname = argv[optind];
 	FDS_db *env = nullptr;
 	FDS_txn *txn = nullptr;
-	FDS_tid dbi = 0;
+	fds::tid dbi = 0;
 
 	int rc = fds_db_create(&env);
 	if (rc) {
@@ -288,7 +288,7 @@ int main(int argc, char *argv[])
 		}
 		while ((rc = fds_cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
 			char *str;
-			FDS_tid db2;
+			fds::tid db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			count++;

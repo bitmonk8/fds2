@@ -56,8 +56,8 @@ struct FDS_db {
 	unsigned int	me_maxreaders;	// Size of the reader table
 	// Max FDS_txninfo.mti_numreaders of interest to fds_db_close()
 	std::atomic<int>	me_close_readers;
-	FDS_tid		me_numdbs;		// Number of DBs opened
-	FDS_tid		me_maxdbs;		// Size of the DB table
+	fds::tid		me_numdbs;		// Number of DBs opened
+	fds::tid		me_maxdbs;		// Size of the DB table
 	FDS_PID_T	me_pid;		// Process ID of this env
 	char		*me_path;		// Path to the DB files
 	char		*me_map;		// The memory map of the data file

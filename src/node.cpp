@@ -610,7 +610,7 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 
 	{
 		/* Adjust other cursors pointing to mp */
-		const FDS_tid dbi = csrc->mc_dbi;
+		const fds::tid dbi = csrc->mc_dbi;
 		FDS_page *const mps = csrc->mc_pg[csrc->mc_top];
 		/* If we're adding on the left, bump others up */
 		if (fromleft) {

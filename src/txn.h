@@ -192,7 +192,7 @@ struct FDS_txn {
 #endif
 	// Number of DB records in use, or 0 when txn is finished.
 	// Only increments until txn finishes; not decremented when DB handles close.
-	FDS_tid		mt_numdbs;
+	fds::tid		mt_numdbs;
 
 	unsigned int	mt_flags;		// transaction flags (TxnFlags)
 	// dirty_list room: array size minus dirty pages visible to this txn.

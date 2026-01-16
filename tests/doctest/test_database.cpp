@@ -92,7 +92,7 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
 
     // Database handle is now invalid - trying to open again should create new
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
-    FDS_tid new_dbi{};
+    fds::tid new_dbi{};
     REQUIRE(fds_table_open(txn, "test_db", FDS_CREATE, &new_dbi) == FDS_SUCCESS);
 
     // New database should be empty
@@ -384,7 +384,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         FDS_txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) ==
                 FDS_SUCCESS);
-        FDS_tid dbi{};
+        fds::tid dbi{};
         REQUIRE(fds_table_open(txn, "custom_db", 0, &dbi) == FDS_SUCCESS);
         // Must set compare before accessing
         REQUIRE(fds_set_compare(txn, dbi, reverse_compare) == FDS_SUCCESS);

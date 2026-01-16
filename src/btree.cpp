@@ -158,7 +158,7 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		csrc->mc_db->md_branch_pages--;
 	{
 		/* Adjust other cursors pointing to mp */
-		const FDS_tid dbi = csrc->mc_dbi;
+		const fds::tid dbi = csrc->mc_dbi;
 		const unsigned int top = csrc->mc_top;
 
 		for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
@@ -242,7 +242,7 @@ rebalance(FDS_cursor *mc)
 			mc->mc_top = 0;
 			mc->mc_flags &= ~CursorFlags::Initialized;
 			{
-				const FDS_tid dbi = mc->mc_dbi;
+				const fds::tid dbi = mc->mc_dbi;
 
 				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
 					FDS_cursor *m3 = nullptr;
@@ -277,7 +277,7 @@ rebalance(FDS_cursor *mc)
 			}
 			{
 				/* Adjust other cursors pointing to mp */
-				const FDS_tid dbi = mc->mc_dbi;
+				const fds::tid dbi = mc->mc_dbi;
 
 				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
 					FDS_cursor *m3 = nullptr;
@@ -764,7 +764,7 @@ page_split(FDS_cursor *mc, FDS_val *newkey, FDS_val *newdata, pgno_t newpgno,
 
 	{
 		/* Adjust other cursors pointing to mp */
-		const FDS_tid dbi = mc->mc_dbi;
+		const fds::tid dbi = mc->mc_dbi;
 		nkeys = NUMKEYS(mp);
 
 		for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {

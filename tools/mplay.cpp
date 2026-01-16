@@ -329,7 +329,7 @@ void child()
 			void *ttxn = NULL;
 			unsigned int flags = 0;
 			unsigned int tdbi = 0;
-			FDS_tid dbi = 0;
+			fds::tid dbi = 0;
 			sscanf(ptr+SOFF("fds_table_open"), "%p, ", &ttxn);
 			char *dbname = strchr(ptr+SOFF("fds_table_open"), ',');
 			dbname += 2;

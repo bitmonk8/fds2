@@ -43,7 +43,7 @@ TEST_CASE("Opening sub-database without FDS_CREATE fails") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
-    FDS_tid dbi = 0;
+    fds::tid dbi = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
@@ -256,7 +256,7 @@ TEST_CASE("Multiple named sub-databases") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
     FDS_txn *txn = nullptr;
-    FDS_tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
+    fds::tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
@@ -309,7 +309,7 @@ TEST_CASE("FDS_MAXDBS limit enforcement") {
     TestEnv tenv(2, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
                  1);  // Only allow 2 named databases
     FDS_txn *txn = nullptr;
-    FDS_tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
+    fds::tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 

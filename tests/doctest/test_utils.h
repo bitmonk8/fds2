@@ -107,7 +107,7 @@ inline void remove_directory_recursive(const char *path) {
 template <const char *test_dir>
 struct TestEnv {
     FDS_db *env = nullptr;
-    FDS_tid dbi = 0;
+    fds::tid dbi = 0;
 
     /**
      * Create and configure LMDB environment.

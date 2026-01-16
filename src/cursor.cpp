@@ -64,7 +64,7 @@ int table_drop0(FDS_cursor *mc, int subs);
 // data: The data value to display.
 // buf: Buffer for the output string.
 // Returns the buffer containing the formatted string.
-char *dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
+char *dval(FDS_txn *txn, fds::tid dbi, FDS_val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -1335,7 +1335,7 @@ new_sub:
 		if (rc == 0) {
 			/* Adjust other cursors pointing to mp */
 			FDS_cursor *m2, *m3;
-			FDS_tid dbi = mc->mc_dbi;
+			fds::tid dbi = mc->mc_dbi;
 			unsigned i = mc->mc_top;
 			FDS_page *mp = mc->mc_pg[i];
 
@@ -1598,7 +1598,7 @@ namespace fds::internal {
 int
 cursor_del0(FDS_cursor *mc)
 {
-	const FDS_tid dbi = mc->mc_dbi;
+	const fds::tid dbi = mc->mc_dbi;
 	const indx_t ki = mc->mc_ki[mc->mc_top];
 	FDS_page *mp = mc->mc_pg[mc->mc_top];
 	node_del(mc, static_cast<int>(mc->mc_db->md_pad));
@@ -1705,7 +1705,7 @@ cursor_del0(FDS_cursor *mc)
 // Public: Not directly called; use fds_cursor_open for public API
 // Internal: Links to txn arrays (dbs, dbxs, dbflags); sets up xcursor for DUPSORT; handles stale DBs
 void
-cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
+cursor_init(FDS_cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx)
 {
 	mc->mc_next = nullptr;
 	mc->mc_backup = nullptr;
@@ -1738,7 +1738,7 @@ cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx)
 // Public: Returns FDS_SUCCESS with *ret set, EINVAL, ENOMEM, or FDS_BAD_TXN
 // Internal: Allocates cursor+xcursor together; links into txn->mt_cursors for write txns
 int
-fds_cursor_open(FDS_txn *txn, FDS_tid dbi, FDS_cursor **ret)
+fds_cursor_open(FDS_txn *txn, fds::tid dbi, FDS_cursor **ret)
 {
 	FDS_cursor	*mc;
 	size_t size = sizeof(FDS_cursor);
@@ -1867,7 +1867,7 @@ fds_cursor_txn(FDS_cursor *mc)
 
 // Purpose: Get database handle associated with cursor
 // Public: Returns mc_dbi index; undefined behavior if cursor is NULL
-FDS_tid
+fds::tid
 fds_cursor_tid(FDS_cursor *mc)
 {
 	return mc->mc_dbi;

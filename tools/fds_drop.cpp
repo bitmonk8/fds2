@@ -87,7 +87,7 @@ int main(int argc, char *argv[])
 	char *const envname = argv[optind];
 	FDS_db *env = nullptr;
 	FDS_txn *txn = nullptr;
-	FDS_tid dbi = 0;
+	fds::tid dbi = 0;
 
 	int rc = fds_db_create(&env);
 	if (rc) {

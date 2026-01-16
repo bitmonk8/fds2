@@ -379,7 +379,7 @@ int main(int argc, char *argv[])
 	FDS_db *env = nullptr;
 	FDS_txn *txn = nullptr;
 	FDS_cursor *mc = nullptr;
-	FDS_tid dbi = 0;
+	fds::tid dbi = 0;
 	FDS_val prevk;
 
 	int rc = fds_db_create(&env);

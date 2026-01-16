@@ -464,7 +464,7 @@ namespace fds::internal {
 void
 dbis_update(FDS_txn *txn, int keep)
 {
-	const FDS_tid n = txn->mt_numdbs;
+	const fds::tid n = txn->mt_numdbs;
 	FDS_db *const env = txn->mt_env;
 	unsigned char *const tdbflags = txn->mt_dbflags;
 
@@ -859,7 +859,7 @@ txn_commit_inner(FDS_txn *txn)
 		cursor_init(&mc, txn, MAIN_TID, nullptr);
 		FDS_val data;
 		data.mv_size = sizeof(FDS_dbi);
-		for (FDS_tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
+		for (fds::tid dbi = CORE_DBS; dbi < txn->mt_numdbs; dbi++) {
 			if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Dirty)) {
 				if (TXN_DBI_CHANGED(txn, dbi)) {
 					txn_abort_inner(txn);

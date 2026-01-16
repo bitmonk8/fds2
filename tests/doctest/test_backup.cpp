@@ -46,7 +46,7 @@ void cleanup_copy_dirs() {
 }
 
 // Helper to populate database with test data
-void populate_db(FDS_db *env, FDS_tid dbi, int count) {
+void populate_db(FDS_db *env, fds::tid dbi, int count) {
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(env, nullptr, 0, &txn) == FDS_SUCCESS);
 
@@ -76,7 +76,7 @@ void verify_copy(const char *copy_path, int expected_count) {
     FDS_txn *txn = nullptr;
     REQUIRE(fds_txn_begin(copy_env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_tid dbi{};
+    fds::tid dbi{};
     REQUIRE(fds_table_open(txn, nullptr, 0, &dbi) == FDS_SUCCESS);
 
     FDS_stat stat{};

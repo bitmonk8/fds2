@@ -57,8 +57,8 @@ namespace fds::internal {
  *============================================================================*/
 
 // Built-in database indices in mm_dbs[] array
-constexpr FDS_tid FREE_TID = 0;	// Handle for the DB used to track free pages
-constexpr FDS_tid MAIN_TID = 1;	// Handle for the default DB
+constexpr fds::tid FREE_TID = 0;	// Handle for the DB used to track free pages
+constexpr fds::tid MAIN_TID = 1;	// Handle for the default DB
 constexpr int CORE_DBS = 2;		// Number of DBs in metapage (free and main)
 
 constexpr int NUM_METAS = 2;	// Number of meta pages

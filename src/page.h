@@ -293,7 +293,7 @@ namespace fds::internal {
 struct FDS_xcursor;  // Forward declaration
 
 int cursor_push(FDS_cursor *mc, FDS_page *mp);
-void cursor_init(FDS_cursor *mc, FDS_txn *txn, FDS_tid dbi, FDS_xcursor *mx);
+void cursor_init(FDS_cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx);
 } // namespace fds::internal
 
 // Backward compatibility using declarations for cursor functions

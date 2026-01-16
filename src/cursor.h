@@ -162,7 +162,7 @@ struct FDS_cursor {
 	FDS_cursor	*mc_backup;    // Backup of the original cursor if this cursor is a shadow
 	struct fds::internal::FDS_xcursor	*mc_xcursor;  // Context used for databases with DUPSORT, otherwise NULL
 	FDS_txn		*mc_txn;       // The transaction that owns this cursor
-	FDS_tid		mc_dbi;        // The database handle this cursor operates on
+	fds::tid		mc_dbi;        // The database handle this cursor operates on
 	fds::internal::FDS_dbi		*mc_db;   // The database record for this cursor
 	FDS_dbx		*mc_dbx;       // The database auxiliary record for this cursor
 	unsigned char	*mc_dbflag;    // The mt_dbflag for this database

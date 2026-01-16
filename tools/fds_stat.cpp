@@ -116,7 +116,7 @@ int main(int argc, char *argv[])
 
 	// Declare variables that must survive goto jumps before the first goto
 	FDS_txn *txn = nullptr;
-	FDS_tid dbi = 0;
+	fds::tid dbi = 0;
 	FDS_stat mst;
 
 	rc = fds_db_open(env, envname, envflags | FDS_RDONLY, 0664);
@@ -242,7 +242,7 @@ int main(int argc, char *argv[])
 			char *const str = static_cast<char *>(malloc(key.mv_size+1));
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			FDS_tid subDb = 0;
+			fds::tid subDb = 0;
 			rc = mdb_open(txn, str, 0, &subDb);
 			if (rc == FDS_SUCCESS)
 				printf("Status of %s\n", str);

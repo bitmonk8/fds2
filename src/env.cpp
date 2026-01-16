@@ -138,7 +138,7 @@ namespace {
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 char *
-dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf)
+dval(FDS_txn *txn, fds::tid dbi, FDS_val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & FDS_DUPSORT) {
 		dkey(data, buf+1);
@@ -250,7 +250,7 @@ void audit(FDS_txn *txn)
 	fds_tassert(txn, rc == FDS_NOTFOUND);
 
 	FDS_ID count = 0;
-	for (FDS_tid i = 0; i < txn->mt_numdbs; i++) {
+	for (fds::tid i = 0; i < txn->mt_numdbs; i++) {
 		FDS_xcursor mx;
 		if (!(txn->mt_dbflags[i] & static_cast<unsigned char>(DbStateFlags::Valid)))
 			continue;
@@ -736,7 +736,7 @@ fds_db_set_mapsize(FDS_db *env, fds::size_t size)
 //         Value of 0 means only the main unnamed database is available.
 // Internal: Adds CORE_DBS (2) to requested count for internal FREE_TID and MAIN_TID.
 int ESECT
-fds_db_set_max_tables(FDS_db *env, FDS_tid dbs)
+fds_db_set_max_tables(FDS_db *env, fds::tid dbs)
 {
 	if (env->me_map)
 		return EINVAL;

@@ -47,7 +47,7 @@ TEST_CASE("fds_cursor_tid returns the cursor's database handle") {
     FDS_cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
-    const FDS_tid returned_dbi = fds_cursor_tid(cursor);
+    const fds::tid returned_dbi = fds_cursor_tid(cursor);
     CHECK(returned_dbi == tenv.dbi);
 
     fds_cursor_close(cursor);
