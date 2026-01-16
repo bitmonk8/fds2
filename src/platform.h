@@ -19,7 +19,7 @@
 #include "internal.h"
 
 /* Forward declarations needed for platform functions */
-struct FDS_db;
+/* Note: fds::db type is available via internal.h -> fds.h */
 
 /*============================================================================
  * Windows NT API Declarations
@@ -194,7 +194,7 @@ typedef pthread_mutex_t *fds_mutexref_t;
 // Handle LOCK_MUTEX0() failure. Try to repair the lock file if owner died.
 // Returns 0 on success with mutex locked, or an error code on failure.
 namespace fds::internal {
-int mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc);
+int mutex_failed(fds::db *env, fds_mutexref_t mutex, int rc);
 } // namespace fds::internal
 #else
 #define LOCK_MUTEX(rc, env, mutex) ((rc) = LOCK_MUTEX0(mutex))
