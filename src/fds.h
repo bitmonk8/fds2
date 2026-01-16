@@ -168,7 +168,7 @@ namespace fds {
 extern "C" {
 #endif
 
-/** Unix permissions for creating files, or dummy definition for Windows */
+// Unix permissions for creating files, or dummy definition for Windows
 #ifdef _MSC_VER
 typedef	int	mode_t;
 #else
@@ -178,391 +178,396 @@ typedef	::mode_t	mode_t;
 #ifdef _WIN32
 # define FDS_FMT_Z	"I"
 #else
-# define FDS_FMT_Z	"z"			/**< printf/scanf format modifier for size_t */
+// printf/scanf format modifier for size_t
+# define FDS_FMT_Z	"z"
 #endif
 
 #ifndef FDS_VL32
-/** Unsigned type used for mapsize, entry counts and page/transaction IDs.
- *
- *	It is normally size_t, hence the name. Defining FDS_VL32 makes it
- *	uint64_t, but do not try this unless you know what you are doing.
- */
+// Unsigned type used for mapsize, entry counts and page/transaction IDs.
+//
+// It is normally size_t, hence the name. Defining FDS_VL32 makes it
+// uint64_t, but do not try this unless you know what you are doing.
 typedef ::size_t	size_t;
-# define FDS_SIZE_MAX	SIZE_MAX	/**< max #fds::size_t */
-/** #fds::size_t printf formats, \b t = one of [diouxX] without quotes */
+// max fds::size_t
+# define FDS_SIZE_MAX	SIZE_MAX
+// fds::size_t printf formats, t = one of [diouxX] without quotes
 # define FDS_PRIy(t)	FDS_FMT_Z #t
-/** #fds::size_t scanf formats, \b t = one of [dioux] without quotes */
+// fds::size_t scanf formats, t = one of [dioux] without quotes
 # define FDS_SCNy(t)	FDS_FMT_Z #t
 #else
 typedef uint64_t	size_t;
 # define FDS_SIZE_MAX	UINT64_MAX
 # define FDS_PRIy(t)	PRI##t##64
 # define FDS_SCNy(t)	SCN##t##64
-# define db_create	db_create_vl32	/**< Prevent mixing with non-VL32 builds */
+// Prevent mixing with non-VL32 builds
+# define db_create	db_create_vl32
 #endif
 
-/** An abstraction for a file handle.
- *	On POSIX systems file handles are small integers. On Windows
- *	they're opaque pointers.
- */
+// An abstraction for a file handle.
+// On POSIX systems file handles are small integers. On Windows
+// they're opaque pointers.
 #ifdef _WIN32
 typedef	void *filehandle_t;
 #else
 typedef int filehandle_t;
 #endif
 
-/** @defgroup fds FDS API
- *	@{
- *	@brief OpenLDAP Lightning Memory-Mapped Database Manager
- */
-/** @defgroup Version Version Macros
- *	@{
- */
-/** Library major version */
+// --- FDS API ---
+// OpenLDAP Lightning Memory-Mapped Database Manager
+
+// --- Version Macros ---
+
+// Library major version
 #define FDS_VERSION_MAJOR	0
-/** Library minor version */
+// Library minor version
 #define FDS_VERSION_MINOR	9
-/** Library patch version */
+// Library patch version
 #define FDS_VERSION_PATCH	70
-/** The release date of this library version */
+// The release date of this library version
 #define FDS_VERSION_DATE	"December 19, 2015"
 
 #ifdef __cplusplus
-/** Library major version (constexpr) */
+// Library major version (constexpr)
 constexpr int FDS_VERSION_MAJOR_VAL = FDS_VERSION_MAJOR;
-/** Library minor version (constexpr) */
+// Library minor version (constexpr)
 constexpr int FDS_VERSION_MINOR_VAL = FDS_VERSION_MINOR;
-/** Library patch version (constexpr) */
+// Library patch version (constexpr)
 constexpr int FDS_VERSION_PATCH_VAL = FDS_VERSION_PATCH;
-/** The release date of this library version (constexpr) */
+// The release date of this library version (constexpr)
 constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 #endif
 
-/** Combine args a,b,c into a single integer for easy version comparisons */
+// Combine args a,b,c into a single integer for easy version comparisons
 #define FDS_VERINT(a,b,c)	(((a) << 24) | ((b) << 16) | (c))
 
-/** The full library version as a single integer */
+// The full library version as a single integer
 #define FDS_VERSION_FULL	\
 	FDS_VERINT(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH)
 
-/** A stringifier for the version info */
+// A stringifier for the version info
 #define FDS_VERSTR(a,b,c,d)	"LMDB " #a "." #b "." #c ": (" d ")"
 
-/** A helper for the stringifier macro */
+// A helper for the stringifier macro
 #define FDS_VERFOO(a,b,c,d)	FDS_VERSTR(a,b,c,d)
 
-/** The full library version as a C string */
+// The full library version as a C string
 #define	FDS_VERSION_STRING	\
 	FDS_VERFOO(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH,FDS_VERSION_DATE)
-/**	@} */
 
-/** @brief Opaque structure for a database.
- *
- * A database supports multiple tables, all residing in the same
- * shared-memory map.
- */
+// Opaque structure for a database.
+//
+// A database supports multiple tables, all residing in the same
+// shared-memory map.
 typedef struct FDS_db db;
 
-/** @brief Opaque structure for a transaction handle.
- *
- * All database operations require a transaction handle. Transactions may be
- * read-only or read-write.
- */
+// Opaque structure for a transaction handle.
+//
+// All database operations require a transaction handle. Transactions may be
+// read-only or read-write.
 typedef struct FDS_txn txn;
 
-/** @brief A handle for an individual table in the database. */
+// A handle for an individual table in the database.
 typedef unsigned int	tid;
 
-/** @brief Opaque structure for navigating through a database */
+// Opaque structure for navigating through a database
 typedef struct FDS_cursor cursor;
 
-/** @brief Generic structure used for passing keys and data in and out
- * of the database.
- *
- * Values returned from the database are valid only until a subsequent
- * update operation, or the end of the transaction. Do not modify or
- * free them, they commonly point into the database itself.
- *
- * Key sizes must be between 1 and #fds::db_get_max_keysize() inclusive.
- * The same applies to data sizes in databases with the #FDS_DUPSORT flag.
- * Other data items can in theory be from 0 to 0xffffffff bytes long.
- */
+// Generic structure used for passing keys and data in and out of the database.
+//
+// Values returned from the database are valid only until a subsequent
+// update operation, or the end of the transaction. Do not modify or
+// free them, they commonly point into the database itself.
+//
+// Key sizes must be between 1 and fds::db_get_max_keysize() inclusive.
+// The same applies to data sizes in databases with the FDS_DUPSORT flag.
+// Other data items can in theory be from 0 to 0xffffffff bytes long.
 struct val {
-	::size_t	 mv_size;	/**< size of the data item */
-	void		*mv_data;	/**< address of the data item */
+	// size of the data item
+	::size_t	 mv_size;
+	// address of the data item
+	void		*mv_data;
 };
 
-/** @brief A callback function used to compare two keys in a database */
+// A callback function used to compare two keys in a database
 typedef int  (cmp_func)(const val *a, const val *b);
 
-/** @brief A callback function used to relocate a position-dependent data item
- * in a fixed-address database.
- *
- * The \b newptr gives the item's desired address in
- * the memory map, and \b oldptr gives its previous address. The item's actual
- * data resides at the address in \b item.  This callback is expected to walk
- * through the fields of the record in \b item and modify any
- * values based at the \b oldptr address to be relative to the \b newptr address.
- * @param[in,out] item The item that is to be relocated.
- * @param[in] oldptr The previous address.
- * @param[in] newptr The new address to relocate to.
- * @param[in] relctx An application-provided context, set by #fds::set_relctx().
- * @todo This feature is currently unimplemented.
- */
+// A callback function used to relocate a position-dependent data item
+// in a fixed-address database.
+//
+// The newptr gives the item's desired address in the memory map, and oldptr
+// gives its previous address. The item's actual data resides at the address
+// in item. This callback is expected to walk through the fields of the record
+// in item and modify any values based at the oldptr address to be relative
+// to the newptr address.
+//
+// Parameters:
+//   item   - [in,out] The item that is to be relocated.
+//   oldptr - [in] The previous address.
+//   newptr - [in] The new address to relocate to.
+//   relctx - [in] An application-provided context, set by fds::set_relctx().
+//
+// Note: This feature is currently unimplemented.
 typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 
-/** @defgroup	fds_db	Database Flags
- *	@{
- */
-	/** mmap at a fixed address (experimental) */
+// --- Database Flags ---
+
+// mmap at a fixed address (experimental)
 #define FDS_FIXEDMAP	0x01
-	/** no database directory */
+// no database directory
 #define FDS_NOSUBDIR	0x4000
-	/** don't fsync after commit */
+// don't fsync after commit
 #define FDS_NOSYNC		0x10000
-	/** read only */
+// read only
 #define FDS_RDONLY		0x20000
-	/** don't fsync metapage after commit */
+// don't fsync metapage after commit
 #define FDS_NOMETASYNC		0x40000
-	/** use writable mmap */
+// use writable mmap
 #define FDS_WRITEMAP		0x80000
-	/** use asynchronous msync when #FDS_WRITEMAP is used */
+// use asynchronous msync when FDS_WRITEMAP is used
 #define FDS_MAPASYNC		0x100000
-	/** tie reader locktable slots to #FDS_txn objects instead of to threads */
+// tie reader locktable slots to FDS_txn objects instead of to threads
 #define FDS_NOTLS		0x200000
-	/** don't do any locking, caller must manage their own locks */
+// don't do any locking, caller must manage their own locks
 #define FDS_NOLOCK		0x400000
-	/** don't do readahead (no effect on Windows) */
+// don't do readahead (no effect on Windows)
 #define FDS_NORDAHEAD	0x800000
-	/** don't initialize malloc'd memory before writing to datafile */
+// don't initialize malloc'd memory before writing to datafile
 #define FDS_NOMEMINIT	0x1000000
-	/** use the previous snapshot rather than the latest one */
+// use the previous snapshot rather than the latest one
 #define FDS_PREVSNAPSHOT	0x2000000
-/** @} */
 
-/**	@defgroup	fds_table_open	Database Flags
- *	@{
- */
-	/** use reverse string keys */
+// --- Table Open Flags ---
+
+// use reverse string keys
 #define FDS_REVERSEKEY	0x02
-	/** use sorted duplicates */
+// use sorted duplicates
 #define FDS_DUPSORT		0x04
-	/** numeric keys in native byte order, either unsigned int or #fds_size_t.
-	 *	(lmdb expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
-	 *  The keys must all be of the same size. */
+// numeric keys in native byte order, either unsigned int or fds_size_t.
+// (lmdb expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
+// The keys must all be of the same size.
 #define FDS_INTEGERKEY	0x08
-	/** with #FDS_DUPSORT, sorted dup items have fixed size */
+// with FDS_DUPSORT, sorted dup items have fixed size
 #define FDS_DUPFIXED	0x10
-	/** with #FDS_DUPSORT, dups are #FDS_INTEGERKEY-style integers */
+// with FDS_DUPSORT, dups are FDS_INTEGERKEY-style integers
 #define FDS_INTEGERDUP	0x20
-	/** with #FDS_DUPSORT, use reverse string dups */
+// with FDS_DUPSORT, use reverse string dups
 #define FDS_REVERSEDUP	0x40
-	/** create DB if not already existing */
+// create DB if not already existing
 #define FDS_CREATE		0x40000
-/** @} */
 
-/**	@defgroup fds_put	Write Flags
- *	@{
- */
-/** For put: Don't write if the key already exists. */
+// --- Write Flags ---
+
+// For put: Don't write if the key already exists.
 #define FDS_NOOVERWRITE	0x10
-/** Only for #FDS_DUPSORT<br>
- * For put: don't write if the key and data pair already exist.<br>
- * For fds_cursor_del: remove all duplicate data items.
- */
+// Only for FDS_DUPSORT
+// For put: don't write if the key and data pair already exist.
+// For fds_cursor_del: remove all duplicate data items.
 #define FDS_NODUPDATA	0x20
-/** For fds_cursor_put: overwrite the current key/data pair */
+// For fds_cursor_put: overwrite the current key/data pair
 #define FDS_CURRENT	0x40
-/** For put: Just reserve space for data, don't copy it. Return a
- * pointer to the reserved space.
- */
+// For put: Just reserve space for data, don't copy it. Return a
+// pointer to the reserved space.
 #define FDS_RESERVE	0x10000
-/** Data is being appended, don't split full pages. */
+// Data is being appended, don't split full pages.
 #define FDS_APPEND	0x20000
-/** Duplicate data is being appended, don't split full pages. */
+// Duplicate data is being appended, don't split full pages.
 #define FDS_APPENDDUP	0x40000
-/** Store multiple data items in one call. Only for #FDS_DUPFIXED. */
+// Store multiple data items in one call. Only for FDS_DUPFIXED.
 #define FDS_MULTIPLE	0x80000
-/*	@} */
 
-/**	@defgroup fds_copy	Copy Flags
- *	@{
- */
-/** Compacting copy: Omit free space from copy, and renumber all
- * pages sequentially.
- */
+// --- Copy Flags ---
+
+// Compacting copy: Omit free space from copy, and renumber all
+// pages sequentially.
 #define FDS_CP_COMPACT	0x01
-/*	@} */
 
-/** @brief Cursor Get operations.
- *
- *	This is the set of all operations for retrieving data
- *	using a cursor.
- */
+// Cursor Get operations.
+//
+// This is the set of all operations for retrieving data using a cursor.
 typedef enum cursor_op {
-	FIRST,				/**< Position at first key/data item */
-	FIRST_DUP,			/**< Position at first data item of current key.
-								Only for #FDS_DUPSORT */
-	GET_BOTH,			/**< Position at key/data pair. Only for #FDS_DUPSORT */
-	GET_BOTH_RANGE,		/**< position at key, nearest data. Only for #FDS_DUPSORT */
-	GET_CURRENT,		/**< Return key/data at current cursor position */
-	GET_MULTIPLE,		/**< Return up to a page of duplicate data items
-								from current cursor position. Move cursor to prepare
-								for #fds::NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
-	LAST,				/**< Position at last key/data item */
-	LAST_DUP,			/**< Position at last data item of current key.
-								Only for #FDS_DUPSORT */
-	NEXT,				/**< Position at next data item */
-	NEXT_DUP,			/**< Position at next data item of current key.
-								Only for #FDS_DUPSORT */
-	NEXT_MULTIPLE,		/**< Return up to a page of duplicate data items
-								from next cursor position. Move cursor to prepare
-								for #fds::NEXT_MULTIPLE. Only for #FDS_DUPFIXED */
-	NEXT_NODUP,			/**< Position at first data item of next key */
-	PREV,				/**< Position at previous data item */
-	PREV_DUP,			/**< Position at previous data item of current key.
-								Only for #FDS_DUPSORT */
-	PREV_NODUP,			/**< Position at last data item of previous key */
-	SET,				/**< Position at specified key */
-	SET_KEY,			/**< Position at specified key, return key + data */
-	SET_RANGE,			/**< Position at first key greater than or equal to specified key. */
-	PREV_MULTIPLE		/**< Position at previous page and return up to
-								a page of duplicate data items. Only for #FDS_DUPFIXED */
+	// Position at first key/data item
+	FIRST,
+	// Position at first data item of current key. Only for FDS_DUPSORT
+	FIRST_DUP,
+	// Position at key/data pair. Only for FDS_DUPSORT
+	GET_BOTH,
+	// position at key, nearest data. Only for FDS_DUPSORT
+	GET_BOTH_RANGE,
+	// Return key/data at current cursor position
+	GET_CURRENT,
+	// Return up to a page of duplicate data items from current cursor position.
+	// Move cursor to prepare for NEXT_MULTIPLE. Only for FDS_DUPFIXED
+	GET_MULTIPLE,
+	// Position at last key/data item
+	LAST,
+	// Position at last data item of current key. Only for FDS_DUPSORT
+	LAST_DUP,
+	// Position at next data item
+	NEXT,
+	// Position at next data item of current key. Only for FDS_DUPSORT
+	NEXT_DUP,
+	// Return up to a page of duplicate data items from next cursor position.
+	// Move cursor to prepare for NEXT_MULTIPLE. Only for FDS_DUPFIXED
+	NEXT_MULTIPLE,
+	// Position at first data item of next key
+	NEXT_NODUP,
+	// Position at previous data item
+	PREV,
+	// Position at previous data item of current key. Only for FDS_DUPSORT
+	PREV_DUP,
+	// Position at last data item of previous key
+	PREV_NODUP,
+	// Position at specified key
+	SET,
+	// Position at specified key, return key + data
+	SET_KEY,
+	// Position at first key greater than or equal to specified key.
+	SET_RANGE,
+	// Position at previous page and return up to a page of duplicate data items.
+	// Only for FDS_DUPFIXED
+	PREV_MULTIPLE
 } cursor_op;
 
-/** @defgroup  errors	Return Codes
- *
- *	BerkeleyDB uses -30800 to -30999, we'll go under them
- *	@{
- */
+// --- Return Codes ---
+//
+// BerkeleyDB uses -30800 to -30999, we'll go under them
+
 #ifdef __cplusplus
-/** @brief Strongly-typed error codes for LMDB operations */
+// Strongly-typed error codes for LMDB operations
 enum class error : int {
-	/** Successful result */
+	// Successful result
 	Success = 0,
-	/** key/data pair already exists */
+	// key/data pair already exists
 	KeyExist = -30799,
-	/** key/data pair not found (EOF) */
+	// key/data pair not found (EOF)
 	NotFound = -30798,
-	/** Requested page not found - this usually indicates corruption */
+	// Requested page not found - this usually indicates corruption
 	PageNotFound = -30797,
-	/** Located page was wrong type */
+	// Located page was wrong type
 	Corrupted = -30796,
-	/** Update of meta page failed or database had fatal error */
+	// Update of meta page failed or database had fatal error
 	Panic = -30795,
-	/** Database version mismatch */
+	// Database version mismatch
 	VersionMismatch = -30794,
-	/** File is not a valid LMDB file */
+	// File is not a valid LMDB file
 	Invalid = -30793,
-	/** Database mapsize reached */
+	// Database mapsize reached
 	MapFull = -30792,
-	/** Database max tables reached */
+	// Database max tables reached
 	DbsFull = -30791,
-	/** Database maxreaders reached */
+	// Database maxreaders reached
 	ReadersFull = -30790,
-	/** Too many TLS keys in use - Windows only */
+	// Too many TLS keys in use - Windows only
 	TlsFull = -30789,
-	/** Txn has too many dirty pages */
+	// Txn has too many dirty pages
 	TxnFull = -30788,
-	/** Cursor stack too deep - internal error */
+	// Cursor stack too deep - internal error
 	CursorFull = -30787,
-	/** Page has not enough space - internal error */
+	// Page has not enough space - internal error
 	PageFull = -30786,
-	/** Database contents grew beyond database mapsize */
+	// Database contents grew beyond database mapsize
 	MapResized = -30785,
-	/** Operation and DB incompatible, or DB type changed */
+	// Operation and DB incompatible, or DB type changed
 	Incompatible = -30784,
-	/** Invalid reuse of reader locktable slot */
+	// Invalid reuse of reader locktable slot
 	BadRslot = -30783,
-	/** Transaction must abort, has a child, or is invalid */
+	// Transaction must abort, has a child, or is invalid
 	BadTxn = -30782,
-	/** Unsupported size of key/DB name/data, or wrong DUPFIXED size */
+	// Unsupported size of key/DB name/data, or wrong DUPFIXED size
 	BadValsize = -30781,
-	/** The specified DBI was changed unexpectedly */
+	// The specified DBI was changed unexpectedly
 	BadDbi = -30780,
-	/** Unexpected problem - txn should abort */
+	// Unexpected problem - txn should abort
 	Problem = -30779,
 };
 
-/** The last defined error code (enum value) */
+// The last defined error code (enum value)
 constexpr error FDS_LAST_ERRCODE_VAL = error::Problem;
 #endif /* __cplusplus */
 
-/* Backward-compatible macro aliases */
-	/**	Successful result */
-#define FDS_SUCCESS	 0
-	/** key/data pair already exists */
-#define FDS_KEYEXIST	(-30799)
-	/** key/data pair not found (EOF) */
-#define FDS_NOTFOUND	(-30798)
-	/** Requested page not found - this usually indicates corruption */
-#define FDS_PAGE_NOTFOUND	(-30797)
-	/** Located page was wrong type */
-#define FDS_CORRUPTED	(-30796)
-	/** Update of meta page failed or database had fatal error */
-#define FDS_PANIC		(-30795)
-	/** Database version mismatch */
-#define FDS_VERSION_MISMATCH	(-30794)
-	/** File is not a valid LMDB file */
-#define FDS_INVALID	(-30793)
-	/** Database mapsize reached */
-#define FDS_MAP_FULL	(-30792)
-	/** Database max tables reached */
-#define FDS_DBS_FULL	(-30791)
-	/** Database maxreaders reached */
-#define FDS_READERS_FULL	(-30790)
-	/** Too many TLS keys in use - Windows only */
-#define FDS_TLS_FULL	(-30789)
-	/** Txn has too many dirty pages */
-#define FDS_TXN_FULL	(-30788)
-	/** Cursor stack too deep - internal error */
-#define FDS_CURSOR_FULL	(-30787)
-	/** Page has not enough space - internal error */
-#define FDS_PAGE_FULL	(-30786)
-	/** Database contents grew beyond database mapsize */
-#define FDS_MAP_RESIZED	(-30785)
-	/** Operation and DB incompatible, or DB type changed. This can mean:
-	 *	<ul>
-	 *	<li>The operation expects an #FDS_DUPSORT / #FDS_DUPFIXED database.
-	 *	<li>Opening a named DB when the unnamed DB has #FDS_DUPSORT / #FDS_INTEGERKEY.
-	 *	<li>Accessing a data record as a database, or vice versa.
-	 *	<li>The database was dropped and recreated with different flags.
-	 *	</ul>
-	 */
-#define FDS_INCOMPATIBLE	(-30784)
-	/** Invalid reuse of reader locktable slot */
-#define FDS_BAD_RSLOT		(-30783)
-	/** Transaction must abort, has a child, or is invalid */
-#define FDS_BAD_TXN			(-30782)
-	/** Unsupported size of key/DB name/data, or wrong DUPFIXED size */
-#define FDS_BAD_VALSIZE		(-30781)
-	/** The specified DBI was changed unexpectedly */
-#define FDS_BAD_DBI		(-30780)
-	/** Unexpected problem - txn should abort */
-#define FDS_PROBLEM		(-30779)
-	/** The last defined error code */
-#define FDS_LAST_ERRCODE	FDS_PROBLEM
-/** @} */
+// Backward-compatible macro aliases
 
-/** @brief Statistics for a table in the database */
+// Successful result
+#define FDS_SUCCESS	 0
+// key/data pair already exists
+#define FDS_KEYEXIST	(-30799)
+// key/data pair not found (EOF)
+#define FDS_NOTFOUND	(-30798)
+// Requested page not found - this usually indicates corruption
+#define FDS_PAGE_NOTFOUND	(-30797)
+// Located page was wrong type
+#define FDS_CORRUPTED	(-30796)
+// Update of meta page failed or database had fatal error
+#define FDS_PANIC		(-30795)
+// Database version mismatch
+#define FDS_VERSION_MISMATCH	(-30794)
+// File is not a valid LMDB file
+#define FDS_INVALID	(-30793)
+// Database mapsize reached
+#define FDS_MAP_FULL	(-30792)
+// Database max tables reached
+#define FDS_DBS_FULL	(-30791)
+// Database maxreaders reached
+#define FDS_READERS_FULL	(-30790)
+// Too many TLS keys in use - Windows only
+#define FDS_TLS_FULL	(-30789)
+// Txn has too many dirty pages
+#define FDS_TXN_FULL	(-30788)
+// Cursor stack too deep - internal error
+#define FDS_CURSOR_FULL	(-30787)
+// Page has not enough space - internal error
+#define FDS_PAGE_FULL	(-30786)
+// Database contents grew beyond database mapsize
+#define FDS_MAP_RESIZED	(-30785)
+// Operation and DB incompatible, or DB type changed. This can mean:
+// - The operation expects an FDS_DUPSORT / FDS_DUPFIXED database.
+// - Opening a named DB when the unnamed DB has FDS_DUPSORT / FDS_INTEGERKEY.
+// - Accessing a data record as a database, or vice versa.
+// - The database was dropped and recreated with different flags.
+#define FDS_INCOMPATIBLE	(-30784)
+// Invalid reuse of reader locktable slot
+#define FDS_BAD_RSLOT		(-30783)
+// Transaction must abort, has a child, or is invalid
+#define FDS_BAD_TXN			(-30782)
+// Unsupported size of key/DB name/data, or wrong DUPFIXED size
+#define FDS_BAD_VALSIZE		(-30781)
+// The specified DBI was changed unexpectedly
+#define FDS_BAD_DBI		(-30780)
+// Unexpected problem - txn should abort
+#define FDS_PROBLEM		(-30779)
+// The last defined error code
+#define FDS_LAST_ERRCODE	FDS_PROBLEM
+
+// Statistics for a table in the database
 struct stat {
-	unsigned int	ms_psize;			/**< Size of a database page.
-											This is currently the same for all databases. */
-	unsigned int	ms_depth;			/**< Depth (height) of the B-tree */
-	size_t		ms_branch_pages;	/**< Number of internal (non-leaf) pages */
-	size_t		ms_leaf_pages;		/**< Number of leaf pages */
-	size_t		ms_overflow_pages;	/**< Number of overflow pages */
-	size_t		ms_entries;			/**< Number of data items */
+	// Size of a database page. This is currently the same for all databases.
+	unsigned int	ms_psize;
+	// Depth (height) of the B-tree
+	unsigned int	ms_depth;
+	// Number of internal (non-leaf) pages
+	size_t		ms_branch_pages;
+	// Number of leaf pages
+	size_t		ms_leaf_pages;
+	// Number of overflow pages
+	size_t		ms_overflow_pages;
+	// Number of data items
+	size_t		ms_entries;
 };
 
-/** @brief Information about the database */
+// Information about the database
 struct dbinfo {
-	void	*me_mapaddr;			/**< Address of map, if fixed */
-	size_t	me_mapsize;				/**< Size of the data memory map */
-	size_t	me_last_pgno;			/**< ID of the last used page */
-	size_t	me_last_txnid;			/**< ID of the last committed transaction */
-	unsigned int me_maxreaders;		/**< max reader slots in the database */
-	unsigned int me_numreaders;		/**< max reader slots used in the database */
+	// Address of map, if fixed
+	void	*me_mapaddr;
+	// Size of the data memory map
+	size_t	me_mapsize;
+	// ID of the last used page
+	size_t	me_last_pgno;
+	// ID of the last committed transaction
+	size_t	me_last_txnid;
+	// max reader slots in the database
+	unsigned int me_maxreaders;
+	// max reader slots used in the database
+	unsigned int me_numreaders;
 };
 
 	/** @brief Return the LMDB library version information.
