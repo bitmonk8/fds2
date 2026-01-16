@@ -50,7 +50,7 @@ namespace fds::internal {
 // Internal: Optimizes for integer keys on branch pages using cmp_int/long. LEAF2 pages use
 //   fixed-size key layout. Updates cursor key index regardless of match result.
 FDS_node *
-node_search(FDS_cursor *mc, fds::val *key, int *exactp)
+node_search(fds::cursor *mc, fds::val *key, int *exactp)
 {
 	unsigned int i = 0;
 	int rc = 0;
@@ -143,7 +143,7 @@ node_search(FDS_cursor *mc, fds::val *key, int *exactp)
 // Internal: For BigData nodes (overflow), reads overflow page chain via page_get. Caches overflow
 //   page in MC_OVPG to avoid repeated lookups. Caller must not modify returned data directly.
 int
-node_read(FDS_cursor *mc, FDS_node *leaf, fds::val *data)
+node_read(fds::cursor *mc, FDS_node *leaf, fds::val *data)
 {
 	if (MC_OVPG(mc)) {
 		FDS_PAGE_UNREF(mc->mc_txn, MC_OVPG(mc));
@@ -181,7 +181,7 @@ node_read(FDS_cursor *mc, FDS_node *leaf, fds::val *data)
 // Internal: If data exceeds me_nodemax, only sizeof(pgno_t) is added (overflow page reference).
 //   Result is EVEN-aligned for 2-byte FDS_node header alignment.
 size_t
-leaf_size(FDS_db *env, fds::val *key, fds::val *data)
+leaf_size(fds::db *env, fds::val *key, fds::val *data)
 {
 	size_t sz = LEAFSIZE(key, data);
 	if (sz > env->me_nodemax) {
@@ -197,7 +197,7 @@ leaf_size(FDS_db *env, fds::val *key, fds::val *data)
 // Internal: Large key overflow not implemented - sz > me_nodemax case is commented out.
 //   Result includes sizeof(indx_t) for the page index slot.
 size_t
-branch_size(FDS_db *env, fds::val *key)
+branch_size(fds::db *env, fds::val *key)
 {
 	const size_t sz = INDXSIZE(key);
 	if (sz > env->me_nodemax) {
@@ -220,7 +220,7 @@ branch_size(FDS_db *env, fds::val *key)
 //   For large data (> me_nodemax), allocates overflow pages and sets NodeFlags::BigData.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.
 int
-node_add(FDS_cursor *mc, indx_t indx,
+node_add(fds::cursor *mc, indx_t indx,
     fds::val *key, fds::val *data, pgno_t pgno, unsigned int flags)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
@@ -355,7 +355,7 @@ node_add(FDS_cursor *mc, indx_t indx,
 // Internal: Calculates node size (EVEN-aligned), shifts node data down to fill gap, adjusts
 //   all mp_ptrs that pointed below the deleted node. Updates mp_lower/mp_upper bounds.
 void
-node_del(FDS_cursor *mc, int ksize)
+node_del(fds::cursor *mc, int ksize)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
 	const indx_t indx = mc->mc_ki[mc->mc_top];
@@ -447,7 +447,7 @@ node_shrink(FDS_page *mp, indx_t indx)
 // Internal: If EVEN(new size) != EVEN(old size), shifts page content to accommodate. If no room
 //   for larger key, falls back to delete + page split. Updates mn_ksize and copies key data.
 int
-update_key(FDS_cursor *mc, fds::val *key)
+update_key(fds::cursor *mc, fds::val *key)
 {
 	DKBUF;
 
@@ -514,10 +514,10 @@ update_key(FDS_cursor *mc, fds::val *key)
 //   For branch nodes at position 0, finds lowest key in subtree. Updates all cursors tracking
 //   affected pages to maintain correct positions after the move.
 int
-node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
+node_move(fds::cursor *csrc, fds::cursor *cdst, int fromleft)
 {
 	fds::val key, data;    // Key/data pair being moved (reused across function)
-	FDS_cursor mn;        // Temp cursor for separator key updates (reused)
+	fds::cursor mn;        // Temp cursor for separator key updates (reused)
 
 	DKBUF;
 
@@ -615,8 +615,8 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		/* If we're adding on the left, bump others up */
 		if (fromleft) {
 			FDS_page *const mpd = cdst->mc_pg[csrc->mc_top];
-			for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
-				FDS_cursor *m3;
+			for (fds::cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
+				fds::cursor *m3;
 				if (csrc->mc_flags & CursorFlags::Sub)
 					m3 = &m2->mc_xcursor->mx_cursor;
 				else
@@ -641,8 +641,8 @@ node_move(FDS_cursor *csrc, FDS_cursor *cdst, int fromleft)
 		} else
 		/* Adding on the right, bump others down */
 		{
-			for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
-				FDS_cursor *m3;
+			for (fds::cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2=m2->mc_next) {
+				fds::cursor *m3;
 				if (csrc->mc_flags & CursorFlags::Sub)
 					m3 = &m2->mc_xcursor->mx_cursor;
 				else
