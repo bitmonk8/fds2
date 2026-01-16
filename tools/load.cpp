@@ -496,7 +496,7 @@ int main(int argc, char *argv[])
 				}
 				if (append) {
 					FDS_val k, d;
-					fds_cursor_get(mc, &k, &d, FDS_LAST);
+					fds_cursor_get(mc, &k, &d, fds::CursorOp::Last);
 					memcpy(prevk.mv_data, k.mv_data, k.mv_size);
 					prevk.mv_size = k.mv_size;
 				}
