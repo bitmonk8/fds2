@@ -1,9 +1,7 @@
-/** @file mdb_env.cpp
- *	@brief LMDB Environment Functions Implementation
- *
- *	This file contains foundational environment functions including version info,
- *	assertion handling, debug functions, and reader pid lock operations.
- */
+// env.cpp - LMDB Environment Functions Implementation
+//
+// This file contains foundational environment functions including version info,
+// assertion handling, debug functions, and reader pid lock operations.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -37,12 +35,10 @@ using namespace fds::internal;
  * FDS_metabuf Union
  *============================================================================*/
 
-/** Buffer for a stack-allocated meta page.
- *	The members define size and alignment, and silence type
- *	aliasing warnings.  They are not used directly; that could
- *	mean incorrectly using several union members in parallel.
- */
-/* FDS_metabuf is defined in mdb_env.h */
+// Buffer for a stack-allocated meta page.
+// The members define size and alignment, and silence type aliasing warnings.
+// They are not used directly; that could mean incorrectly using several union
+// members in parallel. FDS_metabuf is defined in env.h.
 
 /*============================================================================
  * Windows Security Globals
@@ -58,7 +54,6 @@ int fds_sec_inited;
  * Version Info
  *============================================================================*/
 
-/** Return the library version info. */
 // Purpose: Return the LMDB library version information and version string.
 // Public: Output params may be NULL if not needed. Returns pointer to static version string.
 //         Thread-safe, can be called at any time without an environment.
@@ -100,7 +95,6 @@ assert_fail(FDS_db *env, const char *expr_txt,
  *============================================================================*/
 
 #if FDS_DEBUG
-/** Return the page number of \b mp which may be sub-page, for debug output */
 // Purpose: Extract page number from a page structure for debug output.
 // Internal: Handles both regular pages and sub-pages (which store pgno differently).
 //           Only compiled when FDS_DEBUG is enabled.
@@ -112,11 +106,6 @@ dbg_pgno(FDS_page *mp)
 	return ret;
 }
 
-/** Display a key in hexadecimal and return the address of the result.
- * @param[in] key the key to display
- * @param[in] buf the buffer to write into. Should always be #DKBUF.
- * @return The key in hexadecimal form.
- */
 // Purpose: Convert a key to hexadecimal string representation for debug output.
 // Internal: Buffer must be DKBUF (allocated via DKBUF macro). Returns empty string for NULL key,
 //           "FDS_MAXKEYSIZE" for oversized keys. Uses 2 hex chars per byte.
@@ -170,7 +159,6 @@ leafnode_type(FDS_node *n)
 		tp[nodeIsDupData(n)][nodeIsSubData(n)];
 }
 
-/** Display all the keys in the page. */
 // Purpose: Print detailed page contents to stderr for debugging.
 // Internal: Handles all page types: branch, leaf, LEAF2, overflow, meta, sub-pages.
 //           Shows page number, type, state (dirty), key count, and individual key details.
@@ -242,11 +230,6 @@ page_list(FDS_page *mp)
 #endif /* FDS_DEBUG */
 
 #if (FDS_DEBUG) > 2
-/** Count all the pages in each DB and in the freelist
- *  and make sure it matches the actual number of pages
- *  being used.
- *  All named DBs must be open for a correct count.
- */
 // Purpose: Verify database integrity by counting all pages and comparing to next_pgno.
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
@@ -303,14 +286,6 @@ static void audit(FDS_txn *txn)
  * PID Lock Operations
  *============================================================================*/
 
-/** Set or check a pid lock. Set returns 0 on success.
- * Check returns 0 if the process is certainly dead, nonzero if it may
- * be alive (the lock exists or an error happened so we do not know).
- *
- * On Windows Pidset is a no-op, we merely check for the existence
- * of the process with the given pid. On POSIX we use a single byte
- * lock on the lockfile, set at an offset equal to the pid.
- */
 // Purpose: Set or check a per-process lock to detect stale reader slots.
 // Public: op=Pidset acquires lock (returns 0 on success). op=Pidcheck tests if process alive
 //         (returns 0 if dead, nonzero if alive or unknown).
@@ -355,7 +330,6 @@ reader_pid(FDS_db *env, enum Pidlock_op op, FDS_PID_T pid)
  *============================================================================*/
 
 #ifdef _WIN32
-/** @brief Map a result from an NTAPI call to WIN32. */
 // Purpose: Convert NTSTATUS error code from NT Native API to Win32 error code.
 // Internal: Uses GetOverlappedResult trick to leverage OS's internal conversion.
 //           Called after NtCreateSection/NtMapViewOfSection failures.
@@ -382,10 +356,10 @@ static void name_cpy(fds_nchar_t *dst, const fds_nchar_t *src) {
 	wmemcpy(dst, src, len);
 }
 #else
-# define name_cpy	strcpy	/**< Copy name (#fds_nchar_t string) */
+# define name_cpy	strcpy	// Copy name (fds_nchar_t string)
 #endif
 
-/** Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR] */
+// Filename suffixes [datafile,lockfile][without,with FDS_NOSUBDIR]
 static const fds_nchar_t *const fds_suffixes[2][2] = {
 	{ FDS_FNAME("/data.mdb"), FDS_FNAME("")      },
 	{ FDS_FNAME("/lock.mdb"), FDS_FNAME("-lock") }
@@ -619,11 +593,9 @@ db_map(FDS_db *env, void *addr)
 		alloctype = MEM_RESERVE;
 	}
 
-	/** Some users are afraid of seeing their disk space getting used
-	 * all at once, so the default is now to do incremental file growth.
-	 * But that has a large performance impact, so give the option of
-	 * allocating the file up front.
-	 */
+	// Some users are afraid of seeing their disk space getting used all at once,
+	// so the default is now to do incremental file growth. But that has a large
+	// performance impact, so give the option of allocating the file up front.
 #ifdef FDS_FIXEDSIZE
 	LARGE_INTEGER fsize = {};
 	fsize.LowPart = msize & 0xffffffff;
@@ -907,7 +879,6 @@ namespace fds::internal {
 // Internal: Windows-only. Returns FDS_SUCCESS, ENOMEM, or Windows error code.
 //         Allocates dst->mn_val which caller must free. xtra reserves extra wchar_t slots.
 // Internal: Two-pass: first call gets required length, second fills allocated buffer.
-/** Convert \b src to new wchar_t[] string with room for \b xtra extra chars */
 int ESECT
 utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
 {
@@ -944,12 +915,6 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
 // Public: Called by fds_db_open(). Returns ENOENT for new file, FDS_INVALID for corrupt file.
 // Internal: Reads both meta pages, validates magic/version, selects newest (or oldest if prev=1).
 //   Does not require file to be mapped yet; uses pread() at fixed offsets.
-/** Read the environment parameters of a DB environment before mapping it.
- * @param[in] env the environment handle
- * @param[in] prev whether to read the backup meta page
- * @param[out] meta address of where to store the meta information
- * @return 0 on success, non-zero on failure.
- */
 int ESECT
 db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 {
@@ -1009,7 +974,6 @@ db_read_header(FDS_db *env, int prev, FDS_meta *meta)
 // Purpose: Initialize meta page structure with default values for a new database.
 // Public: Called when creating new database file. Sets magic, version, page size, empty roots.
 // Internal: Sets FREE_TID flags to FDS_INTEGERKEY (txnid keys). Both md_root = P_INVALID (empty).
-/** Fill in most of the zeroed #FDS_meta for an empty database environment */
 void ESECT
 db_init_meta0(FDS_db *env, FDS_meta *meta)
 {
@@ -1028,11 +992,6 @@ db_init_meta0(FDS_db *env, FDS_meta *meta)
 // Public: Called once when creating database. Writes pages 0 and 1 with mm_txnid 0 and 1.
 // Internal: Allocates page-aligned buffer, formats both meta pages, writes with pwrite/WriteFile.
 //   Page 1 gets mm_txnid=1 so it becomes the "current" meta page.
-/** Write the environment parameters of a freshly created DB environment.
- * @param[in] env the environment handle
- * @param[in] meta the #FDS_meta to write
- * @return 0 on success, non-zero on failure.
- */
 int ESECT
 db_init_meta(FDS_db *env, FDS_meta *meta)
 {
@@ -1084,10 +1043,6 @@ namespace fds::internal {
 // Internal: Called internally at end of fds_txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
 // Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
-/** Update the environment info to commit a transaction.
- * @param[in] txn the transaction that's being committed
- * @return 0 on success, non-zero on failure.
- */
 int
 db_write_meta(FDS_txn* txn)
 {
@@ -1228,10 +1183,6 @@ db_write_meta(FDS_txn* txn)
 // Public: Called at transaction start to get current database snapshot.
 // Internal: Compares mm_txnid of both meta pages. FDS_PREVSNAPSHOT flag inverts selection
 //   for recovery tools that need to access the previous snapshot.
-/** Check both meta pages to see which one is newer.
- * @param[in] env the environment handle
- * @return newest #FDS_meta.
- */
 FDS_meta *
 db_pick_meta(const FDS_db *env)
 {
@@ -1308,10 +1259,6 @@ namespace fds::internal {
 //         Not called directly by application code.
 // Internal: Clears mr_pid atomically to mark slot available. On Unix, guards against child process
 //   calling pthread_exit() after fork() (pid would mismatch). Skips mr_txnid to avoid partial update.
-/** Release a reader thread's slot in the reader lock table.
- *	This function is called automatically when a thread exits.
- * @param[in] ptr This points to the slot in the reader lock table.
- */
 void
 db_reader_dest(void *ptr)
 {
@@ -1331,11 +1278,10 @@ db_reader_dest(void *ptr)
  *============================================================================*/
 
 #ifdef _WIN32
-/** Junk for arranging thread-specific callbacks on Windows. This is
- *	necessarily platform and compiler-specific. Windows supports up
- *	to 1088 keys. Let's assume nobody opens more than 64 environments
- *	in a single process, for now. They can override this if needed.
- */
+// Windows thread-specific callback infrastructure.
+// Necessarily platform and compiler-specific. Windows supports up to 1088 keys.
+// Assume nobody opens more than 64 environments in a single process; they can
+// override MAX_TLS_KEYS if needed.
 pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
 int fds_tls_nkeys;
 
@@ -1402,7 +1348,6 @@ namespace fds::internal {
 // Internal: On Windows, acquires shared then releases exclusive (atomic downgrade not supported).
 //   On Unix, uses F_RDLCK to atomically replace write lock with read lock. Also publishes
 //   the current transaction ID to the shared lock region for other readers.
-/** Downgrade the exclusive lock on the region back to shared */
 int ESECT
 db_share_locks(FDS_db *env, int *excl)
 {
@@ -1450,9 +1395,6 @@ db_share_locks(FDS_db *env, int *excl)
 // Internal: Tries exclusive (F_WRLCK/LockFile) first; if EAGAIN/fails, falls back to shared
 //   (F_RDLCK/LockFileEx). Exclusive means we must initialize the lock region; shared means
 //   we validate existing region. On Unix with POSIX mutex, only tries exclusive once.
-/** Try to get exclusive lock, otherwise shared.
- *	Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
- */
 int ESECT
 db_excl_lock(FDS_db *env, int *excl)
 {
@@ -1535,11 +1477,6 @@ db_excl_lock(FDS_db *env, int *excl)
 // Internal: Uses FNV-1a algorithm with standard FNV offset basis (0xcbf29ce484222325) and
 //   prime (0x100000001b3). Hash is XOR-then-multiply for each byte. Public domain code from
 //   Landon Curt Noll. Used to derive short, unique names for named synchronization objects.
-/** perform a 64 bit Fowler/Noll/Vo FNV-1a hash on a buffer
- * @param[in] val	value to hash
- * @param[in] len	length of value
- * @return 64 bit hash
- */
 static fds_hash_t
 hash(const void *val, size_t len)
 {
@@ -1562,14 +1499,6 @@ hash(const void *val, size_t len)
 // Internal: Uses modified RFC1924 ASCII85 alphabet (85 safe printable chars). Repeatedly
 //   divides by 85 and maps remainder to alphabet. Max 10 chars for 64-bit value.
 //   Not reversible - only needs to be unique, not decodable.
-/** Hash the string and output the encoded hash.
- * This uses modified RFC1924 Ascii85 encoding to accommodate systems with
- * very short name limits. We do not care about the encoding being reversible,
- * we just want to preserve as many bits of the input as possible in a
- * small printable string.
- * @param[in] str string to hash
- * @param[out] encbuf an array of 11 chars to hold the hash
- */
 static const char fds_a85[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
 
 static void ESECT
@@ -1588,9 +1517,6 @@ pack85(unsigned long long l, char *out)
 // Internal: Copies MUTEXNAME_PREFIX then appends base85 encoding of mti_mutexid.
 //   Final character slot reserved for 'r' or 'w' suffix set by MUTEXNAME() macro.
 //   Changes here must update FDS_LOCK_FORMAT to invalidate old lock files.
-/** Init #FDS_db.me_mutexname[] except the char which #MUTEXNAME() will set.
- *	Changes to this code must be reflected in #FDS_LOCK_FORMAT.
- */
 static void ESECT
 db_mname_init(FDS_db *env)
 {
@@ -1620,13 +1546,6 @@ db_mname_init(FDS_db *env)
 //      SysV sem, or pshared pthread mutex), sets magic/format/txnid
 //   7. If shared: validates magic/format, opens existing mutexes
 //   Reader table allows up to me_maxreaders concurrent read transactions.
-/** Open and/or initialize the lock region for the environment.
- * @param[in] env The LMDB environment.
- * @param[in] fname Filename + scratch area, from #fname_init().
- * @param[in] mode The Unix permissions for the file, if we create it.
- * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
- * @return 0 on success, non-zero on failure.
- */
 int ESECT
 db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 {
@@ -1875,8 +1794,6 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 //   7. For new env with FIXEDMAP: writes meta after mapping to capture actual address
 //   8. Computes derived limits: me_maxfree_1pg, me_nodemax, me_maxkey, me_maxpg
 //   9. If prev mode and lock region exists: publishes meta txnid to lock region
-/** Further setup required for opening an LMDB environment
- */
 int ESECT
 db_open2(FDS_db *env, int prev)
 {
@@ -2262,7 +2179,6 @@ fds_db_open(FDS_db *env, const char *path, unsigned int flags, fds::mode_t mode)
 //   9. Close/cleanup mutexes: Windows CloseHandle, POSIX sem_close + optional sem_unlink
 //   10. Unmap lock region (me_txns), close lock file (me_lfd)
 //   11. Clear FDS_ENV_ACTIVE and FDS_ENV_TXKEY flags
-/** Destroy resources from fds_db_open(), clear our readers & DBIs */
 static void ESECT
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED)
 db_close1(FDS_db *env)
@@ -2439,12 +2355,6 @@ namespace fds::internal {
 //         Always returns FDS_SUCCESS; caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
-/** Common code for #fds_table_stat() and #fds_db_stat().
- * @param[in] env the environment to operate in.
- * @param[in] db the #FDS_dbi record containing the stats to return.
- * @param[out] arg the address of an #FDS_stat structure to receive the stats.
- * @return 0, this function always succeeds.
- */
 int ESECT
 table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg)
 {
@@ -2553,9 +2463,6 @@ namespace fds::internal {
 //         Returns 0 on success (inserted), -1 if pid already in list (duplicate).
 // Implementation: Binary search for insertion point. ids[0] holds count, ids[1..n] are sorted PIDs.
 //           Shifts elements right to make room for new pid. O(n) insertion, O(log n) search.
-/** Insert pid into list if not already present.
- * return -1 if already present.
- */
 int ESECT
 pid_insert(FDS_PID_T *ids, FDS_PID_T pid)
 {
@@ -2624,7 +2531,6 @@ namespace fds::internal {
 //         then clear all slots with that PID (mr_pid=0)
 //   3. On mutex failure, calls mutex_failed() for robust mutex recovery
 //   Returns count of cleared slots in *dead if non-null.
-/** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex. */
 int ESECT
 reader_check0(FDS_db *env, int rlocked, int *dead)
 {
@@ -2685,13 +2591,6 @@ reader_check0(FDS_db *env, int rlocked, int *dead)
 //   3. Call fds_mutex_consistent to mark mutex recovered
 //   4. On any recovery failure, unlock mutex and return error
 //   For other errors: just log and return the error code.
-/** Handle #LOCK_MUTEX0() failure.
- * Try to repair the lock file if the mutex owner died.
- * @param[in] env	the environment handle
- * @param[in] mutex	LOCK_MUTEX0() mutex
- * @param[in] rc	LOCK_MUTEX0() error (nonzero)
- * @return 0 on success with the mutex locked, or an error code on failure.
- */
 int ESECT
 mutex_failed(FDS_db *env, fds_mutexref_t mutex, int rc)
 {
