@@ -263,8 +263,8 @@ The header is organized into sections using Doxygen groups:
 
 ### Callback Types
 
-- `FDS_cmp_func`: Key/data comparison callback `int(const FDS_val*, const FDS_val*)`
-- `FDS_rel_func`: Relocation callback (unimplemented)
+- `fds::cmp_func`: Key/data comparison callback `int(const fds::val*, const fds::val*)`
+- `fds::rel_func`: Relocation callback (unimplemented)
 - `FDS_msg_func`: Message printing callback for `fds_reader_list`
 - `FDS_assert_func`: Custom assert handler
 

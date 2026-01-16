@@ -1195,7 +1195,7 @@ int  table_drop(txn *txn, tid dbi, int del);
 //   Parameters:
 //     txn - A transaction handle returned by fds_txn_begin()
 //     dbi - A table handle returned by fds_table_open()
-//     cmp - A FDS_cmp_func function
+//     cmp - A fds::cmp_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
 int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
@@ -1216,7 +1216,7 @@ int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
 //   Parameters:
 //     txn - A transaction handle returned by fds_txn_begin()
 //     dbi - A table handle returned by fds_table_open()
-//     cmp - A FDS_cmp_func function
+//     cmp - A fds::cmp_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
 int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
@@ -1235,14 +1235,14 @@ int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
 //   Parameters:
 //     txn - A transaction handle returned by fds_txn_begin()
 //     dbi - A table handle returned by fds_table_open()
-//     rel - A FDS_rel_func function
+//     rel - A fds::rel_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
 int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 
 // Purpose: Set a context pointer for a FDS_FIXEDMAP table's relocation function.
 // Public:
-//   See fds_set_relfunc and FDS_rel_func for more details.
+//   See fds_set_relfunc and fds::rel_func for more details.
 //   Parameters:
 //     txn - A transaction handle returned by fds_txn_begin()
 //     dbi - A table handle returned by fds_table_open()
@@ -1670,8 +1670,6 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 // the C++ namespace types to traditional C-style names for external use.
 // =============================================================================
 
-using FDS_cmp_func = fds::cmp_func;
-using FDS_rel_func = fds::rel_func;
 using FDS_assert_func = fds::assert_func;
 using FDS_msg_func = fds::msg_func;
 
@@ -1716,9 +1714,9 @@ int fds_table_stat(struct FDS_txn* txn, fds::tid dbi, fds::stat* stat);
 int fds_table_flags(struct FDS_txn* txn, fds::tid dbi, unsigned int* flags);
 void fds_table_close(struct FDS_db* env, fds::tid dbi);
 int fds_table_drop(struct FDS_txn* txn, fds::tid dbi, int del);
-int fds_set_compare(struct FDS_txn* txn, fds::tid dbi, FDS_cmp_func* cmp);
-int fds_set_dupsort(struct FDS_txn* txn, fds::tid dbi, FDS_cmp_func* cmp);
-int fds_set_relfunc(struct FDS_txn* txn, fds::tid dbi, FDS_rel_func* rel);
+int fds_set_compare(struct FDS_txn* txn, fds::tid dbi, fds::cmp_func* cmp);
+int fds_set_dupsort(struct FDS_txn* txn, fds::tid dbi, fds::cmp_func* cmp);
+int fds_set_relfunc(struct FDS_txn* txn, fds::tid dbi, fds::rel_func* rel);
 int fds_set_relctx(struct FDS_txn* txn, fds::tid dbi, void* ctx);
 int fds_get(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
 int fds_put(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data, unsigned int flags);

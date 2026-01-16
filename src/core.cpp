@@ -142,7 +142,7 @@ fds_cmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
 int
 fds_dcmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b)
 {
-	FDS_cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
+	fds::cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
 		dcmp = cmp_clong;
 	return dcmp(a, b);

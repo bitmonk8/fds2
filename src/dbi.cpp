@@ -262,7 +262,7 @@ fds_table_stat(FDS_txn *txn, fds::tid dbi, fds::stat *arg)
 // Purpose: Set custom key comparison function for database
 // Public: Returns FDS_SUCCESS or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
-int fds_set_compare(FDS_txn *txn, fds::tid dbi, FDS_cmp_func *cmp)
+int fds_set_compare(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -274,7 +274,7 @@ int fds_set_compare(FDS_txn *txn, fds::tid dbi, FDS_cmp_func *cmp)
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
 // Public: Returns FDS_SUCCESS or EINVAL; only effective for databases with FDS_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
-int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, FDS_cmp_func *cmp)
+int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
@@ -286,7 +286,7 @@ int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, FDS_cmp_func *cmp)
 // Purpose: Set relocation callback for fixed-address database items
 // Public: Returns FDS_SUCCESS or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
-int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, FDS_rel_func *rel)
+int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, fds::rel_func *rel)
 {
 	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;

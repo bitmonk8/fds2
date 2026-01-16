@@ -67,7 +67,7 @@ node_search(FDS_cursor *mc, fds::val *key, int *exactp)
 
 	int low = IS_LEAF(mp) ? 0 : 1;
 	int high = static_cast<int>(nkeys) - 1;
-	FDS_cmp_func *cmp = mc->mc_dbx->md_cmp;
+	fds::cmp_func *cmp = mc->mc_dbx->md_cmp;
 
 	/* Branch pages have no data, so if using integer keys,
 	 * alignment is guaranteed. Use faster cmp_int.

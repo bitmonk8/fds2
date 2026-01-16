@@ -549,7 +549,7 @@ set1:
 			fds::val olddata;
 			if ((rc = node_read(mc, leaf, &olddata)) != FDS_SUCCESS)
 				return rc;
-			FDS_cmp_func *dcmp = mc->mc_dbx->md_dcmp;
+			fds::cmp_func *dcmp = mc->mc_dbx->md_dcmp;
 			if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
 				dcmp = cmp_clong;
 			rc = dcmp(data, &olddata);
@@ -1112,7 +1112,7 @@ more:
 
 			/* Was a single item before, must convert now */
 			if (!nodeIsDupData(leaf)) {
-				FDS_cmp_func *dcmp;
+				fds::cmp_func *dcmp;
 				/* Just overwrite the current item */
 				if (flags == FDS_CURRENT)
 					goto current;

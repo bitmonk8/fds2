@@ -41,9 +41,9 @@ struct FDS_db;
 // Static per-database metadata shared across all transactions: name, comparators, relocation callback
 struct FDS_dbx {
 	fds::val		md_name;		// name of the database
-	FDS_cmp_func	*md_cmp;	// function for comparing keys
-	FDS_cmp_func	*md_dcmp;	// function for comparing data items
-	FDS_rel_func	*md_rel;	// user relocate function
+	fds::cmp_func	*md_cmp;	// function for comparing keys
+	fds::cmp_func	*md_dcmp;	// function for comparing data items
+	fds::rel_func	*md_rel;	// user relocate function
 	void		*md_relctx;		// user-provided context for md_rel
 };
 

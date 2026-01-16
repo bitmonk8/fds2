@@ -49,15 +49,15 @@ int fds_table_flags(FDS_txn *txn, fds::tid dbi, unsigned int *flags);
 
 // Set a custom key comparison function for a database.
 // See fds.h for full documentation.
-int fds_set_compare(FDS_txn *txn, fds::tid dbi, FDS_cmp_func *cmp);
+int fds_set_compare(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp);
 
 // Set a custom duplicate sort function for a database.
 // See fds.h for full documentation.
-int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, FDS_cmp_func *cmp);
+int fds_set_dupsort(FDS_txn *txn, fds::tid dbi, fds::cmp_func *cmp);
 
 // Set a relocation function for a database.
 // See fds.h for full documentation.
-int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, FDS_rel_func *rel);
+int fds_set_relfunc(FDS_txn *txn, fds::tid dbi, fds::rel_func *rel);
 
 // Set a context pointer for the relocation function.
 // See fds.h for full documentation.
