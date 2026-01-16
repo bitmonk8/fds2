@@ -34,90 +34,89 @@
 // Central coordinator for an LMDB database instance, holding file handles,
 // memory maps, configuration, and shared state. One FDS_db per open database
 // directory; shared across threads but not processes.
-	/** The database environment. */
 struct FDS_db {
-	HANDLE		me_fd;		/**< The main data file */
-	HANDLE		me_lfd;		/**< The lock file */
-	HANDLE		me_mfd;		/**< For writing and syncing the meta pages */
+	HANDLE		me_fd;		// The main data file
+	HANDLE		me_lfd;		// The lock file
+	HANDLE		me_mfd;		// For writing and syncing the meta pages
 #ifdef _WIN32
 #ifdef FDS_VL32
-	HANDLE		me_fmh;		/**< File Mapping handle */
+	HANDLE		me_fmh;		// File Mapping handle
 #endif /* FDS_VL32 */
-	HANDLE		me_ovfd;	/**< Overlapped/async with write-through file handle */
+	HANDLE		me_ovfd;	// Overlapped/async with write-through file handle
 #endif /* _WIN32 */
-	/** Failed to update the meta page. Probably an I/O error. */
+	// Failed to update the meta page. Probably an I/O error.
 #define	FDS_FATAL_ERROR	0x80000000U
-	/** Some fields are initialized. */
+	// Some fields are initialized.
 #define	FDS_ENV_ACTIVE	0x20000000U
-	/** me_txkey is set */
+	// me_txkey is set
 #define	FDS_ENV_TXKEY	0x10000000U
-	/** fdatasync is unreliable */
+	// fdatasync is unreliable
 #define	FDS_FSYNCONLY	0x08000000U
-	uint32_t 	me_flags;		/**< @ref mdb_env */
-	unsigned int	me_psize;	/**< DB page size, inited from me_os_psize */
-	unsigned int	me_os_psize;	/**< OS page size, from #GET_PAGESIZE */
-	unsigned int	me_maxreaders;	/**< size of the reader table */
-	/** Max #FDS_txninfo.%mti_numreaders of interest to #fds_db_close() */
+	uint32_t 	me_flags;		// Environment flags (see mdb_env)
+	unsigned int	me_psize;	// DB page size, inited from me_os_psize
+	unsigned int	me_os_psize;	// OS page size, from GET_PAGESIZE
+	unsigned int	me_maxreaders;	// Size of the reader table
+	// Max FDS_txninfo.mti_numreaders of interest to fds_db_close()
 	std::atomic<int>	me_close_readers;
-	FDS_tid		me_numdbs;		/**< number of DBs opened */
-	FDS_tid		me_maxdbs;		/**< size of the DB table */
-	FDS_PID_T	me_pid;		/**< process ID of this env */
-	char		*me_path;		/**< path to the DB files */
-	char		*me_map;		/**< the memory map of the data file */
-	fds::internal::FDS_txninfo	*me_txns;		/**< the memory map of the lock file or NULL */
-	fds::internal::FDS_meta	*me_metas[fds::internal::NUM_METAS];	/**< pointers to the two meta pages */
-	void		*me_pbuf;		/**< scratch area for DUPSORT put() */
-	FDS_txn		*me_txn;		/**< current write transaction */
-	FDS_txn		*me_txn0;		/**< prealloc'd write transaction */
-	fds::size_t	me_mapsize;		/**< size of the data memory map */
-	FDS_OFF_T	me_size;		/**< current file size */
-	fds::internal::pgno_t		me_maxpg;		/**< me_mapsize / me_psize */
-	FDS_dbx		*me_dbxs;		/**< array of static DB info */
-	uint16_t	*me_dbflags;	/**< array of flags from FDS_dbi.md_flags */
-	unsigned int	*me_dbiseqs;	/**< array of dbi sequence numbers */
-	pthread_key_t	me_txkey;	/**< thread-key for readers */
-	fds::internal::txnid_t		me_pgoldest;	/**< ID of oldest reader last time we looked */
-	FDS_pgstate	me_pgstate;		/**< state of old pages from freeDB */
+	FDS_tid		me_numdbs;		// Number of DBs opened
+	FDS_tid		me_maxdbs;		// Size of the DB table
+	FDS_PID_T	me_pid;		// Process ID of this env
+	char		*me_path;		// Path to the DB files
+	char		*me_map;		// The memory map of the data file
+	fds::internal::FDS_txninfo	*me_txns;		// The memory map of the lock file or NULL
+	fds::internal::FDS_meta	*me_metas[fds::internal::NUM_METAS];	// Pointers to the two meta pages
+	void		*me_pbuf;		// Scratch area for DUPSORT put()
+	FDS_txn		*me_txn;		// Current write transaction
+	FDS_txn		*me_txn0;		// Prealloc'd write transaction
+	fds::size_t	me_mapsize;		// Size of the data memory map
+	FDS_OFF_T	me_size;		// Current file size
+	fds::internal::pgno_t		me_maxpg;		// me_mapsize / me_psize
+	FDS_dbx		*me_dbxs;		// Array of static DB info
+	uint16_t	*me_dbflags;	// Array of flags from FDS_dbi.md_flags
+	unsigned int	*me_dbiseqs;	// Array of dbi sequence numbers
+	pthread_key_t	me_txkey;	// Thread-key for readers
+	fds::internal::txnid_t		me_pgoldest;	// ID of oldest reader last time we looked
+	FDS_pgstate	me_pgstate;		// State of old pages from freeDB
 #	define		me_pglast	me_pgstate.mf_pglast
 #	define		me_pghead	me_pgstate.mf_pghead
-	fds::internal::FDS_page	*me_dpages;		/**< list of malloc'd blocks for re-use */
-	/** IDL of pages that became unused in a write txn */
+	fds::internal::FDS_page	*me_dpages;		// List of malloc'd blocks for re-use
+	// IDL of pages that became unused in a write txn
 	fds::internal::FDS_IDL		me_free_pgs;
-	/** ID2L of pages written during a write txn. Length FDS_IDL_UM_SIZE. */
+	// ID2L of pages written during a write txn. Length FDS_IDL_UM_SIZE.
 	fds::internal::FDS_ID2L	me_dirty_list;
-	/** Max number of freelist items that can fit in a single overflow page */
+	// Max number of freelist items that can fit in a single overflow page
 	int			me_maxfree_1pg;
-	/** Max size of a node on a page */
+	// Max size of a node on a page
 	unsigned int	me_nodemax;
 #if !(FDS_MAXKEYSIZE)
-	unsigned int	me_maxkey;	/**< max size of a key */
+	unsigned int	me_maxkey;	// Max size of a key
 #endif
-	int		me_live_reader;		/**< have liveness lock in reader table */
+	int		me_live_reader;		// Have liveness lock in reader table
 #ifdef _WIN32
-	int		me_pidquery;		/**< Used in OpenProcess */
-	OVERLAPPED	*ov;			/**< Used for for overlapping I/O requests */
-	int		ovs;				/**< Count of OVERLAPPEDs */
+	int		me_pidquery;		// Used in OpenProcess
+	OVERLAPPED	*ov;			// Used for overlapping I/O requests
+	int		ovs;				// Count of OVERLAPPEDs
 #endif
 #ifdef FDS_USE_POSIX_MUTEX	/* Posix mutexes reside in shared mem */
-#	define		me_rmutex	me_txns->mti_rmutex /**< Shared reader lock */
-#	define		me_wmutex	me_txns->mti_wmutex /**< Shared writer lock */
+#	define		me_rmutex	me_txns->mti_rmutex // Shared reader lock
+#	define		me_wmutex	me_txns->mti_wmutex // Shared writer lock
 #else
 	fds::internal::fds_mutex_t	me_rmutex;
 	fds::internal::fds_mutex_t	me_wmutex;
 # if defined(_WIN32) || defined(FDS_USE_POSIX_SEM)
-	/** Half-initialized name of mutexes, to be completed by #MUTEXNAME() */
+	// Half-initialized name of mutexes, to be completed by MUTEXNAME()
 	char		me_mutexname[sizeof(MUTEXNAME_PREFIX) + 11];
 # endif
 #endif
 #ifdef FDS_VL32
-	fds::internal::FDS_ID3L	me_rpages;	/**< like #mt_rpages, but global to env */
-	pthread_mutex_t	me_rpmutex;	/**< control access to #me_rpages */
+	fds::internal::FDS_ID3L	me_rpages;	// Like mt_rpages, but global to env
+	pthread_mutex_t	me_rpmutex;	// Control access to me_rpages
 #define FDS_ERPAGE_SIZE	16384
 #define FDS_ERPAGE_MAX	(FDS_ERPAGE_SIZE-1)
 	unsigned int me_rpcheck;
 #endif
-	void		*me_userctx;	 /**< User-settable context */
-	FDS_assert_func *me_assert_func; /**< Callback for assertion failures */
+	void		*me_userctx;	 // User-settable context
+	FDS_assert_func *me_assert_func; // Callback for assertion failures
 };
 
 namespace fds::internal {
