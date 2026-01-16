@@ -51,7 +51,7 @@ find_oldest(FDS_txn *txn)
 // Purpose: Allocate page(s) from freelist or extend database file. Core page allocation.
 // Public: Cursor identifies txn. Returns contiguous pages in *mp. num > 1 for overflow.
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
-//   Maintains me_pglast cursor. FDS_TXN_FULL if dirty_room exhausted. FDS_MAP_FULL if file at limit.
+//   Maintains me_pglast cursor. fds::Error::TxnFull if dirty_room exhausted. fds::Error::MapFull if file at limit.
 int
 page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 {

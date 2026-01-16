@@ -125,7 +125,7 @@ dlist_free(FDS_txn *txn)
 // Purpose: Mark a freed page as "loose" for immediate reuse within same transaction.
 // Public: Called when deleting nodes. Loose pages bypass freeDB for faster reallocation.
 // Internal: If page was dirtied in this txn, add to mt_loose_pgs. Otherwise add to mt_free_pgs.
-//   Nested txns check dirty_list ownership. Returns FDS_PROBLEM on cursor/page mismatch.
+//   Nested txns check dirty_list ownership. Returns fds::Error::Problem on cursor/page mismatch.
 int
 page_loose(FDS_cursor *mc, FDS_page *mp)
 {
@@ -235,7 +235,7 @@ pages_xkeep(FDS_cursor *mc, unsigned pflags, int all)
 	return rc;
 }
 
-// Purpose: Write dirty pages to disk to prevent FDS_TXN_FULL errors during large transactions.
+// Purpose: Write dirty pages to disk to prevent fds::Error::TxnFull errors during large transactions.
 // Public: Called automatically before operations that may need space. Returns 0 on success.
 // Internal: Estimates needed space, spills 1/8th of dirty pages (empirically optimal tradeoff).
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
@@ -905,7 +905,7 @@ page_new(FDS_cursor *mc, uint32_t flags, int num, FDS_page **mp)
 // Purpose: Complete B-tree traversal from root to leaf page, building cursor stack.
 // Public: Called by page_search() after root is loaded. Cursor stack built on success.
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
-//   FDS_PS_FIRST/LAST optimize for min/max key access. Returns FDS_CORRUPTED if leaf not found.
+//   FDS_PS_FIRST/LAST optimize for min/max key access. Returns fds::Error::Corrupted if leaf not found.
 int
 page_search_root(FDS_cursor *mc, fds::val *key, int flags)
 {
@@ -1019,7 +1019,7 @@ page_search_lowest(FDS_cursor *mc)
 // Purpose: Main entry point for B-tree page search; initializes cursor and finds target leaf.
 // Public: Call with cursor, key (or NULL for first/last), and FDS_PS_* flags. Builds cursor stack.
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
-//   page_search_root() for traversal. Returns FDS_NOTFOUND for empty tree, FDS_BAD_TXN if blocked.
+//   page_search_root() for traversal. Returns fds::Error::NotFound for empty tree, fds::Error::BadTxn if blocked.
 int
 page_search(FDS_cursor *mc, fds::val *key, int flags)
 {

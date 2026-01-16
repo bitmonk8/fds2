@@ -81,7 +81,7 @@ default_cmp(FDS_txn *txn, fds::tid dbi)
 namespace fds {
 
 // Purpose: Open named database within environment, creating if requested
-// Public: Returns FDS_SUCCESS with *dbi set, or FDS_DBS_FULL, FDS_INCOMPATIBLE, FDS_NOTFOUND
+// Public: Returns fds::Error::Success with *dbi set, or fds::Error::DbsFull, fds::Error::Incompatible, fds::Error::NotFound
 // Internal: Searches MAIN_TID for DB record; allocates slot in txn arrays; sets default comparators
 int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 {
@@ -162,7 +162,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		return ENOMEM;
 
 	if (rc) {
-		/* FDS_NOTFOUND and FDS_CREATE: Create new DB */
+		/* fds::Error::NotFound and FDS_CREATE: Create new DB */
 		FDS_dbi dummy;
 		memset(&dummy, 0, sizeof(dummy));
 		dummy.md_root = P_INVALID;
@@ -221,7 +221,7 @@ void table_close(db *env, tid dbi)
 }
 
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
-// Public: Returns FDS_SUCCESS with *flags set, or EINVAL if DBI invalid
+// Public: Returns fds::Error::Success with *flags set, or EINVAL if DBI invalid
 // Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
 int table_flags(txn *txn, tid dbi, unsigned int *flags)
 {
@@ -237,7 +237,7 @@ int table_flags(txn *txn, tid dbi, unsigned int *flags)
  *============================================================================*/
 
 // Purpose: Get database statistics (page counts, depth, entry count)
-// Public: Returns FDS_SUCCESS with arg populated, or EINVAL/FDS_BAD_TXN
+// Public: Returns fds::Error::Success with arg populated, or EINVAL/fds::Error::BadTxn
 // Internal: Handles stale DBs by re-reading root via cursor; delegates to table_stat0
 int ESECT
 table_stat(txn *txn, tid dbi, stat *arg)
@@ -262,7 +262,7 @@ table_stat(txn *txn, tid dbi, stat *arg)
  *============================================================================*/
 
 // Purpose: Set custom key comparison function for database
-// Public: Returns FDS_SUCCESS or EINVAL; must call before any data access
+// Public: Returns fds::Error::Success or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
 int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 {
@@ -274,7 +274,7 @@ int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 }
 
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
-// Public: Returns FDS_SUCCESS or EINVAL; only effective for databases with FDS_DUPSORT
+// Public: Returns fds::Error::Success or EINVAL; only effective for databases with FDS_DUPSORT
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
 int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 {
@@ -286,7 +286,7 @@ int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 }
 
 // Purpose: Set relocation callback for fixed-address database items
-// Public: Returns FDS_SUCCESS or EINVAL; callback invoked when data moves in memory
+// Public: Returns fds::Error::Success or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
 int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 {
@@ -298,7 +298,7 @@ int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 }
 
 // Purpose: Set context pointer passed to relocation callback
-// Public: Returns FDS_SUCCESS or EINVAL; used with fds_set_relfunc
+// Public: Returns fds::Error::Success or EINVAL; used with fds_set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
 int set_relctx(txn *txn, tid dbi, void *ctx)
 {
@@ -318,7 +318,7 @@ int set_relctx(txn *txn, tid dbi, void *ctx)
 namespace fds::internal {
 
 // Purpose: Traverse database B-tree and add all pages to free list for reuse
-// Public: Returns FDS_SUCCESS or error; used internally by fds_table_drop
+// Public: Returns fds::Error::Success or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
 table_drop0(FDS_cursor *mc, int subs)
@@ -445,7 +445,7 @@ table_drop0(FDS_cursor *mc, int subs)
 namespace fds {
 
 // Purpose: Empty database contents, optionally deleting the database itself
-// Public: del=0 empties DB; del=1 empties and removes from environment; returns FDS_SUCCESS or error
+// Public: del=0 empties DB; del=1 empties and removes from environment; returns fds::Error::Success or error
 // Internal: Opens cursor, calls table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
 int table_drop(txn *txn, tid dbi, int del)
 {
@@ -508,7 +508,7 @@ int table_drop(txn *txn, tid dbi, int del)
 namespace fds::internal {
 
 // Purpose: Internal delete implementation for single key or key+data deletion
-// Public: Returns FDS_SUCCESS, FDS_NOTFOUND, or error; used by fds_del and fds_table_drop
+// Public: Returns fds::Error::Success, fds::Error::NotFound, or error; used by fds_del and fds_table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
 del0(FDS_txn *txn, fds::tid dbi,

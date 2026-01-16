@@ -215,7 +215,7 @@ branch_size(FDS_db *env, fds::val *key)
 
 // Purpose: Insert a new node (key + data or key + child pgno) at a specified index on a page.
 // Public: mc points to target page; indx is insertion position. Returns 0 on success,
-//   FDS_PAGE_FULL (should not happen as callers pre-check), ENOMEM for overflow allocation failure.
+//   fds::Error::PageFull (should not happen as callers pre-check), ENOMEM for overflow allocation failure.
 // Internal: Shifts existing node pointers up, writes node header + key + data at mp_upper.
 //   For large data (> me_nodemax), allocates overflow pages and sets NodeFlags::BigData.
 //   LEAF2 pages use fixed-size key-only layout with no node headers.

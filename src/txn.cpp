@@ -314,7 +314,7 @@ namespace fds {
 
 // Purpose: Create a new transaction for database operations
 // Public: parent=NULL for top-level txn, non-NULL for nested. flags: FDS_RDONLY for read-only.
-//         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/FDS_BAD_TXN for
+//         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/fds::Error::BadTxn for
 //         invalid nested txn attempts, ENOMEM on allocation failure.
 // Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate FDS_ntxn,
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.

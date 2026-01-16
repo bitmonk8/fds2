@@ -383,7 +383,7 @@ const fds_nchar_t *const fds_suffixes[2][2] = {
 } // anonymous namespace
 
 // Purpose: Initialize filename structure from user-provided path, optionally allocating space for suffix.
-// Public: Returns FDS_SUCCESS or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
+// Public: Returns fds::Error::Success (0) or ENOMEM. Caller must call free() on fname->mn_val if mn_alloced is set.
 // Internal: With FDS_NOSUBDIR|FDS_NOLOCK, uses path directly (no alloc). Otherwise allocates buffer
 //           with space for suffix ("/data.mdb", "/lock.mdb", "-lock"). Windows version converts UTF-8 to UTF-16.
 int ESECT
@@ -412,7 +412,7 @@ fname_init(const char *path, unsigned envflags, FDS_name *fname)
  *============================================================================*/
 
 // Purpose: Get the size of an open file in bytes.
-// Public: Returns FDS_SUCCESS or system error code. Size returned via output parameter.
+// Public: Returns fds::Error::Success (0) or system error code. Size returned via output parameter.
 // Internal: Uses GetFileSizeEx on Windows, fstat on POSIX.
 int ESECT
 fsize(HANDLE fd, fds::size_t *size)
@@ -436,7 +436,7 @@ fsize(HANDLE fd, fds::size_t *size)
 }
 
 // Purpose: Open a database or lock file with appropriate flags for the requested operation type.
-// Public: Returns FDS_SUCCESS or system error code. File handle returned via res parameter.
+// Public: Returns fds::Error::Success (0) or system error code. File handle returned via res parameter.
 // Internal: Appends appropriate suffix to fname (data.mdb or lock.mdb based on FDS_NOSUBDIR).
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
@@ -542,7 +542,7 @@ fopen(const FDS_db *env, FDS_name *fname,
 namespace fds {
 
 // Purpose: Allocate and initialize a new environment handle with default settings.
-// Public: Returns FDS_SUCCESS or ENOMEM. Must call db_open() before use, db_close() to free.
+// Public: Returns fds::Error::Success (0) or ENOMEM. Must call db_open() before use, db_close() to free.
 //         Default settings: 126 readers, 0 named DBs, invalid file handles.
 // Internal: Zero-initializes struct, sets me_maxreaders=DEFAULT_READERS, me_maxdbs=CORE_DBS,
 //           file handles to INVALID_HANDLE_VALUE, captures current PID and OS page size.
@@ -587,7 +587,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Create memory mapping of the database file into process address space.
-// Internal: Returns FDS_SUCCESS or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
+// Internal: Returns fds::Error::Success (0) or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
 // Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
 //           Sets up env->me_map and env->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
@@ -710,7 +710,7 @@ db_map(FDS_db *env, void *addr)
 namespace fds {
 
 // Purpose: Set the memory map size (maximum database size) for the environment.
-// Public: Returns FDS_SUCCESS or EINVAL (if active txn exists). Can be called before or after open.
+// Public: Returns fds::Error::Success (0) or EINVAL (if active txn exists). Can be called before or after open.
 //         If called after open with size=0, uses current DB size. Size is silently rounded up to fit existing data.
 // Internal: Before open: just stores size. After open: unmaps and remaps with new size (not for FDS_VL32).
 //           Updates me_maxpg based on new size. Thread safety: caller must ensure no active transactions.
@@ -752,7 +752,7 @@ db_set_mapsize(db *env, fds::size_t size)
 }
 
 // Purpose: Set the maximum number of named databases allowed in the environment.
-// Public: Returns FDS_SUCCESS or EINVAL (if env already open). Must be called before db_open().
+// Public: Returns fds::Error::Success (0) or EINVAL (if env already open). Must be called before db_open().
 //         Value of 0 means only the main unnamed database is available.
 // Internal: Adds CORE_DBS (2) to requested count for internal FREE_TID and MAIN_TID.
 int ESECT
@@ -766,7 +766,7 @@ db_set_max_tables(db *env, fds::tid dbs)
 }
 
 // Purpose: Set the maximum number of concurrent reader slots in the lock table.
-// Public: Returns FDS_SUCCESS or EINVAL (if env open or readers < 1). Must be called before db_open().
+// Public: Returns fds::Error::Success (0) or EINVAL (if env open or readers < 1). Must be called before db_open().
 //         Default is 126. First process to open env determines actual value stored in lock file.
 // Internal: Affects size of reader table in shared lock file. Larger values use more shared memory.
 int ESECT
@@ -780,7 +780,7 @@ db_set_max_readers(db *env, unsigned int readers)
 }
 
 // Purpose: Get the maximum number of reader slots configured for the environment.
-// Public: Returns FDS_SUCCESS or EINVAL (if env or readers is NULL). Can be called at any time.
+// Public: Returns fds::Error::Success (0) or EINVAL (if env or readers is NULL). Can be called at any time.
 // Internal: Simply returns me_maxreaders field. Value reflects lock file setting after open.
 int ESECT
 db_get_max_readers(db *env, unsigned int *readers)
@@ -792,7 +792,7 @@ db_get_max_readers(db *env, unsigned int *readers)
 }
 
 // Purpose: Set or clear runtime-changeable environment flags.
-// Public: Returns FDS_SUCCESS or EINVAL (if flag not in CHANGEABLE set). Can be called after open.
+// Public: Returns fds::Error::Success (0) or EINVAL (if flag not in CHANGEABLE set). Can be called after open.
 //         Changeable flags: FDS_NOSYNC, FDS_NOMETASYNC, FDS_MAPASYNC, FDS_NOMEMINIT.
 // Internal: Directly modifies me_flags. Thread safety: changes are not atomic with transactions.
 int ESECT
@@ -808,7 +808,7 @@ db_set_flags(db *env, unsigned int flag, int onoff)
 }
 
 // Purpose: Get the current environment flags.
-// Public: Returns FDS_SUCCESS or EINVAL (if env or arg is NULL). Can be called at any time.
+// Public: Returns fds::Error::Success (0) or EINVAL (if env or arg is NULL). Can be called at any time.
 //         Returns only user-visible flags (CHANGEABLE|CHANGELESS), not internal flags.
 // Internal: Masks me_flags to exclude internal-only flag bits.
 int ESECT
@@ -822,7 +822,7 @@ db_get_flags(db *env, unsigned int *arg)
 }
 
 // Purpose: Store an arbitrary user-provided pointer in the environment for later retrieval.
-// Public: Returns FDS_SUCCESS or EINVAL (if env is NULL). Can be called at any time.
+// Public: Returns fds::Error::Success (0) or EINVAL (if env is NULL). Can be called at any time.
 //         Useful for passing application context to comparison functions or callbacks.
 // Internal: Simply stores pointer in me_userctx field. LMDB does not dereference or free this pointer.
 int ESECT
@@ -844,7 +844,7 @@ db_get_userctx(db *env)
 }
 
 // Purpose: Set a custom assertion failure callback for debugging.
-// Public: Returns FDS_SUCCESS or EINVAL (if env is NULL). Callback receives env and message string.
+// Public: Returns fds::Error::Success (0) or EINVAL (if env is NULL). Callback receives env and message string.
 //         Only effective in debug builds (!NDEBUG). Callback is invoked before abort().
 // Internal: Stores function pointer in me_assert_func. If NDEBUG defined, this is a no-op.
 int ESECT
@@ -859,7 +859,7 @@ db_set_assert(db *env, fds::assert_func *func)
 }
 
 // Purpose: Get the path that was used to open the environment.
-// Public: Returns FDS_SUCCESS or EINVAL (if env or arg is NULL). Only valid after db_open().
+// Public: Returns fds::Error::Success (0) or EINVAL (if env or arg is NULL). Only valid after db_open().
 //         Returned pointer is valid until db_close(). Do not modify or free it.
 // Internal: Returns me_path which is a strdup'd copy of the path passed to db_open.
 int ESECT
@@ -873,7 +873,7 @@ db_get_path(db *env, const char **arg)
 }
 
 // Purpose: Get the file descriptor/handle for the database file.
-// Public: Returns FDS_SUCCESS or EINVAL (if env or arg is NULL). Only valid after db_open().
+// Public: Returns fds::Error::Success (0) or EINVAL (if env or arg is NULL). Only valid after db_open().
 //         Caller must not close this handle. Useful for flock() or other file operations.
 // Internal: Returns me_fd, the main data file handle opened during db_open.
 int ESECT
@@ -955,7 +955,7 @@ namespace fds::internal {
 
 #if defined(_WIN32)
 // Purpose: Convert UTF-8 string to UTF-16 wide string for Windows API calls.
-// Internal: Windows-only. Returns FDS_SUCCESS, ENOMEM, or Windows error code.
+// Internal: Windows-only. Returns fds::Error::Success (0), ENOMEM, or Windows error code.
 //         Allocates dst->mn_val which caller must free. xtra reserves extra wchar_t slots.
 // Internal: Two-pass: first call gets required length, second fills allocated buffer.
 int ESECT
@@ -991,7 +991,7 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
  *============================================================================*/
 
 // Purpose: Read and validate meta page(s) from database file during environment open.
-// Public: Called by fds_db_open(). Returns ENOENT for new file, FDS_INVALID for corrupt file.
+// Public: Called by fds_db_open(). Returns ENOENT for new file, fds::Error::Invalid for corrupt file.
 // Internal: Reads both meta pages, validates magic/version, selects newest (or oldest if prev=1).
 //   Does not require file to be mapped yet; uses pread() at fixed offsets.
 int ESECT
@@ -1627,7 +1627,7 @@ db_mname_init(FDS_db *env)
 // Purpose: Open/create the lock file and initialize or validate the shared lock region.
 // Public: Called from fds_db_open before opening the data file. Requires FDS_name from
 //         fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
-//         Returns 0 on success, FDS_INVALID if magic mismatch, FDS_VERSION_MISMATCH if format differs.
+//         Returns 0 on success, fds::Error::Invalid if magic mismatch, fds::Error::VersionMismatch if format differs.
 // Internal: Complex platform-specific logic:
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
 //   2. Creates TLS key for reader slot cleanup (unless FDS_NOTLS)
@@ -1875,7 +1875,7 @@ db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl)
 
 // Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
 // Public: Called from fds_db_open after db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
-//         Returns 0 on success, or error code (ENOENT for new env if read-only, FDS_PROBLEM on Windows).
+//         Returns 0 on success, or error code (ENOENT for new env if read-only, fds::Error::Problem on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
 //   2. Linux ext3/4: checks kernel version for broken fdatasync, sets FDS_FSYNCONLY if needed
@@ -2466,7 +2466,7 @@ namespace fds::internal {
 
 // Purpose: Populate fds::stat structure from environment and database metadata.
 // Internal: Used internally by fds_table_stat() and fds_db_stat().
-//         Always returns FDS_SUCCESS; caller must ensure valid pointers.
+//         Always returns fds::Error::Success (0); caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
 int ESECT

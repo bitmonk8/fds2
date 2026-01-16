@@ -261,7 +261,7 @@ public:
 } // anonymous namespace
 
 // Purpose: Map a read-only page for FDS_VL32 mode (32-bit value page access).
-// Public: Returns 0 on success, FDS_TXN_FULL if txn page list full, FDS_MAP_FULL if env list full.
+// Public: Returns 0 on success, fds::Error::TxnFull if txn page list full, fds::Error::MapFull if env list full.
 //   Returned page pointer valid until purge or txn end - caller must copy data if needed later.
 // Internal: Two-level page tracking (per-txn for speed, per-env for global reuse with locking).
 //   Pages cached with refcnt; unmapped on purge when refcnt=0. Chunks of 16 pages mapped at a time,
@@ -567,8 +567,8 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 namespace fds {
 
 // Purpose: Retrieve the data associated with a key from a database.
-// Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
-//   FDS_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
+// Public: Returns fds::Error::Success on success, fds::Error::NotFound if key absent, EINVAL for invalid params,
+//   fds::Error::BadTxn if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
 // Internal: Uses temporary cursor with cursor_set(CursorOp::Set). Cursor is stack-allocated with xcursor
 //   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
@@ -746,8 +746,8 @@ xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 namespace fds {
 
 // Purpose: Delete a key/data pair from a database.
-// Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key/data not found, EINVAL for invalid params,
-//   EACCES for read-only txn, FDS_BAD_TXN if txn blocked. For non-DUPSORT databases, data param is ignored.
+// Public: Returns fds::Error::Success on success, fds::Error::NotFound if key/data not found, EINVAL for invalid params,
+//   EACCES for read-only txn, fds::Error::BadTxn if txn blocked. For non-DUPSORT databases, data param is ignored.
 //   For DUPSORT: if data is NULL, deletes all duplicates for key; if non-NULL, deletes specific data item.
 // Internal: Validates params and txn state, then delegates to del0. For non-DUPSORT, forces data=nullptr
 //   to ensure data param is ignored regardless of what caller passed.
@@ -774,8 +774,8 @@ del(txn *txn, tid dbi, val *key, val *data)
 }
 
 // Purpose: Store a key/data pair in a database.
-// Public: Returns FDS_SUCCESS on success, FDS_KEYEXIST if key exists with NOOVERWRITE/NODUPDATA,
-//   FDS_MAP_FULL if database full, FDS_TXN_FULL if too many dirty pages, EACCES for read-only txn,
+// Public: Returns fds::Error::Success on success, fds::Error::KeyExist if key exists with NOOVERWRITE/NODUPDATA,
+//   fds::Error::MapFull if database full, fds::Error::TxnFull if too many dirty pages, EACCES for read-only txn,
 //   EINVAL for invalid params. Flags: FDS_NOOVERWRITE (don't overwrite existing key),
 //   FDS_NODUPDATA (don't add duplicate data in DUPSORT db), FDS_RESERVE (allocate space, return pointer),
 //   FDS_APPEND/FDS_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
