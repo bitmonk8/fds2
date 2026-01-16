@@ -297,13 +297,13 @@ txn_renew0(FDS_txn *txn)
 int
 fds_txn_renew(FDS_txn *txn)
 {
-	if (!txn || !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Finished)))
+	if (!txn || !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)|static_cast<unsigned>(fds::internal::TxnFlags::Finished)))
 		return EINVAL;
 
-	const int rc = txn_renew0(txn);
+	const int rc = fds::internal::txn_renew0(txn);
 	if (rc == FDS_SUCCESS) {
 		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
-			txn->mt_txnid, (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? 'r' : 'w',
+			txn->mt_txnid, (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? 'r' : 'w',
 			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	return rc;
@@ -326,7 +326,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	FDS_txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
-	flags &= static_cast<unsigned>(TxnFlags::BeginFlags);
+	flags &= static_cast<unsigned>(fds::internal::TxnFlags::BeginFlags);
 	flags |= env->me_flags & FDS_WRITEMAP;
 
 	if (env->me_flags & FDS_RDONLY & ~flags) /* write txn in RDONLY env */
@@ -335,8 +335,8 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 	if (parent) {
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
-		if (flags & (FDS_RDONLY|FDS_WRITEMAP|static_cast<unsigned>(TxnFlags::Blocked))) {
-			return (parent->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EINVAL : FDS_BAD_TXN;
+		if (flags & (FDS_RDONLY|FDS_WRITEMAP|static_cast<unsigned>(fds::internal::TxnFlags::Blocked))) {
+			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : FDS_BAD_TXN;
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(FDS_dbi)+sizeof(FDS_cursor *)+1));
@@ -388,7 +388,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		txn->mt_u.dirty_list[0].mid = 0;
 		txn->mt_spill_pgs = nullptr;
 		txn->mt_next_pgno = parent->mt_next_pgno;
-		parent->mt_flags |= static_cast<unsigned>(TxnFlags::HasChild);
+		parent->mt_flags |= static_cast<unsigned>(fds::internal::TxnFlags::HasChild);
 		parent->mt_child = txn;
 		txn->mt_parent = parent;
 		txn->mt_numdbs = parent->mt_numdbs;
@@ -398,7 +398,7 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(FDS_dbi));
 		/* Copy parent's mt_dbflags, but clear DB_NEW */
 		for (unsigned int dbIdx = 0; dbIdx < txn->mt_numdbs; dbIdx++)
-			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~static_cast<unsigned char>(DbStateFlags::New);
+			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~static_cast<unsigned char>(fds::internal::DbStateFlags::New);
 		rc = 0;
 		FDS_ntxn *const ntxn = (FDS_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
@@ -413,11 +413,11 @@ fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret)
 		if (!rc)
 			rc = fds::internal::cursor_shadow(parent, txn);
 		if (rc)
-			txn_end(txn, FDS_END_FAIL_BEGINCHILD);
+			fds::internal::txn_end(txn, FDS_END_FAIL_BEGINCHILD);
 	} else { /* FDS_RDONLY */
 		txn->mt_dbiseqs = env->me_dbiseqs;
 renew:
-		rc = txn_renew0(txn);
+		rc = fds::internal::txn_renew0(txn);
 	}
 	if (rc) {
 		if (txn != env->me_txn0) {
@@ -629,10 +629,10 @@ fds_txn_reset(FDS_txn *txn)
 		return;
 
 	/* This call is only valid for read-only txns */
-	if (!(txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)))
+	if (!(txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)))
 		return;
 
-	txn_end(txn, FDS_END_RESET);
+	fds::internal::txn_end(txn, FDS_END_RESET);
 }
 
 namespace fds::internal {
@@ -671,7 +671,7 @@ void
 fds_txn_abort(FDS_txn *txn)
 {
 	FDS_TRACE(("%p", txn));
-	txn_abort_inner(txn);
+	fds::internal::txn_abort_inner(txn);
 }
 
 namespace fds::internal {
@@ -965,5 +965,5 @@ int
 fds_txn_commit(FDS_txn *txn)
 {
 	FDS_TRACE(("%p", txn));
-	return txn_commit_inner(txn);
+	return fds::internal::txn_commit_inner(txn);
 }

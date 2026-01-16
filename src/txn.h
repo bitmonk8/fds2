@@ -114,8 +114,7 @@ constexpr bool operator!(DbStateFlags a) noexcept {
 
 } // namespace fds::internal
 
-// Bring DbStateFlags into global scope for backward compatibility
-using fds::internal::DbStateFlags;
+// Note: DbStateFlags remains in fds::internal namespace - use fds::internal::DbStateFlags
 /** @} */
 
 /*============================================================================
@@ -183,8 +182,7 @@ constexpr bool operator!(TxnFlags a) noexcept {
 
 } // namespace fds::internal
 
-// Bring TxnFlags into global scope for backward compatibility
-using fds::internal::TxnFlags;
+// Note: TxnFlags remains in fds::internal namespace - use fds::internal::TxnFlags
 
 /*============================================================================
  * Transaction Structure
@@ -481,10 +479,5 @@ void cursors_close(FDS_txn *txn, unsigned merge);
 
 } // namespace fds::internal
 
-// Bring internal transaction functions into global scope for backward compatibility
-using fds::internal::txn_end;
-using fds::internal::txn_renew0;
-using fds::internal::txn_commit_inner;
-using fds::internal::txn_abort_inner;
-using fds::internal::dbis_update;
-using fds::internal::cursors_close;
+// Note: Internal transaction functions remain in fds::internal namespace
+// Use fds::internal::txn_end, fds::internal::txn_renew0, etc.
