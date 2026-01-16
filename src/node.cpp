@@ -41,9 +41,6 @@
 #include "util.h"
 #include "xcursor.h"
 
-// Bring internal namespace types into scope for implementation.
-using namespace fds::internal;
-
 namespace fds::internal {
 
 // ============================================================================
