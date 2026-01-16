@@ -536,11 +536,6 @@ char *dkey(FDS_val *key, char *buf);
 void page_list(fds::internal::FDS_page *mp);
 #endif /* FDS_DEBUG */
 
-// Backward compatibility - bring internal types into global scope
-using fds::internal::IS_OVERFLOW;
-using fds::internal::IS_SUBP;
-using fds::internal::OVPAGES;
-
 // Bring page functions (implemented in core.cpp) into global scope for backward compatibility
 // Note: cursor_push, cursor_init, cursor_unref are implemented in cursor.cpp
 // Note: page_search, page_search_lowest, page_search_root are implemented in page.cpp (using declarations above)
