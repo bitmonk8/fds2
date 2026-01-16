@@ -448,7 +448,7 @@ inline txnid_t fds_debug_start;
 	 *	pressure from other processes is high. So until OSs have
 	 *	actual paging support for Huge pages, they're not viable.
 	 */
-#define MAX_PAGESIZE	 (PAGEBASE ? 0x10000 : 0x8000)
+#define MAX_PAGESIZE	 (fds::internal::PAGEBASE ? 0x10000 : 0x8000)
 
 	// Minimum keys per B-tree page - must be >= 2 to maintain tree structure
 	/** The minimum number of keys required in a database page.

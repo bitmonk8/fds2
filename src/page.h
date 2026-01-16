@@ -537,10 +537,6 @@ void page_list(fds::internal::FDS_page *mp);
 #endif /* FDS_DEBUG */
 
 // Backward compatibility - bring internal types into global scope
-using fds::internal::PAGEHDRSZ;
-using fds::internal::METADATA;
-using fds::internal::PAGEBASE;
-using fds::internal::SIZELEFT;
 using fds::internal::FILL_THRESHOLD;
 using fds::internal::IS_LEAF;
 using fds::internal::IS_LEAF2;
