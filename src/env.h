@@ -274,44 +274,39 @@ namespace fds::internal {
  * Environment Lifecycle Function Declarations
  *============================================================================*/
 
-/** Set up filename + scratch area for filename suffix, for opening files.
- * It should be freed with #fds_fname_destroy().
- * On Windows, paths are converted from char *UTF-8 to wchar_t *UTF-16.
- */
+// Set up filename + scratch area for filename suffix, for opening files.
+// Should be freed with fname_destroy().
+// On Windows, paths are converted from UTF-8 to UTF-16.
 int fname_init(const char *path, unsigned envflags, FDS_name *fname);
 
-/** Open an LMDB file.
- * @param[in] env	The LMDB environment.
- * @param[in,out] fname	Path from from #fname_init().  A suffix is
- * appended if necessary to create the filename, without changing mn_len.
- * @param[in] which	Determines file type, access mode, etc.
- * @param[in] mode	The Unix permissions for the file, if we create it.
- * @param[out] res	Resulting file handle.
- * @return 0 on success, non-zero on failure.
- */
+// Open an LMDB file.
+// env: The LMDB environment
+// fname: [in,out] Path from fname_init(); suffix appended as needed without changing mn_len
+// which: Determines file type, access mode, etc.
+// mode: The Unix permissions for the file, if we create it
+// res: [out] Resulting file handle
+// Returns: 0 on success, non-zero on failure
 int fopen(const FDS_db *env, FDS_name *fname,
 	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res);
 
-/** Get the size of an open file.
- * @param[in] fd The file handle.
- * @param[out] size The size of the file.
- * @return 0 on success, non-zero on failure.
- */
+// Get the size of an open file.
+// fd: The file handle
+// size: [out] The size of the file
+// Returns: 0 on success, non-zero on failure
 int fsize(HANDLE fd, fds::size_t *size);
 
-/** Map the database file.
- * @param[in] env The environment handle.
- * @param[in] addr The address to map at (or NULL).
- * @return 0 on success, non-zero on failure.
- */
+// Map the database file.
+// env: The environment handle
+// addr: The address to map at (or NULL)
+// Returns: 0 on success, non-zero on failure
 int db_map(FDS_db *env, void *addr);
 
 #ifdef _WIN32
-/** @brief Map a result from an NTAPI call to WIN32. */
+// Map a result from an NTAPI call to WIN32.
 DWORD nt2win32(NTSTATUS st);
 
-/** Convert UTF-8 to UTF-16 (Windows only) */
+// Convert UTF-8 to UTF-16 (Windows only)
 int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
 #endif
 
@@ -319,54 +314,48 @@ int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
  * Meta Page and Sync Function Declarations
  *============================================================================*/
 
-/** Synchronize data buffers to disk.
- * This is a lower-level function that takes an explicit page count.
- * @param[in] env The environment handle.
- * @param[in] force Force a synchronous flush even if FDS_NOSYNC is set.
- * @param[in] numpgs Number of pages to sync.
- * @return 0 on success, non-zero on failure.
- */
+// Synchronize data buffers to disk.
+// Lower-level function that takes an explicit page count.
+// env: The environment handle
+// force: Force a synchronous flush even if FDS_NOSYNC is set
+// numpgs: Number of pages to sync
+// Returns: 0 on success, non-zero on failure
 int db_sync0(FDS_db *env, int force, pgno_t numpgs);
 
-/** Write transaction meta data to commit the transaction.
- * Called by fds_txn_commit (in mdb_txn.inc).
- * @param[in] txn The transaction handle.
- * @return 0 on success, non-zero on failure.
- */
+// Write transaction meta data to commit the transaction.
+// Called by fds_txn_commit.
+// txn: The transaction handle
+// Returns: 0 on success, non-zero on failure
 int db_write_meta(FDS_txn *txn);
 
 /*============================================================================
  * Locking and Setup Function Declarations
  *============================================================================*/
 
-/** Release a reader thread's slot in the reader lock table.
- * This function is called automatically when a thread exits.
- * @param[in] ptr This points to the slot in the reader lock table.
- */
+// Release a reader thread's slot in the reader lock table.
+// Called automatically when a thread exits.
+// ptr: Points to the slot in the reader lock table
 void db_reader_dest(void *ptr);
 
-/** Downgrade the exclusive lock on the region back to shared.
- * @param[in] env The environment handle.
- * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
- * @return 0 on success, non-zero on failure.
- */
+// Downgrade the exclusive lock on the region back to shared.
+// env: The environment handle
+// excl: [in,out] Lock state: -1 none, 0 shared, 1 exclusive
+// Returns: 0 on success, non-zero on failure
 int db_share_locks(FDS_db *env, int *excl);
 
-/** Try to get exclusive lock, otherwise shared.
- * Maintain *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
- * @param[in] env The environment handle.
- * @param[in,out] excl Lock state: -1 none, 0 shared, 1 exclusive.
- * @return 0 on success, non-zero on failure.
- */
+// Try to get exclusive lock, otherwise shared.
+// Maintains *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
+// env: The environment handle
+// excl: [in,out] Lock state: -1 none, 0 shared, 1 exclusive
+// Returns: 0 on success, non-zero on failure
 int db_excl_lock(FDS_db *env, int *excl);
 
-/** Open and/or initialize the lock region for the environment.
- * @param[in] env The LMDB environment.
- * @param[in] fname Filename + scratch area, from #fname_init().
- * @param[in] mode The Unix permissions for the file, if we create it.
- * @param[in,out] excl In -1, out lock type: -1 none, 0 shared, 1 exclusive
- * @return 0 on success, non-zero on failure.
- */
+// Open and/or initialize the lock region for the environment.
+// env: The LMDB environment
+// fname: Filename + scratch area from fname_init()
+// mode: The Unix permissions for the file, if we create it
+// excl: [in,out] In -1, out lock type: -1 none, 0 shared, 1 exclusive
+// Returns: 0 on success, non-zero on failure
 int db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
 
 /*============================================================================
@@ -374,7 +363,7 @@ int db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
  *============================================================================*/
 
 #ifdef FDS_USE_HASH
-/** Return env->me_mutexname after filling in ch ('r'/'w') for convenience */
+// Return env->me_mutexname after filling in ch ('r'/'w') for convenience
 #define MUTEXNAME(env, ch) ( \
 		(void) ((env)->me_mutexname[sizeof(MUTEXNAME_PREFIX)-1] = (ch)), \
 		(env)->me_mutexname)
@@ -384,12 +373,11 @@ int db_setup_locks(FDS_db *env, FDS_name *fname, int mode, int *excl);
  * Environment Open/Close Function Declarations
  *============================================================================*/
 
-/** Further setup required for opening an LMDB environment.
- * Called by fds_db_open() after file operations.
- * @param[in] env The environment handle.
- * @param[in] prev Whether to use the previous (backup) meta page.
- * @return 0 on success, non-zero on failure.
- */
+// Further setup required for opening an LMDB environment.
+// Called by fds_db_open() after file operations.
+// env: The environment handle
+// prev: Whether to use the previous (backup) meta page
+// Returns: 0 on success, non-zero on failure
 int db_open2(FDS_db *env, int prev);
 
 } // namespace fds::internal (before Windows TLS globals)
@@ -399,18 +387,17 @@ int db_open2(FDS_db *env, int prev);
  *============================================================================*/
 
 #ifdef _WIN32
-/** Maximum number of TLS keys for environments.
- * Windows supports up to 1088 keys. Let's assume nobody opens more than 64
- * environments in a single process, for now. They can override this if needed.
- */
+// Maximum number of TLS keys for environments.
+// Windows supports up to 1088 keys. Assume nobody opens more than 64
+// environments in a single process, for now. Can override if needed.
 #ifndef MAX_TLS_KEYS
 #define MAX_TLS_KEYS	64
 #endif
 
-/** Array of TLS keys for thread cleanup callback. */
+// Array of TLS keys for thread cleanup callback.
 extern pthread_key_t fds_tls_keys[MAX_TLS_KEYS];
 
-/** Number of active TLS keys. */
+// Number of active TLS keys.
 extern int fds_tls_nkeys;
 #endif /* _WIN32 */
 
@@ -420,31 +407,28 @@ namespace fds::internal {
  * Environment Statistics Function Declarations
  *============================================================================*/
 
-/** Common code for #fds_table_stat() and #fds_db_stat().
- * @param[in] env The environment to operate in.
- * @param[in] db The #FDS_dbi record containing the stats to return.
- * @param[out] arg The address of an #FDS_stat structure to receive the stats.
- * @return 0, this function always succeeds.
- */
+// Common code for fds_table_stat() and fds_db_stat().
+// env: The environment to operate in
+// db: The FDS_dbi record containing the stats to return
+// arg: [out] Address of an FDS_stat structure to receive the stats
+// Returns: 0, this function always succeeds
 int table_stat0(FDS_db *env, FDS_dbi *db, FDS_stat *arg);
 
 /*============================================================================
  * Reader Management Function Declarations
  *============================================================================*/
 
-/** Insert pid into list if not already present.
- * @param[in,out] ids Array of PIDs with count at index 0.
- * @param[in] pid The PID to insert.
- * @return 0 on success, -1 if already present.
- */
+// Insert pid into list if not already present.
+// ids: [in,out] Array of PIDs with count at index 0
+// pid: The PID to insert
+// Returns: 0 on success, -1 if already present
 int pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
 
-/** As #fds_reader_check(). \b rlocked is set if caller locked #me_rmutex.
- * @param[in] env The environment handle.
- * @param[in] rlocked Whether caller already holds the reader mutex.
- * @param[out] dead Number of stale readers cleared.
- * @return 0 on success, non-zero on failure.
- */
+// Like fds_reader_check(). rlocked is set if caller locked me_rmutex.
+// env: The environment handle
+// rlocked: Whether caller already holds the reader mutex
+// dead: [out] Number of stale readers cleared
+// Returns: 0 on success, non-zero on failure
 int reader_check0(FDS_db *env, int rlocked, int *dead);
 
 } // namespace fds::internal
