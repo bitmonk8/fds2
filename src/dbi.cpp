@@ -1,9 +1,8 @@
-/** @file mdb_dbi.cpp
- *	@brief LMDB Database Handle (DBI) Operations
- *
- *	Implementation of database handle operations: opening/closing databases,
- *	setting comparison functions, retrieving statistics, and dropping databases.
- */
+// dbi.cpp
+// LMDB Database Handle (DBI) Operations
+//
+// Implementation of database handle operations: opening/closing databases,
+// setting comparison functions, retrieving statistics, and dropping databases.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -34,9 +33,8 @@
 using namespace fds::internal;
 
 #if FDS_DEBUG
-/** Format a data item for debug output.
- * Declared in mdb_env.cpp.
- */
+// Format a data item for debug output.
+// Declared in mdb_env.cpp.
 char *dval(FDS_txn *txn, FDS_tid dbi, FDS_val *data, char *buf);
 #endif
 
@@ -55,13 +53,6 @@ namespace fds::internal {
  * Default Comparison Function Setup
  *============================================================================*/
 
-/** Set the default comparison functions for a database.
- * Called immediately after a database is opened to set the defaults.
- * The user can then override them with #fds_set_compare() or
- * #fds_set_dupsort().
- * @param[in] txn A transaction handle returned by #fds_txn_begin()
- * @param[in] dbi A database handle returned by #fds_table_open()
- */
 // Purpose: Initialize key and data comparison functions based on database flags
 // Public: Called automatically by fds_table_open; user can override with fds_set_compare/dupsort
 // Internal: Maps REVERSEKEY->cmp_memnr, INTEGERKEY->cmp_cint, default->cmp_memn
@@ -322,11 +313,6 @@ int fds_set_relctx(FDS_txn *txn, FDS_tid dbi, void *ctx)
 
 namespace fds::internal {
 
-/** Add all the DB's pages to the free list.
- * @param[in] mc Cursor on the DB to free.
- * @param[in] subs non-Zero to check for sub-DBs in this DB.
- * @return 0 on success, non-zero on failure.
- */
 // Purpose: Traverse database B-tree and add all pages to free list for reuse
 // Public: Returns FDS_SUCCESS or error; used internally by fds_table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible

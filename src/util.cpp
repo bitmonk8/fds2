@@ -1,8 +1,7 @@
-/** @file mdb_util.cpp
- *	@brief LMDB Utility Functions Implementation
- *
- *	Error strings and comparison functions.
- */
+// util.cpp
+// LMDB Utility Functions Implementation
+//
+// Error strings and comparison functions.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -22,7 +21,7 @@
  * Error Strings
  *============================================================================*/
 
-/** Table of descriptions for LMDB @ref errors */
+// Table of descriptions for LMDB errors
 static const char *const fds_errstr[] = {
 	"FDS_KEYEXIST: Key/data pair already exists",
 	"FDS_NOTFOUND: No matching key/data pair found",
@@ -54,10 +53,9 @@ char *
 fds_strerror(int err)
 {
 #ifdef _WIN32
-	/** HACK: pad 4KB on stack over the buf. Return system msgs in buf.
-	 *	This works as long as no function between the call to fds_strerror
-	 *	and the actual use of the message uses more than 4K of stack.
-	 */
+	// HACK: pad 4KB on stack over the buf. Return system msgs in buf.
+	// This works as long as no function between the call to fds_strerror
+	// and the actual use of the message uses more than 4K of stack.
 #define MSGSIZE	1024
 #define PADSIZE	4096
 	static char buf[MSGSIZE+PADSIZE];
@@ -108,7 +106,6 @@ fds_strerror(int err)
 
 namespace fds::internal {
 
-/** Compare two items pointing at aligned #fds::size_t's */
 // Purpose: Compare two aligned fds::size_t values for B-tree ordering
 // Public: Used for FDS_INTEGERKEY databases with sizeof(fds::size_t) keys
 // Internal: Direct pointer dereference; assumes proper alignment
@@ -119,11 +116,6 @@ cmp_long(const FDS_val *a, const FDS_val *b)
 		*(fds::size_t *)a->mv_data > *(fds::size_t *)b->mv_data;
 }
 
-/** Compare two items pointing at aligned unsigned int's.
- *
- *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #cmp_clong() is called instead if the data type is #fds::size_t.
- */
 // Purpose: Compare two aligned unsigned int values for B-tree ordering
 // Public: Used for FDS_INTEGERKEY (int-sized) and FDS_INTEGERDUP|FDS_DUPFIXED databases
 // Internal: Direct pointer dereference; assumes proper alignment
@@ -134,9 +126,6 @@ cmp_int(const FDS_val *a, const FDS_val *b)
 		*(unsigned int *)a->mv_data > *(unsigned int *)b->mv_data;
 }
 
-/** Compare two items pointing at unsigned ints of unknown alignment.
- *	Nodes and keys are guaranteed to be 2-byte aligned.
- */
 // Purpose: Compare integers with potentially unknown alignment, safe for 2-byte aligned data
 // Public: Used via cmp_clong macro for FDS_INTEGERKEY when alignment not guaranteed
 // Internal: Byte-order dependent; LITTLE_ENDIAN compares from end backward, BIG_ENDIAN from start
@@ -163,7 +152,6 @@ cmp_cint(const FDS_val *a, const FDS_val *b)
 #endif
 }
 
-/** Compare two items lexically */
 // Purpose: Lexicographic byte-by-byte comparison for arbitrary data
 // Public: Default comparison for non-integer keys; shorter prefix < longer string
 // Internal: Uses memcmp on common prefix, then length comparison for tie-breaking
@@ -181,7 +169,6 @@ cmp_memn(const FDS_val *a, const FDS_val *b)
 	return diff ? diff : len_diff<0 ? -1 : (int)len_diff;
 }
 
-/** Compare two items in reverse byte order */
 // Purpose: Reverse-order lexicographic comparison, comparing from end of buffers
 // Public: Used with FDS_REVERSEKEY and FDS_REVERSEDUP database flags
 // Internal: Iterates backward from buffer ends; shorter string < longer if prefix matches

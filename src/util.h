@@ -1,8 +1,7 @@
-/** @file mdb_util.h
- *	@brief LMDB Utility Functions
- *
- *	Error strings, comparison functions, and debug/assertion helpers.
- */
+// util.h
+// LMDB Utility Functions
+//
+// Error strings, comparison functions, and debug/assertion helpers.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -25,37 +24,35 @@ namespace fds::internal {
  * Comparison Functions
  *============================================================================*/
 
-/** @brief Compare two items pointing at aligned #fds::size_t's */
+// Compare two items pointing at aligned fds::size_t's
 int cmp_long(const FDS_val *a, const FDS_val *b);
 
-/** @brief Compare two items pointing at aligned unsigned int's.
- *
- *	This is also set as #FDS_INTEGERDUP|#FDS_DUPFIXED's #FDS_dbx.%md_dcmp,
- *	but #cmp_clong() is called instead if the data type is #fds::size_t.
- */
+// Compare two items pointing at aligned unsigned int's.
+//
+// This is also set as FDS_INTEGERDUP|FDS_DUPFIXED's FDS_dbx.md_dcmp,
+// but cmp_clong() is called instead if the data type is fds::size_t.
 int cmp_int(const FDS_val *a, const FDS_val *b);
 
-/** @brief Compare two items pointing at unsigned ints of unknown alignment.
- *	Nodes and keys are guaranteed to be 2-byte aligned.
- */
+// Compare two items pointing at unsigned ints of unknown alignment.
+// Nodes and keys are guaranteed to be 2-byte aligned.
 int cmp_cint(const FDS_val *a, const FDS_val *b);
 
-/** @brief Compare two items lexically */
+// Compare two items lexically
 int cmp_memn(const FDS_val *a, const FDS_val *b);
 
-/** @brief Compare two items in reverse byte order */
+// Compare two items in reverse byte order
 int cmp_memnr(const FDS_val *a, const FDS_val *b);
 
 } // namespace fds::internal
 
-/** Compare two items pointing at '#fds::size_t's of unknown alignment. */
+// Compare two items pointing at fds::size_t's of unknown alignment.
 #ifdef MISALIGNED_OK
 # define cmp_clong fds::internal::cmp_long
 #else
 # define cmp_clong fds::internal::cmp_cint
 #endif
 
-/** True if we need #cmp_clong() instead of \b cmp for #FDS_INTEGERDUP */
+// True if we need cmp_clong() instead of cmp for FDS_INTEGERDUP
 #define NEED_CMP_CLONG(cmp, ksize) \
 	(UINT_MAX < FDS_SIZE_MAX && \
 	 (cmp) == fds::internal::cmp_int && (ksize) == sizeof(fds::size_t))
@@ -73,11 +70,11 @@ int cmp_memnr(const FDS_val *a, const FDS_val *b);
  * mdb.cpp (because it needs access to the full FDS_db struct).
  *============================================================================*/
 
-/** assert(3) variant in cursor context */
+// assert(3) variant in cursor context
 #define fds_cassert(mc, expr)	fds_assert0((mc)->mc_txn->mt_env, expr, #expr)
-/** assert(3) variant in transaction context */
+// assert(3) variant in transaction context
 #define fds_tassert(txn, expr)	fds_assert0((txn)->mt_env, expr, #expr)
-/** assert(3) variant in environment context */
+// assert(3) variant in environment context
 #define fds_eassert(env, expr)	fds_assert0(env, expr, #expr)
 
 #ifndef NDEBUG
@@ -85,16 +82,15 @@ int cmp_memnr(const FDS_val *a, const FDS_val *b);
 		fds::internal::assert_fail(env, expr_txt, fds_func_, __FILE__, __LINE__))
 
 namespace fds::internal {
-/** @brief Handle assertion failure.
- *	@param[in] env The environment.
- *	@param[in] expr_txt Text of the failed expression.
- *	@param[in] func Function name where assertion failed.
- *	@param[in] file Source file where assertion failed.
- *	@param[in] line Line number where assertion failed.
- *
- *	This function is defined in mdb.cpp because it requires access to
- *	the full FDS_db struct definition (for me_assert_func callback).
- */
+// Handle assertion failure.
+// env: The environment.
+// expr_txt: Text of the failed expression.
+// func: Function name where assertion failed.
+// file: Source file where assertion failed.
+// line: Line number where assertion failed.
+//
+// This function is defined in mdb.cpp because it requires access to
+// the full FDS_db struct definition (for me_assert_func callback).
 void assert_fail(FDS_db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
 } // namespace fds::internal
