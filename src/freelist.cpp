@@ -336,7 +336,7 @@ freelist_save(FDS_txn *txn)
 		txn->mt_loose_count = 0;
 	}
 
-	/* FDS_RESERVE cancels meminit in ovpage malloc (when no WRITEMAP) */
+	/* WriteFlags::Reserve cancels meminit in ovpage malloc (when no WRITEMAP) */
 	const ssize_t clean_limit = (env->me_flags & (static_cast<unsigned>(fds::DbFlags::NoMemInit) | static_cast<unsigned>(fds::DbFlags::WriteMap)))
 		? SSIZE_MAX : maxfree_1pg;
 
@@ -376,7 +376,7 @@ freelist_save(FDS_txn *txn)
 			do {
 				freecnt = free_pgs[0];
 				data.mv_size = idl_sizeof(free_pgs);
-				rc = cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
+				rc = cursor_put_inner(&mc, &key, &data, static_cast<unsigned>(fds::WriteFlags::Reserve));
 				if (rc)
 					return rc;
 				/* Retry if mt_free_pgs[] grew during the Put() */
@@ -425,7 +425,7 @@ freelist_save(FDS_txn *txn)
 		key.mv_size = sizeof(head_id);
 		key.mv_data = &head_id;
 		data.mv_size = (head_room + 1) * sizeof(pgno_t);
-		rc = cursor_put_inner(&mc, &key, &data, FDS_RESERVE);
+		rc = cursor_put_inner(&mc, &key, &data, static_cast<unsigned>(fds::WriteFlags::Reserve));
 		if (rc)
 			return rc;
 		/* IDL is initially empty, zero out at least the length */
@@ -480,7 +480,7 @@ freelist_save(FDS_txn *txn)
 			data.mv_data = mop -= len;
 			save = mop[0];
 			mop[0] = len;
-			rc = cursor_put_inner(&mc, &key, &data, FDS_CURRENT);
+			rc = cursor_put_inner(&mc, &key, &data, static_cast<unsigned>(fds::WriteFlags::Current));
 			mop[0] = save;
 			if (rc || !(mop_len -= len))
 				break;

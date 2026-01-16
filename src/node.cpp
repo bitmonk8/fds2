@@ -332,14 +332,14 @@ node_add(FDS_cursor *mc, indx_t indx,
 			if (ofp == nullptr) {
 				if (hasNodeFlag(static_cast<uint16_t>(flags), NodeFlags::BigData))
 					memcpy(ndata, data->mv_data, sizeof(pgno_t));
-				else if (F_ISSET(flags, FDS_RESERVE))
+				else if (F_ISSET(flags, static_cast<unsigned>(fds::WriteFlags::Reserve)))
 					data->mv_data = ndata;
 				else
 					memcpy(ndata, data->mv_data, data->mv_size);
 			} else {
 				memcpy(ndata, &ofp->mp_pgno, sizeof(pgno_t));
 				ndata = METADATA(ofp);
-				if (F_ISSET(flags, FDS_RESERVE))
+				if (F_ISSET(flags, static_cast<unsigned>(fds::WriteFlags::Reserve)))
 					data->mv_data = ndata;
 				else
 					memcpy(ndata, data->mv_data, data->mv_size);

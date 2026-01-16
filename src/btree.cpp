@@ -473,7 +473,7 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 	int split_indx = 0;
 	int did_split = 0;
 
-	if (nflags & FDS_APPEND) {
+	if (nflags & static_cast<unsigned>(fds::WriteFlags::Append)) {
 		mn.mc_ki[mn.mc_top] = 0;
 		sepkey = *newkey;
 		split_indx = newindx;
@@ -656,7 +656,7 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return rc;
 	}
-	if (nflags & FDS_APPEND) {
+	if (nflags & static_cast<unsigned>(fds::WriteFlags::Append)) {
 		mc->mc_pg[mc->mc_top] = rp;
 		mc->mc_ki[mc->mc_top] = 0;
 		rc = node_add(mc, 0, newkey, newdata, newpgno, nflags);
@@ -741,7 +741,7 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 				}
 			}
 		}
-		if (nflags & FDS_RESERVE) {
+		if (nflags & static_cast<unsigned>(fds::WriteFlags::Reserve)) {
 			FDS_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
 			if (!nodeIsBigData(node))
 				newdata->mv_data = NODEDATA(node);

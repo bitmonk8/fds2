@@ -530,7 +530,7 @@ del0(FDS_txn *txn, fds::tid dbi,
 		xdata = &rdata;
 	} else {
 		op = fds::CursorOp::Set;
-		flags |= FDS_NODUPDATA;
+		flags |= static_cast<unsigned>(fds::WriteFlags::NoDupData);
 	}
 
 	int exact = 0;

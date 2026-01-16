@@ -37,13 +37,6 @@
 #include "util.h"
 
 /*============================================================================
- * Local Macros
- *============================================================================*/
-
-// Do not spill pages to disk if txn is getting full, may fail instead
-#define FDS_NOSPILL	0x8000
-
-/*============================================================================
  * External Function Declarations
  *
  * These functions are defined in mdb.cpp but called from cursor operations.
@@ -919,8 +912,8 @@ cursor_touch(FDS_cursor *mc)
  *============================================================================*/
 
 // Purpose: Internal implementation of cursor put - insert or update key/data pair
-// Public: Returns 0 on success, fds::Error::KeyExist (NOOVERWRITE), fds::Error::BadValsize, or error
-// Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, FDS_MULTIPLE batch insert
+// Public: Returns 0 on success, fds::Error::KeyExist (NoOverwrite), fds::Error::BadValsize, or error
+// Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, WriteFlags::Multiple batch insert
 int
 cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
     unsigned int flags)
@@ -946,15 +939,15 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 	/* Check this first so counter will always be zero on any
 	 * early failures.
 	 */
-	if (flags & FDS_MULTIPLE) {
+	if (flags & static_cast<unsigned>(fds::WriteFlags::Multiple)) {
 		dcount = (unsigned)data[1].mv_size;
 		data[1].mv_size = 0;
 		if (!F_ISSET(mc->mc_db->md_flags, static_cast<uint16_t>(fds::TableFlags::DupFixed)))
 			return static_cast<int>(fds::Error::Incompatible);
 	}
 
-	nospill = flags & FDS_NOSPILL;
-	flags &= ~FDS_NOSPILL;
+	nospill = flags & static_cast<unsigned>(fds::WriteFlags::NoSpill);
+	flags &= ~static_cast<unsigned>(fds::WriteFlags::NoSpill);
 
 	if (mc->mc_txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
 		return (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
@@ -975,7 +968,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 
 	dkey.mv_size = 0;
 
-	if (flags & FDS_CURRENT) {
+	if (flags & static_cast<unsigned>(fds::WriteFlags::Current)) {
 		if (!(mc->mc_flags & CursorFlags::Initialized))
 			return EINVAL;
 		rc = static_cast<int>(fds::Error::Success);
@@ -988,7 +981,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 	} else {
 		int exact = 0;
 		fds::val d2;
-		if (flags & FDS_APPEND) {
+		if (flags & static_cast<unsigned>(fds::WriteFlags::Append)) {
 			fds::val k2;
 			rc = cursor_last(mc, &k2, &d2);
 			if (rc == 0) {
@@ -1004,7 +997,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 		} else {
 			rc = cursor_set(mc, key, &d2, fds::CursorOp::Set, &exact);
 		}
-		if ((flags & FDS_NOOVERWRITE) && rc == 0) {
+		if ((flags & static_cast<unsigned>(fds::WriteFlags::NoOverwrite)) && rc == 0) {
 			DPRINTF(("duplicate key [%s]", DKEY(key)));
 			*data = d2;
 			return static_cast<int>(fds::Error::KeyExist);
@@ -1018,7 +1011,7 @@ cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
 
 	/* Cursor is positioned, check for room in the dirty list */
 	if (!nospill) {
-		if (flags & FDS_MULTIPLE) {
+		if (flags & static_cast<unsigned>(fds::WriteFlags::Multiple)) {
 			rdata = &xdata;
 			xdata.mv_size = data->mv_size * dcount;
 		} else {
@@ -1122,14 +1115,14 @@ more:
 			if (!nodeIsDupData(leaf)) {
 				fds::cmp_func *dcmp;
 				/* Just overwrite the current item */
-				if (flags == FDS_CURRENT)
+				if (flags == static_cast<unsigned>(fds::WriteFlags::Current))
 					goto current;
 				dcmp = mc->mc_dbx->md_dcmp;
 				if (NEED_CMP_CLONG(dcmp, olddata.mv_size))
 					dcmp = cmp_clong;
 				/* does data match? */
 				if (!dcmp(data, &olddata)) {
-					if (flags & (FDS_NODUPDATA|FDS_APPENDDUP))
+					if (flags & (static_cast<unsigned>(fds::WriteFlags::NoDupData) | static_cast<unsigned>(fds::WriteFlags::AppendDup)))
 						return static_cast<int>(fds::Error::KeyExist);
 					/* overwrite it */
 					goto current;
@@ -1173,7 +1166,7 @@ more:
 						break;
 					}
 					/* FALLTHRU */ /* Big enough TableFlags::DupFixed sub-page */
-				case FDS_CURRENT:
+				case static_cast<unsigned>(fds::WriteFlags::Current):
 					MP_FLAGS(fp) |= to_uint16(PageFlags::Dirty);
 					COPY_PGNO(MP_PGNO(fp), MP_PGNO(mp));
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = fp;
@@ -1279,10 +1272,10 @@ current:
 					rc2 = mid2l_insert(mc->mc_txn->mt_u.dirty_list, &id2);
 					fds_cassert(mc, rc2 == 0);
 					/* Currently we make the page look as with put() in the
-					 * parent txn, in case the user peeks at FDS_RESERVEd
+					 * parent txn, in case the user peeks at WriteFlags::Reserve
 					 * or unused parts. Some users treat ovpages specially.
 					 */
-					if (!(flags & FDS_RESERVE)) {
+					if (!(flags & static_cast<unsigned>(fds::WriteFlags::Reserve))) {
 						/* Skip the part where LMDB will put *data.
 						 * Copy end of page, adjusting alignment so
 						 * compiler may copy words instead of bytes.
@@ -1296,7 +1289,7 @@ current:
 					omp = np;
 				}
 				SETDSZ(leaf, data->mv_size);
-				if (F_ISSET(flags, FDS_RESERVE))
+				if (F_ISSET(flags, static_cast<unsigned>(fds::WriteFlags::Reserve)))
 					data->mv_data = METADATA(omp);
 				else
 					memcpy(METADATA(omp), data->mv_data, data->mv_size);
@@ -1310,7 +1303,7 @@ current:
 			 * also reuse this node if the new data is smaller,
 			 * but instead we opt to shrink the node in that case.
 			 */
-			if (F_ISSET(flags, FDS_RESERVE))
+			if (F_ISSET(flags, static_cast<unsigned>(fds::WriteFlags::Reserve)))
 				data->mv_data = olddata.mv_data;
 			else if (!(mc->mc_flags & CursorFlags::Sub))
 				memcpy(olddata.mv_data, data->mv_data, data->mv_size);
@@ -1333,7 +1326,7 @@ new_sub:
 	nsize = IS_LEAF2(mc->mc_pg[mc->mc_top]) ? key->mv_size : leaf_size(env, key, rdata);
 	if (SIZELEFT(mc->mc_pg[mc->mc_top]) < nsize) {
 		if ((flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData))
-			nflags &= ~FDS_APPEND; /* sub-page may need room to grow */
+			nflags &= ~static_cast<unsigned>(fds::WriteFlags::Append); /* sub-page may need room to grow */
 		if (!insert_key)
 			nflags |= FDS_SPLIT_REPLACE;
 		rc = page_split(mc, key, rdata, P_INVALID, nflags);
@@ -1374,12 +1367,12 @@ put_sub:
 			xdata.mv_size = 0;
 			xdata.mv_data = (void *)"";
 			leaf = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-			if ((flags & (FDS_CURRENT|FDS_APPENDDUP)) == FDS_CURRENT) {
-				xflags = FDS_CURRENT|FDS_NOSPILL;
+			if ((flags & (static_cast<unsigned>(fds::WriteFlags::Current) | static_cast<unsigned>(fds::WriteFlags::AppendDup))) == static_cast<unsigned>(fds::WriteFlags::Current)) {
+				xflags = static_cast<unsigned>(fds::WriteFlags::Current | fds::WriteFlags::NoSpill);
 			} else {
 				xcursor_init1(mc, leaf);
-				xflags = (flags & FDS_NODUPDATA) ?
-					FDS_NOOVERWRITE|FDS_NOSPILL : FDS_NOSPILL;
+				xflags = (flags & static_cast<unsigned>(fds::WriteFlags::NoDupData)) ?
+					static_cast<unsigned>(fds::WriteFlags::NoOverwrite | fds::WriteFlags::NoSpill) : static_cast<unsigned>(fds::WriteFlags::NoSpill);
 			}
 			if (sub_root)
 				mc->mc_xcursor->mx_cursor.mc_pg[0] = sub_root;
@@ -1412,8 +1405,8 @@ put_sub:
 				}
 			}
 			ecount = mc->mc_xcursor->mx_db.md_entries;
-			if (flags & FDS_APPENDDUP)
-				xflags |= FDS_APPEND;
+			if (flags & static_cast<unsigned>(fds::WriteFlags::AppendDup))
+				xflags |= static_cast<unsigned>(fds::WriteFlags::Append);
 			rc = cursor_put_inner(&mc->mc_xcursor->mx_cursor, data, &xdata, xflags);
 			if (flags & fromNodeFlags(NodeFlags::SubData)) {
 				void *db = NODEDATA(leaf);
@@ -1433,7 +1426,7 @@ put_sub:
 			 */
 			mc->mc_flags |= CursorFlags::Initialized;
 		}
-		if (flags & FDS_MULTIPLE) {
+		if (flags & static_cast<unsigned>(fds::WriteFlags::Multiple)) {
 			if (!rc) {
 				mcount++;
 				/* let caller know how many succeeded, if any */
@@ -1502,7 +1495,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 		return static_cast<int>(fds::Error::NotFound);
 
 	int rc = 0;
-	if (!(flags & FDS_NOSPILL) && (rc = page_spill(mc, nullptr, nullptr)))
+	if (!(flags & static_cast<unsigned>(fds::WriteFlags::NoSpill)) && (rc = page_spill(mc, nullptr, nullptr)))
 		return rc;
 
 	rc = cursor_touch(mc);
@@ -1518,7 +1511,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 	FDS_node *leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 
 	if (nodeIsDupData(leaf)) {
-		if (flags & FDS_NODUPDATA) {
+		if (flags & static_cast<unsigned>(fds::WriteFlags::NoDupData)) {
 			/* cursor_del0() will subtract the final entry */
 			mc->mc_db->md_entries -= mc->mc_xcursor->mx_db.md_entries - 1;
 			mc->mc_xcursor->mx_cursor.mc_flags &= ~CursorFlags::Initialized;
@@ -1526,7 +1519,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 			if (!nodeIsSubData(leaf)) {
 				mc->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(leaf);
 			}
-			rc = cursor_del_inner(&mc->mc_xcursor->mx_cursor, FDS_NOSPILL);
+			rc = cursor_del_inner(&mc->mc_xcursor->mx_cursor, static_cast<unsigned>(fds::WriteFlags::NoSpill));
 			if (rc)
 				return rc;
 			/* If sub-DB still has entries, we're done */
@@ -1597,7 +1590,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 namespace fds {
 
 // Purpose: Public wrapper for cursor_del_inner with debug tracing
-// Public: Delete current item; FDS_NODUPDATA deletes all duplicates for key
+// Public: Delete current item; WriteFlags::NoDupData deletes all duplicates for key
 // Internal: Delegates to cursor_del_inner; adds FDS_TRACE logging
 int
 cursor_del(cursor *mc, unsigned int flags)

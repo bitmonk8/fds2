@@ -280,7 +280,7 @@ inline pgno_t OVPAGES(size_t size, unsigned psize) noexcept {
  *============================================================================*/
 
 // Purpose: Flag for page_split() indicating key replacement rather than insertion
-#define FDS_SPLIT_REPLACE	FDS_APPENDDUP	// newkey is not new
+constexpr unsigned FDS_SPLIT_REPLACE = static_cast<unsigned>(fds::WriteFlags::AppendDup);  // newkey is not new
 
 /*============================================================================
  * Page Function Declarations

@@ -774,11 +774,11 @@ del(txn *txn, tid dbi, val *key, val *data)
 }
 
 // Purpose: Store a key/data pair in a database.
-// Public: Returns fds::Error::Success on success, fds::Error::KeyExist if key exists with NOOVERWRITE/NODUPDATA,
+// Public: Returns fds::Error::Success on success, fds::Error::KeyExist if key exists with NoOverwrite/NoDupData,
 //   fds::Error::MapFull if database full, fds::Error::TxnFull if too many dirty pages, EACCES for read-only txn,
-//   EINVAL for invalid params. Flags: FDS_NOOVERWRITE (don't overwrite existing key),
-//   FDS_NODUPDATA (don't add duplicate data in DUPSORT db), FDS_RESERVE (allocate space, return pointer),
-//   FDS_APPEND/FDS_APPENDDUP (fast bulk loading when keys/data are pre-sorted).
+//   EINVAL for invalid params. Flags: WriteFlags::NoOverwrite (don't overwrite existing key),
+//   WriteFlags::NoDupData (don't add duplicate data in DUPSORT db), WriteFlags::Reserve (allocate space, return pointer),
+//   WriteFlags::Append/WriteFlags::AppendDup (fast bulk loading when keys/data are pre-sorted).
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
 //   delegates to cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
@@ -792,7 +792,7 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (flags & ~(FDS_NOOVERWRITE|FDS_NODUPDATA|FDS_RESERVE|FDS_APPEND|FDS_APPENDDUP))
+	if (flags & ~static_cast<unsigned>(fds::WriteFlags::NoOverwrite | fds::WriteFlags::NoDupData | fds::WriteFlags::Reserve | fds::WriteFlags::Append | fds::WriteFlags::AppendDup))
 		return EINVAL;
 
 	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))

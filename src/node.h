@@ -112,10 +112,10 @@ namespace fds::internal {
  *----------------------------------------------------------------------------*/
 
 // Purpose: Bitmask for valid flags passed to node_add()
-// Public: Extracts NodeFlags (DupData, SubData) plus operation flags (FDS_RESERVE, FDS_APPEND)
+// Public: Extracts NodeFlags (DupData, SubData) plus operation flags (WriteFlags::Reserve, WriteFlags::Append)
 // Internal: Used in cursor_put to filter incoming flags before passing to node_add/page_split
 constexpr unsigned int NODE_ADD_FLAGS_MASK =
-    fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData) | FDS_RESERVE | FDS_APPEND;
+    fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData) | static_cast<unsigned>(fds::WriteFlags::Reserve) | static_cast<unsigned>(fds::WriteFlags::Append);
 
 /*============================================================================
  * Node Structure

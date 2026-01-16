@@ -1606,6 +1606,7 @@ enum class WriteFlags : unsigned int {
 	NoOverwrite = 0x10,    // For put: Don't write if the key already exists
 	NoDupData   = 0x20,    // For put: don't write if key/data pair exists; For del: remove all dups
 	Current     = 0x40,    // For cursor_put: overwrite the current key/data pair
+	NoSpill     = 0x8000,  // Internal: Don't spill pages to disk if txn is getting full
 	Reserve     = 0x10000, // For put: Just reserve space for data, don't copy it
 	Append      = 0x20000, // Data is being appended, don't split full pages
 	AppendDup   = 0x40000, // Duplicate data is being appended, don't split full pages
