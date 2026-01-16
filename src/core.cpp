@@ -557,7 +557,7 @@ rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
 // Public: Returns FDS_SUCCESS on success, FDS_NOTFOUND if key absent, EINVAL for invalid params,
 //   FDS_BAD_TXN if txn blocked. For DUPSORT databases, returns the first duplicate data item.
 //   Returned data pointer is owned by database - valid until next update or txn end.
-// Internal: Uses temporary cursor with cursor_set(FDS_SET). Cursor is stack-allocated with xcursor
+// Internal: Uses temporary cursor with cursor_set(CursorOp::Set). Cursor is stack-allocated with xcursor
 //   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
 int
 fds_get(FDS_txn *txn, FDS_tid dbi,
@@ -577,7 +577,7 @@ fds_get(FDS_txn *txn, FDS_tid dbi,
 	FDS_xcursor mx;
 	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
-	const int rc = fds::internal::cursor_set(&mc, key, data, FDS_SET, &exact);
+	const int rc = fds::internal::cursor_set(&mc, key, data, fds::CursorOp::Set, &exact);
 	/* unref all the pages when FDS_VL32 - caller must copy the data
 	 * before doing anything else
 	 */

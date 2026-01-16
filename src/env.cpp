@@ -245,7 +245,7 @@ void audit(FDS_txn *txn)
 	int rc;
 
 	cursor_init(&mc, txn, FREE_TID, nullptr);
-	while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
+	while ((rc = fds_cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 		freecount += *(FDS_ID *)data.mv_data;
 	fds_tassert(txn, rc == FDS_NOTFOUND);
 

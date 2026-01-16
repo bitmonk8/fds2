@@ -213,7 +213,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 int
 cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 {
-	if ((mc->mc_flags & CursorFlags::Del) && op == FDS_NEXT_DUP)
+	if ((mc->mc_flags & CursorFlags::Del) && op == fds::CursorOp::NextDup)
 		return FDS_NOTFOUND;
 
 	if (!(mc->mc_flags & CursorFlags::Initialized))
@@ -230,9 +230,9 @@ cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 	if (mc->mc_db->md_flags & FDS_DUPSORT) {
 		FDS_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 		if (nodeIsDupData(dupLeaf)) {
-			if (op == FDS_NEXT || op == FDS_NEXT_DUP) {
-				const int xcursorRc = cursor_next(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_NEXT);
-				if (op != FDS_NEXT || xcursorRc != FDS_NOTFOUND) {
+			if (op == fds::CursorOp::Next || op == fds::CursorOp::NextDup) {
+				const int xcursorRc = cursor_next(&mc->mc_xcursor->mx_cursor, data, nullptr, fds::CursorOp::Next);
+				if (op != fds::CursorOp::Next || xcursorRc != FDS_NOTFOUND) {
 					if (xcursorRc == FDS_SUCCESS)
 						FDS_GET_KEY(dupLeaf, key);
 					return xcursorRc;
@@ -243,7 +243,7 @@ cursor_next(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 			}
 		} else {
 			mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
-			if (op == FDS_NEXT_DUP)
+			if (op == fds::CursorOp::NextDup)
 				return FDS_NOTFOUND;
 		}
 	}
@@ -315,9 +315,9 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 		mc->mc_ki[mc->mc_top] < NUMKEYS(mp)) {
 		FDS_node *const dupLeaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 		if (nodeIsDupData(dupLeaf)) {
-			if (op == FDS_PREV || op == FDS_PREV_DUP) {
-				const int xcursorRc = cursor_prev(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_PREV);
-				if (op != FDS_PREV || xcursorRc != FDS_NOTFOUND) {
+			if (op == fds::CursorOp::Prev || op == fds::CursorOp::PrevDup) {
+				const int xcursorRc = cursor_prev(&mc->mc_xcursor->mx_cursor, data, nullptr, fds::CursorOp::Prev);
+				if (op != fds::CursorOp::Prev || xcursorRc != FDS_NOTFOUND) {
 					if (xcursorRc == FDS_SUCCESS) {
 						FDS_GET_KEY(dupLeaf, key);
 						mc->mc_flags &= ~CursorFlags::Eof;
@@ -330,7 +330,7 @@ cursor_prev(FDS_cursor *mc, FDS_val *key, FDS_val *data, FDS_cursor_op op)
 			}
 		} else {
 			mc->mc_xcursor->mx_cursor.mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
-			if (op == FDS_PREV_DUP)
+			if (op == fds::CursorOp::PrevDup)
 				return FDS_NOTFOUND;
 		}
 	}
@@ -486,7 +486,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		if (!mc->mc_top) {
 			/* There are no other pages */
 			mc->mc_ki[mc->mc_top] = 0;
-			if (op == FDS_SET_RANGE && !exactp) {
+			if (op == fds::CursorOp::SetRange && !exactp) {
 				rc = 0;
 				goto set1;
 			} else
@@ -506,7 +506,7 @@ cursor_set(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 set2:
 	leaf = node_search(mc, key, exactp);
 	if (exactp != nullptr && !*exactp) {
-		/* FDS_SET specified and not an exact match. */
+		/* CursorOp::Set specified and not an exact match. */
 		return FDS_NOTFOUND;
 	}
 
@@ -526,7 +526,7 @@ set1:
 	mc->mc_flags &= ~CursorFlags::Eof;
 
 	if (IS_LEAF2(mp)) {
-		if (op == FDS_SET_RANGE || op == FDS_SET_KEY) {
+		if (op == fds::CursorOp::SetRange || op == fds::CursorOp::SetKey) {
 			key->mv_size = mc->mc_db->md_pad;
 			key->mv_data = LEAF2KEY(mp, mc->mc_ki[mc->mc_top], key->mv_size);
 		}
@@ -535,17 +535,17 @@ set1:
 
 	if (nodeIsDupData(leaf)) {
 		xcursor_init1(mc, leaf);
-		if (op == FDS_SET || op == FDS_SET_KEY || op == FDS_SET_RANGE) {
+		if (op == fds::CursorOp::Set || op == fds::CursorOp::SetKey || op == fds::CursorOp::SetRange) {
 			rc = cursor_first(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		} else {
 			int ex2 = 0;
-			int *const ex2p = (op == FDS_GET_BOTH) ? &ex2 : nullptr;
-			rc = cursor_set(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_SET_RANGE, ex2p);
+			int *const ex2p = (op == fds::CursorOp::GetBoth) ? &ex2 : nullptr;
+			rc = cursor_set(&mc->mc_xcursor->mx_cursor, data, nullptr, fds::CursorOp::SetRange, ex2p);
 			if (rc != FDS_SUCCESS)
 				return rc;
 		}
 	} else if (data) {
-		if (op == FDS_GET_BOTH || op == FDS_GET_BOTH_RANGE) {
+		if (op == fds::CursorOp::GetBoth || op == fds::CursorOp::GetBothRange) {
 			FDS_val olddata;
 			if ((rc = node_read(mc, leaf, &olddata)) != FDS_SUCCESS)
 				return rc;
@@ -554,7 +554,7 @@ set1:
 				dcmp = cmp_clong;
 			rc = dcmp(data, &olddata);
 			if (rc) {
-				if (op == FDS_GET_BOTH || rc > 0)
+				if (op == fds::CursorOp::GetBoth || rc > 0)
 					return FDS_NOTFOUND;
 				rc = 0;
 			}
@@ -569,7 +569,7 @@ set1:
 	}
 
 	/* The key already matches in all other cases */
-	if (op == FDS_SET_RANGE || op == FDS_SET_KEY)
+	if (op == fds::CursorOp::SetRange || op == fds::CursorOp::SetKey)
 		FDS_GET_KEY(leaf, key);
 	DPRINTF(("==> cursor placed on key [%s]", DKEY(key)));
 
@@ -694,7 +694,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 		return FDS_BAD_TXN;
 
 	switch (op) {
-	case FDS_GET_CURRENT:
+	case fds::CursorOp::GetCurrent:
 		if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 		} else {
@@ -714,7 +714,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 				fds::internal::FDS_GET_KEY(leaf, key);
 				if (data) {
 					if (fds::internal::nodeIsDupData(leaf)) {
-						rc = fds_cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, FDS_GET_CURRENT);
+						rc = fds_cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, fds::CursorOp::GetCurrent);
 					} else {
 						rc = fds::internal::node_read(mc, leaf, data);
 					}
@@ -722,8 +722,8 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			}
 		}
 		break;
-	case FDS_GET_BOTH:
-	case FDS_GET_BOTH_RANGE:
+	case fds::CursorOp::GetBoth:
+	case fds::CursorOp::GetBothRange:
 		if (data == nullptr) {
 			rc = EINVAL;
 			break;
@@ -733,17 +733,17 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			break;
 		}
 		/* FALLTHRU */
-	case FDS_SET:
-	case FDS_SET_KEY:
-	case FDS_SET_RANGE:
+	case fds::CursorOp::Set:
+	case fds::CursorOp::SetKey:
+	case fds::CursorOp::SetRange:
 		if (key == nullptr) {
 			rc = EINVAL;
 		} else {
 			rc = fds::internal::cursor_set(mc, key, data, op,
-				op == FDS_SET_RANGE ? nullptr : &exact);
+				op == fds::CursorOp::SetRange ? nullptr : &exact);
 		}
 		break;
-	case FDS_GET_MULTIPLE:
+	case fds::CursorOp::GetMultiple:
 		if (data == nullptr || !(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
@@ -757,7 +757,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Eof))
 			break;
 		goto fetchm;
-	case FDS_NEXT_MULTIPLE:
+	case fds::CursorOp::NextMultiple:
 		if (data == nullptr) {
 			rc = EINVAL;
 			break;
@@ -766,7 +766,7 @@ fds_cursor_get(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 			rc = FDS_INCOMPATIBLE;
 			break;
 		}
-		rc = fds::internal::cursor_next(mc, key, data, FDS_NEXT_DUP);
+		rc = fds::internal::cursor_next(mc, key, data, fds::CursorOp::NextDup);
 		if (rc == FDS_SUCCESS) {
 			if (mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) {
 				FDS_cursor *mx;
@@ -781,7 +781,7 @@ fetchm:
 			}
 		}
 		break;
-	case FDS_PREV_MULTIPLE:
+	case fds::CursorOp::PrevMultiple:
 		if (data == nullptr) {
 			rc = EINVAL;
 			break;
@@ -805,20 +805,20 @@ fetchm:
 			}
 		}
 		break;
-	case FDS_NEXT:
-	case FDS_NEXT_DUP:
-	case FDS_NEXT_NODUP:
+	case fds::CursorOp::Next:
+	case fds::CursorOp::NextDup:
+	case fds::CursorOp::NextNodup:
 		rc = fds::internal::cursor_next(mc, key, data, op);
 		break;
-	case FDS_PREV:
-	case FDS_PREV_DUP:
-	case FDS_PREV_NODUP:
+	case fds::CursorOp::Prev:
+	case fds::CursorOp::PrevDup:
+	case fds::CursorOp::PrevNodup:
 		rc = fds::internal::cursor_prev(mc, key, data, op);
 		break;
-	case FDS_FIRST:
+	case fds::CursorOp::First:
 		rc = fds::internal::cursor_first(mc, key, data);
 		break;
-	case FDS_FIRST_DUP:
+	case fds::CursorOp::FirstDup:
 		mfunc = fds::internal::cursor_first;
 	mmove:
 		if (data == nullptr || !(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
@@ -849,10 +849,10 @@ fetchm:
 		}
 		rc = mfunc(&mc->mc_xcursor->mx_cursor, data, nullptr);
 		break;
-	case FDS_LAST:
+	case fds::CursorOp::Last:
 		rc = fds::internal::cursor_last(mc, key, data);
 		break;
-	case FDS_LAST_DUP:
+	case fds::CursorOp::LastDup:
 		mfunc = fds::internal::cursor_last;
 		goto mmove;
 	default:
@@ -994,7 +994,7 @@ cursor_put_inner(FDS_cursor *mc, FDS_val *key, FDS_val *data,
 				}
 			}
 		} else {
-			rc = cursor_set(mc, key, &d2, FDS_SET, &exact);
+			rc = cursor_set(mc, key, &d2, fds::CursorOp::Set, &exact);
 		}
 		if ((flags & FDS_NOOVERWRITE) && rc == 0) {
 			DPRINTF(("duplicate key [%s]", DKEY(key)));

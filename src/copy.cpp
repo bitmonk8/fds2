@@ -434,7 +434,7 @@ db_copyfd1(FDS_db *env, HANDLE fd)
 		FDS_val key = {};
 		FDS_val data = {};
 		cursor_init(&mc, txn, FREE_TID, nullptr);
-		while ((rc = fds_cursor_get(&mc, &key, &data, FDS_NEXT)) == 0)
+		while ((rc = fds_cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 			freecount += *(FDS_ID *)data.mv_data;
 		if (rc != FDS_NOTFOUND) {
 			my.mc_error.store(rc, std::memory_order_relaxed);

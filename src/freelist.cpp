@@ -109,7 +109,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	txnid_t last = env->me_pglast;
 	FDS_cursor m2;
 
-	for (FDS_cursor_op op = FDS_FIRST;; op = FDS_NEXT) {
+	for (fds::CursorOp op = fds::CursorOp::First;; op = fds::CursorOp::Next) {
 		FDS_val key, data;
 
 		/* Seek a big enough contiguous page range. Prefer
@@ -134,7 +134,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 				break;
 		}
 
-		if (op == FDS_FIRST) {	/* 1st iteration */
+		if (op == fds::CursorOp::First) {	/* 1st iteration */
 			/* Prepare to fetch more and coalesce */
 			oldest = env->me_pgoldest;
 			cursor_init(&m2, txn, FREE_TID, nullptr);
@@ -147,7 +147,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 			m2.mc_dbflag = (unsigned char *)""; /* probably unnecessary */
 #endif
 			if (last) {
-				op = FDS_SET_RANGE;
+				op = fds::CursorOp::SetRange;
 				key.mv_data = &last; /* will look up last+1 */
 				key.mv_size = sizeof(last);
 			}
@@ -466,7 +466,7 @@ freelist_save(FDS_txn *txn)
 
 		mop += mop_len;
 		rc = cursor_first(&mc, &key, &data);
-		for (; !rc; rc = cursor_next(&mc, &key, &data, FDS_NEXT)) {
+		for (; !rc; rc = cursor_next(&mc, &key, &data, fds::CursorOp::Next)) {
 			txnid_t id = *(txnid_t *)key.mv_data;
 			ssize_t	len = (ssize_t)(data.mv_size / sizeof(FDS_ID)) - 1;
 			FDS_ID save;

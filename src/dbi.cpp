@@ -141,7 +141,7 @@ int fds_table_open(FDS_txn *txn, const char *name, unsigned int flags, FDS_tid *
 	fds::internal::cursor_init(&mc, txn, MAIN_TID, nullptr);
 	FDS_val data;
 	int exact = 0;
-	int rc = fds::internal::cursor_set(&mc, &key, &data, FDS_SET, &exact);
+	int rc = fds::internal::cursor_set(&mc, &key, &data, fds::CursorOp::Set, &exact);
 	if (rc == FDS_SUCCESS) {
 		/* make sure this is actually a DB */
 		FDS_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
@@ -515,13 +515,13 @@ del0(FDS_txn *txn, FDS_tid dbi,
 
 	FDS_val rdata;  /* Must be at function scope - xdata may point to it */
 	FDS_val *xdata = nullptr;
-	FDS_cursor_op op;
+	fds::CursorOp op;
 	if (data) {
-		op = FDS_GET_BOTH;
+		op = fds::CursorOp::GetBoth;
 		rdata = *data;
 		xdata = &rdata;
 	} else {
-		op = FDS_SET;
+		op = fds::CursorOp::Set;
 		flags |= FDS_NODUPDATA;
 	}
 
