@@ -277,11 +277,6 @@ enum fds_fopen_type {
 
 } // namespace fds::internal
 
-// Bring filename types into global scope
-using fds::internal::fds_nchar_t;
-using fds::internal::FDS_name;
-using fds::internal::FDS_SUFFLEN;
-
 namespace fds::internal {
 
 /*============================================================================
