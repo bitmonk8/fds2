@@ -34,7 +34,7 @@ using namespace fds::internal;
 
 #if FDS_DEBUG
 // Format a data item for debug output.
-// Declared in mdb_env.cpp.
+// Declared in env.cpp.
 char *dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf);
 #endif
 
@@ -42,10 +42,10 @@ char *dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf);
  * Cursor Tracking Macro
  *
  * This macro is used during fds_table_open to track temporary cursors.
- * It's also defined in mdb.cpp for use by mdb_btree.inc.
+ * It's also defined in core.cpp for use by btree.cpp.
  *============================================================================*/
 
-/* WITH_CURSOR_TRACKING now defined in mdb_cursor.h */
+/* WITH_CURSOR_TRACKING now defined in cursor.h */
 
 namespace fds::internal {
 

@@ -1,4 +1,4 @@
-// platform.h - LMDB Platform Abstraction Layer
+// platform.h - FDS Platform Abstraction Layer
 //
 // OS-specific abstractions for Windows NT API, POSIX threading,
 // mutex implementations, and file I/O operations.

@@ -52,7 +52,7 @@ namespace fds {
 
 // Purpose: Convert FDS or system error code to human-readable string
 // Public: Thread-safe on POSIX; Windows uses static buffer (4KB stack padding hack)
-// Internal: LMDB errors from fds_errstr table; system errors via strerror/FormatMessageA
+// Internal: FDS errors from error_strings table; system errors via strerror/FormatMessageA
 char *
 errstr(int err)
 {
@@ -77,7 +77,7 @@ errstr(int err)
 	/* These are the C-runtime error codes we use. The comment indicates
 	 * their numeric value, and the Win32 error they would correspond to
 	 * if the error actually came from a Win32 API. A major mess, we should
-	 * have used LMDB-specific error codes for everything.
+	 * have used FDS-specific error codes for everything.
 	 */
 	switch(err) {
 	case ENOENT:	/* 2, FILE_NOT_FOUND */
@@ -204,8 +204,8 @@ cmp_memnr(const fds::val *a, const fds::val *b)
 /*============================================================================
  * Assertion Handling
  *
- * assert_fail() remains in mdb.cpp because it requires access to
+ * assert_fail() remains in env.cpp because it requires access to
  * the full fds::db struct definition (for me_assert_func callback).
- * The assert macros are defined in mdb_util.h and expand to calls to
+ * The assert macros are defined in util.h and expand to calls to
  * assert_fail() which is declared in this header.
  *============================================================================*/

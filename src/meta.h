@@ -1,11 +1,11 @@
-// LMDB Meta Page Structures and Operations
+// FDS Meta Page Structures and Operations
 //
 // This header contains the database info structures (fds::internal::FDS_dbi),
 // meta page structures (FDS_meta), database index constants,
 // and declarations for meta page functions.
 //
-// Note: FDS_metabuf remains in mdb.cpp as it depends on FDS_page
-// which will be extracted in a later phase (mdb_page.h).
+// Note: FDS_metabuf remains in core.cpp as it depends on FDS_page
+// which will be extracted in a later phase (page.h).
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -75,7 +75,7 @@ constexpr int NUM_METAS = 2;	// Number of meta pages
 // Internal: Transaction N commits to page N%2. mm_last_pg bounds valid page range.
 //   mm_psize/mm_flags are aliased through mm_dbs[FREE_TID].md_pad/md_flags.
 struct FDS_meta {
-	uint32_t	mm_magic;	// Stamp identifying this as an LMDB file (must be FDS_MAGIC)
+	uint32_t	mm_magic;	// Stamp identifying this as an FDS file (must be FDS_MAGIC)
 	uint32_t	mm_version;	// Version number of this file (must be FDS_DATA_VERSION)
 #ifdef FDS_VL32
 	union {		/* always zero since we don't support fixed mapping in FDS_VL32 */
@@ -100,9 +100,9 @@ struct FDS_meta {
 /*============================================================================
  * Meta Page Functions
  *
- * Note: Function implementations remain in mdb.cpp for now as they require
+ * Note: Function implementations remain in core.cpp for now as they require
  * access to fds::db which is not yet extracted. They will be moved to
- * mdb_meta.cpp when fds::db is extracted to mdb_env.h.
+ * meta.cpp when fds::db is extracted to env.h.
  *============================================================================*/
 
 // Read the environment parameters of a DB environment from the meta pages

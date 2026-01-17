@@ -270,7 +270,7 @@ union semun {
 #endif
 
 // Internal error codes not exposed in public API
-/* Internal error codes, not exposed outside liblmdb */
+/* Internal error codes, not exposed outside libfds */
 // FDS_NO_ROOT: Database has no root page (empty B-tree)
 #define	FDS_NO_ROOT		(static_cast<int>(fds::Error::Problem) + 10)
 // FDS_OWNERDEAD: Lock owner died while holding lock (robust mutex support)

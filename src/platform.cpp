@@ -1,4 +1,4 @@
-// platform.cpp - LMDB Platform Abstraction Layer Implementation
+// platform.cpp - FDS Platform Abstraction Layer Implementation
 //
 // Implementation of OS-specific platform abstractions.
 /*

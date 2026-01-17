@@ -1,4 +1,4 @@
-// LMDB Transaction Operations
+// FDS Transaction Operations
 //
 // This file contains all transaction-related function implementations:
 // - Transaction lifecycle: begin, commit, abort, reset, renew
@@ -292,7 +292,7 @@ txn_renew(txn *txn)
 
 	const int rc = fds::internal::txn_renew0(txn);
 	if (rc == static_cast<int>(fds::Error::Success)) {
-		DPRINTF(("renew txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
+		DPRINTF(("renew txn %" Yu"%c %p on fds::db %p, root page %" Yu,
 			txn->mt_txnid, (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? 'r' : 'w',
 			(void *)txn, (void *)txn->mt_env, txn->mt_dbs[MAIN_TID].md_root));
 	}
@@ -422,7 +422,7 @@ renew:
 	} else {
 		txn->mt_flags |= flags;	/* could not change txn=me_txn0 earlier */
 		*ret = txn;
-		DPRINTF(("begin txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
+		DPRINTF(("begin txn %" Yu"%c %p on fds::db %p, root page %" Yu,
 			txn->mt_txnid, (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
@@ -517,7 +517,7 @@ txn_end(fds::txn *txn, unsigned mode)
 	/* Export or close DBI handles opened in this txn */
 	dbis_update(txn, static_cast<int>(mode & FDS_END_UPDATE));
 
-	DPRINTF(("%s txn %" Yu"%c %p on mdbenv %p, root page %" Yu,
+	DPRINTF(("%s txn %" Yu"%c %p on fds::db %p, root page %" Yu,
 		names[mode & FDS_END_OPMASK],
 		txn->mt_txnid, (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? 'r' : 'w',
 		(void *) txn, (void *)env, txn->mt_dbs[MAIN_TID].md_root));
@@ -866,7 +866,7 @@ txn_commit_inner(fds::txn *txn)
 		return static_cast<int>(fds::Error::Success);
 	}
 
-	DPRINTF(("committing txn %" Yu" %p on mdbenv %p, root page %" Yu,
+	DPRINTF(("committing txn %" Yu" %p on fds::db %p, root page %" Yu,
 	    txn->mt_txnid, (void*)txn, (void*)env, txn->mt_dbs[MAIN_TID].md_root));
 
 	/* Update DB root pointers */

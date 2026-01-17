@@ -1,4 +1,4 @@
-// cursor.cpp - LMDB Cursor Operations Implementation
+// cursor.cpp - FDS Cursor Operations Implementation
 //
 // This file contains implementations of all cursor-related functions:
 // navigation, put, delete, open, close, and helper functions.
@@ -39,7 +39,7 @@
 /*============================================================================
  * External Function Declarations
  *
- * These functions are defined in mdb.cpp but called from cursor operations.
+ * These functions are defined in core.cpp but called from cursor operations.
  * They will be properly extracted in future refactoring phases.
  *============================================================================*/
 
@@ -1224,7 +1224,7 @@ prep_subDB:
 			goto new_sub;
 		}
 current:
-		/* LMDB passes SubData in 'flags' to write a DB record */
+		/* FDS passes SubData in 'flags' to write a DB record */
 		if ((leaf->mn_flags ^ flags) & fromNodeFlags(NodeFlags::SubData))
 			return static_cast<int>(fds::Error::Incompatible);
 		/* overflow page overwrites need special handling */
@@ -1271,7 +1271,7 @@ current:
 					 * or unused parts. Some users treat ovpages specially.
 					 */
 					if (!(flags & static_cast<unsigned>(fds::WriteFlags::Reserve))) {
-						/* Skip the part where LMDB will put *data.
+						/* Skip the part where FDS will put *data.
 						 * Copy end of page, adjusting alignment so
 						 * compiler may copy words instead of bytes.
 						 */
@@ -1549,7 +1549,7 @@ cursor_del_inner(fds::cursor *mc, unsigned int flags)
 			}
 		}
 	}
-	/* LMDB passes SubData in 'flags' to delete a DB record */
+	/* FDS passes SubData in 'flags' to delete a DB record */
 	else if ((leaf->mn_flags ^ flags) & fromNodeFlags(NodeFlags::SubData)) {
 		mc->mc_txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		return static_cast<int>(fds::Error::Incompatible);

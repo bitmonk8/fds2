@@ -1,4 +1,4 @@
-// mdb_btree.cpp - LMDB B-tree Operations Implementation
+// btree.cpp - FDS B-tree Operations Implementation
 //
 // Implementation of B-tree page merge, rebalance, and split operations.
 /*

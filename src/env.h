@@ -31,7 +31,7 @@
 
 namespace fds {
 
-// Central coordinator for an LMDB database instance, holding file handles,
+// Central coordinator for an FDS database instance, holding file handles,
 // memory maps, configuration, and shared state. One fds::db per open database
 // directory; shared across threads but not processes.
 struct db {
@@ -52,7 +52,7 @@ struct db {
 #define	FDS_ENV_TXKEY	0x10000000U
 	// fdatasync is unreliable
 #define	FDS_FSYNCONLY	0x08000000U
-	uint32_t 	me_flags;		// Environment flags (see mdb_env)
+	uint32_t 	me_flags;		// Environment flags (see fds::DbFlags)
 	unsigned int	me_psize;	// DB page size, inited from me_os_psize
 	unsigned int	me_os_psize;	// OS page size, from GET_PAGESIZE
 	unsigned int	me_maxreaders;	// Size of the reader table
@@ -286,7 +286,7 @@ namespace fds::internal {
 int fname_init(const char *path, unsigned envflags, FDS_name *fname);
 
 // Open an FDS file.
-// env: The LMDB environment
+// env: The FDS environment
 // fname: [in,out] Path from fname_init(); suffix appended as needed without changing mn_len
 // which: Determines file type, access mode, etc.
 // mode: The Unix permissions for the file, if we create it
@@ -379,7 +379,7 @@ int db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl);
  * Environment Open/Close Function Declarations
  *============================================================================*/
 
-// Further setup required for opening an LMDB environment.
+// Further setup required for opening an FDS environment.
 // Called by db_open() after file operations.
 // env: The environment handle
 // prev: Whether to use the previous (backup) meta page

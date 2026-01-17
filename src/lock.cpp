@@ -1,4 +1,4 @@
-// lock.cpp - LMDB lock operations implementation
+// lock.cpp - FDS lock operations implementation
 //
 // This file currently serves as a compilation unit for the lock module.
 // Lock-related functions will be moved here in a future phase.

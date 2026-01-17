@@ -1,4 +1,4 @@
-// env.cpp - LMDB Environment Functions Implementation
+// env.cpp - FDS Environment Functions Implementation
 //
 // This file contains foundational environment functions including version info,
 // assertion handling, debug functions, and reader pid lock operations.
@@ -56,7 +56,7 @@ int fds_sec_inited;
 
 namespace fds {
 
-// Purpose: Return the LMDB library version information and version string.
+// Purpose: Return the FDS library version information and version string.
 // Public: Output params may be NULL if not needed. Returns pointer to static version string.
 //         Thread-safe, can be called at any time without an environment.
 char * ESECT
@@ -78,7 +78,7 @@ namespace fds::internal {
 
 #ifndef NDEBUG
 // Purpose: Handle assertion failures by formatting message, calling user callback, and aborting.
-// Internal: Called via mdb_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
+// Internal: Called via fds_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
 void ESECT
 assert_fail(fds::db *env, const char *expr_txt,
@@ -814,7 +814,7 @@ db_get_flags(db *env, unsigned int *arg)
 // Purpose: Store an arbitrary user-provided pointer in the environment for later retrieval.
 // Public: Returns fds::Error::Success (0) or EINVAL (if env is NULL). Can be called at any time.
 //         Useful for passing application context to comparison functions or callbacks.
-// Internal: Simply stores pointer in me_userctx field. LMDB does not dereference or free this pointer.
+// Internal: Simply stores pointer in me_userctx field. FDS does not dereference or free this pointer.
 int ESECT
 db_set_userctx(db *env, void *ctx)
 {
@@ -1903,7 +1903,7 @@ db_open2(fds::db *env, int prev)
 	if (readHeaderRc != 0) {
 		if (readHeaderRc != ENOENT)
 			return readHeaderRc;
-		DPUTS("new mdbenv");
+		DPUTS("new fds::db");
 		newenv = 1;
 		env->me_psize = env->me_os_psize;
 		if (env->me_psize > MAX_PAGESIZE)
@@ -2015,7 +2015,7 @@ void ESECT db_close1_internal(fds::db *env);
 
 namespace fds {
 
-// Purpose: Open an LMDB environment at the given path with specified flags and permissions.
+// Purpose: Open an FDS environment at the given path with specified flags and permissions.
 // Public: Primary entry point for opening a database. Call db_create() first to allocate env.
 //         path is either a directory (will contain data.mdb/lock.mdb) or the datafile path itself.
 //         flags: FDS_RDONLY, FDS_NOLOCK, FDS_NOSYNC, FDS_WRITEMAP, FDS_PREVSNAPSHOT, etc.

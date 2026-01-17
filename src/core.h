@@ -1,14 +1,14 @@
-// mdb_core.h - LMDB core functions - consolidated declarations.
+// core.h - FDS core functions - consolidated declarations.
 //
-// This header is the counterpart to mdb_core.cpp which contains
-// the implementations of core LMDB functions. Most function declarations
+// This header is the counterpart to core.cpp which contains
+// the implementations of core FDS functions. Most function declarations
 // are in their respective domain-specific headers:
-// - mdb_page.h - Page allocation, spilling, flushing
-// - mdb_node.h - Node search, add, delete operations
-// - mdb_freelist.h - Free page tracking
-// - mdb_txn.h - Transaction operations
-// - mdb_cursor.h - Cursor operations
-// - mdb_xcursor.h - Duplicate key cursor operations
+// - page.h - Page allocation, spilling, flushing
+// - node.h - Node search, add, delete operations
+// - freelist.h - Free page tracking
+// - txn.h - Transaction operations
+// - cursor.h - Cursor operations
+// - xcursor.h - Duplicate key cursor operations
 //
 // This header exists to maintain the header/source pairing convention.
 /*
@@ -43,12 +43,12 @@ namespace fds::internal {
 
 /*
  * Function declarations are in domain-specific headers:
- * - Page functions: mdb_page.h
- * - Node functions: mdb_node.h
- * - Freelist functions: mdb_freelist.h
- * - Transaction functions: mdb_txn.h
- * - Cursor functions: mdb_cursor.h
- * - Xcursor functions: mdb_xcursor.h
+ * - Page functions: page.h
+ * - Node functions: node.h
+ * - Freelist functions: freelist.h
+ * - Transaction functions: txn.h
+ * - Cursor functions: cursor.h
+ * - Xcursor functions: xcursor.h
  */
 
 } // namespace fds::internal

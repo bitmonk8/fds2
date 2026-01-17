@@ -1,4 +1,4 @@
-// lock.h - LMDB lock structures and definitions
+// lock.h - FDS lock structures and definitions
 //
 // This header contains the reader lock table structures,
 // lock format definitions, and related macros.
@@ -66,7 +66,7 @@ struct FDS_reader {
 // making naming collisions extremely unlikely (but unpredictable if they occur).
 // Layout varies by platform: POSIX embeds mutex, Windows/macOS store mutex name hash
 struct FDS_txbody {
-	// Stamp identifying this as an LMDB file. Must be FDS_MAGIC.
+	// Stamp identifying this as an FDS file. Must be FDS_MAGIC.
 	uint32_t	mtb_magic;
 	// Format of this lock file. Must be FDS_LOCK_FORMAT.
 	uint32_t	mtb_format;
@@ -148,7 +148,7 @@ namespace fds::internal {
 // Lock descriptor bitmask - encodes all structural parameters that must match between processes
 // Different values indicate incompatible lock file layouts (mutex type, sizes, alignment)
 //
-// This attempts to stop liblmdb variants compiled with conflicting options from using
+// This attempts to stop libfds variants compiled with conflicting options from using
 // the lockfile simultaneously. It describes locking types, sizes, and sometimes alignment
 // of the various lockfile items. The detected ranges are mostly guesswork or based on
 // how big they could be without using more bits. Can tweak when updating FDS_LOCK_VERSION.

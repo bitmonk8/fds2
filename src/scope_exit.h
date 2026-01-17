@@ -1,4 +1,4 @@
-// mdb_scope_exit.h - RAII scope_exit class for deterministic cleanup.
+// scope_exit.h - RAII scope_exit class for deterministic cleanup.
 //
 // Provides a C++23-compatible scope_exit template that executes a cleanup
 // function when the scope_exit object is destroyed, unless release() is

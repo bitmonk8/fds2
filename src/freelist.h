@@ -21,9 +21,9 @@
 /*============================================================================
  * Freelist Functions
  *
- * Note: Function implementations remain in mdb_core.cpp for now as they require
+ * Note: Function implementations remain in core.cpp for now as they require
  * access to fds::cursor, fds::txn, FDS_page, and fds::db internals which are
- * not yet extracted. They will be moved to mdb_freelist.cpp when the page
+ * not yet extracted. They will be moved to freelist.cpp when the page
  * and cursor modules are extracted.
  *============================================================================*/
 

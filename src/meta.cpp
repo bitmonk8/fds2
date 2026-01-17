@@ -1,4 +1,4 @@
-// LMDB Meta Page Operations Implementation
+// FDS Meta Page Operations Implementation
 //
 // This file currently serves as a compilation unit for the meta module.
 // Meta-related functions (db_read_header, db_pick_meta,

@@ -1,4 +1,4 @@
-// mdb_btree.h - LMDB B-tree Operations
+// btree.h - FDS B-tree Operations
 //
 // This header contains declarations for B-tree rebalancing,
 // page splitting, and page merging operations.

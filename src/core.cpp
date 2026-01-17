@@ -1,4 +1,4 @@
-// mdb_core.cpp - Lightning memory-mapped database library - Core functions
+// core.cpp - FDS database library - Core functions
 //
 // A Btree-based database management library modeled loosely on the
 // BerkeleyDB API, but much simplified.
@@ -45,21 +45,21 @@
 #include "env.h"
 #include "dbi.h"
 #include "scope_exit.h"
-/* Page-related definitions (PageFlags, FDS_page, etc.) now in mdb_page.h */
-/* Transaction-related definitions (fds::txn, fds::internal::ntxn, etc.) now in mdb_txn.h */
+/* Page-related definitions (PageFlags, FDS_page, etc.) now in page.h */
+/* Transaction-related definitions (fds::txn, fds::internal::ntxn, etc.) now in txn.h */
 
-/* FDS_metabuf union now in mdb_env.h */
+/* FDS_metabuf union now in env.h */
 
-/* fds::internal::dbx struct now in mdb_txn.h */
-/* DbStateFlags enum now in mdb_txn.h */
-/* TxnFlags enum now in mdb_txn.h */
-/* fds::txn struct now in mdb_txn.h */
-/* CURSOR_STACK constant now in mdb_txn.h */
-/* FDS_xcursor forward declaration now in mdb_txn.h */
+/* fds::internal::dbx struct now in txn.h */
+/* DbStateFlags enum now in txn.h */
+/* TxnFlags enum now in txn.h */
+/* fds::txn struct now in txn.h */
+/* CURSOR_STACK constant now in txn.h */
+/* FDS_xcursor forward declaration now in txn.h */
 
-/* CursorFlags enum, fds::cursor struct, cursor macros now in mdb_cursor.h */
+/* CursorFlags enum, fds::cursor struct, cursor macros now in cursor.h */
 
-/* FDS_xcursor struct and macros now in mdb_xcursor.h */
+/* FDS_xcursor struct and macros now in xcursor.h */
 #include "xcursor.h"
 
 // Bring internal namespace types into scope for implementation.
@@ -70,58 +70,58 @@ using namespace fds::internal;
 
 namespace fds::internal {
 
-/* FDS_pgstate struct now in mdb_txn.h */
+/* FDS_pgstate struct now in txn.h */
 
 /* fds::db struct now in env.h */
 
-/* fds::internal::ntxn struct now in mdb_txn.h */
+/* fds::internal::ntxn struct now in txn.h */
 
-/* FDS_COMMIT_PAGES and MAX_WRITE macros now in mdb_page.cpp */
+/* FDS_COMMIT_PAGES and MAX_WRITE macros now in page.cpp */
 
-/* TXN_DBI_EXIST and TXN_DBI_CHANGED macros now in mdb_txn.h */
+/* TXN_DBI_EXIST and TXN_DBI_CHANGED macros now in txn.h */
 
-/* fds_page_alloc declared in mdb_freelist.h */
-/* fds_page_new now declared in mdb_page.h */
-/* fds_page_touch now declared in mdb_page.h */
+/* fds_page_alloc declared in freelist.h */
+/* fds_page_new now declared in page.h */
+/* fds_page_touch now declared in page.h */
 
-/* FDS_END_* constants and enum now in mdb_txn.h */
-/* fds_txn_end declared in mdb_txn.h */
+/* FDS_END_* constants and enum now in txn.h */
+/* fds_txn_end declared in txn.h */
 
-/* fds_page_get now declared in mdb_page.h */
-/* page_search_root now declared in mdb_page.h */
-/* FDS_PS_* macros now in mdb_page.h */
-/* page_search now declared in mdb_page.h */
+/* fds_page_get now declared in page.h */
+/* page_search_root now declared in page.h */
+/* FDS_PS_* macros now in page.h */
+/* page_search now declared in page.h */
 /* page_merge now declared in btree.h */
-/* FDS_SPLIT_REPLACE now in mdb_page.h */
+/* FDS_SPLIT_REPLACE now in page.h */
 /* page_split now declared in btree.h */
 
-/* fds_db_write_meta now in mdb_env.cpp */
-/* db_open2, fds_db_open, db_close0, fds_db_close now in mdb_env.cpp */
+/* fds_db_write_meta now in env.cpp */
+/* db_open2, fds_db_open, db_close0, fds_db_close now in env.cpp */
 
-/* Node function declarations are in mdb_node.h */
+/* Node function declarations are in node.h */
 
 /* rebalance now declared in btree.h */
 
-/* cursor function declarations now in mdb_cursor.h */
+/* cursor function declarations now in cursor.h */
 
 /* del0, table_drop0, default_cmp now in dbi.cpp */
-/* cursor_init now declared in mdb_page.h */
+/* cursor_init now declared in page.h */
 /* xcursor_init0/1/2 now declared in xcursor.h */
-/* reader_check0 now in mdb_env.cpp */
+/* reader_check0 now in env.cpp */
 
-/* Comparison functions are in mdb_util.h/cpp */
+/* Comparison functions are in util.h/cpp */
 
-/* Windows security globals (fds_null_sd, fds_all_sa, fds_sec_inited) now in mdb_env.cpp */
+/* Windows security globals (fds_null_sd, fds_all_sa, fds_sec_inited) now in env.cpp */
 
-/* fds_version() now in mdb_env.cpp */
+/* fds_version() now in env.cpp */
 
-/* Error strings and fds_strerror() are in mdb_util.cpp */
+/* Error strings and fds_strerror() are in util.cpp */
 
-/* Assert macros are in mdb_util.h */
-/* assert_fail() now in mdb_env.cpp */
+/* Assert macros are in util.h */
+/* assert_fail() now in env.cpp */
 
-/* Debug functions (dbg_pgno, dkey, dval, leafnode_type, page_list) now in mdb_env.cpp */
-/* audit() now in mdb_env.cpp */
+/* Debug functions (dbg_pgno, dkey, dval, leafnode_type, page_list) now in env.cpp */
+/* audit() now in env.cpp */
 
 } // namespace fds::internal
 
@@ -170,40 +170,40 @@ page_unref(fds::txn *txn, FDS_page *mp)
 		tl[x].mref--;
 }
 #endif /* FDS_VL32 */
-/* FDS_CURSOR_UNREF macro now in mdb_cursor.h */
+/* FDS_CURSOR_UNREF macro now in cursor.h */
 /* fds_find_oldest now in freelist.cpp */
 /* fds_page_alloc now in freelist.cpp */
 
-/* fds_db_sync0 now in mdb_env.cpp */
-/* fds_db_sync now in mdb_env.cpp */
+/* fds_db_sync0 now in env.cpp */
+/* fds_db_sync now in env.cpp */
 
-/* cursor_shadow now in mdb_txn.cpp */
-/* fds_cursors_close now in mdb_txn.cpp */
+/* cursor_shadow now in txn.cpp */
+/* fds_cursors_close now in txn.cpp */
 
-/* Pidlock_op enum and reader_pid() now in mdb_env.h/cpp */
+/* Pidlock_op enum and reader_pid() now in env.h/cpp */
 
-/* fds_txn_renew0 now in mdb_txn.cpp */
-/* fds_txn_renew now in mdb_txn.cpp */
-/* fds_txn_begin now in mdb_txn.cpp */
-/* fds_txn_db now in mdb_txn.cpp */
-/* fds_txn_id now in mdb_txn.cpp */
-/* fds_dbis_update now in mdb_txn.cpp */
-/* fds_txn_end now in mdb_txn.cpp */
-/* fds_txn_reset now in mdb_txn.cpp */
-/* fds_txn_abort_inner now in mdb_txn.cpp */
-/* fds_txn_abort now in mdb_txn.cpp */
+/* fds_txn_renew0 now in txn.cpp */
+/* fds_txn_renew now in txn.cpp */
+/* fds_txn_begin now in txn.cpp */
+/* fds_txn_db now in txn.cpp */
+/* fds_txn_id now in txn.cpp */
+/* fds_dbis_update now in txn.cpp */
+/* fds_txn_end now in txn.cpp */
+/* fds_txn_reset now in txn.cpp */
+/* fds_txn_abort_inner now in txn.cpp */
+/* fds_txn_abort now in txn.cpp */
 /* fds_freelist_save now in freelist.cpp */
 
-/* fds_txn_commit_inner now in mdb_txn.cpp */
-/* fds_txn_commit now in mdb_txn.cpp */
+/* fds_txn_commit_inner now in txn.cpp */
+/* fds_txn_commit now in txn.cpp */
 
-/* fds_db_read_header now in mdb_env.cpp */
-/* fds_db_init_meta0 now in mdb_env.cpp */
-/* fds_db_init_meta now in mdb_env.cpp */
-/* fds_db_write_meta now in mdb_env.cpp */
-/* fds_db_pick_meta now in mdb_env.cpp */
+/* fds_db_read_header now in env.cpp */
+/* fds_db_init_meta0 now in env.cpp */
+/* fds_db_init_meta now in env.cpp */
+/* fds_db_write_meta now in env.cpp */
+/* fds_db_pick_meta now in env.cpp */
 
-/* Comparison function implementations are in mdb_util.cpp */
+/* Comparison function implementations are in util.cpp */
 
 /* node_search now in node.cpp */
 
@@ -550,7 +550,7 @@ rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 } // anonymous namespace
 #endif
 
-/* fds_page_get now in mdb_page.cpp */
+/* fds_page_get now in page.cpp */
 /* fds_ovpage_free now in freelist.cpp */
 
 /* node_read now in node.cpp */
@@ -594,7 +594,7 @@ get(txn *txn, tid dbi, val *key, val *data)
 
 namespace fds::internal {
 
-/* fds_page_new now in mdb_page.cpp */
+/* fds_page_new now in page.cpp */
 
 /* fds_leaf_size now in node.cpp */
 /* fds_branch_size now in node.cpp */
@@ -615,7 +615,7 @@ namespace fds::internal {
 // the preliminary setup of the sub-cursor, filling in the fields that
 // depend only on the parent DB.
 //
-// NOTE: This function is declared in mdb_xcursor.h but implemented here
+// NOTE: This function is declared in xcursor.h but implemented here
 // because it requires access to fds::cursor struct and cursor flags.
 void
 xcursor_init0(fds::cursor *mc)
@@ -648,7 +648,7 @@ xcursor_init0(fds::cursor *mc)
 // Final setup of a sorted-dups cursor.
 // Sets up the fields that depend on the data from the main cursor.
 //
-// NOTE: This function is declared in mdb_xcursor.h but implemented here
+// NOTE: This function is declared in xcursor.h but implemented here
 // because it requires access to fds::cursor struct and cursor flags.
 void
 xcursor_init1(fds::cursor *mc, FDS_node *node)
@@ -701,7 +701,7 @@ xcursor_init1(fds::cursor *mc, FDS_node *node)
 // Almost the same as init1, but skips initialization steps if the
 // xcursor had already been used.
 //
-// NOTE: This function is declared in mdb_xcursor.h but implemented here
+// NOTE: This function is declared in xcursor.h but implemented here
 // because it requires access to fds::cursor struct and cursor flags.
 void
 xcursor_init2(fds::cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
@@ -800,13 +800,13 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 
 /* Copy functions (fds_copy struct, db_copythr, db_cthr_toggle,
  * db_cwalk, db_copyfd1, db_copyfd0, fds_db_copyfd2,
- * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in mdb_copy.cpp */
+ * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in copy.cpp */
 
-/* table_stat0, fds_db_stat, fds_db_info now in mdb_env.cpp */
+/* table_stat0, fds_db_stat, fds_db_info now in env.cpp */
 
 /* DBI functions (default_cmp, fds_table_open, fds_table_stat, fds_table_close,
  * fds_table_flags, table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
  * fds_set_relfunc, fds_set_relctx) now in dbi.cpp */
 
 /* Reader management functions (fds_reader_list, pid_insert, fds_reader_check,
- * reader_check0, mutex_failed) now in mdb_env.cpp */
+ * reader_check0, mutex_failed) now in env.cpp */

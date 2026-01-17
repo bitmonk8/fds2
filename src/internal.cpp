@@ -20,7 +20,7 @@
 #include "internal.h"
 
 /* This file intentionally has minimal implementation.
- * mdb_internal.h contains macros, constants, and typedefs that
+ * internal.h contains macros, constants, and typedefs that
  * don't require a corresponding .cpp implementation.
  * This file exists to maintain header/source file pairing convention.
  */

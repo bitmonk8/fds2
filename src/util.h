@@ -89,7 +89,7 @@ namespace fds::internal {
 // file: Source file where assertion failed.
 // line: Line number where assertion failed.
 //
-// This function is defined in mdb.cpp because it requires access to
+// This function is defined in env.cpp because it requires access to
 // the full fds::db struct definition (for me_assert_func callback).
 void assert_fail(fds::db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
