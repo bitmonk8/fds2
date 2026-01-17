@@ -1,4 +1,4 @@
-/* fds_stat.cpp - memory-mapped database status tool */
+/* stat.cpp - memory-mapped database status tool */
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.

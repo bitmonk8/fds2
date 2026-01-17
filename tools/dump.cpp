@@ -21,20 +21,20 @@
 #include "fds.h"
 
 #ifdef _WIN32
-static char *fds_c_strerror(int errnum) {
+static char *compat_strerror(int errnum) {
 	static char buf[256];
 	strerror_s(buf, sizeof(buf), errnum);
 	return buf;
 }
-static FILE *fds_freopen(const char *filename, const char *mode, FILE *stream) {
+static FILE *compat_freopen(const char *filename, const char *mode, FILE *stream) {
 	FILE *result = nullptr;
 	if (freopen_s(&result, filename, mode, stream) != 0)
 		return nullptr;
 	return result;
 }
 #else
-#define fds_c_strerror strerror
-#define fds_freopen freopen
+#define compat_strerror strerror
+#define compat_freopen freopen
 #endif
 
 #define Yu	FDS_PRIy(u)
@@ -206,9 +206,9 @@ int main(int argc, char *argv[])
 			alldbs++;
 			break;
 		case 'f':
-			if (fds_freopen(optarg, "w", stdout) == nullptr) {
+			if (compat_freopen(optarg, "w", stdout) == nullptr) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
-					prog, optarg, fds_c_strerror(errno));
+					prog, optarg, compat_strerror(errno));
 				exit(EXIT_FAILURE);
 			}
 			break;

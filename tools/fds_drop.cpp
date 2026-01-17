@@ -1,4 +1,4 @@
-/* fds_drop.cpp - memory-mapped database delete tool */
+/* drop.cpp - memory-mapped database delete tool */
 /*
  * Copyright 2016-2021 Howard Chu, Symas Corp.
  * All rights reserved.

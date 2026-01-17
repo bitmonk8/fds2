@@ -20,24 +20,24 @@
 #include "fds.h"
 
 #ifdef _WIN32
-#define fds_strdup _strdup
-#define fds_sscanf sscanf_s
-static char *fds_c_strerror(int errnum) {
+#define compat_strdup _strdup
+#define compat_sscanf sscanf_s
+static char *compat_strerror(int errnum) {
 	static char buf[256];
 	strerror_s(buf, sizeof(buf), errnum);
 	return buf;
 }
-static FILE *fds_freopen(const char *filename, const char *mode, FILE *stream) {
+static FILE *compat_freopen(const char *filename, const char *mode, FILE *stream) {
 	FILE *result = nullptr;
 	if (freopen_s(&result, filename, mode, stream) != 0)
 		return nullptr;
 	return result;
 }
 #else
-#define fds_strdup strdup
-#define fds_sscanf sscanf
-#define fds_c_strerror strerror
-#define fds_freopen freopen
+#define compat_strdup strdup
+#define compat_sscanf sscanf
+#define compat_strerror strerror
+#define compat_freopen freopen
 #endif
 
 #define PRINT	1
@@ -108,7 +108,7 @@ static void readhdr()
 			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
 			if (subname) free(subname);
-			subname = fds_strdup((char *)dbuf.mv_data+STRLENOF("database="));
+			subname = compat_strdup((char *)dbuf.mv_data+STRLENOF("database="));
 		} else if (strncmp((char *)dbuf.mv_data, "type=", STRLENOF("type=")) == 0) {
 			if (strncmp((char *)dbuf.mv_data+STRLENOF("type="), "btree", STRLENOF("btree")) != 0)  {
 				fprintf(stderr, "%s: line %" Yu ": unsupported type %s\n",
@@ -118,7 +118,7 @@ static void readhdr()
 		} else if (strncmp((char *)dbuf.mv_data, "mapaddr=", STRLENOF("mapaddr=")) == 0) {
 			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			const int scanResult = fds_sscanf((char *)dbuf.mv_data+STRLENOF("mapaddr="), "%p", &info.me_mapaddr);
+			const int scanResult = compat_sscanf((char *)dbuf.mv_data+STRLENOF("mapaddr="), "%p", &info.me_mapaddr);
 			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid mapaddr %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("mapaddr="));
@@ -127,7 +127,7 @@ static void readhdr()
 		} else if (strncmp((char *)dbuf.mv_data, "mapsize=", STRLENOF("mapsize=")) == 0) {
 			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			const int scanResult = fds_sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
+			const int scanResult = compat_sscanf((char *)dbuf.mv_data+STRLENOF("mapsize="),
 				"%" FDS_SCNy(u), &info.me_mapsize);
 			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid mapsize %s\n",
@@ -137,7 +137,7 @@ static void readhdr()
 		} else if (strncmp((char *)dbuf.mv_data, "maxreaders=", STRLENOF("maxreaders=")) == 0) {
 			char *ptr = (char *)memchr(dbuf.mv_data, '\n', dbuf.mv_size);
 			if (ptr) *ptr = '\0';
-			const int scanResult = fds_sscanf((char *)dbuf.mv_data+STRLENOF("maxreaders="), "%u", &info.me_maxreaders);
+			const int scanResult = compat_sscanf((char *)dbuf.mv_data+STRLENOF("maxreaders="), "%u", &info.me_maxreaders);
 			if (scanResult != 1) {
 				fprintf(stderr, "%s: line %" Yu ": invalid maxreaders %s\n",
 					prog, lineno, (char *)dbuf.mv_data+STRLENOF("maxreaders="));
@@ -340,9 +340,9 @@ int main(int argc, char *argv[])
 			append = 1;
 			break;
 		case 'f':
-			if (fds_freopen(optarg, "r", stdin) == nullptr) {
+			if (compat_freopen(optarg, "r", stdin) == nullptr) {
 				fprintf(stderr, "%s: %s: reopen: %s\n",
-					prog, optarg, fds_c_strerror(errno));
+					prog, optarg, compat_strerror(errno));
 				exit(EXIT_FAILURE);
 			}
 			break;
@@ -350,7 +350,7 @@ int main(int argc, char *argv[])
 			envflags |= static_cast<unsigned>(fds::DbFlags::NoSubDir);
 			break;
 		case 's':
-			subname = fds_strdup(optarg);
+			subname = compat_strdup(optarg);
 			break;
 		case 'N':
 			putflags = static_cast<int>(fds::WriteFlags::NoOverwrite | fds::WriteFlags::NoDupData);
