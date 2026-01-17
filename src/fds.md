@@ -169,23 +169,23 @@ fds_reader_check(env, &dead)          // Clear stale reader locks
 
 | Code | Meaning |
 |------|---------|
-| `FDS_SUCCESS` (0) | Operation succeeded |
-| `FDS_KEYEXIST` | Key already exists (NOOVERWRITE) |
-| `FDS_NOTFOUND` | Key not found |
-| `FDS_PAGE_NOTFOUND` | Database corruption |
-| `FDS_CORRUPTED` | Page type mismatch (corruption) |
-| `FDS_PANIC` | Fatal error, environment unusable |
-| `FDS_VERSION_MISMATCH` | Database version incompatible |
-| `FDS_INVALID` | File is not an LMDB database |
-| `FDS_MAP_FULL` | Environment mapsize limit reached |
-| `FDS_DBS_FULL` | Max databases limit reached |
-| `FDS_READERS_FULL` | Max readers limit reached |
-| `FDS_TXN_FULL` | Transaction has too many dirty pages |
-| `FDS_MAP_RESIZED` | Another process grew the database |
-| `FDS_INCOMPATIBLE` | Operation incompatible with database flags |
-| `FDS_BAD_TXN` | Transaction cannot be used |
-| `FDS_BAD_VALSIZE` | Key or data size invalid |
-| `FDS_BAD_DBI` | Database handle invalid |
+| `fds::Error::Success` (0) | Operation succeeded |
+| `fds::Error::KeyExist` | Key already exists (NOOVERWRITE) |
+| `fds::Error::NotFound` | Key not found |
+| `fds::Error::PageNotFound` | Database corruption |
+| `fds::Error::Corrupted` | Page type mismatch (corruption) |
+| `fds::Error::Panic` | Fatal error, environment unusable |
+| `fds::Error::VersionMismatch` | Database version incompatible |
+| `fds::Error::Invalid` | File is not an FDS database |
+| `fds::Error::MapFull` | Environment mapsize limit reached |
+| `fds::Error::DbsFull` | Max databases limit reached |
+| `fds::Error::ReadersFull` | Max readers limit reached |
+| `fds::Error::TxnFull` | Transaction has too many dirty pages |
+| `fds::Error::MapResized` | Another process grew the database |
+| `fds::Error::Incompatible` | Operation incompatible with database flags |
+| `fds::Error::BadTxn` | Transaction cannot be used |
+| `fds::Error::BadValsize` | Key or data size invalid |
+| `fds::Error::BadDbi` | Database handle invalid |
 
 ### C++ Enhancements
 

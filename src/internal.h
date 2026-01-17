@@ -272,12 +272,12 @@ union semun {
 // Internal error codes not exposed in public API
 /* Internal error codes, not exposed outside liblmdb */
 // FDS_NO_ROOT: Database has no root page (empty B-tree)
-#define	FDS_NO_ROOT		(static_cast<int>(FDS_LAST_ERRCODE_VAL) + 10)
+#define	FDS_NO_ROOT		(static_cast<int>(fds::Error::Problem) + 10)
 // FDS_OWNERDEAD: Lock owner died while holding lock (robust mutex support)
 #ifdef _WIN32
 #define FDS_OWNERDEAD	((int) WAIT_ABANDONED)
 #elif defined FDS_USE_SYSV_SEM
-#define FDS_OWNERDEAD	(static_cast<int>(FDS_LAST_ERRCODE_VAL) + 11)
+#define FDS_OWNERDEAD	(static_cast<int>(fds::Error::Problem) + 11)
 #elif defined(FDS_USE_POSIX_MUTEX) && defined(EOWNERDEAD)
 #define FDS_OWNERDEAD	EOWNERDEAD	// LOCK_MUTEX0() result if dead owner
 #endif

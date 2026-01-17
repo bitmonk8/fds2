@@ -73,11 +73,11 @@ rc = fds_del(txn, dbi, &key, NULL);
 
 ### Return Values
 
-- `FDS_SUCCESS` (0): Operation completed successfully
-- `FDS_NOTFOUND`: Key not found in database
-- `FDS_PAGE_FULL`: Page has no room for new node (triggers split)
-- `FDS_TXN_FULL`: Transaction's dirty list is full (triggers spill)
-- `FDS_MAP_FULL`: Database file reached maximum size
+- `fds::Error::Success` (0): Operation completed successfully
+- `fds::Error::NotFound`: Key not found in database
+- `fds::Error::PageFull`: Page has no room for new node (triggers split)
+- `fds::Error::TxnFull`: Transaction's dirty list is full (triggers spill)
+- `fds::Error::MapFull`: Database file reached maximum size
 - `ENOMEM`: Memory allocation failed
 
 ## Internal
@@ -123,7 +123,7 @@ if (num == 1 && mt_loose_pgs)     -> return loose page
 if (me_pghead has contiguous num) -> return from pghead
 while (can read more freeDB)      -> merge into me_pghead, retry
 if (mt_next_pgno + num < max)     -> extend file, return new pages
-else                              -> FDS_MAP_FULL
+else                              -> fds::Error::MapFull
 ```
 
 ### Copy-on-Write Implementation

@@ -337,8 +337,8 @@ Enable with `FDS_DEBUG` compile flag:
 
 | Symptom | Likely Cause | Check |
 |---------|--------------|-------|
-| `FDS_MAP_FULL` | Database file at mapsize limit | Increase `fds_db_set_mapsize()` |
-| `FDS_TXN_FULL` | Too many dirty pages | Commit more frequently |
-| `FDS_READERS_FULL` | Reader table exhausted | Check for leaked read txns |
-| `FDS_BAD_TXN` | Using aborted/committed txn | Transaction lifecycle |
+| `fds::Error::MapFull` | Database file at mapsize limit | Increase `fds_db_set_mapsize()` |
+| `fds::Error::TxnFull` | Too many dirty pages | Commit more frequently |
+| `fds::Error::ReadersFull` | Reader table exhausted | Check for leaked read txns |
+| `fds::Error::BadTxn` | Using aborted/committed txn | Transaction lifecycle |
 | Stale readers | Crashed process left reader slot | Run `fds_reader_check()` |

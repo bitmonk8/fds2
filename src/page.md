@@ -120,7 +120,7 @@ If spilled page needs modification:
 ### Split/Merge Operations
 
 **Split** (`mdb_page_split`):
-- Triggered when `mdb_node_add()` returns `FDS_PAGE_FULL`
+- Triggered when `mdb_node_add()` returns `fds::Error::PageFull`
 - Creates new sibling page, redistributes nodes
 - May recursively split parent branch pages
 - Special handling for `FDS_APPEND` mode (split at end)

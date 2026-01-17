@@ -218,9 +218,9 @@ def convert_db_open(content):
 \t * @return A non-zero error value on failure and 0 on success. Some possible
 \t * errors are:
 \t * <ul>
-\t *\t<li>#FDS_VERSION_MISMATCH - the version of the LMDB library doesn't match the
+\t *\t<li>#fds::Error::VersionMismatch - the version of the LMDB library doesn't match the
 \t *\tversion that created the database.
-\t *\t<li>#FDS_INVALID - the database file headers are corrupted.
+\t *\t<li>#fds::Error::Invalid - the database file headers are corrupted.
 \t *\t<li>ENOENT - the directory specified by the path parameter doesn't exist.
 \t *\t<li>EACCES - the user didn't have permission to access the database files.
 \t *\t<li>EAGAIN - the database was locked by another process.
@@ -320,9 +320,9 @@ int  db_open(db *env, const char *path, unsigned int flags, mode_t mode);'''
 //       transaction is successfully committed.
 //
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   FDS_VERSION_MISMATCH - the version of the library doesn't match the version
+//   fds::Error::VersionMismatch - the version of the library doesn't match the version
 //       that created the database.
-//   FDS_INVALID - the database file headers are corrupted.
+//   fds::Error::Invalid - the database file headers are corrupted.
 //   ENOENT - the directory specified by the path parameter doesn't exist.
 //   EACCES - the user didn't have permission to access the database files.
 //   EAGAIN - the database was locked by another process.
@@ -754,7 +754,7 @@ def convert_db_set_mapsize(content):
 \t *
 \t * If the mapsize is increased by another process, and data has grown
 \t * beyond the range of the current mapsize, #fds_txn_begin() will
-\t * return #FDS_MAP_RESIZED. This function may be called with a size
+\t * return #fds::Error::MapResized. This function may be called with a size
 \t * of zero to adopt the new size.
 \t *
 \t * Any attempt to set a size smaller than the space already consumed
@@ -787,7 +787,7 @@ int  db_set_mapsize(db *env, size_t size);'''
 // current process. Also, only mapsize increases are persisted into the database.
 //
 // If the mapsize is increased by another process, and data has grown beyond the
-// range of the current mapsize, fds_txn_begin() will return FDS_MAP_RESIZED.
+// range of the current mapsize, fds_txn_begin() will return fds::Error::MapResized.
 // This function may be called with a size of zero to adopt the new size.
 //
 // Any attempt to set a size smaller than the space already consumed by the

@@ -9,7 +9,7 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 - `CursorFlags`: Enum class for cursor state flags (Initialized, Eof, Sub, Del, Untrack, WriteMap, OrigRdOnly)
 
 **Key Functions (declared in fds.h):**
-- `fds_cursor_open(txn, dbi, &cursor)`: Create cursor for database, returns FDS_SUCCESS or error
+- `fds_cursor_open(txn, dbi, &cursor)`: Create cursor for database, returns 0 on success or error
 - `fds_cursor_close(cursor)`: Free cursor resources, removes from transaction tracking
 - `fds_cursor_renew(txn, cursor)`: Reuse cursor with new read-only transaction
 - `fds_cursor_get(cursor, &key, &data, op)`: Retrieve data using cursor operation (CursorOp::First, CursorOp::Next, CursorOp::Set, etc.)
