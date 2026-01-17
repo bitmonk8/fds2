@@ -144,6 +144,7 @@ class PlanPanel(Widget):
         self._tail_mode: bool = True  # Start in tail mode
         self._current_node_key: str | None = None  # Key of current/active node
         self._active_task_id: str | None = None  # Currently active SMALL task
+        self._programmatic_selection: bool = False  # Flag to distinguish programmatic vs user selection
         # Cached plan state for full re-render
         self._plan_state: dict = {
             "phases": {},  # phase -> {"status": str, "duration_ms": int|None}
@@ -520,8 +521,15 @@ class PlanPanel(Widget):
             return
         node = self._task_nodes[self._current_node_key]
         tree = self.query_one("#task-tree-inner", Tree)
+        # Set flag to indicate this is programmatic selection (not user click)
+        self._programmatic_selection = True
         tree.select_node(node)
         tree.scroll_to_node(node)
+        self._programmatic_selection = False
+
+    def is_programmatic_selection(self) -> bool:
+        """Check if the current selection was triggered programmatically."""
+        return self._programmatic_selection
 
 
 class LogPanel(Widget):

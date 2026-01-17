@@ -113,6 +113,8 @@ class Orchestrator:
             state.problem.requirements_document_path = requirements_doc_path
             state.phase = Phase.SETUP  # Skip REQUIREMENTS_CAPTURE
             self.emitter.activity_update(f"Requirements pre-captured: {requirements_doc_path}")
+            # Emit completion for skipped phase so TUI shows it as completed
+            self.emitter.phase_completed("REQUIREMENTS_CAPTURE", 0, None)
 
         save_state(state, self.project_root)
         await self._run_from_state(state)
