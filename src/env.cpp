@@ -20,7 +20,7 @@
 #include "node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
 #include "cursor.h"  /* For fds::cursor, cursor_init, cursor_sibling */
 #include "xcursor.h" /* For FDS_xcursor */
-#include "util.h"    /* For fds_strerror */
+#include "util.h"    /* For fds::errstr */
 #include "scope_exit.h" /* For fds::internal::make_scope_exit - RAII cleanup */
 
 // Bring internal namespace into scope for implementation
@@ -249,7 +249,7 @@ void audit(fds::txn *txn)
 	int rc;
 
 	cursor_init(&mc, txn, FREE_TID, nullptr);
-	while ((rc = fds_cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
+	while ((rc = fds::cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
 		freecount += *(FDS_ID *)data.mv_data;
 	fds_tassert(txn, rc == static_cast<int>(fds::Error::NotFound));
 
@@ -962,7 +962,7 @@ db_read_header(fds::db *env, int prev, FDS_meta *meta)
 			if (rc == 0 && off == 0)
 				return ENOENT;
 			rc = rc < 0 ? (int)ErrCode() : static_cast<int>(fds::Error::Invalid);
-			DPRINTF(("read: %s", fds_strerror(rc)));
+			DPRINTF(("read: %s", fds::errstr(rc)));
 			return rc;
 		}
 
@@ -2669,14 +2669,14 @@ mutex_failed(fds::db *env, fds_mutexref_t mutex, int rc)
 		if (rc2 == 0)
 			rc2 = fds_mutex_consistent(mutex);
 		if (rc || (rc = rc2)) {
-			DPRINTF(("LOCK_MUTEX recovery failed, %s", fds_strerror(rc)));
+			DPRINTF(("LOCK_MUTEX recovery failed, %s", fds::errstr(rc)));
 			UNLOCK_MUTEX(mutex);
 		}
 	} else {
 #ifdef _WIN32
 		rc = ErrCode();
 #endif
-		DPRINTF(("LOCK_MUTEX failed, %s", fds_strerror(rc)));
+		DPRINTF(("LOCK_MUTEX failed, %s", fds::errstr(rc)));
 	}
 
 	return rc;

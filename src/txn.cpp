@@ -882,7 +882,7 @@ txn_commit_inner(fds::txn *txn)
 					return static_cast<int>(fds::Error::BadDbi);
 				}
 				data.mv_data = &txn->mt_dbs[dbi];
-				int rc = fds_cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
+				int rc = fds::cursor_put(&mc, &txn->mt_dbxs[dbi].md_name, &data,
 					fromNodeFlags(NodeFlags::SubData));
 				if (rc) {
 					txn_abort_inner(txn);
