@@ -396,7 +396,7 @@ TEST_SUITE("LMDB Write Flags") {
 
         // FDS_MULTIPLE on non-DUPFIXED database should fail
         rc = fds_cursor_put(cursor, &key, val, FDS_MULTIPLE);
-        CHECK(rc == FDS_INCOMPATIBLE);
+        CHECK(rc == static_cast<int>(fds::Error::Incompatible));
 
         fds_cursor_close(cursor);
         fds_txn_abort(txn);

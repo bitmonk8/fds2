@@ -1,6 +1,6 @@
 /**
  * @file test_errors.cpp
- * @brief Tests for LMDB error conditions: FDS_MAP_FULL, FDS_BAD_VALSIZE, FDS_BAD_TXN
+ * @brief Tests for LMDB error conditions: fds::Error::MapFull, fds::Error::BadValsize, fds::Error::BadTxn
  */
 
 #include "test_utils.h"
@@ -16,7 +16,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_SUITE("LMDB Error Conditions") {
 
-    TEST_CASE("FDS_MAP_FULL - mapsize exhaustion") {
+    TEST_CASE("fds::Error::MapFull - mapsize exhaustion") {
         // Use very small map size to trigger MAP_FULL quickly
         constexpr size_t TINY_MAP_SIZE = 32768; // 32KB - minimum practical size
         TestEnv te(1, FDS_NOSYNC, TINY_MAP_SIZE);
@@ -42,7 +42,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
             rc = fds_put(txn, te.dbi, &key, &val, 0);
 
-            if (rc == FDS_MAP_FULL) {
+            if (rc == static_cast<int>(fds::Error::MapFull)) {
                 map_full_hit = 1;
                 fds_txn_abort(txn);
                 break;
@@ -54,7 +54,7 @@ TEST_SUITE("LMDB Error Conditions") {
             }
 
             rc = fds_txn_commit(txn);
-            if (rc == FDS_MAP_FULL) {
+            if (rc == static_cast<int>(fds::Error::MapFull)) {
                 map_full_hit = 1;
                 break;
             }
@@ -63,7 +63,7 @@ TEST_SUITE("LMDB Error Conditions") {
         CHECK(map_full_hit == 1);
     }
 
-    TEST_CASE("FDS_BAD_VALSIZE - key too large") {
+    TEST_CASE("fds::Error::BadValsize - key too large") {
         TestEnv te(1, FDS_NOSYNC);
 
         fds::txn* txn = nullptr;
@@ -84,12 +84,12 @@ TEST_SUITE("LMDB Error Conditions") {
         fds::val val = {strlen(value), const_cast<char*>(value)};
 
         const int putRc = fds_put(txn, te.dbi, &key, &val, 0);
-        CHECK(putRc == FDS_BAD_VALSIZE);
+        CHECK(putRc == static_cast<int>(fds::Error::BadValsize));
 
         fds_txn_abort(txn);
     }
 
-    TEST_CASE("FDS_BAD_VALSIZE - data too large for DUPSORT") {
+    TEST_CASE("fds::Error::BadValsize - data too large for DUPSORT") {
         TestEnv te(1, FDS_NOSYNC);
 
         fds::txn* txn = nullptr;
@@ -109,14 +109,14 @@ TEST_SUITE("LMDB Error Conditions") {
         fds::val val = {oversized_data.size(), oversized_data.data()};
 
         const int putRc = fds_put(txn, te.dbi, &key, &val, 0);
-        CHECK(putRc == FDS_BAD_VALSIZE);
+        CHECK(putRc == static_cast<int>(fds::Error::BadValsize));
 
         fds_txn_abort(txn);
     }
 
-    // BUG-001: Skipped - fds_txn_commit returns 0 instead of FDS_BAD_TXN
+    // BUG-001: Skipped - fds_txn_commit returns 0 instead of fds::Error::BadTxn
     // See docs/KNOWN_BUGS.md for details
-    TEST_CASE("FDS_BAD_TXN - child transaction still open" * doctest::skip(true)) {
+    TEST_CASE("fds::Error::BadTxn - child transaction still open" * doctest::skip(true)) {
         TestEnv te(1, FDS_NOSYNC);
 
         fds::txn* parent_txn = nullptr;
@@ -132,14 +132,14 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // Attempting to commit parent while child is open should fail
         const int commitRc = fds_txn_commit(parent_txn);
-        CHECK(commitRc == FDS_BAD_TXN);
+        CHECK(commitRc == static_cast<int>(fds::Error::BadTxn));
 
         // Clean up - abort child first, then parent
         fds_txn_abort(child_txn);
         fds_txn_abort(parent_txn);
     }
 
-    TEST_CASE("FDS_BAD_TXN - write operation in read-only transaction") {
+    TEST_CASE("fds::Error::BadTxn - write operation in read-only transaction") {
         TestEnv te(1, FDS_NOSYNC);
 
         // First create database in write transaction
@@ -168,7 +168,7 @@ TEST_SUITE("LMDB Error Conditions") {
         fds_txn_abort(read_txn);
     }
 
-    TEST_CASE("FDS_BAD_TXN - cursor on reset transaction") {
+    TEST_CASE("fds::Error::BadTxn - cursor on reset transaction") {
         TestEnv te(1, FDS_NOSYNC);
 
         // Setup: create db and add data
@@ -203,15 +203,15 @@ TEST_SUITE("LMDB Error Conditions") {
         // Cursor operations on reset transaction should fail
         fds::val out_key{}, out_val{};
         const int cursorGetRc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::First);
-        CHECK(cursorGetRc == FDS_BAD_TXN);
+        CHECK(cursorGetRc == static_cast<int>(fds::Error::BadTxn));
 
         fds_cursor_close(cursor);
         fds_txn_abort(read_txn);
     }
 
     TEST_CASE("Error messages are available") {
-        CHECK(fds_strerror(FDS_MAP_FULL) != nullptr);
-        CHECK(fds_strerror(FDS_BAD_VALSIZE) != nullptr);
-        CHECK(fds_strerror(FDS_BAD_TXN) != nullptr);
+        CHECK(fds_strerror(static_cast<int>(fds::Error::MapFull)) != nullptr);
+        CHECK(fds_strerror(static_cast<int>(fds::Error::BadValsize)) != nullptr);
+        CHECK(fds_strerror(static_cast<int>(fds::Error::BadTxn)) != nullptr);
     }
 }

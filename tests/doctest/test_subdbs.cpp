@@ -317,9 +317,9 @@ TEST_CASE("FDS_MAXDBS limit enforcement") {
     REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == 0);
     REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == 0);
 
-    // Third should fail with FDS_DBS_FULL
+    // Third should fail with fds::Error::DbsFull
     const int rc = fds_table_open(txn, "db3", FDS_CREATE, &dbi3);
-    CHECK(rc == FDS_DBS_FULL);
+    CHECK(rc == static_cast<int>(fds::Error::DbsFull));
 
     fds_txn_abort(txn);
 

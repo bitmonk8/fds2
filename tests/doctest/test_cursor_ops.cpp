@@ -291,7 +291,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_cursor_count returns FDS_INCOMPATIBLE for non-dupsort DB") {
+TEST_CASE("fds_cursor_count returns fds::Error::Incompatible for non-dupsort DB") {
     // Documentation states: "This call is only valid on databases that
     // support sorted duplicate data items #FDS_DUPSORT"
     TestEnv tenv;
@@ -316,7 +316,7 @@ TEST_CASE("fds_cursor_count returns FDS_INCOMPATIBLE for non-dupsort DB") {
 
     fds::size_t count = 0;
     const int rc = fds_cursor_count(cursor, &count);
-    CHECK(rc == FDS_INCOMPATIBLE);
+    CHECK(rc == static_cast<int>(fds::Error::Incompatible));
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
