@@ -152,15 +152,6 @@ dcmp(txn *txn, tid dbi, const val *a, const val *b)
 
 } // namespace fds
 
-// Backward-compatible wrappers
-int fds_cmp(fds::txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
-	return fds::cmp(txn, dbi, a, b);
-}
-
-int fds_dcmp(fds::txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
-	return fds::dcmp(txn, dbi, a, b);
-}
-
 namespace fds::internal {
 
 #ifdef FDS_VL32
@@ -601,11 +592,6 @@ get(txn *txn, tid dbi, val *key, val *data)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-int fds_get(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
-	return fds::get(txn, dbi, key, data);
-}
-
 namespace fds::internal {
 
 /* fds_page_new now in mdb_page.cpp */
@@ -811,15 +797,6 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 }
 
 } // namespace fds
-
-// Backward-compatible wrappers
-int fds_del(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
-	return fds::del(txn, dbi, key, data);
-}
-
-int fds_put(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data, unsigned int flags) {
-	return fds::put(txn, dbi, key, data, flags);
-}
 
 /* Copy functions (fds_copy struct, db_copythr, db_cthr_toggle,
  * db_cwalk, db_copyfd1, db_copyfd0, fds_db_copyfd2,

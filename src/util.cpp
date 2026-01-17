@@ -106,11 +106,6 @@ errstr(int err)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-char* fds_strerror(int err) {
-	return fds::errstr(err);
-}
-
 /*============================================================================
  * Comparison Functions
  *============================================================================*/

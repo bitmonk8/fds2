@@ -863,11 +863,6 @@ fetchm:
 
 } // namespace fds
 
-// Backward-compatible wrapper
-int fds_cursor_get(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
-	return fds::cursor_get(mc, key, data, op);
-}
-
 namespace fds::internal {
 
 /*============================================================================
@@ -1468,11 +1463,6 @@ cursor_put(cursor *mc, val *key, val *data, unsigned int flags)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-int fds_cursor_put(fds::cursor *mc, fds::val *key, fds::val *data, unsigned int flags) {
-	return fds::cursor_put(mc, key, data, flags);
-}
-
 namespace fds::internal {
 
 /*============================================================================
@@ -1601,11 +1591,6 @@ cursor_del(cursor *mc, unsigned int flags)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-int fds_cursor_del(fds::cursor *mc, unsigned int flags) {
-	return fds::cursor_del(mc, flags);
-}
 
 namespace fds::internal {
 
@@ -1894,31 +1879,6 @@ cursor_tid(cursor *mc)
 }
 
 } // namespace fds
-
-// Backward-compatible wrappers
-int fds_cursor_open(fds::txn *txn, fds::tid dbi, fds::cursor **ret) {
-	return fds::cursor_open(txn, dbi, ret);
-}
-
-int fds_cursor_renew(fds::txn *txn, fds::cursor *mc) {
-	return fds::cursor_renew(txn, mc);
-}
-
-int fds_cursor_count(fds::cursor *mc, fds::size_t *countp) {
-	return fds::cursor_count(mc, countp);
-}
-
-void fds_cursor_close(fds::cursor *mc) {
-	fds::cursor_close(mc);
-}
-
-fds::txn* fds_cursor_txn(fds::cursor *mc) {
-	return fds::cursor_txn(mc);
-}
-
-fds::tid fds_cursor_tid(fds::cursor *mc) {
-	return fds::cursor_tid(mc);
-}
 
 /*============================================================================
  * Debug Functions

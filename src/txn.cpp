@@ -301,11 +301,6 @@ txn_renew(txn *txn)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-int fds_txn_renew(fds::txn *txn) {
-	return fds::txn_renew(txn);
-}
-
 /*============================================================================
  * Transaction Begin
  *============================================================================*/
@@ -462,19 +457,6 @@ txn_id(txn *txn)
 }
 
 } // namespace fds
-
-// Backward-compatible wrappers
-int fds_txn_begin(fds::db *env, fds::txn *parent, unsigned int flags, fds::txn **ret) {
-	return fds::txn_begin(env, parent, flags, ret);
-}
-
-fds::db* fds_txn_db(fds::txn *txn) {
-	return fds::txn_db(txn);
-}
-
-fds::size_t fds_txn_id(fds::txn *txn) {
-	return fds::txn_id(txn);
-}
 
 namespace fds::internal {
 
@@ -647,11 +629,6 @@ txn_reset(txn *txn)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-void fds_txn_reset(fds::txn *txn) {
-	fds::txn_reset(txn);
-}
-
 namespace fds::internal {
 
 /*============================================================================
@@ -694,11 +671,6 @@ txn_abort(txn *txn)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-void fds_txn_abort(fds::txn *txn) {
-	fds::txn_abort(txn);
-}
 
 namespace fds::internal {
 
@@ -997,8 +969,3 @@ txn_commit(txn *txn)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-int fds_txn_commit(fds::txn *txn) {
-	return fds::txn_commit(txn);
-}

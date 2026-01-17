@@ -60,7 +60,7 @@ namespace fds {
 // Public: Output params may be NULL if not needed. Returns pointer to static version string.
 //         Thread-safe, can be called at any time without an environment.
 char * ESECT
-version(int *major, int *minor, int *patch)
+lib_version(int *major, int *minor, int *patch)
 {
 	if (major) *major = FDS_VERSION_MAJOR;
 	if (minor) *minor = FDS_VERSION_MINOR;
@@ -69,11 +69,6 @@ version(int *major, int *minor, int *patch)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-char* fds_version(int *major, int *minor, int *patch) {
-	return fds::version(major, minor, patch);
-}
 
 namespace fds::internal {
 
@@ -575,11 +570,6 @@ db_create(db **env)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-int fds_db_create(fds::db **env) {
-	return fds::db_create(env);
-}
-
 namespace fds::internal {
 
 /*============================================================================
@@ -897,55 +887,6 @@ db_get_max_keysize(db *env)
 }
 
 } // namespace fds
-
-// Backward-compatible wrappers
-int fds_db_set_mapsize(fds::db *env, fds::size_t size) {
-	return fds::db_set_mapsize(env, size);
-}
-
-int fds_db_set_max_tables(fds::db *env, fds::tid dbs) {
-	return fds::db_set_max_tables(env, dbs);
-}
-
-int fds_db_set_max_readers(fds::db *env, unsigned int readers) {
-	return fds::db_set_max_readers(env, readers);
-}
-
-int fds_db_get_max_readers(fds::db *env, unsigned int *readers) {
-	return fds::db_get_max_readers(env, readers);
-}
-
-int fds_db_set_flags(fds::db *env, unsigned int flag, int onoff) {
-	return fds::db_set_flags(env, flag, onoff);
-}
-
-int fds_db_get_flags(fds::db *env, unsigned int *arg) {
-	return fds::db_get_flags(env, arg);
-}
-
-int fds_db_set_userctx(fds::db *env, void *ctx) {
-	return fds::db_set_userctx(env, ctx);
-}
-
-void* fds_db_get_userctx(fds::db *env) {
-	return fds::db_get_userctx(env);
-}
-
-int fds_db_set_assert(fds::db *env, fds::assert_func *func) {
-	return fds::db_set_assert(env, func);
-}
-
-int fds_db_get_path(fds::db *env, const char **arg) {
-	return fds::db_get_path(env, arg);
-}
-
-int fds_db_get_fd(fds::db *env, fds::filehandle_t *arg) {
-	return fds::db_get_fd(env, arg);
-}
-
-int fds_db_get_max_keysize(fds::db *env) {
-	return fds::db_get_max_keysize(env);
-}
 
 namespace fds::internal {
 
@@ -1330,11 +1271,6 @@ db_sync(db *env, int force)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-int fds_db_sync(fds::db *env, int force) {
-	return fds::db_sync(env, force);
-}
 
 namespace fds::internal {
 
@@ -2262,11 +2198,6 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-int fds_db_open(fds::db *env, const char *path, unsigned int flags, fds::mode_t mode) {
-	return fds::db_open(env, path, flags, mode);
-}
-
 // Purpose: Internal cleanup of environment resources allocated by db_open().
 // Public: Not public API. Called by db_close() and on db_open() error paths.
 //         excl indicates if caller holds exclusive lock: -1=unknown, 0=shared, >0=exclusive.
@@ -2453,11 +2384,6 @@ db_close(db *env)
 
 } // namespace fds
 
-// Backward-compatible wrapper
-void fds_db_close(fds::db *env) {
-	fds::db_close(env);
-}
-
 namespace fds::internal {
 
 /*============================================================================
@@ -2527,15 +2453,6 @@ db_info(db *env, fds::dbinfo *arg)
 
 } // namespace fds
 
-// Backward-compatible wrappers
-int fds_db_stat(fds::db *env, fds::stat *arg) {
-	return fds::db_stat(env, arg);
-}
-
-int fds_db_info(fds::db *env, fds::dbinfo *arg) {
-	return fds::db_info(env, arg);
-}
-
 /*============================================================================
  * Reader Management Functions (PUBLIC API)
  *============================================================================*/
@@ -2586,11 +2503,6 @@ reader_list(db *env, fds::msg_func *func, void *ctx)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-int fds_reader_list(fds::db *env, fds::msg_func *func, void *ctx) {
-	return fds::reader_list(env, func, ctx);
-}
 
 namespace fds::internal {
 
@@ -2657,11 +2569,6 @@ reader_check(db *env, int *dead)
 }
 
 } // namespace fds
-
-// Backward-compatible wrapper
-int fds_reader_check(fds::db *env, int *dead) {
-	return fds::reader_check(env, dead);
-}
 
 namespace fds::internal {
 

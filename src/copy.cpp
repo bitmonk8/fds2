@@ -639,20 +639,3 @@ db_copy(db *env, const char *path)
 }
 
 } // namespace fds
-
-// Backward-compatible wrappers
-int fds_db_copyfd2(fds::db *env, HANDLE fd, unsigned int flags) {
-	return fds::db_copyfd2(env, fd, flags);
-}
-
-int fds_db_copyfd(fds::db *env, HANDLE fd) {
-	return fds::db_copyfd(env, fd);
-}
-
-int fds_db_copy2(fds::db *env, const char *path, unsigned int flags) {
-	return fds::db_copy2(env, path, flags);
-}
-
-int fds_db_copy(fds::db *env, const char *path) {
-	return fds::db_copy(env, path);
-}
