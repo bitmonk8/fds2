@@ -152,22 +152,21 @@
 #ifndef _FDS_H_
 #define _FDS_H_
 
+#ifndef __cplusplus
+#error "FDS requires a C++ compiler"
+#endif
+
 #include <sys/types.h>
 #include <inttypes.h>
 #include <limits.h>
 
-#ifdef __cplusplus
 namespace fds {
+
 // Primary forward declarations - these are the canonical types
 // Actual struct definitions are in env.h, txn.h, and cursor.h
 struct db;
 struct txn;
 struct cursor;
-} // namespace fds
-
-namespace fds {
-extern "C" {
-#endif
 
 // Unix permissions for creating files, or dummy definition for Windows
 #ifdef _MSC_VER
@@ -227,7 +226,6 @@ typedef int filehandle_t;
 // The release date of this library version
 #define FDS_VERSION_DATE	"December 19, 2015"
 
-#ifdef __cplusplus
 // Library major version (constexpr)
 constexpr int FDS_VERSION_MAJOR_VAL = FDS_VERSION_MAJOR;
 // Library minor version (constexpr)
@@ -236,7 +234,6 @@ constexpr int FDS_VERSION_MINOR_VAL = FDS_VERSION_MINOR;
 constexpr int FDS_VERSION_PATCH_VAL = FDS_VERSION_PATCH;
 // The release date of this library version (constexpr)
 constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
-#endif
 
 // Combine args a,b,c into a single integer for easy version comparisons
 #define FDS_VERINT(a,b,c)	(((a) << 24) | ((b) << 16) | (c))
@@ -361,7 +358,6 @@ enum class CursorOp {
 //
 // BerkeleyDB uses -30800 to -30999, we'll go under them
 
-#ifdef __cplusplus
 // Strongly-typed error codes for FDS operations
 enum class Error : int {
 	// Successful result
@@ -412,7 +408,6 @@ enum class Error : int {
 
 // The last defined error code (enum value)
 constexpr Error FDS_LAST_ERRCODE_VAL = Error::Problem;
-#endif /* __cplusplus */
 
 // Statistics for a table in the database
 struct stat {
@@ -1383,20 +1378,13 @@ int	reader_list(db *env, msg_func *func, void *ctx);
 //   Returns: 0 on success, non-zero on failure
 int	reader_check(db *env, int *dead);
 
-#ifdef __cplusplus
-} // extern "C"
 } // namespace fds
-#endif
 
-#ifdef __cplusplus
 namespace fds {
 // =============================================================================
 // C++ Type-Safe Flag Enums
 // =============================================================================
 // Type-safe enum classes for FDS flags with bitwise operator support.
-// These are only available in C++ compilation units.
-// Note: These are defined after extern "C" to support being included within
-// extern "C" blocks.
 
 // Database flags as type-safe enum class. Use bitwise operators to combine flags.
 enum class DbFlags : unsigned int {
@@ -1535,7 +1523,5 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 }
 
 } // namespace fds
-
-#endif /* __cplusplus */
 
 #endif /* _FDS_H_ */
