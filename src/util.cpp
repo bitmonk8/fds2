@@ -23,7 +23,7 @@
 
 namespace {
 // Table of descriptions for FDS errors
-const char *const fds_errstr[] = {
+const char *const error_strings[] = {
 	"fds::Error::KeyExist: Key/data pair already exists",
 	"fds::Error::NotFound: No matching key/data pair found",
 	"fds::Error::PageNotFound: Requested page not found",
@@ -70,7 +70,7 @@ errstr(int err)
 
 	if (err >= static_cast<int>(fds::Error::KeyExist) && err <= static_cast<int>(fds::Error::Problem)) {
 		const int i = err - static_cast<int>(fds::Error::KeyExist);
-		return (char *)fds_errstr[i];
+		return (char *)error_strings[i];
 	}
 
 #ifdef _WIN32
