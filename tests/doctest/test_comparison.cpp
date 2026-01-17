@@ -20,12 +20,12 @@ TEST_CASE("fds_cmp with default comparator") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Need a read txn to use fds_cmp
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     SUBCASE("equal strings") {
         fds::val a = {5, const_cast<char *>("hello")};
@@ -85,12 +85,12 @@ TEST_CASE("fds_cmp with FDS_REVERSEKEY") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     // Open with REVERSEKEY - compares from end of keys
     tenv.open_dbi(txn, "reverse", FDS_CREATE | FDS_REVERSEKEY);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     SUBCASE("equal strings") {
         fds::val a = {5, const_cast<char *>("hello")};
@@ -112,11 +112,11 @@ TEST_CASE("fds_cmp with FDS_INTEGERKEY") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "integer", FDS_CREATE | FDS_INTEGERKEY);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -158,11 +158,11 @@ TEST_CASE("fds_dcmp with default comparator") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupsort", FDS_CREATE | FDS_DUPSORT);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     SUBCASE("equal data") {
         fds::val a = {5, const_cast<char *>("value")};
@@ -189,11 +189,11 @@ TEST_CASE("fds_dcmp with FDS_REVERSEDUP") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "revdup", FDS_CREATE | FDS_DUPSORT | FDS_REVERSEDUP);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     SUBCASE("equal data") {
         fds::val a = {5, const_cast<char *>("value")};
@@ -215,12 +215,12 @@ TEST_CASE("fds_dcmp with FDS_INTEGERDUP") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "intdup",
                   FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED | FDS_INTEGERDUP);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -253,7 +253,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
 
     // Insert keys in arbitrary order
@@ -261,16 +261,16 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     for (const char *k : keys) {
         fds::val key = {strlen(k), const_cast<char *>(k)};
         fds::val val = {4, const_cast<char *>("data")};
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == 0);
     }
 
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Read in order and verify fds_cmp agrees
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val prev_key = {0, nullptr};
     fds::val key{};
@@ -278,7 +278,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     int count = 0;
 
     while (fds_cursor_get(cursor, &key, &val, count == 0 ? fds::CursorOp::First : fds::CursorOp::Next)
-           == FDS_SUCCESS) {
+           == 0) {
         if (prev_key.mv_size > 0) {
             // Previous key should be less than current
             CHECK(fds_cmp(txn, tenv.dbi, &prev_key, &key) < 0);
@@ -297,7 +297,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "duptest", FDS_CREATE | FDS_DUPSORT);
 
     // Insert duplicates in arbitrary order
@@ -305,16 +305,16 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     fds::val key = {4, const_cast<char *>("key1")};
     for (const char *v : dups) {
         fds::val val = {strlen(v), const_cast<char *>(v)};
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &val, 0) == 0);
     }
 
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Read duplicates in order and verify fds_dcmp agrees
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val prev_val = {0, nullptr};
     fds::val k = key;
@@ -322,7 +322,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     int count = 0;
 
     const int rc = fds_cursor_get(cursor, &k, &val, fds::CursorOp::Set);
-    REQUIRE(rc == FDS_SUCCESS);
+    REQUIRE(rc == 0);
 
     do {
         if (prev_val.mv_size > 0) {
@@ -331,7 +331,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
         }
         prev_val = val;
         count++;
-    } while (fds_cursor_get(cursor, &k, &val, fds::CursorOp::NextDup) == FDS_SUCCESS);
+    } while (fds_cursor_get(cursor, &k, &val, fds::CursorOp::NextDup) == 0);
 
     CHECK(count == 5);
 
