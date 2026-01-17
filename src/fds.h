@@ -310,12 +310,6 @@ typedef int  (cmp_func)(const val *a, const val *b);
 // Note: This feature is currently unimplemented.
 typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 
-// --- Copy Flags ---
-
-// Compacting copy: Omit free space from copy, and renumber all
-// pages sequentially.
-#define FDS_CP_COMPACT	0x01
-
 // Cursor Get operations.
 //
 // This is the set of all operations for retrieving data using a cursor.
