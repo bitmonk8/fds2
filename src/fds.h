@@ -1,6 +1,6 @@
 // =============================================================================
 // File: fds.h
-// Purpose: Lightning memory-mapped database library (public API)
+// Purpose: FDS memory-mapped database library (public API)
 // =============================================================================
 //
 // INTRODUCTION
@@ -214,7 +214,7 @@ typedef int filehandle_t;
 #endif
 
 // --- FDS API ---
-// OpenLDAP Lightning Memory-Mapped Database Manager
+// FDS Memory-Mapped Database Manager
 
 // --- Version Macros ---
 
