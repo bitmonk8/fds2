@@ -73,12 +73,12 @@ typedef struct flagbit {
 #define S(s)	(const char *)(s), STRLENOF(s)
 
 flagbit dbflags[] = {
-	{ FDS_REVERSEKEY, S("reversekey") },
-	{ FDS_DUPSORT, S("dupsort") },
-	{ FDS_INTEGERKEY, S("integerkey") },
-	{ FDS_DUPFIXED, S("dupfixed") },
-	{ FDS_INTEGERDUP, S("integerdup") },
-	{ FDS_REVERSEDUP, S("reversedup") },
+	{ static_cast<int>(fds::TableFlags::ReverseKey), S("reversekey") },
+	{ static_cast<int>(fds::TableFlags::DupSort), S("dupsort") },
+	{ static_cast<int>(fds::TableFlags::IntegerKey), S("integerkey") },
+	{ static_cast<int>(fds::TableFlags::DupFixed), S("dupfixed") },
+	{ static_cast<int>(fds::TableFlags::IntegerDup), S("integerdup") },
+	{ static_cast<int>(fds::TableFlags::ReverseDup), S("reversedup") },
 	{ 0, nullptr, 0 }
 };
 
@@ -309,7 +309,7 @@ static int greater(const fds::val *a, const fds::val *b)
 
 int main(int argc, char *argv[])
 {
-	int envflags = FDS_NOSYNC;
+	unsigned envflags = static_cast<unsigned>(fds::DbFlags::NoSync);
 	int putflags = 0;
 	int dohdr = 0;
 	int append = 0;
@@ -347,16 +347,16 @@ int main(int argc, char *argv[])
 			}
 			break;
 		case 'n':
-			envflags |= FDS_NOSUBDIR;
+			envflags |= static_cast<unsigned>(fds::DbFlags::NoSubDir);
 			break;
 		case 's':
 			subname = fds_strdup(optarg);
 			break;
 		case 'N':
-			putflags = FDS_NOOVERWRITE|FDS_NODUPDATA;
+			putflags = static_cast<int>(fds::WriteFlags::NoOverwrite | fds::WriteFlags::NoDupData);
 			break;
 		case 'Q':
-			envflags |= FDS_NOSYNC;
+			envflags |= static_cast<unsigned>(fds::DbFlags::NoSync);
 			break;
 		case 'T':
 			mode |= NOHDR | PRINT;
@@ -397,7 +397,7 @@ int main(int argc, char *argv[])
 		fds_db_set_mapsize(env, info.me_mapsize);
 
 	if (info.me_mapaddr)
-		envflags |= FDS_FIXEDMAP;
+		envflags |= static_cast<unsigned>(fds::DbFlags::FixedMap);
 
 	rc = fds_db_open(env, envname, envflags, 0664);
 	if (rc) {
@@ -427,7 +427,7 @@ int main(int argc, char *argv[])
 			goto env_close;
 		}
 
-		rc = fds_table_open(txn, subname, flags|FDS_CREATE, &dbi);
+		rc = fds_table_open(txn, subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
 		if (rc) {
 			fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
 			goto txn_abort;
@@ -435,7 +435,7 @@ int main(int argc, char *argv[])
 		prevk.mv_size = 0;
 		if (append) {
 			fds_set_compare(txn, dbi, greater);
-			if (flags & FDS_DUPSORT)
+			if (flags & static_cast<int>(fds::TableFlags::DupSort))
 				fds_set_dupsort(txn, dbi, greater);
 		}
 
@@ -457,10 +457,10 @@ int main(int argc, char *argv[])
 			}
 
 			if (append) {
-				appflag = FDS_APPEND;
-				if (flags & FDS_DUPSORT) {
+				appflag = static_cast<int>(fds::WriteFlags::Append);
+				if (flags & static_cast<int>(fds::TableFlags::DupSort)) {
 					if (prevk.mv_size == key.mv_size && !memcmp(prevk.mv_data, key.mv_data, key.mv_size))
-						appflag = FDS_CURRENT|FDS_APPENDDUP;
+						appflag = static_cast<int>(fds::WriteFlags::Current | fds::WriteFlags::AppendDup);
 					else {
 						memcpy(prevk.mv_data, key.mv_data, key.mv_size);
 						prevk.mv_size = key.mv_size;
@@ -510,7 +510,7 @@ int main(int argc, char *argv[])
 				prog, lineno, fds_strerror(rc));
 			goto env_close;
 		}
-		if (envflags & FDS_NOSYNC) {
+		if (envflags & static_cast<unsigned>(fds::DbFlags::NoSync)) {
 			rc = fds_db_sync(env, 1);
 			if (rc) {
 				fprintf(stderr, "fds_db_sync failed, error %d %s\n", rc, fds_strerror(rc));

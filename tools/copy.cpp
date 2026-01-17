@@ -30,16 +30,16 @@ sighandle(int /*sig*/)
 int main(int argc,char * argv[])
 {
 	const char *const progname = argv[0];
-	unsigned flags = FDS_RDONLY;
+	unsigned flags = static_cast<unsigned>(fds::DbFlags::RdOnly);
 	unsigned cpflags = 0;
 
 	for (; argc > 1 && argv[1][0] == '-'; argc--, argv++) {
 		if (argv[1][1] == 'n' && argv[1][2] == '\0')
-			flags |= FDS_NOSUBDIR;
+			flags |= static_cast<unsigned>(fds::DbFlags::NoSubDir);
 		else if (argv[1][1] == 'v' && argv[1][2] == '\0')
-			flags |= FDS_PREVSNAPSHOT;
+			flags |= static_cast<unsigned>(fds::DbFlags::PrevSnapshot);
 		else if (argv[1][1] == 'c' && argv[1][2] == '\0')
-			cpflags |= FDS_CP_COMPACT;
+			cpflags |= static_cast<unsigned>(fds::CopyFlags::Compact);
 		else if (argv[1][1] == 'V' && argv[1][2] == '\0') {
 			printf("%s\n", FDS_VERSION_STRING);
 			exit(0);

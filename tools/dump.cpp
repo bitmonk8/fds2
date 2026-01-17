@@ -48,12 +48,12 @@ typedef struct flagbit {
 } flagbit;
 
 flagbit dbflags[] = {
-	{ FDS_REVERSEKEY, (const char *)"reversekey" },
-	{ FDS_DUPSORT, (const char *)"dupsort" },
-	{ FDS_INTEGERKEY, (const char *)"integerkey" },
-	{ FDS_DUPFIXED, (const char *)"dupfixed" },
-	{ FDS_INTEGERDUP, (const char *)"integerdup" },
-	{ FDS_REVERSEDUP, (const char *)"reversedup" },
+	{ static_cast<int>(fds::TableFlags::ReverseKey), (const char *)"reversekey" },
+	{ static_cast<int>(fds::TableFlags::DupSort), (const char *)"dupsort" },
+	{ static_cast<int>(fds::TableFlags::IntegerKey), (const char *)"integerkey" },
+	{ static_cast<int>(fds::TableFlags::DupFixed), (const char *)"dupfixed" },
+	{ static_cast<int>(fds::TableFlags::IntegerDup), (const char *)"integerdup" },
+	{ static_cast<int>(fds::TableFlags::ReverseDup), (const char *)"reversedup" },
 	{ 0, nullptr }
 };
 
@@ -128,7 +128,7 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 		printf("mapaddr=%p\n", info.me_mapaddr);
 	printf("maxreaders=%u\n", info.me_maxreaders);
 
-	if (flags & FDS_DUPSORT)
+	if (flags & static_cast<unsigned>(fds::TableFlags::DupSort))
 		printf("duplicates=1\n");
 
 	for (int i = 0; dbflags[i].bit; i++)
@@ -213,10 +213,10 @@ int main(int argc, char *argv[])
 			}
 			break;
 		case 'n':
-			envflags |= FDS_NOSUBDIR;
+			envflags |= static_cast<int>(fds::DbFlags::NoSubDir);
 			break;
 		case 'v':
-			envflags |= FDS_PREVSNAPSHOT;
+			envflags |= static_cast<int>(fds::DbFlags::PrevSnapshot);
 			break;
 		case 'p':
 			mode |= PRINT;
@@ -258,13 +258,13 @@ int main(int argc, char *argv[])
 		fds_db_set_max_tables(env, 2);
 	}
 
-	rc = fds_db_open(env, envname, envflags | FDS_RDONLY, 0664);
+	rc = fds_db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
 		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;
 	}
 
-	rc = fds_txn_begin(env, nullptr, FDS_RDONLY, &txn);
+	rc = fds_txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc) {
 		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
 		goto env_close;

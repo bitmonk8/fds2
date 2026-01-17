@@ -38,7 +38,7 @@ int main(int argc, char *argv[])
 {
 	char *const prog = argv[0];
 	char *subname = nullptr;
-	int envflags = 0;
+	unsigned envflags = 0;
 	int do_delete = 0;
 
 	if (argc < 2) {
@@ -62,7 +62,7 @@ int main(int argc, char *argv[])
 			do_delete = 1;
 			break;
 		case 'n':
-			envflags |= FDS_NOSUBDIR;
+			envflags |= static_cast<unsigned>(fds::DbFlags::NoSubDir);
 			break;
 		case 's':
 			subname = optarg;
