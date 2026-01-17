@@ -124,15 +124,15 @@ struct TestEnv {
         remove_directory_recursive(test_dir);
         REQUIRE(mkdir(test_dir, 0755) == 0);
 
-        REQUIRE(fds_db_create(&env) == FDS_SUCCESS);
-        REQUIRE(fds_db_set_mapsize(env, map_size) == FDS_SUCCESS);
+        REQUIRE(fds_db_create(&env) == 0);
+        REQUIRE(fds_db_set_mapsize(env, map_size) == 0);
         if (maxdbs > 0) {
-            REQUIRE(fds_db_set_max_tables(env, maxdbs) == FDS_SUCCESS);
+            REQUIRE(fds_db_set_max_tables(env, maxdbs) == 0);
         }
         if (maxreaders > 0) {
-            REQUIRE(fds_db_set_max_readers(env, maxreaders) == FDS_SUCCESS);
+            REQUIRE(fds_db_set_max_readers(env, maxreaders) == 0);
         }
-        REQUIRE(fds_db_open(env, test_dir, env_flags, 0664) == FDS_SUCCESS);
+        REQUIRE(fds_db_open(env, test_dir, env_flags, 0664) == 0);
     }
 
     ~TestEnv() {
@@ -158,7 +158,7 @@ struct TestEnv {
      */
     void open_dbi(fds::txn *txn, const char *name = nullptr,
                   unsigned int flags = 0) {
-        REQUIRE(fds_table_open(txn, name, flags, &dbi) == FDS_SUCCESS);
+        REQUIRE(fds_table_open(txn, name, flags, &dbi) == 0);
     }
 
     /**
