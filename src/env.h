@@ -195,11 +195,15 @@ int reader_pid(fds::db *env, enum Pidlock_op op, FDS_PID_T pid);
  *============================================================================*/
 
 // Flags changeable at runtime with fds_db_set_flags()
-#define	CHANGEABLE	(FDS_NOSYNC|FDS_NOMETASYNC|FDS_MAPASYNC|FDS_NOMEMINIT)
+constexpr unsigned CHANGEABLE = static_cast<unsigned>(
+	fds::DbFlags::NoSync | fds::DbFlags::NoMetaSync |
+	fds::DbFlags::MapAsync | fds::DbFlags::NoMemInit);
 
 // Flags not changeable at runtime
-#define	CHANGELESS	(FDS_FIXEDMAP|FDS_NOSUBDIR|FDS_RDONLY| \
-	FDS_WRITEMAP|FDS_NOTLS|FDS_NOLOCK|FDS_NORDAHEAD|FDS_PREVSNAPSHOT)
+constexpr unsigned CHANGELESS = static_cast<unsigned>(
+	fds::DbFlags::FixedMap | fds::DbFlags::NoSubDir | fds::DbFlags::RdOnly |
+	fds::DbFlags::WriteMap | fds::DbFlags::NoTls | fds::DbFlags::NoLock |
+	fds::DbFlags::NoRdAhead | fds::DbFlags::PrevSnapshot);
 
 } // namespace fds::internal (internal functions - part 1, before fds_fopen_type)
 

@@ -44,11 +44,14 @@ struct FDS_dbi {
 
 } // namespace fds::internal
 
-#define FDS_VALID	0x8000		// DB handle is valid, for me_dbflags
-#define PERSISTENT_FLAGS	(0xffff & ~(FDS_VALID))
+constexpr unsigned FDS_VALID = 0x8000;		// DB handle is valid, for me_dbflags
+constexpr unsigned PERSISTENT_FLAGS = (0xffff & ~FDS_VALID);
 // fds_table_open() flags
-#define VALID_FLAGS	(FDS_REVERSEKEY|FDS_DUPSORT|FDS_INTEGERKEY|FDS_DUPFIXED|\
-	FDS_INTEGERDUP|FDS_REVERSEDUP|FDS_CREATE)
+constexpr unsigned VALID_FLAGS = static_cast<unsigned>(
+	fds::TableFlags::ReverseKey | fds::TableFlags::DupSort |
+	fds::TableFlags::IntegerKey | fds::TableFlags::DupFixed |
+	fds::TableFlags::IntegerDup | fds::TableFlags::ReverseDup |
+	fds::TableFlags::Create);
 
 namespace fds::internal {
 

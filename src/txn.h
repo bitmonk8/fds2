@@ -106,11 +106,13 @@ namespace fds::internal {
 // dirty/spill tracking, and nested transaction status. Stored in mt_flags.
 enum class TxnFlags : unsigned {
 	None       = 0,
-	BeginFlags = FDS_NOMETASYNC|FDS_NOSYNC|FDS_RDONLY,	// fds_txn_begin() flags - combined mask
-	NoMetaSync = FDS_NOMETASYNC,	// don't sync meta for this txn on commit
-	NoSync     = FDS_NOSYNC,		// don't sync this txn on commit
-	RdOnly     = FDS_RDONLY,		// read-only transaction
-	WriteMap   = FDS_WRITEMAP,		// copy of fds::db flag in writers
+	BeginFlags = static_cast<unsigned>(fds::DbFlags::NoMetaSync) |
+	             static_cast<unsigned>(fds::DbFlags::NoSync) |
+	             static_cast<unsigned>(fds::DbFlags::RdOnly),	// fds_txn_begin() flags - combined mask
+	NoMetaSync = static_cast<unsigned>(fds::DbFlags::NoMetaSync),	// don't sync meta for this txn on commit
+	NoSync     = static_cast<unsigned>(fds::DbFlags::NoSync),		// don't sync this txn on commit
+	RdOnly     = static_cast<unsigned>(fds::DbFlags::RdOnly),		// read-only transaction
+	WriteMap   = static_cast<unsigned>(fds::DbFlags::WriteMap),		// copy of fds::db flag in writers
 	Finished   = 0x01,				// txn is finished or never began
 	Error      = 0x02,				// txn is unusable after an error
 	Dirty      = 0x04,				// must write, even if dirty list is empty
@@ -253,7 +255,7 @@ enum {
 #define FDS_END_OPMASK	0x0F	// mask for fds_txn_end() operation number
 #define FDS_END_UPDATE	0x10	// update env state (DBIs)
 #define FDS_END_FREE	0x20	// free txn unless it is fds::db.me_txn0
-#define FDS_END_SLOT FDS_NOTLS	// release any reader slot if FDS_NOTLS
+constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	// release any reader slot if NoTls
 
 /*============================================================================
  * Transaction DBI Macros

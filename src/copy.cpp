@@ -592,7 +592,7 @@ namespace fds {
 int ESECT
 db_copyfd2(db *env, HANDLE fd, unsigned int flags)
 {
-	if (flags & FDS_CP_COMPACT)
+	if (flags & static_cast<unsigned>(fds::CopyFlags::Compact))
 		return fds::internal::db_copyfd1(env, fd);
 	else
 		return fds::internal::db_copyfd0(env, fd);
