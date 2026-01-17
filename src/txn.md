@@ -37,48 +37,48 @@ Manages transaction lifecycle, state, and nesting for FDS's ACID guarantees. Tra
 
 | Function | Purpose |
 |----------|---------|
-| `fds_txn_begin()` | Create a new transaction (read-only, write, or nested) |
-| `fds_txn_commit()` | Commit transaction changes to database |
-| `fds_txn_abort()` | Discard transaction changes |
-| `fds_txn_reset()` | Release read-only transaction resources, keep handle |
-| `fds_txn_renew()` | Reactivate a reset read-only transaction |
-| `fds_txn_db()` | Get environment handle from transaction |
-| `fds_txn_id()` | Get transaction ID |
+| `txn_begin()` | Create a new transaction (read-only, write, or nested) |
+| `txn_commit()` | Commit transaction changes to database |
+| `txn_abort()` | Discard transaction changes |
+| `txn_reset()` | Release read-only transaction resources, keep handle |
+| `txn_renew()` | Reactivate a reset read-only transaction |
+| `txn_db()` | Get environment handle from transaction |
+| `txn_id()` | Get transaction ID |
 
 ### Usage Patterns
 
 ```cpp
 // Basic read-only transaction
 FDS_txn *txn;
-fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
+txn_begin(env, NULL, FDS_RDONLY, &txn);
 // ... read operations ...
-fds_txn_abort(txn);  // or commit, same effect for read-only
+txn_abort(txn);  // or commit, same effect for read-only
 
 // Basic write transaction
 FDS_txn *txn;
-fds_txn_begin(env, NULL, 0, &txn);
+txn_begin(env, NULL, 0, &txn);
 // ... write operations ...
-rc = fds_txn_commit(txn);  // writes to disk
+rc = txn_commit(txn);  // writes to disk
 
 // Read-only transaction reuse (avoids allocation overhead)
 FDS_txn *txn;
-fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
+txn_begin(env, NULL, FDS_RDONLY, &txn);
 // ... read operations ...
-fds_txn_reset(txn);   // release reader slot, keep handle
+txn_reset(txn);   // release reader slot, keep handle
 // ... later ...
-fds_txn_renew(txn);   // reacquire reader slot
+txn_renew(txn);   // reacquire reader slot
 // ... more reads ...
-fds_txn_abort(txn);   // final cleanup
+txn_abort(txn);   // final cleanup
 
 // Nested write transaction
 FDS_txn *parent, *child;
-fds_txn_begin(env, NULL, 0, &parent);
+txn_begin(env, NULL, 0, &parent);
 // ... parent writes ...
-fds_txn_begin(env, parent, 0, &child);  // nested
+txn_begin(env, parent, 0, &child);  // nested
 // ... child writes ...
-fds_txn_commit(child);  // merges to parent, doesn't write to disk
+txn_commit(child);  // merges to parent, doesn't write to disk
 // ... more parent writes ...
-fds_txn_commit(parent); // writes everything to disk
+txn_commit(parent); // writes everything to disk
 ```
 
 ### Constraints
@@ -97,20 +97,20 @@ fds_txn_commit(parent); // writes everything to disk
 
 ### Transaction Lifecycle
 
-**Begin (fds_txn_begin)**:
+**Begin (txn_begin)**:
 1. Validate flags and parent constraints
 2. For top-level write txn: reuse preallocated `env->me_txn0`
 3. For read-only or nested: allocate new `FDS_txn` (or `FDS_ntxn`)
-4. Call `fds_txn_renew0()` to initialize state
+4. Call `txn_renew0()` to initialize state
 
-**Renew0 (fds_txn_renew0)** - shared initialization:
+**Renew0 (txn_renew0)** - shared initialization:
 1. Read-only: acquire reader slot from `me_txns->mti_readers[]`
 2. Write: acquire write mutex, increment txn ID
 3. Copy DB metadata from current meta page
 4. Initialize dirty/free page lists
 5. Set up per-DB state arrays
 
-**Commit (fds_txn_commit_inner)**:
+**Commit (txn_commit_inner)**:
 1. Recursively commit any child transaction
 2. For nested txn: merge dirty list, cursors, DB state to parent; return
 3. For root write txn:
@@ -119,14 +119,14 @@ fds_txn_commit(parent); // writes everything to disk
    - Save freelist (`mdb_freelist_save`)
    - Flush dirty pages (`mdb_page_flush`)
    - Sync if required
-   - Write new meta page (`fds_db_write_meta`)
-4. Call `fds_txn_end()` with commit mode
+   - Write new meta page (`db_write_meta`)
+4. Call `txn_end()` with commit mode
 
-**Abort (fds_txn_abort_inner)**:
+**Abort (txn_abort_inner)**:
 1. Recursively abort any child transaction
-2. Call `fds_txn_end()` with abort mode
+2. Call `txn_end()` with abort mode
 
-**End (fds_txn_end)** - common cleanup:
+**End (txn_end)** - common cleanup:
 1. Export or close DBI handles (`mdb_dbis_update`)
 2. Read-only: release reader slot (set `mr_txnid = -1`)
 3. Write: close cursors, free dirty list, restore parent state if nested
@@ -141,9 +141,9 @@ Nested transactions provide savepoint semantics within a write transaction:
 1. Allocate `FDS_ntxn` with separate dirty list and cursor array
 2. Save parent's freelist state in `mnt_pgstate`
 3. Copy parent's `me_pghead` (freelist) to new allocation
-4. Call `fds_cursor_shadow()` to backup parent's cursors
+4. Call `cursor_shadow()` to backup parent's cursors
 
-**Cursor Shadowing** (`fds_cursor_shadow`):
+**Cursor Shadowing** (`cursor_shadow`):
 - For each parent cursor: allocate backup copy, redirect original to child txn
 - Backups stored in `mc_backup` pointer
 - Parent cursors are "borrowed" by child until child ends
@@ -163,20 +163,20 @@ Nested transactions provide savepoint semantics within a write transaction:
 
 Read-only transactions acquire slots in the shared reader table:
 
-1. **Slot acquisition** (in `fds_txn_renew0`):
+1. **Slot acquisition** (in `txn_renew0`):
    - Lock reader mutex
    - Find free slot (`mr_pid == 0`) or allocate new
    - Write PID and TID, then txn ID (careful ordering for lock-free readers)
    - Store in thread-local storage unless `FDS_NOTLS`
 
-2. **Slot release** (in `fds_txn_end`):
+2. **Slot release** (in `txn_end`):
    - Set `mr_txnid = -1` (marks slot as not actively reading)
    - With `FDS_NOTLS`: also clear `mr_pid` to free slot entirely
    - Without `FDS_NOTLS`: slot stays bound to thread
 
 3. **Reset/renew optimization**:
-   - `fds_txn_reset()`: releases reader lock but keeps handle and slot binding
-   - `fds_txn_renew()`: reacquires fresh snapshot in same slot
+   - `txn_reset()`: releases reader lock but keeps handle and slot binding
+   - `txn_renew()`: reacquires fresh snapshot in same slot
 
 ### Files
 

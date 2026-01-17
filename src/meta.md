@@ -42,25 +42,25 @@ Defines meta page structures that serve as the root of database snapshots in FDS
 
 | Function | Purpose |
 |----------|---------|
-| `fds_db_read_header()` | Read and validate meta page from file |
-| `fds_db_pick_meta()` | Select meta page with newest (or oldest) txnid |
-| `fds_db_init_meta0()` | Initialize meta page structure for new database |
-| `fds_db_init_meta()` | Write initial meta pages to new database file |
+| `db_read_header()` | Read and validate meta page from file |
+| `db_pick_meta()` | Select meta page with newest (or oldest) txnid |
+| `db_init_meta0()` | Initialize meta page structure for new database |
+| `db_init_meta()` | Write initial meta pages to new database file |
 
 ### Usage Patterns
 
 ```cpp
 // Opening existing database - read and validate meta
 FDS_meta meta;
-rc = fds_db_read_header(env, 0, &meta);
+rc = db_read_header(env, 0, &meta);
 if (rc == ENOENT) {
     // New database, initialize meta
-    fds_db_init_meta0(env, &meta);
-    rc = fds_db_init_meta(env, &meta);
+    db_init_meta0(env, &meta);
+    rc = db_init_meta(env, &meta);
 }
 
 // Get current snapshot for reading
-FDS_meta *meta = fds_db_pick_meta(env);
+FDS_meta *meta = db_pick_meta(env);
 txnid_t current_txn = meta->mm_txnid;
 pgno_t root = meta->mm_dbs[MAIN_TID].md_root;
 ```
@@ -124,13 +124,13 @@ Recovery after crash:
 
 ### Meta Page Initialization
 
-`fds_db_init_meta0()` sets up a fresh meta structure:
+`db_init_meta0()` sets up a fresh meta structure:
 - `mm_magic = FDS_MAGIC`
 - `mm_version = FDS_DATA_VERSION`
 - `mm_psize` from environment or OS page size
 - Both `md_root` set to `P_INVALID` (empty trees)
 
-`fds_db_init_meta()` writes both meta pages:
+`db_init_meta()` writes both meta pages:
 - Allocates page-aligned buffer
 - Writes page 0 with `mm_txnid = 0`
 - Writes page 1 with `mm_txnid = 1` (so page 1 is "current")
@@ -138,8 +138,8 @@ Recovery after crash:
 ### Database Handle Validation
 
 The `FDS_VALID` flag in `md_flags` indicates a DB handle is open:
-- Set by `fds_table_open()` in `me_dbflags[]`
-- Cleared on `fds_table_close()`
+- Set by `table_open()` in `me_dbflags[]`
+- Cleared on `table_close()`
 - `PERSISTENT_FLAGS` mask strips it before disk storage
 
 ### Files
@@ -148,7 +148,7 @@ The `FDS_VALID` flag in `md_flags` indicates a DB handle is open:
 |------|----------|
 | `meta.h` | `FDS_dbi`, `FDS_meta`, constants, function declarations |
 | `meta.cpp` | Stub (implementations in `env.cpp`) |
-| `env.cpp` | `fds_db_read_header()`, `fds_db_pick_meta()`, `fds_db_init_meta*()` |
+| `env.cpp` | `db_read_header()`, `db_pick_meta()`, `db_init_meta*()` |
 
 ### Critical Invariants
 

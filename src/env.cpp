@@ -298,7 +298,7 @@ void audit(fds::txn *txn)
 // Public: op=Pidset acquires lock (returns 0 on success). op=Pidcheck tests if process alive
 //         (returns 0 if dead, nonzero if alive or unknown).
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
-//           at offset=pid in lockfile. Used by reader slot cleanup (fds_reader_check).
+//           at offset=pid in lockfile. Used by reader slot cleanup (reader_check).
 int
 reader_pid(fds::db *env, enum Pidlock_op op, FDS_PID_T pid)
 {
@@ -466,7 +466,7 @@ fopen(const fds::db *env, FDS_name *fname,
 	 * to avoid the flock() issues noted under Caveats in fds.h.
 	 * Also set it for other filehandles which the user cannot get at
 	 * and close himself, which he may need after fork().  I.e. all but
-	 * me_fd, which programs do use via fds_db_get_fd().
+	 * me_fd, which programs do use via db_get_fd().
 	 */
 
 #ifdef _WIN32
@@ -485,7 +485,7 @@ fopen(const fds::db *env, FDS_name *fname,
 		disp = OPEN_EXISTING;
 		attrs = FILE_ATTRIBUTE_NORMAL|FILE_FLAG_WRITE_THROUGH;
 		break;
-	case fds::internal::FDS_O_COPY:			/* fds_db_copy() & co */
+	case fds::internal::FDS_O_COPY:			/* db_copy() & co */
 		acc = GENERIC_WRITE;
 		share = 0;
 		disp = CREATE_NEW;
@@ -577,7 +577,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Create memory mapping of the database file into process address space.
-// Internal: Returns fds::Error::Success (0) or error (EBUSY if addr hint not honored). Called internally by fds_db_open.
+// Internal: Returns fds::Error::Success (0) or error (EBUSY if addr hint not honored). Called internally by db_open.
 // Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
 //           Sets up env->me_map and env->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
@@ -932,7 +932,7 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
  *============================================================================*/
 
 // Purpose: Read and validate meta page(s) from database file during environment open.
-// Public: Called by fds_db_open(). Returns ENOENT for new file, fds::Error::Invalid for corrupt file.
+// Public: Called by db_open(). Returns ENOENT for new file, fds::Error::Invalid for corrupt file.
 // Internal: Reads both meta pages, validates magic/version, selects newest (or oldest if prev=1).
 //   Does not require file to be mapped yet; uses pread() at fixed offsets.
 int ESECT
@@ -1060,7 +1060,7 @@ db_init_meta(fds::db *env, FDS_meta *meta)
 namespace fds::internal {
 
 // Purpose: Persist transaction commit by writing updated meta page to disk.
-// Internal: Called internally at end of fds_txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
+// Internal: Called internally at end of txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
 // Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 int
@@ -1218,7 +1218,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Flush dirty pages to disk, syncing up to specified page count.
-// Public: Internal helper for fds_db_sync(). Returns 0 on success, EACCES if read-only, or ErrCode().
+// Public: Internal helper for db_sync(). Returns 0 on success, EACCES if read-only, or ErrCode().
 // Internal: WRITEMAP uses msync (MS_ASYNC if FDS_MAPASYNC and !force, else MS_SYNC).
 //   Non-WRITEMAP uses fdatasync. On macOS/Windows, WRITEMAP also needs fdatasync after msync.
 int
@@ -1561,7 +1561,7 @@ db_mname_init(fds::db *env)
  *============================================================================*/
 
 // Purpose: Open/create the lock file and initialize or validate the shared lock region.
-// Public: Called from fds_db_open before opening the data file. Requires FDS_name from
+// Public: Called from db_open before opening the data file. Requires FDS_name from
 //         fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
 //         Returns 0 on success, fds::Error::Invalid if magic mismatch, fds::Error::VersionMismatch if format differs.
 // Internal: Complex platform-specific logic:
@@ -1810,7 +1810,7 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
  *============================================================================*/
 
 // Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
-// Public: Called from fds_db_open after db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
+// Public: Called from db_open after db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
 //         Returns 0 on success, or error code (ENOENT for new env if read-only, fds::Error::Problem on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
@@ -2224,7 +2224,7 @@ db_close0_internal(fds::db *env, int excl)
 	if (!(env->me_flags & FDS_ENV_ACTIVE))
 		return;
 
-	/* Doing this here since me_dbxs may not exist during fds_db_close */
+	/* Doing this here since me_dbxs may not exist during db_close */
 	if (env->me_dbxs) {
 		for (unsigned i = env->me_maxdbs; i-- > CORE_DBS; )
 			free(env->me_dbxs[i].md_name.mv_data);
@@ -2391,7 +2391,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Populate fds::stat structure from environment and database metadata.
-// Internal: Used internally by fds_table_stat() and fds_db_stat().
+// Internal: Used internally by table_stat() and db_stat().
 //         Always returns fds::Error::Success (0); caller must ensure valid pointers.
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
@@ -2640,7 +2640,7 @@ reader_check0(fds::db *env, int rlocked, int *dead)
 //   1. If write mutex: update mti_txnid from meta page to prevent data loss, mark env
 //      with FDS_FATAL_ERROR if our own txn was active (it's now invalid)
 //   2. Call reader_check0 to clear dead readers (with rlocked set appropriately)
-//   3. Call fds_mutex_consistent to mark mutex recovered
+//   3. Call mutex_consistent to mark mutex recovered
 //   4. On any recovery failure, unlock mutex and return error
 //   For other errors: just log and return the error code.
 int ESECT

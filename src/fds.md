@@ -24,24 +24,24 @@ FDS organizes data into **environments** containing multiple **databases**, acce
 
 ```cpp
 // Lifecycle
-fds_db_create(&env)          // Allocate environment handle
-fds_db_open(env, path, flags, mode)  // Open the environment
-fds_db_close(env)            // Close and free environment
+db_create(&env)          // Allocate environment handle
+db_open(env, path, flags, mode)  // Open the environment
+db_close(env)            // Close and free environment
 
-// Configuration (call before fds_db_open)
-fds_db_set_mapsize(env, size)     // Set memory map size (also max DB size)
-fds_db_set_max_readers(env, count) // Set max concurrent readers (default 126)
-fds_db_set_max_tables(env, count)     // Set max named databases
+// Configuration (call before db_open)
+db_set_mapsize(env, size)     // Set memory map size (also max DB size)
+db_set_max_readers(env, count) // Set max concurrent readers (default 126)
+db_set_max_tables(env, count)     // Set max named databases
 
 // Runtime
-fds_db_sync(env, force)      // Flush buffers to disk
-fds_db_copy(env, path)       // Backup environment to path
-fds_db_copy2(env, path, FDS_CP_COMPACT)  // Backup with compaction
-fds_db_stat(env, &stat)      // Get B-tree statistics
-fds_db_info(env, &info)      // Get environment info
+db_sync(env, force)      // Flush buffers to disk
+db_copy(env, path)       // Backup environment to path
+db_copy2(env, path, FDS_CP_COMPACT)  // Backup with compaction
+db_stat(env, &stat)      // Get B-tree statistics
+db_info(env, &info)      // Get environment info
 ```
 
-**Environment Flags** (`fds_db_open`):
+**Environment Flags** (`db_open`):
 - `FDS_RDONLY` - Read-only mode
 - `FDS_NOSUBDIR` - Path is file, not directory
 - `FDS_WRITEMAP` - Use writable mmap (faster but less safe)
@@ -57,20 +57,20 @@ fds_db_info(env, &info)      // Get environment info
 
 ```cpp
 // Lifecycle
-fds_txn_begin(env, parent, flags, &txn)  // Start transaction
-fds_txn_commit(txn)           // Commit and free transaction
-fds_txn_abort(txn)            // Abort and free transaction
+txn_begin(env, parent, flags, &txn)  // Start transaction
+txn_commit(txn)           // Commit and free transaction
+txn_abort(txn)            // Abort and free transaction
 
 // Read-only transaction reuse
-fds_txn_reset(txn)            // Release read lock, keep handle
-fds_txn_renew(txn)            // Reacquire read lock
+txn_reset(txn)            // Release read lock, keep handle
+txn_renew(txn)            // Reacquire read lock
 
 // Accessors
-fds_txn_db(txn)              // Get environment handle
-fds_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
+txn_db(txn)              // Get environment handle
+txn_id(txn)               // Get transaction ID (snapshot ID for readers)
 ```
 
-**Transaction Flags** (`fds_txn_begin`):
+**Transaction Flags** (`txn_begin`):
 - `FDS_RDONLY` - Read-only transaction
 - `FDS_NOSYNC` - Don't sync on commit
 - `FDS_NOMETASYNC` - Don't sync metapage on commit
@@ -78,32 +78,32 @@ fds_txn_id(txn)               // Get transaction ID (snapshot ID for readers)
 **Constraints**:
 - One write transaction at a time per environment (serialized)
 - Read transactions see a consistent snapshot
-- Nested transactions supported (pass parent to `fds_txn_begin`)
+- Nested transactions supported (pass parent to `txn_begin`)
 - Thread owns its transactions (unless `FDS_NOTLS`)
 
 ### Database Operations
 
 ```cpp
 // Open/Close
-fds_table_open(txn, name, flags, &dbi)  // Open named database (NULL for default)
-fds_table_close(env, dbi)               // Close handle (usually not needed)
-fds_table_drop(txn, dbi, del)               // Empty (del=0) or delete (del=1) database
+table_open(txn, name, flags, &dbi)  // Open named database (NULL for default)
+table_close(env, dbi)               // Close handle (usually not needed)
+table_drop(txn, dbi, del)               // Empty (del=0) or delete (del=1) database
 
 // CRUD
-fds_get(txn, dbi, &key, &data)        // Read value by key
-fds_put(txn, dbi, &key, &data, flags) // Write key-value pair
-fds_del(txn, dbi, &key, &data)        // Delete key (or key+data if DUPSORT)
+get(txn, dbi, &key, &data)        // Read value by key
+put(txn, dbi, &key, &data, flags) // Write key-value pair
+del(txn, dbi, &key, &data)        // Delete key (or key+data if DUPSORT)
 
 // Metadata
-fds_table_stat(txn, dbi, &stat)             // Get database statistics
-fds_table_flags(txn, dbi, &flags)       // Get database flags
+table_stat(txn, dbi, &stat)             // Get database statistics
+table_flags(txn, dbi, &flags)       // Get database flags
 
 // Custom comparators
-fds_set_compare(txn, dbi, cmp)        // Set key comparison function
-fds_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT only)
+set_compare(txn, dbi, cmp)        // Set key comparison function
+set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT only)
 ```
 
-**Database Flags** (`fds_table_open`):
+**Database Flags** (`table_open`):
 - `FDS_CREATE` - Create if not exists
 - `FDS_DUPSORT` - Allow duplicate keys (sorted data values)
 - `FDS_DUPFIXED` - Fixed-size duplicate data items (with DUPSORT)
@@ -112,7 +112,7 @@ fds_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT o
 - `FDS_REVERSEKEY` - Compare keys in reverse order
 - `FDS_REVERSEDUP` - Compare data in reverse order
 
-**Write Flags** (`fds_put`):
+**Write Flags** (`put`):
 - `FDS_NOOVERWRITE` - Don't replace existing key
 - `FDS_NODUPDATA` - Don't add duplicate key+data (DUPSORT only)
 - `FDS_RESERVE` - Reserve space, return pointer (caller fills in data)
@@ -123,22 +123,22 @@ fds_set_dupsort(txn, dbi, cmp)        // Set data comparison function (DUPSORT o
 
 ```cpp
 // Lifecycle
-fds_cursor_open(txn, dbi, &cursor)    // Create cursor
-fds_cursor_close(cursor)               // Free cursor
-fds_cursor_renew(txn, cursor)          // Reuse cursor in new read-only txn
+cursor_open(txn, dbi, &cursor)    // Create cursor
+cursor_close(cursor)               // Free cursor
+cursor_renew(txn, cursor)          // Reuse cursor in new read-only txn
 
 // Navigation and data access
-fds_cursor_get(cursor, &key, &data, op)    // Position and retrieve
-fds_cursor_put(cursor, &key, &data, flags) // Store at cursor position
-fds_cursor_del(cursor, flags)              // Delete at cursor position
-fds_cursor_count(cursor, &count)           // Count duplicates (DUPSORT)
+cursor_get(cursor, &key, &data, op)    // Position and retrieve
+cursor_put(cursor, &key, &data, flags) // Store at cursor position
+cursor_del(cursor, flags)              // Delete at cursor position
+cursor_count(cursor, &count)           // Count duplicates (DUPSORT)
 
 // Accessors
-fds_cursor_txn(cursor)                     // Get transaction handle
-fds_cursor_tid(cursor)                     // Get database handle
+cursor_txn(cursor)                     // Get transaction handle
+cursor_tid(cursor)                     // Get database handle
 ```
 
-**Cursor Operations** (`fds::CursorOp` for `fds_cursor_get`):
+**Cursor Operations** (`fds::CursorOp` for `cursor_get`):
 - `CursorOp::First`, `CursorOp::Last` - Move to first/last entry
 - `CursorOp::Next`, `CursorOp::Prev` - Move to next/previous entry
 - `CursorOp::Set`, `CursorOp::SetKey`, `CursorOp::SetRange` - Position at/near key
@@ -151,18 +151,18 @@ fds_cursor_tid(cursor)                     // Get database handle
 ### Comparison Functions
 
 ```cpp
-fds_cmp(txn, dbi, &a, &b)     // Compare keys using database's comparator
-fds_dcmp(txn, dbi, &a, &b)    // Compare data using database's comparator (DUPSORT)
+cmp(txn, dbi, &a, &b)     // Compare keys using database's comparator
+dcmp(txn, dbi, &a, &b)    // Compare data using database's comparator (DUPSORT)
 ```
 
 ### Utility Functions
 
 ```cpp
-fds_version(&major, &minor, &patch)  // Get library version
-fds_strerror(err)                     // Error code to string
-fds_db_get_max_keysize(env)           // Max key size (default 511)
-fds_reader_list(env, func, ctx)       // Dump reader lock table
-fds_reader_check(env, &dead)          // Clear stale reader locks
+version(&major, &minor, &patch)  // Get library version
+strerror(err)                     // Error code to string
+db_get_max_keysize(env)           // Max key size (default 511)
+reader_list(env, func, ctx)       // Dump reader lock table
+reader_check(env, &dead)          // Clear stale reader locks
 ```
 
 ### Error Codes
@@ -206,30 +206,30 @@ FDS_tid dbi;
 FDS_val key, data;
 
 // Setup
-fds_db_create(&env);
-fds_db_set_mapsize(env, 10ULL * 1024 * 1024 * 1024);  // 10GB
-fds_db_open(env, "/path/to/db", 0, 0664);
+db_create(&env);
+db_set_mapsize(env, 10ULL * 1024 * 1024 * 1024);  // 10GB
+db_open(env, "/path/to/db", 0, 0664);
 
 // Write
-fds_txn_begin(env, NULL, 0, &txn);
-fds_table_open(txn, NULL, 0, &dbi);
+txn_begin(env, NULL, 0, &txn);
+table_open(txn, NULL, 0, &dbi);
 key.mv_data = "hello"; key.mv_size = 5;
 data.mv_data = "world"; data.mv_size = 5;
-fds_put(txn, dbi, &key, &data, 0);
-fds_txn_commit(txn);
+put(txn, dbi, &key, &data, 0);
+txn_commit(txn);
 
 // Read
-fds_txn_begin(env, NULL, FDS_RDONLY, &txn);
-fds_get(txn, dbi, &key, &data);  // data.mv_data points into mmap
-fds_txn_abort(txn);
+txn_begin(env, NULL, FDS_RDONLY, &txn);
+get(txn, dbi, &key, &data);  // data.mv_data points into mmap
+txn_abort(txn);
 
 // Cleanup
-fds_db_close(env);
+db_close(env);
 ```
 
 ### Critical Constraints
 
-1. **Memory ownership**: Values returned by `fds_get` and `fds_cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
+1. **Memory ownership**: Values returned by `get` and `cursor_get` point directly into the memory map. Do not modify or free them. They are valid only until the transaction ends or the next write operation.
 
 2. **Thread safety**: One thread per transaction. Use `FDS_NOTLS` to allow multiple read transactions per thread.
 
@@ -257,15 +257,15 @@ The header is organized into sections using Doxygen groups:
 
 ### Platform Abstraction
 
-- `fds_mode_t`: Unix permissions type (`mode_t` on POSIX, `int` on Windows)
-- `fds_filehandle_t`: File handle type (`int` on POSIX, `void*` on Windows)
-- `fds_size_t`: Size type (normally `size_t`, `uint64_t` with `FDS_VL32`)
+- `mode_t`: Unix permissions type (`mode_t` on POSIX, `int` on Windows)
+- `filehandle_t`: File handle type (`int` on POSIX, `void*` on Windows)
+- `size_t`: Size type (normally `size_t`, `uint64_t` with `FDS_VL32`)
 
 ### Callback Types
 
 - `fds::cmp_func`: Key/data comparison callback `int(const fds::val*, const fds::val*)`
 - `fds::rel_func`: Relocation callback (unimplemented)
-- `fds::msg_func`: Message printing callback for `fds_reader_list`
+- `fds::msg_func`: Message printing callback for `reader_list`
 - `fds::assert_func`: Custom assert handler
 
 ### Error Code Range
@@ -274,8 +274,8 @@ FDS error codes use the range -30799 to -30779 (below BerkeleyDB's -30800 to -30
 
 ### Compatibility Macros
 
-- `fds_open` / `fds_close`: Aliases for `fds_table_open` / `fds_table_close` (pre-0.9.4 compatibility)
-- `FDS_VL32`: Compile-time option for 32-bit systems with large databases (changes `fds_size_t` to `uint64_t`)
+- `open` / `close`: Aliases for `table_open` / `table_close` (pre-0.9.4 compatibility)
+- `FDS_VL32`: Compile-time option for 32-bit systems with large databases (changes `size_t` to `uint64_t`)
 
 ### Implementation Notes
 
@@ -285,6 +285,6 @@ All functions in this header are declarations only. Implementations reside in:
 - `cursor.cpp` - Cursor operations
 - `core.cpp` - Core database operations, comparison functions
 - `copy.cpp` - Environment copy operations
-- `util.cpp` - Utility functions (fds_strerror, fds_version)
+- `util.cpp` - Utility functions (strerror, version)
 
 The opaque types (`FDS_db`, `FDS_txn`, `FDS_cursor`) are defined in `internal.h` with their full structure layouts.

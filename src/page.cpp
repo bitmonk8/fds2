@@ -107,7 +107,7 @@ dpage_free(fds::db *env, FDS_page *dp)
 }
 
 // Purpose: Free all pages in transaction's dirty list during abort or cleanup.
-// Public: Called by fds_txn_abort() and after commit. Resets dirty list to empty.
+// Public: Called by txn_abort() and after commit. Resets dirty list to empty.
 // Internal: Iterates dirty_list, calling dpage_free() for each entry.
 void
 dlist_free(fds::txn *txn)

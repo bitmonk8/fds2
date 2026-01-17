@@ -45,7 +45,7 @@
 //   behind by an aborted program cause further writes to grow the database
 //   quickly, and stale locks can block further operation.
 //
-//   Fix: Check for stale readers periodically using fds_reader_check() or the
+//   Fix: Check for stale readers periodically using reader_check() or the
 //   fds_stat tool. Stale writers are cleared automatically on most systems:
 //     - Windows: automatic
 //     - BSD, systems using SysV semaphores: automatic
@@ -69,7 +69,7 @@
 //
 // - There is normally no pure read-only mode, since readers need write access
 //   to locks and lock file. Exceptions: read-only filesystems or FDS_NOLOCK
-//   flag described under fds_db_open().
+//   flag described under db_open().
 //
 // - FDS may reserve considerable unused memory address space and file size for
 //   future growth. This does not use actual memory or disk space.
@@ -486,15 +486,15 @@ int  db_create(db **env);
 
 // Open a database handle.
 //
-// If this function fails, fds_db_close() must be called to discard the db handle.
+// If this function fails, db_close() must be called to discard the db handle.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   path - The directory in which the database files reside. This directory must
 //          already exist and be writable.
 //   flags - Special options for this database. This parameter must be set to 0 or
 //           by bitwise OR'ing together one or more of the values described below.
-//           Flags set by fds_db_set_flags() are also used.
+//           Flags set by db_set_flags() are also used.
 //   mode - The UNIX permissions to set on created files and semaphores.
 //          This parameter is ignored on Windows.
 //
@@ -518,29 +518,29 @@ int  db_create(db **env);
 //       writes and other bad updates into the database. This may be slightly faster
 //       for DBs that fit entirely in RAM, but is slower for DBs larger than RAM.
 //       Incompatible with nested transactions. Do not mix processes with and without
-//       FDS_WRITEMAP on the same database. This can defeat durability (fds_db_sync etc).
+//       FDS_WRITEMAP on the same database. This can defeat durability (db_sync etc).
 //   FDS_NOMETASYNC - Flush system buffers to disk only once per transaction, omit
 //       the metadata flush. Defer that until the system flushes files to disk, or
-//       next non-FDS_RDONLY commit or fds_db_sync(). This optimization maintains
+//       next non-FDS_RDONLY commit or db_sync(). This optimization maintains
 //       database integrity, but a system crash may undo the last committed transaction.
 //       I.e. it preserves ACI (atomicity, consistency, isolation) but not D (durability).
-//       This flag may be changed at any time using fds_db_set_flags().
+//       This flag may be changed at any time using db_set_flags().
 //   FDS_NOSYNC - Don't flush system buffers to disk when committing a transaction.
 //       This optimization means a system crash can corrupt the database or lose the
 //       last transactions if buffers are not yet flushed to disk. The risk is governed
-//       by how often the system flushes dirty buffers to disk and how often fds_db_sync()
+//       by how often the system flushes dirty buffers to disk and how often db_sync()
 //       is called. However, if the filesystem preserves write order and FDS_WRITEMAP is
 //       not used, transactions exhibit ACI properties and only lose D (durability).
 //       Note that (FDS_NOSYNC | FDS_WRITEMAP) leaves the system with no hint for when
-//       to write transactions to disk, unless fds_db_sync() is called.
+//       to write transactions to disk, unless db_sync() is called.
 //       (FDS_MAPASYNC | FDS_WRITEMAP) may be preferable.
-//       This flag may be changed at any time using fds_db_set_flags().
+//       This flag may be changed at any time using db_set_flags().
 //   FDS_MAPASYNC - When using FDS_WRITEMAP, use asynchronous flushes to disk. As with
 //       FDS_NOSYNC, a system crash can then corrupt the database or lose the last
-//       transactions. Calling fds_db_sync() ensures on-disk database integrity until
-//       next commit. This flag may be changed at any time using fds_db_set_flags().
+//       transactions. Calling db_sync() ensures on-disk database integrity until
+//       next commit. This flag may be changed at any time using db_set_flags().
 //   FDS_NOTLS - Don't use Thread-Local Storage. Tie reader locktable slots to txn
-//       objects instead of to threads. I.e. fds_txn_reset() keeps the slot reserved
+//       objects instead of to threads. I.e. txn_reset() keeps the slot reserved
 //       for the txn object. A thread may use parallel read-only transactions. A
 //       read-only transaction may span threads if the user synchronizes its use.
 //       Applications that multiplex many user threads over individual OS threads need
@@ -568,7 +568,7 @@ int  db_create(db **env);
 //       with FDS_WRITEMAP, which writes directly to the mmap instead of using malloc
 //       for pages. The initialization is also skipped if FDS_RESERVE is used; the
 //       caller is expected to overwrite all of the memory that was reserved in that case.
-//       This flag may be changed at any time using fds_db_set_flags().
+//       This flag may be changed at any time using db_set_flags().
 //   FDS_PREVSNAPSHOT - Open the database with the previous snapshot rather than the
 //       latest one. This loses the latest transaction, but may help work around some
 //       types of corruption. If opened with write access, this must be the only
@@ -590,7 +590,7 @@ int  db_open(db *env, const char *path, unsigned int flags, mode_t mode);
 // No lockfile is created, since it gets recreated at need.
 //
 // Params:
-//   env - A database handle returned by fds_db_create(). It must have already
+//   env - A database handle returned by db_create(). It must have already
 //         been opened successfully.
 //   path - The directory in which the copy will reside. This directory must
 //          already exist and be writable but must otherwise be empty.
@@ -606,7 +606,7 @@ int  db_copy(db *env, const char *path);
 // No lockfile is created, since it gets recreated at need.
 //
 // Params:
-//   env - A database handle returned by fds_db_create(). It must have already
+//   env - A database handle returned by db_create(). It must have already
 //         been opened successfully.
 //   fd - The filedescriptor to write the copy to. It must have already been
 //        opened for Write access.
@@ -622,7 +622,7 @@ int  db_copyfd(db *env, filehandle_t fd);
 // No lockfile is created, since it gets recreated at need.
 //
 // Params:
-//   env - A database handle returned by fds_db_create(). It must have already
+//   env - A database handle returned by db_create(). It must have already
 //         been opened successfully.
 //   path - The directory in which the copy will reside. This directory must
 //          already exist and be writable but must otherwise be empty.
@@ -645,7 +645,7 @@ int  db_copy2(db *env, const char *path, unsigned int flags);
 // for further details.
 //
 // Params:
-//   env - A database handle returned by fds_db_create(). It must have already
+//   env - A database handle returned by db_create(). It must have already
 //         been opened successfully.
 //   fd - The filedescriptor to write the copy to. It must have already been
 //        opened for Write access.
@@ -659,27 +659,27 @@ int  db_copyfd2(db *env, filehandle_t fd, unsigned int flags);
 // Return statistics about the database.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   stat - The address of a stat structure where the statistics will be copied (output)
 int  db_stat(db *env, stat *stat);
 
 // Return information about the database.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   stat - The address of a dbinfo structure where the information will be copied (output)
 int  db_info(db *env, dbinfo *stat);
 
 // Flush the data buffers to disk.
 //
-// Data is always written to disk when fds_txn_commit() is called, but the
+// Data is always written to disk when txn_commit() is called, but the
 // operating system may keep it buffered. The library always flushes the OS
 // buffers upon commit as well, unless the database was opened with FDS_NOSYNC
 // or in part FDS_NOMETASYNC. This call is not valid if the database was opened
 // with FDS_RDONLY.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   force - If non-zero, force a synchronous flush. Otherwise if the database
 //           has the FDS_NOSYNC flag set the flushes will be omitted, and with
 //           FDS_MAPASYNC they will be asynchronous.
@@ -697,17 +697,17 @@ int  db_sync(db *env, int force);
 // The database handle will be freed and must not be used again after this call.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 void db_close(db *env);
 
 // Set database flags.
 //
-// This may be used to set some flags in addition to those from fds_db_open(),
+// This may be used to set some flags in addition to those from db_open(),
 // or to unset these flags. If several threads change the flags at the same
 // time, the result is undefined.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   flags - The flags to change, bitwise OR'ed together
 //   onoff - A non-zero value sets the flags, zero clears them.
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
@@ -717,16 +717,16 @@ int  db_set_flags(db *env, unsigned int flags, int onoff);
 // Get database flags.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   flags - The address of an integer to store the flags (output)
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
 //   EINVAL - an invalid parameter was specified.
 int  db_get_flags(db *env, unsigned int *flags);
 
-// Return the path that was used in fds_db_open().
+// Return the path that was used in db_open().
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   path - Address of a string pointer to contain the path (output). This is the
 //          actual string in the database, not a copy. It should not be altered
 //          in any way.
@@ -740,7 +740,7 @@ int  db_get_path(db *env, const char **path);
 // before exec*(). Other file descriptors have FD_CLOEXEC.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   fd - Address of a filehandle_t to contain the descriptor (output)
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
 //   EINVAL - an invalid parameter was specified.
@@ -753,7 +753,7 @@ int  db_get_fd(db *env, filehandle_t *fd);
 // The value should be chosen as large as possible, to accommodate future growth
 // of the database.
 //
-// This function should be called after fds_db_create() and before fds_db_open().
+// This function should be called after db_create() and before db_open().
 // It may be called at later times if no transactions are active in this process.
 // Note that the library does not check for this condition, the caller must
 // ensure it explicitly.
@@ -763,14 +763,14 @@ int  db_get_fd(db *env, filehandle_t *fd);
 // current process. Also, only mapsize increases are persisted into the database.
 //
 // If the mapsize is increased by another process, and data has grown beyond the
-// range of the current mapsize, fds_txn_begin() will return FDS_MAP_RESIZED.
+// range of the current mapsize, txn_begin() will return FDS_MAP_RESIZED.
 // This function may be called with a size of zero to adopt the new size.
 //
 // Any attempt to set a size smaller than the space already consumed by the
 // database will be silently changed to the current size of the used space.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   size - The size in bytes
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
 //   EINVAL - an invalid parameter was specified, or the database has an active
@@ -784,13 +784,13 @@ int  db_set_mapsize(db *env, size_t size);
 //
 // Starting a read-only transaction normally ties a lock table slot to the
 // current thread until the database closes or the thread exits. If FDS_NOTLS
-// is in use, fds_txn_begin() instead ties the slot to the txn object until
+// is in use, txn_begin() instead ties the slot to the txn object until
 // it or the db object is destroyed.
 //
-// This function may only be called after fds_db_create() and before fds_db_open().
+// This function may only be called after db_create() and before db_open().
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   readers - The maximum number of reader lock table slots
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
 //   EINVAL - an invalid parameter was specified, or the database is already open.
@@ -799,7 +799,7 @@ int  db_set_max_readers(db *env, unsigned int readers);
 // Get the maximum number of threads/reader slots for the database.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   readers - Address of an integer to store the number of readers (output)
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
 //   EINVAL - an invalid parameter was specified.
@@ -811,14 +811,14 @@ int  db_get_max_readers(db *env, unsigned int *readers);
 // Simpler applications that use the database as a single unnamed table can
 // ignore this option.
 //
-// This function may only be called after fds_db_create() and before fds_db_open().
+// This function may only be called after db_create() and before db_open().
 //
 // Currently a moderate number of slots are cheap but a huge number gets
-// expensive: 7-120 words per transaction, and every fds_table_open() does
+// expensive: 7-120 words per transaction, and every table_open() does
 // a linear search of the opened slots.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   dbs - The maximum number of tables
 // Returns: A non-zero error value on failure and 0 on success. Possible errors:
 //   EINVAL - an invalid parameter was specified, or the database is already open.
@@ -830,14 +830,14 @@ int  db_set_max_tables(db *env, tid dbs);
 // See fds::val documentation.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 // Returns: The maximum size of a key we can write
 int  db_get_max_keysize(db *env);
 
 // Set application information associated with the database.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   ctx - An arbitrary pointer for whatever the application needs.
 // Returns: A non-zero error value on failure and 0 on success.
 int  db_set_userctx(db *env, void *ctx);
@@ -845,15 +845,15 @@ int  db_set_userctx(db *env, void *ctx);
 // Get the application information associated with the database.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
-// Returns: The pointer set by fds_db_set_userctx().
+//   env - A database handle returned by db_create()
+// Returns: The pointer set by db_set_userctx().
 void *db_get_userctx(db *env);
 
 // A callback function for most assert() failures, called before printing
 // the message and aborting.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   msg - The assertion message, not including newline.
 typedef void assert_func(db *env, const char *msg);
 
@@ -862,7 +862,7 @@ typedef void assert_func(db *env, const char *msg);
 // Disabled if the library is built with NDEBUG.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   func - An assert_func function, or 0.
 // Returns: A non-zero error value on failure and 0 on success.
 // Note: This hack should become obsolete as error handling matures.
@@ -876,7 +876,7 @@ int  db_set_assert(db *env, assert_func *func);
 // Internal: Acquires reader lock slot for read-only txns; nested txns share parent's lock.
 //
 // Params:
-//   env - A database handle returned by fds_db_create()
+//   env - A database handle returned by db_create()
 //   parent - If non-NULL, creates a nested transaction with parent as its parent.
 //            Transactions may be nested to any level. A parent transaction and its
 //            cursors may not issue any operations other than txn_commit and txn_abort
@@ -889,9 +889,9 @@ int  db_set_assert(db *env, assert_func *func);
 // Returns: 0 on success, non-zero on failure. Possible errors:
 //   FDS_PANIC - a fatal error occurred earlier and the database must be shut down.
 //   FDS_MAP_RESIZED - another process wrote data beyond this db's mapsize.
-//                     See fds_db_set_mapsize().
+//                     See db_set_mapsize().
 //   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
-//                      See fds_db_set_max_readers().
+//                      See db_set_max_readers().
 //   ENOMEM - out of memory.
 int  txn_begin(db *env, txn *parent, unsigned int flags, txn **txn);
 
@@ -970,7 +970,7 @@ int  txn_renew(txn *txn);
 // Public:
 //   A table handle denotes the name and parameters of a table, independently of
 //   whether such a table exists. The table handle may be discarded by calling
-//   fds_table_close(). The old table handle is returned if the table was already open.
+//   table_close(). The old table handle is returned if the table was already open.
 //   The handle may only be closed once.
 //
 //   The table handle will be private to the current transaction until the transaction
@@ -982,12 +982,12 @@ int  txn_renew(txn *txn);
 //   process. A transaction that uses this function must finish (either commit or abort)
 //   before any other transaction in the process may use this function.
 //
-//   To use named tables (with name != NULL), fds_db_set_max_tables() must be called
+//   To use named tables (with name != NULL), db_set_max_tables() must be called
 //   before opening the database. Table names are keys in the unnamed table, and may
 //   be read but not written.
 //
 //   Parameters:
-//     txn   - A transaction handle returned by fds_txn_begin()
+//     txn   - A transaction handle returned by txn_begin()
 //     name  - The name of the table to open. If only a single table is needed in the
 //             database, this value may be NULL.
 //     flags - Special options for this table (0 or bitwise OR of):
@@ -1002,14 +1002,14 @@ int  txn_renew(txn *txn);
 //
 //   Returns: 0 on success, non-zero on failure
 //     FDS_NOTFOUND - The specified table doesn't exist and FDS_CREATE was not specified
-//     FDS_DBS_FULL - Too many tables have been opened (see fds_db_set_max_tables())
+//     FDS_DBS_FULL - Too many tables have been opened (see db_set_max_tables())
 int  table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 
 // Purpose: Retrieve statistics for a table.
 // Public:
 //   Parameters:
-//     txn  - A transaction handle returned by fds_txn_begin()
-//     dbi  - A table handle returned by fds_table_open()
+//     txn  - A transaction handle returned by txn_begin()
+//     dbi  - A table handle returned by table_open()
 //     stat - Address of a fds::stat structure where the statistics will be copied
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
@@ -1018,8 +1018,8 @@ int  table_stat(txn *txn, tid dbi, stat *stat);
 // Purpose: Retrieve the flags for a table handle.
 // Public:
 //   Parameters:
-//     txn   - A transaction handle returned by fds_txn_begin()
-//     dbi   - A table handle returned by fds_table_open()
+//     txn   - A transaction handle returned by txn_begin()
+//     dbi   - A table handle returned by table_open()
 //     flags - Address where the flags will be returned
 //   Returns: 0 on success, non-zero on failure
 int table_flags(txn *txn, tid dbi, unsigned int *flags);
@@ -1032,21 +1032,21 @@ int table_flags(txn *txn, tid dbi, unsigned int *flags);
 //   transaction has modified its table. Doing so can cause misbehavior from
 //   database corruption to errors like FDS_BAD_VALSIZE (since the table name is gone).
 //
-//   Closing a table handle is not necessary, but lets fds_table_open() reuse the
-//   handle value. Usually it's better to set a bigger fds_db_set_max_tables(),
+//   Closing a table handle is not necessary, but lets table_open() reuse the
+//   handle value. Usually it's better to set a bigger db_set_max_tables(),
 //   unless that value would be large.
 //
 //   Parameters:
-//     env - A database handle returned by fds_db_create()
-//     dbi - A table handle returned by fds_table_open()
+//     env - A database handle returned by db_create()
+//     dbi - A table handle returned by table_open()
 void table_close(db *env, tid dbi);
 
 // Purpose: Empty or delete+close a table.
 // Public:
-//   See fds_table_close() for restrictions about closing the table handle.
+//   See table_close() for restrictions about closing the table handle.
 //   Parameters:
-//     txn - A transaction handle returned by fds_txn_begin()
-//     dbi - A table handle returned by fds_table_open()
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
 //     del - 0 to empty the table, 1 to delete it from the database and close the handle
 //   Returns: 0 on success, non-zero on failure
 int  table_drop(txn *txn, tid dbi, int del);
@@ -1056,7 +1056,7 @@ int  table_drop(txn *txn, tid dbi, int del);
 //   The comparison function is called whenever it is necessary to compare a key
 //   specified by the application with a key currently stored in the table. If no
 //   comparison function is specified, and no special key flags were specified with
-//   fds_table_open(), the keys are compared lexically, with shorter keys collating
+//   table_open(), the keys are compared lexically, with shorter keys collating
 //   before longer keys.
 //
 //   WARNING: This function must be called before any data access functions are used,
@@ -1064,8 +1064,8 @@ int  table_drop(txn *txn, tid dbi, int del);
 //   by every program accessing the table, every time the table is used.
 //
 //   Parameters:
-//     txn - A transaction handle returned by fds_txn_begin()
-//     dbi - A table handle returned by fds_table_open()
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
 //     cmp - A fds::cmp_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
@@ -1077,7 +1077,7 @@ int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
 //   item specified by the application with a data item currently stored in the table.
 //   This function only takes effect if the table was opened with the FDS_DUPSORT flag.
 //   If no comparison function is specified, and no special key flags were specified
-//   with fds_table_open(), the data items are compared lexically, with shorter items
+//   with table_open(), the data items are compared lexically, with shorter items
 //   collating before longer items.
 //
 //   WARNING: This function must be called before any data access functions are used,
@@ -1085,8 +1085,8 @@ int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
 //   by every program accessing the table, every time the table is used.
 //
 //   Parameters:
-//     txn - A transaction handle returned by fds_txn_begin()
-//     dbi - A table handle returned by fds_table_open()
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
 //     cmp - A fds::cmp_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
@@ -1104,8 +1104,8 @@ int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
 //   function has no effect.
 //
 //   Parameters:
-//     txn - A transaction handle returned by fds_txn_begin()
-//     dbi - A table handle returned by fds_table_open()
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
 //     rel - A fds::rel_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
@@ -1113,12 +1113,12 @@ int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 
 // Purpose: Set a context pointer for a FDS_FIXEDMAP table's relocation function.
 // Public:
-//   See fds_set_relfunc and fds::rel_func for more details.
+//   See set_relfunc and fds::rel_func for more details.
 //   Parameters:
-//     txn - A transaction handle returned by fds_txn_begin()
-//     dbi - A table handle returned by fds_table_open()
+//     txn - A transaction handle returned by txn_begin()
+//     dbi - A table handle returned by table_open()
 //     ctx - An arbitrary pointer for whatever the application needs. It will be
-//           passed to the callback function set by fds_set_relfunc as its relctx
+//           passed to the callback function set by set_relfunc as its relctx
 //           parameter whenever the callback is invoked.
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
@@ -1130,7 +1130,7 @@ int  set_relctx(txn *txn, tid dbi, void *ctx);
 //   of the data associated with the specified key are returned in the structure to
 //   which data refers. If the table supports duplicate keys (FDS_DUPSORT) then the
 //   first data item for the key will be returned. Retrieval of other items requires
-//   the use of fds_cursor_get().
+//   the use of cursor_get().
 //
 //   NOTE: The memory pointed to by the returned values is owned by the database.
 //   The caller need not dispose of the memory, and may not modify it in any way.
@@ -1139,8 +1139,8 @@ int  set_relctx(txn *txn, tid dbi, void *ctx);
 //   subsequent update operation, or the end of the transaction.
 //
 //   Parameters:
-//     txn  - A transaction handle returned by fds_txn_begin()
-//     dbi  - A table handle returned by fds_table_open()
+//     txn  - A transaction handle returned by txn_begin()
+//     dbi  - A table handle returned by table_open()
 //     key  - The key to search for in the table
 //     data - [out] The data corresponding to the key
 //   Returns: 0 on success, non-zero on failure
@@ -1155,8 +1155,8 @@ int  get(txn *txn, tid dbi, val *key, val *data);
 //   are disallowed, or adding a duplicate data item if duplicates are allowed (FDS_DUPSORT).
 //
 //   Parameters:
-//     txn   - A transaction handle returned by fds_txn_begin()
-//     dbi   - A table handle returned by fds_table_open()
+//     txn   - A transaction handle returned by txn_begin()
+//     dbi   - A table handle returned by table_open()
 //     key   - The key to store in the table
 //     data  - [in,out] The data to store
 //     flags - Special options for this operation (0 or bitwise OR of):
@@ -1169,7 +1169,7 @@ int  get(txn *txn, tid dbi, val *key, val *data);
 //             FDS_APPEND      - Append key/data pair to end (fast bulk loading for sorted keys)
 //             FDS_APPENDDUP   - As above, but for sorted dup data
 //   Returns: 0 on success, non-zero on failure
-//     FDS_MAP_FULL - The database is full (see fds_db_set_mapsize())
+//     FDS_MAP_FULL - The database is full (see db_set_mapsize())
 //     FDS_TXN_FULL - The transaction has too many dirty pages
 //     EACCES       - Attempt to write in a read-only transaction
 //     EINVAL       - An invalid parameter was specified
@@ -1186,8 +1186,8 @@ int  put(txn *txn, tid dbi, val *key, val *data,
 //   will return FDS_NOTFOUND if the specified key/data pair is not in the table.
 //
 //   Parameters:
-//     txn  - A transaction handle returned by fds_txn_begin()
-//     dbi  - A table handle returned by fds_table_open()
+//     txn  - A transaction handle returned by txn_begin()
+//     dbi  - A table handle returned by table_open()
 //     key  - The key to delete from the table
 //     data - The data to delete (NULL to delete all duplicates for the key)
 //   Returns: 0 on success, non-zero on failure

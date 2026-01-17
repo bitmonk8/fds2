@@ -239,20 +239,20 @@ struct FDS_ntxn {
  * Transaction End Constants
  *============================================================================*/
 
-// Operation codes and flags for fds_txn_end(): how and why to end a transaction
+// Operation codes and flags for txn_end(): how and why to end a transaction
 
-// Names for fds_txn_end() modes (for debug logging)
+// Names for txn_end() modes (for debug logging)
 #define FDS_END_NAMES {"committed", "empty-commit", "abort", "reset", \
 	"reset-tmp", "fail-begin", "fail-beginchild"}
 
-// fds_txn_end() operation codes
+// txn_end() operation codes
 enum {
-	/* fds_txn_end operation number, for logging */
+	/* txn_end operation number, for logging */
 	FDS_END_COMMITTED, FDS_END_EMPTY_COMMIT, FDS_END_ABORT, FDS_END_RESET,
 	FDS_END_RESET_TMP, FDS_END_FAIL_BEGIN, FDS_END_FAIL_BEGINCHILD
 };
 
-#define FDS_END_OPMASK	0x0F	// mask for fds_txn_end() operation number
+#define FDS_END_OPMASK	0x0F	// mask for txn_end() operation number
 #define FDS_END_UPDATE	0x10	// update env state (DBIs)
 #define FDS_END_FREE	0x20	// free txn unless it is fds::db.me_txn0
 constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	// release any reader slot if NoTls

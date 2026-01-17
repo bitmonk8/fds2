@@ -477,7 +477,7 @@ typedef uint16_t	 indx_t;
 // Hash type for environment/file identification
 typedef unsigned long long	fds_hash_t;
 
-	// Default memory map size (1MB) - applications should set explicitly via fds_db_set_mapsize()
+	// Default memory map size (1MB) - applications should set explicitly via db_set_mapsize()
 constexpr size_t DEFAULT_MAPSIZE = 1048576;
 
 // ===========================================================================
@@ -519,7 +519,7 @@ constexpr size_t DEFAULT_MAPSIZE = 1048576;
 // string of contiguous pages can be found after coalescing old pages from
 // many old transactions together.
 	// Default reader table slots (126) - fits in 8KB with two mutexes on typical systems
-	// Applications should set the table size using fds_db_set_max_readers().
+	// Applications should set the table size using db_set_maxreaders().
 constexpr unsigned DEFAULT_READERS = 126;
 
 	// CPU cache line size (64 bytes) - for avoiding false sharing in lock structures

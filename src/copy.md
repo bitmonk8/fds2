@@ -5,12 +5,12 @@ Implements environment copy/backup operations for FDS databases. Provides two st
 
 ## Public
 **Copy to Path:**
-- `fds_db_copy(env, path)`: Copy environment to destination path (no compaction)
-- `fds_db_copy2(env, path, flags)`: Copy with options; `FDS_CP_COMPACT` enables compaction
+- `db_copy(env, path)`: Copy environment to destination path (no compaction)
+- `db_copy2(env, path, flags)`: Copy with options; `FDS_CP_COMPACT` enables compaction
 
 **Copy to File Descriptor:**
-- `fds_db_copyfd(env, fd)`: Copy environment to open file descriptor (no compaction)
-- `fds_db_copyfd2(env, fd, flags)`: Copy to fd with options; `FDS_CP_COMPACT` enables compaction
+- `db_copyfd(env, fd)`: Copy environment to open file descriptor (no compaction)
+- `db_copyfd2(env, fd, flags)`: Copy to fd with options; `FDS_CP_COMPACT` enables compaction
 
 **Copy Flags (FDS_CP_*):**
 - `FDS_CP_COMPACT`: Enable compacting copy (reclaims free space, defragments)
@@ -30,7 +30,7 @@ Implements environment copy/backup operations for FDS databases. Provides two st
 
 ## Internal
 **Architecture:**
-Two copy implementations selected by `fds_db_copyfd2()`:
+Two copy implementations selected by `db_copyfd2()`:
 1. **Direct copy** (`db_copyfd0`): Sequential file write, no transformation
 2. **Compacting copy** (`db_copyfd1`): Producer/consumer with B-tree traversal
 
