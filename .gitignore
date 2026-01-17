@@ -39,6 +39,6 @@ epic_state*.json
 # Epic generated files (logs, screenshots)
 .epic/
 
-# Object files
-*.obj
+# Build output directory
+/build/
 tmpclaude-*
