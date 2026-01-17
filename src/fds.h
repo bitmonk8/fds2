@@ -486,59 +486,6 @@ enum class Error : int {
 constexpr Error FDS_LAST_ERRCODE_VAL = Error::Problem;
 #endif /* __cplusplus */
 
-// Backward-compatible macro aliases
-
-// Successful result
-#define FDS_SUCCESS	 0
-// key/data pair already exists
-#define FDS_KEYEXIST	(-30799)
-// key/data pair not found (EOF)
-#define FDS_NOTFOUND	(-30798)
-// Requested page not found - this usually indicates corruption
-#define FDS_PAGE_NOTFOUND	(-30797)
-// Located page was wrong type
-#define FDS_CORRUPTED	(-30796)
-// Update of meta page failed or database had fatal error
-#define FDS_PANIC		(-30795)
-// Database version mismatch
-#define FDS_VERSION_MISMATCH	(-30794)
-// File is not a valid FDS file
-#define FDS_INVALID	(-30793)
-// Database mapsize reached
-#define FDS_MAP_FULL	(-30792)
-// Database max tables reached
-#define FDS_DBS_FULL	(-30791)
-// Database maxreaders reached
-#define FDS_READERS_FULL	(-30790)
-// Too many TLS keys in use - Windows only
-#define FDS_TLS_FULL	(-30789)
-// Txn has too many dirty pages
-#define FDS_TXN_FULL	(-30788)
-// Cursor stack too deep - internal error
-#define FDS_CURSOR_FULL	(-30787)
-// Page has not enough space - internal error
-#define FDS_PAGE_FULL	(-30786)
-// Database contents grew beyond database mapsize
-#define FDS_MAP_RESIZED	(-30785)
-// Operation and DB incompatible, or DB type changed. This can mean:
-// - The operation expects an FDS_DUPSORT / FDS_DUPFIXED database.
-// - Opening a named DB when the unnamed DB has FDS_DUPSORT / FDS_INTEGERKEY.
-// - Accessing a data record as a database, or vice versa.
-// - The database was dropped and recreated with different flags.
-#define FDS_INCOMPATIBLE	(-30784)
-// Invalid reuse of reader locktable slot
-#define FDS_BAD_RSLOT		(-30783)
-// Transaction must abort, has a child, or is invalid
-#define FDS_BAD_TXN			(-30782)
-// Unsupported size of key/DB name/data, or wrong DUPFIXED size
-#define FDS_BAD_VALSIZE		(-30781)
-// The specified DBI was changed unexpectedly
-#define FDS_BAD_DBI		(-30780)
-// Unexpected problem - txn should abort
-#define FDS_PROBLEM		(-30779)
-// The last defined error code
-#define FDS_LAST_ERRCODE	FDS_PROBLEM
-
 // Statistics for a table in the database
 struct stat {
 	// Size of a database page. This is currently the same for all databases.
