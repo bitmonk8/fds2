@@ -270,9 +270,9 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = mdb_open(txn, subname, 0, &dbi);
+	rc = fds_table_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 
@@ -295,7 +295,7 @@ int main(int argc, char *argv[])
 			str = (char *)malloc(key.mv_size+1);
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			rc = mdb_open(txn, str, 0, &db2);
+			rc = fds_table_open(txn, str, 0, &db2);
 			if (rc == FDS_SUCCESS) {
 				if (list) {
 					printf("%s\n", str);
@@ -305,7 +305,7 @@ int main(int argc, char *argv[])
 					if (rc)
 						break;
 				}
-				mdb_close(env, db2);
+				fds_table_close(env, db2);
 			}
 			free(str);
 			if (rc) continue;
@@ -323,7 +323,7 @@ int main(int argc, char *argv[])
 	if (rc && rc != FDS_NOTFOUND)
 		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds_strerror(rc));
 
-	mdb_close(env, dbi);
+	fds_table_close(env, dbi);
 txn_abort:
 	fds_txn_abort(txn);
 env_close:

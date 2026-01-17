@@ -214,9 +214,9 @@ int main(int argc, char *argv[])
 		printf("  Free pages: %" Yu "\n", pages);
 	}
 
-	rc = mdb_open(txn, subname, 0, &dbi);
+	rc = fds_table_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 
@@ -243,7 +243,7 @@ int main(int argc, char *argv[])
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			fds::tid subDb = 0;
-			rc = mdb_open(txn, str, 0, &subDb);
+			rc = fds_table_open(txn, str, 0, &subDb);
 			if (rc == FDS_SUCCESS)
 				printf("Status of %s\n", str);
 			free(str);
@@ -254,7 +254,7 @@ int main(int argc, char *argv[])
 				goto txn_abort;
 			}
 			prstat(&mst);
-			mdb_close(env, subDb);
+			fds_table_close(env, subDb);
 		}
 		fds_cursor_close(cursor);
 	}
@@ -262,7 +262,7 @@ int main(int argc, char *argv[])
 	if (rc == FDS_NOTFOUND)
 		rc = FDS_SUCCESS;
 
-	mdb_close(env, dbi);
+	fds_table_close(env, dbi);
 txn_abort:
 	fds_txn_abort(txn);
 env_close:

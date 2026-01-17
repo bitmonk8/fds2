@@ -109,9 +109,9 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = mdb_open(txn, subname, 0, &dbi);
+	rc = fds_table_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "mdb_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
 		goto txn_abort;
 	}
 

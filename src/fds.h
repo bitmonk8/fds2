@@ -1091,11 +1091,6 @@ void txn_reset(txn *txn);
 //   EINVAL - an invalid parameter was specified.
 int  txn_renew(txn *txn);
 
-// Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project
-#define mdb_open(txn,name,flags,dbi)	fds_table_open(txn,name,flags,dbi)
-// Compat with version <= 0.9.4, avoid clash with libmdb from MDB Tools project
-#define mdb_close(env,dbi)				fds_table_close(env,dbi)
-
 // Purpose: Open a table in the database.
 // Public:
 //   A table handle denotes the name and parameters of a table, independently of
