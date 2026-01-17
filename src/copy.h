@@ -1,6 +1,6 @@
 // copy.h - FDS Database Copy/Backup Operations
 //
-// This header contains the fds_copy structure for managing backup
+// This header contains the copy structure for managing backup
 // operations and declarations for copy-related functions.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -40,7 +40,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // State needed for a double-buffering compacting copy.
-struct fds_copy {
+struct copy {
 	fds::db *mc_env;
 	fds::txn *mc_txn;
 	pthread_mutex_t mc_mutex;
@@ -78,14 +78,14 @@ int ESECT db_copyfd0(fds::db *env, HANDLE fd);
 // my: control structure.
 // adjust: (1 to hand off 1 buffer) | (FDS_EOF when ending).
 // Returns error code from writer thread.
-int ESECT db_cthr_toggle(fds_copy *my, int adjust);
+int ESECT db_cthr_toggle(copy *my, int adjust);
 
 // Depth-first tree traversal for compacting copy.
 // my: control structure.
 // pg: database root (in/out).
 // flags: includes NodeFlags::DupData if it is a sorted-duplicate sub-DB.
 // Returns 0 on success, non-zero on failure.
-int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
+int ESECT db_cwalk(copy *my, pgno_t *pg, int flags);
 
 } // namespace fds::internal
 
@@ -96,18 +96,22 @@ int ESECT db_cwalk(fds_copy *my, pgno_t *pg, int flags);
  * They are redeclared here for internal use within the library.
  *============================================================================*/
 
+namespace fds {
+
 // Copy an FDS environment to the specified path.
 // See fds.h for full documentation.
-int fds_db_copy(fds::db *env, const char *path);
+int db_copy(db *env, const char *path);
 
 // Copy an FDS environment to the specified path, with options.
 // See fds.h for full documentation.
-int fds_db_copy2(fds::db *env, const char *path, unsigned int flags);
+int db_copy2(db *env, const char *path, unsigned int flags);
 
 // Copy an FDS environment to the specified file descriptor.
 // See fds.h for full documentation.
-int fds_db_copyfd(fds::db *env, HANDLE fd);
+int db_copyfd(db *env, HANDLE fd);
 
 // Copy an FDS environment to the specified file descriptor, with options.
 // See fds.h for full documentation.
-int fds_db_copyfd2(fds::db *env, HANDLE fd, unsigned int flags);
+int db_copyfd2(db *env, HANDLE fd, unsigned int flags);
+
+} // namespace fds

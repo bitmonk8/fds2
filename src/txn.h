@@ -108,7 +108,7 @@ enum class TxnFlags : unsigned {
 	None       = 0,
 	BeginFlags = static_cast<unsigned>(fds::DbFlags::NoMetaSync) |
 	             static_cast<unsigned>(fds::DbFlags::NoSync) |
-	             static_cast<unsigned>(fds::DbFlags::RdOnly),	// fds_txn_begin() flags - combined mask
+	             static_cast<unsigned>(fds::DbFlags::RdOnly),	// txn_begin() flags - combined mask
 	NoMetaSync = static_cast<unsigned>(fds::DbFlags::NoMetaSync),	// don't sync meta for this txn on commit
 	NoSync     = static_cast<unsigned>(fds::DbFlags::NoSync),		// don't sync this txn on commit
 	RdOnly     = static_cast<unsigned>(fds::DbFlags::RdOnly),		// read-only transaction
@@ -279,26 +279,30 @@ constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	//
  * Public Transaction Functions (declared in fds.h, defined here for linking)
  *----------------------------------------------------------------------------*/
 
+namespace fds {
+
 // Create a transaction for use with the environment
-int fds_txn_begin(fds::db *env, fds::txn *parent, unsigned int flags, fds::txn **txn);
+int txn_begin(db *env, txn *parent, unsigned int flags, txn **ret);
 
 // Commit all operations of a transaction into the database
-int fds_txn_commit(fds::txn *txn);
+int txn_commit(txn *txn);
 
 // Abandon all operations of the transaction instead of saving them
-void fds_txn_abort(fds::txn *txn);
+void txn_abort(txn *txn);
 
-// Reset a read-only transaction (keeps handle for reuse with fds_txn_renew)
-void fds_txn_reset(fds::txn *txn);
+// Reset a read-only transaction (keeps handle for reuse with txn_renew)
+void txn_reset(txn *txn);
 
 // Renew a read-only transaction that was reset
-int fds_txn_renew(fds::txn *txn);
+int txn_renew(txn *txn);
 
 // Return the transaction's fds::db environment handle
-fds::db *fds_txn_db(fds::txn *txn);
+db *txn_db(txn *txn);
 
 // Return the transaction's ID (snapshot ID for read txns, unique for write txns)
-fds::size_t fds_txn_id(fds::txn *txn);
+size_t txn_id(txn *txn);
+
+} // namespace fds
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
@@ -309,13 +313,13 @@ namespace fds::internal {
 // End a transaction (may be called twice for readonly txns: reset, then abort)
 void txn_end(fds::txn *txn, unsigned mode);
 
-// Common code for fds_txn_begin() and fds_txn_renew()
+// Common code for txn_begin() and txn_renew()
 int txn_renew0(fds::txn *txn);
 
-// Internal implementation of fds_txn_commit()
+// Internal implementation of txn_commit()
 int txn_commit_inner(fds::txn *txn);
 
-// Internal implementation of fds_txn_abort()
+// Internal implementation of txn_abort()
 void txn_abort_inner(fds::txn *txn);
 
 /*----------------------------------------------------------------------------

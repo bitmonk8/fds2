@@ -30,7 +30,7 @@
 namespace fds::internal {
 
 // Purpose: Persist freed page list to freeDB during transaction commit.
-// Public: Called internally by fds_txn_commit(). Not for external use.
+// Public: Called internally by txn_commit(). Not for external use.
 // Internal: Iterates until freelist stabilizes (writing may require new pages).
 int freelist_save(fds::txn *txn);
 

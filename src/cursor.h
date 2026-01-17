@@ -151,7 +151,7 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
 namespace fds {
 
 // Purpose: Primary data structure for B-tree navigation, holding path from root to current position
-// Public: Created via fds_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
+// Public: Created via cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
 // Internal: mc_pg/mc_ki stacks track page path; mc_xcursor handles DUPSORT; mc_next links tracked cursors
 //
 // Cursors are used for all DB operations. A cursor holds a path of (page pointer, key index)

@@ -26,9 +26,9 @@
 #include "scope_exit.h"
 
 // Bring internal namespace types into scope for implementation.
-// Types like fds_copy, pgno_t, FDS_page, fds::cursor, etc. are defined in
-// fds::internal namespace. Public API functions (fds_db_copy, fds_db_copyfd, etc.)
-// remain at global scope as they are part of the public interface.
+// Types like copy, pgno_t, FDS_page, fds::cursor, etc. are defined in
+// fds::internal namespace. Public API functions (db_copy, db_copyfd, etc.)
+// are in namespace fds as part of the public interface.
 using namespace fds::internal;
 
 // Limit of write size per call for copy operations
@@ -44,7 +44,7 @@ namespace {
 THREAD_RET ESECT CALL_CONV
 db_copythr(void *arg)
 {
-	fds_copy *const my = (fds_copy *)arg;
+	copy *const my = (copy *)arg;
 	int toggle = 0;
 #ifdef _WIN32
 	DWORD len;
@@ -124,7 +124,7 @@ again:
 // Public: Called by db_cwalk when buffer full; adjust=1 for buffer handoff, |FDS_EOF to terminate
 // Internal: Increments mc_new, signals mc_cond, waits while both buffers in use, returns mc_error
 int ESECT
-db_cthr_toggle(fds_copy *my, int adjust)
+db_cthr_toggle(copy *my, int adjust)
 {
 	pthread_mutex_lock(&my->mc_mutex);
 	my->mc_new += adjust;
@@ -148,7 +148,7 @@ namespace {
 // RAII helper for db_copyfd1 platform-specific resource cleanup.
 // Handles thread join and platform resources (mutex, condvar, buffer).
 struct CopyfdResources {
-	fds_copy* my;
+	copy* my;
 	pthread_t thr{};
 	bool thread_started = false;
 #ifdef _WIN32
@@ -159,7 +159,7 @@ struct CopyfdResources {
 	bool cond_initialized = false;
 #endif
 
-	explicit CopyfdResources(fds_copy* copy_state) : my(copy_state) {}
+	explicit CopyfdResources(copy* copy_state) : my(copy_state) {}
 
 	~CopyfdResources() {
 		// Join thread first - it uses mutex/cond
@@ -186,7 +186,7 @@ struct CopyfdResources {
 } // anonymous namespace
 
 int ESECT
-db_cwalk(fds_copy *my, pgno_t *pg, int flags)
+db_cwalk(copy *my, pgno_t *pg, int flags)
 {
 	fds::cursor mc = {};
 
@@ -340,7 +340,7 @@ again:
 int ESECT
 db_copyfd1(fds::db *env, HANDLE fd)
 {
-	fds_copy my = {};
+	copy my = {};
 	my.mc_env = env;
 	my.mc_fd = fd;
 	my.mc_next_pgno = NUM_METAS;

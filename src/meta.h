@@ -33,7 +33,7 @@ namespace fds::internal {
 // Internal: Embedded in FDS_meta for FREE_TID and MAIN_TID; stored as node data for named DBs.
 struct FDS_dbi {
 	uint32_t	md_pad;		// also ksize for LEAF2 pages
-	uint16_t	md_flags;	// fds_table_open flags
+	uint16_t	md_flags;	// table_open flags
 	uint16_t	md_depth;	// depth of this tree
 	pgno_t		md_branch_pages;	// number of internal pages
 	pgno_t		md_leaf_pages;		// number of leaf pages
@@ -46,7 +46,7 @@ struct FDS_dbi {
 
 constexpr unsigned FDS_VALID = 0x8000;		// DB handle is valid, for me_dbflags
 constexpr unsigned PERSISTENT_FLAGS = (0xffff & ~FDS_VALID);
-// fds_table_open() flags
+// table_open() flags
 constexpr unsigned VALID_FLAGS = static_cast<unsigned>(
 	fds::TableFlags::ReverseKey | fds::TableFlags::DupSort |
 	fds::TableFlags::IntegerKey | fds::TableFlags::DupFixed |

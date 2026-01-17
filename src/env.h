@@ -56,7 +56,7 @@ struct db {
 	unsigned int	me_psize;	// DB page size, inited from me_os_psize
 	unsigned int	me_os_psize;	// OS page size, from GET_PAGESIZE
 	unsigned int	me_maxreaders;	// Size of the reader table
-	// Max FDS_txninfo.mti_numreaders of interest to fds_db_close()
+	// Max FDS_txninfo.mti_numreaders of interest to db_close()
 	std::atomic<int>	me_close_readers;
 	fds::tid		me_numdbs;		// Number of DBs opened
 	fds::tid		me_maxdbs;		// Size of the DB table
@@ -194,7 +194,7 @@ int reader_pid(fds::db *env, enum Pidlock_op op, FDS_PID_T pid);
  * Environment Flags
  *============================================================================*/
 
-// Flags changeable at runtime with fds_db_set_flags()
+// Flags changeable at runtime with db_set_flags()
 constexpr unsigned CHANGEABLE = static_cast<unsigned>(
 	fds::DbFlags::NoSync | fds::DbFlags::NoMetaSync |
 	fds::DbFlags::MapAsync | fds::DbFlags::NoMemInit);
@@ -264,7 +264,7 @@ enum fds_fopen_type {
 	FDS_O_RDONLY= O_RDONLY,                            // for RDONLY me_fd
 	FDS_O_RDWR  = O_RDWR  |O_CREAT,                    // for me_fd
 	FDS_O_META  = O_WRONLY|FDS_DSYNC     |FDS_CLOEXEC, // for me_mfd
-	FDS_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|FDS_CLOEXEC, // for fds_db_copy()
+	FDS_O_COPY  = O_WRONLY|O_CREAT|O_EXCL|FDS_CLOEXEC, // for db_copy()
 	// Bitmask for open() flags in enum fds_fopen_type. The other bits
 	// distinguish otherwise-equal FDS_O_* constants from each other.
 	FDS_O_MASK  = FDS_O_RDWR|FDS_CLOEXEC | FDS_O_RDONLY|FDS_O_META|FDS_O_COPY,
@@ -329,7 +329,7 @@ int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
 int db_sync0(fds::db *env, int force, pgno_t numpgs);
 
 // Write transaction meta data to commit the transaction.
-// Called by fds_txn_commit.
+// Called by txn_commit.
 // txn: The transaction handle
 // Returns: 0 on success, non-zero on failure
 int db_write_meta(fds::txn *txn);
@@ -365,7 +365,7 @@ int db_excl_lock(fds::db *env, int *excl);
 int db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl);
 
 /*============================================================================
- * MUTEXNAME Macro - used by locking functions and fds_db_close
+ * MUTEXNAME Macro - used by locking functions and db_close
  *============================================================================*/
 
 #ifdef FDS_USE_HASH
@@ -380,7 +380,7 @@ int db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl);
  *============================================================================*/
 
 // Further setup required for opening an LMDB environment.
-// Called by fds_db_open() after file operations.
+// Called by db_open() after file operations.
 // env: The environment handle
 // prev: Whether to use the previous (backup) meta page
 // Returns: 0 on success, non-zero on failure
@@ -413,7 +413,7 @@ namespace fds::internal {
  * Environment Statistics Function Declarations
  *============================================================================*/
 
-// Common code for fds_table_stat() and fds_db_stat().
+// Common code for table_stat() and db_stat().
 // env: The environment to operate in
 // db: The FDS_dbi record containing the stats to return
 // arg: [out] Address of a fds::stat structure to receive the stats
@@ -430,7 +430,7 @@ int table_stat0(fds::db *env, FDS_dbi *db, fds::stat *arg);
 // Returns: 0 on success, -1 if already present
 int pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
 
-// Like fds_reader_check(). rlocked is set if caller locked me_rmutex.
+// Like reader_check(). rlocked is set if caller locked me_rmutex.
 // env: The environment handle
 // rlocked: Whether caller already holds the reader mutex
 // dead: [out] Number of stale readers cleared

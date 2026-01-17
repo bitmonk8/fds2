@@ -33,41 +33,45 @@
  * They are redeclared here for internal use within the library.
  *============================================================================*/
 
+namespace fds {
+
 // Open a database in the environment.
 // See fds.h for full documentation.
-int fds_table_open(fds::txn *txn, const char *name, unsigned int flags, fds::tid *dbi);
+int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 
 // Close a database handle.
 // See fds.h for full documentation.
-void fds_table_close(fds::db *env, fds::tid dbi);
+void table_close(db *env, tid dbi);
 
 // Retrieve the DB flags for a database handle.
 // See fds.h for full documentation.
-int fds_table_flags(fds::txn *txn, fds::tid dbi, unsigned int *flags);
+int table_flags(txn *txn, tid dbi, unsigned int *flags);
 
 // Set a custom key comparison function for a database.
 // See fds.h for full documentation.
-int fds_set_compare(fds::txn *txn, fds::tid dbi, fds::cmp_func *cmp);
+int set_compare(txn *txn, tid dbi, cmp_func *cmp);
 
 // Set a custom duplicate sort function for a database.
 // See fds.h for full documentation.
-int fds_set_dupsort(fds::txn *txn, fds::tid dbi, fds::cmp_func *cmp);
+int set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
 
 // Set a relocation function for a database.
 // See fds.h for full documentation.
-int fds_set_relfunc(fds::txn *txn, fds::tid dbi, fds::rel_func *rel);
+int set_relfunc(txn *txn, tid dbi, rel_func *rel);
 
 // Set a context pointer for the relocation function.
 // See fds.h for full documentation.
-int fds_set_relctx(fds::txn *txn, fds::tid dbi, void *ctx);
+int set_relctx(txn *txn, tid dbi, void *ctx);
 
 // Empty or delete+close a database.
 // See fds.h for full documentation.
-int fds_table_drop(fds::txn *txn, fds::tid dbi, int del);
+int table_drop(txn *txn, tid dbi, int del);
 
 // Retrieve statistics for a database.
 // See fds.h for full documentation.
-int fds_table_stat(fds::txn *txn, fds::tid dbi, fds::stat *arg);
+int table_stat(txn *txn, tid dbi, stat *arg);
+
+} // namespace fds
 
 /*============================================================================
  * Internal DBI Function Declarations
@@ -83,9 +87,9 @@ int table_drop0(fds::cursor *mc, int subs);
 
 // Set default comparison functions for a database.
 // Called after database is opened to set defaults based on database flags.
-// The user can then override them with fds_set_compare() or fds_set_dupsort().
-// txn: A transaction handle returned by fds_txn_begin()
-// dbi: A database handle returned by fds_table_open()
+// The user can then override them with set_compare() or set_dupsort().
+// txn: A transaction handle returned by txn_begin()
+// dbi: A database handle returned by table_open()
 void default_cmp(fds::txn *txn, fds::tid dbi);
 
 // Internal delete operation.
