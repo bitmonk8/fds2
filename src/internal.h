@@ -463,13 +463,8 @@ inline constexpr bool F_ISSET(unsigned w, unsigned f) noexcept {
 	 * (M+1)**y * 2**x = 2**x (mod M). Finally "/" "happens" to return 7-x.
 	 */
 
-	// Portable alignment-of operator - uses alignof in C++, offsetof trick in C
-#ifdef __cplusplus
+	// Alignment-of operator using C++ alignof
 #define ALIGNOF2(type)	alignof(type)
-#else
-#define ALIGNOF2(type) \
-	LOW_BIT(offsetof(struct { char ch_; type align_; }, align_))
-#endif
 
 	// 16-bit page offset type - sufficient for offsets within 4-64KB pages
 typedef uint16_t	 indx_t;
