@@ -5,7 +5,7 @@
 //
 // INTRODUCTION
 // -----------------------------------------------------------------------------
-// LMDB is a Btree-based database management library modeled loosely on the
+// FDS is a Btree-based database management library modeled loosely on the
 // BerkeleyDB API, but much simplified. The entire database is exposed in a
 // memory map, and all data fetches return data directly from the mapped memory,
 // so no malloc's or memcpy's occur during data fetches. As such, the library is
@@ -25,10 +25,10 @@
 // writers cannot block readers, and readers don't block writers.
 //
 // Unlike other well-known database mechanisms which use either write-ahead
-// transaction logs or append-only data writes, LMDB requires no maintenance
+// transaction logs or append-only data writes, FDS requires no maintenance
 // during operation. Both write-ahead loggers and append-only databases require
 // periodic checkpointing and/or compaction of their log or database files
-// otherwise they grow without bound. LMDB tracks free pages within the database
+// otherwise they grow without bound. FDS tracks free pages within the database
 // and re-uses them for new write operations, so the database size does not grow
 // without bound in normal use.
 //
@@ -71,7 +71,7 @@
 //   to locks and lock file. Exceptions: read-only filesystems or FDS_NOLOCK
 //   flag described under fds_db_open().
 //
-// - LMDB may reserve considerable unused memory address space and file size for
+// - FDS may reserve considerable unused memory address space and file size for
 //   future growth. This does not use actual memory or disk space.
 //
 // - By default, unused portions of the data file are initialized before writing
@@ -85,7 +85,7 @@
 //
 // - Use an fds::db* in the process which opened it, not after fork().
 //
-// - Do not have an LMDB database open twice in the same process at the same
+// - Do not have an FDS database open twice in the same process at the same
 //   time. Not even from a plain open() call - close()ing it breaks fcntl()
 //   advisory locking. (It is OK to reopen after fork() - exec*(), since the
 //   lockfile has FD_CLOEXEC set.)
@@ -109,7 +109,7 @@
 // - If you do that anyway, do a periodic check for stale readers, or close the
 //   database once in a while so the lockfile can get reset.
 //
-// - Do not use LMDB databases on remote filesystems, even between processes on
+// - Do not use FDS databases on remote filesystems, even between processes on
 //   the same host. This breaks flock() on some OSes, possibly memory map sync,
 //   and certainly sync between programs on different hosts.
 //
@@ -344,7 +344,7 @@ typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 // use sorted duplicates
 #define FDS_DUPSORT		0x04
 // numeric keys in native byte order, either unsigned int or fds_size_t.
-// (lmdb expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
+// (fds expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
 // The keys must all be of the same size.
 #define FDS_INTEGERKEY	0x08
 // with FDS_DUPSORT, sorted dup items have fixed size
@@ -434,7 +434,7 @@ enum class CursorOp {
 // BerkeleyDB uses -30800 to -30999, we'll go under them
 
 #ifdef __cplusplus
-// Strongly-typed error codes for LMDB operations
+// Strongly-typed error codes for FDS operations
 enum class Error : int {
 	// Successful result
 	Success = 0,
@@ -450,7 +450,7 @@ enum class Error : int {
 	Panic = -30795,
 	// Database version mismatch
 	VersionMismatch = -30794,
-	// File is not a valid LMDB file
+	// File is not a valid FDS file
 	Invalid = -30793,
 	// Database mapsize reached
 	MapFull = -30792,
@@ -502,7 +502,7 @@ constexpr Error FDS_LAST_ERRCODE_VAL = Error::Problem;
 #define FDS_PANIC		(-30795)
 // Database version mismatch
 #define FDS_VERSION_MISMATCH	(-30794)
-// File is not a valid LMDB file
+// File is not a valid FDS file
 #define FDS_INVALID	(-30793)
 // Database mapsize reached
 #define FDS_MAP_FULL	(-30792)
