@@ -34,7 +34,7 @@ struct ReaderListContext {
     int call_count = 0;
 };
 
-// Callback function for fds_reader_list
+// Callback function for fds::reader_list
 int reader_list_callback(const char *msg, void *ctx) {
     auto *context = static_cast<ReaderListContext *>(ctx);
     if (msg) {
@@ -45,7 +45,7 @@ int reader_list_callback(const char *msg, void *ctx) {
 }
 
 // Callback that stops enumeration early
-// Note: fds_reader_list only stops on negative return values
+// Note: fds::reader_list only stops on negative return values
 int reader_list_stop_callback(const char *msg, void *ctx) {
     auto *context = static_cast<ReaderListContext *>(ctx);
     context->call_count++;
@@ -60,7 +60,7 @@ int reader_list_stop_callback(const char *msg, void *ctx) {
 
 }  // namespace
 
-TEST_CASE("fds_reader_list with no readers") {
+TEST_CASE("fds::reader_list with no readers") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_BASIC>;
     TestEnv tenv;
 
@@ -71,7 +71,7 @@ TEST_CASE("fds_reader_list with no readers") {
     // With no active readers, may still get header message
 }
 
-TEST_CASE("fds_reader_list with active reader") {
+TEST_CASE("fds::reader_list with active reader") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_ACTIVE>;
     TestEnv tenv;
 
@@ -95,7 +95,7 @@ TEST_CASE("fds_reader_list with active reader") {
     fds::txn_abort(read_txn);
 }
 
-TEST_CASE("fds_reader_list with multiple readers") {
+TEST_CASE("fds::reader_list with multiple readers") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_MULTI>;
     // Use DbFlags::NoTls to allow multiple concurrent read transactions in same thread
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync | fds::DbFlags::NoTls));
@@ -127,7 +127,7 @@ TEST_CASE("fds_reader_list with multiple readers") {
     }
 }
 
-TEST_CASE("fds_reader_list callback can stop enumeration") {
+TEST_CASE("fds::reader_list callback can stop enumeration") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_STOP>;
     // Use DbFlags::NoTls to allow multiple concurrent read transactions in same thread
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync | fds::DbFlags::NoTls));
@@ -160,17 +160,17 @@ TEST_CASE("fds_reader_list callback can stop enumeration") {
     }
 }
 
-TEST_CASE("fds_reader_list with null callback") {
+TEST_CASE("fds::reader_list with null callback") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_NULL_CB>;
     TestEnv tenv;
 
     // null callback should be handled gracefully
     const int rc = fds::reader_list(tenv.env, nullptr, nullptr);
-    // LMDB may return error or handle gracefully
+    // FDS may return error or handle gracefully
     (void)rc;  // Just checking it doesn't crash
 }
 
-TEST_CASE("fds_reader_check with no stale readers") {
+TEST_CASE("fds::reader_check with no stale readers") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_CHECK>;
     TestEnv tenv;
 
@@ -181,7 +181,7 @@ TEST_CASE("fds_reader_check with no stale readers") {
     CHECK(dead == 0);  // No stale readers
 }
 
-TEST_CASE("fds_reader_check with active readers") {
+TEST_CASE("fds::reader_check with active readers") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_CHECK_ACTIVE>;
     TestEnv tenv;
 
@@ -211,7 +211,7 @@ TEST_CASE("fds_reader_check with active readers") {
     CHECK(deadAfterAbort == 0);
 }
 
-TEST_CASE("fds_reader_check with null dead pointer") {
+TEST_CASE("fds::reader_check with null dead pointer") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_CHECK_NULL>;
     TestEnv tenv;
 
@@ -220,13 +220,13 @@ TEST_CASE("fds_reader_check with null dead pointer") {
     CHECK(rc == 0);
 }
 
-TEST_CASE("fds_reader_check with null env") {
+TEST_CASE("fds::reader_check with null env") {
     int dead = 0;
     const int rc = fds::reader_check(nullptr, &dead);
     CHECK(rc == EINVAL);
 }
 
-TEST_CASE("fds_reader_list after reader closes") {
+TEST_CASE("fds::reader_list after reader closes") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_CLOSE>;
     TestEnv tenv;
 
@@ -247,7 +247,7 @@ TEST_CASE("fds_reader_list after reader closes") {
     CHECK(rc >= 0);
 }
 
-TEST_CASE("fds_reader_check idempotent") {
+TEST_CASE("fds::reader_check idempotent") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_IDEMPOTENT>;
     TestEnv tenv;
 

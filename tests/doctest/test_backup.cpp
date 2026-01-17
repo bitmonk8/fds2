@@ -90,7 +90,7 @@ void verify_copy(const char *copy_path, int expected_count) {
 
 }  // namespace
 
-TEST_CASE("fds_db_sync basic") {
+TEST_CASE("fds::db_sync basic") {
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));  // No FIXEDMAP for sync tests
 
     fds::txn *txn = nullptr;
@@ -129,7 +129,7 @@ TEST_CASE("fds_db_sync basic") {
     }
 }
 
-TEST_CASE("fds_db_copy basic") {
+TEST_CASE("fds::db_copy basic") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
@@ -146,7 +146,7 @@ TEST_CASE("fds_db_copy basic") {
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
 
     SUBCASE("copy to directory") {
-        // fds_db_copy expects a directory path; it creates data.mdb inside
+        // fds::db_copy expects a directory path; it creates data.mdb inside
         const int rc = fds::db_copy(tenv.env, COPY_DIR);
         CHECK(rc == 0);
 
@@ -157,7 +157,7 @@ TEST_CASE("fds_db_copy basic") {
     cleanup_copy_dirs();
 }
 
-TEST_CASE("fds_db_copy2 with flags") {
+TEST_CASE("fds::db_copy2 with flags") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
@@ -185,7 +185,7 @@ TEST_CASE("fds_db_copy2 with flags") {
 
     SUBCASE("copy2 without compaction (flags=0)") {
         REQUIRE(mkdir(COPY2_DIR, 0755) == 0);
-        // fds_db_copy2 expects a directory path
+        // fds::db_copy2 expects a directory path
         const int rc = fds::db_copy2(tenv.env, COPY2_DIR, 0);
         CHECK(rc == 0);
 
@@ -194,7 +194,7 @@ TEST_CASE("fds_db_copy2 with flags") {
 
     SUBCASE("copy2 with compaction (static_cast<unsigned>(fds::CopyFlags::Compact))") {
         REQUIRE(mkdir(COMPACT_DIR, 0755) == 0);
-        // fds_db_copy2 expects a directory path
+        // fds::db_copy2 expects a directory path
         const int rc = fds::db_copy2(tenv.env, COMPACT_DIR, static_cast<unsigned>(fds::CopyFlags::Compact));
         CHECK(rc == 0);
 
@@ -204,7 +204,7 @@ TEST_CASE("fds_db_copy2 with flags") {
     cleanup_copy_dirs();
 }
 
-TEST_CASE("fds_db_copy with empty database") {
+TEST_CASE("fds::db_copy with empty database") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
@@ -216,7 +216,7 @@ TEST_CASE("fds_db_copy with empty database") {
 
     // Copy empty database
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
-    // fds_db_copy expects a directory path
+    // fds::db_copy expects a directory path
     const int rc = fds::db_copy(tenv.env, COPY_DIR);
     CHECK(rc == 0);
 
@@ -225,7 +225,7 @@ TEST_CASE("fds_db_copy with empty database") {
     cleanup_copy_dirs();
 }
 
-TEST_CASE("fds_db_sync on read-only env") {
+TEST_CASE("fds::db_sync on read-only env") {
     // First create a database with data
     {
         TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
@@ -255,7 +255,7 @@ TEST_CASE("fds_db_sync on read-only env") {
     }
 }
 
-TEST_CASE("fds_db_copy to invalid path") {
+TEST_CASE("fds::db_copy to invalid path") {
     cleanup_copy_dirs();
 
     TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));

@@ -1,5 +1,5 @@
 /**
- * Tests for LMDB transaction functions:
+ * Tests for FDS transaction functions:
  * - fds::txn_db
  * - fds::txn_id
  * - fds::txn_reset
@@ -164,7 +164,7 @@ TEST_CASE("fds::txn_renew fails on write transactions") {
 }
 
 TEST_CASE("nested transaction shares ID with parent") {
-    // LMDB behavior: nested transactions share the same transaction ID
+    // FDS behavior: nested transactions share the same transaction ID
     // as their parent because they operate on the same database version
     TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync), test_utils::DEFAULT_MAP_SIZE, 1);
 
@@ -258,7 +258,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
 }
 
 TEST_CASE("multiple nested transaction levels share same ID") {
-    // LMDB behavior: all nested transactions share the same transaction ID
+    // FDS behavior: all nested transactions share the same transaction ID
     TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync), test_utils::DEFAULT_MAP_SIZE, 1);
 
     fds::txn *t0 = nullptr;
