@@ -1632,7 +1632,7 @@ db_mname_init(fds::db *env)
 //   1. Opens/creates lock file (me_lfd), skipped for read-only on read-only filesystem
 //   2. Creates TLS key for reader slot cleanup (unless FDS_NOTLS)
 //   3. Acquires exclusive lock (first opener) or shared lock (joining existing)
-//   4. Sizes lock file for reader table: sizeof(FDS_txninfo) + (maxreaders-1)*sizeof(FDS_reader)
+//   4. Sizes lock file for reader table: sizeof(fds::internal::txninfo) + (maxreaders-1)*sizeof(fds::internal::reader)
 //   5. Memory-maps lock region to me_txns
 //   6. If exclusive: initializes mutexes (platform-specific: Windows named mutex, POSIX sem,
 //      SysV sem, or pshared pthread mutex), sets magic/format/txnid

@@ -316,7 +316,7 @@ namespace fds {
 // Public: parent=NULL for top-level txn, non-NULL for nested. flags: FDS_RDONLY for read-only.
 //         Returns 0 on success, EACCES for write txn in RDONLY env, EINVAL/fds::Error::BadTxn for
 //         invalid nested txn attempts, ENOMEM on allocation failure.
-// Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate FDS_ntxn,
+// Internal: Top-level write txns reuse preallocated env->me_txn0. Nested txns allocate fds::internal::ntxn,
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int

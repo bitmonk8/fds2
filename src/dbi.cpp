@@ -24,7 +24,7 @@
 #include "xcursor.h"    /* For FDS_xcursor, xcursor_init1 */
 #include "page.h"       /* For FDS_page, page_search, page_get */
 #include "node.h"       /* For FDS_node, NODEPTR, NodeFlags, etc. */
-#include "meta.h"       /* For FDS_dbi, MAIN_TID, CORE_DBS, etc. */
+#include "meta.h"       /* For fds::internal::dbi, MAIN_TID, CORE_DBS, etc. */
 #include "util.h"       /* For comparison functions */
 #include "btree.h"      /* For cursor_copy */
 #include "freelist.h"   /* For midl_* functions */

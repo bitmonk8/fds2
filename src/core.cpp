@@ -46,14 +46,14 @@
 #include "dbi.h"
 #include "scope_exit.h"
 /* Page-related definitions (PageFlags, FDS_page, etc.) now in mdb_page.h */
-/* Transaction-related definitions (FDS_txn, FDS_ntxn, etc.) now in mdb_txn.h */
+/* Transaction-related definitions (fds::txn, fds::internal::ntxn, etc.) now in mdb_txn.h */
 
 /* FDS_metabuf union now in mdb_env.h */
 
-/* FDS_dbx struct now in mdb_txn.h */
+/* fds::internal::dbx struct now in mdb_txn.h */
 /* DbStateFlags enum now in mdb_txn.h */
 /* TxnFlags enum now in mdb_txn.h */
-/* FDS_txn struct now in mdb_txn.h */
+/* fds::txn struct now in mdb_txn.h */
 /* CURSOR_STACK constant now in mdb_txn.h */
 /* FDS_xcursor forward declaration now in mdb_txn.h */
 
@@ -74,7 +74,7 @@ namespace fds::internal {
 
 /* fds::db struct now in env.h */
 
-/* FDS_ntxn struct now in mdb_txn.h */
+/* fds::internal::ntxn struct now in mdb_txn.h */
 
 /* FDS_COMMIT_PAGES and MAX_WRITE macros now in mdb_page.cpp */
 
@@ -653,7 +653,7 @@ xcursor_init0(fds::cursor *mc)
 
 // Purpose: Complete sub-cursor initialization with data from the current leaf node's duplicate set.
 // Public: node contains either NodeFlags::SubData (nested DB) or inline subpage with duplicate keys.
-// Internal: For NodeFlags::SubData, copies FDS_dbi metadata and leaves sub-cursor unpositioned.
+// Internal: For NodeFlags::SubData, copies fds::internal::dbi metadata and leaves sub-cursor unpositioned.
 //   For inline subpage, sets up single-page sub-database with page pointer and entry count.
 //   Handles DUPFIXED/INTEGERDUP flags and adjusts comparator for large keys if needed.
 //
