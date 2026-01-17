@@ -153,11 +153,11 @@ dcmp(txn *txn, tid dbi, const val *a, const val *b)
 } // namespace fds
 
 // Backward-compatible wrappers
-int fds_cmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
+int fds_cmp(fds::txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
 	return fds::cmp(txn, dbi, a, b);
 }
 
-int fds_dcmp(FDS_txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
+int fds_dcmp(fds::txn *txn, fds::tid dbi, const fds::val *a, const fds::val *b) {
 	return fds::dcmp(txn, dbi, a, b);
 }
 
@@ -165,7 +165,7 @@ namespace fds::internal {
 
 #ifdef FDS_VL32
 void
-page_unref(FDS_txn *txn, FDS_page *mp)
+page_unref(fds::txn *txn, FDS_page *mp)
 {
 	const FDS_ID3L tl = txn->mt_rpages;
 	if (mp->mp_flags & to_uint16(PageFlags::Subp | PageFlags::Dirty))
@@ -294,7 +294,7 @@ public:
 //   explicitly, in the added mc_ovpg field. A single cursor can only hold a
 //   reference to one overflow page at a time.
 static int
-rpage_get(FDS_txn *txn, pgno_t pg0, FDS_page **ret)
+rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_ID3L const tl = txn->mt_rpages;
@@ -600,7 +600,7 @@ get(txn *txn, tid dbi, val *key, val *data)
 } // namespace fds
 
 // Backward-compatible wrapper
-int fds_get(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
+int fds_get(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
 	return fds::get(txn, dbi, key, data);
 }
 
@@ -811,7 +811,7 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 } // namespace fds
 
 // Backward-compatible wrappers
-int fds_del(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
+int fds_del(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
 	return fds::del(txn, dbi, key, data);
 }
 

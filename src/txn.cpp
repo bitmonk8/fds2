@@ -39,7 +39,7 @@ namespace fds::internal {
 //           are redirected to point to child txn's DB state. Shadows preserve parent state
 //           for rollback if child aborts.
 int
-cursor_shadow(FDS_txn *src, FDS_txn *dst)
+cursor_shadow(fds::txn *src, fds::txn *dst)
 {
 	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
 		fds::cursor *mc = src->mt_cursors[i];
@@ -79,7 +79,7 @@ cursor_shadow(FDS_txn *src, FDS_txn *dst)
 // Internal: Frees shadow cursor copies. If merge=1, cursor keeps child's position in parent.
 //           If merge=0, cursor reverts to shadow's saved state. Clears mt_cursors array.
 void
-cursors_close(FDS_txn *txn, unsigned merge)
+cursors_close(fds::txn *txn, unsigned merge)
 {
 	fds::cursor **const cursors = txn->mt_cursors;
 
@@ -126,7 +126,7 @@ cursors_close(FDS_txn *txn, unsigned merge)
 //           Both: copies DB metadata from current meta page, initializes per-DB state arrays.
 //           Returns error and calls txn_end() on failure.
 int
-txn_renew0(FDS_txn *txn)
+txn_renew0(fds::txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_txninfo *const ti = env->me_txns;
@@ -302,7 +302,7 @@ txn_renew(txn *txn)
 } // namespace fds
 
 // Backward-compatible wrapper
-int fds_txn_renew(FDS_txn *txn) {
+int fds_txn_renew(fds::txn *txn) {
 	return fds::txn_renew(txn);
 }
 
@@ -322,7 +322,7 @@ namespace fds {
 int
 txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 {
-	FDS_txn *txn = nullptr;
+	fds::txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
 	flags &= static_cast<unsigned>(fds::internal::TxnFlags::BeginFlags);
@@ -342,7 +342,7 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 		size += tsize = sizeof(FDS_ntxn);
 	} else if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+1));
-		size += tsize = sizeof(FDS_txn);
+		size += tsize = sizeof(fds::txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
 		 * txn_renew0() succeeds, since it currently may be active.
@@ -350,7 +350,7 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 		txn = env->me_txn0;
 		goto renew;
 	}
-	if ((txn = (FDS_txn *)calloc(1, size)) == nullptr) {
+	if ((txn = (fds::txn *)calloc(1, size)) == nullptr) {
 		DPRINTF(("calloc: %s", strerror(errno)));
 		return ENOMEM;
 	}
@@ -464,15 +464,15 @@ txn_id(txn *txn)
 } // namespace fds
 
 // Backward-compatible wrappers
-int fds_txn_begin(FDS_db *env, FDS_txn *parent, unsigned int flags, FDS_txn **ret) {
+int fds_txn_begin(fds::db *env, fds::txn *parent, unsigned int flags, fds::txn **ret) {
 	return fds::txn_begin(env, parent, flags, ret);
 }
 
-FDS_db* fds_txn_db(FDS_txn *txn) {
+fds::db* fds_txn_db(fds::txn *txn) {
 	return fds::txn_db(txn);
 }
 
-fds::size_t fds_txn_id(FDS_txn *txn) {
+fds::size_t fds_txn_id(fds::txn *txn) {
 	return fds::txn_id(txn);
 }
 
@@ -488,7 +488,7 @@ namespace fds::internal {
 // Internal: Iterates mt_dbflags looking for DB_NEW flag. On commit, copies flags to env.
 //           On abort, clears env's dbx entry, frees name string, bumps sequence number.
 void
-dbis_update(FDS_txn *txn, int keep)
+dbis_update(fds::txn *txn, int keep)
 {
 	const fds::tid n = txn->mt_numdbs;
 	FDS_db *const env = txn->mt_env;
@@ -525,7 +525,7 @@ dbis_update(FDS_txn *txn, int keep)
 //           closes cursors, frees dirty list (non-WRITEMAP), frees spill list, restores parent
 //           state if nested, releases write mutex if root txn. Frees txn struct unless me_txn0.
 void
-txn_end(FDS_txn *txn, unsigned mode)
+txn_end(fds::txn *txn, unsigned mode)
 {
 	FDS_db	*const env = txn->mt_env;
 #if FDS_DEBUG
@@ -648,7 +648,7 @@ txn_reset(txn *txn)
 } // namespace fds
 
 // Backward-compatible wrapper
-void fds_txn_reset(FDS_txn *txn) {
+void fds_txn_reset(fds::txn *txn) {
 	fds::txn_reset(txn);
 }
 
@@ -663,7 +663,7 @@ namespace fds::internal {
 // Internal: If txn has a child, recursively aborts it first. Then calls txn_end() with
 //           abort flags to release resources, slots, and free the txn struct.
 void
-txn_abort_inner(FDS_txn *txn)
+txn_abort_inner(fds::txn *txn)
 {
 	if (txn == nullptr)
 		return;
@@ -696,7 +696,7 @@ txn_abort(txn *txn)
 } // namespace fds
 
 // Backward-compatible wrapper
-void fds_txn_abort(FDS_txn *txn) {
+void fds_txn_abort(fds::txn *txn) {
 	fds::txn_abort(txn);
 }
 
@@ -713,7 +713,7 @@ namespace fds::internal {
 //           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
 //           Read-only txns just end with no persistence. Calls txn_abort_inner() on failure.
 int
-txn_commit_inner(FDS_txn *txn)
+txn_commit_inner(fds::txn *txn)
 {
 	if (txn == nullptr)
 		return EINVAL;
@@ -745,7 +745,7 @@ txn_commit_inner(FDS_txn *txn)
 	}
 
 	if (txn->mt_parent) {
-		FDS_txn *const parent = txn->mt_parent;
+		fds::txn *const parent = txn->mt_parent;
 		FDS_ID2L const dst = parent->mt_u.dirty_list;
 		FDS_ID2L const src = txn->mt_u.dirty_list;
 
@@ -999,6 +999,6 @@ txn_commit(txn *txn)
 } // namespace fds
 
 // Backward-compatible wrapper
-int fds_txn_commit(FDS_txn *txn) {
+int fds_txn_commit(fds::txn *txn) {
 	return fds::txn_commit(txn);
 }

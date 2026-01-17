@@ -32,7 +32,7 @@ namespace fds::internal {
 // Public: Returns oldest txnid still in use. Pages freed before this can be reused.
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
 txnid_t
-find_oldest(FDS_txn *txn)
+find_oldest(fds::txn *txn)
 {
 	txnid_t oldest = txn->mt_txnid - 1;
 	if (txn->mt_env->me_txns) {
@@ -67,7 +67,7 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 	enum { Paranoid = 0, Max_retries = INT_MAX /*infinite*/ };
 #endif
 
-	FDS_txn* const txn = mc->mc_txn;
+	fds::txn* const txn = mc->mc_txn;
 	FDS_db* const env = txn->mt_env;
 
 	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
@@ -268,7 +268,7 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 // Internal: Iterates until stable (writing may require page allocation which changes freelist).
 //   Handles loose pages, mt_free_pgs, and me_pghead. Deletes consumed freeDB records.
 int
-freelist_save(FDS_txn *txn)
+freelist_save(fds::txn *txn)
 {
 	/* env->me_pghead[] can grow and shrink during this call.
 	 * env->me_pglast and txn->mt_free_pgs[] can only grow.
@@ -496,7 +496,7 @@ freelist_save(FDS_txn *txn)
 int
 ovpage_free(fds::cursor *mc, FDS_page *mp)
 {
-	FDS_txn *const txn = mc->mc_txn;
+	fds::txn *const txn = mc->mc_txn;
 	const pgno_t pg = mp->mp_pgno;
 	const unsigned ovpages = mp->mp_pages;
 	FDS_db *const env = txn->mt_env;

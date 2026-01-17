@@ -57,7 +57,7 @@ int table_drop0(fds::cursor *mc, int subs);
 // data: The data value to display.
 // buf: Buffer for the output string.
 // Returns the buffer containing the formatted string.
-char *dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf);
+char *dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -1723,7 +1723,7 @@ cursor_del0(fds::cursor *mc)
 // Public: Not directly called; use fds_cursor_open for public API
 // Internal: Links to txn arrays (dbs, dbxs, dbflags); sets up xcursor for DUPSORT; handles stale DBs
 void
-cursor_init(fds::cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx)
+cursor_init(fds::cursor *mc, fds::txn *txn, fds::tid dbi, FDS_xcursor *mx)
 {
 	mc->mc_next = nullptr;
 	mc->mc_backup = nullptr;
@@ -1896,11 +1896,11 @@ cursor_tid(cursor *mc)
 } // namespace fds
 
 // Backward-compatible wrappers
-int fds_cursor_open(FDS_txn *txn, fds::tid dbi, fds::cursor **ret) {
+int fds_cursor_open(fds::txn *txn, fds::tid dbi, fds::cursor **ret) {
 	return fds::cursor_open(txn, dbi, ret);
 }
 
-int fds_cursor_renew(FDS_txn *txn, fds::cursor *mc) {
+int fds_cursor_renew(fds::txn *txn, fds::cursor *mc) {
 	return fds::cursor_renew(txn, mc);
 }
 
@@ -1912,7 +1912,7 @@ void fds_cursor_close(fds::cursor *mc) {
 	fds::cursor_close(mc);
 }
 
-FDS_txn* fds_cursor_txn(fds::cursor *mc) {
+fds::txn* fds_cursor_txn(fds::cursor *mc) {
 	return fds::cursor_txn(mc);
 }
 

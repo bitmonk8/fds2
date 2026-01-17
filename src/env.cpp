@@ -147,7 +147,7 @@ namespace {
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 char *
-dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf)
+dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 		dkey(data, buf+1);
@@ -246,7 +246,7 @@ namespace {
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
-void audit(FDS_txn *txn)
+void audit(fds::txn *txn)
 {
 	fds::cursor mc;
 	fds::val key, data;
@@ -1123,7 +1123,7 @@ namespace fds::internal {
 // Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 int
-db_write_meta(FDS_txn* txn)
+db_write_meta(fds::txn* txn)
 {
 	const int toggle = static_cast<int>(txn->mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
@@ -2226,11 +2226,11 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 			return rc;
 	}
 	if (!(flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
-		const int tsize = static_cast<int>(sizeof(FDS_txn));
+		const int tsize = static_cast<int>(sizeof(fds::txn));
 		const int size = tsize + static_cast<int>(env->me_maxdbs *
 			(sizeof(FDS_dbi)+sizeof(fds::cursor *)+sizeof(unsigned int)+1));
 		env->me_pbuf = calloc(1, env->me_psize);
-		FDS_txn* txn = (FDS_txn *)calloc(1, size);
+		fds::txn* txn = (fds::txn *)calloc(1, size);
 		if (!(env->me_pbuf && txn)) {
 			free(txn);  /* txn may be non-null even if pbuf failed */
 			rc = ENOMEM;

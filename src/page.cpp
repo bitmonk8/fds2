@@ -45,7 +45,7 @@ namespace fds::internal {
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
 // Internal: Initializes memory unless FDS_NOMEMINIT. Sets TxnFlags::Error on malloc failure.
 FDS_page *
-page_malloc(FDS_txn *txn, unsigned num)
+page_malloc(fds::txn *txn, unsigned num)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_page *ret = env->me_dpages;
@@ -110,7 +110,7 @@ dpage_free(FDS_db *env, FDS_page *dp)
 // Public: Called by fds_txn_abort() and after commit. Resets dirty list to empty.
 // Internal: Iterates dirty_list, calling dpage_free() for each entry.
 void
-dlist_free(FDS_txn *txn)
+dlist_free(fds::txn *txn)
 {
 	FDS_db *const env = txn->mt_env;
 	const FDS_ID2L dl = txn->mt_u.dirty_list;
@@ -131,7 +131,7 @@ page_loose(fds::cursor *mc, FDS_page *mp)
 {
 	int loose = 0;
 	const pgno_t pgno = mp->mp_pgno;
-	FDS_txn *const txn = mc->mc_txn;
+	fds::txn *const txn = mc->mc_txn;
 
 	if ((mp->mp_flags & to_uint16(PageFlags::Dirty)) && mc->mc_dbi != FREE_TID) {
 		if (txn->mt_parent) {
@@ -178,7 +178,7 @@ int
 pages_xkeep(fds::cursor *mc, unsigned pflags, int all)
 {
 	constexpr uint16_t Mask = to_uint16(PageFlags::Subp | PageFlags::Dirty | PageFlags::Loose | PageFlags::Keep);
-	FDS_txn *const txn = mc->mc_txn;
+	fds::txn *const txn = mc->mc_txn;
 	fds::cursor *const m0 = mc;
 	int rc = static_cast<int>(fds::Error::Success);
 
@@ -243,7 +243,7 @@ pages_xkeep(fds::cursor *mc, unsigned pflags, int all)
 int
 page_spill(fds::cursor *m0, fds::val *key, fds::val *data)
 {
-	FDS_txn *const txn = m0->mc_txn;
+	fds::txn *const txn = m0->mc_txn;
 
 	if (m0->mc_flags & CursorFlags::Sub)
 		return static_cast<int>(fds::Error::Success);
@@ -311,7 +311,7 @@ page_spill(fds::cursor *m0, fds::val *key, fds::val *data)
 		 * spill list.
 		 */
 		if (txn->mt_parent) {
-			FDS_txn* tx2 = nullptr;
+			fds::txn* tx2 = nullptr;
 			for (tx2 = txn->mt_parent; tx2; tx2 = tx2->mt_parent) {
 				if (tx2->mt_spill_pgs) {
 					const unsigned int searchIdx = midl_search(tx2->mt_spill_pgs, pn);
@@ -345,7 +345,7 @@ page_spill(fds::cursor *m0, fds::val *key, fds::val *data)
 // Public: Called after CoW copy or new allocation. Page must not already be in list.
 // Internal: Uses sorted insert on Windows, append with writemap. Decrements dirty_room.
 void
-page_dirty(FDS_txn *txn, FDS_page *mp)
+page_dirty(fds::txn *txn, FDS_page *mp)
 {
 	int (*insert)(FDS_ID2L, FDS_ID2 *);
 #ifdef _WIN32	/* With Windows we always write dirty pages with WriteFile,
@@ -396,13 +396,13 @@ page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
 // Internal: Searches current and parent txn spill lists. For non-writemap mode, allocates new page
 //   and copies content. Marks page in spill list as unspilled (LSB=1) in current txn only.
 int
-page_unspill(FDS_txn *txn, FDS_page *mp, FDS_page **ret)
+page_unspill(fds::txn *txn, FDS_page *mp, FDS_page **ret)
 {
 	FDS_db *const env = txn->mt_env;
 	const pgno_t pgno = mp->mp_pgno;
 	const pgno_t pn = pgno << 1;
 
-	for (const FDS_txn *tx2 = txn; tx2; tx2 = tx2->mt_parent) {
+	for (const fds::txn *tx2 = txn; tx2; tx2 = tx2->mt_parent) {
 		if (!tx2->mt_spill_pgs)
 			continue;
 		const unsigned x = midl_search(tx2->mt_spill_pgs, pn);
@@ -452,7 +452,7 @@ int
 page_touch(fds::cursor *mc)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
-	FDS_txn *const txn = mc->mc_txn;
+	fds::txn *const txn = mc->mc_txn;
 	FDS_page *np = nullptr;
 	pgno_t pgno = 0;
 	int rc = 0;
@@ -551,7 +551,7 @@ fail:
 // Params: txn - transaction being committed, keep - number of initial pages in dirty_list to keep dirty
 // Returns: 0 on success, non-zero on failure.
 int
-page_flush(FDS_txn *txn, int keep)
+page_flush(fds::txn *txn, int keep)
 {
 	FDS_db *const env = txn->mt_env;
 	FDS_ID2L const dl = txn->mt_u.dirty_list;
@@ -794,13 +794,13 @@ done:
 int
 page_get(fds::cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 {
-	FDS_txn *const txn = mc->mc_txn;
+	fds::txn *const txn = mc->mc_txn;
 	FDS_page *p = nullptr;
 	int level = 0;
 	bool load_from_map = false;
 
 	if (!(mc->mc_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap))) {
-		FDS_txn *tx2 = txn;
+		fds::txn *tx2 = txn;
 		level = 1;
 		bool found = false;
 		do {
