@@ -1,10 +1,10 @@
 /**
  * @file test_utils.h
- * @brief Shared test utilities for LMDB doctest suite
+ * @brief Shared test utilities for FDS doctest suite
  *
  * Provides:
  * - remove_directory_recursive(): Cross-platform directory cleanup
- * - TestEnv: RAII wrapper for LMDB environment setup/teardown
+ * - TestEnv: RAII wrapper for FDS environment setup/teardown
  * - Common constants
  */
 
@@ -97,7 +97,7 @@ inline void remove_directory_recursive(const char *path) {
 }
 
 /**
- * RAII wrapper for LMDB test environment.
+ * RAII wrapper for FDS test environment.
  *
  * Handles environment creation, configuration, and cleanup.
  * Automatically removes test directory on destruction.
@@ -110,7 +110,7 @@ struct TestEnv {
     fds::tid dbi = 0;
 
     /**
-     * Create and configure LMDB environment.
+     * Create and configure FDS environment.
      *
      * @param maxdbs      Maximum number of named databases
      * @param env_flags   Environment flags (e.g., DbFlags::FixedMap | DbFlags::NoSync)
@@ -124,22 +124,22 @@ struct TestEnv {
         remove_directory_recursive(test_dir);
         REQUIRE(mkdir(test_dir, 0755) == 0);
 
-        REQUIRE(fds_db_create(&env) == 0);
-        REQUIRE(fds_db_set_mapsize(env, map_size) == 0);
+        REQUIRE(fds::db_create(&env) == 0);
+        REQUIRE(fds::db_set_mapsize(env, map_size) == 0);
         if (maxdbs > 0) {
-            REQUIRE(fds_db_set_max_tables(env, maxdbs) == 0);
+            REQUIRE(fds::db_set_max_tables(env, maxdbs) == 0);
         }
         if (maxreaders > 0) {
-            REQUIRE(fds_db_set_max_readers(env, maxreaders) == 0);
+            REQUIRE(fds::db_set_max_readers(env, maxreaders) == 0);
         }
-        REQUIRE(fds_db_open(env, test_dir, env_flags, 0664) == 0);
+        REQUIRE(fds::db_open(env, test_dir, env_flags, 0664) == 0);
     }
 
     ~TestEnv() {
         if (dbi)
-            fds_table_close(env, dbi);
+            fds::table_close(env, dbi);
         if (env)
-            fds_db_close(env);
+            fds::db_close(env);
         remove_directory_recursive(test_dir);
     }
 
@@ -158,7 +158,7 @@ struct TestEnv {
      */
     void open_dbi(fds::txn *txn, const char *name = nullptr,
                   unsigned int flags = 0) {
-        REQUIRE(fds_table_open(txn, name, flags, &dbi) == 0);
+        REQUIRE(fds::table_open(txn, name, flags, &dbi) == 0);
     }
 
     /**
