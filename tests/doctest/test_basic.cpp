@@ -31,14 +31,14 @@ TEST_CASE("MDB error strings") {
         CHECK(msg != nullptr);
     }
 
-    SUBCASE("FDS_NOTFOUND returns meaningful message") {
-        const char *msg = fds_strerror(FDS_NOTFOUND);
+    SUBCASE("fds::Error::NotFound returns meaningful message") {
+        const char *msg = fds_strerror(static_cast<int>(fds::Error::NotFound));
         CHECK(msg != nullptr);
         CHECK(std::strlen(msg) > 0);
     }
 
-    SUBCASE("FDS_KEYEXIST returns meaningful message") {
-        const char *msg = fds_strerror(FDS_KEYEXIST);
+    SUBCASE("fds::Error::KeyExist returns meaningful message") {
+        const char *msg = fds_strerror(static_cast<int>(fds::Error::KeyExist));
         CHECK(msg != nullptr);
     }
 }

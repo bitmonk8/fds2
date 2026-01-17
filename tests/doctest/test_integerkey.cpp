@@ -40,7 +40,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
         const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
-        CHECK((rc == 0 || rc == FDS_KEYEXIST));
+        CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
     // Batch 2: keys 4, 9, 14, 19, 24, 29, 34, 39, 44, 49, 54, 59
@@ -49,7 +49,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
         const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
-        CHECK((rc == 0 || rc == FDS_KEYEXIST));
+        CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
     // Batch 3: keys 1, 6, 11, 16, 21, 26, 31, 36, 41, 46, 51, 56
@@ -58,7 +58,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
         const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
-        CHECK((rc == 0 || rc == FDS_KEYEXIST));
+        CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
     // Verify all entries via cursor iteration
@@ -74,7 +74,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         prev_key = curr_key;
         count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(count == 36);
 
     fds_cursor_close(cursor);

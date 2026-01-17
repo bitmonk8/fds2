@@ -252,7 +252,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
     REQUIRE(fds_get(parent, tenv.dbi, &key1, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
-    CHECK(fds_get(parent, tenv.dbi, &key2, &retrieved) == FDS_NOTFOUND);
+    CHECK(fds_get(parent, tenv.dbi, &key2, &retrieved) == static_cast<int>(fds::Error::NotFound));
 
     fds_txn_abort(parent);
 }

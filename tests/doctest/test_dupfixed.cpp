@@ -62,9 +62,9 @@ TEST_CASE("FDS_NODUPDATA with DUPFIXED prevents duplicate data") {
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == 0);
 
-    // Same data again should return FDS_KEYEXIST
+    // Same data again should return fds::Error::KeyExist
     const int duplicatePutRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-    CHECK(duplicatePutRc == FDS_KEYEXIST);
+    CHECK(duplicatePutRc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 200);
@@ -108,7 +108,7 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
         const size_t numValues = data.mv_size / sizeof(dbuf);
         totalRetrieved += numValues;
     }
-    CHECK(cursorRc == FDS_NOTFOUND);
+    CHECK(cursorRc == static_cast<int>(fds::Error::NotFound));
     CHECK(totalRetrieved == 20);
 
     fds_cursor_close(cursor);
@@ -146,7 +146,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
         const int insertRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-        if (insertRc == FDS_KEYEXIST) {
+        if (insertRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
             REQUIRE(insertRc == 0);
@@ -163,21 +163,21 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     const int lowerHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-    CHECK((lowerHalfSplitRc == 0 || lowerHalfSplitRc == FDS_KEYEXIST));
+    CHECK((lowerHalfSplitRc == 0 || lowerHalfSplitRc == static_cast<int>(fds::Error::KeyExist)));
     fds_txn_abort(txn);
 
     // Phase 3: Test split branch 2 - new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     const int splitPointRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-    CHECK((splitPointRc == 0 || splitPointRc == FDS_KEYEXIST));
+    CHECK((splitPointRc == 0 || splitPointRc == static_cast<int>(fds::Error::KeyExist)));
     fds_txn_abort(txn);
 
     // Phase 4: Test split branch 3 - new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     const int upperHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-    CHECK((upperHalfSplitRc == 0 || upperHalfSplitRc == FDS_KEYEXIST));
+    CHECK((upperHalfSplitRc == 0 || upperHalfSplitRc == static_cast<int>(fds::Error::KeyExist)));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     free(values);
@@ -211,7 +211,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
         const int insertRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-        CHECK((insertRc == 0 || insertRc == FDS_KEYEXIST));
+        CHECK((insertRc == 0 || insertRc == static_cast<int>(fds::Error::KeyExist)));
     }
     REQUIRE(fds_txn_commit(txn) == 0);
 
@@ -229,7 +229,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
         data.mv_data = sval;
 
         const int deleteRc = fds_del(txn, tenv.dbi, &key, &data);
-        if (deleteRc == FDS_NOTFOUND) {
+        if (deleteRc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
             fds_txn_abort(txn);
         } else {
@@ -249,7 +249,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     while ((forwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         forwardCount++;
     }
-    CHECK(forwardRc == FDS_NOTFOUND);
+    CHECK(forwardRc == static_cast<int>(fds::Error::NotFound));
     CHECK(forwardCount > 0);
 
     // Navigate backward from end
@@ -258,7 +258,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     while ((backwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         backwardCount++;
     }
-    CHECK(backwardRc == FDS_NOTFOUND);
+    CHECK(backwardRc == static_cast<int>(fds::Error::NotFound));
     CHECK(backwardCount > 0);
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
@@ -298,7 +298,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
         const int insertRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-        if (insertRc == FDS_KEYEXIST) {
+        if (insertRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
             REQUIRE(insertRc == 0);
@@ -318,7 +318,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     while ((readRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         readCount++;
     }
-    CHECK(readRc == FDS_NOTFOUND);
+    CHECK(readRc == static_cast<int>(fds::Error::NotFound));
     CHECK(readCount == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -359,7 +359,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
         // data.mv_size contains total size of all values returned
         multipleCount += data.mv_size / sizeof(sval);
     }
-    CHECK(multipleRc == FDS_NOTFOUND);
+    CHECK(multipleRc == static_cast<int>(fds::Error::NotFound));
     CHECK(multipleCount > 0);
 
     fds_cursor_close(cursor);
@@ -380,7 +380,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
         data.mv_data = sval;
 
         const int deleteRc = fds_del(txn, tenv.dbi, &key, &data);
-        if (deleteRc == FDS_NOTFOUND) {
+        if (deleteRc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
             fds_txn_abort(txn);
         } else {
@@ -401,7 +401,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     while ((finalForwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         finalForwardCount++;
     }
-    CHECK(finalForwardRc == FDS_NOTFOUND);
+    CHECK(finalForwardRc == static_cast<int>(fds::Error::NotFound));
     CHECK(finalForwardCount > 0);
 
     // Backward (CursorOp::Prev)
@@ -410,7 +410,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     while ((finalBackwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         finalBackwardCount++;
     }
-    CHECK(finalBackwardRc == FDS_NOTFOUND);
+    CHECK(finalBackwardRc == static_cast<int>(fds::Error::NotFound));
     CHECK(finalBackwardCount > 0);
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND

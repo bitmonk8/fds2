@@ -160,7 +160,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
 
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    CHECK(fds_get(txn, tenv.dbi, &key, &data) == FDS_NOTFOUND);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == static_cast<int>(fds::Error::NotFound));
 
     // key1 and key3 should still exist
     const char *k1 = "key1";
@@ -216,7 +216,7 @@ TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
 
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    CHECK(fds_get(txn, tenv.dbi, &key, &data) == FDS_NOTFOUND);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == static_cast<int>(fds::Error::NotFound));
 
     fds_txn_abort(txn);
 }
@@ -417,7 +417,7 @@ TEST_CASE("CursorOp::Set returns NOTFOUND for non-existent key") {
     key.mv_size = strlen(missing);
     key.mv_data = const_cast<char *>(missing);
 
-    CHECK(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == FDS_NOTFOUND);
+    CHECK(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == static_cast<int>(fds::Error::NotFound));
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
@@ -576,7 +576,7 @@ TEST_CASE("CursorOp::SetRange returns NOTFOUND when no key >= search key") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    CHECK(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetRange) == FDS_NOTFOUND);
+    CHECK(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetRange) == static_cast<int>(fds::Error::NotFound));
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);

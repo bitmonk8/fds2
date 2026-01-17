@@ -61,9 +61,9 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     // First insert should succeed
     REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == 0);
 
-    // Second insert with same key+data should return FDS_KEYEXIST
+    // Second insert with same key+data should return fds::Error::KeyExist
     const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
-    CHECK(rc == FDS_KEYEXIST);
+    CHECK(rc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data with same key should succeed
     char dbuf2[] = "different";
@@ -112,7 +112,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
 
         const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
         // May get duplicates due to random values
-        CHECK((rc == 0 || rc == FDS_KEYEXIST));
+        CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
     fds_cursor_close(cursor);
@@ -175,7 +175,7 @@ TEST_CASE("Deletion of specific duplicates") {
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data3") == 0);
 
     const int rc3 = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
-    CHECK(rc3 == FDS_NOTFOUND);
+    CHECK(rc3 == static_cast<int>(fds::Error::NotFound));
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
@@ -228,7 +228,7 @@ TEST_CASE("Cursor navigation after deletion") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         forward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(forward_count == 11);  // 12 - 1 deleted
 
     // Backward iteration (cursor is unpositioned after forward NOTFOUND)
@@ -239,7 +239,7 @@ TEST_CASE("Cursor navigation after deletion") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(backward_count == 10);
 
     fds_cursor_close(cursor);
@@ -282,7 +282,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
         const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
-        if (rc == FDS_KEYEXIST) {
+        if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
             REQUIRE(rc == 0);
@@ -303,7 +303,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -325,7 +325,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
         fds::val delData = {sizeof(sval), sval};
 
         const int delRc = fds_del(txn, tenv.dbi, &delKey, &delData);
-        if (delRc == FDS_NOTFOUND) {
+        if (delRc == static_cast<int>(fds::Error::NotFound)) {
             deleteCount--;
             fds_txn_abort(txn);
         } else {
@@ -347,7 +347,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Next)) == 0) {
         forward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(forward_count > 0);
 
     // Backward (CursorOp::Prev)
@@ -355,7 +355,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(backward_count > 0);
 
     fds_cursor_close(cursor);

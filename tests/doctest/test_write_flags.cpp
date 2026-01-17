@@ -159,7 +159,7 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val v2 = {strlen(value), const_cast<char*>(value)};
 
         rc = fds_put(txn, te.dbi, &k2, &v2, FDS_APPEND);
-        CHECK(rc == FDS_KEYEXIST); // Returns KEYEXIST when append order violated
+        CHECK(rc == static_cast<int>(fds::Error::KeyExist)); // Returns KeyExist when append order violated
 
         fds_txn_abort(txn);
     }
@@ -234,7 +234,7 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val v2 = {strlen(val2), const_cast<char*>(val2)};
 
         rc = fds_put(txn, te.dbi, &k, &v2, FDS_APPENDDUP);
-        CHECK(rc == FDS_KEYEXIST); // Returns KEYEXIST when append order violated
+        CHECK(rc == static_cast<int>(fds::Error::KeyExist)); // Returns KeyExist when append order violated
 
         fds_txn_abort(txn);
     }

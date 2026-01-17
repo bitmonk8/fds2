@@ -71,9 +71,9 @@ TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
     // First insert should succeed
     REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == 0);
 
-    // Second insert with same data should return FDS_KEYEXIST
+    // Second insert with same data should return fds::Error::KeyExist
     const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-    CHECK(rc == FDS_KEYEXIST);
+    CHECK(rc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data should succeed
     char dbuf2[] = "different";
@@ -125,7 +125,7 @@ TEST_CASE("Sorted duplicate ordering") {
         CHECK(strcmp(static_cast<char *>(data.mv_data), expected[idx]) == 0);
         idx++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(idx == 4);
 
     fds_cursor_close(cursor);
@@ -183,7 +183,7 @@ TEST_CASE("Deletion with key+data specification") {
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data3") == 0);
 
     rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     fds_cursor_close(cursor);
     fds_txn_abort(txn);
@@ -260,7 +260,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         total_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(total_count == 12);  // 3 keys * 4 data values
 
     // Navigate backward with CursorOp::Prev
@@ -270,7 +270,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(backward_count == 12);
 
     fds_cursor_close(cursor);
@@ -314,7 +314,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
-        if (rc == FDS_KEYEXIST) {
+        if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
             REQUIRE(rc == 0);
@@ -335,7 +335,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -361,7 +361,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
         data.mv_data = sval;
 
         const int delRc = fds_del(txn, tenv.dbi, &key, &data);
-        if (delRc == FDS_NOTFOUND) {
+        if (delRc == static_cast<int>(fds::Error::NotFound)) {
             deleteCount--;
             fds_txn_abort(txn);
         } else {
@@ -383,7 +383,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     while ((navRc = fds_cursor_get(navCursor, &key, &data, fds::CursorOp::Next)) == 0) {
         forward_count++;
     }
-    CHECK(navRc == FDS_NOTFOUND);
+    CHECK(navRc == static_cast<int>(fds::Error::NotFound));
     CHECK(forward_count > 0);
 
     // Backward (CursorOp::Prev)
@@ -391,7 +391,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     while ((navRc = fds_cursor_get(navCursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
-    CHECK(navRc == FDS_NOTFOUND);
+    CHECK(navRc == static_cast<int>(fds::Error::NotFound));
     CHECK(backward_count > 0);
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND

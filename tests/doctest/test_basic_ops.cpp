@@ -44,9 +44,9 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
         data.mv_data = sval;
 
         const int putRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (putRc == FDS_KEYEXIST) {
+        if (putRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicates++;
-            // Reset data after FDS_KEYEXIST (may have been modified)
+            // Reset data after fds::Error::KeyExist (may have been modified)
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
         } else {
@@ -97,7 +97,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         entry_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 100);
 
     fds_cursor_close(cursor);
@@ -144,7 +144,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         entry_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 50);
 
     fds_cursor_close(cursor);
@@ -233,7 +233,7 @@ TEST_CASE("Deletion with fds_del") {
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
     const int verifyDelRc = fds_del(txn, tenv.dbi, &key, nullptr);
-    CHECK(verifyDelRc == FDS_NOTFOUND);
+    CHECK(verifyDelRc == static_cast<int>(fds::Error::NotFound));
     fds_txn_abort(txn);
 
     // Verify count
@@ -274,7 +274,7 @@ TEST_CASE("Cursor deletion") {
     int deleted = 0;
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
 
@@ -325,7 +325,7 @@ TEST_CASE("Cursor restart within transaction") {
     // Delete first 50
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == 0);
@@ -336,7 +336,7 @@ TEST_CASE("Cursor restart within transaction") {
     fds::CursorOp op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         restart_count++;
@@ -381,7 +381,7 @@ TEST_CASE("Cursor restart outside transaction") {
 
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == 0);
@@ -398,7 +398,7 @@ TEST_CASE("Cursor restart outside transaction") {
     fds::CursorOp op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         restart_count++;
@@ -448,7 +448,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         data.mv_data = sval;
 
         rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == FDS_KEYEXIST) {
+        if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
@@ -469,7 +469,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -486,7 +486,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         rc = fds_del(txn, tenv.dbi, &key, nullptr);
-        if (rc == FDS_NOTFOUND) {
+        if (rc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
             fds_txn_abort(txn);
         } else {
@@ -504,25 +504,25 @@ TEST_CASE("Full mtest.c workflow replication") {
     // Forward
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     // Last
     rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Last);
-    // May be FDS_NOTFOUND if all entries deleted
-    CHECK((rc == 0 || rc == FDS_NOTFOUND));
+    // May be fds::Error::NotFound if all entries deleted
+    CHECK((rc == 0 || rc == static_cast<int>(fds::Error::NotFound)));
 
     if (rc == 0) {
         // Backward from last
         while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) ==
                0) {
         }
-        CHECK(rc == FDS_NOTFOUND);
+        CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
         // Last/prev sequence
         REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Last) == 0);
         rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev);
         // May succeed or NOTFOUND depending on entry count
-        CHECK((rc == 0 || rc == FDS_NOTFOUND));
+        CHECK((rc == 0 || rc == static_cast<int>(fds::Error::NotFound)));
     }
 
     fds_cursor_close(cursor);
@@ -534,7 +534,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     for (int i = 0; i < 50; i++) {
         rc = fds_cursor_get(cur2, &key, &data, fds::CursorOp::Next);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         REQUIRE(fds_del(txn, tenv.dbi, &key, nullptr) == 0);
@@ -545,7 +545,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cur2, &key, &data, op);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         restart_count++;
@@ -563,7 +563,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
         rc = fds_cursor_get(cursor, &key, &data, op);
-        if (rc == FDS_NOTFOUND)
+        if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         restart_count++;

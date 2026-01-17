@@ -49,7 +49,7 @@ TEST_CASE("Opening sub-database without FDS_CREATE fails") {
 
     // Try to open non-existent database without FDS_CREATE
     const int rc = fds_table_open(txn, "nonexistent", 0, &dbi);
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     fds_txn_abort(txn);
 }
@@ -83,7 +83,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
         data.mv_data = sval;
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == FDS_KEYEXIST) {
+        if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicates++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
@@ -136,7 +136,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         entry_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 100);
 
     fds_cursor_close(cursor);
@@ -179,7 +179,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         entry_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 50);
 
     fds_cursor_close(cursor);
@@ -216,7 +216,7 @@ TEST_CASE("Deletion in named sub-database") {
         data.mv_data = sval;
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == FDS_KEYEXIST) {
+        if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
@@ -238,7 +238,7 @@ TEST_CASE("Deletion in named sub-database") {
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         const int rc = fds_del(txn, tenv.dbi, &delKey, nullptr);
-        if (rc == FDS_NOTFOUND) {
+        if (rc == static_cast<int>(fds::Error::NotFound)) {
             deleted--;
             fds_txn_abort(txn);
         } else {
@@ -360,7 +360,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
         data.mv_data = sval;
 
         const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
-        if (rc == FDS_KEYEXIST) {
+        if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
             data.mv_data = sval;
@@ -382,7 +382,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
     fds_cursor_close(cursor);
@@ -399,7 +399,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
         const int delRc = fds_del(txn, tenv.dbi, &delKey, nullptr);
-        if (delRc == FDS_NOTFOUND) {
+        if (delRc == static_cast<int>(fds::Error::NotFound)) {
             deleteCount--;
             fds_txn_abort(txn);
         } else {
@@ -421,7 +421,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Next)) == 0) {
         forward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     // Backward (CursorOp::Prev) - start from last entry
     const int lastRc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Last);
@@ -430,7 +430,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     while ((rc = fds_cursor_get(cursor, &navKey, &navData, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
-    CHECK(rc == FDS_NOTFOUND);
+    CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(forward_count == backward_count);
 
     fds_cursor_close(cursor);
