@@ -918,7 +918,7 @@ int
 cursor_put_inner(fds::cursor *mc, fds::val *key, fds::val *data,
     unsigned int flags)
 {
-	FDS_db		*env;
+	fds::db		*env;
 	FDS_node	*leaf = nullptr;
 	FDS_page	*fp, *mp, *sub_root = nullptr;
 	uint16_t	fp_flags;

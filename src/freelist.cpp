@@ -68,7 +68,7 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 #endif
 
 	fds::txn* const txn = mc->mc_txn;
-	FDS_db* const env = txn->mt_env;
+	fds::db* const env = txn->mt_env;
 
 	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
 	auto error_guard = make_scope_exit([txn]{
@@ -275,7 +275,7 @@ freelist_save(fds::txn *txn)
 	 * Page numbers cannot disappear from txn->mt_free_pgs[].
 	 */
 	fds::cursor mc;
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	int rc;
 	const int maxfree_1pg = env->me_maxfree_1pg;
 	int more = 1;
@@ -499,7 +499,7 @@ ovpage_free(fds::cursor *mc, FDS_page *mp)
 	fds::txn *const txn = mc->mc_txn;
 	const pgno_t pg = mp->mp_pgno;
 	const unsigned ovpages = mp->mp_pages;
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	const FDS_IDL sl = txn->mt_spill_pgs;
 	const FDS_ID pn = pg << 1;
 

@@ -72,7 +72,7 @@ namespace fds::internal {
 
 /* FDS_pgstate struct now in mdb_txn.h */
 
-/* FDS_db struct now in mdb_env.h */
+/* fds::db struct now in env.h */
 
 /* FDS_ntxn struct now in mdb_txn.h */
 
@@ -296,7 +296,7 @@ public:
 static int
 rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 {
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	FDS_ID3L const tl = txn->mt_rpages;
 	FDS_ID3L const el = env->me_rpages;
 	int retries = 1;

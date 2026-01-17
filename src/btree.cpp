@@ -390,7 +390,7 @@ int
 page_split(fds::cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
-	FDS_db *const env = mc->mc_txn->mt_env;
+	fds::db *const env = mc->mc_txn->mt_env;
 	DKBUF;
 
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];

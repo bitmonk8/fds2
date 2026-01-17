@@ -128,7 +128,7 @@ cursors_close(fds::txn *txn, unsigned merge)
 int
 txn_renew0(fds::txn *txn)
 {
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	FDS_txninfo *const ti = env->me_txns;
 	FDS_meta *meta = nullptr;
 	unsigned int flags = txn->mt_flags;
@@ -491,7 +491,7 @@ void
 dbis_update(fds::txn *txn, int keep)
 {
 	const fds::tid n = txn->mt_numdbs;
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	unsigned char *const tdbflags = txn->mt_dbflags;
 
 	for (int i = static_cast<int>(n); --i >= CORE_DBS;) {
@@ -527,7 +527,7 @@ dbis_update(fds::txn *txn, int keep)
 void
 txn_end(fds::txn *txn, unsigned mode)
 {
-	FDS_db	*const env = txn->mt_env;
+	fds::db	*const env = txn->mt_env;
 #if FDS_DEBUG
 	static const char *const names[] = FDS_END_NAMES;
 #endif
@@ -729,7 +729,7 @@ txn_commit_inner(fds::txn *txn)
 		}
 	}
 
-	FDS_db* env = txn->mt_env;
+	fds::db* env = txn->mt_env;
 
 	if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly))) {
 		txn_end(txn, end_mode);

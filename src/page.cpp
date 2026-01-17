@@ -47,7 +47,7 @@ namespace fds::internal {
 FDS_page *
 page_malloc(fds::txn *txn, unsigned num)
 {
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	FDS_page *ret = env->me_dpages;
 	size_t psize = env->me_psize;
 	size_t sz = psize;
@@ -84,7 +84,7 @@ page_malloc(fds::txn *txn, unsigned num)
 // Public: Only for single pages; overflow pages use dpage_free() instead.
 // Internal: Links page into me_dpages list via mp_next pointer.
 void
-page_free(FDS_db *env, FDS_page *mp)
+page_free(fds::db *env, FDS_page *mp)
 {
 	mp->mp_next = env->me_dpages;
 	VGMEMP_FREE(env, mp);
@@ -95,7 +95,7 @@ page_free(FDS_db *env, FDS_page *mp)
 // Public: Called during transaction cleanup. Single pages go to cache, overflow freed directly.
 // Internal: Checks IS_OVERFLOW and mp_pages to determine handling.
 void
-dpage_free(FDS_db *env, FDS_page *dp)
+dpage_free(fds::db *env, FDS_page *dp)
 {
 	if (!IS_OVERFLOW(dp) || dp->mp_pages == 1) {
 		page_free(env, dp);
@@ -112,7 +112,7 @@ dpage_free(FDS_db *env, FDS_page *dp)
 void
 dlist_free(fds::txn *txn)
 {
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	const FDS_ID2L dl = txn->mt_u.dirty_list;
 	const unsigned n = (unsigned)dl[0].mid;
 
@@ -398,7 +398,7 @@ page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
 int
 page_unspill(fds::txn *txn, FDS_page *mp, FDS_page **ret)
 {
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	const pgno_t pgno = mp->mp_pgno;
 	const pgno_t pn = pgno << 1;
 
@@ -553,7 +553,7 @@ fail:
 int
 page_flush(fds::txn *txn, int keep)
 {
-	FDS_db *const env = txn->mt_env;
+	fds::db *const env = txn->mt_env;
 	FDS_ID2L const dl = txn->mt_u.dirty_list;
 	const unsigned psize = env->me_psize;
 	unsigned j;
@@ -861,7 +861,7 @@ page_get(fds::cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	}
 #else
 	{
-		FDS_db *const env = txn->mt_env;
+		fds::db *const env = txn->mt_env;
 		p = (FDS_page *)(env->me_map + env->me_psize * pgno);
 	}
 #endif
