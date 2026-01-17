@@ -89,49 +89,49 @@ int main(int argc, char *argv[])
 	fds::txn *txn = nullptr;
 	fds::tid dbi = 0;
 
-	int rc = fds_db_create(&env);
+	int rc = fds::db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
-	fds_db_set_max_tables(env, 2);
+	fds::db_set_max_tables(env, 2);
 
-	rc = fds_db_open(env, envname, envflags, 0664);
+	rc = fds::db_open(env, envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	rc = fds_txn_begin(env, nullptr, 0, &txn);
+	rc = fds::txn_begin(env, nullptr, 0, &txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	rc = fds_table_open(txn, subname, 0, &dbi);
+	rc = fds::table_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
-	rc = fds_table_drop(txn, dbi, do_delete);
+	rc = fds::table_drop(txn, dbi, do_delete);
 	if (rc) {
-		fprintf(stderr, "fds_table_drop failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::table_drop failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
-	rc = fds_txn_commit(txn);
+	rc = fds::txn_commit(txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_commit failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::txn_commit failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 	txn = nullptr;
 
 txn_abort:
 	if (txn)
-		fds_txn_abort(txn);
+		fds::txn_abort(txn);
 env_close:
-	fds_db_close(env);
+	fds::db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

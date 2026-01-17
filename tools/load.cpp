@@ -382,30 +382,30 @@ int main(int argc, char *argv[])
 	fds::tid dbi = 0;
 	fds::val prevk;
 
-	int rc = fds_db_create(&env);
+	int rc = fds::db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
-	fds_db_set_max_tables(env, 2);
+	fds::db_set_max_tables(env, 2);
 
 	if (info.me_maxreaders)
-		fds_db_set_max_readers(env, info.me_maxreaders);
+		fds::db_set_max_readers(env, info.me_maxreaders);
 
 	if (info.me_mapsize)
-		fds_db_set_mapsize(env, info.me_mapsize);
+		fds::db_set_mapsize(env, info.me_mapsize);
 
 	if (info.me_mapaddr)
 		envflags |= static_cast<unsigned>(fds::DbFlags::FixedMap);
 
-	rc = fds_db_open(env, envname, envflags, 0664);
+	rc = fds::db_open(env, envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	kbuf.mv_size = fds_db_get_max_keysize(env) * 2 + 2;
+	kbuf.mv_size = fds::db_get_max_keysize(env) * 2 + 2;
 	kbuf.mv_data = malloc(kbuf.mv_size * 2);
 	k0buf.mv_size = kbuf.mv_size;
 	k0buf.mv_data = (char *)kbuf.mv_data + kbuf.mv_size;
@@ -421,27 +421,27 @@ int main(int argc, char *argv[])
 		} else if (!(mode & NOHDR))
 			readhdr();
 
-		rc = fds_txn_begin(env, nullptr, 0, &txn);
+		rc = fds::txn_begin(env, nullptr, 0, &txn);
 		if (rc) {
-			fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 			goto env_close;
 		}
 
-		rc = fds_table_open(txn, subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
+		rc = fds::table_open(txn, subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
 		if (rc) {
-			fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		prevk.mv_size = 0;
 		if (append) {
-			fds_set_compare(txn, dbi, greater);
+			fds::set_compare(txn, dbi, greater);
 			if (flags & static_cast<int>(fds::TableFlags::DupSort))
-				fds_set_dupsort(txn, dbi, greater);
+				fds::set_dupsort(txn, dbi, greater);
 		}
 
-		rc = fds_cursor_open(txn, dbi, &mc);
+		rc = fds::cursor_open(txn, dbi, &mc);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 
@@ -469,61 +469,61 @@ int main(int argc, char *argv[])
 			} else {
 				appflag = 0;
 			}
-			rc = fds_cursor_put(mc, &key, &data, putflags|appflag);
+			rc = fds::cursor_put(mc, &key, &data, putflags|appflag);
 			if (rc == static_cast<int>(fds::Error::KeyExist) && putflags)
 				continue;
 			if (rc) {
-				fprintf(stderr, "%s: line %" Yu ": fds_cursor_put failed, error %d %s\n", prog, lineno, rc, fds_strerror(rc));
+				fprintf(stderr, "%s: line %" Yu ": fds::cursor_put failed, error %d %s\n", prog, lineno, rc, fds::errstr(rc));
 				goto txn_abort;
 			}
 			batch++;
 			if (batch == 100) {
-				rc = fds_txn_commit(txn);
+				rc = fds::txn_commit(txn);
 				if (rc) {
-					fprintf(stderr, "%s: line %" Yu ": txn_commit: %s\n",
-						prog, lineno, fds_strerror(rc));
+					fprintf(stderr, "%s: line %" Yu ": fds::txn_commit: %s\n",
+						prog, lineno, fds::errstr(rc));
 					goto env_close;
 				}
-				rc = fds_txn_begin(env, nullptr, 0, &txn);
+				rc = fds::txn_begin(env, nullptr, 0, &txn);
 				if (rc) {
-					fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
+					fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 					goto env_close;
 				}
-				rc = fds_cursor_open(txn, dbi, &mc);
+				rc = fds::cursor_open(txn, dbi, &mc);
 				if (rc) {
-					fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
+					fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 					goto txn_abort;
 				}
 				if (append) {
 					fds::val k, d;
-					fds_cursor_get(mc, &k, &d, fds::CursorOp::Last);
+					fds::cursor_get(mc, &k, &d, fds::CursorOp::Last);
 					memcpy(prevk.mv_data, k.mv_data, k.mv_size);
 					prevk.mv_size = k.mv_size;
 				}
 				batch = 0;
 			}
 		}
-		rc = fds_txn_commit(txn);
+		rc = fds::txn_commit(txn);
 		txn = nullptr;
 		if (rc) {
-			fprintf(stderr, "%s: line %" Yu ": txn_commit: %s\n",
-				prog, lineno, fds_strerror(rc));
+			fprintf(stderr, "%s: line %" Yu ": fds::txn_commit: %s\n",
+				prog, lineno, fds::errstr(rc));
 			goto env_close;
 		}
 		if (envflags & static_cast<unsigned>(fds::DbFlags::NoSync)) {
-			rc = fds_db_sync(env, 1);
+			rc = fds::db_sync(env, 1);
 			if (rc) {
-				fprintf(stderr, "fds_db_sync failed, error %d %s\n", rc, fds_strerror(rc));
+				fprintf(stderr, "fds::db_sync failed, error %d %s\n", rc, fds::errstr(rc));
 				goto env_close;
 			}
 		}
-		fds_table_close(env, dbi);
+		fds::table_close(env, dbi);
 	}
 
 txn_abort:
-	fds_txn_abort(txn);
+	fds::txn_abort(txn);
 env_close:
-	fds_db_close(env);
+	fds::db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

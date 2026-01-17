@@ -104,14 +104,14 @@ int main(int argc, char *argv[])
 
 	const char *const envname = argv[optind];
 	fds::db *env = nullptr;
-	int rc = fds_db_create(&env);
+	int rc = fds::db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
 	if (alldbs || subname) {
-		fds_db_set_max_tables(env, 4);
+		fds::db_set_max_tables(env, 4);
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
@@ -119,17 +119,17 @@ int main(int argc, char *argv[])
 	fds::tid dbi = 0;
 	fds::stat mst;
 
-	rc = fds_db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
+	rc = fds::db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
 	if (envinfo) {
 		fds::stat envMst;
 		fds::dbinfo mei;
-		(void)fds_db_stat(env, &envMst);
-		(void)fds_db_info(env, &mei);
+		(void)fds::db_stat(env, &envMst);
+		(void)fds::db_info(env, &mei);
 		printf("Environment Info\n");
 		printf("  Map address: %p\n", mei.me_mapaddr);
 		printf("  Map size: %" Yu "\n", mei.me_mapsize);
@@ -143,20 +143,20 @@ int main(int argc, char *argv[])
 
 	if (rdrinfo) {
 		printf("Reader Table Status\n");
-		rc = fds_reader_list(env, (fds::msg_func *)fputs, stdout);
+		rc = fds::reader_list(env, (fds::msg_func *)fputs, stdout);
 		if (rdrinfo > 1) {
 			int dead = 0;
-			fds_reader_check(env, &dead);
+			fds::reader_check(env, &dead);
 			printf("  %d stale readers cleared.\n", dead);
-			rc = fds_reader_list(env, (fds::msg_func *)fputs, stdout);
+			rc = fds::reader_list(env, (fds::msg_func *)fputs, stdout);
 		}
 		if (!(subname || alldbs || freinfo))
 			goto env_close;
 	}
 
-	rc = fds_txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
@@ -167,18 +167,18 @@ int main(int argc, char *argv[])
 
 		printf("Freelist Status\n");
 		fds::cursor *cursor = nullptr;
-		rc = fds_cursor_open(txn, dbi, &cursor);
+		rc = fds::cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		rc = fds_table_stat(txn, dbi, &mst);
+		rc = fds::table_stat(txn, dbi, &mst);
 		if (rc) {
-			fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		prstat(&mst);
-		while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+		while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
 			fds::size_t *iptr = static_cast<fds::size_t *>(data.mv_data);
 			pages += *iptr;
 			if (freinfo > 1) {
@@ -210,19 +210,19 @@ int main(int argc, char *argv[])
 				}
 			}
 		}
-		fds_cursor_close(cursor);
+		fds::cursor_close(cursor);
 		printf("  Free pages: %" Yu "\n", pages);
 	}
 
-	rc = fds_table_open(txn, subname, 0, &dbi);
+	rc = fds::table_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
-	rc = fds_table_stat(txn, dbi, &mst);
+	rc = fds::table_stat(txn, dbi, &mst);
 	if (rc) {
-		fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 	printf("Status of %s\n", subname ? subname : "Main DB");
@@ -231,42 +231,42 @@ int main(int argc, char *argv[])
 	if (alldbs) {
 		fds::val key;
 		fds::cursor *cursor = nullptr;
-		rc = fds_cursor_open(txn, dbi, &cursor);
+		rc = fds::cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		while ((rc = fds_cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
+		while ((rc = fds::cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			char *const str = static_cast<char *>(malloc(key.mv_size+1));
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			fds::tid subDb = 0;
-			rc = fds_table_open(txn, str, 0, &subDb);
+			rc = fds::table_open(txn, str, 0, &subDb);
 			if (rc == 0)
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
-			rc = fds_table_stat(txn, subDb, &mst);
+			rc = fds::table_stat(txn, subDb, &mst);
 			if (rc) {
-				fprintf(stderr, "fds_table_stat failed, error %d %s\n", rc, fds_strerror(rc));
+				fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 				goto txn_abort;
 			}
 			prstat(&mst);
-			fds_table_close(env, subDb);
+			fds::table_close(env, subDb);
 		}
-		fds_cursor_close(cursor);
+		fds::cursor_close(cursor);
 	}
 
 	if (rc == static_cast<int>(fds::Error::NotFound))
 		rc = 0;
 
-	fds_table_close(env, dbi);
+	fds::table_close(env, dbi);
 txn_abort:
-	fds_txn_abort(txn);
+	fds::txn_abort(txn);
 env_close:
-	fds_db_close(env);
+	fds::db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

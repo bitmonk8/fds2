@@ -63,21 +63,21 @@ int main(int argc,char * argv[])
 
 	const char *act = "opening environment";
 	fds::db *env = nullptr;
-	int rc = fds_db_create(&env);
+	int rc = fds::db_create(&env);
 	if (rc == 0) {
-		rc = fds_db_open(env, argv[1], flags, 0600);
+		rc = fds::db_open(env, argv[1], flags, 0600);
 	}
 	if (rc == 0) {
 		act = "copying";
 		if (argc == 2)
-			rc = fds_db_copyfd2(env, FDS_STDOUT, cpflags);
+			rc = fds::db_copyfd2(env, FDS_STDOUT, cpflags);
 		else
-			rc = fds_db_copy2(env, argv[2], cpflags);
+			rc = fds::db_copy2(env, argv[2], cpflags);
 	}
 	if (rc)
 		fprintf(stderr, "%s: %s failed, error %d (%s)\n",
-			progname, act, rc, fds_strerror(rc));
-	fds_db_close(env);
+			progname, act, rc, fds::errstr(rc));
+	fds::db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

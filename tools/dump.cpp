@@ -107,15 +107,15 @@ static void byte(fds::val *v)
 static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 {
 	unsigned int flags = 0;
-	int rc = fds_table_flags(txn, dbi, &flags);
+	int rc = fds::table_flags(txn, dbi, &flags);
 	if (rc) return rc;
 
 	fds::stat ms;
-	rc = fds_table_stat(txn, dbi, &ms);
+	rc = fds::table_stat(txn, dbi, &ms);
 	if (rc) return rc;
 
 	fds::dbinfo info;
-	rc = fds_db_info(fds_txn_db(txn), &info);
+	rc = fds::db_info(fds::txn_db(txn), &info);
 	if (rc) return rc;
 
 	printf("VERSION=3\n");
@@ -139,11 +139,11 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 	printf("HEADER=END\n");
 
 	fds::cursor *mc = nullptr;
-	rc = fds_cursor_open(txn, dbi, &mc);
+	rc = fds::cursor_open(txn, dbi, &mc);
 	if (rc) return rc;
 
 	fds::val key, data;
-	while ((rc = fds_cursor_get(mc, &key, &data, fds::CursorOp::Next) == 0)) {
+	while ((rc = fds::cursor_get(mc, &key, &data, fds::CursorOp::Next) == 0)) {
 		if (gotsig) {
 			rc = EINTR;
 			break;
@@ -248,31 +248,31 @@ int main(int argc, char *argv[])
 	fds::txn *txn = nullptr;
 	fds::tid dbi = 0;
 
-	int rc = fds_db_create(&env);
+	int rc = fds::db_create(&env);
 	if (rc) {
-		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
 	if (alldbs || subname) {
-		fds_db_set_max_tables(env, 2);
+		fds::db_set_max_tables(env, 2);
 	}
 
-	rc = fds_db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
+	rc = fds::db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
-		fprintf(stderr, "fds_db_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	rc = fds_txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
 	if (rc) {
-		fprintf(stderr, "fds_txn_begin failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	rc = fds_table_open(txn, subname, 0, &dbi);
+	rc = fds::table_open(txn, subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "fds_table_open failed, error %d %s\n", rc, fds_strerror(rc));
+		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
@@ -281,12 +281,12 @@ int main(int argc, char *argv[])
 		fds::val key;
 		int count = 0;
 
-		rc = fds_cursor_open(txn, dbi, &cursor);
+		rc = fds::cursor_open(txn, dbi, &cursor);
 		if (rc) {
-			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
+			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		while ((rc = fds_cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
+		while ((rc = fds::cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
 			char *str;
 			fds::tid db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))
@@ -295,7 +295,7 @@ int main(int argc, char *argv[])
 			str = (char *)malloc(key.mv_size+1);
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			rc = fds_table_open(txn, str, 0, &db2);
+			rc = fds::table_open(txn, str, 0, &db2);
 			if (rc == 0) {
 				if (list) {
 					printf("%s\n", str);
@@ -305,12 +305,12 @@ int main(int argc, char *argv[])
 					if (rc)
 						break;
 				}
-				fds_table_close(env, db2);
+				fds::table_close(env, db2);
 			}
 			free(str);
 			if (rc) continue;
 		}
-		fds_cursor_close(cursor);
+		fds::cursor_close(cursor);
 		if (!count) {
 			fprintf(stderr, "%s: %s does not contain multiple databases\n", prog, envname);
 			rc = static_cast<int>(fds::Error::NotFound);
@@ -321,13 +321,13 @@ int main(int argc, char *argv[])
 		rc = dumpit(txn, dbi, subname);
 	}
 	if (rc && rc != static_cast<int>(fds::Error::NotFound))
-		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds_strerror(rc));
+		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds::errstr(rc));
 
-	fds_table_close(env, dbi);
+	fds::table_close(env, dbi);
 txn_abort:
-	fds_txn_abort(txn);
+	fds::txn_abort(txn);
 env_close:
-	fds_db_close(env);
+	fds::db_close(env);
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

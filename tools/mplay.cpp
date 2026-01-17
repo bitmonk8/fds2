@@ -26,7 +26,7 @@
 #define E(expr) CHECK((rc = (expr)) == 0, #expr)
 #define RES(err, expr) ((rc = expr) == (err) || (CHECK(!rc, #expr), 0))
 #define CHECK(test, msg) ((test) ? (void)0 : ((void)fprintf(stderr, \
-	"%s:%d: %s: %s\n", __FILE__, __LINE__, msg, fds_strerror(rc)), abort()))
+	"%s:%d: %s: %s\n", __FILE__, __LINE__, msg, fds::errstr(rc)), abort()))
 
 #define SCMP(s)	s, (sizeof(s)-1)
 char inbuf[8192];
@@ -243,7 +243,7 @@ static crspair *findcrs(void *tcrs)
 static void delcrs(void *tcrs)
 {
 	crspair *const cp = findcrs(tcrs);
-	fds_cursor_close(cp->rcrs);
+	fds::cursor_close(cp->rcrs);
 	for (int i = cp - lasttxn->cursors; i < lasttxn->ncursors - 1; i++)
 		lasttxn->cursors[i] = lasttxn->cursors[i+1];
 	lasttxn->ncursors--;
@@ -264,20 +264,20 @@ void child()
 			void *tenv = NULL;
 			fds::db *renv = NULL;
 			sscanf(ptr+SOFF("fds_db_create"), "%p", &tenv);
-			E(fds_db_create(&renv));
+			E(fds::db_create(&renv));
 			addenv(tenv, renv);
 		} else if (!strncmp(ptr, SCMP("fds_db_set_max_tables"))) {
 			void *tenv = NULL;
 			unsigned int maxdbs = 0;
 			sscanf(ptr+SOFF("fds_db_set_max_tables"), "%p, %u", &tenv, &maxdbs);
 			envpair *const ep = findenv(tenv);
-			E(fds_db_set_max_tables(ep->renv, maxdbs));
+			E(fds::db_set_max_tables(ep->renv, maxdbs));
 		} else if (!strncmp(ptr, SCMP("fds_db_set_mapsize"))) {
 			void *tenv = NULL;
 			fds::size_t mapsize = 0;
 			sscanf(ptr+SOFF("fds_db_set_mapsize"), "%p, %"FDS_SCNy(u), &tenv, &mapsize);
 			envpair *const ep = findenv(tenv);
-			E(fds_db_set_mapsize(ep->renv, mapsize));
+			E(fds::db_set_mapsize(ep->renv, mapsize));
 		} else if (!strncmp(ptr, SCMP("fds_db_open"))) {
 			void *tenv = NULL;
 			int len = 0;
@@ -289,9 +289,9 @@ void child()
 			*ptr++ = '\0';
 			sscanf(ptr, "%u, %o", &flags, &mode);
 			envpair *const ep = findenv(tenv);
-			E(fds_db_open(ep->renv, path, flags, mode));
+			E(fds::db_open(ep->renv, path, flags, mode));
 			if (!maxkey) {
-				maxkey = fds_db_get_max_keysize(ep->renv);
+				maxkey = fds::db_get_max_keysize(ep->renv);
 				kbuf = malloc(maxkey+2);
 				dbuf = malloc(maxkey+2);
 				dbufsize = maxkey;
@@ -300,7 +300,7 @@ void child()
 			void *tenv = NULL;
 			sscanf(ptr+SOFF("fds_db_close"), "%p", &tenv);
 			envpair *const ep = findenv(tenv);
-			fds_db_close(ep->renv);
+			fds::db_close(ep->renv);
 			delenv(ep);
 			if (!nenvs)	/* if no other envs left, this process is done */
 				break;
@@ -311,19 +311,19 @@ void child()
 			fds::txn *rtxn = NULL;
 			sscanf(ptr+SOFF("fds_txn_begin"), "%p, %*p, %u = %p", &tenv, &flags, &ttxn);
 			envpair *const ep = findenv(tenv);
-			E(fds_txn_begin(ep->renv, NULL, flags, &rtxn));
+			E(fds::txn_begin(ep->renv, NULL, flags, &rtxn));
 			addtxn(tenv, ttxn, rtxn);
 		} else if (!strncmp(ptr, SCMP("fds_txn_commit"))) {
 			void *ttxn = NULL;
 			sscanf(ptr+SOFF("fds_txn_commit"), "%p", &ttxn);
 			txnpair *const tp = findtxn(ttxn);
-			E(fds_txn_commit(tp->rtxn));
+			E(fds::txn_commit(tp->rtxn));
 			deltxn(tp);
 		} else if (!strncmp(ptr, SCMP("fds_txn_abort"))) {
 			void *ttxn = NULL;
 			sscanf(ptr+SOFF("fds_txn_abort"), "%p", &ttxn);
 			txnpair *const tp = findtxn(ttxn);
-			fds_txn_abort(tp->rtxn);
+			fds::txn_abort(tp->rtxn);
 			deltxn(tp);
 		} else if (!strncmp(ptr, SCMP("fds_table_open"))) {
 			void *ttxn = NULL;
@@ -339,13 +339,13 @@ void child()
 				dbname = NULL;
 			sscanf(ptr, "%u = %u", &flags, &tdbi);
 			txnpair *const tp = findtxn(ttxn);
-			E(fds_table_open(tp->rtxn, dbname, flags, &dbi));
+			E(fds::table_open(tp->rtxn, dbname, flags, &dbi));
 		} else if (!strncmp(ptr, SCMP("fds_table_close"))) {
 			void *tenv = NULL;
 			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("fds_table_close"), "%p, %u", &tenv, &tdbi);
 			envpair *const ep = findenv(tenv);
-			fds_table_close(ep->renv, tdbi);
+			fds::table_close(ep->renv, tdbi);
 		} else if (!strncmp(ptr, SCMP("fds_cursor_open"))) {
 			void *ttxn = NULL;
 			void *tcrs = NULL;
@@ -353,7 +353,7 @@ void child()
 			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("fds_cursor_open"), "%p, %u = %p", &ttxn, &tdbi, &tcrs);
 			txnpair *const tp = findtxn(ttxn);
-			E(fds_cursor_open(tp->rtxn, tdbi, &rcrs));
+			E(fds::cursor_open(tp->rtxn, tdbi, &rcrs));
 			addcrs(tp, tcrs, rcrs);
 		} else if (!strncmp(ptr, SCMP("fds_cursor_close"))) {
 			void *tcrs = NULL;
@@ -386,16 +386,16 @@ void child()
 				data.mv_data = dbuf;
 				ptr += data.mv_size * 2 + 2;
 			} else {
-				sprintf(dbuf, "%09ld", (long)fds_txn_id(lasttxn->rtxn));
+				sprintf(dbuf, "%09ld", (long)fds::txn_id(lasttxn->rtxn));
 			}
 			sscanf(ptr+1, "%u", &flags);
-			E(fds_cursor_put(cp->rcrs, &key, &data, flags));
+			E(fds::cursor_put(cp->rcrs, &key, &data, flags));
 		} else if (!strncmp(ptr, SCMP("fds_cursor_del"))) {
 			void *tcrs = NULL;
 			unsigned int flags = 0;
 			sscanf(ptr+SOFF("fds_cursor_del"), "%p, %u", &tcrs, &flags);
 			crspair *const cp = findcrs(tcrs);
-			E(fds_cursor_del(cp->rcrs, flags));
+			E(fds::cursor_del(cp->rcrs, flags));
 		} else if (!strncmp(ptr, SCMP("fds_put"))) {
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;
@@ -418,11 +418,11 @@ void child()
 				inhex(ptr+1, dbuf);
 				ptr += data.mv_size * 2 + 2;
 			} else {
-				sprintf(dbuf, "%09ld", (long)fds_txn_id(tp->rtxn));
+				sprintf(dbuf, "%09ld", (long)fds::txn_id(tp->rtxn));
 			}
 			data.mv_data = dbuf;
 			sscanf(ptr+1, "%u", &flags);
-			RES(static_cast<int>(fds::Error::KeyExist),fds_put(tp->rtxn, tdbi, &key, &data, flags));
+			RES(static_cast<int>(fds::Error::KeyExist),fds::put(tp->rtxn, tdbi, &key, &data, flags));
 		} else if (!strncmp(ptr, SCMP("fds_del"))) {
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;
@@ -443,10 +443,10 @@ void child()
 			if (*ptr == '[') {
 				inhex(ptr+1, dbuf);
 			} else {
-				sprintf(dbuf, "%09ld", (long)fds_txn_id(tp->rtxn));
+				sprintf(dbuf, "%09ld", (long)fds::txn_id(tp->rtxn));
 			}
 			data.mv_data = dbuf;
-			RES(static_cast<int>(fds::Error::NotFound),fds_del(tp->rtxn, tdbi, &key, &data));
+			RES(static_cast<int>(fds::Error::NotFound),fds::del(tp->rtxn, tdbi, &key, &data));
 		}
 		write(1, "\n", 1);
 	}
