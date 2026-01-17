@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Central dispatcher for FDS operations, consolidating core functionality that spans multiple subsystems. Contains implementations for key/value comparison dispatch, page memory management (allocation, deallocation, copy-on-write), node operations within pages (search, add, delete), cursor support for duplicate keys (xcursor initialization), and the public API entry points (`fds_get`, `fds_put`, `fds_del`). This module coordinates page management, node manipulation, and B-tree operations by delegating to specialized modules while maintaining the core execution flow.
+Central dispatcher for FDS operations, consolidating core functionality that spans multiple subsystems. Contains implementations for key/value comparison dispatch, page memory management (allocation, deallocation, copy-on-write), node operations within pages (search, add, delete), cursor support for duplicate keys (xcursor initialization), and the public API entry points (`get`, `put`, `del`). This module coordinates page management, node manipulation, and B-tree operations by delegating to specialized modules while maintaining the core execution flow.
 
 ## Public
 
@@ -10,11 +10,11 @@ Central dispatcher for FDS operations, consolidating core functionality that spa
 
 | Function | Purpose |
 |----------|---------|
-| `fds_cmp(txn, dbi, a, b)` | Compare two keys using the database's comparison function |
-| `fds_dcmp(txn, dbi, a, b)` | Compare two data items using the database's data comparison function |
-| `fds_get(txn, dbi, key, data)` | Retrieve data for a key from a database |
-| `fds_put(txn, dbi, key, data, flags)` | Store a key/data pair in a database |
-| `fds_del(txn, dbi, key, data)` | Delete a key/data pair from a database |
+| `cmp(txn, dbi, a, b)` | Compare two keys using the database's comparison function |
+| `dcmp(txn, dbi, a, b)` | Compare two data items using the database's data comparison function |
+| `get(txn, dbi, key, data)` | Retrieve data for a key from a database |
+| `put(txn, dbi, key, data, flags)` | Store a key/data pair in a database |
+| `del(txn, dbi, key, data)` | Delete a key/data pair from a database |
 
 ### Page Operations
 
@@ -60,15 +60,15 @@ Central dispatcher for FDS operations, consolidating core functionality that spa
 FDS_val key, data;
 key.mv_data = "mykey";
 key.mv_size = 5;
-rc = fds_get(txn, dbi, &key, &data);
+rc = fds::get(txn, dbi, &key, &data);
 
 // Insert key/value
 data.mv_data = "myvalue";
 data.mv_size = 7;
-rc = fds_put(txn, dbi, &key, &data, 0);
+rc = fds::put(txn, dbi, &key, &data, 0);
 
 // Delete entry
-rc = fds_del(txn, dbi, &key, NULL);
+rc = fds::del(txn, dbi, &key, NULL);
 ```
 
 ### Return Values

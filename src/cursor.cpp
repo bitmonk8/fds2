@@ -6,12 +6,12 @@
 // Functions implemented here:
 // - cursor_pop, cursor_push, cursor_sibling
 // - cursor_next, cursor_prev, cursor_set
-// - cursor_first, cursor_last, fds_cursor_get
-// - cursor_touch, cursor_put_inner, fds_cursor_put
-// - cursor_del_inner, fds_cursor_del, cursor_del0
-// - cursor_init, fds_cursor_open, fds_cursor_renew
-// - fds_cursor_count, fds_cursor_close
-// - fds_cursor_txn, fds_cursor_tid
+// - cursor_first, cursor_last, cursor_get
+// - cursor_touch, cursor_put_inner, cursor_put
+// - cursor_del_inner, cursor_del, cursor_del0
+// - cursor_init, cursor_open, cursor_renew
+// - cursor_count, cursor_close
+// - cursor_txn, cursor_tid
 // - cursor_unref, cursor_chk
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -1594,7 +1594,7 @@ cursor_del(cursor *mc, unsigned int flags)
 
 namespace fds::internal {
 
-// Complete a delete operation started by fds_cursor_del().
+// Complete a delete operation started by cursor_del().
 // Purpose: Finalize node deletion, rebalance tree, and adjust other cursors
 // Public: Returns 0 on success or error; sets CursorFlags::Del flag on affected cursors
 // Internal: Calls node_del then rebalance; updates sibling cursor positions
@@ -1705,7 +1705,7 @@ cursor_del0(fds::cursor *mc)
 
 // Initialize a cursor for a given transaction and database.
 // Purpose: Set up cursor structure for database access within transaction
-// Public: Not directly called; use fds_cursor_open for public API
+// Public: Not directly called; use cursor_open for public API
 // Internal: Links to txn arrays (dbs, dbxs, dbflags); sets up xcursor for DUPSORT; handles stale DBs
 void
 cursor_init(fds::cursor *mc, fds::txn *txn, fds::tid dbi, FDS_xcursor *mx)

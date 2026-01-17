@@ -58,7 +58,7 @@ errstr(int err)
 {
 #ifdef _WIN32
 	// HACK: pad 4KB on stack over the buf. Return system msgs in buf.
-	// This works as long as no function between the call to fds_strerror
+	// This works as long as no function between the call to strerror
 	// and the actual use of the message uses more than 4K of stack.
 #define MSGSIZE	1024
 #define PADSIZE	4096

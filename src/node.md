@@ -43,7 +43,7 @@ Provides B-tree node structures and operations for key-value storage within FDS 
 
 **Binary Search Algorithm (`mdb_node_search`):**
 - `low` starts at 0 for leaf pages, 1 for branch pages (branch has implicit left pointer)
-- For integer keys on branch pages, uses optimized `fds_cmp_int`/`fds_cmp_long` instead of `fds_cmp_cint`
+- For integer keys on branch pages, uses optimized `cmp_int`/`cmp_long` instead of `cmp_cint`
 - Returns NULL if no entry >= search key exists
 - Sets `mc_ki[mc_top]` to the found/insertion index
 - LEAF2 pages: keys accessed via `LEAF2KEY()`, node pointer is fake
@@ -62,7 +62,7 @@ Provides B-tree node structures and operations for key-value storage within FDS 
 **Dependencies:**
 - `internal.h` - Core types (`FDS_val`, `pgno_t`, `indx_t`)
 - `page.h` - Page structures (`FDS_page`, `NUMKEYS`, `IS_LEAF`, etc.)
-- Uses: `page_get()`, `fds_cmp_*()` comparison functions
+- Uses: `page_get()`, `cmp_*()` comparison functions
 
 **Invariants:**
 - All cursors in transaction must be adjusted when nodes move

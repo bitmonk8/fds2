@@ -61,7 +61,7 @@ int cmp_memnr(const fds::val *a, const fds::val *b);
  * Error Strings
  *============================================================================*/
 
-/* fds_strerror() is declared in fds.h as part of the public API */
+/* strerror() is declared in fds.h as part of the public API */
 
 /*============================================================================
  * Assertion Macros

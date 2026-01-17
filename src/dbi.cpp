@@ -41,7 +41,7 @@ char *dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf);
 /*============================================================================
  * Cursor Tracking Macro
  *
- * This macro is used during fds_table_open to track temporary cursors.
+ * This macro is used during table_open to track temporary cursors.
  * It's also defined in core.cpp for use by btree.cpp.
  *============================================================================*/
 
@@ -54,7 +54,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Initialize key and data comparison functions based on database flags
-// Public: Called automatically by fds_table_open; user can override with fds_set_compare/dupsort
+// Public: Called automatically by table_open; user can override with set_compare/set_dupsort
 // Internal: Maps REVERSEKEY->cmp_memnr, INTEGERKEY->cmp_cint, default->cmp_memn
 void
 default_cmp(fds::txn *txn, fds::tid dbi)
@@ -298,7 +298,7 @@ int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 }
 
 // Purpose: Set context pointer passed to relocation callback
-// Public: Returns fds::Error::Success or EINVAL; used with fds_set_relfunc
+// Public: Returns fds::Error::Success or EINVAL; used with set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
 int set_relctx(txn *txn, tid dbi, void *ctx)
 {
@@ -318,7 +318,7 @@ int set_relctx(txn *txn, tid dbi, void *ctx)
 namespace fds::internal {
 
 // Purpose: Traverse database B-tree and add all pages to free list for reuse
-// Public: Returns fds::Error::Success or error; used internally by fds_table_drop
+// Public: Returns fds::Error::Success or error; used internally by table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
 table_drop0(fds::cursor *mc, int subs)
@@ -508,7 +508,7 @@ int table_drop(txn *txn, tid dbi, int del)
 namespace fds::internal {
 
 // Purpose: Internal delete implementation for single key or key+data deletion
-// Public: Returns fds::Error::Success, fds::Error::NotFound, or error; used by fds_del and fds_table_drop
+// Public: Returns fds::Error::Success, fds::Error::NotFound, or error; used by del and table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
 del0(fds::txn *txn, fds::tid dbi,

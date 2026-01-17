@@ -36,7 +36,7 @@ Comments are placed at **definitions** (not declarations):
 // Purpose: Brief description of what this function does
 // Public: How callers should use it, constraints, return semantics
 // Internal: Implementation approach, edge cases, performance notes
-int fds_db_open(...) {
+int db_open(...) {
 ```
 
 **Types/Fields/Globals (purpose only):**
@@ -287,30 +287,30 @@ Skip comments when:
 ### Transaction Lifecycle
 
 ```
-fds_txn_begin() → FDS_txn created
+txn_begin() → FDS_txn created
     ├── Read-only: registers in reader table (lock.h)
     └── Read-write: acquires write lock, copies meta
 
-fds_txn_commit() → changes persisted
+txn_commit() → changes persisted
     ├── freelist_save() - record freed pages
     ├── page_flush() - write dirty pages
-    └── fds_db_sync() - fsync to disk
+    └── db_sync() - fsync to disk
 
-fds_txn_abort() → changes discarded
+txn_abort() → changes discarded
     └── Free dirty pages, release locks
 ```
 
 ### Cursor Operations
 
 ```
-fds_cursor_open() → FDS_cursor created
+cursor_open() → FDS_cursor created
     │
-fds_cursor_get(CursorOp::Set/CursorOp::First/etc)
+cursor_get(CursorOp::Set/CursorOp::First/etc)
     ├── page_search() [page.cpp]
     │   └── node_search() - binary search in page
     └── Position updated in mc_pg[], mc_ki[]
 
-fds_cursor_put()
+cursor_put()
     ├── cursor_touch() - CoW dirty pages
     ├── node_add() - insert node
     └── page_split() [btree.cpp] if full
@@ -337,8 +337,8 @@ Enable with `FDS_DEBUG` compile flag:
 
 | Symptom | Likely Cause | Check |
 |---------|--------------|-------|
-| `fds::Error::MapFull` | Database file at mapsize limit | Increase `fds_db_set_mapsize()` |
+| `fds::Error::MapFull` | Database file at mapsize limit | Increase `db_set_mapsize()` |
 | `fds::Error::TxnFull` | Too many dirty pages | Commit more frequently |
 | `fds::Error::ReadersFull` | Reader table exhausted | Check for leaked read txns |
 | `fds::Error::BadTxn` | Using aborted/committed txn | Transaction lifecycle |
-| Stale readers | Crashed process left reader slot | Run `fds_reader_check()` |
+| Stale readers | Crashed process left reader slot | Run `reader_check()` |

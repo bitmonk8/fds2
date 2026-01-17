@@ -334,7 +334,7 @@ again:
 }
 
 // Purpose: Copy environment with compaction, removing free pages and defragmenting data
-// Public: Called via fds_db_copyfd2 with FDS_CP_COMPACT flag; produces minimal-size copy
+// Public: Called via db_copyfd2 with FDS_CP_COMPACT flag; produces minimal-size copy
 // Internal: Spawns writer thread, traverses B-tree via db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 int ESECT
@@ -471,7 +471,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 }
 
 // Purpose: Copy environment as-is without compaction, preserving free pages and layout
-// Public: Called via fds_db_copyfd2 without FDS_CP_COMPACT; fast but preserves fragmentation
+// Public: Called via db_copyfd2 without FDS_CP_COMPACT; fast but preserves fragmentation
 // Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
 //   uses MAX_WRITE chunks to handle platform write size limits
 int ESECT

@@ -9,15 +9,15 @@ Provides cursor-based navigation and modification of B-tree databases. Cursors m
 - `CursorFlags`: Enum class for cursor state flags (Initialized, Eof, Sub, Del, Untrack, WriteMap, OrigRdOnly)
 
 **Key Functions (declared in fds.h):**
-- `fds_cursor_open(txn, dbi, &cursor)`: Create cursor for database, returns 0 on success or error
-- `fds_cursor_close(cursor)`: Free cursor resources, removes from transaction tracking
-- `fds_cursor_renew(txn, cursor)`: Reuse cursor with new read-only transaction
-- `fds_cursor_get(cursor, &key, &data, op)`: Retrieve data using cursor operation (CursorOp::First, CursorOp::Next, CursorOp::Set, etc.)
-- `fds_cursor_put(cursor, &key, &data, flags)`: Store data at cursor position
-- `fds_cursor_del(cursor, flags)`: Delete current item, optionally all duplicates (FDS_NODUPDATA)
-- `fds_cursor_count(cursor, &count)`: Get duplicate count for current key (DUPSORT only)
-- `fds_cursor_txn(cursor)`: Get transaction handle
-- `fds_cursor_tid(cursor)`: Get database handle
+- `cursor_open(txn, dbi, &cursor)`: Create cursor for database, returns 0 on success or error
+- `cursor_close(cursor)`: Free cursor resources, removes from transaction tracking
+- `cursor_renew(txn, cursor)`: Reuse cursor with new read-only transaction
+- `cursor_get(cursor, &key, &data, op)`: Retrieve data using cursor operation (CursorOp::First, CursorOp::Next, CursorOp::Set, etc.)
+- `cursor_put(cursor, &key, &data, flags)`: Store data at cursor position
+- `cursor_del(cursor, flags)`: Delete current item, optionally all duplicates (FDS_NODUPDATA)
+- `cursor_count(cursor, &count)`: Get duplicate count for current key (DUPSORT only)
+- `cursor_txn(cursor)`: Get transaction handle
+- `cursor_tid(cursor)`: Get database handle
 
 **Usage Constraints:**
 - Cursor must be opened within active transaction

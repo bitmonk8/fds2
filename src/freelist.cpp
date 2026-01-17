@@ -264,7 +264,7 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 }
 
 // Purpose: Persist transaction's freed pages to the freeDB during commit.
-// Public: Called by fds_txn_commit(). Must complete before meta page update.
+// Public: Called by txn_commit(). Must complete before meta page update.
 // Internal: Iterates until stable (writing may require page allocation which changes freelist).
 //   Handles loose pages, mt_free_pgs, and me_pghead. Deletes consumed freeDB records.
 int

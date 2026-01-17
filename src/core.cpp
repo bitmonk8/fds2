@@ -64,8 +64,8 @@
 
 // Bring internal namespace types into scope for implementation.
 // Types like pgno_t, txnid_t, FDS_page, FDS_node, etc. are defined in
-// fds::internal namespace. Public API functions (fds_cmp, fds_get, fds_put,
-// fds_del, etc.) remain at global scope as they are part of the public interface.
+// fds::internal namespace. Public API functions (cmp, get, put,
+// del, etc.) are in namespace fds as part of the public interface.
 using namespace fds::internal;
 
 namespace fds::internal {
@@ -80,14 +80,14 @@ namespace fds::internal {
 
 /* TXN_DBI_EXIST and TXN_DBI_CHANGED macros now in txn.h */
 
-/* fds_page_alloc declared in freelist.h */
-/* fds_page_new now declared in page.h */
-/* fds_page_touch now declared in page.h */
+/* page_alloc declared in freelist.h */
+/* page_new now declared in page.h */
+/* page_touch now declared in page.h */
 
 /* FDS_END_* constants and enum now in txn.h */
-/* fds_txn_end declared in txn.h */
+/* txn_end declared in txn.h */
 
-/* fds_page_get now declared in page.h */
+/* page_get now declared in page.h */
 /* page_search_root now declared in page.h */
 /* FDS_PS_* macros now in page.h */
 /* page_search now declared in page.h */
@@ -95,8 +95,8 @@ namespace fds::internal {
 /* FDS_SPLIT_REPLACE now in page.h */
 /* page_split now declared in btree.h */
 
-/* fds_db_write_meta now in env.cpp */
-/* db_open2, fds_db_open, db_close0, fds_db_close now in env.cpp */
+/* db_write_meta now in env.cpp */
+/* db_open2, db_open, db_close0, db_close now in env.cpp */
 
 /* Node function declarations are in node.h */
 
@@ -113,9 +113,9 @@ namespace fds::internal {
 
 /* Windows security globals (fds_null_sd, fds_all_sa, fds_sec_inited) now in env.cpp */
 
-/* fds_version() now in env.cpp */
+/* version() now in env.cpp */
 
-/* Error strings and fds_strerror() are in util.cpp */
+/* Error strings and strerror() are in util.cpp */
 
 /* Assert macros are in util.h */
 /* assert_fail() now in env.cpp */
@@ -128,7 +128,7 @@ namespace fds::internal {
 namespace fds {
 
 // Purpose: Compare two key values using the database's configured key comparison function.
-// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via fds_set_compare() or default.
+// Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via set_compare() or default.
 // Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
 int
 cmp(txn *txn, tid dbi, const val *a, const val *b)
@@ -138,7 +138,7 @@ cmp(txn *txn, tid dbi, const val *a, const val *b)
 
 // Purpose: Compare two data values using the database's configured data comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Database must have TableFlags::DupSort flag. Uses custom comparator
-//   set via fds_set_dupsort() or default lexicographic.
+//   set via set_dupsort() or default lexicographic.
 // Internal: Special handling for TableFlags::IntegerDup: switches to cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
@@ -171,37 +171,37 @@ page_unref(fds::txn *txn, FDS_page *mp)
 }
 #endif /* FDS_VL32 */
 /* FDS_CURSOR_UNREF macro now in cursor.h */
-/* fds_find_oldest now in freelist.cpp */
-/* fds_page_alloc now in freelist.cpp */
+/* find_oldest now in freelist.cpp */
+/* page_alloc now in freelist.cpp */
 
-/* fds_db_sync0 now in env.cpp */
-/* fds_db_sync now in env.cpp */
+/* db_sync0 now in env.cpp */
+/* db_sync now in env.cpp */
 
 /* cursor_shadow now in txn.cpp */
-/* fds_cursors_close now in txn.cpp */
+/* cursors_close now in txn.cpp */
 
 /* Pidlock_op enum and reader_pid() now in env.h/cpp */
 
-/* fds_txn_renew0 now in txn.cpp */
-/* fds_txn_renew now in txn.cpp */
-/* fds_txn_begin now in txn.cpp */
-/* fds_txn_db now in txn.cpp */
-/* fds_txn_id now in txn.cpp */
-/* fds_dbis_update now in txn.cpp */
-/* fds_txn_end now in txn.cpp */
-/* fds_txn_reset now in txn.cpp */
-/* fds_txn_abort_inner now in txn.cpp */
-/* fds_txn_abort now in txn.cpp */
-/* fds_freelist_save now in freelist.cpp */
+/* txn_renew0 now in txn.cpp */
+/* txn_renew now in txn.cpp */
+/* txn_begin now in txn.cpp */
+/* txn_db now in txn.cpp */
+/* txn_id now in txn.cpp */
+/* dbis_update now in txn.cpp */
+/* txn_end now in txn.cpp */
+/* txn_reset now in txn.cpp */
+/* txn_abort_inner now in txn.cpp */
+/* txn_abort now in txn.cpp */
+/* freelist_save now in freelist.cpp */
 
-/* fds_txn_commit_inner now in txn.cpp */
-/* fds_txn_commit now in txn.cpp */
+/* txn_commit_inner now in txn.cpp */
+/* txn_commit now in txn.cpp */
 
-/* fds_db_read_header now in env.cpp */
-/* fds_db_init_meta0 now in env.cpp */
-/* fds_db_init_meta now in env.cpp */
-/* fds_db_write_meta now in env.cpp */
-/* fds_db_pick_meta now in env.cpp */
+/* db_read_header now in env.cpp */
+/* db_init_meta0 now in env.cpp */
+/* db_init_meta now in env.cpp */
+/* db_write_meta now in env.cpp */
+/* db_pick_meta now in env.cpp */
 
 /* Comparison function implementations are in util.cpp */
 
@@ -550,8 +550,8 @@ rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 } // anonymous namespace
 #endif
 
-/* fds_page_get now in page.cpp */
-/* fds_ovpage_free now in freelist.cpp */
+/* page_get now in page.cpp */
+/* ovpage_free now in freelist.cpp */
 
 /* node_read now in node.cpp */
 
@@ -594,10 +594,10 @@ get(txn *txn, tid dbi, val *key, val *data)
 
 namespace fds::internal {
 
-/* fds_page_new now in page.cpp */
+/* page_new now in page.cpp */
 
-/* fds_leaf_size now in node.cpp */
-/* fds_branch_size now in node.cpp */
+/* leaf_size now in node.cpp */
+/* branch_size now in node.cpp */
 /* node_add now in node.cpp */
 /* node_del now in node.cpp */
 /* node_shrink now in node.cpp */
@@ -726,7 +726,7 @@ xcursor_init2(fds::cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 		mx->mx_db.md_root));
 }
 
-/* fds_update_key now in node.cpp */
+/* update_key now in node.cpp */
 /* node_move now in node.cpp */
 
 } // namespace fds::internal
@@ -798,15 +798,15 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 
 } // namespace fds
 
-/* Copy functions (fds_copy struct, db_copythr, db_cthr_toggle,
- * db_cwalk, db_copyfd1, db_copyfd0, fds_db_copyfd2,
- * fds_db_copyfd, fds_db_copy2, fds_db_copy) now in copy.cpp */
+/* Copy functions (copy struct, db_copythr, db_cthr_toggle,
+ * db_cwalk, db_copyfd1, db_copyfd0, db_copyfd2,
+ * db_copyfd, db_copy2, db_copy) now in copy.cpp */
 
-/* table_stat0, fds_db_stat, fds_db_info now in env.cpp */
+/* table_stat0, db_stat, db_info now in env.cpp */
 
-/* DBI functions (default_cmp, fds_table_open, fds_table_stat, fds_table_close,
- * fds_table_flags, table_drop0, fds_table_drop, fds_set_compare, fds_set_dupsort,
- * fds_set_relfunc, fds_set_relctx) now in dbi.cpp */
+/* DBI functions (default_cmp, table_open, table_stat, table_close,
+ * table_flags, table_drop0, table_drop, set_compare, set_dupsort,
+ * set_relfunc, set_relctx) now in dbi.cpp */
 
-/* Reader management functions (fds_reader_list, pid_insert, fds_reader_check,
+/* Reader management functions (reader_list, pid_insert, reader_check,
  * reader_check0, mutex_failed) now in env.cpp */

@@ -28,51 +28,51 @@ Defines the `FDS_db` structure representing an FDS database environment—the ce
 
 | Function | Purpose |
 |----------|---------|
-| `fds_db_create()` | Allocate a new environment handle |
-| `fds_db_open()` | Open/create database files and initialize environment |
-| `fds_db_close()` | Close environment and release all resources |
-| `fds_db_sync()` | Flush data buffers to disk |
-| `fds_db_set_mapsize()` | Configure memory map size before opening |
-| `fds_db_set_max_tables()` | Configure maximum named databases |
-| `fds_db_set_max_readers()` | Configure reader table size |
-| `fds_db_get_flags()` | Query environment flags |
-| `fds_db_stat()` | Get database statistics |
-| `fds_db_info()` | Get environment information |
-| `fds_db_copy()` | Create a backup copy of the database |
-| `fds_reader_list()` | List active readers |
-| `fds_reader_check()` | Clear stale reader slots |
+| `db_create()` | Allocate a new environment handle |
+| `db_open()` | Open/create database files and initialize environment |
+| `db_close()` | Close environment and release all resources |
+| `db_sync()` | Flush data buffers to disk |
+| `db_set_mapsize()` | Configure memory map size before opening |
+| `db_set_max_tables()` | Configure maximum named databases |
+| `db_set_max_readers()` | Configure reader table size |
+| `db_get_flags()` | Query environment flags |
+| `db_stat()` | Get database statistics |
+| `db_info()` | Get environment information |
+| `db_copy()` | Create a backup copy of the database |
+| `reader_list()` | List active readers |
+| `reader_check()` | Clear stale reader slots |
 
 ### Usage Patterns
 
 ```cpp
 // Basic environment setup
 FDS_db *env;
-fds_db_create(&env);
-fds_db_set_mapsize(env, 10485760);  // 10MB
-fds_db_set_max_tables(env, 4);
-fds_db_open(env, "/path/to/db", 0, 0664);
+db_create(&env);
+db_set_mapsize(env, 10485760);  // 10MB
+db_set_max_tables(env, 4);
+db_open(env, "/path/to/db", 0, 0664);
 // ... use environment for transactions ...
-fds_db_close(env);
+db_close(env);
 
 // Read-only environment
 FDS_db *env;
-fds_db_create(&env);
-fds_db_open(env, "/path/to/db", FDS_RDONLY, 0);
+db_create(&env);
+db_open(env, "/path/to/db", FDS_RDONLY, 0);
 // ... read operations only ...
-fds_db_close(env);
+db_close(env);
 
 // Environment with write-map (faster, riskier)
 FDS_db *env;
-fds_db_create(&env);
-fds_db_open(env, "/path/to/db", FDS_WRITEMAP, 0664);
+db_create(&env);
+db_open(env, "/path/to/db", FDS_WRITEMAP, 0664);
 // ... direct page writes without copy-on-write ...
-fds_db_close(env);
+db_close(env);
 ```
 
 ### Constraints
 
 - **Single environment per directory**: Only one FDS_db may have a database directory open at a time (within a process)
-- **Map size limits**: Must be set before `fds_db_open()`; cannot easily resize after opening
+- **Map size limits**: Must be set before `db_open()`; cannot easily resize after opening
 - **Reader table fixed**: `me_maxreaders` set at open time, cannot grow
 - **Thread safety**: Environment can be shared across threads; transactions cannot
 - **Flags immutable**: Most flags (`CHANGELESS`) cannot be altered after open
@@ -81,18 +81,18 @@ fds_db_close(env);
 
 ### Environment Initialization Flow
 
-**fds_db_create()**:
+**db_create()**:
 1. Allocate zeroed FDS_db
 2. Initialize sizes to defaults (1MB mapsize, 126 maxreaders)
 3. Set `me_maxdbs=2` (MAIN_TID + FREE_TID minimum)
 4. Initialize mutexes if not using POSIX_MUTEX
 5. Platform-specific setup (Windows security descriptors)
 
-**fds_db_open()**:
+**db_open()**:
 1. Validate flags, convert path to native format (`fname_init`)
-2. Open data file (`fds_fopen` with appropriate mode)
+2. Open data file (`fopen` with appropriate mode)
 3. Setup lock file and reader table (`db_setup_locks`)
-4. Memory-map the database (`fds_db_map`)
+4. Memory-map the database (`db_map`)
 5. Read and validate meta pages (`db_open2`)
 6. Allocate per-DB arrays (`me_dbxs`, `me_dbflags`, etc.)
 7. Preallocate write transaction (`me_txn0`)
@@ -110,7 +110,7 @@ The database uses two memory maps:
 2. **Lock map** (`me_txns`): Reader table in lock file (separate mmap)
 
 **Map lifecycle**:
-- Created in `fds_db_map()` after file sizing
+- Created in `db_map()` after file sizing
 - On Windows with `FDS_VL32`: uses file mapping handle (`me_fmh`)
 - Can be resized only by closing and reopening environment
 - WRITEMAP mode allows direct writes; otherwise pages are COW'd
@@ -119,10 +119,10 @@ The database uses two memory maps:
 
 Two meta pages at fixed positions (pages 0 and 1) provide crash recovery:
 - Only one is "active" at any time (highest valid txnid)
-- Commits alternate between them (`fds_db_write_meta`)
+- Commits alternate between them (`db_write_meta`)
 - `FDS_PREVSNAPSHOT` flag allows using older meta for recovery
 
-**fds_db_write_meta()** flow:
+**db_write_meta()** flow:
 1. Build new meta with updated txnid, root pointers, last pgno
 2. Calculate checksum (if enabled via mm_flags)
 3. Write to inactive meta slot
@@ -156,8 +156,8 @@ Lock file (`-lock` suffix) contains:
 
 **File operations**:
 - `fname_init`: Convert path, handle UTF-8→UTF-16 on Windows
-- `fds_fopen`: Platform abstraction for open() with appropriate flags
-- `fds_fsize`: Get file size portably
+- `fopen`: Platform abstraction for open() with appropriate flags
+- `fsize`: Get file size portably
 
 **Mutexes**:
 - POSIX: pthread_mutex in shared memory

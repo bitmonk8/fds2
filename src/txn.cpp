@@ -119,7 +119,7 @@ cursors_close(fds::txn *txn, unsigned merge)
  * Transaction Initialization
  *============================================================================*/
 
-// Purpose: Initialize transaction state - shared code for fds_txn_begin() and fds_txn_renew()
+// Purpose: Initialize transaction state - shared code for txn_begin() and txn_renew()
 // Public: Internal function, not part of public API
 // Internal: For read txns: acquires reader slot from mti_readers[], handles FDS_NOTLS mode.
 //           For write txns: acquires write mutex, increments txn ID, sets up dirty list.
@@ -173,7 +173,7 @@ txn_renew0(fds::txn *txn)
 				/* Claim the reader slot, carefully since other code
 				 * uses the reader table un-mutexed: First reset the
 				 * slot, next publish it in mti_numreaders.  After
-				 * that, it is safe for fds_db_close() to touch it.
+				 * that, it is safe for db_close() to touch it.
 				 * When it will be closed, we can finally claim it.
 				 */
 				r->mr_pid = 0;
@@ -281,7 +281,7 @@ txn_renew0(fds::txn *txn)
 namespace fds {
 
 // Purpose: Reactivate a previously reset read-only transaction
-// Public: Only valid for read-only transactions that were reset with fds_txn_reset().
+// Public: Only valid for read-only transactions that were reset with txn_reset().
 //         Returns 0 on success, EINVAL if txn is NULL or not a reset read-only txn.
 // Internal: Validates txn state flags, then delegates to txn_renew0() for reinitialization.
 int
@@ -558,7 +558,7 @@ txn_end(fds::txn *txn, unsigned mode)
 			env->me_txn = nullptr;
 			mode = 0;	/* txn == env->me_txn0, do not free() it */
 
-			/* The writer mutex was locked in fds_txn_begin. */
+			/* The writer mutex was locked in txn_begin. */
 			if (env->me_txns)
 				UNLOCK_MUTEX(env->me_wmutex);
 		} else {
@@ -610,7 +610,7 @@ txn_end(fds::txn *txn, unsigned mode)
 namespace fds {
 
 // Purpose: Reset a read-only transaction, releasing reader slot but keeping handle for reuse
-// Public: Only valid for read-only transactions. After reset, use fds_txn_renew() to reactivate.
+// Public: Only valid for read-only transactions. After reset, use txn_renew() to reactivate.
 //         No-op if txn is NULL or not read-only.
 // Internal: Calls txn_end() with FDS_END_RESET mode, which releases reader lock but
 //           doesn't free the txn struct.
@@ -636,7 +636,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Internal abort implementation that recursively aborts child transactions first
-// Public: Internal function called by fds_txn_abort()
+// Public: Internal function called by txn_abort()
 // Internal: If txn has a child, recursively aborts it first. Then calls txn_end() with
 //           abort flags to release resources, slots, and free the txn struct.
 void
@@ -679,7 +679,7 @@ namespace fds::internal {
  *============================================================================*/
 
 // Purpose: Internal commit implementation - persist transaction changes to database
-// Public: Internal function called by fds_txn_commit()
+// Public: Internal function called by txn_commit()
 // Internal: For nested txns: merges dirty list, free pages, cursors, and DB state to parent,
 //           then frees child. For root write txns: closes cursors, updates DB roots in MAIN_TID,
 //           saves freelist, flushes dirty pages to disk, syncs if required, writes new meta page.
