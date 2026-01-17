@@ -132,8 +132,12 @@ class EventEmitter(ABC):
         """Emit when all subtasks are planned and ready for execution."""
 
     @abstractmethod
-    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
-        """Emit when a LARGE subtask enters decompose or execute mode."""
+    def state_hydrate(
+        self,
+        phases: dict[str, dict],  # phase -> {"status": str, "duration_ms": int|None}
+        subtasks: list[tuple[str, str | None, str, str]],  # (task_id, parent_id, desc, status)
+    ) -> None:
+        """Emit on resume to hydrate TUI with existing state."""
 
     @abstractmethod
     def log_message(self, level: str, message: str) -> None:
@@ -278,7 +282,11 @@ class NullEmitter(EventEmitter):
     ) -> None:
         pass
 
-    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
+    def state_hydrate(
+        self,
+        phases: dict[str, dict],
+        subtasks: list[tuple[str, str | None, str, str]],
+    ) -> None:
         pass
 
     def log_message(self, level: str, message: str) -> None:
@@ -469,10 +477,14 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(SubtasksReady(subtasks))
 
-    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
-        from .tui.events import SubtaskModeChanged
+    def state_hydrate(
+        self,
+        phases: dict[str, dict],
+        subtasks: list[tuple[str, str | None, str, str]],
+    ) -> None:
+        from .tui.events import StateHydrate
 
-        self.app.post_message(SubtaskModeChanged(task_id, mode))
+        self.app.post_message(StateHydrate(phases, subtasks))
 
     def log_message(self, level: str, message: str) -> None:
         from .tui.events import LogMessage
@@ -657,9 +669,13 @@ class CompositeEmitter(EventEmitter):
         for e in self.emitters:
             e.subtasks_ready(subtasks)
 
-    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
+    def state_hydrate(
+        self,
+        phases: dict[str, dict],
+        subtasks: list[tuple[str, str | None, str, str]],
+    ) -> None:
         for e in self.emitters:
-            e.subtask_mode_changed(task_id, mode)
+            e.state_hydrate(phases, subtasks)
 
     def log_message(self, level: str, message: str) -> None:
         for e in self.emitters:

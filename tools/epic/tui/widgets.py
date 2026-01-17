@@ -154,13 +154,16 @@ class PlanPanel(Widget):
     def compose(self) -> ComposeResult:
         self.border_title = "Plan"
         tree: Tree[dict] = Tree("Task Progress", id="task-tree-inner")
+        tree.show_root = False
         tree.root.expand()
         for phase in PHASE_NAMES:
+            # Skip EXECUTE phase node - subtasks go directly to root
+            if phase == "EXECUTE":
+                self._plan_state["phases"][phase] = {"status": "pending", "duration_ms": None}
+                continue
             display_name = PHASE_DISPLAY.get(phase, phase)
             label = f"[dim]{display_name}[/dim]"
-            # Only EXECUTE and DECOMPOSE can have children (subtasks)
-            allow_expand = phase in ("EXECUTE", "DECOMPOSE")
-            node = tree.root.add(label, data={"phase": phase, "status": "pending"}, allow_expand=allow_expand)
+            node = tree.root.add(label, data={"phase": phase, "status": "pending"}, allow_expand=False)
             # Track root phase nodes for tail mode selection
             self._task_nodes[f"phase:{phase}"] = node
             # Initialize phase state
@@ -219,8 +222,10 @@ class PlanPanel(Widget):
         tree.root.remove_children()
         self._task_nodes.clear()
 
-        # Rebuild phase nodes
+        # Rebuild phase nodes (skip EXECUTE - subtasks go directly to root)
         for phase in PHASE_NAMES:
+            if phase == "EXECUTE":
+                continue
             display_name = PHASE_DISPLAY.get(phase, phase)
             phase_state = self._plan_state["phases"].get(phase, {})
             status = phase_state.get("status", "pending")
@@ -234,11 +239,10 @@ class PlanPanel(Widget):
                 duration_str = f" [{minutes:02d}:{secs:02d}]"
 
             label = self._format_status_label(display_name, status, duration_str)
-            allow_expand = phase in ("EXECUTE", "DECOMPOSE")
-            node = tree.root.add(label, data={"phase": phase, "status": status}, allow_expand=allow_expand)
+            node = tree.root.add(label, data={"phase": phase, "status": status}, allow_expand=False)
             self._task_nodes[f"phase:{phase}"] = node
 
-        # Rebuild subtasks under their parent phases
+        # Rebuild subtasks
         subtasks = self._plan_state.get("subtasks", {})
         active_activity = self._plan_state.get("active_activity")  # (task_id, activity_name)
 
@@ -249,9 +253,11 @@ class PlanPanel(Widget):
             status = task_state.get("status", "pending")
             under_phase = task_state.get("under_phase", "EXECUTE")
 
-            # Find parent node
+            # Find parent node - EXECUTE subtasks go directly to tree.root
             if parent_id and parent_id in self._task_nodes:
                 parent_node = self._task_nodes[parent_id]
+            elif under_phase == "EXECUTE":
+                parent_node = tree.root
             else:
                 phase_key = f"phase:{under_phase}"
                 parent_node = self._task_nodes.get(phase_key)
@@ -261,23 +267,15 @@ class PlanPanel(Widget):
             # Truncate description for tree width
             desc_short = self._truncate_for_tree(description, parent_node)
 
-            # Add mode prefix for LARGE subtasks (D=decomposing, E=executing)
-            mode = task_state.get("mode", "")
-            mode_prefix = ""
-            if mode == "decomposing":
-                mode_prefix = "D:"
-            elif mode == "executing":
-                mode_prefix = "E:"
-
             # Format label based on status (collapsed view)
             if status == "completed":
-                label = f"[green][✓] {mode_prefix}{desc_short}[/green]"
+                label = f"[green][✓] {desc_short}[/green]"
             elif status == "failed":
-                label = f"[red][✗] {mode_prefix}{desc_short}[/red]"
+                label = f"[red][✗] {desc_short}[/red]"
             elif status == "running":
-                label = f"[yellow][→] {mode_prefix}{desc_short}[/yellow]"
+                label = f"[yellow][→] {desc_short}[/yellow]"
             else:  # pending
-                label = f"[dim][ ] {mode_prefix}{desc_short}[/dim]"
+                label = f"[dim][ ] {desc_short}[/dim]"
 
             # Active task can expand, others are leaf nodes
             is_active = (self._active_task_id == task_id)
@@ -300,6 +298,36 @@ class PlanPanel(Widget):
         # Auto-scroll to current node if in tail mode
         if self._tail_mode and self._current_node_key:
             self._select_and_reveal_current()
+
+    def hydrate_from_state(
+        self,
+        phases: dict[str, dict],  # phase -> {"status": str, "duration_ms": int|None}
+        subtasks: list[tuple[str, str | None, str, str]],  # (task_id, parent_id, desc, status)
+    ) -> None:
+        """Hydrate panel state on resume from existing EpicState.
+
+        Called once at the start of a resume session to restore the view
+        to match the persisted state. After hydration, normal event-driven
+        updates take over.
+        """
+        # Restore phase states
+        for phase, phase_data in phases.items():
+            self._plan_state["phases"][phase] = {
+                "status": phase_data.get("status", "pending"),
+                "duration_ms": phase_data.get("duration_ms"),
+            }
+
+        # Restore subtask states
+        for task_id, parent_id, desc, status in subtasks:
+            self._plan_state["subtasks"][task_id] = {
+                "parent": parent_id,
+                "desc": desc,
+                "status": status,
+                "under_phase": "EXECUTE",
+            }
+
+        # Full re-render to reflect hydrated state
+        self._rebuild_tree()
 
     def update_phase_status(
         self, phase: str, status: str, duration_ms: Optional[int] = None
@@ -339,26 +367,6 @@ class PlanPanel(Widget):
         # Set as active task if running
         if status == "running":
             self._active_task_id = task_id
-
-        # Full re-render
-        self._rebuild_tree()
-
-    def add_planning_subtask(
-        self,
-        task_id: str,
-        parent_task_id: str | None,
-        description: str,
-        index: int,
-        total: int,
-    ) -> None:
-        """Add a subtask node in planning state (before execution)."""
-        # Store in plan state under DECOMPOSE phase
-        self._plan_state["subtasks"][task_id] = {
-            "parent": parent_task_id,
-            "desc": f"[{index + 1}/{total}] {description}",
-            "status": "planning",
-            "under_phase": "DECOMPOSE",
-        }
 
         # Full re-render
         self._rebuild_tree()
@@ -405,89 +413,6 @@ class PlanPanel(Widget):
 
         # Full re-render
         self._rebuild_tree()
-
-    def update_subtask_mode(self, task_id: str, mode: str) -> None:
-        """Update a LARGE subtask's current mode (decomposing/executing).
-
-        Args:
-            task_id: The subtask ID
-            mode: "decomposing" or "executing"
-        """
-        if task_id not in self._plan_state["subtasks"]:
-            return
-        self._plan_state["subtasks"][task_id]["mode"] = mode
-        self._rebuild_tree()
-
-    def add_parent_verify_node(
-        self,
-        task_id: str,
-        attempt: int,
-        max_attempts: int,
-    ) -> None:
-        """Add a parent verification node under DECOMPOSE phase."""
-        tree = self.query_one("#task-tree-inner", Tree)
-
-        # Find DECOMPOSE phase node
-        decompose_node = None
-        for node in tree.root.children:
-            node_data = node.data or {}
-            if node_data.get("phase") == "DECOMPOSE":
-                decompose_node = node
-                break
-
-        if decompose_node is None:
-            return
-
-        # Create unique key for this verification attempt
-        verify_key = f"parent_verify:{task_id}:{attempt}"
-
-        # Remove previous verify node if exists (for re-attempts)
-        if verify_key in self._task_nodes:
-            return  # Already exists
-
-        label_text = f"Parent Verify ({attempt}/{max_attempts})"
-        label = self._format_status_label(label_text, "running")
-        node = decompose_node.add(label, data={
-            "verify_key": verify_key,
-            "status": "running",
-            "attempt": attempt,
-            "max_attempts": max_attempts,
-        })
-        decompose_node.expand()
-
-        self._task_nodes[verify_key] = node
-        tree.scroll_to_node(node)
-
-    def update_parent_verify_status(
-        self,
-        task_id: str,
-        attempt: int,
-        status: str,
-        result: str = "",
-    ) -> None:
-        """Update a parent verification node's status."""
-        verify_key = f"parent_verify:{task_id}:{attempt}"
-
-        if verify_key not in self._task_nodes:
-            return
-
-        node = self._task_nodes[verify_key]
-        data = node.data or {}
-
-        # Format label based on result
-        if result == "OBJECTIVES_MET":
-            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)}) ✓"
-        elif result == "GAPS_ADDRESSABLE":
-            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)}) +gaps"
-        elif result == "GAPS_UNADDRESSABLE":
-            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)}) ✗"
-        else:
-            label_text = f"Parent Verify ({data.get('attempt', attempt)}/{data.get('max_attempts', 2)})"
-
-        node.set_label(self._format_status_label(label_text, status))
-        if node.data:
-            node.data["status"] = status
-            node.data["result"] = result
 
     def update_subtask_phase(
         self,

@@ -26,12 +26,10 @@ from .events import (
     ExecuteSubPhaseStarted,
     LogMessage,
     OrchestratorComplete,
-    ParentVerifyCompleted,
-    ParentVerifyStarted,
     PhaseCompleted,
     PhaseStarted,
-    PlanningSubtask,
     ReplanStarted,
+    StateHydrate,
     StateUpdated,
     SubprocessCompleted,
     SubtaskCompleted,
@@ -296,6 +294,11 @@ class EpicApp(App):
         if event.status:
             summary.status = event.status
 
+    def on_state_hydrate(self, event: StateHydrate) -> None:
+        """Handle state hydration on resume."""
+        tree_panel = self.query_one("#task-tree", PlanPanel)
+        tree_panel.hydrate_from_state(event.phases, event.subtasks)
+
     def on_orchestrator_complete(self, event: OrchestratorComplete) -> None:
         worklog = self.query_one("#worklog", LogPanel)
         summary = self.query_one("#summary", OverviewPanel)
@@ -409,89 +412,10 @@ class EpicApp(App):
         worklog.add_replan(event.failed_subtask, event.attempt, event.max_attempts)
         self.call_later(self._take_screenshot)
 
-    def on_parent_verify_started(self, event: ParentVerifyStarted) -> None:
-        """Handle parent task verification start."""
-        worklog = self.query_one("#worklog", LogPanel)
-        tree_panel = self.query_one("#task-tree", PlanPanel)
-
-        # Add parent verify node to task tree (left panel)
-        tree_panel.add_parent_verify_node(
-            event.task_id,
-            event.attempt,
-            event.max_attempts,
-        )
-
-        # Add anchor for navigation and activity message
-        anchor_key = f"parent_verify:{event.task_id}:{event.attempt}"
-        worklog.add_anchor(anchor_key)
-        worklog.add_activity(
-            f"Verifying parent objectives (attempt {event.attempt}/{event.max_attempts})..."
-        )
-
-        # Take screenshot to capture verification start
-        self.call_later(self._take_screenshot)
-
-    def on_parent_verify_completed(self, event: ParentVerifyCompleted) -> None:
-        """Handle parent task verification completion."""
-        worklog = self.query_one("#worklog", LogPanel)
-        tree_panel = self.query_one("#task-tree", PlanPanel)
-
-        # Determine status based on result
-        if event.result == "OBJECTIVES_MET":
-            status = "completed"
-            worklog.add_activity("Parent objectives verified ✓")
-        elif event.result == "GAPS_ADDRESSABLE":
-            status = "completed"  # Verification succeeded, gaps found
-            worklog.add_activity(f"Gaps found, adding {event.gaps_count} subtasks")
-        else:  # GAPS_UNADDRESSABLE
-            status = "failed"
-            worklog.add_activity("Parent objectives unaddressable ✗")
-
-        # Update parent verify node status in task tree (left panel)
-        tree_panel.update_parent_verify_status(
-            event.task_id,
-            event.attempt,
-            status,
-            event.result,
-        )
-
-        self.call_later(self._take_screenshot)
-
-    def on_planning_subtask(self, event: PlanningSubtask) -> None:
-        """Handle subtask planning (magnitude + decompose) before execution."""
-        worklog = self.query_one("#worklog", LogPanel)
-        tree_panel = self.query_one("#task-tree", PlanPanel)
-
-        # Add planning node to tree (similar to subtask but marked as planning)
-        tree_panel.add_planning_subtask(
-            event.task_id,
-            event.parent_task_id,
-            event.description,
-            event.index,
-            event.total,
-        )
-        # Track current node for tail mode
-        tree_panel.set_current_node(event.task_id)
-
-        # Log planning activity
-        worklog.add_activity(
-            f"Planning [{event.index + 1}/{event.total}]: {event.description}"
-        )
-
-        # Create anchor for navigation
-        anchor_key = f"planning:{event.task_id}"
-        worklog.add_anchor(anchor_key)
-
     def on_subtasks_ready(self, event: SubtasksReady) -> None:
         """Handle all subtasks planned and ready for execution."""
         tree_panel = self.query_one("#task-tree", PlanPanel)
         tree_panel.populate_execute_subtasks(event.subtasks)
-
-    def on_subtask_mode_changed(self, event: "SubtaskModeChanged") -> None:
-        """Handle LARGE subtask entering decompose or execute mode."""
-        from .events import SubtaskModeChanged  # type: ignore
-        tree_panel = self.query_one("#task-tree", PlanPanel)
-        tree_panel.update_subtask_mode(event.task_id, event.mode)
 
     def on_subprocess_completed(self, event: SubprocessCompleted) -> None:
         """Handle subprocess completion."""

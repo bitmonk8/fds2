@@ -283,12 +283,16 @@ class SubtasksReady(Message):
         super().__init__()
 
 
-class SubtaskModeChanged(Message):
-    """Emitted when a LARGE subtask enters decompose or execute mode."""
+class StateHydrate(Message):
+    """Emitted on resume to hydrate TUI with existing state."""
 
-    def __init__(self, task_id: str, mode: str) -> None:
-        self.task_id = task_id
-        self.mode = mode  # "decomposing" or "executing"
+    def __init__(
+        self,
+        phases: dict[str, dict],  # phase -> {"status": str, "duration_ms": int|None}
+        subtasks: list[tuple[str, str | None, str, str]],  # (task_id, parent_id, desc, status)
+    ) -> None:
+        self.phases = phases
+        self.subtasks = subtasks
         super().__init__()
 
 

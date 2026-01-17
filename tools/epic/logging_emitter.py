@@ -157,8 +157,14 @@ class LoggingEmitter(EventEmitter):
     ) -> None:
         _write_to_log(f"- {_format_timestamp()} {len(subtasks)} subtasks planned\n")
 
-    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
-        _write_to_log(f"- {_format_timestamp()} LARGE subtask {task_id[:8]} → {mode}\n")
+    def state_hydrate(
+        self,
+        phases: dict[str, dict],
+        subtasks: list[tuple[str, str | None, str, str]],
+    ) -> None:
+        # Log hydration for resume tracking
+        completed = sum(1 for p in phases.values() if p.get("status") == "completed")
+        _write_to_log(f"- {_format_timestamp()} State hydrated: {completed} phases completed, {len(subtasks)} subtasks\n")
 
     def log_message(self, level: str, message: str) -> None:
         ts = _format_timestamp()

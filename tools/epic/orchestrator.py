@@ -130,6 +130,9 @@ class Orchestrator:
             state.error.phase = None
             state.error.recoverable = None
 
+        # Hydrate TUI with existing state before resuming
+        self._emit_hydration(state)
+
         self.emitter.activity_update(f"Resuming from phase: {state.phase.value}")
         await self._run_from_state(state)
 
@@ -194,9 +197,6 @@ class Orchestrator:
                     await run_magnitude(state, self.project_root, self.claude, self.emitter)
 
                 elif state.phase == Phase.DECOMPOSE:
-                    # Emit mode change for LARGE subtasks
-                    if state.is_subtask():
-                        self.emitter.subtask_mode_changed(state.task_id, "decomposing")
                     await run_decompose(
                         state,
                         self.project_root,
@@ -206,9 +206,6 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.EXECUTE:
-                    # Emit mode change for subtasks entering execute
-                    if state.is_subtask():
-                        self.emitter.subtask_mode_changed(state.task_id, "executing")
                     await run_execute(state, self.project_root, self.claude, self.emitter)
 
                 duration_ms = int(
@@ -305,6 +302,40 @@ class Orchestrator:
             magnitude=magnitude,
             status=state.status.value,
         )
+
+    def _emit_hydration(self, state: EpicState) -> None:
+        """Emit hydration event to TUI on resume.
+
+        Builds phase/subtask state from EpicState and emits so TUI can
+        display completed phases correctly.
+        """
+        # Build phase status dict - all phases before current are completed
+        current_idx = (
+            PHASE_ORDER.index(state.phase)
+            if state.phase in PHASE_ORDER
+            else len(PHASE_ORDER)
+        )
+
+        phases: dict[str, dict] = {}
+        for i, phase in enumerate(PHASE_ORDER):
+            if i < current_idx:
+                phases[phase.value] = {"status": "completed", "duration_ms": None}
+            elif i == current_idx:
+                phases[phase.value] = {"status": "running", "duration_ms": None}
+            else:
+                phases[phase.value] = {"status": "pending", "duration_ms": None}
+
+        # Build subtasks list: (task_id, parent_id, description, status)
+        subtasks: list[tuple[str, str | None, str, str]] = []
+        for subtask in state.subtasks:
+            subtasks.append((
+                subtask.task_id,
+                None,  # Root subtasks have no parent
+                subtask.description,
+                subtask.status.value.lower(),
+            ))
+
+        self.emitter.state_hydrate(phases, subtasks)
 
     def _estimate_cost(self, metrics: TokenMetrics) -> float:
         """Estimate cost based on token usage (Claude Sonnet pricing approximation)."""
