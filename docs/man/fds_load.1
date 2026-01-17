@@ -1,8 +1,8 @@
-.TH FDS_LOAD 1 "2015/09/30" "LMDB 0.9.17"
+.TH FDS_LOAD 1 "2015/09/30" "FDS 0.9.70"
 .\" Copyright 2014-2021 Howard Chu, Symas Corp. All Rights Reserved.
 .\" Copying restrictions apply.  See COPYRIGHT/LICENSE.
 .SH NAME
-fds_load \- LMDB environment import tool
+fds_load \- FDS environment import tool
 .SH SYNOPSIS
 .B fds_load
 [\c
@@ -26,7 +26,7 @@ fds_load \- LMDB environment import tool
 The
 .B fds_load
 utility reads from the standard input and loads it into the
-LMDB environment
+FDS environment
 .BR envpath .
 
 The input to
@@ -52,7 +52,7 @@ on a database that uses custom compare functions.
 Read from the specified file instead of from the standard input.
 .TP
 .BR \-n
-Load an LMDB database which does not use subdirectories.
+Load an FDS database which does not use subdirectories.
 .TP
 .BR \-s \ subdb
 Load a specific subdatabase. If no database is specified, data is loaded into the main database.

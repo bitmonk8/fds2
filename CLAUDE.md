@@ -1,6 +1,6 @@
-# FDS2 - LMDB Fork
+# FDS2 - Fast Data Store
 
-Fork of LMDB (Lightning Memory-Mapped Database) - a fast, compact key-value store using memory-mapped files.
+A fast, compact key-value store using memory-mapped files.
 
 ## Building
 
@@ -46,7 +46,7 @@ please test --list            # List available tests
 ```
 fds2/
 ├── src/                 # Core library source
-│   ├── mdb.c            # Main LMDB implementation
+│   ├── core.cpp         # Main FDS implementation
 │   ├── midl.c           # ID list management
 │   ├── midl.h           # Internal header
 │   └── fds.h            # Public API header
@@ -76,8 +76,8 @@ fds2/
 ## Build Outputs
 
 Located in `build/`:
-- `liblmdb.a` - Static library
-- `lmdb-0.dll` / `liblmdb.so` - Shared library
+- `libfds.a` - Static library
+- `fds.dll` / `libfds.so` - Shared library
 - `fds_copy` - Database copy utility
 - `mtest*` - Legacy test executables
 - `doctest_runner` - Doctest test executable

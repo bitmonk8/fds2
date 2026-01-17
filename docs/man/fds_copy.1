@@ -1,8 +1,8 @@
-.TH FDS_COPY 1 "2017/07/31" "LMDB 0.9.70"
+.TH FDS_COPY 1 "2017/07/31" "FDS 0.9.70"
 .\" Copyright 2012-2021 Howard Chu, Symas Corp. All Rights Reserved.
 .\" Copying restrictions apply.  See COPYRIGHT/LICENSE.
 .SH NAME
-fds_copy \- LMDB environment copy tool
+fds_copy \- FDS environment copy tool
 .SH SYNOPSIS
 .B fds_copy
 [\c
@@ -19,7 +19,7 @@ fds_copy \- LMDB environment copy tool
 .SH DESCRIPTION
 The
 .B fds_copy
-utility copies an LMDB environment. The environment can
+utility copies an FDS environment. The environment can
 be copied regardless of whether it is currently in use.
 No lockfile is created, since it gets recreated at need.
 
@@ -41,7 +41,7 @@ slow down the backup process as it is more CPU-intensive.
 Currently it fails if the environment has suffered a page leak.
 .TP
 .BR \-n
-Open LDMB environment(s) which do not use subdirectories.
+Open FDS environment(s) which do not use subdirectories.
 .TP
 .BR \-v
 Use the previous environment state instead of the latest state.

@@ -1,6 +1,6 @@
-# CLAUDE.md - AI Agent Guide for LMDB Codebase
+# CLAUDE.md - AI Agent Guide for FDS Codebase
 
-This document helps AI agents (and developers) navigate and understand the LMDB codebase documentation system.
+This document helps AI agents (and developers) navigate and understand the FDS codebase documentation system.
 
 ## Documentation System Overview
 
@@ -205,7 +205,7 @@ Foundation Layer:
 ### Common Patterns
 
 - **Error handling**: Functions return `int` status codes (0 = success)
-- **Memory management**: LMDB uses memory-mapped files; minimal malloc
+- **Memory management**: FDS uses memory-mapped files; minimal malloc
 - **Thread safety**: One write transaction at a time; many concurrent readers
 - **Copy-on-write**: Pages are never modified in place during transactions
 
@@ -318,7 +318,7 @@ fds_cursor_put()
 
 ### Memory-Mapped I/O
 
-LMDB maps the entire database file into memory:
+FDS maps the entire database file into memory:
 - `me_map` in `FDS_db` points to the mapped region
 - Pages are accessed via pointer arithmetic: `me_map + pgno * me_psize`
 - Read-only transactions see consistent snapshots via MVCC
