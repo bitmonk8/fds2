@@ -310,25 +310,6 @@ typedef int  (cmp_func)(const val *a, const val *b);
 // Note: This feature is currently unimplemented.
 typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 
-// --- Table Open Flags ---
-
-// use reverse string keys
-#define FDS_REVERSEKEY	0x02
-// use sorted duplicates
-#define FDS_DUPSORT		0x04
-// numeric keys in native byte order, either unsigned int or fds_size_t.
-// (fds expects 32-bit int <= size_t <= 32/64-bit fds_size_t.)
-// The keys must all be of the same size.
-#define FDS_INTEGERKEY	0x08
-// with FDS_DUPSORT, sorted dup items have fixed size
-#define FDS_DUPFIXED	0x10
-// with FDS_DUPSORT, dups are FDS_INTEGERKEY-style integers
-#define FDS_INTEGERDUP	0x20
-// with FDS_DUPSORT, use reverse string dups
-#define FDS_REVERSEDUP	0x40
-// create DB if not already existing
-#define FDS_CREATE		0x40000
-
 // --- Write Flags ---
 
 // For put: Don't write if the key already exists.
