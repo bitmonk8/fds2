@@ -1,6 +1,6 @@
 /**
  * @file test_errors.cpp
- * @brief Tests for LMDB error conditions: fds::Error::MapFull, fds::Error::BadValsize, fds::Error::BadTxn
+ * @brief Tests for FDS error conditions: fds::Error::MapFull, fds::Error::BadValsize, fds::Error::BadTxn
  */
 
 #include "test_utils.h"
@@ -14,7 +14,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_SUITE("LMDB Error Conditions") {
+TEST_SUITE("FDS Error Conditions") {
 
     TEST_CASE("fds::Error::MapFull - mapsize exhaustion") {
         // Use very small map size to trigger MAP_FULL quickly

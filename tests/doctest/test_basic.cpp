@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
-TEST_CASE("MDB environment creation and destruction") {
+TEST_CASE("FDS environment creation and destruction") {
     fds::db *env = nullptr;
 
     SUBCASE("fds::db_create succeeds") {
@@ -15,7 +15,7 @@ TEST_CASE("MDB environment creation and destruction") {
     }
 }
 
-TEST_CASE("MDB version info") {
+TEST_CASE("FDS version info") {
     int major = 0, minor = 0, patch = 0;
     const char *const version = fds::lib_version(&major, &minor, &patch);
 
@@ -25,7 +25,7 @@ TEST_CASE("MDB version info") {
     CHECK(patch >= 0);
 }
 
-TEST_CASE("MDB error strings") {
+TEST_CASE("FDS error strings") {
     SUBCASE("0 returns success message") {
         const char *msg = fds::errstr(0);
         CHECK(msg != nullptr);
