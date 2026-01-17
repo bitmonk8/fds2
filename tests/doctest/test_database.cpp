@@ -1,7 +1,7 @@
 /**
  * @file test_database.cpp
- * @brief Tests for LMDB database management functions: fds_table_drop,
- *        fds_table_flags, fds_set_compare, fds_set_dupsort
+ * @brief Tests for FDS database management functions: fds::table_drop,
+ *        fds::table_flags, fds::set_compare, fds::set_dupsort
  */
 
 // Prevent Windows min/max macros from interfering with std::min/std::max

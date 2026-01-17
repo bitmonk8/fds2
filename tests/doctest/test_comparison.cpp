@@ -1,6 +1,6 @@
 /**
  * @file test_comparison.cpp
- * @brief Tests for LMDB comparison functions
+ * @brief Tests for FDS comparison functions
  *
  * Covers:
  * - fds::cmp() - compare keys according to database comparator

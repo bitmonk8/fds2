@@ -1,6 +1,6 @@
-/* test_mdb_dupfixed.cpp - doctest conversion of mtest4.c
- * Tests: fixed-size duplicates (TableFlags::DupSort | TableFlags::DupFixed),
- * CursorOp::NextMultiple cursor operation, B-tree splits/merges with duplicates.
+/* test_dupfixed.cpp - doctest conversion of mtest4.c
+ * Tests: fixed-size duplicates (fds::TableFlags::DupSort | fds::TableFlags::DupFixed),
+ * fds::CursorOp::NextMultiple cursor operation, B-tree splits/merges with duplicates.
  */
 #include "test_utils.h"
 

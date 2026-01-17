@@ -1,5 +1,5 @@
-/* test_mdb_integerkey.cpp - doctest conversion of mtest6.c
- * Tests: FDS_INTEGERKEY flag, B-tree page splits with large values
+/* test_integerkey.cpp - doctest conversion of mtest6.c
+ * Tests: fds::TableFlags::IntegerKey flag, B-tree page splits with large values
  * (page_size/4), variable-sized data, integer key ordering.
  */
 #include "test_utils.h"

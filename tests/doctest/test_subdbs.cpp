@@ -1,5 +1,5 @@
-/* test_mdb_subdbs.cpp - doctest conversion of mtest2.c
- * Tests: named sub-databases with static_cast<unsigned>(fds::TableFlags::Create) flag, FDS_MAXDBS environment option,
+/* test_subdbs.cpp - doctest conversion of mtest2.c
+ * Tests: named sub-databases with fds::TableFlags::Create flag, fds::db_set_max_tables() option,
  * cursor navigation in sub-databases.
  */
 #include "test_utils.h"

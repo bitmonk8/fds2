@@ -1,7 +1,7 @@
 /**
  * @file test_write_flags.cpp
- * @brief Tests for LMDB write flags: WriteFlags::Reserve, WriteFlags::Append,
- *        WriteFlags::AppendDup, WriteFlags::Multiple
+ * @brief Tests for FDS write flags: fds::WriteFlags::Reserve, fds::WriteFlags::Append,
+ *        fds::WriteFlags::AppendDup, fds::WriteFlags::Multiple
  */
 
 #include "test_utils.h"
@@ -16,7 +16,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_SUITE("LMDB Write Flags") {
+TEST_SUITE("FDS Write Flags") {
 
     TEST_CASE("WriteFlags::Reserve - reserve space without copying data") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));

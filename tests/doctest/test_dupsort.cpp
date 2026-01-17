@@ -1,5 +1,5 @@
-/* test_mdb_dupsort.cpp - doctest conversion of mtest3.c
- * Tests: sorted duplicates (FDS_DUPSORT), static_cast<unsigned>(fds::WriteFlags::NoDupData) flag,
+/* test_dupsort.cpp - doctest conversion of mtest3.c
+ * Tests: sorted duplicates (fds::TableFlags::DupSort), fds::WriteFlags::NoDupData flag,
  * deletion with key+data specification.
  */
 #include "test_utils.h"
