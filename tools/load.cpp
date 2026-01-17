@@ -376,9 +376,9 @@ int main(int argc, char *argv[])
 		readhdr();
 
 	char *const envname = argv[optind];
-	FDS_db *env = nullptr;
-	FDS_txn *txn = nullptr;
-	FDS_cursor *mc = nullptr;
+	fds::db *env = nullptr;
+	fds::txn *txn = nullptr;
+	fds::cursor *mc = nullptr;
 	fds::tid dbi = 0;
 	fds::val prevk;
 

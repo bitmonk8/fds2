@@ -85,8 +85,8 @@ int main(int argc, char *argv[])
 	signal(SIGTERM, dumpsig);
 
 	char *const envname = argv[optind];
-	FDS_db *env = nullptr;
-	FDS_txn *txn = nullptr;
+	fds::db *env = nullptr;
+	fds::txn *txn = nullptr;
 	fds::tid dbi = 0;
 
 	int rc = fds_db_create(&env);

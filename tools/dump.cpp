@@ -104,7 +104,7 @@ static void byte(fds::val *v)
 }
 
 /* Dump in BDB-compatible format */
-static int dumpit(FDS_txn *txn, fds::tid dbi, char *name)
+static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 {
 	unsigned int flags = 0;
 	int rc = fds_table_flags(txn, dbi, &flags);
@@ -138,7 +138,7 @@ static int dumpit(FDS_txn *txn, fds::tid dbi, char *name)
 	printf("db_pagesize=%d\n", ms.ms_psize);
 	printf("HEADER=END\n");
 
-	FDS_cursor *mc = nullptr;
+	fds::cursor *mc = nullptr;
 	rc = fds_cursor_open(txn, dbi, &mc);
 	if (rc) return rc;
 
@@ -244,8 +244,8 @@ int main(int argc, char *argv[])
 	signal(SIGTERM, dumpsig);
 
 	char *const envname = argv[optind];
-	FDS_db *env = nullptr;
-	FDS_txn *txn = nullptr;
+	fds::db *env = nullptr;
+	fds::txn *txn = nullptr;
 	fds::tid dbi = 0;
 
 	int rc = fds_db_create(&env);
@@ -277,7 +277,7 @@ int main(int argc, char *argv[])
 	}
 
 	if (alldbs) {
-		FDS_cursor *cursor = nullptr;
+		fds::cursor *cursor = nullptr;
 		fds::val key;
 		int count = 0;
 

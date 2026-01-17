@@ -62,7 +62,7 @@ int main(int argc,char * argv[])
 	signal(SIGTERM, sighandle);
 
 	const char *act = "opening environment";
-	FDS_db *env = nullptr;
+	fds::db *env = nullptr;
 	int rc = fds_db_create(&env);
 	if (rc == FDS_SUCCESS) {
 		rc = fds_db_open(env, argv[1], flags, 0600);

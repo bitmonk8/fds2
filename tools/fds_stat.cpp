@@ -103,7 +103,7 @@ int main(int argc, char *argv[])
 		usage(prog);
 
 	const char *const envname = argv[optind];
-	FDS_db *env = nullptr;
+	fds::db *env = nullptr;
 	int rc = fds_db_create(&env);
 	if (rc) {
 		fprintf(stderr, "fds_db_create failed, error %d %s\n", rc, fds_strerror(rc));
@@ -115,7 +115,7 @@ int main(int argc, char *argv[])
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
-	FDS_txn *txn = nullptr;
+	fds::txn *txn = nullptr;
 	fds::tid dbi = 0;
 	fds::stat mst;
 
@@ -166,7 +166,7 @@ int main(int argc, char *argv[])
 		fds::size_t pages = 0;
 
 		printf("Freelist Status\n");
-		FDS_cursor *cursor = nullptr;
+		fds::cursor *cursor = nullptr;
 		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
 			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));
@@ -230,7 +230,7 @@ int main(int argc, char *argv[])
 
 	if (alldbs) {
 		fds::val key;
-		FDS_cursor *cursor = nullptr;
+		fds::cursor *cursor = nullptr;
 		rc = fds_cursor_open(txn, dbi, &cursor);
 		if (rc) {
 			fprintf(stderr, "fds_cursor_open failed, error %d %s\n", rc, fds_strerror(rc));

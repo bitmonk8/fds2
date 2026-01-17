@@ -44,19 +44,19 @@ int maxkey;
 
 typedef struct crspair {
 	void *tcrs;	/* scanned text pointer */
-	FDS_cursor *rcrs;
+	fds::cursor *rcrs;
 } crspair;
 
 typedef struct txnpair {
 	void *ttxn;	/* scanned text pointer */
-	FDS_txn *rtxn;
+	fds::txn *rtxn;
 	crspair cursors[MAXCRSS];
 	int ncursors;
 } txnpair;
 
 typedef struct envpair {
 	void *tenv;
-	FDS_db *renv;
+	fds::db *renv;
 	txnpair txns[MAXTXNS];
 	int ntxns;
 } envpair;
@@ -104,7 +104,7 @@ int inhex(char *in, char *out)
 	return out - start;
 }
 
-static void addenv(void *tenv, FDS_db *renv)
+static void addenv(void *tenv, fds::db *renv)
 {
 	assert(nenvs < MAXENVS);
 	envs[nenvs].tenv = tenv;
@@ -136,7 +136,7 @@ static void delenv(envpair *ep)
 	lastenv = NULL;
 }
 
-static void addtxn(void *tenv, void *ttxn, FDS_txn *rtxn)
+static void addtxn(void *tenv, void *ttxn, fds::txn *rtxn)
 {
 	envpair *const ep = findenv(tenv);
 	assert(ep->ntxns < MAXTXNS);
@@ -183,7 +183,7 @@ static void deltxn(txnpair *tp)
 	lasttxn = NULL;
 }
 
-static void addcrs(txnpair *tp, void *tcrs, FDS_cursor *rcrs)
+static void addcrs(txnpair *tp, void *tcrs, fds::cursor *rcrs)
 {
 	const int j = tp->ncursors;
 	assert(tp->ncursors < MAXCRSS);
@@ -262,7 +262,7 @@ void child()
 
 		if (!strncmp(ptr, SCMP("fds_db_create"))) {
 			void *tenv = NULL;
-			FDS_db *renv = NULL;
+			fds::db *renv = NULL;
 			sscanf(ptr+SOFF("fds_db_create"), "%p", &tenv);
 			E(fds_db_create(&renv));
 			addenv(tenv, renv);
@@ -308,7 +308,7 @@ void child()
 			unsigned int flags = 0;
 			void *tenv = NULL;
 			void *ttxn = NULL;
-			FDS_txn *rtxn = NULL;
+			fds::txn *rtxn = NULL;
 			sscanf(ptr+SOFF("fds_txn_begin"), "%p, %*p, %u = %p", &tenv, &flags, &ttxn);
 			envpair *const ep = findenv(tenv);
 			E(fds_txn_begin(ep->renv, NULL, flags, &rtxn));
@@ -349,7 +349,7 @@ void child()
 		} else if (!strncmp(ptr, SCMP("fds_cursor_open"))) {
 			void *ttxn = NULL;
 			void *tcrs = NULL;
-			FDS_cursor *rcrs = NULL;
+			fds::cursor *rcrs = NULL;
 			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("fds_cursor_open"), "%p, %u = %p", &ttxn, &tdbi, &tcrs);
 			txnpair *const tp = findtxn(ttxn);
