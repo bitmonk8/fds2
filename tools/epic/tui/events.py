@@ -283,6 +283,15 @@ class SubtasksReady(Message):
         super().__init__()
 
 
+class SubtaskModeChanged(Message):
+    """Emitted when a LARGE subtask enters decompose or execute mode."""
+
+    def __init__(self, task_id: str, mode: str) -> None:
+        self.task_id = task_id
+        self.mode = mode  # "decomposing" or "executing"
+        super().__init__()
+
+
 class SubprocessCompleted(Message):
     """Emitted when a subprocess completes."""
 

@@ -30,6 +30,49 @@ MAX_REPLAN_ATTEMPTS = 5  # How many times to try re-planning after failures
 MAX_PARENT_VERIFY_ATTEMPTS = 5  # How many times to amend plan before failing
 
 
+def _normalize_description(desc: str) -> set[str]:
+    """Normalize a description into a set of significant words for comparison."""
+    # Remove common words and punctuation, lowercase, split into words
+    stopwords = {
+        "the", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for",
+        "of", "with", "by", "from", "as", "is", "was", "are", "were", "be",
+        "been", "being", "have", "has", "had", "do", "does", "did", "will",
+        "would", "could", "should", "may", "might", "must", "shall", "can",
+        "all", "each", "every", "both", "few", "more", "most", "other",
+        "some", "such", "no", "nor", "not", "only", "own", "same", "so",
+        "than", "too", "very", "just", "also", "now", "into", "using",
+    }
+    import re
+    words = re.findall(r'\w+', desc.lower())
+    return {w for w in words if w not in stopwords and len(w) > 2}
+
+
+def _is_semantically_similar(new_desc: str, completed_descriptions: list[str], threshold: float = 0.6) -> bool:
+    """Check if a new description is semantically similar to any completed description.
+
+    Uses Jaccard similarity on normalized word sets.
+    Returns True if similarity exceeds threshold.
+    """
+    new_words = _normalize_description(new_desc)
+    if not new_words:
+        return False
+
+    for completed_desc in completed_descriptions:
+        completed_words = _normalize_description(completed_desc)
+        if not completed_words:
+            continue
+
+        # Jaccard similarity: intersection / union
+        intersection = new_words & completed_words
+        union = new_words | completed_words
+        similarity = len(intersection) / len(union) if union else 0
+
+        if similarity >= threshold:
+            return True
+
+    return False
+
+
 def _collect_all_subtasks(
     state: EpicState,
     parent_id: str | None = None,
@@ -379,14 +422,27 @@ async def _replan_subtasks(
     if not new_subtask_data:
         raise DecomposeError("Failed to parse revised subtasks from Claude response")
 
-    emitter.activity_update(f"Re-planned: {len(new_subtask_data)} new subtasks")
+    # Filter out subtasks that are semantically similar to already-completed work
+    filtered_subtask_data = []
+    for description, verification in new_subtask_data:
+        if _is_semantically_similar(description, completed):
+            emitter.log_message("DEBUG", f"Skipping duplicate subtask: {description[:50]}...")
+        else:
+            filtered_subtask_data.append((description, verification))
+
+    if not filtered_subtask_data:
+        emitter.log_message("WARNING", "All re-planned subtasks were duplicates of completed work")
+        # Keep at least one subtask to avoid infinite loops
+        filtered_subtask_data = new_subtask_data[:1]
+
+    emitter.activity_update(f"Re-planned: {len(filtered_subtask_data)} new subtasks (filtered from {len(new_subtask_data)})")
 
     # Remove failed and pending subtasks, keep completed ones
     state.subtasks = [s for s in state.subtasks if s.status == Status.COMPLETED]
 
     # Add new subtasks (embedded in parent)
-    descriptions = [d for d, _ in new_subtask_data]
-    for i, (description, verification) in enumerate(new_subtask_data):
+    descriptions = [d for d, _ in filtered_subtask_data]
+    for i, (description, verification) in enumerate(filtered_subtask_data):
         siblings = [d for j, d in enumerate(descriptions) if j != i]
         subtask_state = create_subtask_state(state, description, siblings, verification)
 
@@ -470,14 +526,27 @@ async def _amend_plan_with_subtasks(
     emitter: "EventEmitter",
 ) -> None:
     """Add additional subtasks to address gaps in parent objectives."""
-    emitter.activity_update(f"Amending plan with {len(new_subtask_data)} additional subtasks")
-
-    # Add new subtasks (embedded in parent)
-    descriptions = [d for d, _ in new_subtask_data]
     # Include completed subtasks in sibling context
     completed_descriptions = [s.description for s in state.subtasks if s.status == Status.COMPLETED]
 
-    for i, (description, verification) in enumerate(new_subtask_data):
+    # Filter out subtasks that are semantically similar to already-completed work
+    filtered_subtask_data = []
+    for description, verification in new_subtask_data:
+        if _is_semantically_similar(description, completed_descriptions):
+            emitter.log_message("DEBUG", f"Skipping duplicate amendment: {description[:50]}...")
+        else:
+            filtered_subtask_data.append((description, verification))
+
+    if not filtered_subtask_data:
+        emitter.log_message("INFO", "All amendment subtasks were duplicates of completed work - skipping")
+        return
+
+    emitter.activity_update(f"Amending plan with {len(filtered_subtask_data)} additional subtasks (filtered from {len(new_subtask_data)})")
+
+    # Add new subtasks (embedded in parent)
+    descriptions = [d for d, _ in filtered_subtask_data]
+
+    for i, (description, verification) in enumerate(filtered_subtask_data):
         siblings = [d for j, d in enumerate(descriptions) if j != i]
         siblings.extend(completed_descriptions)
 

@@ -194,6 +194,9 @@ class Orchestrator:
                     await run_magnitude(state, self.project_root, self.claude, self.emitter)
 
                 elif state.phase == Phase.DECOMPOSE:
+                    # Emit mode change for LARGE subtasks
+                    if state.is_subtask():
+                        self.emitter.subtask_mode_changed(state.task_id, "decomposing")
                     await run_decompose(
                         state,
                         self.project_root,
@@ -203,6 +206,9 @@ class Orchestrator:
                     )
 
                 elif state.phase == Phase.EXECUTE:
+                    # Emit mode change for subtasks entering execute
+                    if state.is_subtask():
+                        self.emitter.subtask_mode_changed(state.task_id, "executing")
                     await run_execute(state, self.project_root, self.claude, self.emitter)
 
                 duration_ms = int(
