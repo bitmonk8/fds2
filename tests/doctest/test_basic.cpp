@@ -9,7 +9,7 @@ TEST_CASE("MDB environment creation and destruction") {
 
     SUBCASE("fds_db_create succeeds") {
         int rc = fds_db_create(&env);
-        REQUIRE(rc == FDS_SUCCESS);
+        REQUIRE(rc == 0);
         REQUIRE(env != nullptr);
         fds_db_close(env);
     }
@@ -26,8 +26,8 @@ TEST_CASE("MDB version info") {
 }
 
 TEST_CASE("MDB error strings") {
-    SUBCASE("FDS_SUCCESS returns success message") {
-        const char *msg = fds_strerror(FDS_SUCCESS);
+    SUBCASE("0 returns success message") {
+        const char *msg = fds_strerror(0);
         CHECK(msg != nullptr);
     }
 

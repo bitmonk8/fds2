@@ -76,14 +76,14 @@ TEST_CASE("fds_reader_list with active reader") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start a read transaction (creates a reader slot)
     fds::txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
-            FDS_SUCCESS);
+            0);
 
     ReaderListContext ctx;
     const int rc = fds_reader_list(tenv.env, reader_list_callback, &ctx);
@@ -101,9 +101,9 @@ TEST_CASE("fds_reader_list with multiple readers") {
     TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start multiple read transactions
     constexpr int NUM_READERS = 3;
@@ -111,7 +111,7 @@ TEST_CASE("fds_reader_list with multiple readers") {
 
     for (int i = 0; i < NUM_READERS; i++) {
         REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txns[i]) ==
-                FDS_SUCCESS);
+                0);
     }
 
     ReaderListContext ctx;
@@ -133,9 +133,9 @@ TEST_CASE("fds_reader_list callback can stop enumeration") {
     TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start multiple read transactions
     constexpr int NUM_READERS = 5;
@@ -143,7 +143,7 @@ TEST_CASE("fds_reader_list callback can stop enumeration") {
 
     for (int i = 0; i < NUM_READERS; i++) {
         REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txns[i]) ==
-                FDS_SUCCESS);
+                0);
     }
 
     ReaderListContext ctx;
@@ -177,7 +177,7 @@ TEST_CASE("fds_reader_check with no stale readers") {
     int dead = -1;  // Initialize to non-zero
     const int rc = fds_reader_check(tenv.env, &dead);
 
-    CHECK(rc == FDS_SUCCESS);
+    CHECK(rc == 0);
     CHECK(dead == 0);  // No stale readers
 }
 
@@ -186,19 +186,19 @@ TEST_CASE("fds_reader_check with active readers") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start an active read transaction
     fds::txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
-            FDS_SUCCESS);
+            0);
 
     int dead = -1;
     const int rc = fds_reader_check(tenv.env, &dead);
 
-    CHECK(rc == FDS_SUCCESS);
+    CHECK(rc == 0);
     // Active reader from same process shouldn't be marked dead
     CHECK(dead == 0);
 
@@ -207,7 +207,7 @@ TEST_CASE("fds_reader_check with active readers") {
     // After aborting, check again
     int deadAfterAbort = -1;
     const int rcAfterAbort = fds_reader_check(tenv.env, &deadAfterAbort);
-    CHECK(rcAfterAbort == FDS_SUCCESS);
+    CHECK(rcAfterAbort == 0);
     CHECK(deadAfterAbort == 0);
 }
 
@@ -217,7 +217,7 @@ TEST_CASE("fds_reader_check with null dead pointer") {
 
     // Should work with null dead pointer
     const int rc = fds_reader_check(tenv.env, nullptr);
-    CHECK(rc == FDS_SUCCESS);
+    CHECK(rc == 0);
 }
 
 TEST_CASE("fds_reader_check with null env") {
@@ -231,14 +231,14 @@ TEST_CASE("fds_reader_list after reader closes") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start and immediately abort a read transaction
     fds::txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
-            FDS_SUCCESS);
+            0);
     fds_txn_abort(read_txn);
 
     // Reader slot should be freed
@@ -255,7 +255,7 @@ TEST_CASE("fds_reader_check idempotent") {
     for (int i = 0; i < 3; i++) {
         int dead = -1;
         const int rc = fds_reader_check(tenv.env, &dead);
-        CHECK(rc == FDS_SUCCESS);
+        CHECK(rc == 0);
         CHECK(dead == 0);
     }
 }
@@ -266,18 +266,18 @@ TEST_CASE("reader slot reuse after abort") {
     TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, FDS_CREATE);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Create and abort multiple readers, then create new ones
     // to verify slot reuse works
     fds::txn *read_txn1 = nullptr;
     fds::txn *read_txn2 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn1) ==
-            FDS_SUCCESS);
+            0);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn2) ==
-            FDS_SUCCESS);
+            0);
 
     // Abort one reader
     fds_txn_abort(read_txn1);
@@ -285,7 +285,7 @@ TEST_CASE("reader slot reuse after abort") {
     // Should be able to create another reader (slot reused)
     fds::txn *read_txn3 = nullptr;
     const int rc = fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn3);
-    CHECK(rc == FDS_SUCCESS);
+    CHECK(rc == 0);
 
     if (read_txn3)
         fds_txn_abort(read_txn3);

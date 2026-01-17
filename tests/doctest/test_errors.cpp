@@ -23,11 +23,11 @@ TEST_SUITE("LMDB Error Conditions") {
 
         fds::txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(beginRc == FDS_SUCCESS);
+        REQUIRE(beginRc == 0);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
         const int commitRc = fds_txn_commit(txn);
-        REQUIRE(commitRc == FDS_SUCCESS);
+        REQUIRE(commitRc == 0);
 
         // Write increasingly large values until we exhaust the map
         std::vector<char> large_value(4096, 'x');
@@ -35,7 +35,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         for (int i = 0; i < 100; i++) {
             int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
-            if (rc != FDS_SUCCESS) break;
+            if (rc != 0) break;
 
             fds::val key = {sizeof(i), &i};
             fds::val val = {large_value.size(), large_value.data()};
@@ -48,7 +48,7 @@ TEST_SUITE("LMDB Error Conditions") {
                 break;
             }
 
-            if (rc != FDS_SUCCESS) {
+            if (rc != 0) {
                 fds_txn_abort(txn);
                 break;
             }
@@ -68,7 +68,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         fds::txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(beginRc == FDS_SUCCESS);
+        REQUIRE(beginRc == 0);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
@@ -94,7 +94,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         fds::txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
-        REQUIRE(beginRc == FDS_SUCCESS);
+        REQUIRE(beginRc == 0);
 
         // DUPSORT databases have stricter size limits on data values
         te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
@@ -114,21 +114,21 @@ TEST_SUITE("LMDB Error Conditions") {
         fds_txn_abort(txn);
     }
 
-    // BUG-001: Skipped - fds_txn_commit returns FDS_SUCCESS instead of FDS_BAD_TXN
+    // BUG-001: Skipped - fds_txn_commit returns 0 instead of FDS_BAD_TXN
     // See docs/KNOWN_BUGS.md for details
     TEST_CASE("FDS_BAD_TXN - child transaction still open" * doctest::skip(true)) {
         TestEnv te(1, FDS_NOSYNC);
 
         fds::txn* parent_txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &parent_txn);
-        REQUIRE(beginRc == FDS_SUCCESS);
+        REQUIRE(beginRc == 0);
 
         te.open_dbi(parent_txn, nullptr, FDS_CREATE);
 
         // Create nested (child) transaction
         fds::txn* child_txn = nullptr;
         const int childBeginRc = fds_txn_begin(te.env, parent_txn, 0, &child_txn);
-        REQUIRE(childBeginRc == FDS_SUCCESS);
+        REQUIRE(childBeginRc == 0);
 
         // Attempting to commit parent while child is open should fail
         const int commitRc = fds_txn_commit(parent_txn);
@@ -145,16 +145,16 @@ TEST_SUITE("LMDB Error Conditions") {
         // First create database in write transaction
         fds::txn* write_txn = nullptr;
         const int writeBeginRc = fds_txn_begin(te.env, nullptr, 0, &write_txn);
-        REQUIRE(writeBeginRc == FDS_SUCCESS);
+        REQUIRE(writeBeginRc == 0);
 
         te.open_dbi(write_txn, nullptr, FDS_CREATE);
         const int writeCommitRc = fds_txn_commit(write_txn);
-        REQUIRE(writeCommitRc == FDS_SUCCESS);
+        REQUIRE(writeCommitRc == 0);
 
         // Now open read-only transaction
         fds::txn* read_txn = nullptr;
         const int readBeginRc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &read_txn);
-        REQUIRE(readBeginRc == FDS_SUCCESS);
+        REQUIRE(readBeginRc == 0);
 
         // Attempt write in read-only transaction
         const char *const key_str = "test_key";
@@ -174,7 +174,7 @@ TEST_SUITE("LMDB Error Conditions") {
         // Setup: create db and add data
         fds::txn* setup_txn = nullptr;
         const int setupBeginRc = fds_txn_begin(te.env, nullptr, 0, &setup_txn);
-        REQUIRE(setupBeginRc == FDS_SUCCESS);
+        REQUIRE(setupBeginRc == 0);
 
         te.open_dbi(setup_txn, nullptr, FDS_CREATE);
 
@@ -184,18 +184,18 @@ TEST_SUITE("LMDB Error Conditions") {
         fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
         const int putRc = fds_put(setup_txn, te.dbi, &key, &val, 0);
-        REQUIRE(putRc == FDS_SUCCESS);
+        REQUIRE(putRc == 0);
         const int setupCommitRc = fds_txn_commit(setup_txn);
-        REQUIRE(setupCommitRc == FDS_SUCCESS);
+        REQUIRE(setupCommitRc == 0);
 
         // Create read-only transaction and cursor
         fds::txn* read_txn = nullptr;
         const int readBeginRc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &read_txn);
-        REQUIRE(readBeginRc == FDS_SUCCESS);
+        REQUIRE(readBeginRc == 0);
 
         fds::cursor* cursor = nullptr;
         const int cursorOpenRc = fds_cursor_open(read_txn, te.dbi, &cursor);
-        REQUIRE(cursorOpenRc == FDS_SUCCESS);
+        REQUIRE(cursorOpenRc == 0);
 
         // Reset the transaction
         fds_txn_reset(read_txn);

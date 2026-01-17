@@ -27,7 +27,7 @@ TEST_CASE("fds_db_info returns valid environment information") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 126);
 
     fds::dbinfo info;
-    REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);
+    REQUIRE(fds_db_info(tenv.env, &info) == 0);
 
     CHECK(info.me_mapsize == test_utils::DEFAULT_MAP_SIZE);
     CHECK(info.me_maxreaders == 126);
@@ -39,10 +39,10 @@ TEST_CASE("fds_db_info tracks transaction ID after writes") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
     fds::dbinfo info_before{};
-    REQUIRE(fds_db_info(tenv.env, &info_before) == FDS_SUCCESS);
+    REQUIRE(fds_db_info(tenv.env, &info_before) == 0);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn);
 
     char kbuf[] = "test_key";
@@ -50,11 +50,11 @@ TEST_CASE("fds_db_info tracks transaction ID after writes") {
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     fds::dbinfo info_after{};
-    REQUIRE(fds_db_info(tenv.env, &info_after) == FDS_SUCCESS);
+    REQUIRE(fds_db_info(tenv.env, &info_after) == 0);
 
     CHECK(info_after.me_last_txnid > info_before.me_last_txnid);
 }
@@ -64,7 +64,7 @@ TEST_CASE("fds_db_get_flags returns environment flags") {
     TestEnv tenv(0, open_flags, test_utils::DEFAULT_MAP_SIZE, 1);
 
     unsigned int flags = 0;
-    REQUIRE(fds_db_get_flags(tenv.env, &flags) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_flags(tenv.env, &flags) == 0);
 
     CHECK((flags & FDS_NOSYNC) != 0);
 }
@@ -73,17 +73,17 @@ TEST_CASE("fds_db_set_flags enables and disables runtime flags") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
 
     unsigned int flags = 0;
-    REQUIRE(fds_db_get_flags(tenv.env, &flags) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_flags(tenv.env, &flags) == 0);
     const unsigned int nosync_initial = flags & FDS_NOSYNC;
 
-    REQUIRE(fds_db_set_flags(tenv.env, FDS_NOSYNC, 1) == FDS_SUCCESS);
+    REQUIRE(fds_db_set_flags(tenv.env, FDS_NOSYNC, 1) == 0);
 
-    REQUIRE(fds_db_get_flags(tenv.env, &flags) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_flags(tenv.env, &flags) == 0);
     CHECK((flags & FDS_NOSYNC) != 0);
 
-    REQUIRE(fds_db_set_flags(tenv.env, FDS_NOSYNC, 0) == FDS_SUCCESS);
+    REQUIRE(fds_db_set_flags(tenv.env, FDS_NOSYNC, 0) == 0);
 
-    REQUIRE(fds_db_get_flags(tenv.env, &flags) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_flags(tenv.env, &flags) == 0);
     CHECK((flags & FDS_NOSYNC) == 0);
 
     (void)nosync_initial;
@@ -100,7 +100,7 @@ TEST_CASE("fds_db_get_path returns environment path") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
     const char *path = nullptr;
-    REQUIRE(fds_db_get_path(tenv.env, &path) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_path(tenv.env, &path) == 0);
     REQUIRE(path != nullptr);
 
     CHECK(std::strstr(path, "testdb_env_config") != nullptr);
@@ -110,7 +110,7 @@ TEST_CASE("fds_db_get_fd returns valid file descriptor") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
     fds::filehandle_t fd;
-    REQUIRE(fds_db_get_fd(tenv.env, &fd) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_fd(tenv.env, &fd) == 0);
 
 #ifdef _WIN32
     CHECK(fd != INVALID_HANDLE_VALUE);
@@ -124,7 +124,7 @@ TEST_CASE("fds_db_get_max_readers returns configured value") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, expected_readers);
 
     unsigned int readers = 0;
-    REQUIRE(fds_db_get_max_readers(tenv.env, &readers) == FDS_SUCCESS);
+    REQUIRE(fds_db_get_max_readers(tenv.env, &readers) == 0);
 
     CHECK(readers == expected_readers);
 }
@@ -147,13 +147,13 @@ TEST_CASE("fds_db_set_userctx and fds_db_get_userctx roundtrip") {
     CHECK(initial_ctx == nullptr);
 
     int user_data = 12345;
-    REQUIRE(fds_db_set_userctx(tenv.env, &user_data) == FDS_SUCCESS);
+    REQUIRE(fds_db_set_userctx(tenv.env, &user_data) == 0);
 
     void *const retrieved_ctx = fds_db_get_userctx(tenv.env);
     CHECK(retrieved_ctx == &user_data);
     CHECK(*static_cast<int *>(retrieved_ctx) == 12345);
 
-    REQUIRE(fds_db_set_userctx(tenv.env, nullptr) == FDS_SUCCESS);
+    REQUIRE(fds_db_set_userctx(tenv.env, nullptr) == 0);
     CHECK(fds_db_get_userctx(tenv.env) == nullptr);
 }
 
@@ -161,13 +161,13 @@ TEST_CASE("fds_db_info tracks reader count") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 4);
 
     fds::dbinfo info{};
-    REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);
+    REQUIRE(fds_db_info(tenv.env, &info) == 0);
     const unsigned int readers_before = info.me_numreaders;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
 
-    REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);
+    REQUIRE(fds_db_info(tenv.env, &info) == 0);
     CHECK(info.me_numreaders >= readers_before);
 
     fds_txn_abort(txn);
