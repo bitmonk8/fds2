@@ -10,7 +10,7 @@ def convert_lib_version_errstr(content):
     """Convert lib_version and errstr function comments"""
 
     # lib_version comment (lines 573-581)
-    old_lib_version = '''\t/** @brief Return the LMDB library version information.
+    old_lib_version = '''\t/** @brief Return the FDS library version information.
 \t *
 \t * @param[out] major if non-NULL, the library major version number is copied here
 \t * @param[out] minor if non-NULL, the library minor version number is copied here
@@ -38,8 +38,8 @@ char *lib_version(int *major, int *minor, int *patch);'''
 \t * This function is a superset of the ANSI C X3.159-1989 (ANSI C) strerror(3)
 \t * function. If the error code is greater than or equal to 0, then the string
 \t * returned by the system function strerror(3) is returned. If the error code
-\t * is less than 0, an error string corresponding to the LMDB library error is
-\t * returned. See @ref errors for a list of LMDB-specific error codes.
+\t * is less than 0, an error string corresponding to the FDS library error is
+\t * returned. See @ref errors for a list of FDS-specific error codes.
 \t * @param[in] err The error code
 \t * @retval "error message" The description of the error
 \t * @note Named errstr instead of strerror to avoid conflict with C library.
@@ -67,7 +67,7 @@ char *errstr(int err);'''
 def convert_db_create(content):
     """Convert db_create function comment"""
 
-    old = '''\t/** @brief Create an LMDB database handle.
+    old = '''\t/** @brief Create an FDS database handle.
 \t *
 \t * This function allocates memory for a #fds::db structure. To release
 \t * the allocated memory and discard the handle, call #fds::db_close().
@@ -119,15 +119,15 @@ def convert_db_open(content):
 \t *\t\thow the operating system has allocated memory to shared libraries and other uses.
 \t *\t\tThe feature is highly experimental.
 \t *\t<li>#FDS_NOSUBDIR
-\t *\t\tBy default, LMDB creates its database in a directory whose
+\t *\t\tBy default, FDS creates its database in a directory whose
 \t *\t\tpathname is given in \\b path, and creates its data and lock files
 \t *\t\tunder that directory. With this option, \\b path is used as-is for
 \t *\t\tthe database main data file. The database lock file is the \\b path
 \t *\t\twith "-lock" appended.
 \t *\t<li>#FDS_RDONLY
 \t *\t\tOpen the database in read-only mode. No write operations will be
-\t *\t\tallowed. LMDB will still modify the lock file - except on read-only
-\t *\t\tfilesystems, where LMDB does not use locks.
+\t *\t\tallowed. FDS will still modify the lock file - except on read-only
+\t *\t\tfilesystems, where FDS does not use locks.
 \t *\t<li>#FDS_WRITEMAP
 \t *\t\tUse a writeable memory map unless FDS_RDONLY is set. This uses
 \t *\t\tfewer mallocs but loses protection from application bugs
@@ -173,7 +173,7 @@ def convert_db_open(content):
 \t *\t\tthe user synchronizes its use. Applications that multiplex many
 \t *\t\tuser threads over individual OS threads need this option. Such an
 \t *\t\tapplication must also serialize the write transactions in an OS
-\t *\t\tthread, since LMDB's write locking is unaware of the user threads.
+\t *\t\tthread, since FDS's write locking is unaware of the user threads.
 \t *\t<li>#FDS_NOLOCK
 \t *\t\tDon't do any locking. If concurrent access is anticipated, the
 \t *\t\tcaller must manage all concurrency itself. For proper operation
@@ -218,7 +218,7 @@ def convert_db_open(content):
 \t * @return A non-zero error value on failure and 0 on success. Some possible
 \t * errors are:
 \t * <ul>
-\t *\t<li>#fds::Error::VersionMismatch - the version of the LMDB library doesn't match the
+\t *\t<li>#fds::Error::VersionMismatch - the version of the FDS library doesn't match the
 \t *\tversion that created the database.
 \t *\t<li>#fds::Error::Invalid - the database file headers are corrupted.
 \t *\t<li>ENOENT - the directory specified by the path parameter doesn't exist.
@@ -334,7 +334,7 @@ def convert_db_copy_functions(content):
     """Convert db_copy, db_copyfd, db_copy2, db_copyfd2 function comments"""
 
     # db_copy
-    old = '''\t/** @brief Copy an LMDB database to the specified path.
+    old = '''\t/** @brief Copy an FDS database to the specified path.
 \t *
 \t * This function may be used to make a backup of an existing database.
 \t * No lockfile is created, since it gets recreated at need.
@@ -369,7 +369,7 @@ int  db_copy(db *env, const char *path);'''
     content = content.replace(old, new)
 
     # db_copyfd
-    old = '''\t/** @brief Copy an LMDB database to the specified file descriptor.
+    old = '''\t/** @brief Copy an FDS database to the specified file descriptor.
 \t *
 \t * This function may be used to make a backup of an existing database.
 \t * No lockfile is created, since it gets recreated at need.
@@ -403,7 +403,7 @@ int  db_copyfd(db *env, filehandle_t fd);'''
     content = content.replace(old, new)
 
     # db_copy2
-    old = '''\t/** @brief Copy an LMDB database to the specified path, with options.
+    old = '''\t/** @brief Copy an FDS database to the specified path, with options.
 \t *
 \t * This function may be used to make a backup of an existing database.
 \t * No lockfile is created, since it gets recreated at need.
@@ -453,7 +453,7 @@ int  db_copy2(db *env, const char *path, unsigned int flags);'''
     content = content.replace(old, new)
 
     # db_copyfd2
-    old = '''\t/** @brief Copy an LMDB database to the specified file descriptor,
+    old = '''\t/** @brief Copy an FDS database to the specified file descriptor,
 \t *\twith options.
 \t *
 \t * This function may be used to make a backup of an existing database.
@@ -498,7 +498,7 @@ def convert_db_stat_info(content):
     """Convert db_stat and db_info function comments"""
 
     # db_stat
-    old = '''\t/** @brief Return statistics about the LMDB database.
+    old = '''\t/** @brief Return statistics about the FDS database.
 \t *
 \t * @param[in] env A database handle returned by #fds_db_create()
 \t * @param[out] stat The address of an #fds::stat structure
@@ -516,7 +516,7 @@ int  db_stat(db *env, stat *stat);'''
     content = content.replace(old, new)
 
     # db_info
-    old = '''\t/** @brief Return information about the LMDB database.
+    old = '''\t/** @brief Return information about the FDS database.
 \t *
 \t * @param[in] env A database handle returned by #fds_db_create()
 \t * @param[out] stat The address of an #fds::dbinfo structure
@@ -542,7 +542,7 @@ def convert_db_sync_close(content):
     old = '''\t/** @brief Flush the data buffers to disk.
 \t *
 \t * Data is always written to disk when #fds_txn_commit() is called,
-\t * but the operating system may keep it buffered. LMDB always flushes
+\t * but the operating system may keep it buffered. FDS always flushes
 \t * the OS buffers upon commit as well, unless the database was
 \t * opened with #FDS_NOSYNC or in part #FDS_NOMETASYNC. This call is
 \t * not valid if the database was opened with #FDS_RDONLY.
@@ -704,8 +704,7 @@ int  db_get_path(db *env, const char **path);'''
     old = '''\t/** @brief Return the filedescriptor for the given database.
 \t *
 \t * This function may be called after fork(), so the descriptor can be
-\t * closed before exec*().  Other LMDB file descriptors have FD_CLOEXEC.
-\t * (Until LMDB 0.9.18, only the lockfile had that.)
+\t * closed before exec*().  Other FDS file descriptors have FD_CLOEXEC.
 \t *
 \t * @param[in] env A database handle returned by #fds_db_create()
 \t * @param[out] fd Address of a fds_filehandle_t to contain the descriptor.
@@ -987,7 +986,7 @@ def convert_assert_func(content):
     """Convert assert_func typedef and db_set_assert function comments"""
 
     # assert_func typedef
-    old = '''\t/** @brief A callback function for most LMDB assert() failures,
+    old = '''\t/** @brief A callback function for most FDS assert() failures,
 \t * called before printing the message and aborting.
 \t *
 \t * @param[in] env A database handle returned by #fds_db_create().
@@ -1007,8 +1006,8 @@ typedef void assert_func(db *env, const char *msg);'''
 
     # db_set_assert
     old = '''\t/** Set or reset the assert() callback of the database.
-\t * Disabled if liblmdb is built with NDEBUG.
-\t * @note This hack should become obsolete as lmdb's error handling matures.
+\t * Disabled if libfds is built with NDEBUG.
+\t * @note This hack should become obsolete as fds's error handling matures.
 \t * @param[in] env A database handle returned by #fds_db_create().
 \t * @param[in] func An #fds::assert_func function, or 0.
 \t * @return A non-zero error value on failure and 0 on success.
