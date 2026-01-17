@@ -430,8 +430,13 @@ class EpicApp(App):
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
         """Handle tree node click to jump to that section in LogPanel."""
-        # User clicked - disable tail mode in both panels
         tree = self.query_one("#task-tree", PlanPanel)
+
+        # Ignore programmatic selections (from tail mode) - only handle user clicks
+        if tree.is_programmatic_selection():
+            return
+
+        # User clicked - disable tail mode in both panels
         tree.disable_tail_mode()
 
         node_data = event.node.data or {}
