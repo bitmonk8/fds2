@@ -699,10 +699,24 @@ EVIDENCE:
 - <how intent item 1 was fulfilled>
 - <how intent item 2 was fulfilled>
 
-If intent may not be fulfilled:
+If intent may not be fulfilled, you MUST provide actionable fix-up tasks:
 INTENT_CONCERN: <specific concern about semantic drift>
 EVIDENCE: <what in the implementation suggests drift>
-RECOMMENDATION: <what should be reviewed or changed>
+FIX_SUBTASKS:
+1. <description of fix needed> | VERIFY: <how to verify fix is complete>
+2. <description of fix needed> | VERIFY: <how to verify fix is complete>
+
+Each FIX_SUBTASK must be:
+- Specific and actionable (not vague like "review code")
+- Independently completable
+- Verifiable with a concrete check (grep command, file inspection, etc.)
+
+Example:
+INTENT_CONCERN: Documentation comments still reference old function names
+EVIDENCE: fds.h contains ~40 comments referencing fds_db_create() instead of db_create()
+FIX_SUBTASKS:
+1. Update documentation comments in fds.h to use new namespace-qualified names | VERIFY: grep "fds_db_create" src/fds.h returns no matches
+2. Update documentation comments in cursor.cpp and txn.cpp | VERIFY: grep "fds_cursor_open" src/cursor.cpp src/txn.cpp returns no matches
 """
 
 # Removal-specific verification prompt

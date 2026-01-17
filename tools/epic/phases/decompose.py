@@ -214,12 +214,22 @@ async def run_decompose(
                 # Run intent-based verification (fresh session)
                 # This catches semantic drift where code works but doesn't fulfill the WHY
                 if state.problem.why_intent or state.problem.negative_cases or state.problem.anti_patterns:
-                    intent_result, intent_details = await _verify_against_intent(
+                    intent_result, intent_details, intent_fix_subtasks = await _verify_against_intent(
                         state, project_root, claude, emitter
                     )
                     if intent_result == "INTENT_CONCERN":
                         emitter.log_message("WARNING", f"Intent verification concern: {intent_details}")
-                        # Log but don't block - user captured intent is advisory
+                        if intent_fix_subtasks:
+                            # Create additional subtasks to address intent concerns
+                            emitter.activity_update(f"Intent concern detected, adding {len(intent_fix_subtasks)} fix subtasks")
+                            await _amend_plan_with_subtasks(state, project_root, intent_fix_subtasks, emitter)
+                            continue  # Continue loop to execute new subtasks
+                        else:
+                            # No fix subtasks provided - create a generic one
+                            emitter.log_message("WARNING", "No fix subtasks provided for intent concern, creating generic task")
+                            generic_fix = [("Address intent verification concerns", "Intent verification passes")]
+                            await _amend_plan_with_subtasks(state, project_root, generic_fix, emitter)
+                            continue
                     else:
                         emitter.activity_update("Intent verification passed")
 
@@ -618,7 +628,7 @@ async def _verify_against_intent(
     project_root: Path,
     claude: ClaudeClient,
     emitter: "EventEmitter",
-) -> Tuple[str, str]:
+) -> Tuple[str, str, List[Tuple[str, str]]]:
     """
     Verify implementation fulfills original user intent (WHY, not just WHAT).
 
@@ -626,9 +636,10 @@ async def _verify_against_intent(
     This catches semantic drift where code works but doesn't fulfill the motivation.
 
     Returns:
-        Tuple of (result_type, details) where result_type is:
-        - "INTENT_VERIFIED" if intent is fulfilled
-        - "INTENT_CONCERN" if semantic drift detected
+        Tuple of (result_type, details, fix_subtasks) where:
+        - result_type: "INTENT_VERIFIED" or "INTENT_CONCERN"
+        - details: Full response text
+        - fix_subtasks: List of (description, verification) tuples for INTENT_CONCERN
     """
     emitter.activity_update("Verifying implementation against original intent...")
 
@@ -671,12 +682,14 @@ async def _verify_against_intent(
 
     # Parse result
     if "INTENT_VERIFIED" in result:
-        return ("INTENT_VERIFIED", result)
+        return ("INTENT_VERIFIED", result, [])
     elif "INTENT_CONCERN" in result:
-        return ("INTENT_CONCERN", result)
+        # Parse FIX_SUBTASKS section
+        fix_subtasks = parse_subtasks(result, section_marker="FIX_SUBTASKS:")
+        return ("INTENT_CONCERN", result, fix_subtasks)
     else:
         # If we can't parse, assume verified but log the raw response
-        return ("INTENT_VERIFIED", result)
+        return ("INTENT_VERIFIED", result, [])
 
 
 async def _verify_removal(
