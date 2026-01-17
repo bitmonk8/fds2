@@ -1,5 +1,5 @@
 /* test_mdb_dupsort.cpp - doctest conversion of mtest3.c
- * Tests: sorted duplicates (FDS_DUPSORT), FDS_NODUPDATA flag,
+ * Tests: sorted duplicates (FDS_DUPSORT), static_cast<unsigned>(fds::WriteFlags::NoDupData) flag,
  * deletion with key+data specification.
  */
 #include "test_utils.h"
@@ -19,7 +19,7 @@ TEST_CASE("FDS_DUPSORT database creation") {
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Verify we can put multiple data values for the same key
     fds::val key, data;
@@ -45,19 +45,19 @@ TEST_CASE("FDS_DUPSORT database creation") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify all three values are stored
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 3);
     fds_txn_abort(txn);
 }
 
-TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
+TEST_CASE("static_cast<unsigned>(fds::WriteFlags::NoDupData) prevents duplicate data values") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     fds::val key, data;
     char kbuf[] = "testkey";
@@ -69,22 +69,22 @@ TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
     data.mv_data = dbuf;
 
     // First insert should succeed
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     // Second insert with same data should return fds::Error::KeyExist
-    const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
+    const int rc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK(rc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data should succeed
     char dbuf2[] = "different";
     data.mv_size = strlen(dbuf2) + 1;
     data.mv_data = dbuf2;
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify only 2 entries exist
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 2);
@@ -96,7 +96,7 @@ TEST_CASE("Sorted duplicate ordering") {
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     fds::val key, data;
     char kbuf[] = "key";
@@ -114,7 +114,7 @@ TEST_CASE("Sorted duplicate ordering") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify they come out in sorted order
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
@@ -137,7 +137,7 @@ TEST_CASE("Deletion with key+data specification") {
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     fds::val key, data;
     char kbuf[] = "key";
@@ -170,7 +170,7 @@ TEST_CASE("Deletion with key+data specification") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify data2 is gone but data1 and data3 remain
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
@@ -194,7 +194,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     fds::val key, data;
     char kbuf[] = "key";
@@ -217,7 +217,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify all entries are gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 0);
@@ -229,7 +229,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     fds::val key, data;
 
@@ -251,7 +251,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Navigate with CursorOp::Next (iterates all key+data pairs)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
@@ -292,9 +292,9 @@ TEST_CASE("Full mtest3.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with FDS_DUPSORT and FDS_NODUPDATA
+    // Phase 1: Insert with FDS_DUPSORT and static_cast<unsigned>(fds::WriteFlags::NoDupData)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id2", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "id2", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     fds::val key, data;
     char sval[32];
@@ -313,7 +313,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NODUPDATA);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
@@ -326,7 +326,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
@@ -373,7 +373,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *navCursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &navCursor) == 0);
 

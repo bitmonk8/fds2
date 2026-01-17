@@ -77,12 +77,12 @@ TEST_CASE("fds_reader_list with active reader") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start a read transaction (creates a reader slot)
     fds::txn *read_txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn) ==
             0);
 
     ReaderListContext ctx;
@@ -97,12 +97,12 @@ TEST_CASE("fds_reader_list with active reader") {
 
 TEST_CASE("fds_reader_list with multiple readers") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_MULTI>;
-    // Use FDS_NOTLS to allow multiple concurrent read transactions in same thread
-    TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
+    // Use DbFlags::NoTls to allow multiple concurrent read transactions in same thread
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync | fds::DbFlags::NoTls));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start multiple read transactions
@@ -110,7 +110,7 @@ TEST_CASE("fds_reader_list with multiple readers") {
     fds::txn *read_txns[NUM_READERS];
 
     for (int i = 0; i < NUM_READERS; i++) {
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txns[i]) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txns[i]) ==
                 0);
     }
 
@@ -129,12 +129,12 @@ TEST_CASE("fds_reader_list with multiple readers") {
 
 TEST_CASE("fds_reader_list callback can stop enumeration") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_STOP>;
-    // Use FDS_NOTLS to allow multiple concurrent read transactions in same thread
-    TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
+    // Use DbFlags::NoTls to allow multiple concurrent read transactions in same thread
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync | fds::DbFlags::NoTls));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start multiple read transactions
@@ -142,7 +142,7 @@ TEST_CASE("fds_reader_list callback can stop enumeration") {
     fds::txn *read_txns[NUM_READERS];
 
     for (int i = 0; i < NUM_READERS; i++) {
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txns[i]) ==
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txns[i]) ==
                 0);
     }
 
@@ -187,12 +187,12 @@ TEST_CASE("fds_reader_check with active readers") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start an active read transaction
     fds::txn *read_txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn) ==
             0);
 
     int dead = -1;
@@ -232,12 +232,12 @@ TEST_CASE("fds_reader_list after reader closes") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Start and immediately abort a read transaction
     fds::txn *read_txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn) ==
             0);
     fds_txn_abort(read_txn);
 
@@ -262,21 +262,21 @@ TEST_CASE("fds_reader_check idempotent") {
 
 TEST_CASE("reader slot reuse after abort") {
     using TestEnv = test_utils::TestEnv<TEST_DIR_REUSE>;
-    // Use FDS_NOTLS to allow multiple concurrent read transactions in same thread
-    TestEnv tenv(1, FDS_NOSYNC | FDS_NOTLS);
+    // Use DbFlags::NoTls to allow multiple concurrent read transactions in same thread
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync | fds::DbFlags::NoTls));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Create and abort multiple readers, then create new ones
     // to verify slot reuse works
     fds::txn *read_txn1 = nullptr;
     fds::txn *read_txn2 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn1) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn1) ==
             0);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn2) ==
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn2) ==
             0);
 
     // Abort one reader
@@ -284,7 +284,7 @@ TEST_CASE("reader slot reuse after abort") {
 
     // Should be able to create another reader (slot reused)
     fds::txn *read_txn3 = nullptr;
-    const int rc = fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn3);
+    const int rc = fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn3);
     CHECK(rc == 0);
 
     if (read_txn3)

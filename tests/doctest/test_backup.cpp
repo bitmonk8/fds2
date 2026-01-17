@@ -4,7 +4,7 @@
  *
  * Covers:
  * - fds_db_copy()
- * - fds_db_copy2() with FDS_CP_COMPACT
+ * - fds_db_copy2() with static_cast<unsigned>(fds::CopyFlags::Compact)
  * - fds_db_sync()
  */
 
@@ -70,11 +70,11 @@ void verify_copy(const char *copy_path, int expected_count) {
     REQUIRE(fds_db_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
             0);
 
-    const int rc = fds_db_open(copy_env, copy_path, FDS_RDONLY, 0664);
+    const int rc = fds_db_open(copy_env, copy_path, static_cast<unsigned>(fds::DbFlags::RdOnly), 0664);
     REQUIRE(rc == 0);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(copy_env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(copy_env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::tid dbi{};
     REQUIRE(fds_table_open(txn, nullptr, 0, &dbi) == 0);
@@ -91,11 +91,11 @@ void verify_copy(const char *copy_path, int expected_count) {
 }  // namespace
 
 TEST_CASE("fds_db_sync basic") {
-    TestEnv tenv(1, FDS_NOSYNC);  // No FIXEDMAP for sync tests
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));  // No FIXEDMAP for sync tests
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     populate_db(tenv.env, tenv.dbi, 100);
@@ -132,11 +132,11 @@ TEST_CASE("fds_db_sync basic") {
 TEST_CASE("fds_db_copy basic") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, FDS_NOSYNC);
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     constexpr int RECORD_COUNT = 50;
@@ -160,11 +160,11 @@ TEST_CASE("fds_db_copy basic") {
 TEST_CASE("fds_db_copy2 with flags") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, FDS_NOSYNC);
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     constexpr int RECORD_COUNT = 100;
@@ -192,10 +192,10 @@ TEST_CASE("fds_db_copy2 with flags") {
         verify_copy(COPY2_DIR, REMAINING);
     }
 
-    SUBCASE("copy2 with compaction (FDS_CP_COMPACT)") {
+    SUBCASE("copy2 with compaction (static_cast<unsigned>(fds::CopyFlags::Compact))") {
         REQUIRE(mkdir(COMPACT_DIR, 0755) == 0);
         // fds_db_copy2 expects a directory path
-        const int rc = fds_db_copy2(tenv.env, COMPACT_DIR, FDS_CP_COMPACT);
+        const int rc = fds_db_copy2(tenv.env, COMPACT_DIR, static_cast<unsigned>(fds::CopyFlags::Compact));
         CHECK(rc == 0);
 
         verify_copy(COMPACT_DIR, REMAINING);
@@ -207,11 +207,11 @@ TEST_CASE("fds_db_copy2 with flags") {
 TEST_CASE("fds_db_copy with empty database") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, FDS_NOSYNC);
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Copy empty database
@@ -228,11 +228,11 @@ TEST_CASE("fds_db_copy with empty database") {
 TEST_CASE("fds_db_sync on read-only env") {
     // First create a database with data
     {
-        TestEnv tenv(1, FDS_NOSYNC);
+        TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-        tenv.open_dbi(txn, nullptr, FDS_CREATE);
+        tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         REQUIRE(fds_txn_commit(txn) == 0);
 
         populate_db(tenv.env, tenv.dbi, 10);
@@ -240,11 +240,11 @@ TEST_CASE("fds_db_sync on read-only env") {
 
     // Recreate the directory with data for read-only test
     {
-        TestEnv tenv(1, FDS_NOSYNC);
+        TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-        tenv.open_dbi(txn, nullptr, FDS_CREATE);
+        tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         REQUIRE(fds_txn_commit(txn) == 0);
 
         populate_db(tenv.env, tenv.dbi, 10);
@@ -258,11 +258,11 @@ TEST_CASE("fds_db_sync on read-only env") {
 TEST_CASE("fds_db_copy to invalid path") {
     cleanup_copy_dirs();
 
-    TestEnv tenv(1, FDS_NOSYNC);
+    TestEnv tenv(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Try to copy to non-existent directory - should fail

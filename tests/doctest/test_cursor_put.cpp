@@ -1,5 +1,5 @@
 /* test_fds_cursor_put.cpp - doctest conversion of mtest5.c
- * Tests: cursor put operations (fds_cursor_put), FDS_NODUPDATA with cursors,
+ * Tests: cursor put operations (fds_cursor_put), static_cast<unsigned>(fds::WriteFlags::NoDupData) with cursors,
  * cursor deletion.
  */
 #include "test_utils.h"
@@ -14,13 +14,13 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("Cursor put with FDS_NODUPDATA") {
+TEST_CASE("Cursor put with static_cast<unsigned>(fds::WriteFlags::NoDupData)") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
     fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     char kbuf[] = "testkey";
@@ -29,14 +29,14 @@ TEST_CASE("Cursor put with FDS_NODUPDATA") {
     char dbuf[] = "testdata";
     fds::val data = {strlen(dbuf) + 1, dbuf};
 
-    // Insert using cursor with FDS_NODUPDATA
-    REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == 0);
+    // Insert using cursor with static_cast<unsigned>(fds::WriteFlags::NoDupData)
+    REQUIRE(fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify entry exists
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 1);
@@ -49,7 +49,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     char kbuf[] = "key";
@@ -59,22 +59,22 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     fds::val data = {strlen(dbuf) + 1, dbuf};
 
     // First insert should succeed
-    REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     // Second insert with same key+data should return fds::Error::KeyExist
-    const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
+    const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK(rc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data with same key should succeed
     char dbuf2[] = "different";
     fds::val data2 = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(fds_cursor_put(cursor, &key, &data2, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_cursor_put(cursor, &key, &data2, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify only 2 entries exist
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 2);
@@ -87,7 +87,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
     fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     char kval[sizeof(int)];
@@ -110,7 +110,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
+        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         // May get duplicates due to random values
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
@@ -119,7 +119,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify entries stored (count depends on duplicates)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries > 0);
@@ -133,7 +133,7 @@ TEST_CASE("Deletion of specific duplicates") {
     fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     char kbuf[] = "key";
@@ -142,15 +142,15 @@ TEST_CASE("Deletion of specific duplicates") {
     // Insert three data values for same key using cursor
     char dbuf1[] = "data1";
     fds::val data1 = {strlen(dbuf1) + 1, dbuf1};
-    REQUIRE(fds_cursor_put(cursor, &key, &data1, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_cursor_put(cursor, &key, &data1, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     char dbuf2[] = "data2";
     fds::val data2 = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(fds_cursor_put(cursor, &key, &data2, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_cursor_put(cursor, &key, &data2, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     char dbuf3[] = "data3";
     fds::val data3 = {strlen(dbuf3) + 1, dbuf3};
-    REQUIRE(fds_cursor_put(cursor, &key, &data3, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_cursor_put(cursor, &key, &data3, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == 0);
@@ -162,7 +162,7 @@ TEST_CASE("Deletion of specific duplicates") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify data2 is gone but data1 and data3 remain
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val data{};
@@ -187,7 +187,7 @@ TEST_CASE("Cursor navigation after deletion") {
     fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Insert entries with multiple keys
@@ -200,7 +200,7 @@ TEST_CASE("Cursor navigation after deletion") {
             char dbuf[16];
             snprintf(dbuf, sizeof(dbuf), "data%d_%d", k, d);
             fds::val data = {strlen(dbuf) + 1, dbuf};
-            REQUIRE(fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA) ==
+            REQUIRE(fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) ==
                     0);
         }
     }
@@ -217,7 +217,7 @@ TEST_CASE("Cursor navigation after deletion") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Navigate forward (CursorOp::Next) and backward (CursorOp::Prev)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Forward iteration
@@ -262,9 +262,9 @@ TEST_CASE("Full mtest5.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with fds_cursor_put() and FDS_NODUPDATA
+    // Phase 1: Insert with fds_cursor_put() and static_cast<unsigned>(fds::WriteFlags::NoDupData)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id2", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "id2", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     char sval[32];
@@ -281,7 +281,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
             snprintf(kval, sizeof(kval), "%03x", values[i]);
         snprintf(sval, sizeof(sval), "%03x %d foo bar", values[i], values[i]);
 
-        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NODUPDATA);
+        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
@@ -295,7 +295,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     int read_count = 0;
@@ -337,7 +337,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Forward (CursorOp::Next)

@@ -81,7 +81,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
 
     // Create a read-only cursor
     fds::txn *txn1 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn1) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn1) == 0);
     tenv.open_dbi(txn1, nullptr, 0);
 
     fds::cursor *cursor = nullptr;
@@ -97,7 +97,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
 
     // Start new read-only transaction and renew cursor
     fds::txn *txn2 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn2) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn2) == 0);
 
     REQUIRE(fds_cursor_renew(txn2, cursor) == 0);
 
@@ -155,7 +155,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify key2 is gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     key.mv_size = strlen(k);
@@ -176,12 +176,12 @@ TEST_CASE("fds_cursor_del deletes current record") {
     fds_txn_abort(txn);
 }
 
-TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
-    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
+TEST_CASE("fds_cursor_del with static_cast<unsigned>(fds::WriteFlags::NoDupData) deletes all duplicates") {
+    TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Insert key with multiple duplicates
     const char *k = "key1";
@@ -196,7 +196,7 @@ TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
         REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
-    // Position cursor and delete all duplicates with FDS_NODUPDATA
+    // Position cursor and delete all duplicates with static_cast<unsigned>(fds::WriteFlags::NoDupData)
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
@@ -205,13 +205,13 @@ TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
     key.mv_data = const_cast<char *>(k);
 
     REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == 0);
-    REQUIRE(fds_cursor_del(cursor, FDS_NODUPDATA) == 0);
+    REQUIRE(fds_cursor_del(cursor, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     fds_cursor_close(cursor);
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify all duplicates are gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     tenv.open_dbi(txn, "dupsort_db", 0);
 
     key.mv_size = strlen(k);
@@ -255,11 +255,11 @@ TEST_CASE("fds_cursor_del without positioning fails") {
 // =============================================================================
 
 TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
-    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
+    TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Insert key with 5 duplicate values
     const char *k = "key1";
@@ -323,11 +323,11 @@ TEST_CASE("fds_cursor_count returns fds::Error::Incompatible for non-dupsort DB"
 }
 
 TEST_CASE("fds_cursor_count fails without positioning") {
-    TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
+    TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Insert a record
     fds::val key, data;

@@ -19,13 +19,13 @@ TEST_SUITE("LMDB Error Conditions") {
     TEST_CASE("fds::Error::MapFull - mapsize exhaustion") {
         // Use very small map size to trigger MAP_FULL quickly
         constexpr size_t TINY_MAP_SIZE = 32768; // 32KB - minimum practical size
-        TestEnv te(1, FDS_NOSYNC, TINY_MAP_SIZE);
+        TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync), TINY_MAP_SIZE);
 
         fds::txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(txn, nullptr, FDS_CREATE);
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         const int commitRc = fds_txn_commit(txn);
         REQUIRE(commitRc == 0);
 
@@ -64,13 +64,13 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("fds::Error::BadValsize - key too large") {
-        TestEnv te(1, FDS_NOSYNC);
+        TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(txn, nullptr, FDS_CREATE);
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Get max key size for this environment
         const int maxkeysize = fds_db_get_max_keysize(te.env);
@@ -90,14 +90,14 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("fds::Error::BadValsize - data too large for DUPSORT") {
-        TestEnv te(1, FDS_NOSYNC);
+        TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(beginRc == 0);
 
         // DUPSORT databases have stricter size limits on data values
-        te.open_dbi(txn, nullptr, FDS_CREATE | FDS_DUPSORT);
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         const int maxkeysize = fds_db_get_max_keysize(te.env);
 
@@ -117,13 +117,13 @@ TEST_SUITE("LMDB Error Conditions") {
     // BUG-001: Skipped - fds_txn_commit returns 0 instead of fds::Error::BadTxn
     // See docs/KNOWN_BUGS.md for details
     TEST_CASE("fds::Error::BadTxn - child transaction still open" * doctest::skip(true)) {
-        TestEnv te(1, FDS_NOSYNC);
+        TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* parent_txn = nullptr;
         const int beginRc = fds_txn_begin(te.env, nullptr, 0, &parent_txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(parent_txn, nullptr, FDS_CREATE);
+        te.open_dbi(parent_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Create nested (child) transaction
         fds::txn* child_txn = nullptr;
@@ -140,20 +140,20 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("fds::Error::BadTxn - write operation in read-only transaction") {
-        TestEnv te(1, FDS_NOSYNC);
+        TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         // First create database in write transaction
         fds::txn* write_txn = nullptr;
         const int writeBeginRc = fds_txn_begin(te.env, nullptr, 0, &write_txn);
         REQUIRE(writeBeginRc == 0);
 
-        te.open_dbi(write_txn, nullptr, FDS_CREATE);
+        te.open_dbi(write_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         const int writeCommitRc = fds_txn_commit(write_txn);
         REQUIRE(writeCommitRc == 0);
 
         // Now open read-only transaction
         fds::txn* read_txn = nullptr;
-        const int readBeginRc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &read_txn);
+        const int readBeginRc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn);
         REQUIRE(readBeginRc == 0);
 
         // Attempt write in read-only transaction
@@ -169,14 +169,14 @@ TEST_SUITE("LMDB Error Conditions") {
     }
 
     TEST_CASE("fds::Error::BadTxn - cursor on reset transaction") {
-        TestEnv te(1, FDS_NOSYNC);
+        TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         // Setup: create db and add data
         fds::txn* setup_txn = nullptr;
         const int setupBeginRc = fds_txn_begin(te.env, nullptr, 0, &setup_txn);
         REQUIRE(setupBeginRc == 0);
 
-        te.open_dbi(setup_txn, nullptr, FDS_CREATE);
+        te.open_dbi(setup_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         const char *const key_str = "key1";
         const char *const val_str = "value1";
@@ -190,7 +190,7 @@ TEST_SUITE("LMDB Error Conditions") {
 
         // Create read-only transaction and cursor
         fds::txn* read_txn = nullptr;
-        const int readBeginRc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &read_txn);
+        const int readBeginRc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn);
         REQUIRE(readBeginRc == 0);
 
         fds::cursor* cursor = nullptr;

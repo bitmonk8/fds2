@@ -21,11 +21,11 @@ TEST_CASE("fds_cmp with default comparator") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Need a read txn to use fds_cmp
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     SUBCASE("equal strings") {
         fds::val a = {5, const_cast<char *>("hello")};
@@ -87,10 +87,10 @@ TEST_CASE("fds_cmp with FDS_REVERSEKEY") {
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     // Open with REVERSEKEY - compares from end of keys
-    tenv.open_dbi(txn, "reverse", FDS_CREATE | FDS_REVERSEKEY);
+    tenv.open_dbi(txn, "reverse", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::ReverseKey));
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     SUBCASE("equal strings") {
         fds::val a = {5, const_cast<char *>("hello")};
@@ -113,10 +113,10 @@ TEST_CASE("fds_cmp with FDS_INTEGERKEY") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "integer", FDS_CREATE | FDS_INTEGERKEY);
+    tenv.open_dbi(txn, "integer", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -159,10 +159,10 @@ TEST_CASE("fds_dcmp with default comparator") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "dupsort", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     SUBCASE("equal data") {
         fds::val a = {5, const_cast<char *>("value")};
@@ -190,10 +190,10 @@ TEST_CASE("fds_dcmp with FDS_REVERSEDUP") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "revdup", FDS_CREATE | FDS_DUPSORT | FDS_REVERSEDUP);
+    tenv.open_dbi(txn, "revdup", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::ReverseDup));
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     SUBCASE("equal data") {
         fds::val a = {5, const_cast<char *>("value")};
@@ -217,10 +217,10 @@ TEST_CASE("fds_dcmp with FDS_INTEGERDUP") {
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "intdup",
-                  FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED | FDS_INTEGERDUP);
+                  static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed | fds::TableFlags::IntegerDup));
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     SUBCASE("equal integers") {
         unsigned int val1 = 42;
@@ -254,7 +254,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, FDS_CREATE);
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
     // Insert keys in arbitrary order
     const char *keys[] = {"zebra", "apple", "banana", "cherry", "date"};
@@ -267,7 +267,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Read in order and verify fds_cmp agrees
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
@@ -298,7 +298,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
 
     fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "duptest", FDS_CREATE | FDS_DUPSORT);
+    tenv.open_dbi(txn, "duptest", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Insert duplicates in arbitrary order
     const char *dups[] = {"value_c", "value_a", "value_e", "value_b", "value_d"};
@@ -311,7 +311,7 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Read duplicates in order and verify fds_dcmp agrees
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);

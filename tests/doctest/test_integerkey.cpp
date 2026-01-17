@@ -20,7 +20,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id6", FDS_CREATE | FDS_INTEGERKEY);
+    tenv.open_dbi(txn, "id6", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::stat mst{};
@@ -39,7 +39,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -48,7 +48,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 4;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -57,7 +57,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 1;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, FDS_NOOVERWRITE);
+        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -88,7 +88,7 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "intsort", FDS_CREATE | FDS_INTEGERKEY);
+    tenv.open_dbi(txn, "intsort", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
 
     long kval = 0;
     fds::val key = {sizeof(long), &kval};

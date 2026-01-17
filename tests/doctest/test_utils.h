@@ -113,12 +113,12 @@ struct TestEnv {
      * Create and configure LMDB environment.
      *
      * @param maxdbs      Maximum number of named databases
-     * @param env_flags   Environment flags (e.g., FDS_FIXEDMAP | FDS_NOSYNC)
+     * @param env_flags   Environment flags (e.g., DbFlags::FixedMap | DbFlags::NoSync)
      * @param map_size    Map size in bytes
      * @param maxreaders  Maximum readers (0 = don't set, use default)
      */
     explicit TestEnv(unsigned int maxdbs = DEFAULT_MAX_DBS,
-                     unsigned int env_flags = FDS_FIXEDMAP | FDS_NOSYNC,
+                     unsigned int env_flags = static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync),
                      size_t map_size = DEFAULT_MAP_SIZE,
                      unsigned int maxreaders = 0) {
         remove_directory_recursive(test_dir);
@@ -154,7 +154,7 @@ struct TestEnv {
      *
      * @param txn    Transaction handle
      * @param name   Database name (nullptr for main db)
-     * @param flags  Database flags (e.g., FDS_CREATE, FDS_DUPSORT)
+     * @param flags  Database flags (e.g., TableFlags::Create, TableFlags::DupSort)
      */
     void open_dbi(fds::txn *txn, const char *name = nullptr,
                   unsigned int flags = 0) {

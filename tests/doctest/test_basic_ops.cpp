@@ -1,5 +1,5 @@
 /* test_mdb_basic_ops.cpp - doctest conversion of mtest.c
- * Tests: environment/database operations, FDS_NOOVERWRITE, cursor navigation,
+ * Tests: environment/database operations, static_cast<unsigned>(fds::WriteFlags::NoOverwrite), cursor navigation,
  * deletion, cursor restart within/outside transactions.
  */
 #include "test_utils.h"
@@ -14,9 +14,9 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("Basic put with FDS_NOOVERWRITE") {
-    // Use FDS_FIXEDMAP only (no FDS_NOSYNC) and maxreaders=1 to match original
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+TEST_CASE("Basic put with static_cast<unsigned>(fds::WriteFlags::NoOverwrite)") {
+    // Use DbFlags::FixedMap only (no DbFlags::NoSync) and maxreaders=1 to match original
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
@@ -43,7 +43,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int putRc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
+        const int putRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (putRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicates++;
             // Reset data after fds::Error::KeyExist (may have been modified)
@@ -65,7 +65,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
 }
 
 TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     int rc;
 
@@ -88,7 +88,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Read with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
@@ -105,7 +105,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
 }
 
 TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     int rc;
 
@@ -128,7 +128,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Navigate backwards
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
@@ -152,7 +152,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
 }
 
 TEST_CASE("Cursor CursorOp::First navigation") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     // Setup
@@ -174,7 +174,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Use CursorOp::First
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
@@ -189,7 +189,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
 }
 
 TEST_CASE("Deletion with fds_del") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     // Setup
@@ -243,7 +243,7 @@ TEST_CASE("Deletion with fds_del") {
 }
 
 TEST_CASE("Cursor deletion") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     int rc;
 
@@ -294,7 +294,7 @@ TEST_CASE("Cursor deletion") {
 }
 
 TEST_CASE("Cursor restart within transaction") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     int rc;
 
@@ -351,7 +351,7 @@ TEST_CASE("Cursor restart within transaction") {
 }
 
 TEST_CASE("Cursor restart outside transaction") {
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     int rc;
 
@@ -415,7 +415,7 @@ TEST_CASE("Cursor restart outside transaction") {
 
 TEST_CASE("Full mtest.c workflow replication") {
     // Replicate exact sequence from mtest.c for compatibility verification
-    TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
+    TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     fds::cursor *cursor = nullptr;
     fds::cursor *cur2 = nullptr;
@@ -431,7 +431,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with FDS_NOOVERWRITE
+    // Phase 1: Insert with static_cast<unsigned>(fds::WriteFlags::NoOverwrite)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn);
 
@@ -447,7 +447,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
+        rc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -462,7 +462,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     int read_count = 0;
@@ -498,7 +498,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Forward

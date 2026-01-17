@@ -1,5 +1,5 @@
 /* test_mdb_subdbs.cpp - doctest conversion of mtest2.c
- * Tests: named sub-databases with FDS_CREATE flag, FDS_MAXDBS environment option,
+ * Tests: named sub-databases with static_cast<unsigned>(fds::TableFlags::Create) flag, FDS_MAXDBS environment option,
  * cursor navigation in sub-databases.
  */
 #include "test_utils.h"
@@ -14,13 +14,13 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 }  // namespace
 
-TEST_CASE("Named sub-database creation with FDS_CREATE") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+TEST_CASE("Named sub-database creation with static_cast<unsigned>(fds::TableFlags::Create)") {
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id1", FDS_CREATE);
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     // Verify we can put data in the named database
     char kbuf[] = "testkey";
@@ -32,35 +32,35 @@ TEST_CASE("Named sub-database creation with FDS_CREATE") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify data persists
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::val rdata{};
     REQUIRE(fds_get(txn, tenv.dbi, &key, &rdata) == 0);
     CHECK(strcmp(static_cast<char *>(rdata.mv_data), "testdata") == 0);
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Opening sub-database without FDS_CREATE fails") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+TEST_CASE("Opening sub-database without static_cast<unsigned>(fds::TableFlags::Create) fails") {
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     fds::tid dbi = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
-    // Try to open non-existent database without FDS_CREATE
+    // Try to open non-existent database without static_cast<unsigned>(fds::TableFlags::Create)
     const int rc = fds_table_open(txn, "nonexistent", 0, &dbi);
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     fds_txn_abort(txn);
 }
 
-TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+TEST_CASE("Put with static_cast<unsigned>(fds::WriteFlags::NoOverwrite) in named sub-database") {
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id1", FDS_CREATE);
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -82,7 +82,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicates++;
             data.mv_size = sizeof(sval);
@@ -95,7 +95,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify entry count in the named sub-database
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;
     REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
@@ -105,12 +105,12 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
 }
 
 TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id1", FDS_CREATE);
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     char kbuf[32];
     char dbuf[64];
@@ -124,7 +124,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     }
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
@@ -144,12 +144,12 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
 }
 
 TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id1", FDS_CREATE);
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     char kbuf[32];
     char dbuf[64];
@@ -163,7 +163,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     }
     REQUIRE(fds_txn_commit(txn) == 0);
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
@@ -187,12 +187,12 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
 }
 
 TEST_CASE("Deletion in named sub-database") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id1", FDS_CREATE);
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -215,7 +215,7 @@ TEST_CASE("Deletion in named sub-database") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -253,7 +253,7 @@ TEST_CASE("Deletion in named sub-database") {
 }
 
 TEST_CASE("Multiple named sub-databases") {
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     fds::tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
@@ -261,9 +261,9 @@ TEST_CASE("Multiple named sub-databases") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
     // Open multiple named databases
-    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == 0);
-    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == 0);
-    REQUIRE(fds_table_open(txn, "db3", FDS_CREATE, &dbi3) == 0);
+    REQUIRE(fds_table_open(txn, "db1", static_cast<unsigned>(fds::TableFlags::Create), &dbi1) == 0);
+    REQUIRE(fds_table_open(txn, "db2", static_cast<unsigned>(fds::TableFlags::Create), &dbi2) == 0);
+    REQUIRE(fds_table_open(txn, "db3", static_cast<unsigned>(fds::TableFlags::Create), &dbi3) == 0);
 
     // Put different data in each
     char kbuf[] = "key";
@@ -284,7 +284,7 @@ TEST_CASE("Multiple named sub-databases") {
     REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify each database has its own data
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
     fds::val rdata{};
     REQUIRE(fds_get(txn, dbi1, &key, &rdata) == 0);
@@ -306,7 +306,7 @@ TEST_CASE("Multiple named sub-databases") {
 }
 
 TEST_CASE("FDS_MAXDBS limit enforcement") {
-    TestEnv tenv(2, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
+    TestEnv tenv(2, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE,
                  1);  // Only allow 2 named databases
     fds::txn *txn = nullptr;
     fds::tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
@@ -314,11 +314,11 @@ TEST_CASE("FDS_MAXDBS limit enforcement") {
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
     // First two should succeed
-    REQUIRE(fds_table_open(txn, "db1", FDS_CREATE, &dbi1) == 0);
-    REQUIRE(fds_table_open(txn, "db2", FDS_CREATE, &dbi2) == 0);
+    REQUIRE(fds_table_open(txn, "db1", static_cast<unsigned>(fds::TableFlags::Create), &dbi1) == 0);
+    REQUIRE(fds_table_open(txn, "db2", static_cast<unsigned>(fds::TableFlags::Create), &dbi2) == 0);
 
     // Third should fail with fds::Error::DbsFull
-    const int rc = fds_table_open(txn, "db3", FDS_CREATE, &dbi3);
+    const int rc = fds_table_open(txn, "db3", static_cast<unsigned>(fds::TableFlags::Create), &dbi3);
     CHECK(rc == static_cast<int>(fds::Error::DbsFull));
 
     fds_txn_abort(txn);
@@ -330,7 +330,7 @@ TEST_CASE("FDS_MAXDBS limit enforcement") {
 
 TEST_CASE("Full mtest2.c workflow replication") {
     // Replicate exact sequence from mtest2.c for compatibility verification
-    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
+    TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
     fds::cursor *cursor = nullptr;
@@ -344,9 +344,9 @@ TEST_CASE("Full mtest2.c workflow replication") {
         values[i] = rand() % 1024;
     }
 
-    // Phase 1: Insert with FDS_NOOVERWRITE in named sub-database
+    // Phase 1: Insert with static_cast<unsigned>(fds::WriteFlags::NoOverwrite) in named sub-database
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "id1", FDS_CREATE);
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     char sval[32] = "";
     int duplicateCount = 0;
@@ -359,7 +359,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int rc = fds_put(txn, tenv.dbi, &key, &data, FDS_NOOVERWRITE);
+        const int rc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -374,7 +374,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
 
     // Phase 2: Read all with cursor
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     int read_count = 0;
@@ -411,7 +411,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
 
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Forward (CursorOp::Next)
