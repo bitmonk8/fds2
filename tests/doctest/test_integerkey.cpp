@@ -19,12 +19,12 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     fds::txn *txn = nullptr;
     fds::cursor *cursor = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "id6", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::stat mst{};
-    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
+    REQUIRE(fds::table_stat(txn, tenv.dbi, &mst) == 0);
 
     char *const sval = static_cast<char *>(calloc(1, mst.ms_psize / 4));
     REQUIRE(sval != nullptr);
@@ -39,7 +39,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int rc = fds::cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -48,7 +48,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 4;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int rc = fds::cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -57,18 +57,18 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 1;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds_cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int rc = fds::cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
     // Verify all entries via cursor iteration
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
+    REQUIRE(fds::cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
 
     int count = 1;
     long prev_key = *static_cast<long *>(key.mv_data);
 
     int rc = 0;
-    while ((rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         const long curr_key = *static_cast<long *>(key.mv_data);
         CHECK(curr_key > prev_key);  // Keys must be in ascending order
         prev_key = curr_key;
@@ -77,8 +77,8 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(count == 36);
 
-    fds_cursor_close(cursor);
-    REQUIRE(fds_txn_commit(txn) == 0);
+    fds::cursor_close(cursor);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     free(sval);
 }
@@ -87,7 +87,7 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "intsort", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
 
     long kval = 0;
@@ -101,26 +101,26 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     const long keys[] = {1, 10, 2, 20, 3};
     for (int i = 0; i < 5; i++) {
         kval = keys[i];
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     const long expected[] = {1, 2, 3, 10, 20};
     int idx = 0;
 
-    int rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::First);
+    int rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::First);
     while (rc == 0) {
         REQUIRE(idx < 5);
         const long got = *static_cast<long *>(key.mv_data);
         CHECK(got == expected[idx]);
         idx++;
-        rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+        rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
     }
     CHECK(idx == 5);
 
-    fds_cursor_close(cursor);
-    fds_txn_abort(txn);
+    fds::cursor_close(cursor);
+    fds::txn_abort(txn);
 }

@@ -18,7 +18,7 @@ TEST_CASE("FDS_DUPFIXED database creation") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     // Insert multiple fixed-size data values for same key
@@ -31,24 +31,24 @@ TEST_CASE("FDS_DUPFIXED database creation") {
 
     for (int i = 0; i < 10; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     // Verify all 10 values are stored
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::stat mst;  // Output parameter
-    REQUIRE(fds_table_stat(txn, tenv.dbi, &mst) == 0);
+    REQUIRE(fds::table_stat(txn, tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 10);
-    fds_txn_abort(txn);
+    fds::txn_abort(txn);
 }
 
 TEST_CASE("static_cast<unsigned>(fds::WriteFlags::NoDupData) with DUPFIXED prevents duplicate data") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kbuf[4];
@@ -60,24 +60,24 @@ TEST_CASE("static_cast<unsigned>(fds::WriteFlags::NoDupData) with DUPFIXED preve
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
+    REQUIRE(fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     // Same data again should return fds::Error::KeyExist
-    const int duplicatePutRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    const int duplicatePutRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK(duplicatePutRc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 200);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
+    REQUIRE(fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 }
 
 TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
 
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kbuf[4];
@@ -90,18 +90,18 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     // Insert 20 fixed-size values
     for (int i = 0; i < 20; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     // Read with CursorOp::NextMultiple
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     size_t totalRetrieved = 0;
     int cursorRc = 0;
-    while ((cursorRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::NextMultiple)) ==
+    while ((cursorRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::NextMultiple)) ==
            0) {
         // data.mv_size is total size of all values returned
         // Each value is sizeof(dbuf) = 8 bytes
@@ -111,8 +111,8 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     CHECK(cursorRc == static_cast<int>(fds::Error::NotFound));
     CHECK(totalRetrieved == 20);
 
-    fds_cursor_close(cursor);
-    fds_txn_abort(txn);
+    fds::cursor_close(cursor);
+    fds::txn_abort(txn);
 }
 
 TEST_CASE("B-tree split branches with DUPFIXED") {
@@ -132,7 +132,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     }
 
     // Phase 1: Fill one page with duplicates
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kval[sizeof(int)];
@@ -145,7 +145,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+        const int insertRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         if (insertRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
@@ -153,32 +153,32 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
         }
     }
     (void)duplicateCount;
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     // Verify page is full
     fds::stat mst;  // Output parameter
-    REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
+    REQUIRE(fds::db_stat(tenv.env, &mst) == 0);
 
     // Phase 2: Test split branch 1 - new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    const int lowerHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    const int lowerHalfSplitRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK((lowerHalfSplitRc == 0 || lowerHalfSplitRc == static_cast<int>(fds::Error::KeyExist)));
-    fds_txn_abort(txn);
+    fds::txn_abort(txn);
 
     // Phase 3: Test split branch 2 - new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    const int splitPointRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    const int splitPointRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK((splitPointRc == 0 || splitPointRc == static_cast<int>(fds::Error::KeyExist)));
-    fds_txn_abort(txn);
+    fds::txn_abort(txn);
 
     // Phase 4: Test split branch 3 - new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    const int upperHalfSplitRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    const int upperHalfSplitRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK((upperHalfSplitRc == 0 || upperHalfSplitRc == static_cast<int>(fds::Error::KeyExist)));
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     free(values);
 }
@@ -198,7 +198,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     }
 
     // Insert all values
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kval[sizeof(int)];
@@ -210,17 +210,17 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+        const int insertRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         CHECK((insertRc == 0 || insertRc == static_cast<int>(fds::Error::KeyExist)));
     }
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     // Random deletion backward through values
     int deletedCount = 0;
     for (int i = count - 1; i > -1; i -= (rand() % 3 + 1)) {
         deletedCount++;
         txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+        REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
         snprintf(sval, sizeof(sval), "%07x", values[i]);
         key.mv_size = sizeof(int);
@@ -228,25 +228,25 @@ TEST_CASE("Random deletion causes B-tree merges") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int deleteRc = fds_del(txn, tenv.dbi, &key, &data);
+        const int deleteRc = fds::del(txn, tenv.dbi, &key, &data);
         if (deleteRc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
-            fds_txn_abort(txn);
+            fds::txn_abort(txn);
         } else {
             REQUIRE(deleteRc == 0);
-            REQUIRE(fds_txn_commit(txn) == 0);
+            REQUIRE(fds::txn_commit(txn) == 0);
         }
     }
     CHECK(deletedCount > 0);
 
     // Verify remaining entries with cursor navigation
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     int forwardCount = 0;
     int forwardRc = 0;
-    while ((forwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((forwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         forwardCount++;
     }
     CHECK(forwardRc == static_cast<int>(fds::Error::NotFound));
@@ -255,7 +255,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     // Navigate backward from end
     int backwardCount = 0;
     int backwardRc = 0;
-    while ((backwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((backwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         backwardCount++;
     }
     CHECK(backwardRc == static_cast<int>(fds::Error::NotFound));
@@ -263,8 +263,8 @@ TEST_CASE("Random deletion causes B-tree merges") {
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
-    fds_cursor_close(cursor);
-    fds_txn_abort(txn);
+    fds::cursor_close(cursor);
+    fds::txn_abort(txn);
 
     free(values);
 }
@@ -284,7 +284,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     }
 
     // Phase 1: Insert with FDS_DUPSORT | FDS_DUPFIXED and static_cast<unsigned>(fds::WriteFlags::NoDupData)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kval[sizeof(int)];
@@ -297,32 +297,32 @@ TEST_CASE("Full mtest4.c workflow replication") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+        const int insertRc = fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         if (insertRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
             REQUIRE(insertRc == 0);
         }
     }
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     fds::stat mst;  // Output parameter
-    REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
+    REQUIRE(fds::db_stat(tenv.env, &mst) == 0);
 
     // Phase 2: Read all with cursor (should have one full page of dups)
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     int readCount = 0;
     int readRc = 0;
-    while ((readRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((readRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         readCount++;
     }
     CHECK(readRc == static_cast<int>(fds::Error::NotFound));
     CHECK(readCount == count - duplicateCount);
 
-    fds_cursor_close(cursor);
-    fds_txn_abort(txn);
+    fds::cursor_close(cursor);
+    fds::txn_abort(txn);
 
     // Phase 3: Test all 3 branches of split code
     key.mv_size = sizeof(int);
@@ -332,29 +332,29 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     // Branch 1: new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    (void)fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
-    fds_txn_abort(txn);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    (void)fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    fds::txn_abort(txn);
 
     // Branch 2: new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    (void)fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
-    fds_txn_abort(txn);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    (void)fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    fds::txn_abort(txn);
 
     // Branch 3: new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    (void)fds_put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
-    REQUIRE(fds_txn_commit(txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    (void)fds::put(txn, tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    REQUIRE(fds::txn_commit(txn) == 0);
 
     // Phase 4: CursorOp::NextMultiple test
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     size_t multipleCount = 0;
     int multipleRc = 0;
-    while ((multipleRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::NextMultiple)) ==
+    while ((multipleRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::NextMultiple)) ==
            0) {
         // data.mv_size contains total size of all values returned
         multipleCount += data.mv_size / sizeof(sval);
@@ -362,8 +362,8 @@ TEST_CASE("Full mtest4.c workflow replication") {
     CHECK(multipleRc == static_cast<int>(fds::Error::NotFound));
     CHECK(multipleCount > 0);
 
-    fds_cursor_close(cursor);
-    fds_txn_abort(txn);
+    fds::cursor_close(cursor);
+    fds::txn_abort(txn);
 
     // Phase 5: Random deletion
     srand(test_utils::FIXED_SEED);
@@ -371,7 +371,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     for (int i = count - 1; i > -1; i -= (rand() % 3 + 1)) {
         deletedCount++;
         txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+        REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
         snprintf(sval, sizeof(sval), "%07x", values[i]);
         key.mv_size = sizeof(int);
@@ -379,26 +379,26 @@ TEST_CASE("Full mtest4.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int deleteRc = fds_del(txn, tenv.dbi, &key, &data);
+        const int deleteRc = fds::del(txn, tenv.dbi, &key, &data);
         if (deleteRc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
-            fds_txn_abort(txn);
+            fds::txn_abort(txn);
         } else {
             REQUIRE(deleteRc == 0);
-            REQUIRE(fds_txn_commit(txn) == 0);
+            REQUIRE(fds::txn_commit(txn) == 0);
         }
     }
     CHECK(deletedCount > 0);
 
     // Phase 6: Final cursor navigation
-    REQUIRE(fds_db_stat(tenv.env, &mst) == 0);
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::db_stat(tenv.env, &mst) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Forward (CursorOp::Next)
     int finalForwardCount = 0;
     int finalForwardRc = 0;
-    while ((finalForwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((finalForwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
         finalForwardCount++;
     }
     CHECK(finalForwardRc == static_cast<int>(fds::Error::NotFound));
@@ -407,7 +407,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Backward (CursorOp::Prev)
     int finalBackwardCount = 0;
     int finalBackwardRc = 0;
-    while ((finalBackwardRc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((finalBackwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
         finalBackwardCount++;
     }
     CHECK(finalBackwardRc == static_cast<int>(fds::Error::NotFound));
@@ -415,8 +415,8 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
-    fds_cursor_close(cursor);
-    fds_txn_abort(txn);
+    fds::cursor_close(cursor);
+    fds::txn_abort(txn);
 
     free(values);
 }

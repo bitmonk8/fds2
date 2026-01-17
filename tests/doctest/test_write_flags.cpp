@@ -22,7 +22,7 @@ TEST_SUITE("LMDB Write Flags") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
@@ -34,7 +34,7 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val val = {data_size, nullptr}; // Data pointer is nullptr, size specifies reservation
 
         // WriteFlags::Reserve returns a pointer to the reserved space
-        rc = fds_put(txn, te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = fds::put(txn, te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         REQUIRE(val.mv_data != nullptr);
         CHECK(val.mv_size == data_size);
@@ -43,15 +43,15 @@ TEST_SUITE("LMDB Write Flags") {
         char* const reserved_ptr = static_cast<char*>(val.mv_data);
         memset(reserved_ptr, 'R', data_size);
 
-        rc = fds_txn_commit(txn);
+        rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
         // Verify the data was stored correctly
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
         fds::val read_val{};
-        rc = fds_get(txn, te.dbi, &key, &read_val);
+        rc = fds::get(txn, te.dbi, &key, &read_val);
         CHECK(rc == 0);
         CHECK(read_val.mv_size == data_size);
 
@@ -66,20 +66,20 @@ TEST_SUITE("LMDB Write Flags") {
         }
         CHECK(all_r);
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Reserve with cursor") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         fds::cursor* cursor = nullptr;
-        rc = fds_cursor_open(txn, te.dbi, &cursor);
+        rc = fds::cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == 0);
 
         const char* key_str = "cursor_reserve";
@@ -88,15 +88,15 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {data_size, nullptr};
 
-        rc = fds_cursor_put(cursor, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = fds::cursor_put(cursor, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         REQUIRE(val.mv_data != nullptr);
 
         // Fill reserved space
         memset(val.mv_data, 'C', data_size);
 
-        fds_cursor_close(cursor);
-        rc = fds_txn_commit(txn);
+        fds::cursor_close(cursor);
+        rc = fds::txn_commit(txn);
         CHECK(rc == 0);
     }
 
@@ -104,7 +104,7 @@ TEST_SUITE("LMDB Write Flags") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
@@ -117,30 +117,30 @@ TEST_SUITE("LMDB Write Flags") {
             fds::val key = {strlen(k), const_cast<char*>(k)};
             fds::val val = {strlen(value), const_cast<char*>(value)};
 
-            rc = fds_put(txn, te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Append));
+            rc = fds::put(txn, te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Append));
             CHECK(rc == 0);
         }
 
-        rc = fds_txn_commit(txn);
+        rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
         // Verify all keys were inserted
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
         fds::stat stat{};
-        const int statRc = fds_table_stat(txn, te.dbi, &stat);
+        const int statRc = fds::table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == 0);
         CHECK(stat.ms_entries == 5);
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Append - fails with out-of-order keys") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
@@ -151,7 +151,7 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val k1 = {strlen(key1), const_cast<char*>(key1)};
         fds::val v1 = {strlen(value), const_cast<char*>(value)};
 
-        rc = fds_put(txn, te.dbi, &k1, &v1, static_cast<unsigned>(fds::WriteFlags::Append));
+        rc = fds::put(txn, te.dbi, &k1, &v1, static_cast<unsigned>(fds::WriteFlags::Append));
         REQUIRE(rc == 0);
 
         // Now try to append a key that sorts before the previous one
@@ -159,17 +159,17 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val k2 = {strlen(key2), const_cast<char*>(key2)};
         fds::val v2 = {strlen(value), const_cast<char*>(value)};
 
-        rc = fds_put(txn, te.dbi, &k2, &v2, static_cast<unsigned>(fds::WriteFlags::Append));
+        rc = fds::put(txn, te.dbi, &k2, &v2, static_cast<unsigned>(fds::WriteFlags::Append));
         CHECK(rc == static_cast<int>(fds::Error::KeyExist)); // Returns KeyExist when append order violated
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::AppendDup - append duplicate in sorted order") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
@@ -182,40 +182,40 @@ TEST_SUITE("LMDB Write Flags") {
             fds::val k = {strlen(key), const_cast<char*>(key)};
             fds::val val = {strlen(v), const_cast<char*>(v)};
 
-            rc = fds_put(txn, te.dbi, &k, &val, static_cast<unsigned>(fds::WriteFlags::AppendDup));
+            rc = fds::put(txn, te.dbi, &k, &val, static_cast<unsigned>(fds::WriteFlags::AppendDup));
             CHECK(rc == 0);
         }
 
-        rc = fds_txn_commit(txn);
+        rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
         // Verify duplicates
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
         fds::cursor* cursor = nullptr;
-        rc = fds_cursor_open(txn, te.dbi, &cursor);
+        rc = fds::cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == 0);
 
         fds::val k = {strlen(key), const_cast<char*>(key)};
         fds::val v{};
-        rc = fds_cursor_get(cursor, &k, &v, fds::CursorOp::Set);
+        rc = fds::cursor_get(cursor, &k, &v, fds::CursorOp::Set);
         REQUIRE(rc == 0);
 
         size_t count = 0;
-        const int countRc = fds_cursor_count(cursor, &count);
+        const int countRc = fds::cursor_count(cursor, &count);
         CHECK(countRc == 0);
         CHECK(count == 4);
 
-        fds_cursor_close(cursor);
-        fds_txn_abort(txn);
+        fds::cursor_close(cursor);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::AppendDup - fails with out-of-order duplicates") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
@@ -227,17 +227,17 @@ TEST_SUITE("LMDB Write Flags") {
         fds::val k = {strlen(key), const_cast<char*>(key)};
         fds::val v1 = {strlen(val1), const_cast<char*>(val1)};
 
-        rc = fds_put(txn, te.dbi, &k, &v1, static_cast<unsigned>(fds::WriteFlags::AppendDup));
+        rc = fds::put(txn, te.dbi, &k, &v1, static_cast<unsigned>(fds::WriteFlags::AppendDup));
         REQUIRE(rc == 0);
 
         // Try to append a value that sorts before
         const char* val2 = "aaa"; // "aaa" < "bbb"
         fds::val v2 = {strlen(val2), const_cast<char*>(val2)};
 
-        rc = fds_put(txn, te.dbi, &k, &v2, static_cast<unsigned>(fds::WriteFlags::AppendDup));
+        rc = fds::put(txn, te.dbi, &k, &v2, static_cast<unsigned>(fds::WriteFlags::AppendDup));
         CHECK(rc == static_cast<int>(fds::Error::KeyExist)); // Returns KeyExist when append order violated
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Append - works correctly in DupSort database") {
@@ -246,7 +246,7 @@ TEST_SUITE("LMDB Write Flags") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
@@ -262,30 +262,30 @@ TEST_SUITE("LMDB Write Flags") {
             fds::val k = {strlen(e[0]), const_cast<char*>(e[0])};
             fds::val v = {strlen(e[1]), const_cast<char*>(e[1])};
 
-            rc = fds_put(txn, te.dbi, &k, &v, static_cast<unsigned>(fds::WriteFlags::Append));
+            rc = fds::put(txn, te.dbi, &k, &v, static_cast<unsigned>(fds::WriteFlags::Append));
             CHECK(rc == 0);
         }
 
-        rc = fds_txn_commit(txn);
+        rc = fds::txn_commit(txn);
         CHECK(rc == 0);
 
         // Verify data
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
         fds::stat stat{};
-        const int statRc = fds_table_stat(txn, te.dbi, &stat);
+        const int statRc = fds::table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == 0);
         CHECK(stat.ms_entries == 3);
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Multiple - store multiple fixed-size data items") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         // WriteFlags::Multiple requires TableFlags::DupFixed
@@ -314,35 +314,35 @@ TEST_SUITE("LMDB Write Flags") {
         val[1].mv_size = NUM_ITEMS;
 
         fds::cursor* cursor = nullptr;
-        rc = fds_cursor_open(txn, te.dbi, &cursor);
+        rc = fds::cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == 0);
 
-        rc = fds_cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
+        rc = fds::cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
         CHECK(rc == 0);
 
-        fds_cursor_close(cursor);
-        rc = fds_txn_commit(txn);
+        fds::cursor_close(cursor);
+        rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
         // Verify all items were stored
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
-        rc = fds_cursor_open(txn, te.dbi, &cursor);
+        rc = fds::cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == 0);
 
         fds::val out_key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val out_val{};
-        rc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::Set);
+        rc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::Set);
         REQUIRE(rc == 0);
 
         size_t count = 0;
-        const int countRc = fds_cursor_count(cursor, &count);
+        const int countRc = fds::cursor_count(cursor, &count);
         CHECK(countRc == 0);
         CHECK(count == NUM_ITEMS);
 
         // Verify each item
-        rc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::FirstDup);
+        rc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::FirstDup);
         REQUIRE(rc == 0);
 
         for (size_t i = 0; i < NUM_ITEMS; i++) {
@@ -361,20 +361,20 @@ TEST_SUITE("LMDB Write Flags") {
             CHECK(match);
 
             if (i < NUM_ITEMS - 1) {
-                rc = fds_cursor_get(cursor, &out_key, &out_val, fds::CursorOp::NextDup);
+                rc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::NextDup);
                 REQUIRE(rc == 0);
             }
         }
 
-        fds_cursor_close(cursor);
-        fds_txn_abort(txn);
+        fds::cursor_close(cursor);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Multiple - requires DupFixed database") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         // Open without DupFixed - just DupSort
@@ -392,22 +392,22 @@ TEST_SUITE("LMDB Write Flags") {
         val[1].mv_size = 2;
 
         fds::cursor* cursor = nullptr;
-        rc = fds_cursor_open(txn, te.dbi, &cursor);
+        rc = fds::cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == 0);
 
         // WriteFlags::Multiple on non-DupFixed database should fail
-        rc = fds_cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
+        rc = fds::cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
         CHECK(rc == static_cast<int>(fds::Error::Incompatible));
 
-        fds_cursor_close(cursor);
-        fds_txn_abort(txn);
+        fds::cursor_close(cursor);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Multiple - batch insert multiple entries") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
@@ -434,35 +434,35 @@ TEST_SUITE("LMDB Write Flags") {
             val[1].mv_size = 10;
 
             fds::cursor* cursor = nullptr;
-            rc = fds_cursor_open(txn, te.dbi, &cursor);
+            rc = fds::cursor_open(txn, te.dbi, &cursor);
             REQUIRE(rc == 0);
 
-            rc = fds_cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
+            rc = fds::cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
             CHECK(rc == 0);
 
-            fds_cursor_close(cursor);
+            fds::cursor_close(cursor);
         }
 
-        rc = fds_txn_commit(txn);
+        rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
         // Verify total entries
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
         fds::stat stat{};
-        const int statRc = fds_table_stat(txn, te.dbi, &stat);
+        const int statRc = fds::table_stat(txn, te.dbi, &stat);
         REQUIRE(statRc == 0);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 
     TEST_CASE("WriteFlags::Reserve with existing key updates in place") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         fds::txn* txn = nullptr;
-        int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
+        int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == 0);
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
@@ -472,30 +472,30 @@ TEST_SUITE("LMDB Write Flags") {
 
         // First write
         fds::val val1 = {10, nullptr};
-        rc = fds_put(txn, te.dbi, &key, &val1, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = fds::put(txn, te.dbi, &key, &val1, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         memset(val1.mv_data, '1', 10);
 
         // Update with same size using Reserve
         fds::val val2 = {10, nullptr};
-        rc = fds_put(txn, te.dbi, &key, &val2, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = fds::put(txn, te.dbi, &key, &val2, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         memset(val2.mv_data, '2', 10);
 
-        rc = fds_txn_commit(txn);
+        rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
         // Verify the update
-        rc = fds_txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+        rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
         fds::val read_val{};
-        rc = fds_get(txn, te.dbi, &key, &read_val);
+        rc = fds::get(txn, te.dbi, &key, &read_val);
         CHECK(rc == 0);
 
         const char* const ptr = static_cast<const char*>(read_val.mv_data);
         CHECK(ptr[0] == '2'); // Should have updated value
 
-        fds_txn_abort(txn);
+        fds::txn_abort(txn);
     }
 }
