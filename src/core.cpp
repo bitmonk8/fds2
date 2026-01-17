@@ -57,7 +57,7 @@
 /* CURSOR_STACK constant now in mdb_txn.h */
 /* FDS_xcursor forward declaration now in mdb_txn.h */
 
-/* CursorFlags enum, FDS_cursor struct, cursor macros now in mdb_cursor.h */
+/* CursorFlags enum, fds::cursor struct, cursor macros now in mdb_cursor.h */
 
 /* FDS_xcursor struct and macros now in mdb_xcursor.h */
 #include "xcursor.h"
@@ -218,9 +218,9 @@ page_unref(FDS_txn *txn, FDS_page *mp)
 
 #if 0
 void
-cursor_adjust(FDS_cursor *mc, func)
+cursor_adjust(fds::cursor *mc, func)
 {
-	FDS_cursor *m2;
+	fds::cursor *m2;
 
 	for (m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
 		if (m2->mc_pg[m2->mc_top] == mc->mc_pg[mc->mc_top]) {
@@ -585,7 +585,7 @@ get(txn *txn, tid dbi, val *key, val *data)
 	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return static_cast<int>(fds::Error::BadTxn);
 
-	FDS_cursor mc;
+	fds::cursor mc;
 	FDS_xcursor mx;
 	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
@@ -628,9 +628,9 @@ namespace fds::internal {
 // depend only on the parent DB.
 //
 // NOTE: This function is declared in mdb_xcursor.h but implemented here
-// because it requires access to FDS_cursor struct and cursor flags.
+// because it requires access to fds::cursor struct and cursor flags.
 void
-xcursor_init0(FDS_cursor *mc)
+xcursor_init0(fds::cursor *mc)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -661,9 +661,9 @@ xcursor_init0(FDS_cursor *mc)
 // Sets up the fields that depend on the data from the main cursor.
 //
 // NOTE: This function is declared in mdb_xcursor.h but implemented here
-// because it requires access to FDS_cursor struct and cursor flags.
+// because it requires access to fds::cursor struct and cursor flags.
 void
-xcursor_init1(FDS_cursor *mc, FDS_node *node)
+xcursor_init1(fds::cursor *mc, FDS_node *node)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -714,9 +714,9 @@ xcursor_init1(FDS_cursor *mc, FDS_node *node)
 // xcursor had already been used.
 //
 // NOTE: This function is declared in mdb_xcursor.h but implemented here
-// because it requires access to FDS_cursor struct and cursor flags.
+// because it requires access to fds::cursor struct and cursor flags.
 void
-xcursor_init2(FDS_cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
+xcursor_init2(fds::cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -784,7 +784,7 @@ del(txn *txn, tid dbi, val *key, val *data)
 int
 put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 {
-	FDS_cursor mc;
+	fds::cursor mc;
 	FDS_xcursor mx;
 	DKBUF;
 	DDBUF;
@@ -815,7 +815,7 @@ int fds_del(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data) {
 	return fds::del(txn, dbi, key, data);
 }
 
-int fds_put(FDS_txn *txn, fds::tid dbi, fds::val *key, fds::val *data, unsigned int flags) {
+int fds_put(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data, unsigned int flags) {
 	return fds::put(txn, dbi, key, data, flags);
 }
 

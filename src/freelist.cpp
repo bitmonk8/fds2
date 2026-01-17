@@ -53,7 +53,7 @@ find_oldest(FDS_txn *txn)
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
 //   Maintains me_pglast cursor. fds::Error::TxnFull if dirty_room exhausted. fds::Error::MapFull if file at limit.
 int
-page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
+page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 {
 #ifdef FDS_PARANOID	/* Seems like we can ignore this now */
 	/* Get at most <Max_retries> more freeDB records once me_pghead
@@ -107,7 +107,7 @@ page_alloc(FDS_cursor* mc, int num, FDS_page** mp)
 	txnid_t oldest = 0;
 	bool found_old = false;
 	txnid_t last = env->me_pglast;
-	FDS_cursor m2;
+	fds::cursor m2;
 
 	for (fds::CursorOp op = fds::CursorOp::First;; op = fds::CursorOp::Next) {
 		fds::val key, data;
@@ -274,7 +274,7 @@ freelist_save(FDS_txn *txn)
 	 * env->me_pglast and txn->mt_free_pgs[] can only grow.
 	 * Page numbers cannot disappear from txn->mt_free_pgs[].
 	 */
-	FDS_cursor mc;
+	fds::cursor mc;
 	FDS_db *const env = txn->mt_env;
 	int rc;
 	const int maxfree_1pg = env->me_maxfree_1pg;
@@ -494,7 +494,7 @@ freelist_save(FDS_txn *txn)
 // Internal: If dirty/spilled in current txn: return to me_pghead for immediate reuse.
 //   Otherwise: add range to mt_free_pgs for commit-time persistence to freeDB.
 int
-ovpage_free(FDS_cursor *mc, FDS_page *mp)
+ovpage_free(fds::cursor *mc, FDS_page *mp)
 {
 	FDS_txn *const txn = mc->mc_txn;
 	const pgno_t pg = mp->mp_pgno;

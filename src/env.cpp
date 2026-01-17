@@ -18,7 +18,7 @@
 #include "env.h"
 #include "page.h"    /* For FDS_page, FDS_node, page macros */
 #include "node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
-#include "cursor.h"  /* For FDS_cursor, cursor_init, cursor_sibling */
+#include "cursor.h"  /* For fds::cursor, cursor_init, cursor_sibling */
 #include "xcursor.h" /* For FDS_xcursor */
 #include "util.h"    /* For fds_strerror */
 #include "scope_exit.h" /* For fds::internal::make_scope_exit - RAII cleanup */
@@ -248,7 +248,7 @@ namespace {
 //           Prints mismatch to stderr if counts don't add up.
 void audit(FDS_txn *txn)
 {
-	FDS_cursor mc;
+	fds::cursor mc;
 	fds::val key, data;
 	FDS_ID freecount = 0;
 	int rc;
@@ -2228,7 +2228,7 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 	if (!(flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
 		const int tsize = static_cast<int>(sizeof(FDS_txn));
 		const int size = tsize + static_cast<int>(env->me_maxdbs *
-			(sizeof(FDS_dbi)+sizeof(FDS_cursor *)+sizeof(unsigned int)+1));
+			(sizeof(FDS_dbi)+sizeof(fds::cursor *)+sizeof(unsigned int)+1));
 		env->me_pbuf = calloc(1, env->me_psize);
 		FDS_txn* txn = (FDS_txn *)calloc(1, size);
 		if (!(env->me_pbuf && txn)) {
@@ -2237,7 +2237,7 @@ db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode)
 			return rc;
 		}
 		txn->mt_dbs = (FDS_dbi *)((char *)txn + tsize);
-		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
+		txn->mt_cursors = (fds::cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + env->me_maxdbs);
 		txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + env->me_maxdbs);
 		txn->mt_env = env;

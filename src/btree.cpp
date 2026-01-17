@@ -33,7 +33,7 @@ namespace fds::internal {
 // Public: Copies transaction, db, page stack, key indices, and flags from csrc to cdst
 // Internal: Does NOT copy xcursor; xcursor set to nullptr by caller after copy
 void
-cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
+cursor_copy(const fds::cursor *csrc, fds::cursor *cdst)
 {
 	cdst->mc_txn = csrc->mc_txn;
 	cdst->mc_dbi = csrc->mc_dbi;
@@ -58,7 +58,7 @@ cursor_copy(const FDS_cursor *csrc, FDS_cursor *cdst)
 // Public: Copies all nodes from csrc to cdst, frees csrc page; returns 0 on success
 // Internal: For branch pages, finds lowest key in subtree for node 0; adjusts all cursors in txn
 int
-page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
+page_merge(fds::cursor *csrc, fds::cursor *cdst)
 {
 	fds::val		 key, data;
 
@@ -97,7 +97,7 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		for (unsigned int i = 0; i < NUMKEYS(psrc); i++, j++) {
 			FDS_node *const srcnode = NODEPTR(psrc, i);
 			if (i == 0 && IS_BRANCH(psrc)) {
-				FDS_cursor mn;
+				fds::cursor mn;
 				cursor_copy(csrc, &mn);
 				mn.mc_xcursor = nullptr;
 				/* must find the lowest key below src */
@@ -161,8 +161,8 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 		const fds::tid dbi = csrc->mc_dbi;
 		const unsigned int top = csrc->mc_top;
 
-		for (FDS_cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-			FDS_cursor *m3 = nullptr;
+		for (fds::cursor *m2 = csrc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+			fds::cursor *m3 = nullptr;
 			if (csrc->mc_flags & CursorFlags::Sub)
 				m3 = &m2->mc_xcursor->mx_cursor;
 			else
@@ -204,9 +204,9 @@ page_merge(FDS_cursor *csrc, FDS_cursor *cdst)
 // Public: May collapse root, move keys from neighbor, or merge pages; returns 0 on success
 // Internal: Empty root clears tree; single-child branch root collapses; underfilled pages merge/borrow
 int
-rebalance(FDS_cursor *mc)
+rebalance(fds::cursor *mc)
 {
-	FDS_cursor	mn;
+	fds::cursor	mn;
 
 	const unsigned int minkeys = IS_BRANCH(mc->mc_pg[mc->mc_top]) ? 2 : 1;
 	const unsigned int thresh = IS_BRANCH(mc->mc_pg[mc->mc_top]) ? 1 : FILL_THRESHOLD;
@@ -244,8 +244,8 @@ rebalance(FDS_cursor *mc)
 			{
 				const fds::tid dbi = mc->mc_dbi;
 
-				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-					FDS_cursor *m3 = nullptr;
+				for (fds::cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+					fds::cursor *m3 = nullptr;
 					if (mc->mc_flags & CursorFlags::Sub)
 						m3 = &m2->mc_xcursor->mx_cursor;
 					else
@@ -279,8 +279,8 @@ rebalance(FDS_cursor *mc)
 				/* Adjust other cursors pointing to mp */
 				const fds::tid dbi = mc->mc_dbi;
 
-				for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-					FDS_cursor *m3 = nullptr;
+				for (fds::cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+					fds::cursor *m3 = nullptr;
 					if (mc->mc_flags & CursorFlags::Sub)
 						m3 = &m2->mc_xcursor->mx_cursor;
 					else
@@ -387,7 +387,7 @@ rebalance(FDS_cursor *mc)
 // Public: Updates cursor to new location after split; sets TxnFlags::Error on failure
 // Internal: Root split creates new parent and increases depth; split point optimized for sequential inserts
 int
-page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
+page_split(fds::cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 	unsigned int nflags)
 {
 	FDS_db *const env = mc->mc_txn->mt_env;
@@ -460,7 +460,7 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 		DPRINTF(("parent branch page is %" Yu, mc->mc_pg[ptop]->mp_pgno));
 	}
 
-	FDS_cursor mn;
+	fds::cursor mn;
 	cursor_copy(mc, &mn);
 	mn.mc_xcursor = nullptr;
 	mn.mc_pg[mn.mc_top] = rp;
@@ -767,8 +767,8 @@ page_split(FDS_cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 		const fds::tid dbi = mc->mc_dbi;
 		nkeys = NUMKEYS(mp);
 
-		for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-			FDS_cursor *m3 = nullptr;
+		for (fds::cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+			fds::cursor *m3 = nullptr;
 			if (mc->mc_flags & CursorFlags::Sub)
 				m3 = &m2->mc_xcursor->mx_cursor;
 			else

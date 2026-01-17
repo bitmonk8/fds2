@@ -42,13 +42,13 @@ int
 cursor_shadow(FDS_txn *src, FDS_txn *dst)
 {
 	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
-		FDS_cursor *mc = src->mt_cursors[i];
+		fds::cursor *mc = src->mt_cursors[i];
 		if (mc != nullptr) {
-			size_t size = sizeof(FDS_cursor);
+			size_t size = sizeof(fds::cursor);
 			if (mc->mc_xcursor)
 				size += sizeof(FDS_xcursor);
 			while (mc) {
-				FDS_cursor *const bk = (FDS_cursor *)malloc(size);
+				fds::cursor *const bk = (fds::cursor *)malloc(size);
 				if (!bk)
 					return ENOMEM;
 				*bk = *mc;
@@ -81,12 +81,12 @@ cursor_shadow(FDS_txn *src, FDS_txn *dst)
 void
 cursors_close(FDS_txn *txn, unsigned merge)
 {
-	FDS_cursor **const cursors = txn->mt_cursors;
+	fds::cursor **const cursors = txn->mt_cursors;
 
 	for (unsigned i = txn->mt_numdbs; i-- > 0; ) {
-		for (FDS_cursor *mc = cursors[i]; mc; ) {
-			FDS_cursor *const next = mc->mc_next;
-			FDS_cursor *bk = mc->mc_backup;
+		for (fds::cursor *mc = cursors[i]; mc; ) {
+			fds::cursor *const next = mc->mc_next;
+			fds::cursor *bk = mc->mc_backup;
 			if (bk != nullptr) {
 				if (merge) {
 					/* Commit changes to parent txn */
@@ -338,7 +338,7 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(fds::Error::BadTxn);
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
-		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+sizeof(FDS_cursor *)+1));
+		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+sizeof(fds::cursor *)+1));
 		size += tsize = sizeof(FDS_ntxn);
 	} else if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+1));
@@ -372,7 +372,7 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 	txn->mt_env = env;
 
 	if (parent) {
-		txn->mt_cursors = (FDS_cursor **)(txn->mt_dbs + env->me_maxdbs);
+		txn->mt_cursors = (fds::cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
 		txn->mt_u.dirty_list = (fds::internal::FDS_ID2L)malloc(sizeof(fds::internal::FDS_ID2)*fds::internal::FDS_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
@@ -899,7 +899,7 @@ txn_commit_inner(FDS_txn *txn)
 
 	/* Update DB root pointers */
 	if (txn->mt_numdbs > CORE_DBS) {
-		FDS_cursor mc;
+		fds::cursor mc;
 		cursor_init(&mc, txn, MAIN_TID, nullptr);
 		fds::val data;
 		data.mv_size = sizeof(FDS_dbi);

@@ -48,7 +48,7 @@ namespace fds::internal {
 // mc: Cursor pointing to the database.
 // subs: If true, free pages from child databases too.
 // Returns 0 on success, non-zero on failure.
-int table_drop0(FDS_cursor *mc, int subs);
+int table_drop0(fds::cursor *mc, int subs);
 
 #if FDS_DEBUG
 // Display a data value in debug output.
@@ -69,7 +69,7 @@ char *dval(FDS_txn *txn, fds::tid dbi, fds::val *data, char *buf);
 // Public: Called automatically via FDS_CURSOR_UNREF macro when cursor invalidated
 // Internal: Decrements page refcounts, clears stack, removes CursorFlags::Initialized flag
 void
-cursor_unref(FDS_cursor *mc)
+cursor_unref(fds::cursor *mc)
 {
 	if (mc->mc_txn->mt_rpages[0].mid) {
 		if (!mc->mc_snum || !mc->mc_pg[0] || IS_SUBP(mc->mc_pg[0]))
@@ -96,7 +96,7 @@ cursor_unref(FDS_cursor *mc)
 // Public: Not directly called; used internally by sibling navigation
 // Internal: Decrements mc_snum/mc_top; clears CursorFlags::Initialized when stack empty
 void
-cursor_pop(FDS_cursor *mc)
+cursor_pop(fds::cursor *mc)
 {
 	if (mc->mc_snum) {
 		DPRINTF(("popping page %" Yu" off db %d cursor %p",
@@ -117,7 +117,7 @@ cursor_pop(FDS_cursor *mc)
 // Public: Returns 0 on success or fds::Error::CursorFull if stack overflow
 // Internal: Increments mc_snum, sets mc_pg[mc_top]=mp, initializes mc_ki[mc_top]=0
 int
-cursor_push(FDS_cursor *mc, FDS_page *mp)
+cursor_push(fds::cursor *mc, FDS_page *mp)
 {
 	DPRINTF(("pushing page %" Yu" on db %d cursor %p", mp->mp_pgno,
 		DDBI(mc), (void *) mc));
@@ -146,7 +146,7 @@ cursor_push(FDS_cursor *mc, FDS_page *mp)
 // Public: Returns 0 on success or fds::Error::NotFound if no sibling exists
 // Internal: Pops stack, moves parent index, pushes sibling; recursive if parent exhausted
 int
-cursor_sibling(FDS_cursor *mc, int move_right)
+cursor_sibling(fds::cursor *mc, int move_right)
 {
 #ifdef FDS_VL32
 	FDS_page *const op = mc->mc_pg[mc->mc_top];
@@ -204,7 +204,7 @@ cursor_sibling(FDS_cursor *mc, int move_right)
 // Public: Returns 0 on success with key/data, fds::Error::NotFound at end, or error
 // Internal: Handles DUPSORT via xcursor; advances within page or to sibling; sets CursorFlags::Eof at end
 int
-cursor_next(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
+cursor_next(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 {
 	if ((mc->mc_flags & CursorFlags::Del) && op == fds::CursorOp::NextDup)
 		return static_cast<int>(fds::Error::NotFound);
@@ -293,7 +293,7 @@ skip:
 // Public: Returns 0 on success with key/data, fds::Error::NotFound at beginning, or error
 // Internal: Handles DUPSORT via xcursor; decrements within page or to sibling; clears CursorFlags::Eof
 int
-cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
+cursor_prev(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 {
 	if (!(mc->mc_flags & CursorFlags::Initialized)) {
 		const int lastRc = cursor_last(mc, key, data);
@@ -379,7 +379,7 @@ cursor_prev(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op)
 // Public: Returns 0 on success, fds::Error::NotFound if key missing (and exactp set), or error
 // Internal: Optimizes by checking current page first; uses page_search for full lookup
 int
-cursor_set(FDS_cursor *mc, fds::val *key, fds::val *data,
+cursor_set(fds::cursor *mc, fds::val *key, fds::val *data,
     fds::CursorOp op, int *exactp)
 {
 	int rc;
@@ -574,7 +574,7 @@ set1:
 // Public: Returns 0 on success with key/data, or error; key/data may be NULL
 // Internal: Uses page_search with FDS_PS_FIRST to find leftmost leaf
 int
-cursor_first(FDS_cursor *mc, fds::val *key, fds::val *data)
+cursor_first(fds::cursor *mc, fds::val *key, fds::val *data)
 {
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
@@ -622,7 +622,7 @@ cursor_first(FDS_cursor *mc, fds::val *key, fds::val *data)
 // Public: Returns 0 on success with key/data, or error; sets CursorFlags::Eof flag
 // Internal: Uses page_search with FDS_PS_LAST to find rightmost leaf
 int
-cursor_last(FDS_cursor *mc, fds::val *key, fds::val *data)
+cursor_last(fds::cursor *mc, fds::val *key, fds::val *data)
 {
 	if (mc->mc_xcursor) {
 		FDS_CURSOR_UNREF(&mc->mc_xcursor->mx_cursor, 0);
@@ -679,7 +679,7 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 {
 	int rc;
 	int exact = 0;
-	int (*mfunc)(FDS_cursor *mc, fds::val *key, fds::val *data) = nullptr;
+	int (*mfunc)(fds::cursor *mc, fds::val *key, fds::val *data) = nullptr;
 
 	if (mc == nullptr)
 		return EINVAL;
@@ -763,7 +763,7 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 		rc = fds::internal::cursor_next(mc, key, data, fds::CursorOp::NextDup);
 		if (rc == static_cast<int>(Error::Success)) {
 			if (mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) {
-				FDS_cursor *mx;
+				fds::cursor *mx;
 fetchm:
 				mx = &mc->mc_xcursor->mx_cursor;
 				data->mv_size = NUMKEYS(mx->mc_pg[mx->mc_top]) *
@@ -789,7 +789,7 @@ fetchm:
 		else
 			rc = static_cast<int>(Error::Success);
 		if (rc == static_cast<int>(Error::Success)) {
-			FDS_cursor *const mx = &mc->mc_xcursor->mx_cursor;
+			fds::cursor *const mx = &mc->mc_xcursor->mx_cursor;
 			if (mx->mc_flags & fds::internal::CursorFlags::Initialized) {
 				rc = fds::internal::cursor_sibling(mx, 0);
 				if (rc == static_cast<int>(Error::Success))
@@ -864,7 +864,7 @@ fetchm:
 } // namespace fds
 
 // Backward-compatible wrapper
-int fds_cursor_get(FDS_cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
+int fds_cursor_get(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
 	return fds::cursor_get(mc, key, data, op);
 }
 
@@ -881,13 +881,13 @@ namespace fds::internal {
 // Public: Returns 0 on success or error; called internally before put/del
 // Internal: For named DBs, touches DB record in MAIN_TID; copies pages from parent txn via page_touch
 int
-cursor_touch(FDS_cursor *mc)
+cursor_touch(fds::cursor *mc)
 {
 	int rc = static_cast<int>(fds::Error::Success);
 
 	if (mc->mc_dbi >= CORE_DBS && !(*mc->mc_dbflag & (static_cast<unsigned char>(DbStateFlags::Dirty)|static_cast<unsigned char>(DbStateFlags::DupData)))) {
 		/* Touch DB record of named DB */
-		FDS_cursor mc2;
+		fds::cursor mc2;
 		FDS_xcursor mcx;
 		if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 			return static_cast<int>(fds::Error::BadDbi);
@@ -915,7 +915,7 @@ cursor_touch(FDS_cursor *mc)
 // Public: Returns 0 on success, fds::Error::KeyExist (NoOverwrite), fds::Error::BadValsize, or error
 // Internal: Handles page splits, overflow pages, DUPSORT sub-pages/sub-DBs, WriteFlags::Multiple batch insert
 int
-cursor_put_inner(FDS_cursor *mc, fds::val *key, fds::val *data,
+cursor_put_inner(fds::cursor *mc, fds::val *key, fds::val *data,
     unsigned int flags)
 {
 	FDS_db		*env;
@@ -1335,7 +1335,7 @@ new_sub:
 		rc = node_add(mc, mc->mc_ki[mc->mc_top], key, rdata, 0, nflags);
 		if (rc == 0) {
 			/* Adjust other cursors pointing to mp */
-			FDS_cursor *m2, *m3;
+			fds::cursor *m2, *m3;
 			fds::tid dbi = mc->mc_dbi;
 			unsigned i = mc->mc_top;
 			FDS_page *mp = mc->mc_pg[i];
@@ -1387,7 +1387,7 @@ put_sub:
 			}
 			if (!hasNodeFlag(leaf->mn_flags, NodeFlags::SubData) || sub_root) {
 				/* Adjust other cursors pointing to mp */
-				FDS_cursor *m2;
+				fds::cursor *m2;
 				FDS_xcursor *mx = mc->mc_xcursor;
 				unsigned i = mc->mc_top;
 				FDS_page *mp = mc->mc_pg[i];
@@ -1469,7 +1469,7 @@ cursor_put(cursor *mc, val *key, val *data, unsigned int flags)
 } // namespace fds
 
 // Backward-compatible wrapper
-int fds_cursor_put(FDS_cursor *mc, fds::val *key, fds::val *data, unsigned int flags) {
+int fds_cursor_put(fds::cursor *mc, fds::val *key, fds::val *data, unsigned int flags) {
 	return fds::cursor_put(mc, key, data, flags);
 }
 
@@ -1483,7 +1483,7 @@ namespace fds::internal {
 // Public: Returns 0 on success, EACCES (read-only), fds::Error::NotFound, or error
 // Internal: Handles DUPSORT (single dup vs all dups), overflow page freeing, sub-DB cleanup
 int
-cursor_del_inner(FDS_cursor *mc, unsigned int flags)
+cursor_del_inner(fds::cursor *mc, unsigned int flags)
 {
 	if (mc->mc_txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
 		return (mc->mc_txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
@@ -1534,7 +1534,7 @@ cursor_del_inner(FDS_cursor *mc, unsigned int flags)
 					leaf = NODEPTR(mp, mc->mc_ki[mc->mc_top]);
 					mc->mc_xcursor->mx_cursor.mc_pg[0] = (FDS_page *)NODEDATA(leaf);
 					/* fix other sub-DB cursors pointed at fake pages on this page */
-					for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
+					for (fds::cursor *m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
 						if (m2 == mc || m2->mc_snum < mc->mc_snum) continue;
 						if (!(m2->mc_flags & CursorFlags::Initialized)) continue;
 						if (m2->mc_pg[mc->mc_top] == mp) {
@@ -1603,7 +1603,7 @@ cursor_del(cursor *mc, unsigned int flags)
 } // namespace fds
 
 // Backward-compatible wrapper
-int fds_cursor_del(FDS_cursor *mc, unsigned int flags) {
+int fds_cursor_del(fds::cursor *mc, unsigned int flags) {
 	return fds::cursor_del(mc, flags);
 }
 
@@ -1614,7 +1614,7 @@ namespace fds::internal {
 // Public: Returns 0 on success or error; sets CursorFlags::Del flag on affected cursors
 // Internal: Calls node_del then rebalance; updates sibling cursor positions
 int
-cursor_del0(FDS_cursor *mc)
+cursor_del0(fds::cursor *mc)
 {
 	const fds::tid dbi = mc->mc_dbi;
 	const indx_t ki = mc->mc_ki[mc->mc_top];
@@ -1623,8 +1623,8 @@ cursor_del0(FDS_cursor *mc)
 	mc->mc_db->md_entries--;
 	{
 		/* Adjust other cursors pointing to mp */
-		for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
-			FDS_cursor *const m3 = (mc->mc_flags & CursorFlags::Sub) ? &m2->mc_xcursor->mx_cursor : m2;
+		for (fds::cursor *m2 = mc->mc_txn->mt_cursors[dbi]; m2; m2 = m2->mc_next) {
+			fds::cursor *const m3 = (mc->mc_flags & CursorFlags::Sub) ? &m2->mc_xcursor->mx_cursor : m2;
 			if (! (m2->mc_flags & m3->mc_flags & CursorFlags::Initialized))
 				continue;
 			if (m3 == mc || m3->mc_snum < mc->mc_snum)
@@ -1663,8 +1663,8 @@ cursor_del0(FDS_cursor *mc)
 	const unsigned int nkeys = NUMKEYS(mp);
 
 	/* Adjust other cursors pointing to mp */
-	for (FDS_cursor *m2 = mc->mc_txn->mt_cursors[dbi]; !rc && m2; m2 = m2->mc_next) {
-		FDS_cursor *const m3 = (mc->mc_flags & CursorFlags::Sub) ? &m2->mc_xcursor->mx_cursor : m2;
+	for (fds::cursor *m2 = mc->mc_txn->mt_cursors[dbi]; !rc && m2; m2 = m2->mc_next) {
+		fds::cursor *const m3 = (mc->mc_flags & CursorFlags::Sub) ? &m2->mc_xcursor->mx_cursor : m2;
 		if (!(m2->mc_flags & m3->mc_flags & CursorFlags::Initialized))
 			continue;
 		if (m3->mc_snum < mc->mc_snum)
@@ -1723,7 +1723,7 @@ cursor_del0(FDS_cursor *mc)
 // Public: Not directly called; use fds_cursor_open for public API
 // Internal: Links to txn arrays (dbs, dbxs, dbflags); sets up xcursor for DUPSORT; handles stale DBs
 void
-cursor_init(FDS_cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx)
+cursor_init(fds::cursor *mc, FDS_txn *txn, fds::tid dbi, FDS_xcursor *mx)
 {
 	mc->mc_next = nullptr;
 	mc->mc_backup = nullptr;
@@ -1896,27 +1896,27 @@ cursor_tid(cursor *mc)
 } // namespace fds
 
 // Backward-compatible wrappers
-int fds_cursor_open(FDS_txn *txn, fds::tid dbi, FDS_cursor **ret) {
+int fds_cursor_open(FDS_txn *txn, fds::tid dbi, fds::cursor **ret) {
 	return fds::cursor_open(txn, dbi, ret);
 }
 
-int fds_cursor_renew(FDS_txn *txn, FDS_cursor *mc) {
+int fds_cursor_renew(FDS_txn *txn, fds::cursor *mc) {
 	return fds::cursor_renew(txn, mc);
 }
 
-int fds_cursor_count(FDS_cursor *mc, fds::size_t *countp) {
+int fds_cursor_count(fds::cursor *mc, fds::size_t *countp) {
 	return fds::cursor_count(mc, countp);
 }
 
-void fds_cursor_close(FDS_cursor *mc) {
+void fds_cursor_close(fds::cursor *mc) {
 	fds::cursor_close(mc);
 }
 
-FDS_txn* fds_cursor_txn(FDS_cursor *mc) {
+FDS_txn* fds_cursor_txn(fds::cursor *mc) {
 	return fds::cursor_txn(mc);
 }
 
-fds::tid fds_cursor_tid(FDS_cursor *mc) {
+fds::tid fds_cursor_tid(fds::cursor *mc) {
 	return fds::cursor_tid(mc);
 }
 
@@ -1929,7 +1929,7 @@ namespace fds::internal {
 // Purpose: Debug function to verify cursor stack integrity
 // Internal: Checks page chain consistency and xcursor alignment; prints errors to stdout
 void
-cursor_chk(FDS_cursor *mc)
+cursor_chk(fds::cursor *mc)
 {
 	if (!mc->mc_snum || !(mc->mc_flags & CursorFlags::Initialized)) return;
 	unsigned int i;

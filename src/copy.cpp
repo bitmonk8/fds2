@@ -26,7 +26,7 @@
 #include "scope_exit.h"
 
 // Bring internal namespace types into scope for implementation.
-// Types like fds_copy, pgno_t, FDS_page, FDS_cursor, etc. are defined in
+// Types like fds_copy, pgno_t, FDS_page, fds::cursor, etc. are defined in
 // fds::internal namespace. Public API functions (fds_db_copy, fds_db_copyfd, etc.)
 // remain at global scope as they are part of the public interface.
 using namespace fds::internal;
