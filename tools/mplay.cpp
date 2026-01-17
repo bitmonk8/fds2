@@ -23,7 +23,7 @@
 
 #include "fds.h"
 
-#define E(expr) CHECK((rc = (expr)) == FDS_SUCCESS, #expr)
+#define E(expr) CHECK((rc = (expr)) == 0, #expr)
 #define RES(err, expr) ((rc = expr) == (err) || (CHECK(!rc, #expr), 0))
 #define CHECK(test, msg) ((test) ? (void)0 : ((void)fprintf(stderr, \
 	"%s:%d: %s: %s\n", __FILE__, __LINE__, msg, fds_strerror(rc)), abort()))
@@ -422,7 +422,7 @@ void child()
 			}
 			data.mv_data = dbuf;
 			sscanf(ptr+1, "%u", &flags);
-			RES(FDS_KEYEXIST,fds_put(tp->rtxn, tdbi, &key, &data, flags));
+			RES(static_cast<int>(fds::Error::KeyExist),fds_put(tp->rtxn, tdbi, &key, &data, flags));
 		} else if (!strncmp(ptr, SCMP("fds_del"))) {
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;
@@ -446,7 +446,7 @@ void child()
 				sprintf(dbuf, "%09ld", (long)fds_txn_id(tp->rtxn));
 			}
 			data.mv_data = dbuf;
-			RES(FDS_NOTFOUND,fds_del(tp->rtxn, tdbi, &key, &data));
+			RES(static_cast<int>(fds::Error::NotFound),fds_del(tp->rtxn, tdbi, &key, &data));
 		}
 		write(1, "\n", 1);
 	}

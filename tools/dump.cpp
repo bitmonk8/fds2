@@ -143,7 +143,7 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 	if (rc) return rc;
 
 	fds::val key, data;
-	while ((rc = fds_cursor_get(mc, &key, &data, fds::CursorOp::Next) == FDS_SUCCESS)) {
+	while ((rc = fds_cursor_get(mc, &key, &data, fds::CursorOp::Next) == 0)) {
 		if (gotsig) {
 			rc = EINTR;
 			break;
@@ -157,8 +157,8 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 		}
 	}
 	printf("DATA=END\n");
-	if (rc == FDS_NOTFOUND)
-		rc = FDS_SUCCESS;
+	if (rc == static_cast<int>(fds::Error::NotFound))
+		rc = 0;
 
 	return rc;
 }
@@ -296,7 +296,7 @@ int main(int argc, char *argv[])
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			rc = fds_table_open(txn, str, 0, &db2);
-			if (rc == FDS_SUCCESS) {
+			if (rc == 0) {
 				if (list) {
 					printf("%s\n", str);
 					list++;
@@ -313,14 +313,14 @@ int main(int argc, char *argv[])
 		fds_cursor_close(cursor);
 		if (!count) {
 			fprintf(stderr, "%s: %s does not contain multiple databases\n", prog, envname);
-			rc = FDS_NOTFOUND;
-		} else if (rc == FDS_NOTFOUND) {
-			rc = FDS_SUCCESS;
+			rc = static_cast<int>(fds::Error::NotFound);
+		} else if (rc == static_cast<int>(fds::Error::NotFound)) {
+			rc = 0;
 		}
 	} else {
 		rc = dumpit(txn, dbi, subname);
 	}
-	if (rc && rc != FDS_NOTFOUND)
+	if (rc && rc != static_cast<int>(fds::Error::NotFound))
 		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds_strerror(rc));
 
 	fds_table_close(env, dbi);

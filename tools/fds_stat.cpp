@@ -244,7 +244,7 @@ int main(int argc, char *argv[])
 			str[key.mv_size] = '\0';
 			fds::tid subDb = 0;
 			rc = fds_table_open(txn, str, 0, &subDb);
-			if (rc == FDS_SUCCESS)
+			if (rc == 0)
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
@@ -259,8 +259,8 @@ int main(int argc, char *argv[])
 		fds_cursor_close(cursor);
 	}
 
-	if (rc == FDS_NOTFOUND)
-		rc = FDS_SUCCESS;
+	if (rc == static_cast<int>(fds::Error::NotFound))
+		rc = 0;
 
 	fds_table_close(env, dbi);
 txn_abort:
