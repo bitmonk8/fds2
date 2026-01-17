@@ -83,7 +83,7 @@
 //   transactions. Each transaction belongs to one thread. FDS_NOTLS changes
 //   this for read-only transactions.
 //
-// - Use an FDS_db* in the process which opened it, not after fork().
+// - Use an fds::db* in the process which opened it, not after fork().
 //
 // - Do not have an LMDB database open twice in the same process at the same
 //   time. Not even from a plain open() call - close()ing it breaks fcntl()
@@ -164,12 +164,6 @@ struct db;
 struct txn;
 struct cursor;
 } // namespace fds
-
-// Backward compatibility type aliases
-// These allow existing code using FDS_db/FDS_txn/FDS_cursor to continue working
-using FDS_db = fds::db;
-using FDS_txn = fds::txn;
-using FDS_cursor = fds::cursor;
 
 namespace fds {
 extern "C" {
@@ -265,19 +259,19 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 //
 // A database supports multiple tables, all residing in the same
 // shared-memory map.
-// Note: fds::db is forward-declared above; FDS_db is a backward-compat alias.
+// Note: fds::db is forward-declared above. The actual struct definition is in env.h.
 
 // Opaque structure for a transaction handle.
 //
 // All database operations require a transaction handle. Transactions may be
 // read-only or read-write.
-// Note: fds::txn is forward-declared above; FDS_txn is a backward-compat alias.
+// Note: fds::txn is forward-declared above. The actual struct definition is in txn.h.
 
 // A handle for an individual table in the database.
 typedef unsigned int	tid;
 
 // Opaque structure for navigating through a database
-// Note: fds::cursor is forward-declared above; FDS_cursor is a backward-compat alias.
+// Note: fds::cursor is forward-declared above. The actual struct definition is in cursor.h.
 
 // Generic structure used for passing keys and data in and out of the database.
 //
@@ -332,7 +326,7 @@ typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 #define FDS_WRITEMAP		0x80000
 // use asynchronous msync when FDS_WRITEMAP is used
 #define FDS_MAPASYNC		0x100000
-// tie reader locktable slots to FDS_txn objects instead of to threads
+// tie reader locktable slots to fds::txn objects instead of to threads
 #define FDS_NOTLS		0x200000
 // don't do any locking, caller must manage their own locks
 #define FDS_NOLOCK		0x400000

@@ -435,9 +435,5 @@ int reader_check0(fds::db *env, int rlocked, int *dead);
 
 } // namespace fds::internal
 
-/*============================================================================
- * Backward Compatibility - bring internal functions into global scope
- *============================================================================*/
-
-// Note: fds::db is defined above; FDS_db is a backward-compat alias (declared in fds.h)
+// Note: fds::db is defined above
 

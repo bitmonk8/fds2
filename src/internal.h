@@ -531,7 +531,7 @@ constexpr int CACHELINE = 64;
 // Forward declarations for all major internal structures - minimizes header dependencies
 /*
  * Forward declarations for major structures
- * Note: FDS_db, FDS_txn, FDS_cursor structs are typedef'd in fds.h to fds::db, fds::txn, fds::cursor
+ * Note: fds::db, fds::txn, fds::cursor are forward-declared in fds.h and defined in env.h, txn.h, cursor.h
  * Note: FDS_xcursor, FDS_dbx, FDS_pgstate, FDS_ntxn are defined at global scope in their headers
  */
 struct FDS_page;     // Memory-mapped page structure

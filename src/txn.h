@@ -27,7 +27,6 @@
  *============================================================================*/
 
 // fds::cursor and fds::db are the primary types (forward-declared in fds.h)
-// FDS_cursor and FDS_db are backward-compatibility aliases defined in fds.h
 // The actual struct definitions are in cursor.h and env.h respectively.
 
 // Internal forward declaration for xcursor (not part of public API)
