@@ -24,11 +24,11 @@ TEST_CASE("fds_cursor_txn returns the cursor's transaction") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::txn *const returned_txn = fds_cursor_txn(cursor);
     CHECK(returned_txn == txn);
@@ -41,11 +41,11 @@ TEST_CASE("fds_cursor_tid returns the cursor's database handle") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     const fds::tid returned_dbi = fds_cursor_tid(cursor);
     CHECK(returned_dbi == tenv.dbi);
@@ -64,7 +64,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
     // Insert some data first
     {
         fds::txn *txn = nullptr;
-        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+        REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
         tenv.open_dbi(txn, nullptr, 0);
 
         fds::val key, data;
@@ -75,21 +75,21 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
         data.mv_size = strlen(v);
         data.mv_data = const_cast<char *>(v);
 
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
-        REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds_txn_commit(txn) == 0);
     }
 
     // Create a read-only cursor
     fds::txn *txn1 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn1) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn1) == 0);
     tenv.open_dbi(txn1, nullptr, 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn1, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn1, tenv.dbi, &cursor) == 0);
 
     // Read data with first transaction
     fds::val key{}, data{};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
 
     // End first transaction
@@ -97,14 +97,14 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
 
     // Start new read-only transaction and renew cursor
     fds::txn *txn2 = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn2) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn2) == 0);
 
-    REQUIRE(fds_cursor_renew(txn2, cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_renew(txn2, cursor) == 0);
 
     // Verify cursor works with new transaction
     CHECK(fds_cursor_txn(cursor) == txn2);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
 
     fds_cursor_close(cursor);
@@ -123,7 +123,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert multiple records
@@ -136,26 +136,26 @@ TEST_CASE("fds_cursor_del deletes current record") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Position cursor on key2 and delete
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val key, data;
     const char *k = "key2";
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == FDS_SUCCESS);
-    REQUIRE(fds_cursor_del(cursor, 0) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == 0);
+    REQUIRE(fds_cursor_del(cursor, 0) == 0);
 
     fds_cursor_close(cursor);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify key2 is gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     key.mv_size = strlen(k);
@@ -166,12 +166,12 @@ TEST_CASE("fds_cursor_del deletes current record") {
     const char *k1 = "key1";
     key.mv_size = strlen(k1);
     key.mv_data = const_cast<char *>(k1);
-    CHECK(fds_get(txn, tenv.dbi, &key, &data) == FDS_SUCCESS);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == 0);
 
     const char *k3 = "key3";
     key.mv_size = strlen(k3);
     key.mv_data = const_cast<char *>(k3);
-    CHECK(fds_get(txn, tenv.dbi, &key, &data) == FDS_SUCCESS);
+    CHECK(fds_get(txn, tenv.dbi, &key, &data) == 0);
 
     fds_txn_abort(txn);
 }
@@ -180,7 +180,7 @@ TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Insert key with multiple duplicates
@@ -193,25 +193,25 @@ TEST_CASE("fds_cursor_del with FDS_NODUPDATA deletes all duplicates") {
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
         data.mv_data = const_cast<char *>(v.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Position cursor and delete all duplicates with FDS_NODUPDATA
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val key, data;
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == FDS_SUCCESS);
-    REQUIRE(fds_cursor_del(cursor, FDS_NODUPDATA) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == 0);
+    REQUIRE(fds_cursor_del(cursor, FDS_NODUPDATA) == 0);
 
     fds_cursor_close(cursor);
-    REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_commit(txn) == 0);
 
     // Verify all duplicates are gone
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == 0);
     tenv.open_dbi(txn, "dupsort_db", 0);
 
     key.mv_size = strlen(k);
@@ -225,7 +225,7 @@ TEST_CASE("fds_cursor_del without positioning fails") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a record
@@ -236,11 +236,11 @@ TEST_CASE("fds_cursor_del without positioning fails") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
 
     // Open cursor but don't position it
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Delete should fail - cursor not positioned
     const int rc = fds_cursor_del(cursor, 0);
@@ -258,7 +258,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Insert key with 5 duplicate values
@@ -271,20 +271,20 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
         data.mv_data = const_cast<char *>(v.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Count duplicates
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val key, data;
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == 0);
 
     fds::size_t count = 0;
-    REQUIRE(fds_cursor_count(cursor, &count) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_count(cursor, &count) == 0);
     CHECK(count == 5);
 
     fds_cursor_close(cursor);
@@ -297,7 +297,7 @@ TEST_CASE("fds_cursor_count returns FDS_INCOMPATIBLE for non-dupsort DB") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a single record
@@ -308,11 +308,11 @@ TEST_CASE("fds_cursor_count returns FDS_INCOMPATIBLE for non-dupsort DB") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
 
     fds::size_t count = 0;
     const int rc = fds_cursor_count(cursor, &count);
@@ -326,7 +326,7 @@ TEST_CASE("fds_cursor_count fails without positioning") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
     // Insert a record
@@ -337,11 +337,11 @@ TEST_CASE("fds_cursor_count fails without positioning") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
 
     // Open cursor without positioning
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::size_t count = 0;
     const int rc = fds_cursor_count(cursor, &count);
@@ -359,7 +359,7 @@ TEST_CASE("CursorOp::Set positions cursor on exact key match") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
@@ -372,11 +372,11 @@ TEST_CASE("CursorOp::Set positions cursor on exact key match") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Find exact key
     fds::val key{}, data{};
@@ -384,7 +384,7 @@ TEST_CASE("CursorOp::Set positions cursor on exact key match") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Set) == 0);
     CHECK(std::string(static_cast<char *>(data.mv_data), data.mv_size) ==
           "val_b");
 
@@ -396,7 +396,7 @@ TEST_CASE("CursorOp::Set returns NOTFOUND for non-existent key") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a record
@@ -407,10 +407,10 @@ TEST_CASE("CursorOp::Set returns NOTFOUND for non-existent key") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Try to find non-existent key
     const char *missing = "nonexistent";
@@ -431,7 +431,7 @@ TEST_CASE("CursorOp::SetKey positions and returns key") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
@@ -444,11 +444,11 @@ TEST_CASE("CursorOp::SetKey positions and returns key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Use CursorOp::SetKey - key is input and output
     fds::val key{}, data{};
@@ -456,7 +456,7 @@ TEST_CASE("CursorOp::SetKey positions and returns key") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetKey) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetKey) == 0);
 
     // Key should now point to DB's key data
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "bbb");
@@ -475,7 +475,7 @@ TEST_CASE("CursorOp::SetRange positions on first key >= search key") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records with gaps
@@ -488,11 +488,11 @@ TEST_CASE("CursorOp::SetRange positions on first key >= search key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Search for "bbb" - should find "ccc"
     fds::val key{}, data{};
@@ -500,7 +500,7 @@ TEST_CASE("CursorOp::SetRange positions on first key >= search key") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetRange) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetRange) == 0);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "ccc");
     CHECK(std::string(static_cast<char *>(data.mv_data), data.mv_size) ==
           "val_c");
@@ -513,7 +513,7 @@ TEST_CASE("CursorOp::SetRange finds exact match") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
@@ -526,11 +526,11 @@ TEST_CASE("CursorOp::SetRange finds exact match") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Search for exact key
     fds::val key{}, data{};
@@ -538,7 +538,7 @@ TEST_CASE("CursorOp::SetRange finds exact match") {
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
 
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetRange) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::SetRange) == 0);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "bbb");
     CHECK(std::string(static_cast<char *>(data.mv_data), data.mv_size) ==
           "val_b");
@@ -551,7 +551,7 @@ TEST_CASE("CursorOp::SetRange returns NOTFOUND when no key >= search key") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
@@ -564,11 +564,11 @@ TEST_CASE("CursorOp::SetRange returns NOTFOUND when no key >= search key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Search for key larger than all existing
     fds::val key, data;
@@ -590,7 +590,7 @@ TEST_CASE("CursorOp::GetCurrent returns current cursor position") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
@@ -603,20 +603,20 @@ TEST_CASE("CursorOp::GetCurrent returns current cursor position") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Position cursor
     fds::val key{}, data{};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
 
     // Get current should return same position
     fds::val key2{}, data2{};
     REQUIRE(fds_cursor_get(cursor, &key2, &data2, fds::CursorOp::GetCurrent) ==
-            FDS_SUCCESS);
+            0);
 
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
           "key1");
@@ -624,9 +624,9 @@ TEST_CASE("CursorOp::GetCurrent returns current cursor position") {
           "value1");
 
     // Move and verify GetCurrent updates
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::Next) == 0);
     REQUIRE(fds_cursor_get(cursor, &key2, &data2, fds::CursorOp::GetCurrent) ==
-            FDS_SUCCESS);
+            0);
 
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
           "key2");
@@ -641,7 +641,7 @@ TEST_CASE("CursorOp::GetCurrent fails without positioning") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert a record
@@ -652,11 +652,11 @@ TEST_CASE("CursorOp::GetCurrent fails without positioning") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+    REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
 
     // Open cursor without positioning
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     fds::val key2, data2;
     const int rc = fds_cursor_get(cursor, &key2, &data2, fds::CursorOp::GetCurrent);
@@ -672,7 +672,7 @@ TEST_CASE("CursorOp::GetCurrent after delete positions to next record") {
     TestEnv tenv;
 
     fds::txn *txn = nullptr;
-    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
+    REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, nullptr, 0);
 
     // Insert records
@@ -685,22 +685,22 @@ TEST_CASE("CursorOp::GetCurrent after delete positions to next record") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
+        REQUIRE(fds_put(txn, tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor *cursor = nullptr;
-    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == 0);
 
     // Position on first record and delete it
     fds::val key{}, data{};
-    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");
-    REQUIRE(fds_cursor_del(cursor, 0) == FDS_SUCCESS);
+    REQUIRE(fds_cursor_del(cursor, 0) == 0);
 
     // GetCurrent now returns the next record (key2)
     fds::val key2{}, data2{};
     const int rc = fds_cursor_get(cursor, &key2, &data2, fds::CursorOp::GetCurrent);
-    CHECK(rc == FDS_SUCCESS);
+    CHECK(rc == 0);
     CHECK(std::string(static_cast<char *>(key2.mv_data), key2.mv_size) ==
           "key2");
 
