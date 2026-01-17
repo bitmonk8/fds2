@@ -1,4 +1,4 @@
-project('lmdb', 'c', 'cpp',
+project('fds', 'c', 'cpp',
   version: '0.9.31',
   default_options: [
     'c_std=c11',
@@ -54,10 +54,10 @@ if meson.get_compiler('cpp').get_id() == 'msvc'
   cpp_args += '/wd4200'
 
   # Library-specific suppressions for converted C code
-  # These are W4-level warnings that are expected in the LMDB codebase
+  # These are W4-level warnings that are expected in the FDS codebase
   lib_cpp_args += [
     '/wd4127',  # C4127: conditional expression is constant (common in macros)
-    '/wd4244',  # C4244: narrowing conversion (ubiquitous in LMDB)
+    '/wd4244',  # C4244: narrowing conversion (common in converted code)
     '/wd4389',  # C4389: signed/unsigned mismatch
     '/wd4456',  # C4456: declaration hides previous local
     '/wd4457',  # C4457: declaration hides function parameter
@@ -87,7 +87,7 @@ endif
 lib_inc = include_directories(src_dir)
 
 # Build static library
-lmdb_static = static_library('lmdb',
+fds_static = static_library('fds',
   lib_sources,
   c_args: c_args,
   cpp_args: cpp_args + lib_cpp_args,
@@ -97,7 +97,7 @@ lmdb_static = static_library('lmdb',
 )
 
 # Build shared library
-lmdb_shared = shared_library('lmdb',
+fds_shared = shared_library('fds',
   lib_sources,
   c_args: c_args,
   cpp_args: cpp_args + lib_cpp_args,
@@ -111,8 +111,8 @@ lmdb_shared = shared_library('lmdb',
 install_headers(lib_headers)
 
 # Dependency for internal use and consumers
-lmdb_dep = declare_dependency(
-  link_with: lmdb_static,
+fds_dep = declare_dependency(
+  link_with: fds_static,
   include_directories: lib_inc,
 )
 
@@ -129,7 +129,7 @@ foreach util : utilities
   executable(util,
     tools_dir / util + '.cpp',
     cpp_args: cpp_args,
-    link_with: lmdb_static,
+    link_with: fds_static,
     include_directories: lib_inc,
     dependencies: lib_deps,
     install: true,
@@ -141,7 +141,7 @@ if host_machine.system() != 'windows'
   executable('mplay',
     tools_dir / 'mplay.cpp',
     cpp_args: cpp_args,
-    link_with: lmdb_static,
+    link_with: fds_static,
     include_directories: lib_inc,
     dependencies: lib_deps,
     install: true,
@@ -174,7 +174,7 @@ doctest_sources = files(
 executable('doctest_runner',
   doctest_sources,
   include_directories: doctest_inc,
-  link_with: lmdb_static,
+  link_with: fds_static,
   dependencies: lib_deps,
   install: false,
 )
