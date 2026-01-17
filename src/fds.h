@@ -157,12 +157,19 @@
 #include <limits.h>
 
 #ifdef __cplusplus
-// Forward declarations at global scope - these structs are defined in internal headers
-// (env.h, txn.h, cursor.h). Declaring them here before namespace fds ensures that
-// typedefs inside namespace fds refer to the global struct types.
-struct FDS_db;
-struct FDS_txn;
-struct FDS_cursor;
+namespace fds {
+// Primary forward declarations - these are the canonical types
+// Actual struct definitions are in env.h, txn.h, and cursor.h
+struct db;
+struct txn;
+struct cursor;
+} // namespace fds
+
+// Backward compatibility type aliases
+// These allow existing code using FDS_db/FDS_txn/FDS_cursor to continue working
+using FDS_db = fds::db;
+using FDS_txn = fds::txn;
+using FDS_cursor = fds::cursor;
 
 namespace fds {
 extern "C" {
@@ -258,19 +265,19 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 //
 // A database supports multiple tables, all residing in the same
 // shared-memory map.
-typedef struct FDS_db db;
+// Note: fds::db is forward-declared above; FDS_db is a backward-compat alias.
 
 // Opaque structure for a transaction handle.
 //
 // All database operations require a transaction handle. Transactions may be
 // read-only or read-write.
-typedef struct FDS_txn txn;
+// Note: fds::txn is forward-declared above; FDS_txn is a backward-compat alias.
 
 // A handle for an individual table in the database.
 typedef unsigned int	tid;
 
 // Opaque structure for navigating through a database
-typedef struct FDS_cursor cursor;
+// Note: fds::cursor is forward-declared above; FDS_cursor is a backward-compat alias.
 
 // Generic structure used for passing keys and data in and out of the database.
 //
@@ -1678,60 +1685,60 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 
 char* fds_version(int* major, int* minor, int* patch);
 char* fds_strerror(int err);
-int fds_db_create(struct FDS_db** env);
-int fds_db_open(struct FDS_db* env, const char* path, unsigned int flags, fds::mode_t mode);
-int fds_db_copy(struct FDS_db* env, const char* path);
-int fds_db_copyfd(struct FDS_db* env, fds::filehandle_t fd);
-int fds_db_copy2(struct FDS_db* env, const char* path, unsigned int flags);
-int fds_db_copyfd2(struct FDS_db* env, fds::filehandle_t fd, unsigned int flags);
-int fds_db_stat(struct FDS_db* env, fds::stat* stat);
-int fds_db_info(struct FDS_db* env, fds::dbinfo* info);
-int fds_db_sync(struct FDS_db* env, int force);
-void fds_db_close(struct FDS_db* env);
-int fds_db_set_flags(struct FDS_db* env, unsigned int flags, int onoff);
-int fds_db_get_flags(struct FDS_db* env, unsigned int* flags);
-int fds_db_get_path(struct FDS_db* env, const char** path);
-int fds_db_get_fd(struct FDS_db* env, fds::filehandle_t* fd);
-int fds_db_set_mapsize(struct FDS_db* env, fds::size_t size);
-int fds_db_set_max_readers(struct FDS_db* env, unsigned int readers);
-int fds_db_get_max_readers(struct FDS_db* env, unsigned int* readers);
-int fds_db_set_max_tables(struct FDS_db* env, fds::tid dbs);
-int fds_db_get_max_keysize(struct FDS_db* env);
-int fds_db_set_userctx(struct FDS_db* env, void* ctx);
-void* fds_db_get_userctx(struct FDS_db* env);
-int fds_db_set_assert(struct FDS_db* env, fds::assert_func* func);
-int fds_txn_begin(struct FDS_db* env, struct FDS_txn* parent, unsigned int flags, struct FDS_txn** txn);
-struct FDS_db* fds_txn_db(struct FDS_txn* txn);
-fds::size_t fds_txn_id(struct FDS_txn* txn);
-int fds_txn_commit(struct FDS_txn* txn);
-void fds_txn_abort(struct FDS_txn* txn);
-void fds_txn_reset(struct FDS_txn* txn);
-int fds_txn_renew(struct FDS_txn* txn);
-int fds_table_open(struct FDS_txn* txn, const char* name, unsigned int flags, fds::tid* dbi);
-int fds_table_stat(struct FDS_txn* txn, fds::tid dbi, fds::stat* stat);
-int fds_table_flags(struct FDS_txn* txn, fds::tid dbi, unsigned int* flags);
-void fds_table_close(struct FDS_db* env, fds::tid dbi);
-int fds_table_drop(struct FDS_txn* txn, fds::tid dbi, int del);
-int fds_set_compare(struct FDS_txn* txn, fds::tid dbi, fds::cmp_func* cmp);
-int fds_set_dupsort(struct FDS_txn* txn, fds::tid dbi, fds::cmp_func* cmp);
-int fds_set_relfunc(struct FDS_txn* txn, fds::tid dbi, fds::rel_func* rel);
-int fds_set_relctx(struct FDS_txn* txn, fds::tid dbi, void* ctx);
-int fds_get(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
-int fds_put(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data, unsigned int flags);
-int fds_del(struct FDS_txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
-int fds_cursor_open(struct FDS_txn* txn, fds::tid dbi, struct FDS_cursor** cursor);
-void fds_cursor_close(struct FDS_cursor* cursor);
-int fds_cursor_renew(struct FDS_txn* txn, struct FDS_cursor* cursor);
-struct FDS_txn* fds_cursor_txn(struct FDS_cursor* cursor);
-fds::tid fds_cursor_tid(struct FDS_cursor* cursor);
-int fds_cursor_get(struct FDS_cursor* cursor, fds::val* key, fds::val* data, fds::CursorOp op);
-int fds_cursor_put(struct FDS_cursor* cursor, fds::val* key, fds::val* data, unsigned int flags);
-int fds_cursor_del(struct FDS_cursor* cursor, unsigned int flags);
-int fds_cursor_count(struct FDS_cursor* cursor, fds::size_t* countp);
-int fds_cmp(struct FDS_txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
-int fds_dcmp(struct FDS_txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
-int fds_reader_list(struct FDS_db* env, fds::msg_func* func, void* ctx);
-int fds_reader_check(struct FDS_db* env, int* dead);
+int fds_db_create(fds::db** env);
+int fds_db_open(fds::db* env, const char* path, unsigned int flags, fds::mode_t mode);
+int fds_db_copy(fds::db* env, const char* path);
+int fds_db_copyfd(fds::db* env, fds::filehandle_t fd);
+int fds_db_copy2(fds::db* env, const char* path, unsigned int flags);
+int fds_db_copyfd2(fds::db* env, fds::filehandle_t fd, unsigned int flags);
+int fds_db_stat(fds::db* env, fds::stat* stat);
+int fds_db_info(fds::db* env, fds::dbinfo* info);
+int fds_db_sync(fds::db* env, int force);
+void fds_db_close(fds::db* env);
+int fds_db_set_flags(fds::db* env, unsigned int flags, int onoff);
+int fds_db_get_flags(fds::db* env, unsigned int* flags);
+int fds_db_get_path(fds::db* env, const char** path);
+int fds_db_get_fd(fds::db* env, fds::filehandle_t* fd);
+int fds_db_set_mapsize(fds::db* env, fds::size_t size);
+int fds_db_set_max_readers(fds::db* env, unsigned int readers);
+int fds_db_get_max_readers(fds::db* env, unsigned int* readers);
+int fds_db_set_max_tables(fds::db* env, fds::tid dbs);
+int fds_db_get_max_keysize(fds::db* env);
+int fds_db_set_userctx(fds::db* env, void* ctx);
+void* fds_db_get_userctx(fds::db* env);
+int fds_db_set_assert(fds::db* env, fds::assert_func* func);
+int fds_txn_begin(fds::db* env, fds::txn* parent, unsigned int flags, fds::txn** txn);
+fds::db* fds_txn_db(fds::txn* txn);
+fds::size_t fds_txn_id(fds::txn* txn);
+int fds_txn_commit(fds::txn* txn);
+void fds_txn_abort(fds::txn* txn);
+void fds_txn_reset(fds::txn* txn);
+int fds_txn_renew(fds::txn* txn);
+int fds_table_open(fds::txn* txn, const char* name, unsigned int flags, fds::tid* dbi);
+int fds_table_stat(fds::txn* txn, fds::tid dbi, fds::stat* stat);
+int fds_table_flags(fds::txn* txn, fds::tid dbi, unsigned int* flags);
+void fds_table_close(fds::db* env, fds::tid dbi);
+int fds_table_drop(fds::txn* txn, fds::tid dbi, int del);
+int fds_set_compare(fds::txn* txn, fds::tid dbi, fds::cmp_func* cmp);
+int fds_set_dupsort(fds::txn* txn, fds::tid dbi, fds::cmp_func* cmp);
+int fds_set_relfunc(fds::txn* txn, fds::tid dbi, fds::rel_func* rel);
+int fds_set_relctx(fds::txn* txn, fds::tid dbi, void* ctx);
+int fds_get(fds::txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
+int fds_put(fds::txn* txn, fds::tid dbi, fds::val* key, fds::val* data, unsigned int flags);
+int fds_del(fds::txn* txn, fds::tid dbi, fds::val* key, fds::val* data);
+int fds_cursor_open(fds::txn* txn, fds::tid dbi, fds::cursor** cursor);
+void fds_cursor_close(fds::cursor* cursor);
+int fds_cursor_renew(fds::txn* txn, fds::cursor* cursor);
+fds::txn* fds_cursor_txn(fds::cursor* cursor);
+fds::tid fds_cursor_tid(fds::cursor* cursor);
+int fds_cursor_get(fds::cursor* cursor, fds::val* key, fds::val* data, fds::CursorOp op);
+int fds_cursor_put(fds::cursor* cursor, fds::val* key, fds::val* data, unsigned int flags);
+int fds_cursor_del(fds::cursor* cursor, unsigned int flags);
+int fds_cursor_count(fds::cursor* cursor, fds::size_t* countp);
+int fds_cmp(fds::txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
+int fds_dcmp(fds::txn* txn, fds::tid dbi, const fds::val* a, const fds::val* b);
+int fds_reader_list(fds::db* env, fds::msg_func* func, void* ctx);
+int fds_reader_check(fds::db* env, int* dead);
 
 #endif /* __cplusplus */
 

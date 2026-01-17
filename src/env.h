@@ -29,10 +29,12 @@
  * Environment Structure
  *============================================================================*/
 
+namespace fds {
+
 // Central coordinator for an LMDB database instance, holding file handles,
 // memory maps, configuration, and shared state. One fds::db per open database
 // directory; shared across threads but not processes.
-struct FDS_db {
+struct db {
 	HANDLE		me_fd;		// The main data file
 	HANDLE		me_lfd;		// The lock file
 	HANDLE		me_mfd;		// For writing and syncing the meta pages
@@ -116,6 +118,8 @@ struct FDS_db {
 	void		*me_userctx;	 // User-settable context
 	fds::assert_func *me_assert_func; // Callback for assertion failures
 };
+
+} // namespace fds
 
 namespace fds::internal {
 
@@ -435,5 +439,5 @@ int reader_check0(fds::db *env, int rlocked, int *dead);
  * Backward Compatibility - bring internal functions into global scope
  *============================================================================*/
 
-// Note: struct FDS_db is at global scope - fds::db is the typedef alias (declared in fds.h)
+// Note: fds::db is defined above; FDS_db is a backward-compat alias (declared in fds.h)
 

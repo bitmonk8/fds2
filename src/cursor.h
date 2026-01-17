@@ -148,6 +148,8 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
  * Cursor Structure
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Primary data structure for B-tree navigation, holding path from root to current position
 // Public: Created via fds_cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
 // Internal: mc_pg/mc_ki stacks track page path; mc_xcursor handles DUPSORT; mc_next links tracked cursors
@@ -157,7 +159,7 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
 // xcursor to the current data item. Write txns track their cursors and keep them up to date
 // when data moves. Exception: An xcursor's pointer to a Subp page can be stale.
 // (A node with NodeFlags::DupData but no NodeFlags::SubData contains a subpage).
-struct FDS_cursor {
+struct cursor {
 	fds::cursor	*mc_next;      // Next cursor on this DB in this txn
 	fds::cursor	*mc_backup;    // Backup of the original cursor if this cursor is a shadow
 	struct fds::internal::FDS_xcursor	*mc_xcursor;  // Context used for databases with DUPSORT, otherwise NULL
@@ -175,6 +177,8 @@ struct FDS_cursor {
 	fds::internal::FDS_page	*mc_ovpg;  // a referenced overflow page
 #endif
 };
+
+} // namespace fds
 
 /*============================================================================
  * Overflow Page Macros

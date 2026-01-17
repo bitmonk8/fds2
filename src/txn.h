@@ -26,13 +26,9 @@
  * Forward Declarations
  *============================================================================*/
 
-// Forward declarations for types aliased as fds::cursor and fds::db in fds.h.
-// These must be at global scope because fds.h contains:
-//   typedef struct FDS_cursor cursor;  // creates fds::cursor
-//   typedef struct FDS_db db;          // creates fds::db
+// fds::cursor and fds::db are the primary types (forward-declared in fds.h)
+// FDS_cursor and FDS_db are backward-compatibility aliases defined in fds.h
 // The actual struct definitions are in cursor.h and env.h respectively.
-struct FDS_cursor;  // Aliased as fds::cursor in fds.h
-struct FDS_db;      // Aliased as fds::db in fds.h
 
 // Internal forward declaration for xcursor (not part of public API)
 namespace fds::internal { struct FDS_xcursor; }
@@ -158,9 +154,11 @@ constexpr bool operator!(TxnFlags a) noexcept {
  * Transaction Structure
  *============================================================================*/
 
+namespace fds {
+
 // Main transaction handle: tracks txn ID, environment, dirty/free pages, DB state arrays,
 // cursors, and nested transaction linkage. Read txns hold reader slot; write txns hold dirty list.
-struct FDS_txn {
+struct txn {
 	fds::txn	*mt_parent;		// parent of a nested txn
 	fds::txn	*mt_child;		// nested txn under this txn (set with TxnFlags::HasChild)
 	fds::internal::pgno_t		mt_next_pgno;	// next unallocated page
@@ -205,6 +203,8 @@ struct FDS_txn {
 	// Includes ancestor txns' dirty pages not hidden by other txns' dirty/spilled pages.
 	unsigned int	mt_dirty_room;
 };
+
+} // namespace fds
 
 /*============================================================================
  * Cursor Stack Constant
