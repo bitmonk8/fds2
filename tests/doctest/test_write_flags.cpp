@@ -20,7 +20,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_RESERVE - reserve space without copying data") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -71,13 +71,13 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_RESERVE with cursor") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
         te.open_dbi(txn, nullptr, FDS_CREATE);
 
-        FDS_cursor* cursor = nullptr;
+        fds::cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -102,7 +102,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_APPEND - append in sorted order") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -138,7 +138,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_APPEND - fails with out-of-order keys") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -167,7 +167,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_APPENDDUP - append duplicate in sorted order") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -192,7 +192,7 @@ TEST_SUITE("LMDB Write Flags") {
         rc = fds_txn_begin(te.env, nullptr, FDS_RDONLY, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
-        FDS_cursor* cursor = nullptr;
+        fds::cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -213,7 +213,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_APPENDDUP - fails with out-of-order duplicates") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -244,7 +244,7 @@ TEST_SUITE("LMDB Write Flags") {
         // Note: FDS_APPEND checks key ordering, not value ordering in DUPSORT
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -283,7 +283,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_MULTIPLE - store multiple fixed-size data items") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -312,7 +312,7 @@ TEST_SUITE("LMDB Write Flags") {
         val[0].mv_data = data_array;
         val[1].mv_size = NUM_ITEMS;
 
-        FDS_cursor* cursor = nullptr;
+        fds::cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -372,7 +372,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_MULTIPLE - requires DUPFIXED database") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -390,7 +390,7 @@ TEST_SUITE("LMDB Write Flags") {
         val[0].mv_data = data_array;
         val[1].mv_size = 2;
 
-        FDS_cursor* cursor = nullptr;
+        fds::cursor* cursor = nullptr;
         rc = fds_cursor_open(txn, te.dbi, &cursor);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -405,7 +405,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_MULTIPLE - batch insert multiple entries") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 
@@ -432,7 +432,7 @@ TEST_SUITE("LMDB Write Flags") {
             val[0].mv_data = items;
             val[1].mv_size = 10;
 
-            FDS_cursor* cursor = nullptr;
+            fds::cursor* cursor = nullptr;
             rc = fds_cursor_open(txn, te.dbi, &cursor);
             REQUIRE(rc == FDS_SUCCESS);
 
@@ -460,7 +460,7 @@ TEST_SUITE("LMDB Write Flags") {
     TEST_CASE("FDS_RESERVE with existing key updates in place") {
         TestEnv te(1, FDS_NOSYNC);
 
-        FDS_txn* txn = nullptr;
+        fds::txn* txn = nullptr;
         int rc = fds_txn_begin(te.env, nullptr, 0, &txn);
         REQUIRE(rc == FDS_SUCCESS);
 

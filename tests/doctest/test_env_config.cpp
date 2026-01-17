@@ -41,7 +41,7 @@ TEST_CASE("fds_db_info tracks transaction ID after writes") {
     fds::dbinfo info_before{};
     REQUIRE(fds_db_info(tenv.env, &info_before) == FDS_SUCCESS);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
 
@@ -164,7 +164,7 @@ TEST_CASE("fds_db_info tracks reader count") {
     REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);
     const unsigned int readers_before = info.me_numreaders;
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
     REQUIRE(fds_db_info(tenv.env, &info) == FDS_SUCCESS);

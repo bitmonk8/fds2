@@ -17,7 +17,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("Basic put with FDS_NOOVERWRITE") {
     // Use FDS_FIXEDMAP only (no FDS_NOSYNC) and maxreaders=1 to match original
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn);
@@ -66,7 +66,7 @@ TEST_CASE("Basic put with FDS_NOOVERWRITE") {
 
 TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     int rc;
 
     // Setup: insert some data
@@ -90,7 +90,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     // Read with cursor
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int entry_count = 0;
@@ -106,7 +106,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
 
 TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     int rc;
 
     // Setup: insert data
@@ -130,7 +130,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     // Navigate backwards
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Go to last
@@ -153,7 +153,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
 
 TEST_CASE("Cursor CursorOp::First navigation") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     // Setup
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
@@ -176,7 +176,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
     // Use CursorOp::First
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     key = {};
@@ -190,7 +190,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
 
 TEST_CASE("Deletion with fds_del") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     // Setup
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
@@ -244,7 +244,7 @@ TEST_CASE("Deletion with fds_del") {
 
 TEST_CASE("Cursor deletion") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     int rc;
 
     // Setup
@@ -268,7 +268,7 @@ TEST_CASE("Cursor deletion") {
     // Delete first 50 using cursor
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int deleted = 0;
@@ -295,7 +295,7 @@ TEST_CASE("Cursor deletion") {
 
 TEST_CASE("Cursor restart within transaction") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     int rc;
 
     // Setup
@@ -319,7 +319,7 @@ TEST_CASE("Cursor restart within transaction") {
     // Delete first 50, then restart cursor within same txn
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Delete first 50
@@ -352,7 +352,7 @@ TEST_CASE("Cursor restart within transaction") {
 
 TEST_CASE("Cursor restart outside transaction") {
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     int rc;
 
     // Setup with initial data
@@ -376,7 +376,7 @@ TEST_CASE("Cursor restart outside transaction") {
     // Delete some entries in first transaction
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     for (int i = 0; i < 50; i++) {
@@ -416,9 +416,9 @@ TEST_CASE("Cursor restart outside transaction") {
 TEST_CASE("Full mtest.c workflow replication") {
     // Replicate exact sequence from mtest.c for compatibility verification
     TestEnv tenv(0, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
-    FDS_cursor *cur2 = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
+    fds::cursor *cur2 = nullptr;
     fds::CursorOp op;
     int rc;
 

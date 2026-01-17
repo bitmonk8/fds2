@@ -17,7 +17,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("Named sub-database creation with FDS_CREATE") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
@@ -42,7 +42,7 @@ TEST_CASE("Named sub-database creation with FDS_CREATE") {
 TEST_CASE("Opening sub-database without FDS_CREATE fails") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     fds::tid dbi = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
@@ -57,7 +57,7 @@ TEST_CASE("Opening sub-database without FDS_CREATE fails") {
 TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
@@ -107,7 +107,7 @@ TEST_CASE("Put with FDS_NOOVERWRITE in named sub-database") {
 TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
@@ -126,7 +126,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     fds::val key{};
@@ -146,7 +146,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
 TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
@@ -165,7 +165,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     // Start from end (CursorOp::Last) and navigate backwards
@@ -189,7 +189,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
 TEST_CASE("Deletion in named sub-database") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id1", FDS_CREATE);
@@ -255,7 +255,7 @@ TEST_CASE("Deletion in named sub-database") {
 TEST_CASE("Multiple named sub-databases") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     fds::tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
@@ -308,7 +308,7 @@ TEST_CASE("Multiple named sub-databases") {
 TEST_CASE("FDS_MAXDBS limit enforcement") {
     TestEnv tenv(2, FDS_FIXEDMAP, test_utils::DEFAULT_MAP_SIZE,
                  1);  // Only allow 2 named databases
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     fds::tid dbi1 = 0, dbi2 = 0, dbi3 = 0;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
@@ -332,8 +332,8 @@ TEST_CASE("Full mtest2.c workflow replication") {
     // Replicate exact sequence from mtest2.c for compatibility verification
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, FDS_FIXEDMAP,
                  test_utils::DEFAULT_MAP_SIZE, 1);
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;

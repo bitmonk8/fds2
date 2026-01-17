@@ -19,10 +19,10 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("fds_txn_db returns the transaction's environment") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
-    FDS_db *const txn_env = fds_txn_db(txn);
+    fds::db *const txn_env = fds_txn_db(txn);
     CHECK(txn_env == tenv.env);
 
     fds_txn_abort(txn);
@@ -31,10 +31,10 @@ TEST_CASE("fds_txn_db returns the transaction's environment") {
 TEST_CASE("fds_txn_db works for read-only transactions") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
 
-    FDS_db *const txn_env = fds_txn_db(txn);
+    fds::db *const txn_env = fds_txn_db(txn);
     CHECK(txn_env == tenv.env);
 
     fds_txn_abort(txn);
@@ -43,7 +43,7 @@ TEST_CASE("fds_txn_db works for read-only transactions") {
 TEST_CASE("fds_txn_id returns unique transaction IDs") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *txn1 = nullptr;
+    fds::txn *txn1 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn1) == FDS_SUCCESS);
     tenv.open_dbi(txn1);
 
@@ -58,7 +58,7 @@ TEST_CASE("fds_txn_id returns unique transaction IDs") {
     REQUIRE(fds_put(txn1, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(txn1) == FDS_SUCCESS);
 
-    FDS_txn *txn2 = nullptr;
+    fds::txn *txn2 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn2) == FDS_SUCCESS);
 
     const fds::size_t id2 = fds_txn_id(txn2);
@@ -70,7 +70,7 @@ TEST_CASE("fds_txn_id returns unique transaction IDs") {
 TEST_CASE("fds_txn_id is consistent within a transaction") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     const fds::size_t id_first = fds_txn_id(txn);
@@ -84,7 +84,7 @@ TEST_CASE("fds_txn_id is consistent within a transaction") {
 TEST_CASE("fds_txn_reset and fds_txn_renew for read-only transactions") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *write_txn = nullptr;
+    fds::txn *write_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &write_txn) == FDS_SUCCESS);
     tenv.open_dbi(write_txn);
 
@@ -96,7 +96,7 @@ TEST_CASE("fds_txn_reset and fds_txn_renew for read-only transactions") {
     REQUIRE(fds_put(write_txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == FDS_SUCCESS);
 
-    FDS_txn *read_txn = nullptr;
+    fds::txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) == FDS_SUCCESS);
 
     fds::val retrieved{};
@@ -116,7 +116,7 @@ TEST_CASE("fds_txn_reset and fds_txn_renew for read-only transactions") {
 TEST_CASE("fds_txn_renew sees updates made after reset") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *write_txn = nullptr;
+    fds::txn *write_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &write_txn) == FDS_SUCCESS);
     tenv.open_dbi(write_txn);
 
@@ -128,7 +128,7 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
     REQUIRE(fds_put(write_txn, tenv.dbi, &key, &data, 0) == FDS_SUCCESS);
     REQUIRE(fds_txn_commit(write_txn) == FDS_SUCCESS);
 
-    FDS_txn *read_txn = nullptr;
+    fds::txn *read_txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &read_txn) == FDS_SUCCESS);
 
     fds::val retrieved{};
@@ -154,7 +154,7 @@ TEST_CASE("fds_txn_renew sees updates made after reset") {
 TEST_CASE("fds_txn_renew fails on write transactions") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
 
     const int rc = fds_txn_renew(txn);
@@ -168,11 +168,11 @@ TEST_CASE("nested transaction shares ID with parent") {
     // as their parent because they operate on the same database version
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *parent = nullptr;
+    fds::txn *parent = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &parent) == FDS_SUCCESS);
     const fds::size_t parent_id = fds_txn_id(parent);
 
-    FDS_txn *child = nullptr;
+    fds::txn *child = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, parent, 0, &child) == FDS_SUCCESS);
     const fds::size_t child_id = fds_txn_id(child);
 
@@ -185,10 +185,10 @@ TEST_CASE("nested transaction shares ID with parent") {
 TEST_CASE("nested transaction fds_txn_db returns same environment") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *parent = nullptr;
+    fds::txn *parent = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &parent) == FDS_SUCCESS);
 
-    FDS_txn *child = nullptr;
+    fds::txn *child = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, parent, 0, &child) == FDS_SUCCESS);
 
     CHECK(fds_txn_db(child) == tenv.env);
@@ -201,11 +201,11 @@ TEST_CASE("nested transaction fds_txn_db returns same environment") {
 TEST_CASE("nested transaction commit makes changes visible to parent") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *parent = nullptr;
+    fds::txn *parent = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &parent) == FDS_SUCCESS);
     tenv.open_dbi(parent);
 
-    FDS_txn *child = nullptr;
+    fds::txn *child = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, parent, 0, &child) == FDS_SUCCESS);
 
     char kbuf[] = "nested_key";
@@ -226,7 +226,7 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
 TEST_CASE("nested transaction abort does not affect parent") {
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *parent = nullptr;
+    fds::txn *parent = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &parent) == FDS_SUCCESS);
     tenv.open_dbi(parent);
 
@@ -237,7 +237,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
 
     REQUIRE(fds_put(parent, tenv.dbi, &key1, &data1, 0) == FDS_SUCCESS);
 
-    FDS_txn *child = nullptr;
+    fds::txn *child = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, parent, 0, &child) == FDS_SUCCESS);
 
     char kbuf2[] = "child_key";
@@ -261,14 +261,14 @@ TEST_CASE("multiple nested transaction levels share same ID") {
     // LMDB behavior: all nested transactions share the same transaction ID
     TestEnv tenv(0, FDS_FIXEDMAP | FDS_NOSYNC, test_utils::DEFAULT_MAP_SIZE, 1);
 
-    FDS_txn *t0 = nullptr;
+    fds::txn *t0 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &t0) == FDS_SUCCESS);
     tenv.open_dbi(t0);
 
-    FDS_txn *t1 = nullptr;
+    fds::txn *t1 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, t0, 0, &t1) == FDS_SUCCESS);
 
-    FDS_txn *t2 = nullptr;
+    fds::txn *t2 = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, t1, 0, &t2) == FDS_SUCCESS);
 
     CHECK(fds_txn_db(t0) == tenv.env);

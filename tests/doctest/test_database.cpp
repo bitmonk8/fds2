@@ -27,7 +27,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("fds_table_drop with del=0 empties database") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "test_db", FDS_CREATE);
 
@@ -73,7 +73,7 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
 TEST_CASE("fds_table_drop with del=1 deletes database") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "test_db", FDS_CREATE);
 
@@ -106,7 +106,7 @@ TEST_CASE("fds_table_drop with del=1 deletes database") {
 TEST_CASE("fds_table_drop on main database empties but cannot delete") {
     TestEnv tenv;
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -134,7 +134,7 @@ TEST_CASE("fds_table_drop on main database empties but cannot delete") {
 TEST_CASE("fds_table_drop in read-only transaction fails") {
     TestEnv tenv;
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -159,7 +159,7 @@ TEST_CASE("fds_table_drop in read-only transaction fails") {
 TEST_CASE("fds_table_flags returns flags for regular database") {
     TestEnv tenv;
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, nullptr, 0);
 
@@ -175,7 +175,7 @@ TEST_CASE("fds_table_flags returns flags for regular database") {
 TEST_CASE("fds_table_flags returns FDS_DUPSORT flag") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
 
@@ -189,7 +189,7 @@ TEST_CASE("fds_table_flags returns FDS_DUPSORT flag") {
 TEST_CASE("fds_table_flags returns FDS_INTEGERKEY flag") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "intkey_db", FDS_CREATE | FDS_INTEGERKEY);
 
@@ -203,7 +203,7 @@ TEST_CASE("fds_table_flags returns FDS_INTEGERKEY flag") {
 TEST_CASE("fds_table_flags returns multiple flags") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "multi_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
 
@@ -220,14 +220,14 @@ TEST_CASE("fds_table_flags in read-only transaction") {
 
     // Create database first
     {
-        FDS_txn *txn = nullptr;
+        fds::txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
         tenv.open_dbi(txn, "test_db", FDS_CREATE | FDS_DUPSORT);
         REQUIRE(fds_txn_commit(txn) == FDS_SUCCESS);
     }
 
     // Query flags in read-only transaction
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "test_db", 0);
 
@@ -260,7 +260,7 @@ static int reverse_compare(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_compare sets custom key comparison") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "custom_cmp_db", FDS_CREATE);
 
@@ -277,7 +277,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     }
 
     // Iterate - should be in reverse order (ccc, bbb, aaa)
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     fds::val iterKey{};
@@ -320,7 +320,7 @@ static int case_insensitive_compare(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_compare with case-insensitive comparison") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "case_insensitive_db", FDS_CREATE);
 
@@ -338,7 +338,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     }
 
     // Keys should be sorted case-insensitively: Apple, BANANA, cherry
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     fds::val iterKey{};
@@ -364,7 +364,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
 
     // Create database with custom compare and insert data
     {
-        FDS_txn *txn = nullptr;
+        fds::txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
         tenv.open_dbi(txn, "custom_db", FDS_CREATE);
         REQUIRE(fds_set_compare(txn, tenv.dbi, reverse_compare) == FDS_SUCCESS);
@@ -381,7 +381,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
 
     // Re-open database - must set compare again for correct ordering
     {
-        FDS_txn *txn = nullptr;
+        fds::txn *txn = nullptr;
         REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) ==
                 FDS_SUCCESS);
         fds::tid dbi{};
@@ -389,7 +389,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         // Must set compare before accessing
         REQUIRE(fds_set_compare(txn, dbi, reverse_compare) == FDS_SUCCESS);
 
-        FDS_cursor *cursor = nullptr;
+        fds::cursor *cursor = nullptr;
         REQUIRE(fds_cursor_open(txn, dbi, &cursor) == FDS_SUCCESS);
 
         fds::val key{}, data{};
@@ -423,7 +423,7 @@ static int reverse_dupsort(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_custom_db", FDS_CREATE | FDS_DUPSORT);
 
@@ -440,7 +440,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     }
 
     // Iterate duplicates - should be reverse order (ccc, bbb, aaa)
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
@@ -482,7 +482,7 @@ static int numeric_dupsort(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_dupsort with numeric comparison") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "numeric_dup_db", FDS_CREATE | FDS_DUPSORT);
 
@@ -499,7 +499,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     }
 
     // Read back - should be sorted numerically
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
@@ -530,7 +530,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
 TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "regular_db", FDS_CREATE); // No FDS_DUPSORT
 
@@ -549,7 +549,7 @@ TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
 TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     TestEnv tenv(4, FDS_FIXEDMAP | FDS_NOSYNC);
 
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "both_custom_db", FDS_CREATE | FDS_DUPSORT);
 
@@ -571,7 +571,7 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     }
 
     // Iterate - keys in reverse order (key2, key1), values in normal order
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     fds::val iterKey{};

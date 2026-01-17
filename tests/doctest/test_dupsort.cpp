@@ -16,7 +16,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("FDS_DUPSORT database creation") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
@@ -54,7 +54,7 @@ TEST_CASE("FDS_DUPSORT database creation") {
 
 TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
@@ -93,7 +93,7 @@ TEST_CASE("FDS_NODUPDATA prevents duplicate data values") {
 
 TEST_CASE("Sorted duplicate ordering") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
@@ -115,7 +115,7 @@ TEST_CASE("Sorted duplicate ordering") {
 
     // Verify they come out in sorted order
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     const char *expected[] = {"apple", "banana", "mango", "zebra"};
@@ -134,7 +134,7 @@ TEST_CASE("Sorted duplicate ordering") {
 
 TEST_CASE("Deletion with key+data specification") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
@@ -171,7 +171,7 @@ TEST_CASE("Deletion with key+data specification") {
 
     // Verify data2 is gone but data1 and data3 remain
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int rc = fds_cursor_get(cursor, &key, &data, fds::CursorOp::First);
@@ -191,7 +191,7 @@ TEST_CASE("Deletion with key+data specification") {
 
 TEST_CASE("Deletion without data deletes all duplicates") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
@@ -226,7 +226,7 @@ TEST_CASE("Deletion without data deletes all duplicates") {
 
 TEST_CASE("Cursor navigation in DUPSORT database") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupsort_db", FDS_CREATE | FDS_DUPSORT);
@@ -252,7 +252,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
 
     // Navigate with CursorOp::Next (iterates all key+data pairs)
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int total_count = 0;
@@ -280,7 +280,7 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
 TEST_CASE("Full mtest3.c workflow replication") {
     // Replicate exact sequence from mtest3.c for compatibility verification
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     srand(test_utils::FIXED_SEED);
 
@@ -327,7 +327,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int read_count = 0;
@@ -374,7 +374,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(fds_db_stat(tenv.env, &mst) == FDS_SUCCESS);
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *navCursor = nullptr;
+    fds::cursor *navCursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &navCursor) == FDS_SUCCESS);
 
     // Forward (CursorOp::Next)

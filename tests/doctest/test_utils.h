@@ -106,7 +106,7 @@ inline void remove_directory_recursive(const char *path) {
  */
 template <const char *test_dir>
 struct TestEnv {
-    FDS_db *env = nullptr;
+    fds::db *env = nullptr;
     fds::tid dbi = 0;
 
     /**
@@ -156,7 +156,7 @@ struct TestEnv {
      * @param name   Database name (nullptr for main db)
      * @param flags  Database flags (e.g., FDS_CREATE, FDS_DUPSORT)
      */
-    void open_dbi(FDS_txn *txn, const char *name = nullptr,
+    void open_dbi(fds::txn *txn, const char *name = nullptr,
                   unsigned int flags = 0) {
         REQUIRE(fds_table_open(txn, name, flags, &dbi) == FDS_SUCCESS);
     }

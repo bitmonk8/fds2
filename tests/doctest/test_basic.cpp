@@ -5,7 +5,7 @@
 #include <cstring>
 
 TEST_CASE("MDB environment creation and destruction") {
-    FDS_db *env = nullptr;
+    fds::db *env = nullptr;
 
     SUBCASE("fds_db_create succeeds") {
         int rc = fds_db_create(&env);

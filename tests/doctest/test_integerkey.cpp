@@ -16,8 +16,8 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "id6", FDS_CREATE | FDS_INTEGERKEY);
@@ -85,7 +85,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
 
 TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "intsort", FDS_CREATE | FDS_INTEGERKEY);
@@ -105,7 +105,7 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     }
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     const long expected[] = {1, 2, 3, 10, 20};

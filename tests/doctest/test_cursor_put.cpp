@@ -16,8 +16,8 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("Cursor put with FDS_NODUPDATA") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
@@ -45,8 +45,8 @@ TEST_CASE("Cursor put with FDS_NODUPDATA") {
 
 TEST_CASE("Cursor put skips duplicate key-data pairs") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
@@ -83,8 +83,8 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
 
 TEST_CASE("Cursor put with key reuse pattern") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
@@ -129,8 +129,8 @@ TEST_CASE("Cursor put with key reuse pattern") {
 
 TEST_CASE("Deletion of specific duplicates") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
@@ -183,8 +183,8 @@ TEST_CASE("Deletion of specific duplicates") {
 
 TEST_CASE("Cursor navigation after deletion") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "cursor_put_db", FDS_CREATE | FDS_DUPSORT);
@@ -249,8 +249,8 @@ TEST_CASE("Cursor navigation after deletion") {
 TEST_CASE("Full mtest5.c workflow replication") {
     // Replicate exact sequence from mtest5.c for compatibility verification
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     srand(test_utils::FIXED_SEED);
 

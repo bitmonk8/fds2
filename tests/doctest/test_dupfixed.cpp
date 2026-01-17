@@ -16,7 +16,7 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 
 TEST_CASE("FDS_DUPFIXED database creation") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
@@ -46,7 +46,7 @@ TEST_CASE("FDS_DUPFIXED database creation") {
 
 TEST_CASE("FDS_NODUPDATA with DUPFIXED prevents duplicate data") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
@@ -75,7 +75,7 @@ TEST_CASE("FDS_NODUPDATA with DUPFIXED prevents duplicate data") {
 
 TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     REQUIRE(fds_txn_begin(tenv.env, nullptr, 0, &txn) == FDS_SUCCESS);
     tenv.open_dbi(txn, "dupfixed_db", FDS_CREATE | FDS_DUPSORT | FDS_DUPFIXED);
@@ -96,7 +96,7 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
 
     // Read with CursorOp::NextMultiple
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     size_t totalRetrieved = 0;
@@ -121,7 +121,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     // 2: new key at split point
     // 3: new key in upper half
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     constexpr int count = 510;
     int *const values = static_cast<int *>(malloc(count * sizeof(int)));
@@ -185,7 +185,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
 
 TEST_CASE("Random deletion causes B-tree merges") {
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
+    fds::txn *txn = nullptr;
 
     srand(test_utils::FIXED_SEED);
 
@@ -241,7 +241,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     // Verify remaining entries with cursor navigation
     REQUIRE(fds_txn_begin(tenv.env, nullptr, FDS_RDONLY, &txn) == FDS_SUCCESS);
-    FDS_cursor *cursor = nullptr;
+    fds::cursor *cursor = nullptr;
     REQUIRE(fds_cursor_open(txn, tenv.dbi, &cursor) == FDS_SUCCESS);
 
     int forwardCount = 0;
@@ -272,8 +272,8 @@ TEST_CASE("Random deletion causes B-tree merges") {
 TEST_CASE("Full mtest4.c workflow replication") {
     // Replicate exact sequence from mtest4.c for compatibility verification
     TestEnv tenv;
-    FDS_txn *txn = nullptr;
-    FDS_cursor *cursor = nullptr;
+    fds::txn *txn = nullptr;
+    fds::cursor *cursor = nullptr;
 
     constexpr int count = 510;
     int *const values = static_cast<int *>(malloc(count * sizeof(int)));
