@@ -320,7 +320,7 @@ size_t branch_size(fds::db *env, fds::val *key);
 
 // Purpose: Add a node to the page pointed to by the cursor
 // Public: mc is cursor, indx is insertion index, key/data are node content, pgno for branch nodes
-// Returns: 0 on success. ENOMEM if overflow allocation fails, FDS_PAGE_FULL if no room (shouldn't happen)
+// Returns: 0 on success. ENOMEM if overflow allocation fails, fds::Error::PageFull if no room (shouldn't happen)
 int node_add(fds::cursor *mc, indx_t indx,
     fds::val *key, fds::val *data, pgno_t pgno, unsigned int flags);
 
