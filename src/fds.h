@@ -310,33 +310,6 @@ typedef int  (cmp_func)(const val *a, const val *b);
 // Note: This feature is currently unimplemented.
 typedef void (rel_func)(val *item, void *oldptr, void *newptr, void *relctx);
 
-// --- Database Flags ---
-
-// mmap at a fixed address (experimental)
-#define FDS_FIXEDMAP	0x01
-// no database directory
-#define FDS_NOSUBDIR	0x4000
-// don't fsync after commit
-#define FDS_NOSYNC		0x10000
-// read only
-#define FDS_RDONLY		0x20000
-// don't fsync metapage after commit
-#define FDS_NOMETASYNC		0x40000
-// use writable mmap
-#define FDS_WRITEMAP		0x80000
-// use asynchronous msync when FDS_WRITEMAP is used
-#define FDS_MAPASYNC		0x100000
-// tie reader locktable slots to fds::txn objects instead of to threads
-#define FDS_NOTLS		0x200000
-// don't do any locking, caller must manage their own locks
-#define FDS_NOLOCK		0x400000
-// don't do readahead (no effect on Windows)
-#define FDS_NORDAHEAD	0x800000
-// don't initialize malloc'd memory before writing to datafile
-#define FDS_NOMEMINIT	0x1000000
-// use the previous snapshot rather than the latest one
-#define FDS_PREVSNAPSHOT	0x2000000
-
 // --- Table Open Flags ---
 
 // use reverse string keys
