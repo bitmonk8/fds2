@@ -487,6 +487,12 @@ class EpicApp(App):
         tree_panel = self.query_one("#task-tree", PlanPanel)
         tree_panel.populate_execute_subtasks(event.subtasks)
 
+    def on_subtask_mode_changed(self, event: "SubtaskModeChanged") -> None:
+        """Handle LARGE subtask entering decompose or execute mode."""
+        from .events import SubtaskModeChanged  # type: ignore
+        tree_panel = self.query_one("#task-tree", PlanPanel)
+        tree_panel.update_subtask_mode(event.task_id, event.mode)
+
     def on_subprocess_completed(self, event: SubprocessCompleted) -> None:
         """Handle subprocess completion."""
         worklog = self.query_one("#worklog", LogPanel)

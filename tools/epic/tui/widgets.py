@@ -261,15 +261,23 @@ class PlanPanel(Widget):
             # Truncate description for tree width
             desc_short = self._truncate_for_tree(description, parent_node)
 
+            # Add mode prefix for LARGE subtasks (D=decomposing, E=executing)
+            mode = task_state.get("mode", "")
+            mode_prefix = ""
+            if mode == "decomposing":
+                mode_prefix = "D:"
+            elif mode == "executing":
+                mode_prefix = "E:"
+
             # Format label based on status (collapsed view)
             if status == "completed":
-                label = f"[green][✓] {desc_short}[/green]"
+                label = f"[green][✓] {mode_prefix}{desc_short}[/green]"
             elif status == "failed":
-                label = f"[red][✗] {desc_short}[/red]"
+                label = f"[red][✗] {mode_prefix}{desc_short}[/red]"
             elif status == "running":
-                label = f"[yellow][→] {desc_short}[/yellow]"
+                label = f"[yellow][→] {mode_prefix}{desc_short}[/yellow]"
             else:  # pending
-                label = f"[dim][ ] {desc_short}[/dim]"
+                label = f"[dim][ ] {mode_prefix}{desc_short}[/dim]"
 
             # Active task can expand, others are leaf nodes
             is_active = (self._active_task_id == task_id)
@@ -359,19 +367,23 @@ class PlanPanel(Widget):
         self,
         subtasks: list[tuple[str, str | None, str]],  # (task_id, parent_task_id, description)
     ) -> None:
-        """Populate EXECUTE phase with all planned subtasks in pending state."""
+        """Populate EXECUTE phase with all planned subtasks in pending state.
+
+        Moves tasks from DECOMPOSE to EXECUTE phase if they were added during planning.
+        """
         # Add each subtask to plan state under EXECUTE
         for task_id, parent_task_id, description in subtasks:
-            # Skip if already in state
             if task_id in self._plan_state["subtasks"]:
-                continue
-
-            self._plan_state["subtasks"][task_id] = {
-                "parent": parent_task_id,
-                "desc": description,
-                "status": "pending",
-                "under_phase": "EXECUTE",
-            }
+                # Move from DECOMPOSE to EXECUTE (task was added during planning)
+                self._plan_state["subtasks"][task_id]["under_phase"] = "EXECUTE"
+                self._plan_state["subtasks"][task_id]["status"] = "pending"
+            else:
+                self._plan_state["subtasks"][task_id] = {
+                    "parent": parent_task_id,
+                    "desc": description,
+                    "status": "pending",
+                    "under_phase": "EXECUTE",
+                }
 
         # Full re-render
         self._rebuild_tree()
@@ -392,6 +404,18 @@ class PlanPanel(Widget):
             self._plan_state["active_activity"] = None
 
         # Full re-render
+        self._rebuild_tree()
+
+    def update_subtask_mode(self, task_id: str, mode: str) -> None:
+        """Update a LARGE subtask's current mode (decomposing/executing).
+
+        Args:
+            task_id: The subtask ID
+            mode: "decomposing" or "executing"
+        """
+        if task_id not in self._plan_state["subtasks"]:
+            return
+        self._plan_state["subtasks"][task_id]["mode"] = mode
         self._rebuild_tree()
 
     def add_parent_verify_node(

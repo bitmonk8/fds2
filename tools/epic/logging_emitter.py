@@ -157,6 +157,9 @@ class LoggingEmitter(EventEmitter):
     ) -> None:
         _write_to_log(f"- {_format_timestamp()} {len(subtasks)} subtasks planned\n")
 
+    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
+        _write_to_log(f"- {_format_timestamp()} LARGE subtask {task_id[:8]} → {mode}\n")
+
     def log_message(self, level: str, message: str) -> None:
         ts = _format_timestamp()
         if level == "ERROR":

@@ -132,6 +132,10 @@ class EventEmitter(ABC):
         """Emit when all subtasks are planned and ready for execution."""
 
     @abstractmethod
+    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
+        """Emit when a LARGE subtask enters decompose or execute mode."""
+
+    @abstractmethod
     def log_message(self, level: str, message: str) -> None:
         """Emit a log message (INFO/WARNING/ERROR). Unified logging to both file and TUI."""
 
@@ -272,6 +276,9 @@ class NullEmitter(EventEmitter):
         self,
         subtasks: list[tuple[str, str | None, str]],
     ) -> None:
+        pass
+
+    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
         pass
 
     def log_message(self, level: str, message: str) -> None:
@@ -462,6 +469,11 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(SubtasksReady(subtasks))
 
+    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
+        from .tui.events import SubtaskModeChanged
+
+        self.app.post_message(SubtaskModeChanged(task_id, mode))
+
     def log_message(self, level: str, message: str) -> None:
         from .tui.events import LogMessage
         from datetime import datetime
@@ -644,6 +656,10 @@ class CompositeEmitter(EventEmitter):
     ) -> None:
         for e in self.emitters:
             e.subtasks_ready(subtasks)
+
+    def subtask_mode_changed(self, task_id: str, mode: str) -> None:
+        for e in self.emitters:
+            e.subtask_mode_changed(task_id, mode)
 
     def log_message(self, level: str, message: str) -> None:
         for e in self.emitters:
