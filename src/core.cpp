@@ -293,7 +293,8 @@ public:
 //   aren't pointed to by a cursor's page stack. We have to remember them
 //   explicitly, in the added mc_ovpg field. A single cursor can only hold a
 //   reference to one overflow page at a time.
-static int
+namespace {
+int
 rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 {
 	fds::db *const env = txn->mt_env;
@@ -555,6 +556,7 @@ rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 		return static_cast<int>(fds::Error::TxnFull);
 	}
 }
+} // anonymous namespace
 #endif
 
 /* fds_page_get now in mdb_page.cpp */
