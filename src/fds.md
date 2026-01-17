@@ -1,14 +1,14 @@
-# lmdb
+# fds
 
 ## Purpose
 
-Public API header for the Lightning Memory-Mapped Database (LMDB). Defines the complete interface for creating and managing transactional key-value databases using memory-mapped files. This is the only header that external applications need to include.
+Public API header for the Fast Data Store (FDS). Defines the complete interface for creating and managing transactional key-value databases using memory-mapped files. This is the only header that external applications need to include.
 
 ## Public
 
 ### Core Concepts
 
-LMDB organizes data into **environments** containing multiple **databases**, accessed through **transactions** using **cursors** for navigation. All data access is transactional with full ACID guarantees.
+FDS organizes data into **environments** containing multiple **databases**, accessed through **transactions** using **cursors** for navigation. All data access is transactional with full ACID guarantees.
 
 ### Handle Types
 
@@ -239,7 +239,7 @@ fds_db_close(env);
 
 5. **Process isolation**: Do not open the same environment twice in one process. Do not use after `fork()` without `exec()`.
 
-6. **No remote filesystems**: LMDB requires local filesystem semantics for locking and mmap.
+6. **No remote filesystems**: FDS requires local filesystem semantics for locking and mmap.
 
 ## Internal
 
@@ -270,7 +270,7 @@ The header is organized into sections using Doxygen groups:
 
 ### Error Code Range
 
-LMDB error codes use the range -30799 to -30779 (below BerkeleyDB's -30800 to -30999 range).
+FDS error codes use the range -30799 to -30779 (below BerkeleyDB's -30800 to -30999 range).
 
 ### Compatibility Macros
 
@@ -280,11 +280,11 @@ LMDB error codes use the range -30799 to -30779 (below BerkeleyDB's -30800 to -3
 ### Implementation Notes
 
 All functions in this header are declarations only. Implementations reside in:
-- `mdb_env.cpp` - Environment operations
-- `mdb_txn.cpp` - Transaction operations
-- `mdb_cursor.cpp` - Cursor operations
-- `mdb_core.cpp` - Core database operations, comparison functions
-- `mdb_copy.cpp` - Environment copy operations
-- `mdb_util.cpp` - Utility functions (fds_strerror, fds_version)
+- `env.cpp` - Environment operations
+- `txn.cpp` - Transaction operations
+- `cursor.cpp` - Cursor operations
+- `core.cpp` - Core database operations, comparison functions
+- `copy.cpp` - Environment copy operations
+- `util.cpp` - Utility functions (fds_strerror, fds_version)
 
-The opaque types (`FDS_db`, `FDS_txn`, `FDS_cursor`) are defined in `mdb_internal.h` with their full structure layouts.
+The opaque types (`FDS_db`, `FDS_txn`, `FDS_cursor`) are defined in `internal.h` with their full structure layouts.

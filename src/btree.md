@@ -1,4 +1,4 @@
-# mdb_btree
+# btree
 
 ## Purpose
 
@@ -43,8 +43,8 @@ Implements B-tree structural operations for maintaining tree balance after inser
 ## Internal
 
 **Architecture:**
-- Header (`mdb_btree.h`): Function declarations
-- Implementation (`mdb_btree.cpp`): Actual code
+- Header (`btree.h`): Function declarations
+- Implementation (`btree.cpp`): Actual code
 
 **Page Split Algorithm:**
 1. Create right sibling page with `mdb_page_new()`
@@ -97,9 +97,9 @@ else:  // non-root page
 - `pmax = me_psize - PAGEHDRSZ` - Maximum free space in empty page
 
 **Dependencies:**
-- `mdb_node.h` - Node operations (`mdb_node_add`, `mdb_node_del`, `mdb_node_search`)
-- `mdb_page.h` - Page operations (`mdb_page_new`, `mdb_page_touch`, `mdb_page_loose`)
-- `mdb_cursor.h` - Cursor navigation (`cursor_sibling`, `cursor_pop`)
+- `node.h` - Node operations (`node_add`, `node_del`, `node_search`)
+- `page.h` - Page operations (`page_new`, `page_touch`, `page_loose`)
+- `cursor.h` - Cursor navigation (`cursor_sibling`, `cursor_pop`)
 
 **Invariants:**
 - Tree height consistent across all paths

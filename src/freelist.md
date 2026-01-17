@@ -1,8 +1,8 @@
-# mdb_freelist
+# freelist
 
 ## Purpose
 
-Manages the free page list (freeDB) that tracks pages available for reuse in LMDB. When pages are freed during transactions, they cannot be immediately reused because older read transactions may still reference them. The freelist module maintains a B-tree database (`FREE_TID`) that records which pages were freed by which transaction, enabling safe page recycling once all readers have moved past the freeing transaction.
+Manages the free page list (freeDB) that tracks pages available for reuse in FDS. When pages are freed during transactions, they cannot be immediately reused because older read transactions may still reference them. The freelist module maintains a B-tree database (`FREE_TID`) that records which pages were freed by which transaction, enabling safe page recycling once all readers have moved past the freeing transaction.
 
 ## Public
 
@@ -139,9 +139,9 @@ return oldest;
 
 | File | Contents |
 |------|----------|
-| `mdb_freelist.h` | Function declarations |
-| `mdb_freelist.cpp` | Stub (implementations in `mdb_core.cpp`) |
-| `mdb_core.cpp` | `mdb_page_alloc()`, `mdb_freelist_save()`, `mdb_ovpage_free()`, `mdb_find_oldest()` |
+| `freelist.h` | Function declarations |
+| `freelist.cpp` | Stub (implementations in `core.cpp`) |
+| `core.cpp` | `page_alloc()`, `freelist_save()`, `ovpage_free()`, `find_oldest()` |
 
 ### Critical Invariants
 

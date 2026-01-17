@@ -1,8 +1,8 @@
-# mdb_txn
+# txn
 
 ## Purpose
 
-Manages transaction lifecycle, state, and nesting for LMDB's ACID guarantees. Transactions provide isolated, consistent views of the database: read-only transactions share a snapshot via the reader table, while write transactions maintain dirty page lists and coordinate commits through the write mutex. This module handles transaction creation, commit, abort, reset/renew for read-only reuse, and nested transaction support with cursor shadowing and dirty list merging.
+Manages transaction lifecycle, state, and nesting for FDS's ACID guarantees. Transactions provide isolated, consistent views of the database: read-only transactions share a snapshot via the reader table, while write transactions maintain dirty page lists and coordinate commits through the write mutex. This module handles transaction creation, commit, abort, reset/renew for read-only reuse, and nested transaction support with cursor shadowing and dirty list merging.
 
 ## Public
 
@@ -182,8 +182,8 @@ Read-only transactions acquire slots in the shared reader table:
 
 | File | Contents |
 |------|----------|
-| `mdb_txn.h` | `FDS_txn`, `FDS_ntxn`, `FDS_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
-| `mdb_txn.cpp` | All function implementations |
+| `txn.h` | `FDS_txn`, `FDS_ntxn`, `FDS_dbx`, `DbStateFlags`, `TxnFlags`, function declarations |
+| `txn.cpp` | All function implementations |
 
 ### Critical Invariants
 

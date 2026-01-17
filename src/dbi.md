@@ -1,7 +1,7 @@
-# mdb_dbi
+# dbi
 
 ## Purpose
-Manages database handles (DBIs) within an LMDB environment, providing operations for opening, closing, and configuring named databases. Each DBI is an index into per-transaction arrays holding database metadata, comparison functions, and state flags.
+Manages database handles (DBIs) within an FDS environment, providing operations for opening, closing, and configuring named databases. Each DBI is an index into per-transaction arrays holding database metadata, comparison functions, and state flags.
 
 ## Public
 **Key Types:**

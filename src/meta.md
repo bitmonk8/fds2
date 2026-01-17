@@ -1,8 +1,8 @@
-# mdb_meta
+# meta
 
 ## Purpose
 
-Defines meta page structures that serve as the root of database snapshots in LMDB. Each LMDB file has two meta pages (pages 0 and 1) that alternate as transaction commit targets. The meta page contains database statistics, the page size, map size, and root page pointers for the free list and main databases. This ping-pong design enables atomic commits without write-ahead logging.
+Defines meta page structures that serve as the root of database snapshots in FDS. Each FDS file has two meta pages (pages 0 and 1) that alternate as transaction commit targets. The meta page contains database statistics, the page size, map size, and root page pointers for the free list and main databases. This ping-pong design enables atomic commits without write-ahead logging.
 
 ## Public
 
@@ -109,7 +109,7 @@ Page 0 or 1:
 
 ### Ping-Pong Commit Protocol
 
-LMDB's atomic commit uses alternating meta pages:
+FDS's atomic commit uses alternating meta pages:
 
 1. **Read phase**: Pick meta page with higher `mm_txnid`
 2. **Write phase**: Transaction N writes to meta page `N % 2`
@@ -146,13 +146,13 @@ The `FDS_VALID` flag in `md_flags` indicates a DB handle is open:
 
 | File | Contents |
 |------|----------|
-| `mdb_meta.h` | `FDS_dbi`, `FDS_meta`, constants, function declarations |
-| `mdb_meta.cpp` | Stub (implementations in `mdb_env.cpp`) |
-| `mdb_env.cpp` | `fds_db_read_header()`, `fds_db_pick_meta()`, `fds_db_init_meta*()` |
+| `meta.h` | `FDS_dbi`, `FDS_meta`, constants, function declarations |
+| `meta.cpp` | Stub (implementations in `env.cpp`) |
+| `env.cpp` | `fds_db_read_header()`, `fds_db_pick_meta()`, `fds_db_init_meta*()` |
 
 ### Critical Invariants
 
-- `mm_magic` must equal `FDS_MAGIC` or file is not LMDB format
+- `mm_magic` must equal `FDS_MAGIC` or file is not FDS format
 - `mm_version` must match `FDS_DATA_VERSION` or file is incompatible
 - `mm_txnid` is monotonically increasing; never reused
 - `mm_last_pg >= 1` (meta pages are 0 and 1)

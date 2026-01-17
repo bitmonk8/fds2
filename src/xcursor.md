@@ -1,4 +1,4 @@
-# mdb_xcursor
+# xcursor
 
 ## Purpose
 Implements nested cursor support for DUPSORT databases, enabling navigation through sorted duplicate values for a given key. The xcursor treats duplicate data items as keys in a sub-database, providing a second level of B-tree traversal within the main cursor's current position.
@@ -29,20 +29,20 @@ Level 2: Named Sub-Database (optional)
 Level 3: Duplicate Sub-Database (xcursor's mx_cursor)
 ```
 
-**Initialization Functions (implemented in mdb_core.cpp):**
-- `mdb_xcursor_init0(mc)`: One-time setup when opening DUPSORT database
+**Initialization Functions (implemented in core.cpp):**
+- `xcursor_init0(mc)`: One-time setup when opening DUPSORT database
   - Sets up static fields: txn pointer, db/dbx pointers to local structs
   - Copies parent's data comparator as xcursor's key comparator
   - Marks sub-cursor with C_SUB flag
 
-- `mdb_xcursor_init1(mc, node)`: Called when positioning on key with duplicates
+- `xcursor_init1(mc, node)`: Called when positioning on key with duplicates
   - Detects storage mode from node flags:
     - NodeFlags::DupData only: Inline sub-page embedded in node data
     - NodeFlags::SubData: Separate sub-database with its own B-tree
   - For inline: Single-page cursor, immediately initialized
   - For sub-DB: Loads metadata, cursor finds root on first access
 
-- `mdb_xcursor_init2(mc, src_mx, new_dupdata)`: Fixup after tree rebalancing
+- `xcursor_init2(mc, src_mx, new_dupdata)`: Fixup after tree rebalancing
   - Copies metadata from up-to-date source xcursor
   - Handles conversion from non-DUPDATA to DUPDATA node
 

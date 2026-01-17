@@ -1,7 +1,7 @@
-# mdb_copy
+# copy
 
 ## Purpose
-Implements environment copy/backup operations for LMDB databases. Provides two strategies: direct byte-for-byte copy (fast, preserves free space) and compacting copy (slower, removes free pages and defragments data). Uses a double-buffered producer/consumer threading model for efficient I/O during compaction.
+Implements environment copy/backup operations for FDS databases. Provides two strategies: direct byte-for-byte copy (fast, preserves free space) and compacting copy (slower, removes free pages and defragments data). Uses a double-buffered producer/consumer threading model for efficient I/O during compaction.
 
 ## Public
 **Copy to Path:**

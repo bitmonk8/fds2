@@ -1,4 +1,4 @@
-# mdb_lock
+# lock
 
 ## Purpose
 Defines the memory-mapped lock file structures used for multi-process reader coordination. Provides the reader table, transaction info header, and lock format versioning for MVCC.
@@ -16,4 +16,4 @@ Applications don't interact with these directly - they're used internally by fds
 - **FDS_txninfo layout**: Two cache-aligned unions (mt1 for reader mutex, mt2 for writer mutex) followed by reader table. Platform-specific: Windows/POSIX_SEM use named objects (hash stored in mtb_mutexid), SysV stores semid, POSIX_MUTEX embeds actual pthread_mutex_t.
 - **FDS_lock_desc**: Complex bitmask encoding CACHELINE, type sizes, lock type, and txnid width to detect incompatible lockfile layouts between library builds.
 - **FDS_LOCK_TYPE**: Values 0-119 encoding which sync primitive is in use (Windows=0-1, POSIX_SEM=4-5, SYSV=8, POSIX_MUTEX=10+).
-- Depends on mdb_platform.h for fds_mutex_t type and MNAME_LEN sizing.
+- Depends on platform.h for fds_mutex_t type and MNAME_LEN sizing.

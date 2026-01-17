@@ -1,8 +1,8 @@
-# mdb_env
+# env
 
 ## Purpose
 
-Defines the `FDS_db` structure representing an LMDB database environment—the central coordinator for memory mapping, file handles, transaction management, reader tables, and database handles. This module also provides environment lifecycle operations (open, map, sync, close), lock setup, meta page writing, and cross-platform file operations. All database operations ultimately reference the environment for configuration (page size, node limits, flags) and shared state.
+Defines the `FDS_db` structure representing an FDS database environment—the central coordinator for memory mapping, file handles, transaction management, reader tables, and database handles. This module also provides environment lifecycle operations (open, map, sync, close), lock setup, meta page writing, and cross-platform file operations. All database operations ultimately reference the environment for configuration (page size, node limits, flags) and shared state.
 
 ## Public
 
@@ -22,7 +22,7 @@ Defines the `FDS_db` structure representing an LMDB database environment—the c
 
 - **`enum Pidlock_op`** - Reader process ID lock operations: `Pidset` to acquire, `Pidcheck` to verify liveness
 
-- **`enum mdb_fopen_type`** - File open mode flags for different LMDB files (data, meta, lock, copy)
+- **`enum fopen_type`** - File open mode flags for different FDS files (data, meta, lock, copy)
 
 ### Key Functions
 
@@ -89,8 +89,8 @@ fds_db_close(env);
 5. Platform-specific setup (Windows security descriptors)
 
 **fds_db_open()**:
-1. Validate flags, convert path to native format (`mdb_fname_init`)
-2. Open data file (`mdb_fopen` with appropriate mode)
+1. Validate flags, convert path to native format (`fname_init`)
+2. Open data file (`fds_fopen` with appropriate mode)
 3. Setup lock file and reader table (`db_setup_locks`)
 4. Memory-map the database (`fds_db_map`)
 5. Read and validate meta pages (`db_open2`)
@@ -155,9 +155,9 @@ Lock file (`-lock` suffix) contains:
 ### Platform Abstractions
 
 **File operations**:
-- `mdb_fname_init`: Convert path, handle UTF-8→UTF-16 on Windows
-- `mdb_fopen`: Platform abstraction for open() with appropriate flags
-- `mdb_fsize`: Get file size portably
+- `fname_init`: Convert path, handle UTF-8→UTF-16 on Windows
+- `fds_fopen`: Platform abstraction for open() with appropriate flags
+- `fds_fsize`: Get file size portably
 
 **Mutexes**:
 - POSIX: pthread_mutex in shared memory
@@ -168,8 +168,8 @@ Lock file (`-lock` suffix) contains:
 
 | File | Contents |
 |------|----------|
-| `mdb_env.h` | `FDS_db` struct, `FDS_metabuf`, enums, function declarations |
-| `mdb_env.cpp` | All environment function implementations |
+| `env.h` | `FDS_db` struct, `FDS_metabuf`, enums, function declarations |
+| `env.cpp` | All environment function implementations |
 
 ### Critical Invariants
 

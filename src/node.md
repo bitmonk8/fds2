@@ -1,8 +1,8 @@
-# mdb_node
+# node
 
 ## Purpose
 
-Provides B-tree node structures and operations for key-value storage within LMDB pages. Nodes are the fundamental data units stored in B-tree pages, containing keys and either values (leaf nodes) or child page pointers (branch nodes). This module handles node search, insertion, deletion, and data retrieval including overflow page handling.
+Provides B-tree node structures and operations for key-value storage within FDS pages. Nodes are the fundamental data units stored in B-tree pages, containing keys and either values (leaf nodes) or child page pointers (branch nodes). This module handles node search, insertion, deletion, and data retrieval including overflow page handling.
 
 ## Public
 
@@ -38,8 +38,8 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 ## Internal
 
 **Architecture:**
-- Header (`mdb_node.h`): Type definitions, macros, function declarations
-- Implementation (`mdb_node.cpp`): Actual code
+- Header (`node.h`): Type definitions, macros, function declarations
+- Implementation (`node.cpp`): Actual code
 
 **Binary Search Algorithm (`mdb_node_search`):**
 - `low` starts at 0 for leaf pages, 1 for branch pages (branch has implicit left pointer)
@@ -60,9 +60,9 @@ Provides B-tree node structures and operations for key-value storage within LMDB
 ```
 
 **Dependencies:**
-- `mdb_internal.h` - Core types (`FDS_val`, `pgno_t`, `indx_t`)
-- `mdb_page.h` - Page structures (`FDS_page`, `NUMKEYS`, `IS_LEAF`, etc.)
-- Uses: `mdb_page_get()`, `fds_cmp_*()` comparison functions
+- `internal.h` - Core types (`FDS_val`, `pgno_t`, `indx_t`)
+- `page.h` - Page structures (`FDS_page`, `NUMKEYS`, `IS_LEAF`, etc.)
+- Uses: `page_get()`, `fds_cmp_*()` comparison functions
 
 **Invariants:**
 - All cursors in transaction must be adjusted when nodes move

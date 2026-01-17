@@ -1,8 +1,8 @@
-# mdb_page
+# page
 
 ## Purpose
 
-Defines page structures, flags, and operations for LMDB's memory-mapped B-tree storage. Pages are the fundamental unit of storage: every database key/value, metadata, and free list entry resides in pages that are mapped directly from the data file. This module handles page allocation, deallocation, copy-on-write (CoW) semantics, spilling to disk, and B-tree page search traversal.
+Defines page structures, flags, and operations for FDS's memory-mapped B-tree storage. Pages are the fundamental unit of storage: every database key/value, metadata, and free list entry resides in pages that are mapped directly from the data file. This module handles page allocation, deallocation, copy-on-write (CoW) semantics, spilling to disk, and B-tree page search traversal.
 
 ## Public
 
@@ -134,9 +134,9 @@ If spilled page needs modification:
 
 | File | Contents |
 |------|----------|
-| `mdb_page.h` | `PageFlags`, `FDS_page`, accessor macros, function declarations |
-| `mdb_page.cpp` | `mdb_page_search()`, `mdb_page_search_root()`, `mdb_page_search_lowest()` |
-| `mdb_core.cpp` | Most page function implementations |
+| `page.h` | `PageFlags`, `FDS_page`, accessor macros, function declarations |
+| `page.cpp` | `page_search()`, `page_search_root()`, `page_search_lowest()` |
+| `core.cpp` | Most page function implementations |
 
 ### Critical Invariants
 

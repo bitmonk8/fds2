@@ -1,12 +1,12 @@
-# mdb_util
+# util
 
 ## Purpose
-Provides common utility functions for LMDB: error code to string conversion and comparison functions for B-tree key/data ordering. The comparison functions are the foundation for all database search and insertion operations, while fds_strerror provides human-readable error messages for the public API.
+Provides common utility functions for FDS: error code to string conversion and comparison functions for B-tree key/data ordering. The comparison functions are the foundation for all database search and insertion operations, while fds_strerror provides human-readable error messages for the public API.
 
 ## Public
 **Error Handling:**
 - `fds_strerror(err)`: Convert error code to descriptive string
-  - Returns static string for LMDB errors (fds::Error::KeyExist through fds::Error::Problem)
+  - Returns static string for FDS errors (fds::Error::KeyExist through fds::Error::Problem)
   - Delegates to strerror/FormatMessageA for system errors
   - Thread-safe on POSIX; Windows uses static buffer with 4KB stack padding
 
@@ -17,15 +17,15 @@ Provides common utility functions for LMDB: error code to string conversion and 
 - `fds_cmp_memn(a, b)`: Lexicographic byte comparison (default for string keys)
 - `fds_cmp_memnr(a, b)`: Reverse-order byte comparison (FDS_REVERSEKEY/FDS_REVERSEDUP)
 
-**Comparison Macros (mdb_util.h):**
+**Comparison Macros (util.h):**
 - `fds_cmp_clong`: Aliases to `fds_cmp_long` or `fds_cmp_cint` based on MISALIGNED_OK
 - `NEED_CMP_CLONG(cmp, ksize)`: True if `fds_cmp_clong` needed instead of `cmp` for FDS_INTEGERDUP
 
-**Assertion Macros (mdb_util.h):**
+**Assertion Macros (util.h):**
 - `fds_cassert(mc, expr)`: Assert in cursor context
 - `fds_tassert(txn, expr)`: Assert in transaction context
 - `fds_eassert(env, expr)`: Assert in environment context
-- All expand to `assert_fail()` (defined in mdb_core.cpp) on failure
+- All expand to `assert_fail()` (defined in core.cpp) on failure
 
 ## Internal
 **Error String Table:**

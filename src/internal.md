@@ -1,10 +1,10 @@
-# mdb_internal
+# internal
 
 ## Purpose
-Provides shared internal definitions, platform detection, and compatibility macros used across all LMDB internal modules. This is the foundational header that normalizes platform differences and defines common types, constants, and debugging infrastructure.
+Provides shared internal definitions, platform detection, and compatibility macros used across all FDS internal modules. This is the foundational header that normalizes platform differences and defines common types, constants, and debugging infrastructure.
 
 ## Public
-This module is **internal only** - not part of the public LMDB API. Other internal modules include this header to access:
+This module is **internal only** - not part of the public FDS API. Other internal modules include this header to access:
 
 **Key Types:**
 | Type | Description |
@@ -157,7 +157,7 @@ All major internal structures are forward-declared to minimize header dependenci
 2. **Sync primitive ambiguity** - Exactly one sync mechanism must be selected; compile error otherwise
 3. **Robust mutex portability** - Code must handle `FDS_OWNERDEAD` even when `FDS_USE_ROBUST=0`
 4. **Debug builds change sizes** - `fds_debug` and `fds_debug_start` are only defined when `FDS_DEBUG > 0`
-5. **PAGEBASE dependency** - `MAX_PAGESIZE` value depends on `PAGEBASE` defined in `mdb_page.h`
+5. **PAGEBASE dependency** - `MAX_PAGESIZE` value depends on `PAGEBASE` defined in `page.h`
 
 **Version Constants:**
 | Constant | Development | Production | Purpose |
@@ -169,5 +169,5 @@ All major internal structures are forward-declared to minimize header dependenci
 **Related Files:**
 - `fds.h` - Public API types (`FDS_ID`, `fds_size_t`, error codes)
 - `midl.h` - ID list types (`FDS_IDL`)
-- `mdb_platform.h` - Higher-level platform abstractions
-- `mdb_lock.h` - Lock table structures and operations
+- `platform.h` - Higher-level platform abstractions
+- `lock.h` - Lock table structures and operations

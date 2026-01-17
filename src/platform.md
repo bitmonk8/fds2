@@ -1,7 +1,7 @@
-# mdb_platform
+# platform
 
 ## Purpose
-Provides OS-specific abstractions for threading, synchronization primitives, file I/O, and memory mapping. Enables LMDB to run on Windows and POSIX systems with a unified internal API.
+Provides OS-specific abstractions for threading, synchronization primitives, file I/O, and memory mapping. Enables FDS to run on Windows and POSIX systems with a unified internal API.
 
 ## Public
 - **fds_mutex_t / fds_mutexref_t**: Platform-agnostic mutex types (Windows HANDLE, POSIX pthread_mutex_t, or semaphores depending on config)
@@ -21,4 +21,4 @@ Platform selection is automatic via preprocessor. Users should not need to inter
   - FDS_USE_POSIX_MUTEX: pthread robust mutexes (Linux)
 - **sem_wait()**: EINTR-safe semaphore wait with FDS_OWNERDEAD detection for SysV
 - **LOCK_MUTEX macro**: Wraps LOCK_MUTEX0 with robust mutex failure recovery via mutex_failed()
-- Relies on mdb_internal.h for platform detection and feature flags (FDS_USE_ROBUST, etc.)
+- Relies on internal.h for platform detection and feature flags (FDS_USE_ROBUST, etc.)

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provides ID List (IDL) data structures for managing sorted arrays of page numbers used throughout LMDB. The module implements memory allocation, searching, sorting, and merging operations for both simple ID lists (FDS_IDL) and ID-pointer pairs (FDS_ID2L). These structures are fundamental to LMDB's freelist management and dirty page tracking.
+Provides ID List (IDL) data structures for managing sorted arrays of page numbers used throughout FDS. The module implements memory allocation, searching, sorting, and merging operations for both simple ID lists (FDS_IDL) and ID-pointer pairs (FDS_ID2L). These structures are fundamental to FDS's freelist management and dirty page tracking.
 
 ## Public
 
@@ -139,7 +139,7 @@ FDS_IDL_DB_MAX = 65535           // Max on-disk list size
 FDS_IDL_UM_MAX = 131071          // Max in-memory list size
 ```
 
-### Usage in LMDB
+### Usage in FDS
 
 | Consumer | List Type | Purpose |
 |----------|-----------|---------|

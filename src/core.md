@@ -1,8 +1,8 @@
-# mdb_core
+# core
 
 ## Purpose
 
-Central dispatcher for LMDB operations, consolidating core functionality that spans multiple subsystems. Contains implementations for key/value comparison dispatch, page memory management (allocation, deallocation, copy-on-write), node operations within pages (search, add, delete), cursor support for duplicate keys (xcursor initialization), and the public API entry points (`fds_get`, `fds_put`, `fds_del`). This module coordinates page management, node manipulation, and B-tree operations by delegating to specialized modules while maintaining the core execution flow.
+Central dispatcher for FDS operations, consolidating core functionality that spans multiple subsystems. Contains implementations for key/value comparison dispatch, page memory management (allocation, deallocation, copy-on-write), node operations within pages (search, add, delete), cursor support for duplicate keys (xcursor initialization), and the public API entry points (`fds_get`, `fds_put`, `fds_del`). This module coordinates page management, node manipulation, and B-tree operations by delegating to specialized modules while maintaining the core execution flow.
 
 ## Public
 
@@ -88,14 +88,14 @@ This module acts as a coordination hub:
 
 ```
                     +-----------------+
-                    |    mdb_core     |
+                    |      core       |
                     |  (dispatcher)   |
                     +--------+--------+
                              |
      +-----------+-----------+-----------+-----------+
      |           |           |           |           |
 +----v----+ +----v----+ +----v----+ +----v----+ +----v----+
-|mdb_page | |mdb_node | |mdb_btree| |mdb_txn  | |mdb_cursor|
+|  page   | |  node   | |  btree  | |   txn   | | cursor  |
 | structs | | structs | |split/   | |commit   | |navigation|
 |         | |         | |merge    | |         | |          |
 +---------+ +---------+ +---------+ +---------+ +----------+
@@ -105,8 +105,8 @@ This module acts as a coordination hub:
 
 | File | Contents |
 |------|----------|
-| `mdb_core.h` | Constants (`FDS_COMMIT_PAGES`, `MAX_WRITE`), module references |
-| `mdb_core.cpp` | Primary implementations (~2700 lines) |
+| `core.h` | Constants (`FDS_COMMIT_PAGES`, `MAX_WRITE`), module references |
+| `core.cpp` | Primary implementations (~2700 lines) |
 
 ### Page Allocation Strategy
 
@@ -233,11 +233,11 @@ The loop handles instability: writing to freeDB may allocate pages, changing the
 
 ### Dependencies
 
-- `mdb_page.h` - Page structures and flags
-- `mdb_node.h` - Node structures and flags
-- `mdb_txn.h` - Transaction structures
-- `mdb_cursor.h` - Cursor structures
-- `mdb_btree.h` - B-tree rebalance operations
-- `mdb_freelist.h` - ID list utilities
-- `mdb_util.h` - Comparison functions
+- `page.h` - Page structures and flags
+- `node.h` - Node structures and flags
+- `txn.h` - Transaction structures
+- `cursor.h` - Cursor structures
+- `btree.h` - B-tree rebalance operations
+- `freelist.h` - ID list utilities
+- `util.h` - Comparison functions
 - `midl.h` - ID list data structures

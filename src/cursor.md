@@ -1,4 +1,4 @@
-# mdb_cursor
+# cursor
 
 ## Purpose
 Provides cursor-based navigation and modification of B-tree databases. Cursors maintain a stack of page pointers representing the path from root to current position, enabling efficient sequential access, random key lookup, and in-place data modification within a transaction context.
