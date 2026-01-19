@@ -30,7 +30,7 @@ auto cursor = txn.open_cursor(dbi);
 
 ## Type Categories
 
-### 1. Opaque Types (forward-declared in fds.h, defined internally)
+### 1. Public Opaque Types (forward-declared in fds.h, defined internally)
 
 These structs are declared but not defined in the public header:
 
@@ -173,7 +173,46 @@ rc = txn.open_cursor(dbi, cur);             // member of txn_handle
 | `txn_handle` | `txn*` | `commit`, `abort`, `reset`, `renew`, `db`, `id`, `open_table`, `get`, `put`, `del`, `open_cursor` |
 | `cursor_handle` | `cursor*` | `close`, `renew`, `txn`, `tid`, `get`, `put`, `del`, `count` |
 
-### 2. Non-Opaque Types (fully defined in fds.h)
+### 2. Internal Types (defined in internal headers like env.h, txn.h, cursor.h)
+
+These types are not exposed in the public API but are fully defined in internal headers. Unlike opaque types, their structure is visible to internal code.
+
+**Conversion Rule**: Functions matching `<type>_<operation>(<type>* ptr, ...)` become member functions `<type>::<operation>(...)`.
+
+**Examples**:
+
+| Current Freestanding Function | Target Member Function |
+|-------------------------------|------------------------|
+| `int cursor_sibling(fds::cursor *mc, int move_right);` | `int fds::cursor::sibling(int move_right);` |
+| `int cursor_next(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);` | `int fds::cursor::next(fds::val *key, fds::val *data, fds::CursorOp op);` |
+| `void cursor_pop(fds::cursor *mc);` | `void fds::cursor::pop();` |
+| `int cursor_touch(fds::cursor *mc);` | `int fds::cursor::touch();` |
+| `void txn_end(fds::txn *txn, unsigned mode);` | `void fds::txn::end(unsigned mode);` |
+| `int txn_renew0(fds::txn *txn);` | `int fds::txn::renew0();` |
+| `void txn_abort_inner(fds::txn *txn);` | `void fds::txn::abort_inner();` |
+| `void cursors_close(fds::txn *txn, unsigned merge);` | `void fds::txn::cursors_close(unsigned merge);` |
+| `int db_sync0(fds::db *env, int force, pgno_t numpgs);` | `int fds::db::sync0(int force, pgno_t numpgs);` |
+| `int db_open2(fds::db *env, int prev);` | `int fds::db::open2(int prev);` |
+| `int reader_check0(fds::db *env, int rlocked, int *dead);` | `int fds::db::reader_check0(int rlocked, int *dead);` |
+
+**Benefits**:
+- Clearer ownership and context (the type owns its operations)
+- Better IDE navigation and autocomplete
+- No handle wrapper needed (internal code sees full type definition)
+- Consistent with modern C++ style
+
+**Implementation Approach**:
+1. Add member function declarations directly to the struct/class in the header (e.g., `cursor.h`, `txn.h`, `env.h`)
+2. Update implementations in `.cpp` files to use member function syntax
+3. Remove freestanding function declarations from headers
+4. Update all call sites to use member syntax: `mc->sibling(1)` instead of `cursor_sibling(mc, 1)`
+
+**Special Cases**:
+- Functions taking two instances of the same type (e.g., `cursor_shadow(fds::txn *src, fds::txn *dst)`) should make the first parameter implicit: `src->cursor_shadow(dst)`
+- Functions not following the naming pattern stay as freestanding functions
+- Creation functions (`cursor_open`, `txn_begin`) may remain freestanding or become static factory methods
+
+### 3. Public Non-Opaque Types (fully defined in fds.h)
 
 These types are fully visible to users:
 
@@ -204,12 +243,26 @@ These types are fully visible to users:
 
 1. **Error handling**: Continue with return codes, or adopt exceptions/std::expected? (Deferred)
 2. **`fds::val` improvements**: Add member functions like `data()`, `size()`, constructors?
+3. **Internal type migration order**: Should internal types be migrated before or after public handles?
 
 ## Migration Strategy
 
+### Phase 1: Internal Types (Simpler, No Handle Wrappers)
+
+For each internal type (`cursor`, `txn`, `db`):
+1. Add member function declarations to the struct in its header (`cursor.h`, `txn.h`, `env.h`)
+2. Move implementations from freestanding to member function syntax in `.cpp` files
+3. Update call sites to use member syntax: `ptr->method()` instead of `type_method(ptr)`
+4. Remove freestanding function declarations
+5. Verify tests pass
+
+Suggested order: `cursor` → `txn` → `db` (most isolated to most interconnected)
+
+### Phase 2: Public API (Handle Wrappers)
+
 1. Create `src/fds.cpp` (new file)
 2. Add `db_handle` class to `fds.h` with method declarations
-3. Implement `db_handle` methods in `fds.cpp` (forwarding to freestanding functions)
+3. Implement `db_handle` methods in `fds.cpp` (forwarding to internal member functions)
 4. Update tests/tools to use `db_handle`
 5. Remove freestanding `db_*` functions from `fds.h`
 6. Repeat for `txn_handle`
@@ -218,6 +271,8 @@ These types are fully visible to users:
 
 ## Notes
 
-- Internal code can continue using `db*`, `txn*`, `cursor*` directly
+- **Internal code**: Uses member functions directly on `db*`, `txn*`, `cursor*` (no handles)
+- **Public API**: Uses handle classes (`db_handle`, `txn_handle`, `cursor_handle`) that wrap pointers
 - Handle classes are purely a public API concern
 - Future RAII work will modify handle classes to own their pointers
+- Internal member function migration is independent of public API handle migration and can proceed separately
