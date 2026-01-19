@@ -15,6 +15,7 @@ from rich.prompt import Prompt
 from rich.text import Text
 
 from .claude_client import ClaudeClient, ClaudeInvocationError
+from .model_config import resolve_model
 from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE, CAPTURE_REFINE
 
 
@@ -85,7 +86,7 @@ async def run_interactive_capture(
         # Show thinking indicator
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
-                response = await claude.invoke(prompt, continue_session=continue_session)
+                response = await claude.invoke(prompt, continue_session=continue_session, model=resolve_model("haiku"))
                 session_count += 1
             except ClaudeInvocationError as e:
                 console.print(f"[red]Claude error: {e}[/red]")
@@ -135,7 +136,7 @@ async def run_interactive_capture(
     console.print()
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
-            response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True)
+            response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True, model=resolve_model("haiku"))
             session_count += 1
         except ClaudeInvocationError as e:
             console.print(f"[red]Claude error: {e}[/red]")
@@ -154,7 +155,7 @@ async def run_interactive_capture(
         console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
         retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
         try:
-            response = await claude.invoke(retry_prompt, continue_session=True)
+            response = await claude.invoke(retry_prompt, continue_session=True, model=resolve_model("haiku"))
             session_count += 1
             total_input_tokens += response.input_tokens
             total_output_tokens += response.output_tokens
@@ -200,7 +201,7 @@ async def run_interactive_capture(
         while True:
             with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
                 try:
-                    response = await claude.invoke(prompt, continue_session=True)
+                    response = await claude.invoke(prompt, continue_session=True, model=resolve_model("haiku"))
                     session_count += 1
                 except ClaudeInvocationError as e:
                     console.print(f"[red]Claude error: {e}[/red]")
@@ -242,7 +243,7 @@ async def run_interactive_capture(
         console.print()
         with console.status("[cyan]Regenerating requirements document...[/cyan]", spinner="dots"):
             try:
-                response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True)
+                response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True, model=resolve_model("haiku"))
                 session_count += 1
             except ClaudeInvocationError as e:
                 console.print(f"[red]Claude error: {e}[/red]")
@@ -265,7 +266,7 @@ async def run_interactive_capture(
             # Retry once with explicit format reminder
             retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
             try:
-                response = await claude.invoke(retry_prompt, continue_session=True)
+                response = await claude.invoke(retry_prompt, continue_session=True, model=resolve_model("haiku"))
                 session_count += 1
                 total_input_tokens += response.input_tokens
                 total_output_tokens += response.output_tokens

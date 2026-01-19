@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from ..event_emitter import EventEmitter
 
 from ..claude_client import ClaudeClient
+from ..model_config import resolve_model
 from ..prompts import BRANCH_NAME
 from ..state import EpicState, Phase
 
@@ -78,7 +79,7 @@ async def suggest_branch_name(
 ) -> str:
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
-    response = await claude.invoke(prompt, continue_session=False)
+    response = await claude.invoke(prompt, continue_session=False, model=resolve_model("haiku"))
 
     branch_name = parse_branch_name(response.result)
     if branch_name:

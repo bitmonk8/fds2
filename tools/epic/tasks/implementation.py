@@ -11,6 +11,7 @@ from typing import Optional
 from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus
 from ..documents import DocumentType, write_document
+from ..model_config import resolve_model
 
 
 class ImplementationTask(BaseTask):
@@ -19,6 +20,14 @@ class ImplementationTask(BaseTask):
     Executes analyze -> implement -> verify loop with automatic
     fix attempts. May produce NEW_FINDINGS.md on discoveries even
     if implementation succeeds.
+
+    Model Selection Strategy:
+    - Analysis: Sonnet (planning)
+    - Implementation: Sonnet (coding)
+    - Fix attempt 1: Sonnet (first try)
+    - Fix attempts 2+: Opus (escalated for complex issues)
+    - Verification: Opus (independent review)
+    - Commit: Haiku (lightweight message generation)
     """
 
     MAX_VERIFICATION_ATTEMPTS = 3
@@ -59,7 +68,7 @@ class ImplementationTask(BaseTask):
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
                         self.emitter.log_message("WARNING", f"Build failed: {build_error[:100]}...")
                         self.emitter.activity_update("Fixing build issues...")
-                        implementation_summary = await self._fix(build_error, implementation_summary)
+                        implementation_summary = await self._fix(build_error, implementation_summary, attempt)
                         continue
                     else:
                         # Rollback and fail
@@ -78,7 +87,7 @@ class ImplementationTask(BaseTask):
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
                         self.emitter.log_message("WARNING", f"Task verification failed: {task_error[:100]}...")
                         self.emitter.activity_update("Fixing task issues...")
-                        implementation_summary = await self._fix(task_error, implementation_summary)
+                        implementation_summary = await self._fix(task_error, implementation_summary, attempt)
                         continue
                     else:
                         # Rollback and fail
@@ -97,7 +106,7 @@ class ImplementationTask(BaseTask):
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
                         self.emitter.log_message("WARNING", f"Project verification failed: {project_error[:200]}...")
                         self.emitter.activity_update("Fixing project issues...")
-                        implementation_summary = await self._fix(project_error, implementation_summary)
+                        implementation_summary = await self._fix(project_error, implementation_summary, attempt)
                         continue
                     else:
                         # Rollback and fail
@@ -176,12 +185,15 @@ Create a detailed implementation plan:
 
 Be precise and actionable."""
 
-        response = await self.claude_client.invoke(prompt, continue_session=False)
+        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
         self.track_tokens(response)
         return response.result
 
     async def _implement(self, solution_document: str) -> str:
-        """Execute implementation according to plan."""
+        """Execute implementation according to plan.
+
+        Uses fresh session to avoid analysis bias - receives plan as explicit text.
+        """
         prompt = f"""Implement the solution according to the plan.
 
 IMPLEMENTATION PLAN:
@@ -207,7 +219,7 @@ IMPLEMENTATION_SUMMARY:
 <summary of what was implemented>
 """
 
-        response = await self.claude_client.invoke(prompt, continue_session=True)
+        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
         self.track_tokens(response)
         result = response.result
 
@@ -263,7 +275,11 @@ These discoveries were made during implementation and may require plan adjustmen
             return False, f"Build command failed: {e}"
 
     async def _verify_task(self, requirements: str, implementation_summary: str) -> tuple[bool, Optional[str]]:
-        """Verify task requirements are satisfied."""
+        """Verify task requirements are satisfied.
+
+        Uses fresh session with Opus for independent review - stronger model
+        provides more rigorous verification without implementation bias.
+        """
         verification_criteria = "\n".join(f"- {vc}" for vc in self.task.verification_criteria) if self.task.verification_criteria else "(none specified)"
 
         prompt = f"""Verify the implementation satisfies all task requirements.
@@ -306,7 +322,7 @@ FAILED: <list of unsatisfied/unverified requirements and what's missing>
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
-        response = await self.claude_client.invoke(prompt, continue_session=True)
+        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("opus"))
         self.track_tokens(response)
         result = response.result
 
@@ -344,8 +360,28 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
 
         return True, None
 
-    async def _fix(self, failure_details: str, implementation_summary: str) -> str:
-        """Fix verification failures."""
+    async def _fix(self, failure_details: str, implementation_summary: str, attempt: int) -> str:
+        """Fix verification failures with adaptive model escalation.
+
+        Uses fresh session per fix to avoid accumulated bias from prior attempts.
+        Escalates to Opus after first failed attempt (threshold=1).
+
+        Args:
+            failure_details: Error messages and failure information
+            implementation_summary: Summary of previous implementation
+            attempt: Current attempt number (1-based)
+
+        Returns:
+            Updated implementation summary
+        """
+        # Adaptive model selection: Sonnet for first attempt, Opus for subsequent
+        ESCALATION_THRESHOLD = 1
+        model = "opus" if attempt > ESCALATION_THRESHOLD else "sonnet"
+
+        if model == "opus":
+            self.emitter.log_message("INFO",
+                f"Escalating to Opus for fix attempt {attempt} (complex issue detected)")
+
         # Write failure details to temp file
         failures_file = self._write_temp_file("verification_failure.txt", failure_details)
 
@@ -365,12 +401,15 @@ Fix the issues:
 
 After fixing, summarize what was changed."""
 
-        response = await self.claude_client.invoke(prompt, continue_session=True)
+        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model(model))
         self.track_tokens(response)
         return response.result
 
     async def _commit(self, implementation_summary: str) -> str:
-        """Generate commit message and perform commit."""
+        """Generate commit message and perform commit.
+
+        Uses fresh session with Haiku - lightweight operation, fast and cheap.
+        """
         prompt = f"""Generate a commit message for these changes.
 
 PROBLEM:
@@ -388,7 +427,7 @@ RESPONSE FORMAT:
 COMMIT_MESSAGE:
 <the commit message>"""
 
-        response = await self.claude_client.invoke(prompt, continue_session=True)
+        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("haiku"))
         self.track_tokens(response)
         commit_message = self._parse_commit_message(response.result)
 

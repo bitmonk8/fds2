@@ -44,6 +44,7 @@ from .documents import (
     create_task_document_path,
 )
 from .claude_client import ClaudeClient
+from .model_config import resolve_model
 
 
 # Convergence limits
@@ -251,6 +252,7 @@ class Replanner:
             prompt,
             continue_session=False,
             output_schema=output_schema,
+            model=resolve_model("opus"),
         )
 
         # Track tokens

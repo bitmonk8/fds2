@@ -8,6 +8,7 @@ from typing import Optional
 from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus
 from ..documents import DocumentType, write_document, delete_document
+from ..model_config import resolve_model
 
 
 class DesignTask(BaseTask):
@@ -38,7 +39,7 @@ class DesignTask(BaseTask):
             prompt = self._build_design_prompt(requirements, visible_docs)
 
             # Execute design session
-            response = await self.claude_client.invoke(prompt, continue_session=False)
+            response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("opus"))
             self.track_tokens(response)
 
             # Write NEW_DESIGN.md first (before verification)
@@ -99,10 +100,11 @@ class DesignTask(BaseTask):
             # Build verification prompt
             verification_prompt = self._build_verification_prompt(design)
 
-            # Ask agent to review design
+            # Ask agent to review design (fresh session for objective evaluation)
             response = await self.claude_client.invoke(
                 verification_prompt,
-                continue_session=True
+                continue_session=False,
+                model=resolve_model("opus")
             )
             self.track_tokens(response)
 

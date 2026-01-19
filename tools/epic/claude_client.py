@@ -151,18 +151,20 @@ class ClaudeClient:
     """Wrapper for invoking Claude Agent SDK with real-time streaming."""
 
     def __init__(
-        self, project_root: Path, emitter: Optional["EventEmitter"] = None
+        self, project_root: Path, emitter: Optional["EventEmitter"] = None, model: str | None = None
     ):
         self.project_root = project_root
         self._emitter = emitter
         self._session_id: str | None = None
         self.session_count: int = 0
+        self._model = model
 
     async def invoke(
         self,
         prompt: str,
         continue_session: bool = False,
         output_schema: dict[str, Any] | None = None,
+        model: str | None = None,
     ) -> ClaudeResponse:
         """
         Invoke Claude with a prompt using SDK streaming.
@@ -171,6 +173,7 @@ class ClaudeClient:
             prompt: The prompt to send to Claude
             continue_session: If True, continues the most recent session
             output_schema: Optional JSON schema for structured output
+            model: Optional model override (full version string). If None, uses instance default.
 
         Returns:
             ClaudeResponse with parsed output (includes structured_output if schema provided)
@@ -187,6 +190,7 @@ class ClaudeClient:
                     prompt=prompt,
                     continue_session=continue_session,
                     output_schema=output_schema,
+                    model=model,
                     attempt=attempt,
                 )
                 self.session_count += 1
@@ -239,6 +243,7 @@ class ClaudeClient:
         prompt: str,
         continue_session: bool,
         output_schema: dict[str, Any] | None,
+        model: str | None,
         attempt: int,
     ) -> ClaudeResponse:
         """Single invocation attempt (no retry logic)."""
@@ -259,11 +264,14 @@ class ClaudeClient:
         start_time = time.time()
 
         # Configure SDK options
+        effective_model = model or self._model
         options = ClaudeAgentOptions(
             cwd=str(self.project_root),
             permission_mode='bypassPermissions',
             resume=self._session_id if continue_session and self._session_id else None,
         )
+        if effective_model:
+            options.model = effective_model
 
         # Add structured output format if schema provided
         if output_schema is not None:

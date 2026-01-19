@@ -8,6 +8,7 @@ from typing import Optional
 from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus
 from ..documents import DocumentType, write_document, delete_document
+from ..model_config import resolve_model
 
 
 class ExploreTask(BaseTask):
@@ -38,7 +39,7 @@ class ExploreTask(BaseTask):
             prompt = self._build_exploration_prompt(requirements, visible_docs)
 
             # Execute exploration session
-            response = await self.claude_client.invoke(prompt, continue_session=False)
+            response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
             self.track_tokens(response)
 
             # Write NEW_FINDINGS.md first (before verification)
@@ -99,10 +100,11 @@ class ExploreTask(BaseTask):
             # Build verification prompt
             verification_prompt = self._build_verification_prompt(findings)
 
-            # Ask agent to review findings
+            # Ask agent to review findings (fresh session for objective evaluation)
             response = await self.claude_client.invoke(
                 verification_prompt,
-                continue_session=True
+                continue_session=False,
+                model=resolve_model("sonnet")
             )
             self.track_tokens(response)
 
