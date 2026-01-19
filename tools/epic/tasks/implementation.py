@@ -183,6 +183,12 @@ Create a detailed implementation plan:
 4. Edge cases to handle
 5. How each requirement will be satisfied
 
+IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
+- The epic orchestrator runs build, lint, and test automatically after your work completes
+- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- Focus on analysis and planning only
+- The orchestrator will handle all project-level verification
+
 Be precise and actionable."""
 
         response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
@@ -204,6 +210,12 @@ Execute the implementation:
 2. Follow existing code conventions
 3. Keep changes minimal and focused
 4. Do not add unnecessary features or refactoring
+
+IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
+- The epic orchestrator runs build, lint, and test automatically after your work completes
+- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- Focus on implementing the changes only
+- The orchestrator will handle all project-level verification
 
 If you discover something unexpected during implementation that affects
 the plan or design, note it as a finding.
@@ -398,6 +410,12 @@ Fix the issues:
 2. Address each failure specifically
 3. Do not introduce new issues
 4. Keep changes minimal
+
+IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
+- The orchestrator will re-run verification after you make fixes
+- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- Focus on fixing the specific issues identified
+- The orchestrator will handle re-verification
 
 After fixing, summarize what was changed."""
 
