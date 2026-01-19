@@ -74,12 +74,14 @@ Replanner produces:
 
 **Scope of changes**: Replanner's judgment. A minor finding may update only the current subtask's plan. A major discovery may restructure the entire tree.
 
+**Intent preservation**: The replanner is responsible for ensuring intent flows through the task hierarchy. When creating or modifying tasks, the replanner propagates relevant WHY context, negative cases, and anti-patterns from ancestor tasks to descendants. The replanner's prompt specifies this philosophy; the replanner determines the specifics based on the task context.
+
 **Convergence controls**:
 - Track replan count per task (max 10)
 - Track total replans per epic (max 50)
 - Detect oscillation: if 3 consecutive replans produce similar changes, fail the epic
 
-**Rationale**: Current re-planning is mechanical (replace failed subtask with alternatives). New replanner uses AI judgment to determine appropriate response level.
+**Rationale**: Current re-planning is mechanical (replace failed subtask with alternatives). New replanner uses AI judgment to determine appropriate response level and maintains intent coherence across the task tree.
 
 ### D4: Initial Plan Structure
 
@@ -218,6 +220,49 @@ class EpicState:
 <implementation tasks this design requires>
 ```
 
+## Prompt Principles
+
+Each prompt type has specific goals. Exact wording left to implementation.
+
+### Explore Prompts
+**Goal**: Extract relevant codebase information without over-exploring.
+- Scope the search to what's needed for the task
+- Stop when sufficient context is gathered (not exhaustive)
+- Produce structured findings, not stream-of-consciousness
+
+### Research Prompts
+**Goal**: Gather external information efficiently.
+- Formulate specific queries (not vague "tell me about X")
+- Prefer authoritative sources
+- Capture version-specific information where relevant
+
+### Design Prompts
+**Goal**: Synthesize findings into actionable approach.
+- Consider alternatives before committing
+- Explicit about trade-offs and why one approach was chosen
+- Output must be concrete enough to derive implementation tasks
+
+### Implementation Prompts
+**Goal**: Execute code changes reliably.
+- Follow existing codebase patterns
+- Make minimal changes to achieve the goal
+- Report discoveries even when implementation succeeds
+
+### Replanner Prompts
+**Goal**: Maintain plan coherence as information emerges.
+- Determine appropriate scope of changes (local fix vs. restructure)
+- Propagate intent (WHY, negative cases, anti-patterns) to new/modified tasks
+- Preserve work already done where possible
+- Detect when findings invalidate assumptions at higher levels
+
+Example guidance for replanner: "When a finding contradicts a design assumption, consider whether the assumption was made at this task's level or inherited from an ancestor. Replan at the level where the assumption originated."
+
+### Verification Prompts
+**Goal**: Catch problems before they compound.
+- For Explore/Research: Are findings sufficient? Relevant?
+- For Design: Is approach sound? Does it address requirements?
+- For Implementation: Beyond build/test — does the change match intent?
+
 ## Module Structure
 
 ```
@@ -252,7 +297,7 @@ tools/epic/
 ### Key Module Responsibilities
 
 **orchestrator.py** (rewrite):
-- Execute tasks in tree order (depth-first)
+- Execute tasks in tree order, depth-first (complete subtree before moving to siblings — anything else would confuse users watching the TUI)
 - After each task: check for NEW_*.md, trigger replanner if found
 - Handle task status transitions
 - Coordinate verification
