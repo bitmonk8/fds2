@@ -1,9 +1,10 @@
-"""Main orchestration loop for epic."""
+"""Main orchestration loop for epic - task-based model."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
@@ -13,32 +14,29 @@ from .event_emitter import EventEmitter
 from .logging_emitter import LoggingEmitter
 from .state import (
     EpicState,
-    Phase,
-    Status,
-    Magnitude,
+    Task,
+    TaskType,
+    TaskStatus,
     TokenMetrics,
     load_state,
     save_state,
+    cleanup_state_file,
+    CURRENT_SCHEMA_VERSION,
 )
-from .phases import (
-    run_requirements_capture,
-    run_setup,
-    run_requirements,
-    run_research,
-    run_magnitude,
-    run_decompose,
-    run_execute,
+from .documents import (
+    has_new_findings,
+    cleanup_all_documents,
+    create_task_document_path,
+    ensure_epic_gitignore,
 )
-
-PHASE_ORDER = [
-    Phase.REQUIREMENTS_CAPTURE,
-    Phase.SETUP,
-    Phase.REQUIREMENTS,
-    Phase.RESEARCH,
-    Phase.MAGNITUDE,
-    Phase.DECOMPOSE,
-    Phase.EXECUTE,
-]
+from .replanner import Replanner
+from .tasks import ExploreTask, ResearchTask, DesignTask, ImplementationTask
+from .phases.setup import (
+    has_uncommitted_changes,
+    suggest_branch_name,
+    create_branch,
+    SetupError,
+)
 
 
 class Orchestrator:
@@ -100,244 +98,538 @@ class Orchestrator:
         problem_description: str | None = None,
         requirements_doc_path: str | None = None,
     ) -> None:
-        """Run a new task from scratch.
+        """Run a new epic from scratch.
 
-        If requirements_doc_path is provided, the requirements capture phase
-        was already completed in the pre-TUI interactive session.
+        Requirements have already been captured in pre-TUI interactive session.
         """
-        state = EpicState()
-        state.problem.description = problem_description or ""
+        # Verify environment before starting
+        self._verify_environment()
 
-        # If requirements were already captured in pre-TUI session, skip phase 0
-        if requirements_doc_path:
-            state.problem.requirements_document_path = requirements_doc_path
-            state.phase = Phase.SETUP  # Skip REQUIREMENTS_CAPTURE
-            self.emitter.activity_update(f"Requirements pre-captured: {requirements_doc_path}")
-            # Emit completion for skipped phase so TUI shows it as completed
-            self.emitter.phase_completed("REQUIREMENTS_CAPTURE", 0, None)
+        if not requirements_doc_path:
+            raise OrchestratorError("requirements_doc_path is required for new epic")
+
+        # Setup: check clean working directory, create branch
+        self.emitter.activity_update("Checking for uncommitted changes...")
+        if has_uncommitted_changes(self.project_root, self.emitter):
+            raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
+
+        self.emitter.activity_update("Creating branch...")
+        branch_name = await suggest_branch_name(problem_description or "epic", self.claude, self.emitter)
+        create_branch(branch_name, self.project_root, self.emitter)
+
+        # Ensure .epic/.gitignore exists
+        ensure_epic_gitignore(self.project_root)
+
+        # Create initial state with task tree
+        state = await self._create_initial_state(
+            problem_description or "Epic task",
+            requirements_doc_path,
+            branch_name
+        )
 
         save_state(state, self.project_root)
         await self._run_from_state(state)
 
     async def resume(self) -> None:
-        """Resume an existing task from state file."""
+        """Resume an existing epic from state file."""
         state = load_state(self.project_root)
         if state is None:
-            raise OrchestratorError("No state file found. Start a new task instead.")
-
-        # Reset status if resuming from recoverable failure
-        if state.status == Status.FAILED and state.error.recoverable:
-            state.status = Status.RUNNING
-            state.error.message = None
-            state.error.phase = None
-            state.error.recoverable = None
+            raise OrchestratorError("No state file found. Start a new epic instead.")
 
         # Hydrate TUI with existing state before resuming
         self._emit_hydration(state)
 
-        self.emitter.activity_update(f"Resuming from phase: {state.phase.value}")
+        self.emitter.activity_update(f"Resuming epic: {len(state.tasks)} tasks")
         await self._run_from_state(state)
 
-    async def run_subtask(self, task_id: str) -> None:
-        """Run a subtask by its task ID."""
-        state = load_state(self.project_root, task_id)
-        if state is None:
-            raise OrchestratorError(f"Subtask state not found: {task_id}")
+    async def _create_initial_state(
+        self,
+        problem_description: str,
+        requirements_path: str,
+        branch: str,
+    ) -> EpicState:
+        """Create initial state with skeleton task tree.
 
-        await self._run_from_state(state)
+        Every epic starts with:
+        1. Explore tasks (gather codebase context)
+        2. Research tasks (gather external information)
+        3. Root Design task (synthesize into approach)
+
+        Implementation tasks are NEVER in the initial plan.
+        """
+        self.emitter.activity_update("Creating initial task tree...")
+
+        # Create root task (container)
+        root_task_id = str(uuid.uuid4())
+        root_task = Task(
+            id=root_task_id,
+            type=TaskType.DESIGN,  # Root is conceptually a design task
+            description=problem_description,
+            status=TaskStatus.PENDING,
+            parent_id=None,
+            children=[],
+            document_path="root",
+            verification_criteria=[],
+            findings_produced=False,
+            replan_count=0,
+        )
+
+        # Create initial explore task
+        explore_task_id = str(uuid.uuid4())
+        explore_task = Task(
+            id=explore_task_id,
+            type=TaskType.EXPLORE,
+            description="Explore codebase structure and identify relevant files",
+            status=TaskStatus.PENDING,
+            parent_id=root_task_id,
+            children=[],
+            document_path="root/subtask-1",
+            verification_criteria=["Relevant files identified", "Existing patterns documented"],
+            findings_produced=False,
+            replan_count=0,
+        )
+
+        # Create initial research task (gather external information)
+        research_task_id = str(uuid.uuid4())
+        research_task = Task(
+            id=research_task_id,
+            type=TaskType.RESEARCH,
+            description="Research external documentation and best practices",
+            status=TaskStatus.PENDING,
+            parent_id=root_task_id,
+            children=[],
+            document_path="root/subtask-2",
+            verification_criteria=["Relevant documentation gathered", "Best practices identified"],
+            findings_produced=False,
+            replan_count=0,
+        )
+
+        # Create initial design task (runs after explore and research complete)
+        design_task_id = str(uuid.uuid4())
+        design_task = Task(
+            id=design_task_id,
+            type=TaskType.DESIGN,
+            description="Synthesize findings into implementation approach",
+            status=TaskStatus.PENDING,
+            parent_id=root_task_id,
+            children=[],
+            document_path="root/subtask-3",
+            verification_criteria=["Approach is sound", "Implementation tasks are clear"],
+            findings_produced=False,
+            replan_count=0,
+        )
+
+        # Link tasks
+        root_task.children = [explore_task_id, research_task_id, design_task_id]
+
+        # Create state
+        state = EpicState(
+            schema_version=CURRENT_SCHEMA_VERSION,
+            task_id=str(uuid.uuid4()),
+            requirements_path=requirements_path,
+            tasks={
+                root_task_id: root_task,
+                explore_task_id: explore_task,
+                research_task_id: research_task,
+                design_task_id: design_task,
+            },
+            root_task_id=root_task_id,
+            current_task_id=None,
+            replan_count=0,
+            branch=branch,
+        )
+
+        return state
 
     async def _run_from_state(self, state: EpicState) -> None:
-        """Execute phases starting from current state."""
+        """Execute tasks starting from current state."""
         # Verify environment before starting (cached after first check)
         self._verify_environment()
 
         try:
-            while state.status == Status.RUNNING:
-                save_state(state, self.project_root)
-                self.emitter.log_message("DEBUG", f"Entering phase: {state.phase.value}")
+            # Task execution loop
+            while True:
+                # Get next pending task (depth-first)
+                task = state.get_next_pending_task()
+                if task is None:
+                    # No more pending tasks - epic completed
+                    break
 
-                phase_index = (
-                    PHASE_ORDER.index(state.phase)
-                    if state.phase in PHASE_ORDER
-                    else 0
-                )
-                phase_start = datetime.now()
-                # Capture current phase BEFORE running (phase may change during execution)
-                current_phase = state.phase
-                # Pass task_id only for subtasks (when parent_task_id exists)
-                task_id = state.task_id if state.is_subtask() else None
-                self.emitter.phase_started(current_phase.value, phase_index, task_id)
-                self._emit_state_update(state)
-
-                if state.phase == Phase.REQUIREMENTS_CAPTURE:
-                    await run_requirements_capture(
-                        state,
-                        self.project_root,
-                        self.claude,
-                        self.user_input_fn,
-                        self.user_output_fn,
-                        self.emitter,
-                    )
-
-                elif state.phase == Phase.SETUP:
-                    await run_setup(state, self.project_root, self.claude, self.emitter)
-
-                elif state.phase == Phase.REQUIREMENTS:
-                    await run_requirements(
-                        state,
-                        self.project_root,
-                        self.claude,
-                        self.user_input_fn,
-                        self.user_output_fn,
-                        self.emitter,
-                    )
-
-                elif state.phase == Phase.RESEARCH:
-                    await run_research(state, self.project_root, self.claude, self.emitter)
-
-                elif state.phase == Phase.MAGNITUDE:
-                    await run_magnitude(state, self.project_root, self.claude, self.emitter)
-
-                elif state.phase == Phase.DECOMPOSE:
-                    await run_decompose(
-                        state,
-                        self.project_root,
-                        self.claude,
-                        self._run_subtask_wrapper,
-                        self.emitter,
-                    )
-
-                elif state.phase == Phase.EXECUTE:
-                    await run_execute(state, self.project_root, self.claude, self.emitter)
-
-                duration_ms = int(
-                    (datetime.now() - phase_start).total_seconds() * 1000
-                )
-                # Use current_phase (captured before execution) not state.phase (may have changed)
-                self.emitter.phase_completed(current_phase.value, duration_ms, task_id)
-                self.emitter.log_message("DEBUG", f"Completed phase: {current_phase.value}, status: {state.status.value}")
+                # Update current task
+                state.current_task_id = task.id
                 save_state(state, self.project_root)
 
-            # Task completed
-            if state.status == Status.COMPLETED:
-                self.emitter.activity_update("Task completed successfully")
-                self.emitter.log_message("DEBUG", f"Final state: branch={state.branch}, commit={state.execution.commit_hash}")
-                self._emit_state_update(state)
-                if not state.is_subtask():
-                    # Emit completion with stats for root task
-                    duration_ms = int(
-                        (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
+                # Execute task
+                task_start = datetime.now()
+                self.emitter.task_started(
+                    task_id=task.id,
+                    parent_task_id=task.parent_id,
+                    task_type=task.type.value,
+                    description=task.description,
+                    index=0,  # Index within siblings (could compute from parent.children)
+                    total=1,  # Total siblings (could compute from parent.children)
+                )
+                self.emitter.activity_update(f"Executing: {task.description}")
+                self.emitter.log_message("DEBUG", f"Starting task {task.id}: {task.description}")
+
+                task.status = TaskStatus.RUNNING
+                save_state(state, self.project_root)
+
+                try:
+                    # Create appropriate task instance
+                    task_instance = self._create_task_instance(state, task)
+
+                    # Track tokens before execution
+                    tokens_before = (
+                        self.claude.session_count,
+                        state.token_metrics.input_tokens,
+                        state.token_metrics.output_tokens,
+                        state.token_metrics.cached_tokens,
                     )
-                    self.emitter.orchestrator_completed(
-                        success=True,
-                        error=None,
-                        total_duration_ms=duration_ms,
-                        total_cost_usd=self._estimate_cost(state.token_metrics),
-                        input_tokens=state.token_metrics.input_tokens,
-                        output_tokens=state.token_metrics.output_tokens,
-                        cached_tokens=state.token_metrics.cached_tokens,
-                        session_count=self.claude.session_count,
-                        subtask_count=len(state.subtasks),
-                        branch=state.branch,
+
+                    # Execute task
+                    result = await task_instance.execute()
+
+                    # Aggregate task token metrics into state
+                    state.token_metrics.add(
+                        task.token_metrics.input_tokens,
+                        task.token_metrics.output_tokens,
+                        task.token_metrics.cached_tokens,
                     )
-                    self.user_output_fn(f"\nTask completed. Branch: {state.branch}\n")
+
+                    # Update task status
+                    task.status = result.status
+                    task.findings_produced = result.findings_produced
+
+                    if not result.success:
+                        self.emitter.log_message("ERROR", f"Task failed: {result.error_message}")
+                        task.update_timestamp()
+                        save_state(state, self.project_root)
+
+                        # Commit state even on failure (preserve findings)
+                        await self._commit_task_state(state, task, success=False)
+
+                        # Trigger replanner on failure
+                        if result.status == TaskStatus.FAILED:
+                            await self._replan_on_failure(state, task, result.error_message)
+
+                        continue
+
+                    # Task succeeded
+                    task.update_timestamp()
+                    save_state(state, self.project_root)
+
+                    # Commit task state (findings preserved)
+                    await self._commit_task_state(state, task, success=True)
+
+                    # Check for new findings and trigger replanner if needed
+                    if has_new_findings(self.project_root, task):
+                        task.findings_produced = True
+                        save_state(state, self.project_root)
+
+                        self.emitter.activity_update("New findings detected, replanning...")
+                        await self._replan(state, task)
+
+                    # Emit completion
+                    duration_ms = int((datetime.now() - task_start).total_seconds() * 1000)
+                    self.emitter.task_completed(task.id, task.status.value, duration_ms)
+                    self.emitter.log_message("DEBUG", f"Task completed: {task.id}")
+
+                except Exception as e:
+                    # Task execution exception
+                    import traceback
+                    tb = traceback.format_exception(type(e), e, e.__traceback__)
+                    self.emitter.exception_logged(
+                        type(e).__name__,
+                        str(e),
+                        f"Error executing task {task.id}",
+                        "".join(tb),
+                    )
+
+                    task.status = TaskStatus.FAILED
+                    task.update_timestamp()
+                    save_state(state, self.project_root)
+
+                    # Commit state even on failure
+                    await self._commit_task_state(state, task, success=False)
+
+                    # Trigger replanner on failure
+                    await self._replan_on_failure(state, task, str(e))
+
+            # All tasks completed
+            state.current_task_id = None
+            save_state(state, self.project_root)
+
+            # Final cleanup commit
+            await self._final_cleanup(state)
+
+            # Emit completion
+            duration_ms = int(
+                (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
+            )
+            self.emitter.orchestrator_completed(
+                success=True,
+                error=None,
+                total_duration_ms=duration_ms,
+                total_cost_usd=self._estimate_cost(state.token_metrics),
+                input_tokens=state.token_metrics.input_tokens,
+                output_tokens=state.token_metrics.output_tokens,
+                cached_tokens=state.token_metrics.cached_tokens,
+                session_count=self.claude.session_count,
+                subtask_count=len(state.tasks) - 1,  # Exclude root
+                branch=state.branch,
+            )
+            self.user_output_fn(f"\nEpic completed. Branch: {state.branch}\n")
 
         except Exception as e:
+            # Epic-level failure
             import traceback
             tb = traceback.format_exception(type(e), e, e.__traceback__)
             self.emitter.exception_logged(
                 type(e).__name__,
                 str(e),
-                f"Error in phase {state.phase.value}",
+                "Epic execution failed",
                 "".join(tb),
             )
-            state.status = Status.FAILED
-            state.error.phase = state.phase.value
-
-            # Categorize error and determine recoverability
-            if isinstance(e, ClaudeInvocationError):
-                category = getattr(e, 'category', ErrorCategory.LOGIC)
-                hint = getattr(e, 'recovery_hint', '')
-                # Environment errors are not recoverable without manual intervention
-                state.error.recoverable = category not in (
-                    ErrorCategory.ENVIRONMENT,
-                    ErrorCategory.FATAL,
-                )
-                state.error.message = f"{e}\n\nRecovery hint: {hint}" if hint else str(e)
-            elif isinstance(e, EnvironmentError):
-                state.error.recoverable = False
-                state.error.message = str(e)
-            else:
-                # Default: assume recoverable for unknown errors
-                state.error.recoverable = True
-                state.error.message = str(e)
 
             save_state(state, self.project_root)
-            self._emit_state_update(state)
 
-            # Emit failure completion with stats for root task
-            if not state.is_subtask():
-                duration_ms = int(
-                    (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
-                )
-                self.emitter.orchestrator_completed(
-                    success=False,
-                    error=state.error.message,
-                    total_duration_ms=duration_ms,
-                    total_cost_usd=self._estimate_cost(state.token_metrics),
-                    input_tokens=state.token_metrics.input_tokens,
-                    output_tokens=state.token_metrics.output_tokens,
-                    cached_tokens=state.token_metrics.cached_tokens,
-                    session_count=self.claude.session_count,
-                    subtask_count=len(state.subtasks),
-                    branch=state.branch,
-                )
+            # Emit failure completion
+            duration_ms = int(
+                (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
+            )
+            self.emitter.orchestrator_completed(
+                success=False,
+                error=str(e),
+                total_duration_ms=duration_ms,
+                total_cost_usd=self._estimate_cost(state.token_metrics),
+                input_tokens=state.token_metrics.input_tokens,
+                output_tokens=state.token_metrics.output_tokens,
+                cached_tokens=state.token_metrics.cached_tokens,
+                session_count=self.claude.session_count,
+                subtask_count=len(state.tasks) - 1,
+                branch=state.branch,
+            )
             raise
 
-    def _emit_state_update(self, state: EpicState) -> None:
-        """Emit current state to TUI."""
-        magnitude = state.magnitude.value if state.magnitude else None
-        self.emitter.state_updated(
-            branch=state.branch,
-            problem=state.problem.description,
-            phase=state.phase.value,
-            magnitude=magnitude,
-            status=state.status.value,
-        )
+    def _create_task_instance(self, state: EpicState, task: Task):
+        """Create appropriate task instance based on task type."""
+        if task.type == TaskType.EXPLORE:
+            return ExploreTask(state, task, self.project_root, self.claude, self.emitter)
+        elif task.type == TaskType.RESEARCH:
+            return ResearchTask(state, task, self.project_root, self.claude, self.emitter)
+        elif task.type == TaskType.DESIGN:
+            return DesignTask(state, task, self.project_root, self.claude, self.emitter)
+        elif task.type == TaskType.IMPLEMENTATION:
+            return ImplementationTask(state, task, self.project_root, self.claude, self.emitter)
+        else:
+            raise OrchestratorError(f"Unknown task type: {task.type}")
+
+    async def _replan(self, state: EpicState, completed_task: Task) -> None:
+        """Trigger replanner after task produces findings."""
+        try:
+            replanner = Replanner(state, self.project_root, self.claude, self.emitter)
+            await replanner.replan(completed_task)
+            save_state(state, self.project_root)
+
+            # Commit replanned state
+            await self._commit_replan_state(state, completed_task)
+
+        except Exception as e:
+            self.emitter.log_message("ERROR", f"Replanning failed: {e}")
+            # Don't fail the entire epic on replan failure
+            # Mark task as needing manual intervention
+            completed_task.status = TaskStatus.NEEDS_REPLAN
+            save_state(state, self.project_root)
+            raise
+
+    async def _replan_on_failure(self, state: EpicState, failed_task: Task, error_message: str) -> None:
+        """Trigger replanner after task failure."""
+        self.emitter.activity_update("Task failed, replanning...")
+        try:
+            replanner = Replanner(state, self.project_root, self.claude, self.emitter)
+            # Replanner will assess failure and determine appropriate changes
+            await replanner.replan(failed_task)
+            save_state(state, self.project_root)
+
+            # Commit replanned state
+            await self._commit_replan_state(state, failed_task)
+
+        except Exception as e:
+            self.emitter.log_message("ERROR", f"Replanning after failure failed: {e}")
+            # Epic cannot proceed if replanning fails after task failure
+            raise OrchestratorError(f"Replanning failed after task failure: {e}")
+
+    async def _commit_task_state(self, state: EpicState, task: Task, success: bool) -> None:
+        """Commit task state and findings (even on failure)."""
+        try:
+            # Stage .epic directory (state + documents)
+            result = subprocess.run(
+                ["git", "add", ".epic/"],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+            self.emitter.subprocess_completed(
+                ["git", "add", ".epic/"],
+                result.returncode,
+                result.stdout,
+                result.stderr,
+            )
+
+            if result.returncode != 0:
+                self.emitter.log_message("WARNING", f"git add failed: {result.stderr}")
+                return
+
+            # Check if there are changes to commit
+            result = subprocess.run(
+                ["git", "diff", "--cached", "--quiet"],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode == 0:
+                # No changes
+                self.emitter.log_message("DEBUG", "No state changes to commit")
+                return
+
+            # Commit
+            status_str = "completed" if success else "failed"
+            commit_message = f"epic: task {status_str} - {task.description[:50]}"
+
+            result = subprocess.run(
+                ["git", "commit", "-m", commit_message],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+            self.emitter.subprocess_completed(
+                ["git", "commit", "-m", "..."],
+                result.returncode,
+                result.stdout,
+                result.stderr,
+            )
+
+            if result.returncode != 0:
+                self.emitter.log_message("WARNING", f"git commit failed: {result.stderr}")
+
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Failed to commit task state: {e}")
+
+    async def _commit_replan_state(self, state: EpicState, trigger_task: Task) -> None:
+        """Commit replanned state."""
+        try:
+            # Stage .epic directory
+            result = subprocess.run(
+                ["git", "add", ".epic/"],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode != 0:
+                self.emitter.log_message("WARNING", f"git add failed: {result.stderr}")
+                return
+
+            # Check if there are changes
+            result = subprocess.run(
+                ["git", "diff", "--cached", "--quiet"],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode == 0:
+                self.emitter.log_message("DEBUG", "No replan changes to commit")
+                return
+
+            # Commit
+            commit_message = f"epic: replanned after {trigger_task.description[:50]}"
+
+            result = subprocess.run(
+                ["git", "commit", "-m", commit_message],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode != 0:
+                self.emitter.log_message("WARNING", f"git commit failed: {result.stderr}")
+
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Failed to commit replan state: {e}")
+
+    async def _final_cleanup(self, state: EpicState) -> None:
+        """Clean up epic documents on successful completion."""
+        self.emitter.activity_update("Cleaning up epic documents...")
+
+        try:
+            # Delete all .epic documents except local/
+            cleanup_all_documents(self.project_root)
+
+            # Delete state file
+            cleanup_state_file(self.project_root)
+
+            # Commit cleanup
+            result = subprocess.run(
+                ["git", "add", "-A"],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode != 0:
+                self.emitter.log_message("WARNING", f"git add failed: {result.stderr}")
+                return
+
+            # Check if there are changes
+            result = subprocess.run(
+                ["git", "diff", "--cached", "--quiet"],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode == 0:
+                self.emitter.log_message("DEBUG", "No cleanup changes to commit")
+                return
+
+            # Commit
+            commit_message = "epic: cleanup - remove epic documents"
+
+            result = subprocess.run(
+                ["git", "commit", "-m", commit_message],
+                capture_output=True,
+                text=True,
+                cwd=self.project_root,
+            )
+
+            if result.returncode != 0:
+                self.emitter.log_message("WARNING", f"git commit failed: {result.stderr}")
+
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Final cleanup failed: {e}")
 
     def _emit_hydration(self, state: EpicState) -> None:
         """Emit hydration event to TUI on resume.
 
-        Builds phase/subtask state from EpicState and emits so TUI can
-        display completed phases correctly.
+        Builds task state from EpicState and emits so TUI can
+        display task tree correctly.
         """
-        # Build phase status dict - all phases before current are completed
-        current_idx = (
-            PHASE_ORDER.index(state.phase)
-            if state.phase in PHASE_ORDER
-            else len(PHASE_ORDER)
-        )
+        # Build task dict: task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
+        tasks: dict[str, dict] = {}
 
-        phases: dict[str, dict] = {}
-        for i, phase in enumerate(PHASE_ORDER):
-            if i < current_idx:
-                phases[phase.value] = {"status": "completed", "duration_ms": None}
-            elif i == current_idx:
-                phases[phase.value] = {"status": "running", "duration_ms": None}
-            else:
-                phases[phase.value] = {"status": "pending", "duration_ms": None}
+        for task_id, task in state.tasks.items():
+            tasks[task_id] = {
+                "parent": task.parent_id,
+                "desc": task.description,
+                "type": task.type.value,
+                "status": task.status.value,
+                "children": task.children,
+            }
 
-        # Build subtasks list: (task_id, parent_id, description, status)
-        subtasks: list[tuple[str, str | None, str, str]] = []
-        for subtask in state.subtasks:
-            subtasks.append((
-                subtask.task_id,
-                None,  # Root subtasks have no parent
-                subtask.description,
-                subtask.status.value.lower(),
-            ))
-
-        self.emitter.state_hydrate(phases, subtasks)
+        self.emitter.state_hydrate(tasks)
 
     def _estimate_cost(self, metrics: TokenMetrics) -> float:
         """Estimate cost based on token usage (Claude Sonnet pricing approximation)."""
@@ -345,16 +637,6 @@ class Orchestrator:
         input_cost = (metrics.input_tokens / 1_000_000) * 3.0
         output_cost = (metrics.output_tokens / 1_000_000) * 15.0
         return input_cost + output_cost
-
-    async def _run_subtask_wrapper(self, task_id: str, project_root: Path) -> None:
-        """Wrapper to run subtask with a fresh orchestrator."""
-        sub_orchestrator = Orchestrator(
-            project_root,
-            self.user_input_fn,
-            self.user_output_fn,
-            emitter=self.emitter,
-        )
-        await sub_orchestrator.run_subtask(task_id)
 
 
 class OrchestratorError(Exception):

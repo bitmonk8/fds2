@@ -36,6 +36,31 @@ class EventEmitter(ABC):
         """Emit when a subtask completes."""
 
     @abstractmethod
+    def task_started(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        task_type: str,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        """Emit when a task begins (new task-based model)."""
+
+    @abstractmethod
+    def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
+        """Emit when a task completes (new task-based model)."""
+
+    @abstractmethod
+    def task_tree_updated(
+        self,
+        parent_task_id: str,
+        children_added: list[tuple[str, str, str]],  # (task_id, task_type, description)
+        children_removed: list[str] | None = None,
+    ) -> None:
+        """Emit when task tree structure changes (children added/removed)."""
+
+    @abstractmethod
     def claude_started(self, prompt_preview: str) -> None:
         """Emit when a Claude invocation begins."""
 
@@ -59,8 +84,6 @@ class EventEmitter(ABC):
         self,
         branch: Optional[str],
         problem: Optional[str],
-        phase: Optional[str],
-        magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
         """Emit when state is updated."""
@@ -134,8 +157,7 @@ class EventEmitter(ABC):
     @abstractmethod
     def state_hydrate(
         self,
-        phases: dict[str, dict],  # phase -> {"status": str, "duration_ms": int|None}
-        subtasks: list[tuple[str, str | None, str, str]],  # (task_id, parent_id, desc, status)
+        tasks: dict[str, dict],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
     ) -> None:
         """Emit on resume to hydrate TUI with existing state."""
 
@@ -202,6 +224,28 @@ class NullEmitter(EventEmitter):
     def subtask_completed(self, task_id: str, status: str) -> None:
         pass
 
+    def task_started(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        task_type: str,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        pass
+
+    def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
+        pass
+
+    def task_tree_updated(
+        self,
+        parent_task_id: str,
+        children_added: list[tuple[str, str, str]],
+        children_removed: list[str] | None = None,
+    ) -> None:
+        pass
+
     def claude_started(self, prompt_preview: str) -> None:
         pass
 
@@ -222,8 +266,6 @@ class NullEmitter(EventEmitter):
         self,
         branch: Optional[str],
         problem: Optional[str],
-        phase: Optional[str],
-        magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
         pass
@@ -284,8 +326,7 @@ class NullEmitter(EventEmitter):
 
     def state_hydrate(
         self,
-        phases: dict[str, dict],
-        subtasks: list[tuple[str, str | None, str, str]],
+        tasks: dict[str, dict],
     ) -> None:
         pass
 
@@ -361,6 +402,38 @@ class TUIEmitter(EventEmitter):
 
         self.app.post_message(SubtaskCompleted(task_id, status))
 
+    def task_started(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        task_type: str,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        from .tui.events import TaskStarted
+
+        self.app.post_message(TaskStarted(
+            task_id, parent_task_id, task_type, description, index, total
+        ))
+
+    def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
+        from .tui.events import TaskCompleted
+
+        self.app.post_message(TaskCompleted(task_id, status, duration_ms))
+
+    def task_tree_updated(
+        self,
+        parent_task_id: str,
+        children_added: list[tuple[str, str, str]],
+        children_removed: list[str] | None = None,
+    ) -> None:
+        from .tui.events import TaskTreeUpdated
+
+        self.app.post_message(TaskTreeUpdated(
+            parent_task_id, children_added, children_removed
+        ))
+
     def claude_started(self, prompt_preview: str) -> None:
         from .tui.events import ClaudeInvocationStarted
 
@@ -389,13 +462,11 @@ class TUIEmitter(EventEmitter):
         self,
         branch: Optional[str],
         problem: Optional[str],
-        phase: Optional[str],
-        magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
         from .tui.events import StateUpdated
 
-        self.app.post_message(StateUpdated(branch, problem, phase, magnitude, status))
+        self.app.post_message(StateUpdated(branch, problem, status))
 
     def stream_text(self, text: str) -> None:
         from .tui.events import ClaudeStreamText
@@ -479,12 +550,11 @@ class TUIEmitter(EventEmitter):
 
     def state_hydrate(
         self,
-        phases: dict[str, dict],
-        subtasks: list[tuple[str, str | None, str, str]],
+        tasks: dict[str, dict],
     ) -> None:
         from .tui.events import StateHydrate
 
-        self.app.post_message(StateHydrate(phases, subtasks))
+        self.app.post_message(StateHydrate(tasks))
 
     def log_message(self, level: str, message: str) -> None:
         from .tui.events import LogMessage
@@ -573,6 +643,31 @@ class CompositeEmitter(EventEmitter):
         for e in self.emitters:
             e.subtask_completed(task_id, status)
 
+    def task_started(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        task_type: str,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        for e in self.emitters:
+            e.task_started(task_id, parent_task_id, task_type, description, index, total)
+
+    def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
+        for e in self.emitters:
+            e.task_completed(task_id, status, duration_ms)
+
+    def task_tree_updated(
+        self,
+        parent_task_id: str,
+        children_added: list[tuple[str, str, str]],
+        children_removed: list[str] | None = None,
+    ) -> None:
+        for e in self.emitters:
+            e.task_tree_updated(parent_task_id, children_added, children_removed)
+
     def claude_started(self, prompt_preview: str) -> None:
         for e in self.emitters:
             e.claude_started(prompt_preview)
@@ -596,12 +691,10 @@ class CompositeEmitter(EventEmitter):
         self,
         branch: Optional[str],
         problem: Optional[str],
-        phase: Optional[str],
-        magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
         for e in self.emitters:
-            e.state_updated(branch, problem, phase, magnitude, status)
+            e.state_updated(branch, problem, status)
 
     def stream_text(self, text: str) -> None:
         for e in self.emitters:
@@ -671,11 +764,10 @@ class CompositeEmitter(EventEmitter):
 
     def state_hydrate(
         self,
-        phases: dict[str, dict],
-        subtasks: list[tuple[str, str | None, str, str]],
+        tasks: dict[str, dict],
     ) -> None:
         for e in self.emitters:
-            e.state_hydrate(phases, subtasks)
+            e.state_hydrate(tasks)
 
     def log_message(self, level: str, message: str) -> None:
         for e in self.emitters:

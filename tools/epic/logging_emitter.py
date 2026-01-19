@@ -65,6 +65,32 @@ class LoggingEmitter(EventEmitter):
     def subtask_completed(self, task_id: str, status: str) -> None:
         _write_to_log(f"- {_format_timestamp()} Subtask {task_id[:8]} → {status}\n")
 
+    def task_started(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        task_type: str,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        _write_to_log(f"- {_format_timestamp()} [{task_type}] \"{description}\" → RUNNING\n")
+
+    def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
+        seconds = duration_ms // 1000
+        _write_to_log(f"- {_format_timestamp()} Task {task_id[:8]} → {status} [{seconds}s]\n")
+
+    def task_tree_updated(
+        self,
+        parent_task_id: str,
+        children_added: list[tuple[str, str, str]],
+        children_removed: list[str] | None = None,
+    ) -> None:
+        if children_added:
+            _write_to_log(f"- {_format_timestamp()} Task tree updated: {len(children_added)} children added\n")
+        if children_removed:
+            _write_to_log(f"- {_format_timestamp()} Task tree updated: {len(children_removed)} children removed\n")
+
     def claude_started(self, prompt_preview: str) -> None:
         _write_to_log(f"- `{_format_timestamp()}` Claude invocation starting: {prompt_preview[:50]}...\n")
 
@@ -86,8 +112,6 @@ class LoggingEmitter(EventEmitter):
         self,
         branch: Optional[str],
         problem: Optional[str],
-        phase: Optional[str],
-        magnitude: Optional[str],
         status: Optional[str],
     ) -> None:
         # State updates are internal, no need to log
@@ -159,12 +183,11 @@ class LoggingEmitter(EventEmitter):
 
     def state_hydrate(
         self,
-        phases: dict[str, dict],
-        subtasks: list[tuple[str, str | None, str, str]],
+        tasks: dict[str, dict],
     ) -> None:
         # Log hydration for resume tracking
-        completed = sum(1 for p in phases.values() if p.get("status") == "completed")
-        _write_to_log(f"- {_format_timestamp()} State hydrated: {completed} phases completed, {len(subtasks)} subtasks\n")
+        completed = sum(1 for t in tasks.values() if t.get("status") == "COMPLETED")
+        _write_to_log(f"- {_format_timestamp()} State hydrated: {len(tasks)} tasks ({completed} completed)\n")
 
     def log_message(self, level: str, message: str) -> None:
         ts = _format_timestamp()

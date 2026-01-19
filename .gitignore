@@ -36,8 +36,8 @@ epic_state*.json
 # Claude Code local settings
 .claude/settings.local.json
 
-# Epic generated files (logs, screenshots)
-.epic/
+# Epic local directory (cache, temp files)
+.epic/local/
 
 # Build output directory
 /build/

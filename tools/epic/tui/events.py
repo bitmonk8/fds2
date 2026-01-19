@@ -105,16 +105,12 @@ class StateUpdated(Message):
 
     def __init__(
         self,
-        branch: Optional[str],
-        problem: Optional[str],
-        phase: Optional[str],
-        magnitude: Optional[str],
-        status: Optional[str],
+        branch: Optional[str] = None,
+        problem: Optional[str] = None,
+        status: Optional[str] = None,
     ) -> None:
         self.branch = branch
         self.problem = problem
-        self.phase = phase
-        self.magnitude = magnitude
         self.status = status
         super().__init__()
 
@@ -214,7 +210,7 @@ class VerifyStepCompleted(Message):
 
 
 class ReplanStarted(Message):
-    """Emitted when subtask replanning begins after a failure."""
+    """Emitted when task replanning begins after a failure."""
 
     def __init__(
         self,
@@ -227,6 +223,72 @@ class ReplanStarted(Message):
         self.failed_subtask = failed_subtask
         self.attempt = attempt
         self.max_attempts = max_attempts
+        super().__init__()
+
+
+class ReplanCompleted(Message):
+    """Emitted when task replanning completes."""
+
+    def __init__(
+        self,
+        task_id: str,
+        success: bool,
+        new_children_count: int = 0,
+    ) -> None:
+        self.task_id = task_id
+        self.success = success
+        self.new_children_count = new_children_count
+        super().__init__()
+
+
+class TaskStarted(Message):
+    """Emitted when a task begins execution."""
+
+    def __init__(
+        self,
+        task_id: str,
+        parent_task_id: str | None,
+        task_type: str,
+        description: str,
+        index: int,
+        total: int,
+    ) -> None:
+        self.task_id = task_id
+        self.parent_task_id = parent_task_id
+        self.task_type = task_type  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION
+        self.description = description
+        self.index = index
+        self.total = total
+        super().__init__()
+
+
+class TaskCompleted(Message):
+    """Emitted when a task completes."""
+
+    def __init__(
+        self,
+        task_id: str,
+        status: str,  # COMPLETED, FAILED, NEEDS_REPLAN
+        duration_ms: int = 0,
+    ) -> None:
+        self.task_id = task_id
+        self.status = status
+        self.duration_ms = duration_ms
+        super().__init__()
+
+
+class TaskTreeUpdated(Message):
+    """Emitted when task tree structure changes (children added/removed)."""
+
+    def __init__(
+        self,
+        parent_task_id: str,
+        children_added: list[tuple[str, str, str]],  # (task_id, task_type, description)
+        children_removed: list[str] = None,
+    ) -> None:
+        self.parent_task_id = parent_task_id
+        self.children_added = children_added
+        self.children_removed = children_removed or []
         super().__init__()
 
 
@@ -288,11 +350,9 @@ class StateHydrate(Message):
 
     def __init__(
         self,
-        phases: dict[str, dict],  # phase -> {"status": str, "duration_ms": int|None}
-        subtasks: list[tuple[str, str | None, str, str]],  # (task_id, parent_id, desc, status)
+        tasks: dict[str, dict],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
     ) -> None:
-        self.phases = phases
-        self.subtasks = subtasks
+        self.tasks = tasks
         super().__init__()
 
 
