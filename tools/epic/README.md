@@ -85,23 +85,6 @@ Breaking down large tasks:
    - LARGE subtasks: Further decomposed recursively
 4. **Tree-first planning**: All decomposition happens before any execution begins
 
-**Execution loop**:
-1. Execute subtasks sequentially (SMALL tasks only at leaves)
-2. On failure: Re-plan with failure context, filter duplicate subtasks
-3. After all complete: Verify parent objectives are met
-4. If gaps found: Add amendment subtasks and continue
-
-**Re-planning**: When a subtask fails, epic:
-- Preserves completed subtasks
-- Generates replacement subtasks informed by failure reason
-- Filters out semantically similar duplicates (Jaccard similarity check)
-
-**Parent verification**: After all subtasks complete:
-- Verifies original requirements are satisfied
-- Can add additional subtasks if gaps found (up to 5 amendment cycles)
-- Runs intent verification against WHY/negative cases/anti-patterns
-- Runs removal verification for deletion tasks
-
 ### Phase 6: Execution (SMALL tasks only)
 
 Five sub-phases per attempt (max 3 attempts):
@@ -118,6 +101,35 @@ Five sub-phases per attempt (max 3 attempts):
 **Rollback on failure**: If execution fails after max attempts, all uncommitted changes are discarded via `git checkout .` and `git clean -fd`.
 
 **Infeasible subtasks**: If a subtask cannot be completed independently (e.g., depends on later subtasks), it's marked as INFEASIBLE and triggers re-planning.
+
+## Orchestration Behavior
+
+These behaviors span multiple phases and manage the overall execution flow:
+
+### Execution Loop
+
+For tasks with subtasks (decomposed LARGE tasks):
+
+1. Execute subtasks sequentially (SMALL tasks only at leaves)
+2. On failure: Re-plan with failure context, filter duplicate subtasks
+3. After all complete: Verify parent objectives are met
+4. If gaps found: Add amendment subtasks and continue
+
+### Re-planning
+
+When a subtask fails during execution, epic:
+- Preserves completed subtasks
+- Generates replacement subtasks informed by failure reason
+- Filters out semantically similar duplicates (Jaccard similarity check)
+- Max 5 re-plan attempts
+
+### Parent Verification
+
+After all subtasks complete:
+- Verifies original requirements are satisfied
+- Can add additional subtasks if gaps found (up to 5 amendment cycles)
+- Runs intent verification against WHY/negative cases/anti-patterns
+- Runs removal verification for deletion tasks
 
 ## Architecture
 
