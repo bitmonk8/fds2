@@ -186,6 +186,11 @@ The Terminal UI displays:
 - **Verification steps**: Build/lint/test progress for implementation tasks
 - **Replan events**: When and why replanning occurs
 
+**Keybindings**:
+- `q`: Quit
+- `t`: Toggle tail mode (auto-scroll log view)
+- `m`: Toggle metrics view
+
 ## Project Integration
 
 Epic is configured for the fds2 project:

@@ -240,18 +240,6 @@ This single task involves:
 
 ---
 
-### BUG-014: Keybindings Not Documented
-
-**Severity**: LOW
-**Location**: README.md
-
-**Missing Documentation**:
-- `q`: Quit
-- `t`: Toggle tail mode
-- `m`: Toggle metrics view
-
----
-
 ## Summary Table
 
 | Bug ID | Severity | Component | Impact |
@@ -268,7 +256,6 @@ This single task involves:
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
 | BUG-012 | LOW | State | Infrequent metrics updates |
-| BUG-014 | LOW | Docs | Missing keybinding docs |
 
 ---
 
