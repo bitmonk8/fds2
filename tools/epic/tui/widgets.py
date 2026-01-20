@@ -142,12 +142,18 @@ class OverviewPanel(Static):
         return " ".join(parts)
 
     def _clamp_text(self, text: str, max_width: int) -> str:
-        """Clamp text to max_width, preserving rightmost chars (more important)."""
-        if len(text) <= max_width:
+        """Clamp text to max_width, preserving rightmost chars (more important).
+
+        Uses visual length (excluding Rich markup) for proper width calculation.
+        """
+        visual_len = len(Text.from_markup(text).plain)
+        if visual_len <= max_width:
             return text
         if max_width <= 3:
             return "..."[:max_width]
-        return "..." + text[-(max_width - 3):]
+        # For truncation, work with plain text since preserving partial markup is complex
+        plain = Text.from_markup(text).plain
+        return "..." + plain[-(max_width - 3):]
 
     def _render_metrics_collapsed(self) -> str:
         """Render single-line metrics with totals."""
@@ -222,10 +228,10 @@ class OverviewPanel(Static):
             "PENDING": "yellow",
         }.get(self.status, "white")
 
-        # Calculate available widths based on panel width (default ~80 chars minus border/padding)
+        # Calculate available widths based on actual panel width (fallback to 80 if not yet mounted)
         # Line 1: "EPIC: " (6) + branch + " " (1) + "[STATUS]" (~10) = branch gets ~63
         # Line 2: "Problem: " (9) = problem gets ~71
-        panel_width = 80  # approximate, conservative
+        panel_width = self.size.width if self.size.width > 0 else 80
         branch_max = panel_width - 6 - 1 - len(self.status) - 2  # "[" and "]"
         problem_max = panel_width - 9
 

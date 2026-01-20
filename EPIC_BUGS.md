@@ -33,21 +33,6 @@ Session Analyzed: `.epic/logs/20260120_155849_e66c812d.md`
 
 ## Medium Severity Bugs
 
-### BUG-009: Overview String Clamping Doesn't Account for Terminal Width
-
-**Severity**: MEDIUM
-**Location**: `tools/epic/tui/widgets.py:143-149, 224-232`
-
-**Symptom**: Long strings cover other information in overview.
-
-**Root Cause**:
-```python
-panel_width = 80  # Hard-coded, doesn't match actual terminal
-```
-Rich text markup (e.g., `[b]...[/b]`) counts toward character limit but doesn't consume visual width.
-
----
-
 ### BUG-010: Tasks Not Reasonably Commit-Sized
 
 **Severity**: MEDIUM
@@ -102,7 +87,6 @@ This single task involves:
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
-| BUG-009 | MEDIUM | TUI Overview | String overflow |
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
 | BUG-012 | LOW | State | Infrequent metrics updates |
