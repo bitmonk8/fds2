@@ -55,10 +55,15 @@ class Agent:
         self._config.events.log_message("DEBUG", "Creating Claude SDK client...")
 
         # Build SDK options from config
-        # Only include non-None values to let SDK use its defaults
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "cwd": str(self._config.project_root),
             "permission_mode": self._config.permission_mode,
+            # Use preset to let CLI use its default system prompt (with tool awareness)
+            # If system_prompt is None, use preset; SDK would otherwise pass --system-prompt ""
+            # which clears the default system prompt and tool capabilities
+            "system_prompt": self._config.system_prompt
+            if self._config.system_prompt is not None
+            else {"type": "preset", "preset": "claude_code"},
         }
 
         # Only add optional parameters if explicitly set
@@ -68,8 +73,6 @@ class Agent:
             kwargs["allowed_tools"] = self._config.allowed_tools
         if self._config.max_turns is not None:
             kwargs["max_turns"] = self._config.max_turns
-        if self._config.system_prompt is not None:
-            kwargs["system_prompt"] = self._config.system_prompt
 
         options = ClaudeAgentOptions(**kwargs)
 
