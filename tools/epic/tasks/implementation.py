@@ -66,7 +66,7 @@ class ImplementationTask(BaseTask):
                 build_ok, build_error = self._quick_build()
                 if not build_ok:
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-                        self.emitter.log_message("WARNING", f"Build failed: {build_error[:100]}...")
+                        self.emitter.log_message("WARNING", f"Build failed: {build_error}")
                         self.emitter.activity_update("Fixing build issues...")
                         implementation_summary = await self._fix(build_error, implementation_summary, attempt)
                         continue
@@ -85,7 +85,7 @@ class ImplementationTask(BaseTask):
                 task_ok, task_error = await self._verify_task(requirements, implementation_summary)
                 if not task_ok:
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-                        self.emitter.log_message("WARNING", f"Task verification failed: {task_error[:100]}...")
+                        self.emitter.log_message("WARNING", f"Task verification failed: {task_error}")
                         self.emitter.activity_update("Fixing task issues...")
                         implementation_summary = await self._fix(task_error, implementation_summary, attempt)
                         continue
@@ -104,7 +104,7 @@ class ImplementationTask(BaseTask):
                 project_ok, project_error = self._verify_project()
                 if not project_ok:
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-                        self.emitter.log_message("WARNING", f"Project verification failed: {project_error[:200]}...")
+                        self.emitter.log_message("WARNING", f"Project verification failed: {project_error}")
                         self.emitter.activity_update("Fixing project issues...")
                         implementation_summary = await self._fix(project_error, implementation_summary, attempt)
                         continue

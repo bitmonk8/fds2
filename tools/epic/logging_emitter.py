@@ -91,8 +91,8 @@ class LoggingEmitter(EventEmitter):
         if children_removed:
             _write_to_log(f"- {_format_timestamp()} Task tree updated: {len(children_removed)} children removed\n")
 
-    def claude_started(self, prompt_preview: str) -> None:
-        _write_to_log(f"- `{_format_timestamp()}` Claude invocation starting: {prompt_preview[:50]}...\n")
+    def claude_started(self, prompt: str) -> None:
+        _write_to_log(f"\n#### `{_format_timestamp()}` Claude invocation starting\n\n```\n{prompt}\n```\n\n")
 
     def claude_completed(
         self,
@@ -211,11 +211,9 @@ class LoggingEmitter(EventEmitter):
         _write_to_log(f"\n#### Subprocess: `{cmd_str}`\n\n")
         _write_to_log(f"- **Return code**: {returncode}\n\n")
         if stdout.strip():
-            truncated = stdout[:1000] + ('...' if len(stdout) > 1000 else '')
-            _write_to_log(f"**stdout**:\n```\n{truncated}\n```\n\n")
+            _write_to_log(f"**stdout**:\n```\n{stdout}\n```\n\n")
         if stderr.strip():
-            truncated = stderr[:1000] + ('...' if len(stderr) > 1000 else '')
-            _write_to_log(f"**stderr**:\n```\n{truncated}\n```\n\n")
+            _write_to_log(f"**stderr**:\n```\n{stderr}\n```\n\n")
 
     def exception_logged(
         self,

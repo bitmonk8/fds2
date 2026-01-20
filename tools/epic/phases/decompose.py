@@ -129,7 +129,7 @@ async def run_decompose(
 
         for i, subtask_entry in enumerate(state.subtasks):
             if subtask_entry.status == Status.COMPLETED:
-                emitter.activity_update(f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description[:50]}...\" → SKIPPED (completed)")
+                emitter.activity_update(f"[{i+1}/{len(state.subtasks)}] \"{subtask_entry.description}\" → SKIPPED (completed)")
                 continue
 
             all_done = False
@@ -381,7 +381,7 @@ async def _plan_all_recursively(
         )
 
         # Run magnitude estimation
-        emitter.activity_update(f"Planning [{i+1}/{len(state.subtasks)}]: {sub.description[:50]}...")
+        emitter.activity_update(f"Planning [{i+1}/{len(state.subtasks)}]: {sub.description}")
         await run_magnitude(embedded, project_root, claude, emitter)
         save_state(state, project_root)
 
@@ -436,7 +436,7 @@ async def _replan_subtasks(
     filtered_subtask_data = []
     for description, verification in new_subtask_data:
         if _is_semantically_similar(description, completed):
-            emitter.log_message("DEBUG", f"Skipping duplicate subtask: {description[:50]}...")
+            emitter.log_message("DEBUG", f"Skipping duplicate subtask: {description}")
         else:
             filtered_subtask_data.append((description, verification))
 
@@ -543,7 +543,7 @@ async def _amend_plan_with_subtasks(
     filtered_subtask_data = []
     for description, verification in new_subtask_data:
         if _is_semantically_similar(description, completed_descriptions):
-            emitter.log_message("DEBUG", f"Skipping duplicate amendment: {description[:50]}...")
+            emitter.log_message("DEBUG", f"Skipping duplicate amendment: {description}")
         else:
             filtered_subtask_data.append((description, verification))
 

@@ -202,8 +202,8 @@ def log_claude_invocation(
             handler.stream.write(f"- **Continue**: {continue_session}\n")
             handler.stream.write(f"- **Cost**: ${cost_usd:.4f}\n")
             handler.stream.write(f"- **Duration**: {duration_ms}ms\n\n")
-            handler.stream.write(f"**Prompt**:\n\n```\n{prompt[:2000]}{'...' if len(prompt) > 2000 else ''}\n```\n\n")
-            handler.stream.write(f"**Response** ({len(response_result)} chars):\n\n```\n{response_result[:2000]}{'...' if len(response_result) > 2000 else ''}\n```\n\n")
+            handler.stream.write(f"**Prompt**:\n\n```\n{prompt}\n```\n\n")
+            handler.stream.write(f"**Response** ({len(response_result)} chars):\n\n```\n{response_result}\n```\n\n")
             handler.stream.flush()
 
 
@@ -217,9 +217,9 @@ def log_subprocess(cmd: list[str], returncode: int, stdout: str, stderr: str) ->
             handler.stream.write(f"\n#### Subprocess: `{cmd_str}`\n\n")
             handler.stream.write(f"- **Return code**: {returncode}\n\n")
             if stdout.strip():
-                handler.stream.write(f"**stdout**:\n```\n{stdout[:1000]}{'...' if len(stdout) > 1000 else ''}\n```\n\n")
+                handler.stream.write(f"**stdout**:\n```\n{stdout}\n```\n\n")
             if stderr.strip():
-                handler.stream.write(f"**stderr**:\n```\n{stderr[:1000]}{'...' if len(stderr) > 1000 else ''}\n```\n\n")
+                handler.stream.write(f"**stderr**:\n```\n{stderr}\n```\n\n")
             handler.stream.flush()
 
 

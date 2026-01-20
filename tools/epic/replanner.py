@@ -93,7 +93,7 @@ class Replanner:
             ConvergenceError: If replanning exceeds limits or oscillates
             ReplannerError: If replanning fails for other reasons
         """
-        self.emitter.activity_update(f"Replanning after task: {completed_task.description[:50]}...")
+        self.emitter.activity_update(f"Replanning after task: {completed_task.description}")
 
         # Check convergence limits
         if completed_task.replan_count >= MAX_REPLAN_PER_TASK:
@@ -459,7 +459,7 @@ Return your response as structured JSON matching the schema provided."""
         # Remove from tasks dict
         del self.state.tasks[task_id]
 
-        self.emitter.log_message("DEBUG", f"Removed task: {task_id} - {task.description[:50]}")
+        self.emitter.log_message("DEBUG", f"Removed task: {task_id} - {task.description}")
 
     def _modify_task(self, task_id: str, changes: dict[str, Any]) -> None:
         """Modify task fields."""
@@ -515,7 +515,7 @@ Return your response as structured JSON matching the schema provided."""
         # Add to parent's children
         parent.children.append(task_id)
 
-        self.emitter.log_message("DEBUG", f"Added task: {task_id} - {description[:50]}")
+        self.emitter.log_message("DEBUG", f"Added task: {task_id} - {description}")
 
     def _restructure_task_paths(self) -> None:
         """Restructure document paths after hierarchy changes."""

@@ -113,7 +113,7 @@ def _parse_review_response(response: str, emitter: "EventEmitter | None" = None)
         )
         suggestion = match.group(1).strip() if match else response
         if emitter:
-            emitter.log_message("WARNING", f"Decomposition rejected: {suggestion[:100]}...")
+            emitter.log_message("WARNING", f"Decomposition rejected: {suggestion}")
         return (False, suggestion)
 
     # Ambiguous response - default to approved with warning

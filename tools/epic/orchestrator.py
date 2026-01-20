@@ -496,7 +496,7 @@ class Orchestrator:
 
             # Commit
             status_str = "completed" if success else "failed"
-            commit_message = f"epic: task {status_str} - {task.description[:50]}"
+            commit_message = f"epic: task {status_str} - {task.description}"
 
             result = subprocess.run(
                 ["git", "commit", "-m", commit_message],
@@ -545,7 +545,7 @@ class Orchestrator:
                 return
 
             # Commit
-            commit_message = f"epic: replanned after {trigger_task.description[:50]}"
+            commit_message = f"epic: replanned after {trigger_task.description}"
 
             result = subprocess.run(
                 ["git", "commit", "-m", commit_message],

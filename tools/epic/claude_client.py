@@ -258,8 +258,7 @@ class ClaudeClient:
 
         # Emit start event (no longer clearing - keep continuous log)
         if self._emitter:
-            preview = prompt[:100] + "..." if len(prompt) > 100 else prompt
-            self._emitter.claude_started(preview)
+            self._emitter.claude_started(prompt)
 
         start_time = time.time()
 

@@ -241,7 +241,7 @@ async def run_execute(
                 else:
                     # Implementation bug - continue to fix cycle
                     if emitter:
-                        emitter.log_message("WARNING", f"Build failed: {error_summary[:100]}...")
+                        emitter.log_message("WARNING", f"Build failed: {error_summary}")
                     if attempt < state.execution.max_verification_attempts:
                         failures_file = write_temp_file(
                             project_root, "quick_build_failure.txt",
@@ -278,7 +278,7 @@ async def run_execute(
             # Check if VERIFIED appears anywhere in response (Claude may include preamble)
             if "VERIFIED" not in task_verification.upper():
                 if emitter:
-                    emitter.log_message("WARNING", f"Task verification failed: {task_verification[:100]}...")
+                    emitter.log_message("WARNING", f"Task verification failed: {task_verification}")
                 if attempt < state.execution.max_verification_attempts:
                     if emitter:
                         emitter.activity_update("5e: Fixing issues...")
@@ -302,7 +302,7 @@ async def run_execute(
 
             if project_failures:
                 if emitter:
-                    emitter.log_message("WARNING", f"Project verification failed: {project_failures[:200]}...")
+                    emitter.log_message("WARNING", f"Project verification failed: {project_failures}")
                 if attempt < state.execution.max_verification_attempts:
                     if emitter:
                         emitter.activity_update("5e: Fixing project issues...")

@@ -61,8 +61,12 @@ class EventEmitter(ABC):
         """Emit when task tree structure changes (children added/removed)."""
 
     @abstractmethod
-    def claude_started(self, prompt_preview: str) -> None:
-        """Emit when a Claude invocation begins."""
+    def claude_started(self, prompt: str) -> None:
+        """Emit when a Claude invocation begins.
+
+        Args:
+            prompt: The full prompt being sent to Claude. Emitters may truncate for display.
+        """
 
     @abstractmethod
     def claude_completed(
@@ -246,7 +250,7 @@ class NullEmitter(EventEmitter):
     ) -> None:
         pass
 
-    def claude_started(self, prompt_preview: str) -> None:
+    def claude_started(self, prompt: str) -> None:
         pass
 
     def claude_completed(
@@ -434,10 +438,10 @@ class TUIEmitter(EventEmitter):
             parent_task_id, children_added, children_removed
         ))
 
-    def claude_started(self, prompt_preview: str) -> None:
+    def claude_started(self, prompt: str) -> None:
         from .tui.events import ClaudeInvocationStarted
 
-        self.app.post_message(ClaudeInvocationStarted(prompt_preview))
+        self.app.post_message(ClaudeInvocationStarted(prompt))
 
     def claude_completed(
         self,
@@ -668,9 +672,9 @@ class CompositeEmitter(EventEmitter):
         for e in self.emitters:
             e.task_tree_updated(parent_task_id, children_added, children_removed)
 
-    def claude_started(self, prompt_preview: str) -> None:
+    def claude_started(self, prompt: str) -> None:
         for e in self.emitters:
-            e.claude_started(prompt_preview)
+            e.claude_started(prompt)
 
     def claude_completed(
         self,
