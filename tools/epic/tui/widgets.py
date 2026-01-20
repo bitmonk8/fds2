@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Optional
 
 from rich.markup import escape
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.reactive import reactive
@@ -325,18 +326,25 @@ class PlanPanel(Widget):
     ) -> str:
         """Truncate text based on available width at this tree depth.
 
-        Tree panel is 40 chars wide, each level uses ~4 chars for indent.
+        Uses actual widget width, each level uses ~4 chars for indent.
         extra_prefix_len accounts for prefixes like "[1/10] " added to the label.
         """
-        # Calculate available width: 40 - 2 (border) - 4*(depth+1) for indent
+        # Get actual panel width (fallback to 40 if not yet mounted)
+        panel_width = self.size.width if self.size.width > 0 else 40
+        # Calculate available width: panel - 2 (border) - 4*(depth+1) for indent
         parent_depth = self._get_node_depth(parent_node)
         child_depth = parent_depth + 1
-        available = 40 - 2 - (4 * child_depth) - extra_prefix_len
+        available = panel_width - 2 - (4 * child_depth) - extra_prefix_len
         # Minimum 12 chars to show something useful
         available = max(12, available)
 
-        if len(text) > available:
-            return text[:available - 3] + "..."
+        # Measure visual width excluding Rich markup
+        visual_len = len(Text.from_markup(text).plain)
+        if visual_len > available:
+            # Truncate the plain text, preserving markup structure is complex,
+            # so strip markup for truncation
+            plain = Text.from_markup(text).plain
+            return plain[:available - 3] + "..."
         return text
 
     def _rebuild_tree(self) -> None:

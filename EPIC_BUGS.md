@@ -33,24 +33,6 @@ Session Analyzed: `.epic/logs/20260120_155849_e66c812d.md`
 
 ## Medium Severity Bugs
 
-### BUG-007: Task Tree Text Width Calculation Incorrect
-
-**Severity**: MEDIUM
-**Location**: `tools/epic/tui/widgets.py:323-340`
-
-**Symptom**: Text too wide in task view, covering other content.
-
-**Root Cause**:
-```python
-# Hard-coded 40 char width doesn't match CSS width: 40 (units)
-available = 40 - 2 - (4 * child_depth) - extra_prefix_len
-```
-1. Assumes 40 characters but CSS uses different units
-2. Doesn't account for rich text markup (colors, bold) adding visual width
-3. `extra_prefix_len` parameter never passed, always defaults to 0
-
----
-
 ### BUG-009: Overview String Clamping Doesn't Account for Terminal Width
 
 **Severity**: MEDIUM
@@ -120,7 +102,6 @@ This single task involves:
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
-| BUG-007 | MEDIUM | TUI Tree | Text overflow/truncation |
 | BUG-009 | MEDIUM | TUI Overview | String overflow |
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
