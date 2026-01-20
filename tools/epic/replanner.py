@@ -27,6 +27,7 @@ The replanner uses Claude's judgment to determine scope, not hard-coded heuristi
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -54,6 +55,21 @@ MAX_REPLAN_PER_EPIC = 50
 # Oscillation detection
 OSCILLATION_WINDOW = 3
 OSCILLATION_SIMILARITY_THRESHOLD = 0.7
+
+
+def normalize_task_description(description: str) -> str:
+    """Remove hierarchical prefixes from task descriptions.
+
+    Strips patterns like:
+    - "Phase X.Y: " (e.g., "Phase 1.1: Migrate cursor")
+    - Numbered list prefixes (e.g., "1. " or "1.2. ")
+    """
+    desc = description.strip()
+    # Remove "Phase X.Y:" style prefixes
+    desc = re.sub(r'^Phase\s+[\d.]+:\s*', '', desc)
+    # Remove numbered list prefixes like "1. " or "1.2. "
+    desc = re.sub(r'^\d+(\.\d+)*\.\s*', '', desc)
+    return desc.strip()
 
 
 class ReplannerError(Exception):
@@ -465,7 +481,7 @@ Return your response as structured JSON matching the schema provided."""
 
         for field, value in changes.items():
             if field == "description":
-                task.description = value
+                task.description = normalize_task_description(value)
             elif field == "verification_criteria":
                 task.verification_criteria = value
             elif field == "type":
@@ -489,7 +505,7 @@ Return your response as structured JSON matching the schema provided."""
         # Create new task
         task_id = str(uuid.uuid4())
         task_type = TaskType(spec["type"])
-        description = spec["description"]
+        description = normalize_task_description(spec["description"])
         verification_criteria = spec.get("verification_criteria", [])
 
         # Generate document path

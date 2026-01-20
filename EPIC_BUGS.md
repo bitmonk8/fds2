@@ -5,32 +5,6 @@ Session Analyzed: `.epic/logs/20260120_155849_e66c812d.md`
 
 ---
 
-## High Severity Bugs
-
-### BUG-005: Task Naming Uses Phase Numbers Instead of Hierarchy
-
-**Severity**: HIGH
-**Location**: `tools/epic/replanner.py:479-510`, `tools/epic/phases/decompose.py`
-
-**Symptom**: Tasks have names like "Phase 1.1:", "Phase 2.4:" instead of hierarchical parent-child structure.
-
-**Evidence from state.json**:
-```
-"Phase 1.1: Migrate internal cursor type..."
-"Phase 1.2: Migrate internal txn type..."
-"Phase 2.4: Update public API and tests..."
-```
-
-**Root Cause**:
-1. Claude's design output creates descriptions with "Phase X.Y" nomenclature
-2. `_add_task()` in replanner uses descriptions verbatim without normalization
-3. No hierarchical restructuring (e.g., creating "Phase 1" parent with subtasks)
-4. No enforcement of naming conventions
-
-**Impact**: Tree view shows flat list with long numbered names instead of logical hierarchy.
-
----
-
 ## Medium Severity Bugs
 
 ### BUG-010: Tasks Not Reasonably Commit-Sized
@@ -73,12 +47,5 @@ This single task involves:
 
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
-| BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
-
----
-
-## Recommended Priority Fixes
-
-1. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts
