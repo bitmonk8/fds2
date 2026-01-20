@@ -368,6 +368,8 @@ Analyze the findings and determine:
 
 IMPORTANT:
 - Only modify PENDING or RUNNING tasks. Never modify COMPLETED or FAILED tasks.
+- IMPLEMENTATION tasks can ONLY be added after at least one DESIGN task has completed.
+  The flow must be: EXPLORE/RESEARCH -> DESIGN -> IMPLEMENTATION. Never skip design phase.
 - When adding Implementation tasks, ensure they're atomic and verifiable.
 - Propagate WHY intent, negative cases, and anti-patterns to new tasks.
 - If findings are minor and plan is still valid, return empty modifications.
@@ -456,6 +458,19 @@ Return your response as structured JSON matching the schema provided."""
             task_type = add_spec["type"]
             if task_type not in ["EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION"]:
                 raise ReplannerError(f"Invalid task type: {task_type}")
+
+            # BUG-011: Prevent adding IMPLEMENTATION tasks before design phase completes
+            if task_type == "IMPLEMENTATION":
+                design_completed = any(
+                    task.type == TaskType.DESIGN and task.status == TaskStatus.COMPLETED
+                    for task in self.state.tasks.values()
+                )
+                if not design_completed:
+                    raise ReplannerError(
+                        "Cannot add IMPLEMENTATION tasks before any DESIGN task completes. "
+                        "EXPLORE and RESEARCH tasks must complete first, then DESIGN synthesizes "
+                        "findings into an implementation approach."
+                    )
 
     def _remove_task(self, task_id: str) -> None:
         """Remove task from tree."""
