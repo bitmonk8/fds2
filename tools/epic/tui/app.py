@@ -326,6 +326,7 @@ class EpicApp(App):
             summary.problem = event.problem
         if event.status is not None:
             summary.status = event.status
+        self.call_later(self._take_screenshot)
 
     def on_state_hydrate(self, event: StateHydrate) -> None:
         """Handle state hydration on resume."""
@@ -389,6 +390,7 @@ class EpicApp(App):
             worklog.add_activity(f"Replan completed: {event.new_children_count} new tasks")
         else:
             worklog.add_activity("Replan failed")
+        self.call_later(self._take_screenshot)
 
     def on_task_tree_updated(self, event: TaskTreeUpdated) -> None:
         """Handle task tree structure updates."""
@@ -398,6 +400,7 @@ class EpicApp(App):
         # Remove any removed children
         for task_id in event.children_removed:
             tree.remove_task(task_id)
+        self.call_later(self._take_screenshot)
 
     def on_subprocess_completed(self, event: SubprocessCompleted) -> None:
         """Handle subprocess completion."""

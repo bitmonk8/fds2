@@ -79,24 +79,6 @@ WARNING: Task 28cf74f4... marked as producing findings but no NEW_*.md found
 
 ---
 
-### BUG-004: Screenshots Not Captured on Plan Changes
-
-**Severity**: HIGH
-**Location**: `tools/epic/tui/app.py:321-400`
-
-**Symptom**: Only 7 screenshots over 1.5 hour session. Gap from screenshot_0005 to screenshot_0021.
-
-**Root Cause**: Several event handlers do NOT call `_take_screenshot()`:
-- `on_replan_completed()` (line 385) - MISSING screenshot
-- `on_task_tree_updated()` (line 393) - MISSING screenshot
-- `on_state_updated()` (line 321) - MISSING screenshot
-
-**Comparison**: `on_replan_started()` does take a screenshot, but completion does not.
-
-**Evidence**: Screenshot numbering gap suggests 15+ screenshots worth of events occurred but weren't captured.
-
----
-
 ### BUG-005: Task Naming Uses Phase Numbers Instead of Hierarchy
 
 **Severity**: HIGH
@@ -227,7 +209,6 @@ This single task involves:
 | BUG-001 | CRITICAL | Replanner/State | Failed tasks skipped, no retry |
 | BUG-002 | CRITICAL | Metrics | Requirements phase costs lost |
 | BUG-003 | HIGH | TUI Events | No task progress visibility |
-| BUG-004 | HIGH | Screenshots | Plan changes not captured |
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-006 | MEDIUM | TUI Log | Tail mode broken after click |
 | BUG-007 | MEDIUM | TUI Tree | Text overflow/truncation |
@@ -243,5 +224,4 @@ This single task involves:
 1. **BUG-001**: Implement proper failed task handling (retry mechanism or explicit user notification)
 2. **BUG-002**: Transfer initial metrics to state.agent_metrics before orchestration
 3. **BUG-003**: Add missing event handlers for sub-phase progress
-4. **BUG-004**: Add `_take_screenshot()` calls to replan_completed, task_tree_updated, state_updated handlers
-5. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts
+4. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts
