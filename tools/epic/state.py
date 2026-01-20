@@ -10,7 +10,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
-from tools.epic.agent.metrics import AgentMetrics
+from epic.agent.metrics import AgentMetrics
 
 
 class TaskType(Enum):

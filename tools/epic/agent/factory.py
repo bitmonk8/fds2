@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from tools.epic.agent.config import AgentConfig
-from tools.epic.agent.metrics import AgentMetrics
-from tools.epic.agent.events import AgentEvents
-from tools.epic.agent.agent import Agent
+from epic.agent.config import AgentConfig
+from epic.agent.metrics import AgentMetrics
+from epic.agent.events import AgentEvents
+from epic.agent.agent import Agent
 
 
 class AgentFactory:

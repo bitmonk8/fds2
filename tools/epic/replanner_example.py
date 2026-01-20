@@ -5,11 +5,11 @@ in the new task-based execution model.
 """
 
 from pathlib import Path
-from tools.epic.replanner import Replanner
-from tools.epic.state import EpicState, Task
-from tools.epic.claude_client import ClaudeClient
-from tools.epic.event_emitter import EventEmitter
-from tools.epic.documents import has_new_findings
+from epic.replanner import Replanner
+from epic.state import EpicState, Task
+from epic.claude_client import ClaudeClient
+from epic.event_emitter import EventEmitter
+from epic.documents import has_new_findings
 
 
 async def example_task_execution_loop(

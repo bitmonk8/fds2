@@ -14,7 +14,7 @@ from claude_agent_sdk import (
     ResultMessage,
 )
 
-from tools.epic.agent.config import AgentConfig
+from epic.agent.config import AgentConfig
 
 
 class Agent:

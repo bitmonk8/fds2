@@ -6,7 +6,7 @@ AgentEvents wraps EventEmitter (which acts as a receiver/handler).
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from tools.epic.event_emitter import EventEmitter
+    from epic.event_emitter import EventEmitter
 
 
 class AgentEvents:

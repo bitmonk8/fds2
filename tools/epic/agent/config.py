@@ -3,8 +3,8 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from tools.epic.agent.metrics import AgentMetrics
-from tools.epic.agent.events import AgentEvents
+from epic.agent.metrics import AgentMetrics
+from epic.agent.events import AgentEvents
 
 
 @dataclass
