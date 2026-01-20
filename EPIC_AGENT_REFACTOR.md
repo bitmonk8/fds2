@@ -10,6 +10,17 @@ The current `ClaudeClient` class has accumulated technical debt:
 4. **Wrong SDK primitive** - Uses `query()` for one-shot queries when the architecture suggests multi-turn conversations
 5. **Unclear ownership** - Not obvious whether ClaudeClient owns the conversation or just provides infrastructure
 
+## Dependencies
+
+This design depends on the **Claude Agent SDK** for Python:
+- Documentation: https://platform.claude.com/docs/en/agent-sdk/python
+- Key classes: `ClaudeSDKClient`, `ClaudeAgentOptions`
+- Message types: `AssistantMessage`, `TextBlock`, `ToolUseBlock`, `ResultMessage`
+
+The Agent class wraps `ClaudeSDKClient` and assumes its streaming response API.
+
+---
+
 ## Proposed Architecture
 
 Replace `ClaudeClient` with a five-class design that separates concerns:
@@ -27,10 +38,12 @@ AgentFactory (creates agents with config)
 ### Design Principles
 
 1. **Separation of Concerns** - Each class has single responsibility
-2. **Dependency Injection** - Factory injects dependencies into Agent
-3. **Explicit Conversations** - Agent instance = one multi-turn conversation
-4. **Context Management** - Agent supports `async with` for resource cleanup
-5. **Correct SDK Primitive** - Agent wraps `ClaudeSDKClient` (not `query()`)
+2. **Dependency Injection** - Tasks receive `AgentFactory`, not shared agents
+3. **Agent Ownership** - Each consumer creates and owns its own agents via factory (agents are not shared)
+4. **Explicit Conversations** - Agent instance = one multi-turn conversation
+5. **Context Management** - Agent supports `async with` for resource cleanup
+6. **Correct SDK Primitive** - Agent wraps `ClaudeSDKClient` (not `query()`)
+7. **Minimal Error Handling** - Let unexpected errors crash; only handle specific retryable cases (connection errors, rate limits)
 
 ---
 
@@ -95,21 +108,48 @@ class AgentMetrics:
 
 ### 2. AgentEvents
 
-**Responsibility:** Event emission abstraction (rename/alias of current `EventEmitter`).
+**Responsibility:** Event delegation - receives events from Agent and forwards to receivers.
+
+**Note:** The existing `EventEmitter` is misnamed - it's actually a receiver/handler. This refactor clarifies the roles:
+- `AgentEvents` - Emits/delegates events (used by Agent)
+- `EventEmitter` (existing) - Receives/handles events (rename to `EventReceiver` is out of scope)
 
 ```python
-# This is just a type alias/rename for clarity
-AgentEvents = EventEmitter
+class AgentEvents:
+    """Event delegator for Agent.
 
-# Or, if we want explicit interface:
-class AgentEvents(Protocol):
-    """Protocol for agent event emission."""
+    Receives events from Agent and forwards to one or more receivers.
+    Wraps the existing EventEmitter (which acts as a receiver).
+    """
 
-    def activity_update(self, message: str) -> None: ...
-    def log_message(self, level: str, message: str) -> None: ...
-    def stream_text(self, text: str) -> None: ...
-    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None: ...
-    def claude_started(self, preview: str) -> None: ...
+    def __init__(self, receiver: EventEmitter):
+        """Initialize with event receiver.
+
+        Args:
+            receiver: EventEmitter instance to forward events to
+        """
+        self._receiver = receiver
+
+    def activity_update(self, message: str) -> None:
+        """Forward activity update to receiver."""
+        self._receiver.activity_update(message)
+
+    def log_message(self, level: str, message: str) -> None:
+        """Forward log message to receiver."""
+        self._receiver.log_message(level, message)
+
+    def stream_text(self, text: str) -> None:
+        """Forward streamed text to receiver."""
+        self._receiver.stream_text(text)
+
+    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
+        """Forward tool use event to receiver."""
+        self._receiver.stream_tool_use(tool_name, tool_input, status)
+
+    def claude_started(self, preview: str) -> None:
+        """Forward claude started event to receiver."""
+        self._receiver.claude_started(preview)
+
     def claude_completed(
         self,
         cost_usd: float,
@@ -117,13 +157,17 @@ class AgentEvents(Protocol):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
-    ) -> None: ...
+    ) -> None:
+        """Forward completion event to receiver."""
+        self._receiver.claude_completed(
+            cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
+        )
 ```
 
 **Rationale:**
-- Makes the event emission interface explicit
-- Provides clear contract for what events Agent can emit
-- Allows multiple implementations (LoggingEmitter, TuiEmitter)
+- Clear separation: Agent emits → AgentEvents delegates → EventEmitter receives
+- Wrapper allows future extension (multiple receivers, filtering, buffering)
+- Does not require renaming existing EventEmitter (out of scope)
 
 ---
 
@@ -147,6 +191,12 @@ class AgentConfig:
     max_turns: int | None = None
     system_prompt: str | None = None
 
+    # Retry configuration
+    max_retries: int = 3
+    initial_retry_delay: float = 1.0  # seconds
+    max_retry_delay: float = 30.0  # seconds
+    retry_multiplier: float = 2.0
+
     def with_overrides(self, **overrides) -> "AgentConfig":
         """Create new config with overrides applied."""
         from dataclasses import replace
@@ -162,7 +212,7 @@ class AgentConfig:
 
 ### 4. Agent
 
-**Responsibility:** Wrap `ClaudeSDKClient` for multi-turn conversations with streaming and metrics tracking.
+**Responsibility:** Wrap `ClaudeSDKClient` for multi-turn conversations with streaming, metrics tracking, and retry logic.
 
 ```python
 class Agent:
@@ -173,11 +223,8 @@ class Agent:
 
     Example:
         async with agent_factory.create_agent() as agent:
-            await agent.query("First question")
-            response1 = await agent.receive_response()
-
-            await agent.query("Follow-up question")
-            response2 = await agent.receive_response()
+            response1 = await agent.query("First question")
+            response2 = await agent.query("Follow-up question")
     """
 
     def __init__(
@@ -199,54 +246,60 @@ class Agent:
         """Exit async context - disconnect from Claude."""
         await self.disconnect()
 
-    async def connect(self, initial_prompt: str | None = None) -> None:
-        """Connect to Claude Code with optional initial prompt."""
+    async def connect(self) -> None:
+        """Connect to Claude Code."""
         if self._connected:
             return
 
         self._config.events.log_message("DEBUG", "Connecting to Claude Code...")
-        await self._client.connect(prompt=initial_prompt)
+        await self._client.connect()
         self._connected = True
 
-    async def query(self, prompt: str) -> None:
-        """Send a query in this conversation.
+    async def query(self, prompt: str) -> str:
+        """Send a query and receive response with retry logic.
 
         Args:
             prompt: The message to send to Claude
 
+        Returns:
+            The complete text response from Claude
+
         Raises:
             RuntimeError: If not connected (use async with or call connect())
+            Exception: After max_retries exhausted for transient failures
         """
         if not self._connected:
             raise RuntimeError("Agent not connected. Use async with or call connect()")
 
-        # Emit events
+        import time
+
+        # Emit start event
         preview = prompt[:100] + "..." if len(prompt) > 100 else prompt
         self._config.events.claude_started(preview)
 
-        # Send query to Claude
-        await self._client.query(prompt)
-
-    async def receive_response(self) -> str:
-        """Receive response from Claude and collect metrics.
-
-        Returns:
-            The complete text response from Claude
-        """
-        if not self._connected:
-            raise RuntimeError("Agent not connected")
-
-        import time
         start_time = time.time()
 
+        # Send query and receive response with retry
+        full_result = await self._retry_with_backoff(
+            lambda: self._execute_query(prompt),
+            "query"
+        )
+
+        duration_ms = int((time.time() - start_time) * 1000)
+
+        # Note: Metrics are recorded inside _execute_query after streaming completes
+        return full_result
+
+    async def _execute_query(self, prompt: str) -> str:
+        """Execute query and stream response (internal, called by retry logic)."""
         full_result = ""
         input_tokens = 0
         output_tokens = 0
         cached_tokens = 0
         cost_usd = 0.0
 
-        # Stream response and collect metrics
-        async for message in self._client.receive_response():
+        # Send query and stream response
+        async for message in self._client.query(prompt):
             # Handle different message types
             if isinstance(message, AssistantMessage):
                 for block in message.content:
@@ -270,8 +323,6 @@ class Agent:
                 if message.total_cost_usd:
                     cost_usd = message.total_cost_usd
 
-        duration_ms = int((time.time() - start_time) * 1000)
-
         # Record metrics
         self._config.metrics.record_invocation(
             input_tokens,
@@ -283,13 +334,48 @@ class Agent:
         # Emit completion event
         self._config.events.claude_completed(
             cost_usd,
-            duration_ms,
+            0,  # duration tracked at higher level
             input_tokens,
             output_tokens,
             cached_tokens,
         )
 
         return full_result
+
+    async def _retry_with_backoff(self, operation, operation_name: str) -> Any:
+        """Execute operation with exponential backoff retry.
+
+        Retries on transient failures (connection errors, rate limits).
+        Does not retry on permanent failures (invalid request, auth errors).
+        """
+        import asyncio
+
+        delay = self._config.initial_retry_delay
+        last_error = None
+
+        for attempt in range(self._config.max_retries + 1):
+            try:
+                return await operation()
+            except Exception as e:
+                last_error = e
+                if not self._is_retryable(e) or attempt == self._config.max_retries:
+                    raise
+                self._config.events.log_message(
+                    "WARNING",
+                    f"{operation_name} failed (attempt {attempt + 1}), retrying in {delay:.1f}s: {e}"
+                )
+                await asyncio.sleep(delay)
+                delay = min(delay * self._config.retry_multiplier, self._config.max_retry_delay)
+
+        raise last_error  # Should not reach here
+
+    def _is_retryable(self, error: Exception) -> bool:
+        """Determine if error is transient and worth retrying."""
+        # Retry on connection errors, timeouts, rate limits (529, 503)
+        # Do not retry on auth errors (401, 403), bad requests (400)
+        error_str = str(error).lower()
+        retryable_patterns = ["timeout", "connection", "rate limit", "529", "503", "overloaded"]
+        return any(pattern in error_str for pattern in retryable_patterns)
 
     async def interrupt(self) -> None:
         """Interrupt current Claude execution."""
@@ -449,8 +535,9 @@ class AgentFactory:
 ### Phase 2: Migrate Tasks
 
 1. Update `BaseTask` to accept `AgentFactory` instead of `ClaudeClient`
-2. Tasks create `Agent` instances via factory with config overrides
-3. Example:
+2. Tasks create their own `Agent` instances via factory (agents are not shared)
+3. Each task owns its agent's lifecycle via context manager
+4. Example:
    ```python
    # Old (BaseTask with ClaudeClient)
    async def execute(self):
@@ -465,8 +552,7 @@ class AgentFactory:
        async with self.agent_factory.create_agent(
            model=resolve_model("sonnet")
        ) as agent:
-           await agent.query(prompt)
-           result = await agent.receive_response()
+           result = await agent.query(prompt)
    ```
 
 ### Phase 3: Update Orchestrator
@@ -502,8 +588,7 @@ class AgentFactory:
 ```python
 async with agent_factory.create_agent() as agent:
     # Agent connected
-    await agent.query("Hello")
-    response = await agent.receive_response()
+    response = await agent.query("Hello")
     # Agent automatically disconnected
 ```
 
@@ -531,12 +616,10 @@ async with factory.create_agent(
 ```python
 async with factory.create_agent() as agent:
     # First question
-    await agent.query("What is the capital of France?")
-    response1 = await agent.receive_response()
+    response1 = await agent.query("What is the capital of France?")
 
     # Follow-up (Claude remembers context!)
-    await agent.query("What's the population?")
-    response2 = await agent.receive_response()
+    response2 = await agent.query("What's the population?")
 ```
 
 ### 6. Testability
@@ -575,8 +658,7 @@ self.track_tokens(response)
 async with self.agent_factory.create_agent(
     model=resolve_model("sonnet")
 ) as agent:
-    await agent.query(prompt)
-    result = await agent.receive_response()
+    result = await agent.query(prompt)
     # Metrics automatically tracked
 ```
 
@@ -589,59 +671,55 @@ async with self.agent_factory.create_agent(
 
 ---
 
-## Open Questions
+## Design Decisions
 
-### 1. Should Agent support one-shot mode?
+### 1. One-shot mode
 
-**Option A:** Agent always connects/disconnects (current design)
+**Decision: No convenience method.** Always use async context manager, even for single queries.
+
 ```python
 async with factory.create_agent() as agent:
-    await agent.query("one shot")
-    result = await agent.receive_response()
+    result = await agent.query("one shot")
 ```
 
-**Option B:** Add convenience method for one-shot
-```python
-result = await factory.query_once("one shot", model="sonnet")
-```
+Rationale: Consistent API, explicit resource management, no special cases.
 
-**Recommendation:** Start with Option A (purity), add Option B if needed.
+### 2. Retry logic
 
-### 2. Should we keep retry logic?
+**Decision: Agent implements retries.** Agent includes exponential backoff retry logic for transient failures.
 
-Current `ClaudeClient` has exponential backoff retry logic. Should `Agent` inherit this?
+Rationale: Provides consistent retry behavior regardless of SDK implementation details.
 
-**Option A:** Agent does retries (duplicates SDK retry logic)
-**Option B:** Rely on SDK's internal retries
-**Option C:** Factory-level retry wrapper
+### 3. Streaming input
 
-**Recommendation:** Option B (SDK handles it), add Option C if needed.
+**Decision: Not supported (YAGNI).** Agent.query() accepts `str` only.
 
-### 3. How to handle streaming input?
-
-ClaudeSDKClient supports streaming input via `AsyncIterable[dict]`. Should Agent expose this?
-
-**Option A:** Agent.query() accepts `str | AsyncIterable[dict]`
-**Option B:** Separate `Agent.stream_query()` method
-**Option C:** Don't expose (YAGNI)
-
-**Recommendation:** Option C initially (epic doesn't use streaming input).
+Rationale: Epic doesn't use streaming input. Add later if needed.
 
 ---
 
 ## Implementation Checklist
 
-- [ ] Create `agent_metrics.py` with `AgentMetrics` class
-- [ ] Create type alias `AgentEvents = EventEmitter` in `event_emitter.py`
-- [ ] Create `agent_config.py` with `AgentConfig` class
-- [ ] Create `agent.py` with `Agent` class
-- [ ] Create `agent_factory.py` with `AgentFactory` class
-- [ ] Write unit tests for each class
+**Phase 1: New module `src/epic/agent/`**
+- [ ] Create `src/epic/agent/__init__.py` (exports public API)
+- [ ] Create `src/epic/agent/metrics.py` with `AgentMetrics`, `TokenMetrics`
+- [ ] Create `src/epic/agent/events.py` with `AgentEvents` class
+- [ ] Create `src/epic/agent/config.py` with `AgentConfig`
+- [ ] Create `src/epic/agent/agent.py` with `Agent`
+- [ ] Create `src/epic/agent/factory.py` with `AgentFactory`
+
+**Phase 2: Validation**
+- [ ] Syntax validation (imports resolve, no type errors)
+- [ ] Manual smoke test with real Claude interaction
+
+**Phase 3: Migration**
 - [ ] Update `BaseTask` to accept `AgentFactory`
 - [ ] Update all task types (`ExploreTask`, `ResearchTask`, `DesignTask`, `ImplementationTask`)
 - [ ] Update `Orchestrator` to create `AgentFactory`
 - [ ] Update `Replanner` to accept `AgentFactory`
-- [ ] Remove `claude_client.py`
+
+**Phase 4: Cleanup**
+- [ ] Remove `src/epic/claude/claude_client.py`
 - [ ] Update documentation
 
 ---
