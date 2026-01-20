@@ -320,11 +320,11 @@ class EpicApp(App):
 
     def on_state_updated(self, event: StateUpdated) -> None:
         summary = self.query_one("#summary", OverviewPanel)
-        if event.branch:
+        if event.branch is not None:
             summary.branch = event.branch
-        if event.problem:
+        if event.problem is not None:
             summary.problem = event.problem
-        if event.status:
+        if event.status is not None:
             summary.status = event.status
 
     def on_state_hydrate(self, event: StateHydrate) -> None:

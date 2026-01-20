@@ -156,26 +156,6 @@ available = 40 - 2 - (4 * child_depth) - extra_prefix_len
 
 ---
 
-### BUG-008: Overview Panel Shows "EPIC: --" Instead of Name
-
-**Severity**: MEDIUM
-**Location**: `tools/epic/tui/widgets.py:231,251`, `tools/epic/tui/app.py:321-328`
-
-**Symptom**: Overview displays "EPIC: --" instead of actual epic name/branch.
-
-**Root Cause**:
-```python
-branch_display = self._clamp_text(self.branch or '--', branch_max)
-```
-The `StateUpdated` event only sets branch if `event.branch` is truthy:
-```python
-if event.branch:
-    summary.branch = event.branch
-```
-If branch is empty/None initially, it never gets set.
-
----
-
 ### BUG-009: Overview String Clamping Doesn't Account for Terminal Width
 
 **Severity**: MEDIUM
@@ -251,7 +231,6 @@ This single task involves:
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-006 | MEDIUM | TUI Log | Tail mode broken after click |
 | BUG-007 | MEDIUM | TUI Tree | Text overflow/truncation |
-| BUG-008 | MEDIUM | TUI Overview | Epic name not shown |
 | BUG-009 | MEDIUM | TUI Overview | String overflow |
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
