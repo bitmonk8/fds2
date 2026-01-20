@@ -5,35 +5,6 @@ Session Analyzed: `.epic/logs/20260120_155849_e66c812d.md`
 
 ---
 
-## Critical Bugs
-
-### BUG-001: Failed Tasks Do Not Trigger Replanning
-
-**Severity**: CRITICAL
-**Location**: `tools/epic/orchestrator.py:456-471`, `tools/epic/state.py:172-186`
-
-**Symptom**: Tasks 1 and 2 are marked FAILED but replanning did not fix them. Task 3 started running with predecessors still failed.
-
-**Evidence from state.json**:
-- Task `28cf74f4` (Phase 1.1): status=FAILED, replan_count=0
-- Task `c87d4910` (Phase 1.2): status=FAILED, replan_count=0
-- Task `e8fa7121` (Phase 1.3): status=RUNNING
-
-**Evidence from logs** (line 2429):
-```
-WARNING: Task 28cf74f4... marked as producing findings but no NEW_*.md found
-```
-
-**Root Cause**:
-1. `_replan_on_failure()` requires `NEW_FINDINGS.md` or `NEW_DESIGN.md` to be produced by the failed task
-2. When the task fails without producing findings, the replanner has nothing to work with
-3. `get_next_pending_task()` only returns PENDING tasks, so FAILED tasks are skipped
-4. No mechanism exists to retry failed tasks or mark them for re-execution
-
-**Expected Behavior**: Failed tasks should trigger replanning or retry, not be silently skipped.
-
----
-
 ## High Severity Bugs
 
 ### BUG-003: Missing TUI Event Handlers for Task Progress Visibility
@@ -184,7 +155,6 @@ This single task involves:
 
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
-| BUG-001 | CRITICAL | Replanner/State | Failed tasks skipped, no retry |
 | BUG-003 | HIGH | TUI Events | No task progress visibility |
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-006 | MEDIUM | TUI Log | Tail mode broken after click |
@@ -198,6 +168,5 @@ This single task involves:
 
 ## Recommended Priority Fixes
 
-1. **BUG-001**: Implement proper failed task handling (retry mechanism or explicit user notification)
-2. **BUG-003**: Add missing event handlers for sub-phase progress
-3. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts
+1. **BUG-003**: Add missing event handlers for sub-phase progress
+2. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts

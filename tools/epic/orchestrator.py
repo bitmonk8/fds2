@@ -387,6 +387,9 @@ class Orchestrator:
                     # Trigger replanner on failure
                     await self._replan_on_failure(state, task, str(e))
 
+                    # BUG-001: Continue loop to retry task or process other tasks
+                    continue
+
             # All tasks completed
             state.current_task_id = None
             save_state(state, self.project_root)
@@ -475,17 +478,48 @@ class Orchestrator:
             raise
 
     async def _replan_on_failure(self, state: EpicState, failed_task: Task, error_message: str) -> None:
-        """Trigger replanner after task failure."""
+        """Trigger replanner after task failure.
+
+        BUG-001 fix: If replanner returns no modifications, retry the task
+        up to MAX_TASK_RETRY times before stopping the epic.
+        """
+        MAX_TASK_RETRY = 3
+
         self.emitter.activity_update("Task failed, replanning...")
         try:
             replanner = Replanner(state, self.project_root, self.agent_factory, self.emitter)
             # Replanner will assess failure and determine appropriate changes
-            await replanner.replan(failed_task)
+            modified = await replanner.replan(failed_task)
             save_state(state, self.project_root)
 
-            # Commit replanned state
-            await self._commit_replan_state(state, failed_task)
+            if modified:
+                # Replanner made changes, commit them
+                await self._commit_replan_state(state, failed_task)
+            else:
+                # BUG-001: No modifications made (no NEW_*.md found)
+                # Retry the task if under limit, otherwise stop
+                failed_task.retry_count += 1
+                if failed_task.retry_count < MAX_TASK_RETRY:
+                    self.emitter.log_message(
+                        "WARNING",
+                        f"Task {failed_task.id} failed without findings, "
+                        f"retry {failed_task.retry_count}/{MAX_TASK_RETRY}"
+                    )
+                    # Mark task as PENDING to retry on next loop iteration
+                    failed_task.status = TaskStatus.PENDING
+                    failed_task.update_timestamp()
+                    save_state(state, self.project_root)
+                else:
+                    self.emitter.log_message(
+                        "ERROR",
+                        f"Task {failed_task.id} failed {MAX_TASK_RETRY} times without recovery"
+                    )
+                    raise OrchestratorError(
+                        f"Task {failed_task.id} failed {MAX_TASK_RETRY} times: {error_message}"
+                    )
 
+        except OrchestratorError:
+            raise
         except Exception as e:
             self.emitter.log_message("ERROR", f"Replanning after failure failed: {e}")
             # Epic cannot proceed if replanning fails after task failure

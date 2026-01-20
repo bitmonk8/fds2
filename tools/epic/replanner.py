@@ -82,12 +82,15 @@ class Replanner:
         self.emitter = emitter
         self._replan_history: list[dict[str, Any]] = []
 
-    async def replan(self, completed_task: Task) -> None:
+    async def replan(self, completed_task: Task) -> bool:
         """
         Main entry point for replanning.
 
         Args:
             completed_task: Task that just completed and produced NEW_*.md files
+
+        Returns:
+            True if modifications were made, False if no NEW_*.md found
 
         Raises:
             ConvergenceError: If replanning exceeds limits or oscillates
@@ -114,7 +117,7 @@ class Replanner:
                 "WARNING",
                 f"Task {completed_task.id} marked as producing findings but no NEW_*.md found"
             )
-            return
+            return False
 
         # Build context for replanner
         context = self._build_context(completed_task)
@@ -144,6 +147,8 @@ class Replanner:
             f"{len(modifications.get('remove_tasks', []))} removed, "
             f"{len(modifications.get('modify_tasks', []))} modified"
         )
+
+        return True
 
     def _build_context(self, completed_task: Task) -> dict[str, Any]:
         """Build context for replanner invocation."""
