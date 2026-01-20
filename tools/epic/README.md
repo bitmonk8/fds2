@@ -39,6 +39,31 @@ Four task types replace traditional phase-based execution:
 
 **Implementation**: Execute code changes. May produce `FINDINGS.md` for discoveries (even on success).
 
+### Model Selection Strategy
+
+Each task type uses specific Claude models optimized for its purpose:
+
+| Task Type | Execute | Verify | Rationale |
+|-----------|---------|--------|-----------|
+| Explore | Sonnet | Sonnet | Efficient codebase navigation |
+| Research | Haiku | Haiku | Lightweight external lookups |
+| Design | Opus | Opus | Strongest reasoning for architecture |
+| Implementation | Sonnet | Opus | Cost-efficient coding, rigorous verification |
+
+**Implementation task model escalation**:
+
+The implementation task uses a verify/fix loop with model escalation:
+
+1. **Analysis phase**: Sonnet documents the solution approach
+2. **Implementation phase**: Sonnet executes code changes
+3. **Verification phase**: Opus performs independent requirement review
+4. **Fix attempts**: Escalate from Sonnet to Opus after first failure
+   - Attempt 1: Sonnet (efficient for simple fixes)
+   - Attempts 2+: Opus (complex issues need stronger reasoning)
+5. **Commit phase**: Haiku generates commit message (lightweight)
+
+This escalation strategy balances cost efficiency (Sonnet for straightforward work) with problem-solving capability (Opus for complex failures).
+
 ### Execution Model
 
 ```
@@ -53,7 +78,7 @@ Four task types replace traditional phase-based execution:
 
 ### The Replanner
 
-A dedicated AI agent that runs after any task producing `NEW_*.md` files:
+A dedicated Opus agent that runs after any task producing `NEW_*.md` files:
 
 **Inputs**:
 - Current task tree (full structure)
@@ -70,27 +95,33 @@ A dedicated AI agent that runs after any task producing `NEW_*.md` files:
 **Intent preservation**: The replanner propagates WHY context, negative cases, and anti-patterns from ancestors to descendants, ensuring subtasks remain aligned with original goals.
 
 **Convergence controls**:
-- Max 10 replans per task
-- Max 50 replans per epic
-- Oscillation detection: 3 consecutive similar replans fail the epic
+
+| Limit | Value | Purpose |
+|-------|-------|---------|
+| MAX_REPLAN_PER_TASK | 10 | Prevent infinite replan cycles on single task |
+| MAX_REPLAN_PER_EPIC | 50 | Total replan budget for entire epic |
+| Oscillation window | 3 | Consecutive similar replans trigger failure |
+| MAX_VERIFICATION_ATTEMPTS | 3 | Implementation fix attempts before task failure |
+| ESCALATION_THRESHOLD | 1 | Fix attempts before escalating to Opus model |
 
 ### Document Hierarchy
 
-Tasks have document directories in `.epic/`:
+Requirements document is written to project root. Task documents live in `.epic/`:
 
 ```
-.epic/
-├── local/                    # Gitignored (cache, temp files)
-├── REQUIREMENTS.md           # From interactive capture
-├── state.json                # Task tree and execution state
-└── root/
-    ├── FINDINGS.md           # Root-level exploration findings
-    ├── DESIGN.md             # Root-level design decisions
-    └── subtask-1/
-        ├── FINDINGS.md       # Subtask-specific findings
-        ├── DESIGN.md         # Subtask-specific design
-        └── subtask-1-1/
-            └── ...           # Further nesting
+project/
+├── epic_<slug>_requirements.md   # From interactive capture (project root)
+└── .epic/
+    ├── local/                    # Gitignored (cache, temp files)
+    ├── state.json                # Task tree and execution state
+    └── root/
+        ├── FINDINGS.md           # Root-level exploration findings
+        ├── DESIGN.md             # Root-level design decisions
+        └── subtask-1/
+            ├── FINDINGS.md       # Subtask-specific findings
+            ├── DESIGN.md         # Subtask-specific design
+            └── subtask-1-1/
+                └── ...           # Further nesting
 ```
 
 **Visibility rule**: A task sees documents from itself and all ancestors (parent chain). Never siblings.
@@ -120,10 +151,24 @@ All tasks are verified before completion:
 
 | Task Type | Verification |
 |-----------|--------------|
-| Explore | Agent review: Are findings useful? Complete? |
-| Research | Agent review: Is information relevant? Sufficient? |
-| Design | Agent review: Is approach sound? Addresses requirements? |
-| Implementation | `please build` + `please lint` + `please test` + Agent review |
+| Explore | Sonnet review: Are findings useful? Complete? |
+| Research | Haiku review: Is information relevant? Sufficient? |
+| Design | Opus review: Is approach sound? Addresses requirements? |
+| Implementation | Multi-stage verification loop (see below) |
+
+**Implementation verification loop**:
+
+```
+1. Quick build check (fail-fast)
+2. Opus requirement verification (independent review against task criteria)
+3. Full project verification: please build + please lint + please test
+4. If any step fails:
+   a. Generate fix with Sonnet (attempt 1) or Opus (attempts 2+)
+   b. Retry verification (max 3 attempts total)
+5. On success: Haiku generates commit message
+```
+
+Each verification attempt uses a fresh agent session for objectivity.
 
 ### Failure Handling
 
@@ -162,9 +207,14 @@ epic                     # Start new task (prompts for problem description)
 epic "problem desc"      # Start new task with inline problem description
 ```
 
-**Pre-TUI interactive capture**:
+**Pre-TUI interactive capture** (using Sonnet):
 1. Claude asks clarifying questions about the problem
-2. Generates requirements document with WHY, success criteria, anti-patterns
+2. Generates structured requirements document:
+   - **WHAT**: Problem/task description
+   - **WHY**: Motivation and business value
+   - **SUCCESS CRITERIA**: Verifiable completion conditions
+   - **NEGATIVE CASES**: Failure conditions (tests pass but task fails)
+   - **ANTI-PATTERNS**: What "technically correct but wrong" looks like
 3. Shows document for approval (yes/no/edit)
 4. Writes approved document to project root (e.g., `epic_add-feature_requirements.md`)
 
@@ -210,27 +260,29 @@ tools/epic/
 ├── documents.py         # Document management and visibility
 ├── replanner.py         # Replanner agent implementation
 ├── interactive.py       # Pre-TUI requirements capture
-├── claude_client.py     # Claude Agent SDK wrapper with streaming
+├── prompts.py           # Prompt templates for all task types
+├── model_config.py      # Model name resolution (sonnet/opus/haiku → model IDs)
 ├── event_emitter.py     # Event system interface
 ├── logging_emitter.py   # File logging implementation
 ├── logging_setup.py     # Logging configuration
+├── agent/               # Claude Agent SDK integration
+│   ├── factory.py       # AgentFactory - creates agent sessions
+│   ├── agent.py         # Agent wrapper with streaming support
+│   ├── config.py        # Agent configuration and options
+│   ├── events.py        # Agent event callbacks for TUI integration
+│   └── metrics.py       # Token usage tracking per model
 ├── tasks/               # Task type implementations
 │   ├── base.py          # Base task class
-│   ├── explore.py       # Explore task
-│   ├── research.py      # Research task
-│   ├── design.py        # Design task
-│   └── implementation.py # Implementation task
-├── prompts/             # Prompts by task type
-│   ├── explore.py
-│   ├── research.py
-│   ├── design.py
-│   ├── implementation.py
-│   ├── replanner.py
-│   └── verification.py
-└── tui/                 # Terminal User Interface
-    ├── app.py           # Textual application
-    ├── events.py        # TUI event types
-    └── widgets.py       # Custom widgets
+│   ├── explore.py       # Explore task (Sonnet)
+│   ├── research.py      # Research task (Haiku)
+│   ├── design.py        # Design task (Opus)
+│   └── implementation.py # Implementation task (Sonnet/Opus escalation)
+├── tui/                 # Terminal User Interface
+│   ├── app.py           # Textual application
+│   ├── events.py        # TUI event types
+│   └── widgets.py       # Custom widgets
+└── phases/              # DEPRECATED - legacy phase-based orchestration
+    └── setup.py         # Git branch setup (still used by orchestrator)
 ```
 
 ### Key Components
@@ -243,7 +295,9 @@ tools/epic/
 
 **state.py**: Task tree data structures, state serialization, task traversal utilities.
 
-**tasks/**: Each task type implements `execute()` and `verify()` methods with type-specific behavior.
+**agent/**: Claude Agent SDK integration layer. `AgentFactory` creates sessions with appropriate model and configuration. `metrics.py` tracks token usage (input/output/cached) per model type for cost analysis.
+
+**tasks/**: Each task type implements `execute()` and `verify()` methods with type-specific behavior and model selection.
 
 ## Dependencies
 
