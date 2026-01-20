@@ -96,6 +96,7 @@ class LoggingEmitter(EventEmitter):
 
     def claude_completed(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
@@ -103,7 +104,7 @@ class LoggingEmitter(EventEmitter):
         cached_tokens: int,
     ) -> None:
         seconds = duration_ms // 1000
-        _write_to_log(f"- `{_format_timestamp()}` Claude completed: ${cost_usd:.4f}, {seconds}s, {input_tokens}in/{output_tokens}out\n")
+        _write_to_log(f"- `{_format_timestamp()}` Claude completed ({model}): ${cost_usd:.4f}, {seconds}s, {input_tokens}in/{output_tokens}out/{cached_tokens}cached\n")
 
     def activity_update(self, message: str) -> None:
         _write_to_log(f"- {_format_timestamp()} {message}\n")
