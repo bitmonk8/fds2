@@ -212,6 +212,10 @@ class EpicApp(App):
                 await orchestrator.run(
                     self.problem_description or "",
                     requirements_doc_path=self.requirements_doc_path,
+                    initial_input_tokens=self._initial_input_tokens,
+                    initial_output_tokens=self._initial_output_tokens,
+                    initial_cached_tokens=self._initial_cached_tokens,
+                    initial_session_count=self._initial_session_count,
                 )
             # OrchestratorComplete is now emitted by orchestrator via emitter
         except Exception as e:

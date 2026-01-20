@@ -34,28 +34,6 @@ WARNING: Task 28cf74f4... marked as producing findings but no NEW_*.md found
 
 ---
 
-### BUG-002: Requirements Capture Metrics Not Persisted
-
-**Severity**: CRITICAL
-**Location**: `tools/epic/epic.py:107-112`, `tools/epic/tui/app.py:89-110`
-
-**Symptom**: Haiku model shows 0 sessions/0 tokens in state.json despite being actively used.
-
-**Evidence**:
-- Log shows: `16:07:54.911 Claude completed (claude-3-5-haiku-20241022): $0.0203, 3s, 3in/135out/0cached`
-- state.json shows: `"haiku": { "sessions": 0, "input_tokens": 0, ... }`
-
-**Root Cause**:
-1. Requirements capture phase creates its own `AgentMetrics()` instance in `interactive.py:65`
-2. Metrics are returned in `CapturedRequirements` dataclass (lines 299-310)
-3. `epic.py` extracts them as `initial_*` variables (lines 107-112)
-4. These values are stored in `EpicApp._initial_*` but **never transferred** to `state.agent_metrics`
-5. No code path exists to merge initial metrics into the persisted state
-
-**Impact**: Total session costs are underreported by entire requirements gathering phase.
-
----
-
 ## High Severity Bugs
 
 ### BUG-003: Missing TUI Event Handlers for Task Progress Visibility
@@ -207,7 +185,6 @@ This single task involves:
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
 | BUG-001 | CRITICAL | Replanner/State | Failed tasks skipped, no retry |
-| BUG-002 | CRITICAL | Metrics | Requirements phase costs lost |
 | BUG-003 | HIGH | TUI Events | No task progress visibility |
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-006 | MEDIUM | TUI Log | Tail mode broken after click |
@@ -222,6 +199,5 @@ This single task involves:
 ## Recommended Priority Fixes
 
 1. **BUG-001**: Implement proper failed task handling (retry mechanism or explicit user notification)
-2. **BUG-002**: Transfer initial metrics to state.agent_metrics before orchestration
-3. **BUG-003**: Add missing event handlers for sub-phase progress
-4. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts
+2. **BUG-003**: Add missing event handlers for sub-phase progress
+3. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts

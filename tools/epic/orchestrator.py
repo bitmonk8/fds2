@@ -97,10 +97,15 @@ class Orchestrator:
         self,
         problem_description: str | None = None,
         requirements_doc_path: str | None = None,
+        initial_input_tokens: int = 0,
+        initial_output_tokens: int = 0,
+        initial_cached_tokens: int = 0,
+        initial_session_count: int = 0,
     ) -> None:
         """Run a new epic from scratch.
 
         Requirements have already been captured in pre-TUI interactive session.
+        Initial token metrics from that session are passed here for persistence.
         """
         # Verify environment before starting
         self._verify_environment()
@@ -132,7 +137,11 @@ class Orchestrator:
         state = await self._create_initial_state(
             problem_description or "Epic task",
             requirements_doc_path,
-            branch_name
+            branch_name,
+            initial_input_tokens,
+            initial_output_tokens,
+            initial_cached_tokens,
+            initial_session_count,
         )
 
         # Create factory backed by state's metrics (persisted across resume)
@@ -172,8 +181,14 @@ class Orchestrator:
         problem_description: str,
         requirements_path: str,
         branch: str,
+        initial_input_tokens: int = 0,
+        initial_output_tokens: int = 0,
+        initial_cached_tokens: int = 0,
+        initial_session_count: int = 0,
     ) -> EpicState:
         """Create initial state with skeleton task tree.
+
+        Initial metrics from requirements capture (pre-TUI) are applied to state.
 
         Every epic starts with:
         1. Explore tasks (gather codebase context)
@@ -263,6 +278,12 @@ class Orchestrator:
             replan_count=0,
             branch=branch,
         )
+
+        # Apply initial metrics from requirements capture (uses Sonnet)
+        state.agent_metrics.sonnet.sessions = initial_session_count
+        state.agent_metrics.sonnet.input_tokens = initial_input_tokens
+        state.agent_metrics.sonnet.output_tokens = initial_output_tokens
+        state.agent_metrics.sonnet.cached_tokens = initial_cached_tokens
 
         return state
 
