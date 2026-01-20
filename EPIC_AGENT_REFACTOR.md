@@ -13,11 +13,79 @@ The current `ClaudeClient` class has accumulated technical debt:
 ## Dependencies
 
 This design depends on the **Claude Agent SDK** for Python:
+- Package: `claude-agent-sdk` (install via `pip install claude-agent-sdk`)
 - Documentation: https://platform.claude.com/docs/en/agent-sdk/python
-- Key classes: `ClaudeSDKClient`, `ClaudeAgentOptions`
-- Message types: `AssistantMessage`, `TextBlock`, `ToolUseBlock`, `ResultMessage`
 
-The Agent class wraps `ClaudeSDKClient` and assumes its streaming response API.
+### SDK API Reference
+
+**Imports:**
+```python
+from claude_agent_sdk import (
+    ClaudeSDKClient,
+    ClaudeAgentOptions,
+    AssistantMessage,
+    TextBlock,
+    ToolUseBlock,
+    ToolResultBlock,
+    ResultMessage,
+)
+```
+
+**ClaudeAgentOptions (relevant fields):**
+```python
+@dataclass
+class ClaudeAgentOptions:
+    cwd: str | Path | None = None
+    model: str | None = None
+    permission_mode: str | None = None  # "default" | "acceptEdits" | "plan" | "bypassPermissions"
+    allowed_tools: list[str] = field(default_factory=list)
+    max_turns: int | None = None
+    system_prompt: str | SystemPromptPreset | None = None
+```
+
+**ClaudeSDKClient methods:**
+```python
+class ClaudeSDKClient:
+    def __init__(self, options: ClaudeAgentOptions | None = None)
+    async def connect(self, prompt: str | None = None) -> None
+    async def query(self, prompt: str, session_id: str = "default") -> None  # Returns None!
+    async def receive_response(self) -> AsyncIterator[Message]  # Use this to get messages
+    async def interrupt(self) -> None
+    async def disconnect(self) -> None
+```
+
+**Critical SDK behavior:** `ClaudeSDKClient.query()` returns `None`. To receive messages, call `receive_response()` after `query()`.
+
+**Message types:**
+```python
+@dataclass
+class AssistantMessage:
+    content: list[ContentBlock]  # TextBlock | ToolUseBlock | ToolResultBlock
+    model: str
+
+@dataclass
+class TextBlock:
+    text: str
+
+@dataclass
+class ToolUseBlock:
+    id: str
+    name: str
+    input: dict[str, Any]
+
+@dataclass
+class ResultMessage:
+    duration_ms: int
+    duration_api_ms: int
+    is_error: bool
+    num_turns: int
+    session_id: str
+    total_cost_usd: float | None = None
+    usage: dict[str, Any] | None = None  # {"input_tokens": int, "output_tokens": int, "cache_read_input_tokens": int}
+    result: str | None = None
+```
+
+The Agent class wraps `ClaudeSDKClient` and uses `query()` + `receive_response()` for streaming.
 
 ---
 
@@ -114,6 +182,23 @@ class AgentMetrics:
 - `AgentEvents` - Emits/delegates events (used by Agent)
 - `EventEmitter` (existing) - Receives/handles events (rename to `EventReceiver` is out of scope)
 
+**Required EventEmitter interface (verified against `tools/epic/event_emitter.py`):**
+```python
+class EventEmitter(ABC):
+    @abstractmethod
+    def activity_update(self, message: str) -> None: ...
+    @abstractmethod
+    def log_message(self, level: str, message: str) -> None: ...
+    @abstractmethod
+    def stream_text(self, text: str) -> None: ...
+    @abstractmethod
+    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None: ...
+    @abstractmethod
+    def claude_started(self, prompt: str) -> None: ...
+    @abstractmethod
+    def claude_completed(self, cost_usd: float, duration_ms: int, input_tokens: int, output_tokens: int, cached_tokens: int) -> None: ...
+```
+
 ```python
 class AgentEvents:
     """Event delegator for Agent.
@@ -146,9 +231,9 @@ class AgentEvents:
         """Forward tool use event to receiver."""
         self._receiver.stream_tool_use(tool_name, tool_input, status)
 
-    def claude_started(self, preview: str) -> None:
+    def claude_started(self, prompt: str) -> None:
         """Forward claude started event to receiver."""
-        self._receiver.claude_started(preview)
+        self._receiver.claude_started(prompt)
 
     def claude_completed(
         self,
@@ -266,7 +351,7 @@ class Agent:
 
         Raises:
             RuntimeError: If not connected (use async with or call connect())
-            Exception: After max_retries exhausted for transient failures
+            SystemExit: On fatal errors (non-retryable failures)
         """
         if not self._connected:
             raise RuntimeError("Agent not connected. Use async with or call connect()")
@@ -274,32 +359,62 @@ class Agent:
         import time
 
         # Emit start event
-        preview = prompt[:100] + "..." if len(prompt) > 100 else prompt
-        self._config.events.claude_started(preview)
+        self._config.events.claude_started(prompt)
 
         start_time = time.time()
 
         # Send query and receive response with retry
-        full_result = await self._retry_with_backoff(
-            lambda: self._execute_query(prompt),
-            "query"
-        )
+        try:
+            full_result, metrics = await self._retry_with_backoff(
+                lambda: self._execute_query(prompt),
+                "query"
+            )
+        except Exception as e:
+            # Fatal error - emit event and terminate
+            duration_ms = int((time.time() - start_time) * 1000)
+            self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
+            self._config.events.claude_completed(0.0, duration_ms, 0, 0, 0)
+            import sys
+            sys.exit(f"Agent fatal error: {e}. See logs for details.")
 
         duration_ms = int((time.time() - start_time) * 1000)
 
-        # Note: Metrics are recorded inside _execute_query after streaming completes
+        # Record metrics
+        self._config.metrics.record_invocation(
+            metrics["input_tokens"],
+            metrics["output_tokens"],
+            metrics["cached_tokens"],
+            metrics["cost_usd"],
+        )
+
+        # Emit completion event
+        self._config.events.claude_completed(
+            metrics["cost_usd"],
+            duration_ms,
+            metrics["input_tokens"],
+            metrics["output_tokens"],
+            metrics["cached_tokens"],
+        )
+
         return full_result
 
-    async def _execute_query(self, prompt: str) -> str:
-        """Execute query and stream response (internal, called by retry logic)."""
+    async def _execute_query(self, prompt: str) -> tuple[str, dict]:
+        """Execute query and stream response (internal, called by retry logic).
+
+        Returns:
+            Tuple of (result_text, metrics_dict)
+        """
         full_result = ""
         input_tokens = 0
         output_tokens = 0
         cached_tokens = 0
         cost_usd = 0.0
 
-        # Send query and stream response
-        async for message in self._client.query(prompt):
+        # Send query (returns None - must use receive_response())
+        await self._client.query(prompt)
+
+        # Stream response
+        async for message in self._client.receive_response():
             # Handle different message types
             if isinstance(message, AssistantMessage):
                 for block in message.content:
@@ -323,24 +438,14 @@ class Agent:
                 if message.total_cost_usd:
                     cost_usd = message.total_cost_usd
 
-        # Record metrics
-        self._config.metrics.record_invocation(
-            input_tokens,
-            output_tokens,
-            cached_tokens,
-            cost_usd,
-        )
+        metrics = {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "cached_tokens": cached_tokens,
+            "cost_usd": cost_usd,
+        }
 
-        # Emit completion event
-        self._config.events.claude_completed(
-            cost_usd,
-            0,  # duration tracked at higher level
-            input_tokens,
-            output_tokens,
-            cached_tokens,
-        )
-
-        return full_result
+        return full_result, metrics
 
     async def _retry_with_backoff(self, operation, operation_name: str) -> Any:
         """Execute operation with exponential backoff retry.
@@ -696,21 +801,43 @@ Rationale: Provides consistent retry behavior regardless of SDK implementation d
 
 Rationale: Epic doesn't use streaming input. Add later if needed.
 
+### 4. Error handling
+
+**Decision: Fatal errors terminate the application.**
+
+On non-retryable errors:
+1. Emit `log_message("ERROR", ...)` with error details
+2. Emit `claude_completed(...)` with zero metrics to ensure event stream is consistent
+3. Call `sys.exit()` with short error message referring to logs
+
+Rationale: Epic tasks should not silently fail or partially succeed. A fatal agent error indicates a fundamental problem (auth failure, invalid config, SDK error) that cannot be recovered. Terminating immediately with clear logs is preferable to propagating exceptions that may be caught incorrectly.
+
+### 5. Thread safety
+
+**Decision: Not thread-safe (single-threaded by design).**
+
+`AgentMetrics` uses simple integer/float operations without locking. This is acceptable because epic executes tasks sequentially in a single thread.
+
+Rationale: Adding thread safety would add complexity for no benefit. Epic's orchestrator runs one task at a time.
+
 ---
 
 ## Implementation Checklist
 
-**Phase 1: New module `src/epic/agent/`**
-- [ ] Create `src/epic/agent/__init__.py` (exports public API)
-- [ ] Create `src/epic/agent/metrics.py` with `AgentMetrics`, `TokenMetrics`
-- [ ] Create `src/epic/agent/events.py` with `AgentEvents` class
-- [ ] Create `src/epic/agent/config.py` with `AgentConfig`
-- [ ] Create `src/epic/agent/agent.py` with `Agent`
-- [ ] Create `src/epic/agent/factory.py` with `AgentFactory`
+**Phase 1: New module `tools/epic/agent/`**
+- [ ] Create `tools/epic/agent/__init__.py` (exports public API)
+- [ ] Create `tools/epic/agent/metrics.py` with `AgentMetrics`, `TokenMetrics`
+- [ ] Create `tools/epic/agent/events.py` with `AgentEvents` class
+- [ ] Create `tools/epic/agent/config.py` with `AgentConfig`
+- [ ] Create `tools/epic/agent/agent.py` with `Agent`
+- [ ] Create `tools/epic/agent/factory.py` with `AgentFactory`
 
 **Phase 2: Validation**
-- [ ] Syntax validation (imports resolve, no type errors)
+- [ ] Python syntax validation: `python -m py_compile tools/epic/agent/*.py`
+- [ ] Import validation: `python -c "from tools.epic.agent import Agent, AgentFactory, AgentConfig, AgentMetrics, AgentEvents"`
 - [ ] Manual smoke test with real Claude interaction
+
+**Note:** Epic is single-threaded. No thread safety considerations required for `AgentMetrics`.
 
 **Phase 3: Migration**
 - [ ] Update `BaseTask` to accept `AgentFactory`
@@ -719,7 +846,7 @@ Rationale: Epic doesn't use streaming input. Add later if needed.
 - [ ] Update `Replanner` to accept `AgentFactory`
 
 **Phase 4: Cleanup**
-- [ ] Remove `src/epic/claude/claude_client.py`
+- [ ] Remove `tools/epic/claude/claude_client.py`
 - [ ] Update documentation
 
 ---
