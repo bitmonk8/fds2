@@ -55,14 +55,23 @@ class Agent:
         self._config.events.log_message("DEBUG", "Creating Claude SDK client...")
 
         # Build SDK options from config
-        options = ClaudeAgentOptions(
-            cwd=str(self._config.project_root),
-            model=self._config.model,
-            permission_mode=self._config.permission_mode,
-            allowed_tools=self._config.allowed_tools,
-            max_turns=self._config.max_turns,
-            system_prompt=self._config.system_prompt,
-        )
+        # Only include non-None values to let SDK use its defaults
+        kwargs = {
+            "cwd": str(self._config.project_root),
+            "permission_mode": self._config.permission_mode,
+        }
+
+        # Only add optional parameters if explicitly set
+        if self._config.model is not None:
+            kwargs["model"] = self._config.model
+        if self._config.allowed_tools is not None:
+            kwargs["allowed_tools"] = self._config.allowed_tools
+        if self._config.max_turns is not None:
+            kwargs["max_turns"] = self._config.max_turns
+        if self._config.system_prompt is not None:
+            kwargs["system_prompt"] = self._config.system_prompt
+
+        options = ClaudeAgentOptions(**kwargs)
 
         # Add output_format if configured (for structured output)
         if self._config.output_format:
