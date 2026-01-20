@@ -613,9 +613,15 @@ class LogPanel(Widget):
         return f"{minutes:02d}:{seconds:02d}"
 
     def _maybe_auto_scroll(self) -> None:
-        """Scroll to bottom if auto-scroll is enabled."""
+        """Scroll to bottom if auto-scroll is enabled, or re-enable if user is at bottom."""
+        log = self._get_log()
+        if not self._auto_scroll:
+            # Re-engage tail mode if user has scrolled back to bottom
+            # Use small tolerance (5 lines) to handle edge cases
+            at_bottom = log.scroll_y >= log.max_scroll_y - 5
+            if at_bottom:
+                self._auto_scroll = True
         if self._auto_scroll:
-            log = self._get_log()
             log.scroll_end(animate=False)
 
     def add_anchor(self, key: str) -> None:

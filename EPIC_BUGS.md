@@ -33,21 +33,6 @@ Session Analyzed: `.epic/logs/20260120_155849_e66c812d.md`
 
 ## Medium Severity Bugs
 
-### BUG-006: Tail Mode Doesn't Re-engage After User Interaction
-
-**Severity**: MEDIUM
-**Location**: `tools/epic/tui/widgets.py:615-637`
-
-**Symptom**: Tail feature doesn't follow in the log view after clicking a task.
-
-**Root Cause**:
-1. `enable_tail_mode()` sets `_auto_scroll = True`
-2. User click calls `scroll_to_anchor()` which sets `_auto_scroll = False`
-3. No automatic re-engagement of tail mode during subsequent log updates
-4. User must manually press 't' to re-enable
-
----
-
 ### BUG-007: Task Tree Text Width Calculation Incorrect
 
 **Severity**: MEDIUM
@@ -135,7 +120,6 @@ This single task involves:
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
-| BUG-006 | MEDIUM | TUI Log | Tail mode broken after click |
 | BUG-007 | MEDIUM | TUI Tree | Text overflow/truncation |
 | BUG-009 | MEDIUM | TUI Overview | String overflow |
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
