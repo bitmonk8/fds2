@@ -83,7 +83,7 @@ async def run_interactive_capture(
 
     # Create single agent for entire conversation
     try:
-        agent = agent_factory.create_agent(model=resolve_model("haiku"))
+        agent = agent_factory.create_agent(model=resolve_model("sonnet"))
         await agent.connect()
     except Exception as e:
         console.print(f"[red]Failed to create agent: {e}[/red]")
