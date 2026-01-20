@@ -142,6 +142,9 @@ class Orchestrator:
             events=self.agent_events,
         )
 
+        # Hydrate TUI with initial task tree
+        self._emit_hydration(state)
+
         save_state(state, self.project_root)
         await self._run_from_state(state)
 
