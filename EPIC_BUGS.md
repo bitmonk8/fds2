@@ -7,27 +7,6 @@ Session Analyzed: `.epic/logs/20260120_155849_e66c812d.md`
 
 ## High Severity Bugs
 
-### BUG-003: Missing TUI Event Handlers for Task Progress Visibility
-
-**Severity**: HIGH
-**Location**: `tools/epic/tui/app.py`
-
-**Symptom**: No visibility into what implementation tasks are doing (build, test, review phases).
-
-**Root Cause**: Events are defined in `events.py` but handlers are missing in `app.py`:
-- `ExecuteSubPhaseStarted` (events.py:174) - no handler
-- `ExecuteSubPhaseCompleted` (events.py:183) - no handler
-- `VerifyStepStarted` (events.py:194) - no handler
-- `VerifyStepCompleted` (events.py:203) - no handler
-- `ParentVerifyStarted` (events.py:297) - no handler
-- `ParentVerifyCompleted` (events.py:307) - no handler
-- `PlanningSubtask` (events.py:320) - no handler
-- `SubtasksReady` (events.py:339) - no handler
-
-**Impact**: TUI shows tasks as "running" but provides no detail about analyze/implement/verify/commit sub-phases.
-
----
-
 ### BUG-005: Task Naming Uses Phase Numbers Instead of Hierarchy
 
 **Severity**: HIGH
@@ -155,7 +134,6 @@ This single task involves:
 
 | Bug ID | Severity | Component | Impact |
 |--------|----------|-----------|--------|
-| BUG-003 | HIGH | TUI Events | No task progress visibility |
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-006 | MEDIUM | TUI Log | Tail mode broken after click |
 | BUG-007 | MEDIUM | TUI Tree | Text overflow/truncation |
@@ -168,5 +146,4 @@ This single task involves:
 
 ## Recommended Priority Fixes
 
-1. **BUG-003**: Add missing event handlers for sub-phase progress
-2. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts
+1. **BUG-005**: Add task description post-processing or enforce naming conventions in prompts

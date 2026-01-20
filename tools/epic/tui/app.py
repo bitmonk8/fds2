@@ -24,16 +24,24 @@ from .events import (
     ClaudeStreamText,
     ClaudeStreamToolUse,
     ExceptionLogged,
+    ExecuteSubPhaseCompleted,
+    ExecuteSubPhaseStarted,
     LogMessage,
     OrchestratorComplete,
+    ParentVerifyCompleted,
+    ParentVerifyStarted,
+    PlanningSubtask,
     ReplanStarted,
     ReplanCompleted,
     StateHydrate,
     StateUpdated,
     SubprocessCompleted,
+    SubtasksReady,
     TaskStarted,
     TaskCompleted,
     TaskTreeUpdated,
+    VerifyStepCompleted,
+    VerifyStepStarted,
 )
 from .widgets import OverviewPanel, PlanPanel, LogPanel
 from ..state import cleanup_state_file
@@ -451,3 +459,55 @@ class EpicApp(App):
         """Toggle expanded metrics view."""
         overview = self.query_one("#summary", OverviewPanel)
         overview.expanded = not overview.expanded
+
+    def on_execute_sub_phase_started(self, event: ExecuteSubPhaseStarted) -> None:
+        """Handle execute sub-phase start (analyze, implement, verify, commit)."""
+        worklog = self.query_one("#worklog", LogPanel)
+        phase_label = event.sub_phase.capitalize()
+        worklog.add_activity(f"→ {phase_label}")
+
+    def on_execute_sub_phase_completed(self, event: ExecuteSubPhaseCompleted) -> None:
+        """Handle execute sub-phase completion."""
+        worklog = self.query_one("#worklog", LogPanel)
+        phase_label = event.sub_phase.capitalize()
+        status = "✓" if event.success else "✗"
+        seconds = event.duration_ms // 1000
+        worklog.add_activity(f"  {status} {phase_label} [{seconds}s]")
+
+    def on_verify_step_started(self, event: VerifyStepStarted) -> None:
+        """Handle verification step start (Build, Lint, Test)."""
+        worklog = self.query_one("#worklog", LogPanel)
+        worklog.add_activity(f"  ▸ {event.step_name}...")
+
+    def on_verify_step_completed(self, event: VerifyStepCompleted) -> None:
+        """Handle verification step completion."""
+        worklog = self.query_one("#worklog", LogPanel)
+        status = "✓" if event.success else "✗"
+        seconds = event.duration_ms // 1000
+        worklog.add_activity(f"    {status} {event.step_name} [{seconds}s]")
+
+    def on_parent_verify_started(self, event: ParentVerifyStarted) -> None:
+        """Handle parent task verification start."""
+        worklog = self.query_one("#worklog", LogPanel)
+        worklog.add_activity(f"Verifying parent [{event.attempt}/{event.max_attempts}]...")
+
+    def on_parent_verify_completed(self, event: ParentVerifyCompleted) -> None:
+        """Handle parent task verification completion."""
+        worklog = self.query_one("#worklog", LogPanel)
+        result_map = {
+            "OBJECTIVES_MET": "✓ Objectives met",
+            "GAPS_ADDRESSABLE": f"⚠ {event.gaps_count} gaps found",
+            "GAPS_UNADDRESSABLE": "✗ Unaddressable gaps",
+        }
+        msg = result_map.get(event.result, event.result)
+        worklog.add_activity(f"  {msg}")
+
+    def on_planning_subtask(self, event: PlanningSubtask) -> None:
+        """Handle subtask planning phase."""
+        worklog = self.query_one("#worklog", LogPanel)
+        worklog.add_activity(f"Planning [{event.index}/{event.total}]: {event.description[:50]}...")
+
+    def on_subtasks_ready(self, event: SubtasksReady) -> None:
+        """Handle subtasks ready for execution."""
+        worklog = self.query_one("#worklog", LogPanel)
+        worklog.add_activity(f"Ready: {len(event.subtasks)} subtasks planned")
