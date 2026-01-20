@@ -325,7 +325,7 @@ State file (`state.json`) tracks:
 - Token usage metrics
 - Replan count
 
-**Schema version**: Current version is 2. Incompatible versions fail with clear error.
+**Schema version**: Current version is 3. Incompatible versions fail with clear error.
 
 ## Troubleshooting
 

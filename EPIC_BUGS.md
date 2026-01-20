@@ -240,19 +240,6 @@ This single task involves:
 
 ---
 
-### BUG-013: Schema Version Mismatch in Documentation
-
-**Severity**: LOW
-**Location**: README.md vs state.json
-
-**Symptom**: Documentation inconsistent with implementation.
-
-**Evidence**:
-- README states "schema version is 2"
-- Actual state.json has `schema_version: 3`
-
----
-
 ### BUG-014: Keybindings Not Documented
 
 **Severity**: LOW
@@ -296,7 +283,6 @@ Failed screenshots are not visible unless DEBUG logging enabled.
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
 | BUG-012 | LOW | State | Infrequent metrics updates |
-| BUG-013 | LOW | Docs | Schema version mismatch |
 | BUG-014 | LOW | Docs | Missing keybinding docs |
 | BUG-015 | LOW | Screenshots | Silent failures |
 
