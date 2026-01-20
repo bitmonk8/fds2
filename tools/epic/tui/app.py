@@ -178,7 +178,7 @@ class EpicApp(App):
             self.save_screenshot(str(svg_path))
         except Exception as e:
             logger = logging.getLogger("epic")
-            logger.debug(f"Screenshot failed: {e}")
+            logger.warning(f"Screenshot failed: {e}")
 
     async def _run_orchestrator(self) -> None:
         """Run orchestrator asynchronously."""

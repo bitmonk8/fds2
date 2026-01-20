@@ -252,21 +252,6 @@ This single task involves:
 
 ---
 
-### BUG-015: Screenshot Failures Silently Logged
-
-**Severity**: LOW
-**Location**: `tools/epic/tui/app.py:172-181`
-
-**Root Cause**:
-```python
-except Exception as e:
-    logger.debug(f"Screenshot failed: {e}")  # DEBUG level, invisible
-```
-
-Failed screenshots are not visible unless DEBUG logging enabled.
-
----
-
 ## Summary Table
 
 | Bug ID | Severity | Component | Impact |
@@ -284,7 +269,6 @@ Failed screenshots are not visible unless DEBUG logging enabled.
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
 | BUG-012 | LOW | State | Infrequent metrics updates |
 | BUG-014 | LOW | Docs | Missing keybinding docs |
-| BUG-015 | LOW | Screenshots | Silent failures |
 
 ---
 
