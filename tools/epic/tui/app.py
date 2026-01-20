@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import traceback
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -35,6 +37,14 @@ from .events import (
 )
 from .widgets import OverviewPanel, PlanPanel, LogPanel
 from ..state import cleanup_state_file
+from ..logging_setup import get_current_log_path
+
+
+@dataclass
+class FatalError:
+    """Information about a fatal error that terminated epic."""
+    message: str
+    log_path: Optional[Path] = None
 
 
 class EpicApp(App):
@@ -104,6 +114,8 @@ class EpicApp(App):
         self._screenshot_counter: int = 0
         # Track if first meaningful content has appeared
         self._first_content_shown: bool = False
+        # Fatal error info (set when epic crashes, read after TUI exits)
+        self.fatal_error: Optional[FatalError] = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -203,12 +215,26 @@ class EpicApp(App):
                 )
             # OrchestratorComplete is now emitted by orchestrator via emitter
         except Exception as e:
-            # Orchestrator emits completion on handled failures, but catch unexpected
-            # crashes that happen before orchestrator can emit (e.g., import errors)
-            self.post_message(OrchestratorComplete(
-                success=False,
-                error=f"Unexpected crash: {e}"
-            ))
+            # Fatal error - log with full traceback, then exit TUI
+            tb = traceback.format_exception(type(e), e, e.__traceback__)
+            error_msg = f"{type(e).__name__}: {e}"
+
+            # Log to file with full traceback
+            emitter.exception_logged(
+                type(e).__name__,
+                str(e),
+                "Fatal error in orchestrator",
+                "".join(tb),
+            )
+
+            # Store fatal error info for printing after TUI exits
+            self.fatal_error = FatalError(
+                message=error_msg,
+                log_path=get_current_log_path(),
+            )
+
+            # Exit the TUI immediately
+            self.exit()
 
     # Event handlers
     def on_task_started(self, event: TaskStarted) -> None:

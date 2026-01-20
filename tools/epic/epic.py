@@ -122,6 +122,14 @@ def main() -> int:
         initial_session_count=initial_session_count,
     )
     app.run()
+
+    # Check for fatal error after TUI exits
+    if app.fatal_error:
+        print(f"\nepic: fatal error: {app.fatal_error.message}", file=sys.stderr)
+        if app.fatal_error.log_path:
+            print(f"See log for details: {app.fatal_error.log_path}", file=sys.stderr)
+        return 1
+
     return 0
 
 
