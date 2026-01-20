@@ -437,6 +437,24 @@ Create {subtask_count} subtasks that:
 4. Can each be completed in a single commit
 5. Have EXPLICIT verification criteria that can be checked programmatically
 
+SINGLE-COMMIT REQUIREMENT (CRITICAL):
+Each subtask must represent ONE atomic operation. If a task description contains multiple
+distinct actions, it must be split into separate subtasks.
+
+❌ BAD (compound task - multiple distinct operations):
+   "Add member declarations, convert implementations, and update call sites"
+   This is 3 separate commits disguised as one task.
+
+✅ GOOD (atomic tasks):
+   1. "Add member function declarations to header"
+   2. "Convert freestanding implementations to member functions"
+   3. "Update call sites to use member functions"
+
+Red flags that indicate a compound task needing split:
+- Multiple action verbs joined by "and", "then", or commas
+- Phrase "...and update all..." or "...then remove..."
+- More than one file type being modified (headers AND implementations AND call sites)
+
 TITLE STYLE (critical for narrow UI display):
 - Keep titles under 50 characters
 - Use action verbs: "Add", "Fix", "Implement", "Update", "Remove"
