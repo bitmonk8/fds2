@@ -501,12 +501,11 @@ Return your response as structured JSON matching the schema provided."""
             replan_count=0,
         )
 
-        # Add to state temporarily to compute document path
+        # Add to state and parent's children before computing document path
+        # (create_task_document_path needs task in parent.children for sibling index)
         self.state.tasks[task_id] = task
-        task.document_path = create_task_document_path(self.state, task)
-
-        # Add to parent's children
         parent.children.append(task_id)
+        task.document_path = create_task_document_path(self.state, task)
 
         self.emitter.log_message("DEBUG", f"Added task: {task_id} - {description}")
 
