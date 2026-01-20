@@ -191,9 +191,9 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 
 Be precise and actionable."""
 
-        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
-        self.track_tokens(response)
-        return response.result
+        async with self.agent_factory.create_agent(model=resolve_model("sonnet")) as agent:
+            result = await agent.query(prompt)
+        return result
 
     async def _implement(self, solution_document: str) -> str:
         """Execute implementation according to plan.
@@ -231,9 +231,8 @@ IMPLEMENTATION_SUMMARY:
 <summary of what was implemented>
 """
 
-        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
-        self.track_tokens(response)
-        result = response.result
+        async with self.agent_factory.create_agent(model=resolve_model("sonnet")) as agent:
+            result = await agent.query(prompt)
 
         # Check if discoveries were made
         if "DISCOVERIES:" in result:
@@ -334,9 +333,8 @@ FAILED: <list of unsatisfied/unverified requirements and what's missing>
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
-        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("opus"))
-        self.track_tokens(response)
-        result = response.result
+        async with self.agent_factory.create_agent(model=resolve_model("opus")) as agent:
+            result = await agent.query(prompt)
 
         if "VERIFIED" in result.upper():
             return True, None
@@ -419,9 +417,9 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 
 After fixing, summarize what was changed."""
 
-        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model(model))
-        self.track_tokens(response)
-        return response.result
+        async with self.agent_factory.create_agent(model=resolve_model(model)) as agent:
+            result = await agent.query(prompt)
+        return result
 
     async def _commit(self, implementation_summary: str) -> str:
         """Generate commit message and perform commit.
@@ -445,9 +443,9 @@ RESPONSE FORMAT:
 COMMIT_MESSAGE:
 <the commit message>"""
 
-        response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("haiku"))
-        self.track_tokens(response)
-        commit_message = self._parse_commit_message(response.result)
+        async with self.agent_factory.create_agent(model=resolve_model("haiku")) as agent:
+            result = await agent.query(prompt)
+        commit_message = self._parse_commit_message(result)
 
         # Perform commit
         return self._perform_commit(commit_message)

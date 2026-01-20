@@ -1,0 +1,37 @@
+"""Configuration for agent instances."""
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from tools.epic.agent.metrics import AgentMetrics
+from tools.epic.agent.events import AgentEvents
+
+
+@dataclass
+class AgentConfig:
+    """Configuration for agent instances."""
+
+    project_root: Path
+    metrics: AgentMetrics
+    events: AgentEvents
+    model: str | None = None
+
+    # Additional configuration options
+    permission_mode: str = "bypassPermissions"
+    allowed_tools: list[str] | None = None
+    max_turns: int | None = None
+    system_prompt: str | None = None
+
+    # Structured output configuration
+    # Format: {"type": "json_schema", "schema": {...}} or None for text output
+    output_format: dict | None = None
+
+    # Retry configuration
+    max_retries: int = 3
+    initial_retry_delay: float = 1.0  # seconds
+    max_retry_delay: float = 30.0  # seconds
+    retry_multiplier: float = 2.0
+
+    def with_overrides(self, **overrides) -> "AgentConfig":
+        """Create new config with overrides applied."""
+        return replace(self, **overrides)

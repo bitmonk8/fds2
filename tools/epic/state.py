@@ -10,6 +10,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 
+from tools.epic.agent.metrics import AgentMetrics
+
 
 class TaskType(Enum):
     """Task type determines execution behavior and verification."""
@@ -29,34 +31,6 @@ class TaskStatus(Enum):
 
 
 @dataclass
-class TokenMetrics:
-    """Token usage tracking."""
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cached_tokens: int = 0
-
-    def add(self, input_t: int, output_t: int, cached_t: int) -> None:
-        self.input_tokens += input_t
-        self.output_tokens += output_t
-        self.cached_tokens += cached_t
-
-    def to_dict(self) -> dict:
-        return {
-            "input_tokens": self.input_tokens,
-            "output_tokens": self.output_tokens,
-            "cached_tokens": self.cached_tokens,
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict) -> TokenMetrics:
-        return cls(
-            input_tokens=data.get("input_tokens", 0),
-            output_tokens=data.get("output_tokens", 0),
-            cached_tokens=data.get("cached_tokens", 0),
-        )
-
-
-@dataclass
 class Task:
     """Task in the execution tree."""
     id: str
@@ -69,7 +43,6 @@ class Task:
     verification_criteria: list[str]
     findings_produced: bool
     replan_count: int
-    token_metrics: TokenMetrics = field(default_factory=TokenMetrics)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
 
@@ -85,14 +58,12 @@ class Task:
             "verification_criteria": self.verification_criteria,
             "findings_produced": self.findings_produced,
             "replan_count": self.replan_count,
-            "token_metrics": self.token_metrics.to_dict(),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> Task:
-        token_metrics_data = data.get("token_metrics", {})
         return cls(
             id=data["id"],
             type=TaskType(data["type"]),
@@ -104,7 +75,6 @@ class Task:
             verification_criteria=data.get("verification_criteria", []),
             findings_produced=data.get("findings_produced", False),
             replan_count=data.get("replan_count", 0),
-            token_metrics=TokenMetrics.from_dict(token_metrics_data),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),
         )
@@ -124,7 +94,7 @@ class EpicState:
     current_task_id: Optional[str]
     replan_count: int
     branch: str
-    token_metrics: TokenMetrics = field(default_factory=TokenMetrics)
+    agent_metrics: AgentMetrics = field(default_factory=AgentMetrics)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
 
@@ -138,7 +108,7 @@ class EpicState:
             "current_task_id": self.current_task_id,
             "replan_count": self.replan_count,
             "branch": self.branch,
-            "token_metrics": self.token_metrics.to_dict(),
+            "agent_metrics": self.agent_metrics.to_dict(),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
@@ -149,7 +119,7 @@ class EpicState:
             task_id: Task.from_dict(task_data)
             for task_id, task_data in data["tasks"].items()
         }
-        token_metrics_data = data.get("token_metrics", {})
+        agent_metrics_data = data.get("agent_metrics", {})
         return cls(
             schema_version=data["schema_version"],
             task_id=data["task_id"],
@@ -159,7 +129,7 @@ class EpicState:
             current_task_id=data.get("current_task_id"),
             replan_count=data.get("replan_count", 0),
             branch=data["branch"],
-            token_metrics=TokenMetrics.from_dict(token_metrics_data),
+            agent_metrics=AgentMetrics.from_dict(agent_metrics_data),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),
         )
@@ -216,7 +186,7 @@ class EpicState:
         return _traverse(root)
 
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 
 
 def get_epic_dir(project_root: Path) -> Path:

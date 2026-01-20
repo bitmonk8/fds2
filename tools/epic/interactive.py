@@ -14,7 +14,7 @@ from rich.markdown import Markdown
 from rich.prompt import Prompt
 from rich.text import Text
 
-from .claude_client import ClaudeClient, ClaudeInvocationError
+from .agent import AgentFactory, AgentMetrics, AgentEvents
 from .model_config import resolve_model
 from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE, CAPTURE_REFINE
 
@@ -60,10 +60,17 @@ async def run_interactive_capture(
     ))
     console.print()
 
+    # Create agent factory with silent events (no receiver)
     try:
-        claude = ClaudeClient(project_root, emitter=None)
+        metrics = AgentMetrics()
+        events = AgentEvents()  # No receiver = silent mode
+        agent_factory = AgentFactory(
+            project_root=project_root,
+            metrics=metrics,
+            events=events,
+        )
     except Exception as e:
-        console.print(f"[red]Failed to initialize Claude client: {e}[/red]")
+        console.print(f"[red]Failed to initialize agent factory: {e}[/red]")
         return None
 
     # Choose initial prompt
@@ -72,149 +79,33 @@ async def run_interactive_capture(
     else:
         prompt = CAPTURE_GREETING
 
-    continue_session = False
     conversation_history: list[str] = []
 
-    # Token and session tracking
-    total_input_tokens = 0
-    total_output_tokens = 0
-    total_cached_tokens = 0
-    session_count = 0
+    # Create single agent for entire conversation
+    try:
+        agent = agent_factory.create_agent(model=resolve_model("haiku"))
+        await agent.connect()
+    except Exception as e:
+        console.print(f"[red]Failed to create agent: {e}[/red]")
+        return None
 
-    # Main conversation loop
-    while True:
-        # Show thinking indicator
-        with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
-            try:
-                response = await claude.invoke(prompt, continue_session=continue_session, model=resolve_model("haiku"))
-                session_count += 1
-            except ClaudeInvocationError as e:
-                console.print(f"[red]Claude error: {e}[/red]")
-                return None
-            except KeyboardInterrupt:
-                console.print("\n[yellow]Aborted by user.[/yellow]")
-                return None
-
-        # Track tokens
-        total_input_tokens += response.input_tokens
-        total_output_tokens += response.output_tokens
-        total_cached_tokens += response.cached_tokens
-
-        continue_session = True
-        result = response.result.strip()
-
-        # Check for finalization signal
-        if "READY_TO_FINALIZE" in result:
-            break
-
-        # Extract and display agent message
-        message = _parse_agent_message(result)
-        if message:
-            _display_agent_message(console, message)
-            conversation_history.append(f"Agent: {message}")
-
-            # Get user input
-            user_response = _get_user_input(console)
-            if user_response is None:  # User abort
-                return None
-
-            conversation_history.append(f"User: {user_response}")
-            prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
-        else:
-            # Unexpected format - show raw
-            _display_agent_message(console, result)
-            conversation_history.append(f"Agent: {result}")
-
-            user_response = _get_user_input(console)
-            if user_response is None:
-                return None
-
-            conversation_history.append(f"User: {user_response or 'Continue.'}")
-            prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
-
-    # Finalization: generate document
-    console.print()
-    with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
-        try:
-            response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True, model=resolve_model("haiku"))
-            session_count += 1
-        except ClaudeInvocationError as e:
-            console.print(f"[red]Claude error: {e}[/red]")
-            return None
-
-    # Track tokens from finalization
-    total_input_tokens += response.input_tokens
-    total_output_tokens += response.output_tokens
-    total_cached_tokens += response.cached_tokens
-
-    result = response.result.strip()
-    doc_content, filename = _parse_document(result)
-
-    if not doc_content:
-        # Parsing failed - retry with explicit format reminder
-        console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
-        retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
-        try:
-            response = await claude.invoke(retry_prompt, continue_session=True, model=resolve_model("haiku"))
-            session_count += 1
-            total_input_tokens += response.input_tokens
-            total_output_tokens += response.output_tokens
-            total_cached_tokens += response.cached_tokens
-            doc_content, filename = _parse_document(response.result.strip())
-        except (ClaudeInvocationError, KeyboardInterrupt):
-            pass  # Fall through to generate default filename
-
-        if not doc_content:
-            # Still failed - use raw result but warn user
-            console.print("[yellow]Warning: Using raw response as document content.[/yellow]")
-            doc_content = result
-
-    if not filename:
-        filename = _generate_filename(initial_problem or "requirements")
-
-    # Document approval loop
-    while True:
-        _display_document(console, doc_content, filename)
-
-        console.print("[yellow]Does this document match your intentions?[/yellow]")
-        approval = Prompt.ask(
-            "[green bold]You[/green bold]",
-            choices=["yes", "no", "y", "n"],
-            default="yes",
-        )
-
-        if approval in ("yes", "y"):
-            break
-
-        # User rejected - enter refinement conversation loop
-        console.print("[yellow]Please describe what needs to change:[/yellow]")
-        feedback = _get_user_input(console)
-        if feedback is None:
-            return None
-        if not feedback:
-            continue  # No feedback given, show document again
-
-        # Start refinement conversation with CAPTURE_REFINE
-        prompt = CAPTURE_REFINE.format(user_feedback=feedback)
-
-        # Refinement conversation loop (same structure as main conversation)
+    try:
+        # Main conversation loop
         while True:
+            # Show thinking indicator
             with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
                 try:
-                    response = await claude.invoke(prompt, continue_session=True, model=resolve_model("haiku"))
-                    session_count += 1
-                except ClaudeInvocationError as e:
-                    console.print(f"[red]Claude error: {e}[/red]")
+                    result = await agent.query(prompt)
+                except Exception as e:
+                    console.print(f"[red]Agent error: {e}[/red]")
+                    await agent.disconnect()
                     return None
                 except KeyboardInterrupt:
                     console.print("\n[yellow]Aborted by user.[/yellow]")
+                    await agent.disconnect()
                     return None
 
-            total_input_tokens += response.input_tokens
-            total_output_tokens += response.output_tokens
-            total_cached_tokens += response.cached_tokens
-
-            result = response.result.strip()
+            result = result.strip()
 
             # Check for finalization signal
             if "READY_TO_FINALIZE" in result:
@@ -224,98 +115,202 @@ async def run_interactive_capture(
             message = _parse_agent_message(result)
             if message:
                 _display_agent_message(console, message)
+                conversation_history.append(f"Agent: {message}")
 
+                # Get user input
                 user_response = _get_user_input(console)
-                if user_response is None:
+                if user_response is None:  # User abort
+                    await agent.disconnect()
                     return None
 
+                conversation_history.append(f"User: {user_response}")
                 prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
             else:
+                # Unexpected format - show raw
                 _display_agent_message(console, result)
+                conversation_history.append(f"Agent: {result}")
 
                 user_response = _get_user_input(console)
                 if user_response is None:
+                    await agent.disconnect()
                     return None
 
+                conversation_history.append(f"User: {user_response or 'Continue.'}")
                 prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
 
-        # Generate new document after refinement conversation
+        # Finalization: generate document
         console.print()
-        with console.status("[cyan]Regenerating requirements document...[/cyan]", spinner="dots"):
+        with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
             try:
-                response = await claude.invoke(CAPTURE_FINALIZE, continue_session=True, model=resolve_model("haiku"))
-                session_count += 1
-            except ClaudeInvocationError as e:
-                console.print(f"[red]Claude error: {e}[/red]")
+                result = await agent.query(CAPTURE_FINALIZE)
+            except Exception as e:
+                console.print(f"[red]Agent error: {e}[/red]")
+                await agent.disconnect()
                 return None
 
-        total_input_tokens += response.input_tokens
-        total_output_tokens += response.output_tokens
-        total_cached_tokens += response.cached_tokens
+        result = result.strip()
+        doc_content, filename = _parse_document(result)
 
-        result = response.result.strip()
-        new_doc_content, new_filename = _parse_document(result)
-
-        if new_doc_content:
-            doc_content = new_doc_content
-            if new_filename:
-                filename = new_filename
-        else:
-            # Parsing failed - log warning but don't save garbage
+        if not doc_content:
+            # Parsing failed - retry with explicit format reminder
             console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
-            # Retry once with explicit format reminder
             retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
             try:
-                response = await claude.invoke(retry_prompt, continue_session=True, model=resolve_model("haiku"))
-                session_count += 1
-                total_input_tokens += response.input_tokens
-                total_output_tokens += response.output_tokens
-                total_cached_tokens += response.cached_tokens
-                new_doc_content, new_filename = _parse_document(response.result.strip())
-                if new_doc_content:
-                    doc_content = new_doc_content
-                    if new_filename:
-                        filename = new_filename
-                else:
-                    console.print("[red]Failed to parse document after retry. Please try again.[/red]")
-            except (ClaudeInvocationError, KeyboardInterrupt):
-                console.print("[red]Failed to regenerate document.[/red]")
-        # Loop back to show new document for approval
+                retry_result = await agent.query(retry_prompt)
+                doc_content, filename = _parse_document(retry_result.strip())
+            except (Exception, KeyboardInterrupt):
+                pass  # Fall through to generate default filename
 
-    # Extract problem description from document or conversation
-    problem_description = initial_problem or _extract_title(doc_content)
-    if not problem_description and conversation_history:
-        for entry in conversation_history:
-            if entry.startswith("User: ") and len(entry) > 10:
-                problem_description = entry[6:].strip()[:200]
+            if not doc_content:
+                # Still failed - use raw result but warn user
+                console.print("[yellow]Warning: Using raw response as document content.[/yellow]")
+                doc_content = result
+
+        if not filename:
+            filename = _generate_filename(initial_problem or "requirements")
+
+        # Document approval loop
+        while True:
+            _display_document(console, doc_content, filename)
+
+            console.print("[yellow]Does this document match your intentions?[/yellow]")
+            approval = Prompt.ask(
+                "[green bold]You[/green bold]",
+                choices=["yes", "no", "y", "n"],
+                default="yes",
+            )
+
+            if approval in ("yes", "y"):
                 break
 
-    if not problem_description:
-        problem_description = "Task from interactive capture"
+            # User rejected - enter refinement conversation loop
+            console.print("[yellow]Please describe what needs to change:[/yellow]")
+            feedback = _get_user_input(console)
+            if feedback is None:
+                await agent.disconnect()
+                return None
+            if not feedback:
+                continue  # No feedback given, show document again
 
-    # Write document to file
-    doc_path = project_root / filename
-    doc_path.write_text(doc_content, encoding="utf-8")
+            # Start refinement conversation with CAPTURE_REFINE
+            prompt = CAPTURE_REFINE.format(user_feedback=feedback)
 
-    console.print()
-    console.print(f"[green]Requirements document written to:[/green] {filename}")
-    console.print()
-    console.print(Panel.fit(
-        "[bold green]Requirements captured successfully![/bold green]\n"
-        "[dim]Switching to TUI mode for execution...[/dim]",
-        border_style="green",
-    ))
-    console.print()
+            # Refinement conversation loop (same structure as main conversation)
+            while True:
+                with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
+                    try:
+                        result = await agent.query(prompt)
+                    except Exception as e:
+                        console.print(f"[red]Agent error: {e}[/red]")
+                        await agent.disconnect()
+                        return None
+                    except KeyboardInterrupt:
+                        console.print("\n[yellow]Aborted by user.[/yellow]")
+                        await agent.disconnect()
+                        return None
 
-    return CapturedRequirements(
-        problem_description=problem_description,
-        requirements_doc_path=filename,
-        doc_content=doc_content,
-        input_tokens=total_input_tokens,
-        output_tokens=total_output_tokens,
-        cached_tokens=total_cached_tokens,
-        session_count=session_count,
-    )
+                result = result.strip()
+
+                # Check for finalization signal
+                if "READY_TO_FINALIZE" in result:
+                    break
+
+                # Extract and display agent message
+                message = _parse_agent_message(result)
+                if message:
+                    _display_agent_message(console, message)
+
+                    user_response = _get_user_input(console)
+                    if user_response is None:
+                        await agent.disconnect()
+                        return None
+
+                    prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
+                else:
+                    _display_agent_message(console, result)
+
+                    user_response = _get_user_input(console)
+                    if user_response is None:
+                        await agent.disconnect()
+                        return None
+
+                    prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
+
+            # Generate new document after refinement conversation
+            console.print()
+            with console.status("[cyan]Regenerating requirements document...[/cyan]", spinner="dots"):
+                try:
+                    result = await agent.query(CAPTURE_FINALIZE)
+                except Exception as e:
+                    console.print(f"[red]Agent error: {e}[/red]")
+                    await agent.disconnect()
+                    return None
+
+            result = result.strip()
+            new_doc_content, new_filename = _parse_document(result)
+
+            if new_doc_content:
+                doc_content = new_doc_content
+                if new_filename:
+                    filename = new_filename
+            else:
+                # Parsing failed - log warning but don't save garbage
+                console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
+                # Retry once with explicit format reminder
+                retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
+                try:
+                    retry_result = await agent.query(retry_prompt)
+                    new_doc_content, new_filename = _parse_document(retry_result.strip())
+                    if new_doc_content:
+                        doc_content = new_doc_content
+                        if new_filename:
+                            filename = new_filename
+                    else:
+                        console.print("[red]Failed to parse document after retry. Please try again.[/red]")
+                except (Exception, KeyboardInterrupt):
+                    console.print("[red]Failed to regenerate document.[/red]")
+            # Loop back to show new document for approval
+
+        # Extract problem description from document or conversation
+        problem_description = initial_problem or _extract_title(doc_content)
+        if not problem_description and conversation_history:
+            for entry in conversation_history:
+                if entry.startswith("User: ") and len(entry) > 10:
+                    problem_description = entry[6:].strip()[:200]
+                    break
+
+        if not problem_description:
+            problem_description = "Task from interactive capture"
+
+        # Write document to file
+        doc_path = project_root / filename
+        doc_path.write_text(doc_content, encoding="utf-8")
+
+        console.print()
+        console.print(f"[green]Requirements document written to:[/green] {filename}")
+        console.print()
+        console.print(Panel.fit(
+            "[bold green]Requirements captured successfully![/bold green]\n"
+            "[dim]Switching to TUI mode for execution...[/dim]",
+            border_style="green",
+        ))
+        console.print()
+
+        # Get metrics from AgentMetrics
+        metrics_summary = metrics.get_summary()
+
+        return CapturedRequirements(
+            problem_description=problem_description,
+            requirements_doc_path=filename,
+            doc_content=doc_content,
+            input_tokens=metrics_summary["input_tokens"],
+            output_tokens=metrics_summary["output_tokens"],
+            cached_tokens=metrics_summary["cached_tokens"],
+            session_count=metrics_summary["session_count"],
+        )
+    finally:
+        # Ensure agent is disconnected
+        await agent.disconnect()
 
 
 def _display_agent_message(console: Console, message: str) -> None:

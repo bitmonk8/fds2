@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from ..state import EpicState, Task, TaskStatus
-from ..claude_client import ClaudeClient
+from ..agent import AgentFactory
 from ..event_emitter import EventEmitter
 
 
@@ -29,13 +29,13 @@ class BaseTask(ABC):
         state: EpicState,
         task: Task,
         project_root: Path,
-        claude_client: ClaudeClient,
+        agent_factory: AgentFactory,
         emitter: EventEmitter,
     ):
         self.state = state
         self.task = task
         self.project_root = project_root
-        self.claude_client = claude_client
+        self.agent_factory = agent_factory
         self.emitter = emitter
 
     @abstractmethod
@@ -69,15 +69,3 @@ class BaseTask(ABC):
         if req_path.exists():
             return req_path.read_text(encoding="utf-8")
         return ""
-
-    def track_tokens(self, response) -> None:
-        """Track token usage from ClaudeResponse.
-
-        Updates task.token_metrics with tokens from the response.
-        Orchestrator will aggregate these into state.token_metrics.
-        """
-        self.task.token_metrics.add(
-            response.input_tokens,
-            response.output_tokens,
-            response.cached_tokens,
-        )

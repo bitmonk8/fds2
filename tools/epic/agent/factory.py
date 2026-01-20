@@ -1,0 +1,102 @@
+"""Factory for creating Agent instances."""
+
+from pathlib import Path
+
+from tools.epic.agent.config import AgentConfig
+from tools.epic.agent.metrics import AgentMetrics
+from tools.epic.agent.events import AgentEvents
+from tools.epic.agent.agent import Agent
+
+
+class AgentFactory:
+    """Factory for creating Agent instances with dependency injection.
+
+    Example:
+        # Setup factory with defaults
+        metrics = AgentMetrics()
+        events = LoggingEmitter()
+        factory = AgentFactory(
+            project_root=Path("/project"),
+            metrics=metrics,
+            events=events,
+            default_model="claude-sonnet-4-5-20250929",
+        )
+
+        # Create agents with config overrides
+        async with factory.create_agent() as agent:
+            # Uses default model
+            await agent.query("Hello")
+
+        async with factory.create_agent(model="claude-opus-4-5") as agent:
+            # Uses Opus override
+            await agent.query("Complex task")
+    """
+
+    def __init__(
+        self,
+        project_root: Path,
+        metrics: AgentMetrics,
+        events: AgentEvents,
+        default_model: str | None = None,
+        default_permission_mode: str = "bypassPermissions",
+        default_allowed_tools: list[str] | None = None,
+    ):
+        """Initialize factory with default configuration.
+
+        Args:
+            project_root: Project working directory
+            metrics: Shared metrics instance for all agents
+            events: Shared event emitter for all agents
+            default_model: Default Claude model to use
+            default_permission_mode: Default permission mode
+            default_allowed_tools: Default allowed tools list
+        """
+        self._default_config = AgentConfig(
+            project_root=project_root,
+            metrics=metrics,
+            events=events,
+            model=default_model,
+            permission_mode=default_permission_mode,
+            allowed_tools=default_allowed_tools,
+        )
+
+    def create_agent(
+        self,
+        model: str | None = None,
+        permission_mode: str | None = None,
+        allowed_tools: list[str] | None = None,
+        max_turns: int | None = None,
+        system_prompt: str | None = None,
+        output_format: dict | None = None,
+    ) -> Agent:
+        """Create a new Agent instance with optional config overrides.
+
+        Args:
+            model: Override default model
+            permission_mode: Override permission mode
+            allowed_tools: Override allowed tools
+            max_turns: Override max turns
+            system_prompt: Override system prompt
+            output_format: Structured output format (e.g., {"type": "json_schema", "schema": {...}})
+
+        Returns:
+            Agent instance ready for use with async context manager
+        """
+        # Build config with overrides
+        overrides = {}
+        if model is not None:
+            overrides["model"] = model
+        if permission_mode is not None:
+            overrides["permission_mode"] = permission_mode
+        if allowed_tools is not None:
+            overrides["allowed_tools"] = allowed_tools
+        if max_turns is not None:
+            overrides["max_turns"] = max_turns
+        if system_prompt is not None:
+            overrides["system_prompt"] = system_prompt
+        if output_format is not None:
+            overrides["output_format"] = output_format
+
+        config = self._default_config.with_overrides(**overrides)
+
+        return Agent(config)

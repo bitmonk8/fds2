@@ -39,11 +39,11 @@ class ExploreTask(BaseTask):
             prompt = self._build_exploration_prompt(requirements, visible_docs)
 
             # Execute exploration session
-            response = await self.claude_client.invoke(prompt, continue_session=False, model=resolve_model("sonnet"))
-            self.track_tokens(response)
+            async with self.agent_factory.create_agent(model=resolve_model("sonnet")) as agent:
+                result = await agent.query(prompt)
 
             # Write NEW_FINDINGS.md first (before verification)
-            findings_content = self._format_findings(response.result)
+            findings_content = self._format_findings(result)
             write_document(
                 self.project_root,
                 self.task,
@@ -101,20 +101,16 @@ class ExploreTask(BaseTask):
             verification_prompt = self._build_verification_prompt(findings)
 
             # Ask agent to review findings (fresh session for objective evaluation)
-            response = await self.claude_client.invoke(
-                verification_prompt,
-                continue_session=False,
-                model=resolve_model("sonnet")
-            )
-            self.track_tokens(response)
+            async with self.agent_factory.create_agent(model=resolve_model("sonnet")) as agent:
+                result = await agent.query(verification_prompt)
 
             # Check response for approval
-            result = response.result.upper()
-            if "FINDINGS_VERIFIED" in result or "VERIFIED" in result:
+            result_upper = result.upper()
+            if "FINDINGS_VERIFIED" in result_upper or "VERIFIED" in result_upper:
                 return True, None
             else:
                 # Extract concern from response
-                concern = response.result.strip()
+                concern = result.strip()
                 return False, f"Findings incomplete or not useful: {concern}"
 
         except Exception as e:

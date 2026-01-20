@@ -11,16 +11,17 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from ..event_emitter import EventEmitter
 
-from ..claude_client import ClaudeClient
+from ..agent import AgentFactory
 from ..model_config import resolve_model
 from ..prompts import BRANCH_NAME
-from ..state import EpicState, Phase
+from ..state import EpicState
+# Phase enum removed - no longer used in task-based orchestration
 
 
 async def run_setup(
     state: EpicState,
     project_root: Path,
-    claude: ClaudeClient,
+    agent_factory: AgentFactory,
     emitter: "EventEmitter",
 ) -> None:
     """
@@ -35,7 +36,7 @@ async def run_setup(
     # Subtasks skip setup entirely - they run within parent's context
     if state.is_subtask():
         emitter.activity_update("Subtask: using parent branch")
-        state.phase = Phase.REQUIREMENTS
+        # state.phase = Phase.REQUIREMENTS  # Phase enum removed
         return
 
     # Root task: verify clean working directory
@@ -45,12 +46,12 @@ async def run_setup(
 
     # Root task: create branch using Claude-suggested name
     emitter.activity_update("Asking Claude for branch name...")
-    branch_name = await suggest_branch_name(state.problem.description, claude, emitter)
+    branch_name = await suggest_branch_name(state.problem.description, agent_factory, emitter)
     emitter.activity_update(f"Creating branch: {branch_name}")
 
     create_branch(branch_name, project_root, emitter)
     state.branch = branch_name
-    state.phase = Phase.REQUIREMENTS
+    # state.phase = Phase.REQUIREMENTS  # Phase enum removed
 
 
 def has_uncommitted_changes(project_root: Path, emitter: "EventEmitter") -> bool:
@@ -74,14 +75,16 @@ def has_uncommitted_changes(project_root: Path, emitter: "EventEmitter") -> bool
 
 async def suggest_branch_name(
     description: str,
-    claude: ClaudeClient,
+    agent_factory: AgentFactory,
     emitter: "EventEmitter",
 ) -> str:
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
-    response = await claude.invoke(prompt, continue_session=False, model=resolve_model("haiku"))
 
-    branch_name = parse_branch_name(response.result)
+    async with agent_factory.create_agent(model=resolve_model("haiku")) as agent:
+        result = await agent.query(prompt)
+
+    branch_name = parse_branch_name(result)
     if branch_name:
         return branch_name
 

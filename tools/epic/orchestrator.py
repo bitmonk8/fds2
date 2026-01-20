@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
-from .claude_client import ClaudeClient, ClaudeInvocationError, ErrorCategory
+from .agent import AgentFactory, AgentEvents
 from .event_emitter import EventEmitter
 from .logging_emitter import LoggingEmitter
 from .state import (
@@ -17,7 +17,6 @@ from .state import (
     Task,
     TaskType,
     TaskStatus,
-    TokenMetrics,
     load_state,
     save_state,
     cleanup_state_file,
@@ -53,7 +52,8 @@ class Orchestrator:
         self.user_input_fn = user_input_fn
         self.user_output_fn = user_output_fn
         self.emitter = emitter or LoggingEmitter()
-        self.claude = ClaudeClient(project_root, self.emitter)
+        self.agent_events = AgentEvents(self.emitter)
+        self.agent_factory: AgentFactory | None = None  # Created when state exists
         self._environment_verified = False
 
     def _verify_environment(self) -> None:
@@ -113,18 +113,33 @@ class Orchestrator:
         if has_uncommitted_changes(self.project_root, self.emitter):
             raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
 
+        # Create temporary factory for branch name suggestion (metrics not persisted)
+        from .agent import AgentMetrics
+        temp_factory = AgentFactory(
+            project_root=self.project_root,
+            metrics=AgentMetrics(),
+            events=self.agent_events,
+        )
+
         self.emitter.activity_update("Creating branch...")
-        branch_name = await suggest_branch_name(problem_description or "epic", self.claude, self.emitter)
+        branch_name = await suggest_branch_name(problem_description or "epic", temp_factory, self.emitter)
         create_branch(branch_name, self.project_root, self.emitter)
 
         # Ensure .epic/.gitignore exists
         ensure_epic_gitignore(self.project_root)
 
-        # Create initial state with task tree
+        # Create initial state with task tree (includes AgentMetrics)
         state = await self._create_initial_state(
             problem_description or "Epic task",
             requirements_doc_path,
             branch_name
+        )
+
+        # Create factory backed by state's metrics (persisted across resume)
+        self.agent_factory = AgentFactory(
+            project_root=self.project_root,
+            metrics=state.agent_metrics,
+            events=self.agent_events,
         )
 
         save_state(state, self.project_root)
@@ -135,6 +150,13 @@ class Orchestrator:
         state = load_state(self.project_root)
         if state is None:
             raise OrchestratorError("No state file found. Start a new epic instead.")
+
+        # Create factory backed by state's metrics (restored from persistence)
+        self.agent_factory = AgentFactory(
+            project_root=self.project_root,
+            metrics=state.agent_metrics,
+            events=self.agent_events,
+        )
 
         # Hydrate TUI with existing state before resuming
         self._emit_hydration(state)
@@ -279,23 +301,8 @@ class Orchestrator:
                     # Create appropriate task instance
                     task_instance = self._create_task_instance(state, task)
 
-                    # Track tokens before execution
-                    tokens_before = (
-                        self.claude.session_count,
-                        state.token_metrics.input_tokens,
-                        state.token_metrics.output_tokens,
-                        state.token_metrics.cached_tokens,
-                    )
-
-                    # Execute task
+                    # Execute task (metrics tracked automatically via shared AgentMetrics)
                     result = await task_instance.execute()
-
-                    # Aggregate task token metrics into state
-                    state.token_metrics.add(
-                        task.token_metrics.input_tokens,
-                        task.token_metrics.output_tokens,
-                        task.token_metrics.cached_tokens,
-                    )
 
                     # Update task status
                     task.status = result.status
@@ -363,7 +370,7 @@ class Orchestrator:
             # Final cleanup commit
             await self._final_cleanup(state)
 
-            # Emit completion
+            # Emit completion (metrics from state, persisted across resume)
             duration_ms = int(
                 (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
             )
@@ -371,11 +378,11 @@ class Orchestrator:
                 success=True,
                 error=None,
                 total_duration_ms=duration_ms,
-                total_cost_usd=self._estimate_cost(state.token_metrics),
-                input_tokens=state.token_metrics.input_tokens,
-                output_tokens=state.token_metrics.output_tokens,
-                cached_tokens=state.token_metrics.cached_tokens,
-                session_count=self.claude.session_count,
+                total_cost_usd=state.agent_metrics.total_cost_usd,
+                input_tokens=state.agent_metrics.tokens.input_tokens,
+                output_tokens=state.agent_metrics.tokens.output_tokens,
+                cached_tokens=state.agent_metrics.tokens.cached_tokens,
+                session_count=state.agent_metrics.session_count,
                 subtask_count=len(state.tasks) - 1,  # Exclude root
                 branch=state.branch,
             )
@@ -394,7 +401,7 @@ class Orchestrator:
 
             save_state(state, self.project_root)
 
-            # Emit failure completion
+            # Emit failure completion (metrics from state, persisted across resume)
             duration_ms = int(
                 (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
             )
@@ -402,11 +409,11 @@ class Orchestrator:
                 success=False,
                 error=str(e),
                 total_duration_ms=duration_ms,
-                total_cost_usd=self._estimate_cost(state.token_metrics),
-                input_tokens=state.token_metrics.input_tokens,
-                output_tokens=state.token_metrics.output_tokens,
-                cached_tokens=state.token_metrics.cached_tokens,
-                session_count=self.claude.session_count,
+                total_cost_usd=state.agent_metrics.total_cost_usd,
+                input_tokens=state.agent_metrics.tokens.input_tokens,
+                output_tokens=state.agent_metrics.tokens.output_tokens,
+                cached_tokens=state.agent_metrics.tokens.cached_tokens,
+                session_count=state.agent_metrics.session_count,
                 subtask_count=len(state.tasks) - 1,
                 branch=state.branch,
             )
@@ -415,20 +422,20 @@ class Orchestrator:
     def _create_task_instance(self, state: EpicState, task: Task):
         """Create appropriate task instance based on task type."""
         if task.type == TaskType.EXPLORE:
-            return ExploreTask(state, task, self.project_root, self.claude, self.emitter)
+            return ExploreTask(state, task, self.project_root, self.agent_factory, self.emitter)
         elif task.type == TaskType.RESEARCH:
-            return ResearchTask(state, task, self.project_root, self.claude, self.emitter)
+            return ResearchTask(state, task, self.project_root, self.agent_factory, self.emitter)
         elif task.type == TaskType.DESIGN:
-            return DesignTask(state, task, self.project_root, self.claude, self.emitter)
+            return DesignTask(state, task, self.project_root, self.agent_factory, self.emitter)
         elif task.type == TaskType.IMPLEMENTATION:
-            return ImplementationTask(state, task, self.project_root, self.claude, self.emitter)
+            return ImplementationTask(state, task, self.project_root, self.agent_factory, self.emitter)
         else:
             raise OrchestratorError(f"Unknown task type: {task.type}")
 
     async def _replan(self, state: EpicState, completed_task: Task) -> None:
         """Trigger replanner after task produces findings."""
         try:
-            replanner = Replanner(state, self.project_root, self.claude, self.emitter)
+            replanner = Replanner(state, self.project_root, self.agent_factory, self.emitter)
             await replanner.replan(completed_task)
             save_state(state, self.project_root)
 
@@ -447,7 +454,7 @@ class Orchestrator:
         """Trigger replanner after task failure."""
         self.emitter.activity_update("Task failed, replanning...")
         try:
-            replanner = Replanner(state, self.project_root, self.claude, self.emitter)
+            replanner = Replanner(state, self.project_root, self.agent_factory, self.emitter)
             # Replanner will assess failure and determine appropriate changes
             await replanner.replan(failed_task)
             save_state(state, self.project_root)
@@ -630,13 +637,6 @@ class Orchestrator:
             }
 
         self.emitter.state_hydrate(tasks)
-
-    def _estimate_cost(self, metrics: TokenMetrics) -> float:
-        """Estimate cost based on token usage (Claude Sonnet pricing approximation)."""
-        # Rough pricing: $3/1M input, $15/1M output
-        input_cost = (metrics.input_tokens / 1_000_000) * 3.0
-        output_cost = (metrics.output_tokens / 1_000_000) * 15.0
-        return input_cost + output_cost
 
 
 class OrchestratorError(Exception):

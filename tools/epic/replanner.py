@@ -43,7 +43,7 @@ from .documents import (
     DocumentType,
     create_task_document_path,
 )
-from .claude_client import ClaudeClient
+from .agent import AgentFactory
 from .model_config import resolve_model
 
 
@@ -73,12 +73,12 @@ class Replanner:
         self,
         state: EpicState,
         project_root: Path,
-        claude: ClaudeClient,
+        agent_factory: AgentFactory,
         emitter: EventEmitter,
     ):
         self.state = state
         self.project_root = project_root
-        self.claude = claude
+        self.agent_factory = agent_factory
         self.emitter = emitter
         self._replan_history: list[dict[str, Any]] = []
 
@@ -247,25 +247,18 @@ class Replanner:
             "required": ["assessment", "scope", "modifications", "restructure", "rationale"],
         }
 
-        # Invoke Claude with structured output
-        response = await self.claude.invoke(
-            prompt,
-            continue_session=False,
-            output_schema=output_schema,
+        # Invoke agent with structured output
+        output_format = {"type": "json_schema", "schema": output_schema}
+        async with self.agent_factory.create_agent(
             model=resolve_model("opus"),
-        )
+            output_format=output_format,
+        ) as agent:
+            structured_output = await agent.query_structured(prompt)
 
-        # Track tokens
-        self.state.token_metrics.add(
-            response.input_tokens,
-            response.output_tokens,
-            response.cached_tokens,
-        )
-
-        if not response.structured_output:
+        if not structured_output:
             raise ReplannerError("Replanner did not return structured output")
 
-        return response.structured_output
+        return structured_output
 
     def _build_replanner_prompt(
         self, context: dict[str, Any], completed_task: Task
