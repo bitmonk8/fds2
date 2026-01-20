@@ -1,6 +1,7 @@
 """Factory for creating Agent instances."""
 
 from pathlib import Path
+from typing import Callable
 
 from epic.agent.config import AgentConfig
 from epic.agent.metrics import AgentMetrics
@@ -40,6 +41,7 @@ class AgentFactory:
         default_model: str | None = None,
         default_permission_mode: str = "bypassPermissions",
         default_allowed_tools: list[str] | None = None,
+        on_metrics_updated: "Callable[[], None] | None" = None,
     ):
         """Initialize factory with default configuration.
 
@@ -50,6 +52,7 @@ class AgentFactory:
             default_model: Default Claude model to use
             default_permission_mode: Default permission mode
             default_allowed_tools: Default allowed tools list
+            on_metrics_updated: Callback invoked after each agent query completes
         """
         self._default_config = AgentConfig(
             project_root=project_root,
@@ -58,6 +61,7 @@ class AgentFactory:
             model=default_model,
             permission_mode=default_permission_mode,
             allowed_tools=default_allowed_tools,
+            on_metrics_updated=on_metrics_updated,
         )
 
     def create_agent(

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Callable
 
 from epic.agent.metrics import AgentMetrics
 from epic.agent.events import AgentEvents
@@ -15,6 +16,7 @@ class AgentConfig:
     metrics: AgentMetrics
     events: AgentEvents
     model: str | None = None
+    on_metrics_updated: Callable[[], None] | None = None
 
     # Additional configuration options
     permission_mode: str = "bypassPermissions"

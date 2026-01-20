@@ -145,10 +145,12 @@ class Orchestrator:
         )
 
         # Create factory backed by state's metrics (persisted across resume)
+        # Callback saves state after each agent query for real-time metric persistence
         self.agent_factory = AgentFactory(
             project_root=self.project_root,
             metrics=state.agent_metrics,
             events=self.agent_events,
+            on_metrics_updated=lambda: save_state(state, self.project_root),
         )
 
         # Hydrate TUI with initial task tree
@@ -164,10 +166,12 @@ class Orchestrator:
             raise OrchestratorError("No state file found. Start a new epic instead.")
 
         # Create factory backed by state's metrics (restored from persistence)
+        # Callback saves state after each agent query for real-time metric persistence
         self.agent_factory = AgentFactory(
             project_root=self.project_root,
             metrics=state.agent_metrics,
             events=self.agent_events,
+            on_metrics_updated=lambda: save_state(state, self.project_root),
         )
 
         # Hydrate TUI with existing state before resuming

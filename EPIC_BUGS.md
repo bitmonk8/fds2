@@ -69,19 +69,6 @@ This single task involves:
 
 ---
 
-## Low Severity Bugs
-
-### BUG-012: Metrics Update Frequency Too Low
-
-**Severity**: LOW
-**Location**: `tools/epic/orchestrator.py`, `tools/epic/state.py:225-230`
-
-**Symptom**: Token counts update very infrequently.
-
-**Root Cause**: State only saved at task boundaries (completion, failure, replan). During long-running tasks, metrics are not persisted until the task finishes.
-
----
-
 ## Summary Table
 
 | Bug ID | Severity | Component | Impact |
@@ -89,7 +76,6 @@ This single task involves:
 | BUG-005 | HIGH | Task Naming | Poor hierarchy, long names |
 | BUG-010 | MEDIUM | Decompose | Non-atomic tasks |
 | BUG-011 | MEDIUM | Orchestrator | Missing explore/research tasks |
-| BUG-012 | LOW | State | Infrequent metrics updates |
 
 ---
 

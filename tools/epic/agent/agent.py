@@ -138,6 +138,10 @@ class Agent:
             cost_usd=metrics["cost_usd"],
         )
 
+        # Notify metrics updated (allows state persistence)
+        if self._config.on_metrics_updated:
+            self._config.on_metrics_updated()
+
         # Emit completion event
         self._config.events.claude_completed(
             model=self._config.model,
@@ -208,6 +212,10 @@ class Agent:
             cached_tokens=metrics["cached_tokens"],
             cost_usd=metrics["cost_usd"],
         )
+
+        # Notify metrics updated (allows state persistence)
+        if self._config.on_metrics_updated:
+            self._config.on_metrics_updated()
 
         # Emit completion event
         self._config.events.claude_completed(
