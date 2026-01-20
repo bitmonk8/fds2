@@ -105,26 +105,35 @@ class Agent:
             # Fatal error - emit event and terminate
             duration_ms = int((time.time() - start_time) * 1000)
             self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
-            self._config.events.claude_completed(0.0, duration_ms, 0, 0, 0)
+            self._config.events.claude_completed(
+                model=self._config.model,
+                cost_usd=0.0,
+                duration_ms=duration_ms,
+                input_tokens=0,
+                output_tokens=0,
+                cached_tokens=0,
+            )
             sys.exit(f"Agent fatal error: {e}. See logs for details.")
 
         duration_ms = int((time.time() - start_time) * 1000)
 
         # Record metrics
         self._config.metrics.record_invocation(
-            metrics["input_tokens"],
-            metrics["output_tokens"],
-            metrics["cached_tokens"],
-            metrics["cost_usd"],
+            model=self._config.model,
+            input_tokens=metrics["input_tokens"],
+            output_tokens=metrics["output_tokens"],
+            cached_tokens=metrics["cached_tokens"],
+            cost_usd=metrics["cost_usd"],
         )
 
         # Emit completion event
         self._config.events.claude_completed(
-            metrics["cost_usd"],
-            duration_ms,
-            metrics["input_tokens"],
-            metrics["output_tokens"],
-            metrics["cached_tokens"],
+            model=self._config.model,
+            cost_usd=metrics["cost_usd"],
+            duration_ms=duration_ms,
+            input_tokens=metrics["input_tokens"],
+            output_tokens=metrics["output_tokens"],
+            cached_tokens=metrics["cached_tokens"],
         )
 
         return full_result
@@ -167,26 +176,35 @@ class Agent:
             # Fatal error - emit event and terminate
             duration_ms = int((time.time() - start_time) * 1000)
             self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
-            self._config.events.claude_completed(0.0, duration_ms, 0, 0, 0)
+            self._config.events.claude_completed(
+                model=self._config.model,
+                cost_usd=0.0,
+                duration_ms=duration_ms,
+                input_tokens=0,
+                output_tokens=0,
+                cached_tokens=0,
+            )
             sys.exit(f"Agent fatal error: {e}. See logs for details.")
 
         duration_ms = int((time.time() - start_time) * 1000)
 
         # Record metrics
         self._config.metrics.record_invocation(
-            metrics["input_tokens"],
-            metrics["output_tokens"],
-            metrics["cached_tokens"],
-            metrics["cost_usd"],
+            model=self._config.model,
+            input_tokens=metrics["input_tokens"],
+            output_tokens=metrics["output_tokens"],
+            cached_tokens=metrics["cached_tokens"],
+            cost_usd=metrics["cost_usd"],
         )
 
         # Emit completion event
         self._config.events.claude_completed(
-            metrics["cost_usd"],
-            duration_ms,
-            metrics["input_tokens"],
-            metrics["output_tokens"],
-            metrics["cached_tokens"],
+            model=self._config.model,
+            cost_usd=metrics["cost_usd"],
+            duration_ms=duration_ms,
+            input_tokens=metrics["input_tokens"],
+            output_tokens=metrics["output_tokens"],
+            cached_tokens=metrics["cached_tokens"],
         )
 
         if not structured_output:

@@ -42,7 +42,7 @@ class EpicApp(App):
 
     CSS = """
     #summary {
-        height: 5;
+        height: auto;
         border: solid green;
         padding: 0 1;
     }
@@ -71,6 +71,7 @@ class EpicApp(App):
         Binding("q", "quit", "Quit"),
         Binding("ctrl+c", "quit", "Quit"),
         Binding("t", "tail_mode", "Tail"),
+        Binding("m", "toggle_metrics", "Toggle metrics"),
     ]
 
     TITLE = "epic"
@@ -121,11 +122,6 @@ class EpicApp(App):
         summary.started_at = self.started_at
         if self.problem_description:
             summary.problem = self.problem_description
-        # Initialize with tokens from interactive capture
-        summary.input_tokens = self._initial_input_tokens
-        summary.output_tokens = self._initial_output_tokens
-        summary.cached_tokens = self._initial_cached_tokens
-        summary.session_count = self._initial_session_count
 
         self._start_orchestrator()
         # Note: Initial screenshot is delayed until first PhaseStarted event
@@ -260,10 +256,27 @@ class EpicApp(App):
     def on_claude_invocation_completed(self, event: ClaudeInvocationCompleted) -> None:
         """Handle Claude invocation completion with token metrics."""
         summary = self.query_one("#summary", OverviewPanel)
-        summary.input_tokens += event.input_tokens
-        summary.output_tokens += event.output_tokens
-        summary.cached_tokens += event.cached_tokens
-        summary.session_count += 1
+
+        # Route to per-model properties
+        model = event.model.lower()
+        if "haiku" in model:
+            summary.haiku_sessions += 1
+            summary.haiku_input += event.input_tokens
+            summary.haiku_output += event.output_tokens
+            summary.haiku_cached += event.cached_tokens
+            summary.haiku_cost += event.cost_usd
+        elif "opus" in model:
+            summary.opus_sessions += 1
+            summary.opus_input += event.input_tokens
+            summary.opus_output += event.output_tokens
+            summary.opus_cached += event.cached_tokens
+            summary.opus_cost += event.cost_usd
+        else:  # Default to sonnet
+            summary.sonnet_sessions += 1
+            summary.sonnet_input += event.input_tokens
+            summary.sonnet_output += event.output_tokens
+            summary.sonnet_cached += event.cached_tokens
+            summary.sonnet_cost += event.cost_usd
 
         worklog = self.query_one("#worklog", LogPanel)
         worklog.add_metrics(
@@ -400,3 +413,8 @@ class EpicApp(App):
         worklog.enable_tail_mode()
         tree = self.query_one("#task-tree", PlanPanel)
         tree.enable_tail_mode()
+
+    def action_toggle_metrics(self) -> None:
+        """Toggle expanded metrics view."""
+        overview = self.query_one("#summary", OverviewPanel)
+        overview.expanded = not overview.expanded

@@ -53,6 +53,7 @@ class AgentEvents:
 
     def claude_completed(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
@@ -62,5 +63,5 @@ class AgentEvents:
         """Forward completion event to receiver."""
         if self._receiver:
             self._receiver.claude_completed(
-                cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
+                model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
             )

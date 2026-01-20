@@ -71,6 +71,7 @@ class EventEmitter(ABC):
     @abstractmethod
     def claude_completed(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
@@ -255,6 +256,7 @@ class NullEmitter(EventEmitter):
 
     def claude_completed(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
@@ -445,6 +447,7 @@ class TUIEmitter(EventEmitter):
 
     def claude_completed(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
@@ -454,7 +457,7 @@ class TUIEmitter(EventEmitter):
         from .tui.events import ClaudeInvocationCompleted
 
         self.app.post_message(ClaudeInvocationCompleted(
-            cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
+            model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
         ))
 
     def activity_update(self, message: str) -> None:
@@ -678,6 +681,7 @@ class CompositeEmitter(EventEmitter):
 
     def claude_completed(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
@@ -685,7 +689,7 @@ class CompositeEmitter(EventEmitter):
         cached_tokens: int,
     ) -> None:
         for e in self.emitters:
-            e.claude_completed(cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens)
+            e.claude_completed(model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens)
 
     def activity_update(self, message: str) -> None:
         for e in self.emitters:

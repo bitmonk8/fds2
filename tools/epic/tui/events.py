@@ -68,12 +68,14 @@ class ClaudeInvocationCompleted(Message):
 
     def __init__(
         self,
+        model: str,
         cost_usd: float,
         duration_ms: int,
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
     ) -> None:
+        self.model = model
         self.cost_usd = cost_usd
         self.duration_ms = duration_ms
         self.input_tokens = input_tokens

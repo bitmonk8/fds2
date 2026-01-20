@@ -23,10 +23,28 @@ class OverviewPanel(Static):
     replan_count: reactive[int] = reactive(0)
     status: reactive[str] = reactive("RUNNING")
     started_at: reactive[Optional[datetime]] = reactive(None)
-    input_tokens: reactive[int] = reactive(0)
-    output_tokens: reactive[int] = reactive(0)
-    cached_tokens: reactive[int] = reactive(0)
-    session_count: reactive[int] = reactive(0)
+
+    # Per-model metrics
+    haiku_sessions: reactive[int] = reactive(0)
+    haiku_input: reactive[int] = reactive(0)
+    haiku_output: reactive[int] = reactive(0)
+    haiku_cached: reactive[int] = reactive(0)
+    haiku_cost: reactive[float] = reactive(0.0)
+
+    sonnet_sessions: reactive[int] = reactive(0)
+    sonnet_input: reactive[int] = reactive(0)
+    sonnet_output: reactive[int] = reactive(0)
+    sonnet_cached: reactive[int] = reactive(0)
+    sonnet_cost: reactive[float] = reactive(0.0)
+
+    opus_sessions: reactive[int] = reactive(0)
+    opus_input: reactive[int] = reactive(0)
+    opus_output: reactive[int] = reactive(0)
+    opus_cached: reactive[int] = reactive(0)
+    opus_cost: reactive[float] = reactive(0.0)
+
+    # Display toggle state
+    expanded: reactive[bool] = reactive(False)
 
     def compose(self) -> ComposeResult:
         self.border_title = "Overview"
@@ -49,6 +67,54 @@ class OverviewPanel(Static):
         self._update_display()
 
     def watch_status(self) -> None:
+        self._update_display()
+
+    def watch_expanded(self) -> None:
+        self._update_display()
+
+    def watch_haiku_sessions(self) -> None:
+        self._update_display()
+
+    def watch_haiku_input(self) -> None:
+        self._update_display()
+
+    def watch_haiku_output(self) -> None:
+        self._update_display()
+
+    def watch_haiku_cached(self) -> None:
+        self._update_display()
+
+    def watch_haiku_cost(self) -> None:
+        self._update_display()
+
+    def watch_sonnet_sessions(self) -> None:
+        self._update_display()
+
+    def watch_sonnet_input(self) -> None:
+        self._update_display()
+
+    def watch_sonnet_output(self) -> None:
+        self._update_display()
+
+    def watch_sonnet_cached(self) -> None:
+        self._update_display()
+
+    def watch_sonnet_cost(self) -> None:
+        self._update_display()
+
+    def watch_opus_sessions(self) -> None:
+        self._update_display()
+
+    def watch_opus_input(self) -> None:
+        self._update_display()
+
+    def watch_opus_output(self) -> None:
+        self._update_display()
+
+    def watch_opus_cached(self) -> None:
+        self._update_display()
+
+    def watch_opus_cost(self) -> None:
         self._update_display()
 
     def _format_tokens(self, count: int) -> str:
@@ -81,6 +147,65 @@ class OverviewPanel(Static):
         if max_width <= 3:
             return "..."[:max_width]
         return "..." + text[-(max_width - 3):]
+
+    def _render_metrics_collapsed(self) -> str:
+        """Render single-line metrics with totals."""
+        total_sessions = self.haiku_sessions + self.sonnet_sessions + self.opus_sessions
+        total_input = self.haiku_input + self.sonnet_input + self.opus_input
+        total_output = self.haiku_output + self.sonnet_output + self.opus_output
+        total_cached = self.haiku_cached + self.sonnet_cached + self.opus_cached
+
+        return (
+            f"[b]Sessions:[/b] {total_sessions} | "
+            f"[b]In:[/b] {self._format_tokens(total_input)} | "
+            f"[b]Out:[/b] {self._format_tokens(total_output)} | "
+            f"[b]Cache:[/b] {self._format_tokens(total_cached)}  "
+            f"[dim](m: breakdown)[/dim]"
+        )
+
+    def _render_metrics_expanded(self) -> str:
+        """Render per-model metrics table."""
+        from rich.table import Table
+        from rich.console import Console
+
+        table = Table(show_header=True, box=None, padding=(0, 2))
+        table.add_column("", style="bold")
+        table.add_column("Sessions", justify="right")
+        table.add_column("Input", justify="right")
+        table.add_column("Output", justify="right")
+        table.add_column("Cached", justify="right")
+        table.add_column("Cost", justify="right")
+
+        table.add_row(
+            "Haiku",
+            str(self.haiku_sessions),
+            self._format_tokens(self.haiku_input),
+            self._format_tokens(self.haiku_output),
+            self._format_tokens(self.haiku_cached),
+            f"${self.haiku_cost:.2f}",
+        )
+        table.add_row(
+            "Sonnet",
+            str(self.sonnet_sessions),
+            self._format_tokens(self.sonnet_input),
+            self._format_tokens(self.sonnet_output),
+            self._format_tokens(self.sonnet_cached),
+            f"${self.sonnet_cost:.2f}",
+        )
+        table.add_row(
+            "Opus",
+            str(self.opus_sessions),
+            self._format_tokens(self.opus_input),
+            self._format_tokens(self.opus_output),
+            self._format_tokens(self.opus_cached),
+            f"${self.opus_cost:.2f}",
+        )
+
+        # Render table to string
+        console = Console()
+        with console.capture() as capture:
+            console.print(table)
+        return capture.get()
 
     def _update_display(self) -> None:
         elapsed = "--:--"
@@ -116,19 +241,20 @@ class OverviewPanel(Static):
         task_icon = task_type_icons.get(self.current_task_type, "")
         task_display = f"{task_icon} {self.current_task}" if task_icon else self.current_task
 
-        # input_tokens from API is total context; cached_tokens shown separately
-        total_input = self.input_tokens
+        # Build metrics section based on expanded state
+        if self.expanded:
+            metrics_section = self._render_metrics_expanded()
+        else:
+            metrics_section = self._render_metrics_collapsed()
+
         content = (
             f"[b]EPIC:[/b] {branch_display} "
             f"[{status_color}][{self.status}][/{status_color}]\n"
             f"[b]Problem:[/b] {problem_display}\n"
             f"[b]Task:[/b] {task_display}  "
             f"[b]Replans:[/b] {self.replan_count}  "
-            f"[b]Elapsed:[/b] {elapsed} | "
-            f"[b]Sessions:[/b] {self.session_count} | "
-            f"[b]In:[/b] {self._format_tokens(total_input)} | "
-            f"[b]Out:[/b] {self._format_tokens(self.output_tokens)} | "
-            f"[b]Cache hits:[/b] {self._format_tokens(self.cached_tokens)}"
+            f"[b]Elapsed:[/b] {elapsed}\n"
+            f"{metrics_section}"
         )
 
         try:
