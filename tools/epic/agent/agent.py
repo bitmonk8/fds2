@@ -59,7 +59,7 @@ class Agent:
             cwd=str(self._config.project_root),
             model=self._config.model,
             permission_mode=self._config.permission_mode,
-            allowed_tools=self._config.allowed_tools or [],
+            allowed_tools=self._config.allowed_tools,
             max_turns=self._config.max_turns,
             system_prompt=self._config.system_prompt,
         )
