@@ -163,6 +163,7 @@ class EventEmitter(ABC):
     def state_hydrate(
         self,
         tasks: dict[str, dict],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
+        metrics: dict[str, dict] | None = None,  # per-model metrics: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
     ) -> None:
         """Emit on resume to hydrate TUI with existing state."""
 
@@ -333,6 +334,7 @@ class NullEmitter(EventEmitter):
     def state_hydrate(
         self,
         tasks: dict[str, dict],
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         pass
 
@@ -558,10 +560,11 @@ class TUIEmitter(EventEmitter):
     def state_hydrate(
         self,
         tasks: dict[str, dict],
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         from .tui.events import StateHydrate
 
-        self.app.post_message(StateHydrate(tasks))
+        self.app.post_message(StateHydrate(tasks, metrics))
 
     def log_message(self, level: str, message: str) -> None:
         from .tui.events import LogMessage
@@ -773,9 +776,10 @@ class CompositeEmitter(EventEmitter):
     def state_hydrate(
         self,
         tasks: dict[str, dict],
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         for e in self.emitters:
-            e.state_hydrate(tasks)
+            e.state_hydrate(tasks, metrics)
 
     def log_message(self, level: str, message: str) -> None:
         for e in self.emitters:

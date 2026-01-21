@@ -185,6 +185,7 @@ class LoggingEmitter(EventEmitter):
     def state_hydrate(
         self,
         tasks: dict[str, dict],
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         # Log hydration for resume tracking
         completed = sum(1 for t in tasks.values() if t.get("status") == "COMPLETED")

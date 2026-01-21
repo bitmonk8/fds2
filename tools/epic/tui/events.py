@@ -353,8 +353,10 @@ class StateHydrate(Message):
     def __init__(
         self,
         tasks: dict[str, dict],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
+        metrics: Optional[dict[str, dict]] = None,  # per-model metrics: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
     ) -> None:
         self.tasks = tasks
+        self.metrics = metrics
         super().__init__()
 
 

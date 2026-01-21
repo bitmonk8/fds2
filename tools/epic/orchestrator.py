@@ -775,7 +775,7 @@ class Orchestrator:
         """Emit hydration event to TUI on resume.
 
         Builds task state from EpicState and emits so TUI can
-        display task tree correctly.
+        display task tree and metrics correctly.
         """
         # Build task dict: task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
         tasks: dict[str, dict] = {}
@@ -789,7 +789,10 @@ class Orchestrator:
                 "children": task.children,
             }
 
-        self.emitter.state_hydrate(tasks)
+        # Include metrics for TUI display restoration
+        metrics = state.agent_metrics.to_dict() if state.agent_metrics else None
+
+        self.emitter.state_hydrate(tasks, metrics)
 
 
 class OrchestratorError(Exception):
