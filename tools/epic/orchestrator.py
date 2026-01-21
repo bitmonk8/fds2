@@ -30,7 +30,7 @@ from .documents import (
     ensure_epic_gitignore,
 )
 from .tasks import ExploreTask, ResearchTask, DesignTask, ImplementationTask, PlanTask
-from .phases.setup import (
+from .setup import (
     has_uncommitted_changes,
     suggest_branch_name,
     create_branch,

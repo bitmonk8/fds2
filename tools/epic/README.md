@@ -369,8 +369,7 @@ tools/epic/
 │   ├── app.py           # Textual application
 │   ├── events.py        # TUI event types
 │   └── widgets.py       # Custom widgets
-└── phases/              # DEPRECATED - legacy phase-based orchestration
-    └── setup.py         # Git branch setup (still used by orchestrator)
+└── setup.py             # Git branch setup (clean state verification, branch creation)
 ```
 
 ### Key Components

@@ -1,4 +1,4 @@
-"""Phase 0: Git setup - verify clean state and create branch."""
+"""Git setup - verify clean state and create branch."""
 
 from __future__ import annotations
 
@@ -9,13 +9,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..event_emitter import EventEmitter
+    from .event_emitter import EventEmitter
 
-from ..agent import AgentFactory
-from ..model_config import resolve_model
-from ..prompts import BRANCH_NAME
-from ..state import EpicState
-# Phase enum removed - no longer used in task-based orchestration
+from .agent import AgentFactory
+from .model_config import resolve_model
+from .prompts import BRANCH_NAME
+from .state import EpicState
 
 
 async def run_setup(
@@ -25,18 +24,17 @@ async def run_setup(
     emitter: "EventEmitter",
 ) -> None:
     """
-    Phase 0: Setup
+    Setup: verify clean state and create branch.
 
     - Verify no uncommitted changes (root tasks only)
     - For root tasks: create and switch to epic/<slug> branch
     - For subtasks: skip entirely (use parent's branch, no clean check)
     """
-    emitter.activity_update("Phase 0: Setup")
+    emitter.activity_update("Setup: Git branch")
 
     # Subtasks skip setup entirely - they run within parent's context
     if state.is_subtask():
         emitter.activity_update("Subtask: using parent branch")
-        # state.phase = Phase.REQUIREMENTS  # Phase enum removed
         return
 
     # Root task: verify clean working directory
@@ -51,7 +49,6 @@ async def run_setup(
 
     create_branch(branch_name, project_root, emitter)
     state.branch = branch_name
-    # state.phase = Phase.REQUIREMENTS  # Phase enum removed
 
 
 def has_uncommitted_changes(project_root: Path, emitter: "EventEmitter") -> bool:
@@ -159,5 +156,5 @@ def create_branch(branch_name: str, project_root: Path, emitter: "EventEmitter")
 
 
 class SetupError(Exception):
-    """Raised when setup phase fails."""
+    """Raised when setup fails."""
     pass

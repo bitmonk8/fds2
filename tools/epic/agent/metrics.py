@@ -116,9 +116,6 @@ class AgentMetrics:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "AgentMetrics":
         """Deserialize from dict."""
-        # Fail on old format - do not attempt migration
-        if "tokens" in data or "session_count" in data:
-            raise ValueError("Invalid metrics format: legacy structure not supported")
         return cls(
             haiku=ModelMetrics.from_dict(data.get("haiku", {})),
             sonnet=ModelMetrics.from_dict(data.get("sonnet", {})),
