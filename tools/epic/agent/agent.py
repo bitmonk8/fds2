@@ -138,6 +138,7 @@ class Agent:
                 input_tokens=0,
                 output_tokens=0,
                 cached_tokens=0,
+                metrics=self._config.metrics.to_dict(),
             )
             sys.exit(f"Agent fatal error: {e}. See logs for details.")
 
@@ -164,6 +165,7 @@ class Agent:
             input_tokens=metrics["input_tokens"],
             output_tokens=metrics["output_tokens"],
             cached_tokens=metrics["cached_tokens"],
+            metrics=self._config.metrics.to_dict(),
         )
 
         return full_result
@@ -227,6 +229,7 @@ class Agent:
                 input_tokens=0,
                 output_tokens=0,
                 cached_tokens=0,
+                metrics=self._config.metrics.to_dict(),
             )
             sys.exit(f"Agent fatal error: {e}. See logs for details.")
 
@@ -253,6 +256,7 @@ class Agent:
             input_tokens=metrics["input_tokens"],
             output_tokens=metrics["output_tokens"],
             cached_tokens=metrics["cached_tokens"],
+            metrics=self._config.metrics.to_dict(),
         )
 
         if not structured_output:

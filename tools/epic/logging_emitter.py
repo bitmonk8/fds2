@@ -102,6 +102,7 @@ class LoggingEmitter(EventEmitter):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         seconds = duration_ms // 1000
         _write_to_log(f"- `{_format_timestamp()}` Claude completed ({model}): ${cost_usd:.4f}, {seconds}s, {input_tokens}in/{output_tokens}out/{cached_tokens}cached\n")

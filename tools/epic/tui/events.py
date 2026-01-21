@@ -74,6 +74,7 @@ class ClaudeInvocationCompleted(Message):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: Optional[dict[str, dict]] = None,
     ) -> None:
         self.model = model
         self.cost_usd = cost_usd
@@ -81,6 +82,7 @@ class ClaudeInvocationCompleted(Message):
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
         self.cached_tokens = cached_tokens
+        self.metrics = metrics  # Full metrics snapshot: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
         super().__init__()
 
 

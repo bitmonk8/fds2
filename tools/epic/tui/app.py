@@ -295,26 +295,29 @@ class EpicApp(App):
         """Handle Claude invocation completion with token metrics."""
         summary = self.query_one("#summary", OverviewPanel)
 
-        # Route to per-model properties
-        model = event.model.lower()
-        if "haiku" in model:
-            summary.haiku_sessions += 1
-            summary.haiku_input += event.input_tokens
-            summary.haiku_output += event.output_tokens
-            summary.haiku_cached += event.cached_tokens
-            summary.haiku_cost += event.cost_usd
-        elif "opus" in model:
-            summary.opus_sessions += 1
-            summary.opus_input += event.input_tokens
-            summary.opus_output += event.output_tokens
-            summary.opus_cached += event.cached_tokens
-            summary.opus_cost += event.cost_usd
-        else:  # Default to sonnet
-            summary.sonnet_sessions += 1
-            summary.sonnet_input += event.input_tokens
-            summary.sonnet_output += event.output_tokens
-            summary.sonnet_cached += event.cached_tokens
-            summary.sonnet_cost += event.cost_usd
+        # Replace metrics from authoritative state snapshot (not accumulate from events)
+        if event.metrics:
+            if "haiku" in event.metrics:
+                h = event.metrics["haiku"]
+                summary.haiku_sessions = h.get("sessions", 0)
+                summary.haiku_input = h.get("input_tokens", 0)
+                summary.haiku_output = h.get("output_tokens", 0)
+                summary.haiku_cached = h.get("cached_tokens", 0)
+                summary.haiku_cost = h.get("cost_usd", 0.0)
+            if "sonnet" in event.metrics:
+                s = event.metrics["sonnet"]
+                summary.sonnet_sessions = s.get("sessions", 0)
+                summary.sonnet_input = s.get("input_tokens", 0)
+                summary.sonnet_output = s.get("output_tokens", 0)
+                summary.sonnet_cached = s.get("cached_tokens", 0)
+                summary.sonnet_cost = s.get("cost_usd", 0.0)
+            if "opus" in event.metrics:
+                o = event.metrics["opus"]
+                summary.opus_sessions = o.get("sessions", 0)
+                summary.opus_input = o.get("input_tokens", 0)
+                summary.opus_output = o.get("output_tokens", 0)
+                summary.opus_cached = o.get("cached_tokens", 0)
+                summary.opus_cost = o.get("cost_usd", 0.0)
 
         worklog = self.query_one("#worklog", LogPanel)
         worklog.add_metrics(

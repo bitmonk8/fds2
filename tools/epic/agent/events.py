@@ -59,9 +59,10 @@ class AgentEvents:
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         """Forward completion event to receiver."""
         if self._receiver:
             self._receiver.claude_completed(
-                model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
+                model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens, metrics
             )

@@ -77,6 +77,7 @@ class EventEmitter(ABC):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         """Emit when a Claude invocation completes."""
 
@@ -263,6 +264,7 @@ class NullEmitter(EventEmitter):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         pass
 
@@ -455,11 +457,12 @@ class TUIEmitter(EventEmitter):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         from .tui.events import ClaudeInvocationCompleted
 
         self.app.post_message(ClaudeInvocationCompleted(
-            model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens
+            model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens, metrics
         ))
 
     def activity_update(self, message: str) -> None:
@@ -690,9 +693,10 @@ class CompositeEmitter(EventEmitter):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         for e in self.emitters:
-            e.claude_completed(model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens)
+            e.claude_completed(model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens, metrics)
 
     def activity_update(self, message: str) -> None:
         for e in self.emitters:
