@@ -55,6 +55,10 @@ disallow_any_generics = false       # Disallow generic types without parameters
 # Import handling
 ignore_missing_imports = true       # Don't error on missing stubs
 
-[[tool.mypy.overrides]]
-module = "tests.*"
-disallow_untyped_defs = false
+# Note: No overrides for tests - test code follows the same rules as production code
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"

@@ -20,10 +20,24 @@ please mypy           # Type check
 please mypy --strict  # Type check with strict mode
 ```
 
+## Testing
+
+```bash
+please test           # Run all tests (pytest + C++ doctest)
+please test pytest    # Run pytest only
+please test -v        # Verbose output
+please test --list    # List available test suites
+```
+
+Tests are located in `tools/epic/tests/`. Add new tests as `test_*.py` files.
+
+**Test code quality**: Test code follows the same Ruff and Mypy rules as production code. No relaxed settings for tests.
+
 ## Configuration
 
 - **Ruff**: `tools/epic/pyproject.toml` under `[tool.ruff]`
 - **Mypy**: `tools/epic/pyproject.toml` under `[tool.mypy]`
+- **Pytest**: `tools/epic/pyproject.toml` under `[tool.pytest.ini_options]`
 
 ## Type Annotations
 

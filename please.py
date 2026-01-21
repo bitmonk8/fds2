@@ -88,82 +88,109 @@ def cmd_test(args):
     """Run tests."""
     import tempfile
 
-    if not (BUILD_DIR / "build.ninja").exists():
-        print("Build directory not found. Run 'please build' first.")
-        return 1
-
     # Define available tests
-    tests = {
+    # C++ tests require build directory
+    cpp_tests = {
         "doctest": {"exe": "doctest_runner", "needs_testdb": False},
     }
+    # Python tests
+    python_tests = ["pytest"]
+    all_tests = list(cpp_tests.keys()) + python_tests
 
     # Handle --list
     if args.list:
         print("Available tests:")
-        for name in tests:
+        for name in all_tests:
             print(f"  {name}")
         return 0
 
-    # Filter tests if specified
+    # Determine which tests to run
     if args.filter:
-        if args.filter not in tests:
+        if args.filter not in all_tests:
             print(f"Unknown test: {args.filter}")
-            print(f"Available: {', '.join(tests.keys())}")
+            print(f"Available: {', '.join(all_tests)}")
             return 1
-        run_tests = {args.filter: tests[args.filter]}
+        run_cpp = {k: v for k, v in cpp_tests.items() if k == args.filter}
+        run_python = [t for t in python_tests if t == args.filter]
     else:
-        run_tests = tests
+        run_cpp = cpp_tests
+        run_python = python_tests
 
-    # Run tests
-    exe_suffix = ".exe" if sys.platform == "win32" else ""
     failed = []
     passed = []
 
-    for name, info in run_tests.items():
-        exe_path = BUILD_DIR / (info["exe"] + exe_suffix)
-        if not exe_path.exists():
-            print(f"SKIP {name}: {exe_path} not found")
-            continue
+    # Run pytest if requested
+    if "pytest" in run_python:
+        epic_dir = PROJECT_ROOT / "tools" / "epic"
+        if epic_dir.exists():
+            pytest_args = ["pytest", str(epic_dir / "tests")]
+            if args.verbose:
+                pytest_args.append("-v")
+            else:
+                pytest_args.append("-q")
 
-        output_shown = False
-        if info["needs_testdb"]:
-            # Legacy tests need a testdb directory in their working directory
-            with tempfile.TemporaryDirectory(prefix=f"fds_{name}_") as temp_dir:
-                testdb_dir = Path(temp_dir) / "testdb"
-                testdb_dir.mkdir()
-                result = subprocess.run(
-                    [str(exe_path)],
-                    cwd=temp_dir,
-                    env=get_env_with_msvc_first(),
-                    capture_output=not args.verbose,
-                )
-        else:
-            # For doctest, capture output to show summary with test counts
-            result = subprocess.run(
-                [str(exe_path)],
-                cwd=BUILD_DIR,
-                env=get_env_with_msvc_first(),
-                capture_output=True,
-            )
-            # Filter to show only [doctest] summary lines (skip MESSAGE output and banner)
-            for stream in (result.stdout, result.stderr):
-                if stream:
-                    for line in stream.decode(errors="replace").splitlines():
-                        if line.startswith("[doctest]") and ("test cases:" in line or "assertions:" in line or "Status:" in line):
-                            print(line)
-                            output_shown = True
+            result = run(pytest_args)
+            if result.returncode == 0:
+                passed.append("pytest")
+                print("PASS pytest")
+            else:
+                failed.append("pytest")
+                print(f"FAIL pytest (exit code {result.returncode})")
 
-        if result.returncode == 0:
-            passed.append(name)
-            print(f"PASS {name}")
+    # Run C++ tests (require build directory)
+    if run_cpp:
+        if not (BUILD_DIR / "build.ninja").exists():
+            print("Build directory not found. Run 'please build' first.")
+            if not run_python:  # Only fail if no Python tests were run
+                return 1
         else:
-            failed.append(name)
-            print(f"FAIL {name} (exit code {result.returncode})")
-            if not output_shown and not args.verbose:
-                if result.stdout:
-                    print(result.stdout.decode(errors="replace"))
-                if result.stderr:
-                    print(result.stderr.decode(errors="replace"))
+            exe_suffix = ".exe" if sys.platform == "win32" else ""
+
+            for name, info in run_cpp.items():
+                exe_path = BUILD_DIR / (info["exe"] + exe_suffix)
+                if not exe_path.exists():
+                    print(f"SKIP {name}: {exe_path} not found")
+                    continue
+
+                output_shown = False
+                if info["needs_testdb"]:
+                    # Legacy tests need a testdb directory in their working directory
+                    with tempfile.TemporaryDirectory(prefix=f"fds_{name}_") as temp_dir:
+                        testdb_dir = Path(temp_dir) / "testdb"
+                        testdb_dir.mkdir()
+                        result = subprocess.run(
+                            [str(exe_path)],
+                            cwd=temp_dir,
+                            env=get_env_with_msvc_first(),
+                            capture_output=not args.verbose,
+                        )
+                else:
+                    # For doctest, capture output to show summary with test counts
+                    result = subprocess.run(
+                        [str(exe_path)],
+                        cwd=BUILD_DIR,
+                        env=get_env_with_msvc_first(),
+                        capture_output=True,
+                    )
+                    # Filter to show only [doctest] summary lines (skip MESSAGE output and banner)
+                    for stream in (result.stdout, result.stderr):
+                        if stream:
+                            for line in stream.decode(errors="replace").splitlines():
+                                if line.startswith("[doctest]") and ("test cases:" in line or "assertions:" in line or "Status:" in line):
+                                    print(line)
+                                    output_shown = True
+
+                if result.returncode == 0:
+                    passed.append(name)
+                    print(f"PASS {name}")
+                else:
+                    failed.append(name)
+                    print(f"FAIL {name} (exit code {result.returncode})")
+                    if not output_shown and not args.verbose:
+                        if result.stdout:
+                            print(result.stdout.decode(errors="replace"))
+                        if result.stderr:
+                            print(result.stderr.decode(errors="replace"))
 
     # Summary
     print(f"\nPassed: {len(passed)}, Failed: {len(failed)}")
