@@ -21,6 +21,7 @@ from .state import (
     save_state,
     cleanup_state_file,
     CURRENT_SCHEMA_VERSION,
+    REQUIREMENTS_PATH,
 )
 from .documents import (
     has_new_findings,
@@ -28,8 +29,7 @@ from .documents import (
     create_task_document_path,
     ensure_epic_gitignore,
 )
-from .replanner import Replanner
-from .tasks import ExploreTask, ResearchTask, DesignTask, ImplementationTask
+from .tasks import ExploreTask, ResearchTask, DesignTask, ImplementationTask, PlanTask
 from .phases.setup import (
     has_uncommitted_changes,
     suggest_branch_name,
@@ -110,8 +110,13 @@ class Orchestrator:
         # Verify environment before starting
         self._verify_environment()
 
-        if not requirements_doc_path:
-            raise OrchestratorError("requirements_doc_path is required for new epic")
+        # Requirements must exist at deterministic path for reproducible state
+        requirements_file = self.project_root / REQUIREMENTS_PATH
+        if not requirements_file.exists():
+            raise OrchestratorError(
+                f"Requirements file not found at {REQUIREMENTS_PATH}. "
+                "Run interactive capture first."
+            )
 
         # Setup: check clean working directory, create branch
         self.emitter.activity_update("Checking for uncommitted changes...")
@@ -136,7 +141,6 @@ class Orchestrator:
         # Create initial state with task tree (includes AgentMetrics)
         state = await self._create_initial_state(
             problem_description or "Epic task",
-            requirements_doc_path,
             branch_name,
             initial_input_tokens,
             initial_output_tokens,
@@ -183,7 +187,6 @@ class Orchestrator:
     async def _create_initial_state(
         self,
         problem_description: str,
-        requirements_path: str,
         branch: str,
         initial_input_tokens: int = 0,
         initial_output_tokens: int = 0,
@@ -195,11 +198,13 @@ class Orchestrator:
         Initial metrics from requirements capture (pre-TUI) are applied to state.
 
         Every epic starts with:
-        1. Explore tasks (gather codebase context)
-        2. Research tasks (gather external information)
-        3. Root Design task (synthesize into approach)
+        1. Explore task (gather codebase context)
+        2. Research task (gather external information)
+        3. Design task (synthesize into approach)
+        4. Plan task (determine implementation tasks after discovery)
 
-        Implementation tasks are NEVER in the initial plan.
+        Implementation tasks are NEVER in the initial plan - they are created
+        by the PLAN task after discovery completes.
         """
         self.emitter.activity_update("Creating initial task tree...")
 
@@ -263,19 +268,35 @@ class Orchestrator:
             replan_count=0,
         )
 
+        # Create initial plan task (after discovery sequence completes)
+        plan_task_id = str(uuid.uuid4())
+        plan_task = Task(
+            id=plan_task_id,
+            type=TaskType.PLAN,
+            description="Plan (after discovery)",
+            status=TaskStatus.PENDING,
+            parent_id=root_task_id,
+            children=[],
+            document_path="root/subtask-4",
+            verification_criteria=[],
+            findings_produced=False,
+            replan_count=0,
+        )
+
         # Link tasks
-        root_task.children = [explore_task_id, research_task_id, design_task_id]
+        root_task.children = [explore_task_id, research_task_id, design_task_id, plan_task_id]
 
         # Create state
         state = EpicState(
             schema_version=CURRENT_SCHEMA_VERSION,
             task_id=str(uuid.uuid4()),
-            requirements_path=requirements_path,
+            requirements_path=REQUIREMENTS_PATH,
             tasks={
                 root_task_id: root_task,
                 explore_task_id: explore_task,
                 research_task_id: research_task,
                 design_task_id: design_task,
+                plan_task_id: plan_task,
             },
             root_task_id=root_task_id,
             current_task_id=None,
@@ -344,7 +365,7 @@ class Orchestrator:
                         # Commit state even on failure (preserve findings)
                         await self._commit_task_state(state, task, success=False)
 
-                        # Trigger replanner on failure
+                        # Trigger replanning on failure
                         if result.status == TaskStatus.FAILED:
                             await self._replan_on_failure(state, task, result.error_message)
 
@@ -357,7 +378,7 @@ class Orchestrator:
                     # Commit task state (findings preserved)
                     await self._commit_task_state(state, task, success=True)
 
-                    # Check for new findings and trigger replanner if needed
+                    # Check for new findings and trigger replanning if needed
                     if has_new_findings(self.project_root, task):
                         task.findings_produced = True
                         save_state(state, self.project_root)
@@ -388,10 +409,10 @@ class Orchestrator:
                     # Commit state even on failure
                     await self._commit_task_state(state, task, success=False)
 
-                    # Trigger replanner on failure
+                    # Trigger replanning on failure
                     await self._replan_on_failure(state, task, str(e))
 
-                    # BUG-001: Continue loop to retry task or process other tasks
+                    # Continue loop to retry task or process other tasks
                     continue
 
             # All tasks completed
@@ -460,74 +481,144 @@ class Orchestrator:
             return DesignTask(state, task, self.project_root, self.agent_factory, self.emitter)
         elif task.type == TaskType.IMPLEMENTATION:
             return ImplementationTask(state, task, self.project_root, self.agent_factory, self.emitter)
+        elif task.type == TaskType.PLAN:
+            return PlanTask(state, task, self.project_root, self.agent_factory, self.emitter)
         else:
             raise OrchestratorError(f"Unknown task type: {task.type}")
 
+    def _create_plan_sibling(
+        self, state: EpicState, trigger_task: Task, trigger_reason: str
+    ) -> Optional[Task]:
+        """Create a PLAN task as sibling immediately after trigger task.
+
+        Args:
+            state: Current epic state
+            trigger_task: Task that triggered the need for planning
+            trigger_reason: Short description of why (e.g., "implementation findings")
+
+        Returns:
+            Created PLAN task, or None if trigger task has no parent
+        """
+        if not trigger_task.parent_id:
+            self.emitter.log_message(
+                "WARNING",
+                f"Cannot create PLAN sibling for root task {trigger_task.id}"
+            )
+            return None
+
+        parent = state.tasks[trigger_task.parent_id]
+        trigger_index = parent.children.index(trigger_task.id)
+
+        # Create PLAN task
+        plan_task_id = str(uuid.uuid4())
+        plan_task = Task(
+            id=plan_task_id,
+            type=TaskType.PLAN,
+            description=f"Plan (after {trigger_reason})",
+            status=TaskStatus.PENDING,
+            parent_id=trigger_task.parent_id,
+            children=[],
+            document_path="",  # Will be computed below
+            verification_criteria=[],
+            findings_produced=False,
+            replan_count=0,
+        )
+
+        # Add to state and parent's children after trigger task
+        state.tasks[plan_task_id] = plan_task
+        parent.children.insert(trigger_index + 1, plan_task_id)
+
+        # Compute document path after adding to tree
+        plan_task.document_path = create_task_document_path(state, plan_task)
+
+        self.emitter.log_message(
+            "DEBUG",
+            f"Created PLAN task {plan_task_id} after {trigger_task.id}"
+        )
+
+        return plan_task
+
     async def _replan(self, state: EpicState, completed_task: Task) -> None:
-        """Trigger replanner after task produces findings."""
-        try:
-            replanner = Replanner(state, self.project_root, self.agent_factory, self.emitter)
-            await replanner.replan(completed_task)
+        """Trigger replanning by creating a PLAN task as sibling.
+
+        Only triggered when IMPLEMENTATION tasks produce NEW_FINDINGS.md.
+        Other task types (discovery tasks) don't auto-trigger PLAN - the
+        PLAN task that created them is responsible for including a PLAN
+        task after discovery sequences.
+        """
+        # Only auto-create PLAN task for IMPLEMENTATION findings
+        if completed_task.type != TaskType.IMPLEMENTATION:
+            # Discovery tasks don't auto-trigger PLAN
+            # The PLAN task that created them should have included a PLAN sibling
+            self.emitter.log_message(
+                "DEBUG",
+                f"Task {completed_task.id} ({completed_task.type.value}) produced findings "
+                "but only IMPLEMENTATION tasks auto-trigger PLAN tasks"
+            )
+            return
+
+        # Create PLAN task as sibling (immediately after completed task)
+        plan_task = self._create_plan_sibling(state, completed_task, "implementation findings")
+        if plan_task:
+            self.emitter.activity_update(f"Created PLAN task: {plan_task.description}")
             save_state(state, self.project_root)
 
-            # Commit replanned state
-            await self._commit_replan_state(state, completed_task)
-
-        except Exception as e:
-            self.emitter.log_message("ERROR", f"Replanning failed: {e}")
-            # Don't fail the entire epic on replan failure
-            # Mark task as needing manual intervention
-            completed_task.status = TaskStatus.NEEDS_REPLAN
-            save_state(state, self.project_root)
-            raise
+            # Emit tree update for TUI
+            if completed_task.parent_id:
+                self.emitter.task_tree_updated(
+                    completed_task.parent_id,
+                    [(plan_task.id, plan_task.type.value, plan_task.description)],
+                    []
+                )
 
     async def _replan_on_failure(self, state: EpicState, failed_task: Task, error_message: str) -> None:
-        """Trigger replanner after task failure.
+        """Trigger replanning by creating a PLAN task after task failure.
 
-        BUG-001 fix: If replanner returns no modifications, retry the task
-        up to MAX_TASK_RETRY times before stopping the epic.
+        If failed task has no findings, retry it up to MAX_TASK_RETRY times.
+        Otherwise, create a PLAN task to reassess the situation.
         """
         MAX_TASK_RETRY = 3
 
-        self.emitter.activity_update("Task failed, replanning...")
-        try:
-            replanner = Replanner(state, self.project_root, self.agent_factory, self.emitter)
-            # Replanner will assess failure and determine appropriate changes
-            modified = await replanner.replan(failed_task)
+        # Check if task produced any findings to inform replanning
+        has_findings = has_new_findings(self.project_root, failed_task)
+
+        if not has_findings:
+            # No findings to inform planning - retry the task directly
+            failed_task.retry_count += 1
+            if failed_task.retry_count < MAX_TASK_RETRY:
+                self.emitter.log_message(
+                    "WARNING",
+                    f"Task {failed_task.id} failed without findings, "
+                    f"retry {failed_task.retry_count}/{MAX_TASK_RETRY}"
+                )
+                # Mark task as PENDING to retry on next loop iteration
+                failed_task.status = TaskStatus.PENDING
+                failed_task.update_timestamp()
+                save_state(state, self.project_root)
+                return
+            else:
+                self.emitter.log_message(
+                    "ERROR",
+                    f"Task {failed_task.id} failed {MAX_TASK_RETRY} times without recovery"
+                )
+                raise OrchestratorError(
+                    f"Task {failed_task.id} failed {MAX_TASK_RETRY} times: {error_message}"
+                )
+
+        # Task failed but produced findings - create PLAN task to reassess
+        self.emitter.activity_update("Task failed with findings, creating PLAN task...")
+        plan_task = self._create_plan_sibling(state, failed_task, "task failure")
+        if plan_task:
+            self.emitter.activity_update(f"Created PLAN task: {plan_task.description}")
             save_state(state, self.project_root)
 
-            if modified:
-                # Replanner made changes, commit them
-                await self._commit_replan_state(state, failed_task)
-            else:
-                # BUG-001: No modifications made (no NEW_*.md found)
-                # Retry the task if under limit, otherwise stop
-                failed_task.retry_count += 1
-                if failed_task.retry_count < MAX_TASK_RETRY:
-                    self.emitter.log_message(
-                        "WARNING",
-                        f"Task {failed_task.id} failed without findings, "
-                        f"retry {failed_task.retry_count}/{MAX_TASK_RETRY}"
-                    )
-                    # Mark task as PENDING to retry on next loop iteration
-                    failed_task.status = TaskStatus.PENDING
-                    failed_task.update_timestamp()
-                    save_state(state, self.project_root)
-                else:
-                    self.emitter.log_message(
-                        "ERROR",
-                        f"Task {failed_task.id} failed {MAX_TASK_RETRY} times without recovery"
-                    )
-                    raise OrchestratorError(
-                        f"Task {failed_task.id} failed {MAX_TASK_RETRY} times: {error_message}"
-                    )
-
-        except OrchestratorError:
-            raise
-        except Exception as e:
-            self.emitter.log_message("ERROR", f"Replanning after failure failed: {e}")
-            # Epic cannot proceed if replanning fails after task failure
-            raise OrchestratorError(f"Replanning failed after task failure: {e}")
+            # Emit tree update for TUI
+            if failed_task.parent_id:
+                self.emitter.task_tree_updated(
+                    failed_task.parent_id,
+                    [(plan_task.id, plan_task.type.value, plan_task.description)],
+                    []
+                )
 
     async def _commit_task_state(self, state: EpicState, task: Task, success: bool) -> None:
         """Commit task state and findings (even on failure)."""

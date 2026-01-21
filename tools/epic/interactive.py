@@ -17,6 +17,7 @@ from rich.text import Text
 from .agent import AgentFactory, AgentMetrics, AgentEvents
 from .model_config import resolve_model
 from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE, CAPTURE_REFINE
+from .state import REQUIREMENTS_PATH, get_epic_dir
 
 
 @dataclass
@@ -282,12 +283,13 @@ async def run_interactive_capture(
         if not problem_description:
             problem_description = "Task from interactive capture"
 
-        # Write document to file
-        doc_path = project_root / filename
+        # Write to deterministic path for reproducible state
+        get_epic_dir(project_root)  # Ensure .epic/ exists
+        doc_path = project_root / REQUIREMENTS_PATH
         doc_path.write_text(doc_content, encoding="utf-8")
 
         console.print()
-        console.print(f"[green]Requirements document written to:[/green] {filename}")
+        console.print(f"[green]Requirements document written to:[/green] {REQUIREMENTS_PATH}")
         console.print()
         console.print(Panel.fit(
             "[bold green]Requirements captured successfully![/bold green]\n"
@@ -301,7 +303,7 @@ async def run_interactive_capture(
 
         return CapturedRequirements(
             problem_description=problem_description,
-            requirements_doc_path=filename,
+            requirements_doc_path=REQUIREMENTS_PATH,
             doc_content=doc_content,
             input_tokens=metrics_summary["input_tokens"],
             output_tokens=metrics_summary["output_tokens"],

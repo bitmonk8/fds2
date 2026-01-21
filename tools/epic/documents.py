@@ -102,6 +102,41 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
     return documents
 
 
+def get_global_documents(state: EpicState, project_root: Path) -> dict[str, str]:
+    """Get all documents from anywhere in .epic/ (global visibility for PLAN tasks).
+
+    Unlike get_visible_documents which only returns ancestor docs, this returns
+    ALL documents in the epic, enabling PLAN tasks to reason about the entire plan.
+
+    Returns dict with keys: findings_{task_id}, design_{task_id}, new_findings_{task_id}, new_design_{task_id}
+    Only includes documents that exist.
+    """
+    documents = {}
+
+    for task in state.tasks.values():
+        # Read FINDINGS.md if exists
+        findings = read_document(project_root, task, DocumentType.FINDINGS)
+        if findings:
+            documents[f"findings_{task.id}"] = findings
+
+        # Read DESIGN.md if exists
+        design = read_document(project_root, task, DocumentType.DESIGN)
+        if design:
+            documents[f"design_{task.id}"] = design
+
+        # Read NEW_FINDINGS.md if exists (not yet integrated)
+        new_findings = read_document(project_root, task, DocumentType.NEW_FINDINGS)
+        if new_findings:
+            documents[f"new_findings_{task.id}"] = new_findings
+
+        # Read NEW_DESIGN.md if exists (not yet integrated)
+        new_design = read_document(project_root, task, DocumentType.NEW_DESIGN)
+        if new_design:
+            documents[f"new_design_{task.id}"] = new_design
+
+    return documents
+
+
 def integrate_new_findings(state: EpicState, task: Task, project_root: Path) -> bool:
     """Integrate NEW_*.md files into permanent documents.
 

@@ -270,7 +270,7 @@ class TaskCompleted(Message):
     def __init__(
         self,
         task_id: str,
-        status: str,  # COMPLETED, FAILED, NEEDS_REPLAN
+        status: str,  # COMPLETED, FAILED
         duration_ms: int = 0,
     ) -> None:
         self.task_id = task_id

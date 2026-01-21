@@ -37,7 +37,7 @@ class ImplementationTask(BaseTask):
 
         Returns TaskExecutionResult with:
         - success: True if implementation completed
-        - status: COMPLETED, FAILED, or NEEDS_REPLAN
+        - status: COMPLETED, FAILED
         - findings_produced: True if NEW_FINDINGS.md created
         - error_message: Error description if failed
         """

@@ -21,7 +21,7 @@ Software development is fundamentally about managing uncertainty. Each action—
 
 Epic operationalizes this through:
 - **Iterative execution**: Exploration, research, design, and implementation interleave based on discovered needs
-- **Adaptive planning**: A replanner agent updates the plan as tasks produce findings
+- **Adaptive planning**: PLAN tasks update the plan as tasks produce findings
 - **Hierarchical context**: Task-specific documents prevent context window saturation
 - **Depth-first execution**: Complete subtrees before moving to siblings (simple mental model)
 
@@ -29,7 +29,7 @@ Epic operationalizes this through:
 
 ### Task Types
 
-Four task types replace traditional phase-based execution:
+Five task types replace traditional phase-based execution:
 
 | Task Type | Purpose | Produces | Receives |
 |-----------|---------|----------|----------|
@@ -37,8 +37,11 @@ Four task types replace traditional phase-based execution:
 | **Research** | Gather external information via Perplexity MCP | `NEW_FINDINGS.md` | Requirements + ancestor docs |
 | **Design** | Synthesize findings into implementation approach | `NEW_DESIGN.md` | Requirements + ancestor docs |
 | **Implementation** | Execute code changes | Git commit + optional `NEW_FINDINGS.md` | Requirements + ancestor docs |
+| **Plan** | Determine and modify task tree structure | Task tree modifications | Requirements + ALL docs (global visibility) |
 
 All tasks receive the requirements document plus all `FINDINGS.md` and `DESIGN.md` from ancestor tasks (see [Visibility Rules](#visibility-rules)).
+
+**Exception**: PLAN tasks have global visibility across all `.epic/` documents, enabling them to reason about the entire plan.
 
 ### Model Selection Strategy
 
@@ -50,6 +53,7 @@ Each task type uses specific Claude models optimized for its purpose:
 | Research | Haiku | Haiku | Lightweight external lookups |
 | Design | Opus | Opus | Strongest reasoning for architecture |
 | Implementation | Sonnet | Opus | Cost-efficient coding, rigorous verification |
+| Plan | Opus | Opus | Critical planning decisions need strongest reasoning |
 
 **Implementation task model escalation**:
 
@@ -68,51 +72,65 @@ This escalation strategy balances cost efficiency (Sonnet for straightforward wo
 ### Execution Model
 
 ```
-1. Initial plan: Explore → Research → Root Design (no implementation tasks)
+1. Initial plan: Explore → Research → Design → Plan (no implementation tasks)
 2. Execute tasks sequentially (depth-first tree traversal)
-3. Task produces findings → Trigger replanner
-4. Replanner integrates findings, updates plan, adds/removes tasks
-5. Continue execution until all tasks complete
+3. Discovery tasks complete → Plan task creates implementation tasks
+4. Implementation task produces findings → Orchestrator creates Plan task as sibling
+5. Plan task modifies task tree based on new information
+6. Continue execution until all tasks complete
 ```
 
 **Why iterative**: Mirrors human workflow. Exploration reveals constraints affecting design. Implementation reveals wrong assumptions. The system adapts rather than failing repeatedly at the wrong level.
 
-### The Replanner
+**PLAN task triggers**:
+- **Initial startup**: After discovery sequence (Explore, Research, Design)
+- **Implementation findings**: When an implementation task produces `NEW_FINDINGS.md`
+- **Created by PLAN**: A PLAN task can create child or sibling PLAN tasks
 
-A dedicated Opus agent that runs after any task producing `NEW_*.md` files.
+**Discovery sequence rule**: When a PLAN task creates a sequence of consecutive discovery tasks (Explore, Research, Design), it must insert a PLAN task immediately after that sequence.
 
-**Inputs** (from `replanner.py`):
+### PLAN Tasks
+
+PLAN tasks are first-class tasks that manage task tree modifications with independent verification.
+
+**Inputs** (global visibility):
 ```python
 {
     "task_tree": {...},              # Full serialized tree structure
-    "documents": {...},              # Visible documents for completed task
-    "new_findings": "...",           # Content of NEW_FINDINGS.md (if exists)
-    "new_design": "...",             # Content of NEW_DESIGN.md (if exists)
-    "requirements": "...",           # Original requirements document
-    "completed_task_id": "...",
-    "completed_task_description": "...",
-    "completed_task_type": "EXPLORE|RESEARCH|DESIGN|IMPLEMENTATION"
+    "documents": {...},              # ALL documents from entire .epic/ tree
+    "requirements": "...",           # Requirements document
+    "trigger": {                     # Task that triggered this PLAN (if any)
+        "task_id": "...",
+        "task_type": "...",
+        "task_description": "...",
+        "task_status": "..."
+    }
 }
 ```
 
 **Outputs**:
 ```python
 {
-    "assessment": "Summary of what was learned",
+    "assessment": "Summary of current state and what needs to happen",
     "scope": "task-id or 'root'",    # Where modifications apply
     "modifications": {
-        "add_tasks": [...],          # New tasks to create
+        "add_tasks": [...],          # New tasks to create (any type including PLAN)
         "remove_tasks": [...],       # Task IDs to remove
         "modify_tasks": [...]        # Existing tasks to update
     },
-    "restructure": boolean,          # Whether hierarchy needs restructuring
     "rationale": "Why these changes"
 }
 ```
 
-**Scope**: Replanner judgment. Minor findings update local plan. Major discoveries restructure entire tree.
+**Verification**: Each PLAN output is verified by an independent Opus reviewer before application. The reviewer checks:
+1. Structural validity (schema, referenced tasks exist)
+2. Design-before-implementation constraint
+3. Discovery sequence rule (PLAN after discovery sequences)
+4. Task naming quality (no enumeration, concise, no parent repetition)
+5. Progress requirement (must do more than just create another PLAN)
+6. Specification coverage (makes progress toward requirements)
 
-**Intent preservation**: The replanner propagates WHY context, negative cases, and anti-patterns from ancestors to descendants, ensuring subtasks remain aligned with original goals.
+**Retry mechanism**: On verification failure, the rejected plan and rejection reason are fed back to the planner for retry. Maximum 10 attempts. Epic fails if all attempts exhausted.
 
 **Design-before-implementation constraint**: Implementation tasks can only be added after at least one Design task completes. This enforces the flow: EXPLORE/RESEARCH → DESIGN → IMPLEMENTATION.
 
@@ -120,10 +138,10 @@ A dedicated Opus agent that runs after any task producing `NEW_*.md` files.
 
 | Limit | Value | Purpose |
 |-------|-------|---------|
-| MAX_REPLAN_PER_TASK | 10 | Prevent infinite replan cycles on single task |
-| MAX_REPLAN_PER_EPIC | 50 | Total replan budget for entire epic |
-| Oscillation window | 3 | Consecutive similar replans trigger failure |
-| MAX_VERIFICATION_ATTEMPTS | 3 | Implementation fix attempts before task failure |
+| MAX_VERIFICATION_ATTEMPTS | 10 | Plan verification attempts before epic failure |
+| MAX_REPLAN_PER_EPIC | 50 | Total plan invocations budget for entire epic |
+| Oscillation window | 3 | Consecutive similar plans trigger failure |
+| MAX_VERIFICATION_ATTEMPTS (impl) | 3 | Implementation fix attempts before task failure |
 | ESCALATION_THRESHOLD | 1 | Fix attempts before escalating to Opus model |
 
 ### Document Hierarchy
@@ -148,7 +166,7 @@ project/
 
 **Why hierarchical**:
 - Prevents context window saturation by scoping information to relevance
-- Enables replanner to identify which level needs adjustment
+- Enables PLAN tasks to identify which level needs adjustment
 - Parents provide necessary context without overwhelming detail
 
 ### Document Types
@@ -157,15 +175,15 @@ project/
 |----------|----------|----------|---------|
 | `NEW_FINDINGS.md` | Temporary | Explore, Research, Implementation | Raw discoveries from task execution |
 | `NEW_DESIGN.md` | Temporary | Design | Raw design output |
-| `FINDINGS.md` | Permanent | Replanner (integration) | Accumulated findings for task subtree |
-| `DESIGN.md` | Permanent | Replanner (integration) | Accumulated design decisions |
+| `FINDINGS.md` | Permanent | PLAN task (integration) | Accumulated findings for task subtree |
+| `DESIGN.md` | Permanent | PLAN task (integration) | Accumulated design decisions |
 
 ### Document Lifecycle
 
 ```
 1. Task executes → produces NEW_FINDINGS.md or NEW_DESIGN.md
 2. Task completes (success or failure with findings)
-3. Replanner triggered
+3. PLAN task triggered (for IMPLEMENTATION findings) or executes next (initial/scheduled)
 4. Integration: NEW_*.md content appended to permanent FINDINGS.md/DESIGN.md
 5. Cleanup: NEW_*.md files deleted
 6. New/updated tasks immediately see integrated permanent documents
@@ -200,21 +218,19 @@ What `Impl-A1` sees:
 - ✗ `Explore-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
 - ✗ `Research-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
 
-**Implication**: Explore and Research findings must be synthesized into parent Design documents to be visible to implementation tasks. The replanner handles this integration.
+**Implication**: Explore and Research findings must be synthesized into parent Design documents to be visible to implementation tasks. The PLAN task handles this integration.
 
 **Why this constraint**: Siblings may contain contradictory or superseded information. The design phase synthesizes findings into a coherent approach. Implementation tasks need the synthesized design, not raw exploration data.
 
 ### Task State Machine
 
 ```
-PENDING → RUNNING → {COMPLETED, FAILED, NEEDS_REPLAN}
+PENDING → RUNNING → {COMPLETED, FAILED}
 ```
 
-**COMPLETED**: Task finished successfully, may have produced findings triggering replan.
+**COMPLETED**: Task finished successfully. May have produced findings that trigger a PLAN task.
 
-**FAILED**: Task cannot proceed (code rolled back, findings preserved for replan).
-
-**NEEDS_REPLAN**: Task discovered something requiring plan adjustment before proceeding.
+**FAILED**: Task cannot proceed (code rolled back, findings preserved). Orchestrator creates PLAN task to reassess.
 
 ### Verification
 
@@ -226,6 +242,7 @@ All tasks are verified before completion:
 | Research | Haiku review: Is information relevant? Sufficient? |
 | Design | Opus review: Is approach sound? Addresses requirements? |
 | Implementation | Multi-stage verification loop (see below) |
+| Plan | Opus review: 14-point verification criteria (see PLAN Tasks section) |
 
 **Implementation verification loop**:
 
@@ -329,7 +346,6 @@ tools/epic/
 ├── orchestrator.py      # Main execution loop, task coordination
 ├── state.py             # Task tree and state persistence
 ├── documents.py         # Document management and visibility
-├── replanner.py         # Replanner agent implementation
 ├── interactive.py       # Pre-TUI requirements capture
 ├── prompts.py           # Prompt templates for all task types
 ├── model_config.py      # Model name resolution (sonnet/opus/haiku → model IDs)
@@ -347,7 +363,8 @@ tools/epic/
 │   ├── explore.py       # Explore task (Sonnet)
 │   ├── research.py      # Research task (Haiku)
 │   ├── design.py        # Design task (Opus)
-│   └── implementation.py # Implementation task (Sonnet/Opus escalation)
+│   ├── implementation.py # Implementation task (Sonnet/Opus escalation)
+│   └── plan.py          # Plan task (Opus) - task tree management with verification
 ├── tui/                 # Terminal User Interface
 │   ├── app.py           # Textual application
 │   ├── events.py        # TUI event types
@@ -358,11 +375,11 @@ tools/epic/
 
 ### Key Components
 
-**orchestrator.py**: Executes tasks depth-first, triggers replanner after findings, coordinates verification.
+**orchestrator.py**: Executes tasks depth-first, creates PLAN tasks when IMPLEMENTATION produces findings, coordinates verification.
 
-**replanner.py**: Invokes Claude to determine plan changes, applies updates to task tree, integrates `NEW_*.md` into permanent documents.
+**tasks/plan.py**: PLAN task implementation. Invokes Claude Opus to produce plan modifications, verifies via independent Opus review, applies modifications to task tree, integrates `NEW_*.md` into permanent documents.
 
-**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only).
+**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only, except PLAN which has global visibility).
 
 **state.py**: Task tree data structures, state serialization, task traversal utilities.
 
@@ -402,11 +419,12 @@ pip install -r tools/epic/requirements.txt
 ### Initial Plan Structure
 
 Every epic starts with the same skeleton:
-1. Explore task(s) to gather codebase context
-2. Research task(s) if external information needed
-3. Root Design task to synthesize findings
+1. Explore task to gather codebase context
+2. Research task to gather external information
+3. Design task to synthesize findings
+4. Plan task to create implementation tasks based on discovery
 
-Implementation tasks are never in the initial plan. The replanner adds them after the Design task completes based on design output.
+Implementation tasks are never in the initial plan. The PLAN task adds them after the discovery sequence completes based on gathered information.
 
 ### Incremental Design
 
@@ -418,7 +436,7 @@ The planner should not create detailed plans for work depending on information n
 
 ### Context Inheritance
 
-When creating subtasks, replanner ensures they inherit:
+When creating subtasks, PLAN tasks ensure they inherit:
 - Parent problem description
 - Parent research summary (solution approach)
 - Verification criteria
@@ -437,7 +455,7 @@ Claude invocations use 3 attempts with exponential backoff (2s, 4s, 8s):
 
 - Each task may start fresh or continue previous session
 - Session ID preserved for conversation continuity
-- Structured output via JSON schema for replanner communication
+- Structured output via JSON schema for PLAN task communication
 
 ### Resume Capability
 
@@ -455,7 +473,7 @@ State file (`state.json`) tracks:
 - Token usage metrics
 - Replan count
 
-**Schema version**: Current version is 3. Incompatible versions fail with clear error.
+**Schema version**: Current version is 4. Incompatible versions fail with clear error.
 
 ## Troubleshooting
 
@@ -467,29 +485,31 @@ State file (`state.json`) tracks:
 
 **Infinite replan loop**: Oscillation detection triggers after 3 similar consecutive replans. Indicates fundamental issue with approach.
 
-**Context window saturation**: Task documents too large. Replanner should restructure to create more focused subtasks.
+**Context window saturation**: Task documents too large. PLAN task should restructure to create more focused subtasks.
 
 **Tests failing repeatedly**: Implementation task verification includes build/lint/test. Task fails after 3 attempts, triggers replan with failure context.
 
 ## FAQ
 
-**When does replanning happen?**
-After any task that produces `NEW_FINDINGS.md` or `NEW_DESIGN.md`. Both successful tasks (with discoveries) and failed tasks trigger replanning.
-
-**What's the difference between FAILED and NEEDS_REPLAN status?**
-Both trigger replanning. FAILED indicates task could not proceed (code rolled back). NEEDS_REPLAN indicates task discovered information requiring plan adjustment (may not have attempted implementation).
+**When do PLAN tasks run?**
+1. After the initial discovery sequence (Explore → Research → Design)
+2. When an IMPLEMENTATION task produces `NEW_FINDINGS.md`
+3. When created by another PLAN task as a child or sibling
 
 **Why depth-first execution?**
 Completes entire subtrees before moving to siblings. Provides clear mental model for TUI users watching progress. Ensures related work happens together.
 
 **Why no implementation tasks in initial plan?**
-Implementation planning requires design output. Current knowledge at startup insufficient to plan detailed implementation. Replanner adds implementation tasks after design phase.
+Implementation planning requires design output. Current knowledge at startup insufficient to plan detailed implementation. PLAN task adds implementation tasks after discovery phase.
 
-**How does intent preservation work?**
-Replanner is instructed to propagate WHY context, negative cases, and anti-patterns from ancestor tasks to descendants. Exact mechanism is replanner judgment based on task context.
+**How does PLAN verification work?**
+Each PLAN output is reviewed by an independent Opus agent against 14 criteria. If rejected, the rejection reason is fed back to the planner for retry. Maximum 10 attempts before epic fails.
 
 **What happens to `.epic/` on completion?**
 Successful completion: Final commit removes all git-controlled `.epic/` documents. `.epic/local/` (gitignored) remains with screenshots and logs.
 
 **Can I manually edit `.epic/` documents?**
 Not recommended. State and documents managed by orchestrator. Manual edits may cause inconsistencies. Use `--resume` to continue from last valid state.
+
+**What's the discovery sequence rule?**
+When a PLAN task creates consecutive discovery tasks (Explore, Research, Design), it must insert a PLAN task immediately after that sequence. This ensures planning happens after information is gathered.

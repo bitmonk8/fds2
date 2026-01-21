@@ -13,12 +13,17 @@ from typing import Optional
 from epic.agent.metrics import AgentMetrics
 
 
+# Deterministic path ensures reproducible state across resume
+REQUIREMENTS_PATH = ".epic/REQUIREMENTS.md"
+
+
 class TaskType(Enum):
     """Task type determines execution behavior and verification."""
     EXPLORE = "EXPLORE"
     RESEARCH = "RESEARCH"
     DESIGN = "DESIGN"
     IMPLEMENTATION = "IMPLEMENTATION"
+    PLAN = "PLAN"
 
 
 class TaskStatus(Enum):
@@ -27,7 +32,6 @@ class TaskStatus(Enum):
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
-    NEEDS_REPLAN = "NEEDS_REPLAN"
 
 
 @dataclass
@@ -43,7 +47,7 @@ class Task:
     verification_criteria: list[str]
     findings_produced: bool
     replan_count: int
-    retry_count: int = 0  # BUG-001: Count of retry attempts after failure
+    retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
 
@@ -189,7 +193,7 @@ class EpicState:
         return _traverse(root)
 
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 4
 
 
 def get_epic_dir(project_root: Path) -> Path:

@@ -275,6 +275,7 @@ TASK_TYPE_ICONS = {
     "RESEARCH": "📚",
     "DESIGN": "📐",
     "IMPLEMENTATION": "⚙️",
+    "PLAN": "⟳",
 }
 
 TASK_TYPE_COLORS = {
@@ -282,6 +283,7 @@ TASK_TYPE_COLORS = {
     "RESEARCH": "blue",
     "DESIGN": "magenta",
     "IMPLEMENTATION": "green",
+    "PLAN": "yellow",
 }
 
 
@@ -411,7 +413,6 @@ class PlanPanel(Widget):
             "RUNNING": "[→]",
             "COMPLETED": "[✓]",
             "FAILED": "[✗]",
-            "NEEDS_REPLAN": "[⟳]",
         }.get(status, "[ ]")
 
         # Color based on status
@@ -421,8 +422,6 @@ class PlanPanel(Widget):
             label = f"[red]{status_icon} {type_icon} {desc_short}[/red]"
         elif status == "RUNNING":
             label = f"[yellow]{status_icon} {type_icon} {desc_short}[/yellow]"
-        elif status == "NEEDS_REPLAN":
-            label = f"[magenta]{status_icon} {type_icon} {desc_short}[/magenta]"
         else:  # PENDING
             label = f"[{type_color}]{status_icon} {type_icon} {desc_short}[/{type_color}]"
 

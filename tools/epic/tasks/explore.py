@@ -58,7 +58,7 @@ class ExploreTask(BaseTask):
                 delete_document(self.project_root, self.task, DocumentType.NEW_FINDINGS)
                 return TaskExecutionResult(
                     success=False,
-                    status=TaskStatus.NEEDS_REPLAN,
+                    status=TaskStatus.FAILED,
                     findings_produced=False,
                     error_message=verify_error,
                 )

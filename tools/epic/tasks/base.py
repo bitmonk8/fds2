@@ -44,7 +44,7 @@ class BaseTask(ABC):
 
         Returns TaskExecutionResult with:
         - success: True if task completed successfully
-        - status: Final task status (COMPLETED, FAILED, NEEDS_REPLAN)
+        - status: Final task status (COMPLETED, FAILED)
         - findings_produced: True if NEW_*.md files were created
         - error_message: Optional error description if failed
         """

@@ -5,6 +5,7 @@ from .explore import ExploreTask
 from .research import ResearchTask
 from .design import DesignTask
 from .implementation import ImplementationTask
+from .plan import PlanTask
 
 __all__ = [
     "BaseTask",
@@ -13,4 +14,5 @@ __all__ = [
     "ResearchTask",
     "DesignTask",
     "ImplementationTask",
+    "PlanTask",
 ]
