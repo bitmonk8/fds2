@@ -146,12 +146,12 @@ PLAN tasks are first-class tasks that manage task tree modifications with indepe
 
 ### Document Hierarchy
 
-Requirements document is written to project root. Task documents live in `.epic/`:
+All epic documents live in `.epic/`:
 
 ```
 project/
-├── epic_<slug>_requirements.md   # From interactive capture (project root)
 └── .epic/
+    ├── REQUIREMENTS.md           # From interactive capture
     ├── local/                    # Gitignored (cache, temp files)
     ├── state.json                # Task tree and execution state
     └── root/
@@ -304,7 +304,7 @@ epic "problem desc"      # Start new task with inline problem description
    - **NEGATIVE CASES**: Failure conditions (tests pass but task fails)
    - **ANTI-PATTERNS**: What "technically correct but wrong" looks like
 3. Shows document for approval (yes/no/edit)
-4. Writes approved document to project root (e.g., `epic_add-feature_requirements.md`)
+4. Writes approved document to `.epic/REQUIREMENTS.md`
 
 ### Resuming
 
@@ -335,7 +335,7 @@ Epic is configured for the fds2 project:
 - Verification: `please build`, `please lint`, `please test`
 - Branch naming: `epic/<slugified-description>`
 - State location: `.epic/state.json`
-- Requirements documents: `epic_*_requirements.md`
+- Requirements document: `.epic/REQUIREMENTS.md`
 
 ## Module Structure
 
