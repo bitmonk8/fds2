@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from epic.model_config import get_model_family
+
 
 @dataclass
 class ModelMetrics:
@@ -44,29 +46,12 @@ class AgentMetrics:
     sonnet: ModelMetrics = field(default_factory=ModelMetrics)
     opus: ModelMetrics = field(default_factory=ModelMetrics)
 
-    # Known model IDs mapped to model family
-    _MODEL_FAMILIES: dict[str, str] = {
-        "claude-opus-4-5-20251101": "opus",
-        "claude-sonnet-4-5-20250929": "sonnet",
-        "claude-3-5-haiku-20241022": "haiku",
-    }
-
     def _get_model_metrics(self, model: str) -> ModelMetrics:
-        """Get metrics for model by explicit ID matching, with substring fallback."""
-        # Exact match against known model IDs
-        family = self._MODEL_FAMILIES.get(model)
+        """Get metrics for model using centralized model family lookup."""
+        family = get_model_family(model)
         if family == "haiku":
             return self.haiku
         elif family == "opus":
-            return self.opus
-        elif family == "sonnet":
-            return self.sonnet
-
-        # Fallback: substring matching for unknown models
-        model_lower = model.lower()
-        if "haiku" in model_lower:
-            return self.haiku
-        elif "opus" in model_lower:
             return self.opus
         else:
             return self.sonnet

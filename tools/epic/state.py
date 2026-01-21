@@ -13,8 +13,12 @@ from typing import Optional
 from epic.agent.metrics import AgentMetrics
 
 
+# Epic directory constants - single source of truth for paths
+EPIC_DIR = ".epic"
+EPIC_LOCAL_DIR = f"{EPIC_DIR}/local"
+
 # Deterministic path ensures reproducible state across resume
-REQUIREMENTS_PATH = ".epic/REQUIREMENTS.md"
+REQUIREMENTS_PATH = f"{EPIC_DIR}/REQUIREMENTS.md"
 
 
 class TaskType(Enum):
@@ -198,7 +202,7 @@ CURRENT_SCHEMA_VERSION = 4
 
 def get_epic_dir(project_root: Path) -> Path:
     """Get the .epic directory, creating it if needed."""
-    epic_dir = project_root / ".epic"
+    epic_dir = project_root / EPIC_DIR
     epic_dir.mkdir(parents=True, exist_ok=True)
     return epic_dir
 

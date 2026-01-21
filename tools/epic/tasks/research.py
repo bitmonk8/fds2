@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional
-
-from .base import BaseTask, TaskExecutionResult
-from ..state import TaskStatus
-from ..documents import DocumentType, write_document, delete_document
-from ..model_config import resolve_model
+from .discovery_base import DiscoveryTask
+from ..documents import DocumentType
 
 
-class ResearchTask(BaseTask):
+class ResearchTask(DiscoveryTask):
     """Gather external information via Perplexity MCP.
 
     Uses Perplexity to research third-party libraries, best practices,
@@ -19,117 +14,17 @@ class ResearchTask(BaseTask):
     the task. Produces NEW_FINDINGS.md with research results.
     """
 
-    async def execute(self) -> TaskExecutionResult:
-        """Execute external research.
+    execute_model = "haiku"
+    verify_model = "haiku"
+    document_type = DocumentType.NEW_FINDINGS
+    task_verb = "Researching"
 
-        Returns TaskExecutionResult with:
-        - success: True if research completed
-        - status: COMPLETED or FAILED
-        - findings_produced: True (always produces NEW_FINDINGS.md)
-        - error_message: Error description if failed
-        """
-        try:
-            self.emitter.activity_update(f"Researching: {self.task.description}")
-
-            # Get requirements and visible context
-            requirements = self.get_requirements()
-            visible_docs = self.get_visible_context()
-
-            # Build prompt for research
-            prompt = self._build_research_prompt(requirements, visible_docs)
-
-            # Execute research session
-            async with self.agent_factory.create_agent(model=resolve_model("haiku")) as agent:
-                result = await agent.query(prompt)
-
-            # Write NEW_FINDINGS.md first (before verification)
-            findings_content = self._format_findings(result)
-            write_document(
-                self.project_root,
-                self.task,
-                DocumentType.NEW_FINDINGS,
-                findings_content
-            )
-
-            # Verify findings are relevant and sufficient
-            verify_success, verify_error = await self.verify()
-            if not verify_success:
-                # Delete incomplete findings
-                delete_document(self.project_root, self.task, DocumentType.NEW_FINDINGS)
-                return TaskExecutionResult(
-                    success=False,
-                    status=TaskStatus.FAILED,
-                    findings_produced=False,
-                    error_message=verify_error,
-                )
-
-            return TaskExecutionResult(
-                success=True,
-                status=TaskStatus.COMPLETED,
-                findings_produced=True,
-            )
-
-        except Exception as e:
-            self.emitter.log_message("ERROR", f"Research failed: {e}")
-            return TaskExecutionResult(
-                success=False,
-                status=TaskStatus.FAILED,
-                findings_produced=False,
-                error_message=str(e),
-            )
-
-    async def verify(self) -> tuple[bool, Optional[str]]:
-        """Verify research findings are relevant and sufficient.
-
-        Returns (success, error_message).
-        """
-        try:
-            self.emitter.activity_update("Verifying research findings...")
-
-            # Read the findings that were produced
-            from ..documents import read_document
-            findings = read_document(
-                self.project_root,
-                self.task,
-                DocumentType.NEW_FINDINGS
-            )
-
-            if not findings:
-                return False, "No findings document produced"
-
-            # Build verification prompt
-            verification_prompt = self._build_verification_prompt(findings)
-
-            # Ask agent to review findings (fresh session for objective evaluation)
-            async with self.agent_factory.create_agent(model=resolve_model("haiku")) as agent:
-                result = await agent.query(verification_prompt)
-
-            # Check response for approval
-            result_upper = result.upper()
-            if "FINDINGS_VERIFIED" in result_upper or "VERIFIED" in result_upper:
-                return True, None
-            else:
-                # Extract concern from response
-                concern = result.strip()
-                return False, f"Findings incomplete or not relevant: {concern}"
-
-        except Exception as e:
-            return False, f"Verification failed: {e}"
-
-    def _build_research_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
+    def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for research session."""
-        # Format visible documents
-        docs_section = ""
-        if visible_docs:
-            docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
-            for doc_name, doc_content in visible_docs.items():
-                docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
+        docs_section = self._format_visible_docs(visible_docs)
+        requirements_section = self._format_requirements(requirements)
 
-        requirements_section = ""
-        if requirements:
-            requirements_section = f"\n\nREQUIREMENTS:\n{requirements}\n"
-
-        prompt = f"""Conduct external research to gather information needed for this task.
+        return f"""Conduct external research to gather information needed for this task.
 
 TASK:
 {self.task.description}
@@ -163,17 +58,15 @@ FINDINGS:
 
 Begin research now."""
 
-        return prompt
-
-    def _build_verification_prompt(self, findings: str) -> str:
+    def _build_verification_prompt(self, output: str) -> str:
         """Build prompt for verifying findings."""
-        prompt = f"""Review these research findings for relevance and sufficiency.
+        return f"""Review these research findings for relevance and sufficiency.
 
 TASK:
 {self.task.description}
 
 FINDINGS:
-{findings}
+{output}
 
 VERIFICATION CRITERIA:
 1. Are the findings relevant to the task?
@@ -190,16 +83,15 @@ If findings are insufficient or not relevant:
 FINDINGS_INSUFFICIENT: <specific gap or issue>
 NEEDED: <what additional information is required>
 """
-        return prompt
 
-    def _format_findings(self, raw_findings: str) -> str:
+    def _format_output(self, raw_output: str) -> str:
         """Format findings into NEW_FINDINGS.md structure."""
         # If findings already have proper structure, use as-is
-        if "## Summary" in raw_findings or "# Findings" in raw_findings:
-            return raw_findings
+        if "## Summary" in raw_output or "# Findings" in raw_output:
+            return raw_output
 
         # Otherwise, wrap in template
         return f"""# Findings: {self.task.description}
 
-{raw_findings}
+{raw_output}
 """

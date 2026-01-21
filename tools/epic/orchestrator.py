@@ -22,6 +22,7 @@ from .state import (
     cleanup_state_file,
     CURRENT_SCHEMA_VERSION,
     REQUIREMENTS_PATH,
+    EPIC_DIR,
 )
 from .documents import (
     has_new_findings,
@@ -625,13 +626,13 @@ class Orchestrator:
         try:
             # Stage .epic directory (state + documents)
             result = subprocess.run(
-                ["git", "add", ".epic/"],
+                ["git", "add", f"{EPIC_DIR}/"],
                 capture_output=True,
                 text=True,
                 cwd=self.project_root,
             )
             self.emitter.subprocess_completed(
-                ["git", "add", ".epic/"],
+                ["git", "add", f"{EPIC_DIR}/"],
                 result.returncode,
                 result.stdout,
                 result.stderr,
@@ -676,49 +677,6 @@ class Orchestrator:
 
         except Exception as e:
             self.emitter.log_message("WARNING", f"Failed to commit task state: {e}")
-
-    async def _commit_replan_state(self, state: EpicState, trigger_task: Task) -> None:
-        """Commit replanned state."""
-        try:
-            # Stage .epic directory
-            result = subprocess.run(
-                ["git", "add", ".epic/"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-
-            if result.returncode != 0:
-                self.emitter.log_message("WARNING", f"git add failed: {result.stderr}")
-                return
-
-            # Check if there are changes
-            result = subprocess.run(
-                ["git", "diff", "--cached", "--quiet"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-
-            if result.returncode == 0:
-                self.emitter.log_message("DEBUG", "No replan changes to commit")
-                return
-
-            # Commit
-            commit_message = f"epic: replanned after {trigger_task.description}"
-
-            result = subprocess.run(
-                ["git", "commit", "-m", commit_message],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-
-            if result.returncode != 0:
-                self.emitter.log_message("WARNING", f"git commit failed: {result.stderr}")
-
-        except Exception as e:
-            self.emitter.log_message("WARNING", f"Failed to commit replan state: {e}")
 
     async def _final_cleanup(self, state: EpicState) -> None:
         """Clean up epic documents on successful completion."""

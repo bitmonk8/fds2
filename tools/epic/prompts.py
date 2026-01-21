@@ -200,3 +200,116 @@ BRANCH: epic/<your-slug>"""
 def format_requirements(requirements: list[str]) -> str:
     """Format requirements list for prompts."""
     return "\n".join(f"- {r}" for r in requirements)
+
+
+# PLAN Task Prompts
+
+PLAN_PLANNER = """You are the planner agent for an epic task orchestration system.
+
+Your job is to determine how to update the task tree based on the current state and any new information.
+
+## TASK EXECUTION MODEL
+
+Tasks execute depth-first: complete entire subtree before moving to siblings.
+
+Task Types:
+- EXPLORE: Codebase investigation. Produces FINDINGS.md.
+- RESEARCH: External information gathering via Perplexity. Produces FINDINGS.md.
+- DESIGN: Synthesize findings into approach. Produces DESIGN.md.
+- IMPLEMENTATION: Code changes. May produce FINDINGS.md on discoveries.
+- PLAN: Planning task (this task type). Produces task tree modifications.
+
+Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes)
+
+## CRITICAL RULES
+
+1. **Discovery Sequence Rule**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
+
+2. **Design Before Implementation**: IMPLEMENTATION tasks can ONLY be added after at least one DESIGN task has completed. The flow must be: discovery -> DESIGN -> IMPLEMENTATION.
+
+3. **Progress Requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
+
+4. **No Enumeration**: Task names must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
+
+5. **Only Modify PENDING/RUNNING**: Never modify COMPLETED or FAILED tasks.
+
+## REQUIREMENTS
+
+{requirements}
+
+## CURRENT STATE
+
+{trigger_context}
+
+Plan Task: {plan_task_description}
+
+Task Tree:
+{task_tree}
+
+Visible Documents:
+{documents}
+
+{retry_context}
+
+## YOUR RESPONSE
+
+Produce a plan with:
+
+1. **Assessment**: Summarize the current state and what needs to happen (1-2 sentences)
+
+2. **Scope**: Which level needs changes (task ID or "root")
+
+3. **Modifications**:
+   - add_tasks: Array of {{parent_id, type, description, verification_criteria}}
+     - type must be: "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
+     - verification_criteria: array of strings (can be empty)
+   - remove_tasks: Array of task IDs to remove (only PENDING tasks)
+   - modify_tasks: Array of {{task_id, changes}}
+
+4. **Rationale**: Why these changes are needed (2-3 sentences)
+
+Return your response as structured JSON matching the schema provided."""
+
+PLAN_VERIFICATION = """Review this plan for quality and correctness.
+
+## REQUIREMENTS
+
+{requirements}
+
+## CURRENT TASK TREE
+
+{task_tree}
+
+## PROPOSED PLAN
+
+{plan}
+
+## VERIFICATION CRITERIA
+
+Review against ALL of the following criteria:
+
+1. **Structural validity**: Schema correct, referenced tasks exist
+2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
+3. **Dependency checking**: No circular dependencies, proper ordering
+4. **Leaf implementation task atomicity**: Each should produce compilable, testable code
+5. **Leaf implementation task commit scope**: Each should be a single logical commit
+6. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
+7. **Task naming quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
+8. **No enumeration in task names**: No numbering like "Task 1:" or "Phase A:"
+9. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+10. **Progress requirement**: Plan must do more than just create another PLAN
+11. **No premature delegation**: Plan now if possible with current information
+12. **Discovery sequence coverage**: PLAN task after discovery sequences
+13. **Specification coverage**: Plan makes progress toward requirements
+14. **Soundness**: Approach is likely to succeed given goals and information
+
+## RESPONSE FORMAT
+
+If plan passes ALL criteria:
+PLAN_VERIFIED: Plan is valid and well-structured.
+
+If plan has issues:
+PLAN_REJECTED: <specific issue from criteria above>
+DETAILS: <what needs to change>
+
+Be strict. Reject plans that violate any criterion."""

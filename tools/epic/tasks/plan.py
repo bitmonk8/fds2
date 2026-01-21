@@ -33,6 +33,7 @@ from ..documents import (
     DocumentType,
 )
 from ..model_config import resolve_model
+from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
 
 
 # Convergence limits
@@ -343,7 +344,7 @@ class PlanTask(BaseTask):
         return structured_output
 
     def _build_planner_prompt(self, context: dict[str, Any]) -> str:
-        """Build prompt for planner agent."""
+        """Build prompt for planner agent using template from prompts.py."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
 
         docs_str = ""
@@ -353,19 +354,16 @@ class PlanTask(BaseTask):
         trigger_str = ""
         if context["trigger"]:
             trigger = context["trigger"]
-            trigger_str = f"""
-Trigger Task:
+            trigger_str = f"""Trigger Task:
 - ID: {trigger["task_id"]}
 - Type: {trigger["task_type"]}
 - Description: {trigger["task_description"]}
-- Status: {trigger["task_status"]}
-"""
+- Status: {trigger["task_status"]}"""
 
         # Include retry context if this is a retry
         retry_context = ""
         if self._last_rejected_plan and self._last_rejection_reason:
-            retry_context = f"""
-## RETRY CONTEXT (Attempt {self._verification_attempts})
+            retry_context = f"""## RETRY CONTEXT (Attempt {self._verification_attempts})
 
 Your previous plan was rejected. Here is the feedback:
 
@@ -375,129 +373,29 @@ Your previous plan was rejected. Here is the feedback:
 **Rejection Reason:**
 {self._last_rejection_reason}
 
-Please address the issues noted above in your new plan.
-"""
+Please address the issues noted above in your new plan."""
 
-        prompt = f"""You are the planner agent for an epic task orchestration system.
-
-Your job is to determine how to update the task tree based on the current state and any new information.
-
-## TASK EXECUTION MODEL
-
-Tasks execute depth-first: complete entire subtree before moving to siblings.
-
-Task Types:
-- EXPLORE: Codebase investigation. Produces FINDINGS.md.
-- RESEARCH: External information gathering via Perplexity. Produces FINDINGS.md.
-- DESIGN: Synthesize findings into approach. Produces DESIGN.md.
-- IMPLEMENTATION: Code changes. May produce FINDINGS.md on discoveries.
-- PLAN: Planning task (this task type). Produces task tree modifications.
-
-Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes)
-
-## CRITICAL RULES
-
-1. **Discovery Sequence Rule**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
-
-2. **Design Before Implementation**: IMPLEMENTATION tasks can ONLY be added after at least one DESIGN task has completed. The flow must be: discovery -> DESIGN -> IMPLEMENTATION.
-
-3. **Progress Requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
-
-4. **No Enumeration**: Task names must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
-
-5. **Only Modify PENDING/RUNNING**: Never modify COMPLETED or FAILED tasks.
-
-## REQUIREMENTS
-
-{context["requirements"]}
-
-## CURRENT STATE
-
-{trigger_str}
-
-Plan Task: {context["plan_task_description"]}
-
-Task Tree:
-{task_tree_str}
-
-Visible Documents:
-{docs_str}
-
-{retry_context}
-
-## YOUR RESPONSE
-
-Produce a plan with:
-
-1. **Assessment**: Summarize the current state and what needs to happen (1-2 sentences)
-
-2. **Scope**: Which level needs changes (task ID or "root")
-
-3. **Modifications**:
-   - add_tasks: Array of {{parent_id, type, description, verification_criteria}}
-     - type must be: "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
-     - verification_criteria: array of strings (can be empty)
-   - remove_tasks: Array of task IDs to remove (only PENDING tasks)
-   - modify_tasks: Array of {{task_id, changes}}
-
-4. **Rationale**: Why these changes are needed (2-3 sentences)
-
-Return your response as structured JSON matching the schema provided."""
-
-        return prompt
+        return PLAN_PLANNER.format(
+            requirements=context["requirements"],
+            trigger_context=trigger_str,
+            plan_task_description=context["plan_task_description"],
+            task_tree=task_tree_str,
+            documents=docs_str,
+            retry_context=retry_context,
+        )
 
     def _build_verification_prompt(
         self, plan_output: dict[str, Any], context: dict[str, Any]
     ) -> str:
-        """Build prompt for plan verification."""
+        """Build prompt for plan verification using template from prompts.py."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
         plan_str = json.dumps(plan_output, indent=2)
 
-        prompt = f"""Review this plan for quality and correctness.
-
-## REQUIREMENTS
-
-{context["requirements"]}
-
-## CURRENT TASK TREE
-
-{task_tree_str}
-
-## PROPOSED PLAN
-
-{plan_str}
-
-## VERIFICATION CRITERIA
-
-Review against ALL of the following criteria:
-
-1. **Structural validity**: Schema correct, referenced tasks exist
-2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
-3. **Dependency checking**: No circular dependencies, proper ordering
-4. **Leaf implementation task atomicity**: Each should produce compilable, testable code
-5. **Leaf implementation task commit scope**: Each should be a single logical commit
-6. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
-7. **Task naming quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
-8. **No enumeration in task names**: No numbering like "Task 1:" or "Phase A:"
-9. **Research/Explore coverage**: If exploration needed, suitable tasks exist
-10. **Progress requirement**: Plan must do more than just create another PLAN
-11. **No premature delegation**: Plan now if possible with current information
-12. **Discovery sequence coverage**: PLAN task after discovery sequences
-13. **Specification coverage**: Plan makes progress toward requirements
-14. **Soundness**: Approach is likely to succeed given goals and information
-
-## RESPONSE FORMAT
-
-If plan passes ALL criteria:
-PLAN_VERIFIED: Plan is valid and well-structured.
-
-If plan has issues:
-PLAN_REJECTED: <specific issue from criteria above>
-DETAILS: <what needs to change>
-
-Be strict. Reject plans that violate any criterion."""
-
-        return prompt
+        return PLAN_VERIFICATION.format(
+            requirements=context["requirements"],
+            task_tree=task_tree_str,
+            plan=plan_str,
+        )
 
     def _apply_modifications(self, plan_output: dict[str, Any]) -> None:
         """Apply modifications to task tree atomically."""
@@ -591,7 +489,14 @@ Be strict. Reject plans that violate any criterion."""
         self._validate_no_circular_dependencies(mods)
 
     def _validate_discovery_sequences(self, mods: dict[str, Any]) -> None:
-        """Validate that PLAN tasks follow discovery sequences."""
+        """Validate that PLAN tasks follow discovery sequences.
+
+        Per the discovery sequence rule: when creating consecutive discovery
+        tasks (EXPLORE, RESEARCH, DESIGN), a PLAN task must follow.
+
+        Note: New tasks are appended to parent's children via _add_task(),
+        so validation checks new additions in their insertion order.
+        """
         add_tasks = mods.get("add_tasks", [])
         if not add_tasks:
             return
@@ -605,10 +510,24 @@ Be strict. Reject plans that violate any criterion."""
             by_parent[parent_id].append(spec)
 
         # Check each parent's additions for discovery sequences
-        for parent_id, children in by_parent.items():
+        for parent_id, new_children in by_parent.items():
+            # Check if parent already has a pending PLAN task as last child
+            # (would follow the new additions in execution order)
+            parent = self.state.tasks.get(parent_id)
+            has_trailing_plan = False
+            if parent and parent.children:
+                # New tasks append to end, but check if there's already a
+                # pending PLAN among existing children that would execute after
+                for existing_child_id in reversed(parent.children):
+                    existing_child = self.state.tasks.get(existing_child_id)
+                    if existing_child and existing_child.status.value == "PENDING":
+                        if existing_child.type == TaskType.PLAN:
+                            has_trailing_plan = True
+                        break  # Only check the last pending task
+
             discovery_sequence_start = None
 
-            for i, child in enumerate(children):
+            for i, child in enumerate(new_children):
                 child_type = TaskType(child["type"])
 
                 if is_discovery_task_type(child_type):
@@ -619,7 +538,7 @@ Be strict. Reject plans that violate any criterion."""
                     if discovery_sequence_start is not None:
                         # There was a discovery sequence before this
                         # Check if previous task was PLAN
-                        if i > 0 and children[i - 1]["type"] != "PLAN":
+                        if i > 0 and new_children[i - 1]["type"] != "PLAN":
                             # Also check if current task is PLAN
                             if child_type != TaskType.PLAN:
                                 raise PlanTaskError(
@@ -630,8 +549,8 @@ Be strict. Reject plans that violate any criterion."""
 
             # Check if sequence ends at the end of additions
             if discovery_sequence_start is not None:
-                last_child = children[-1]
-                if last_child["type"] != "PLAN":
+                last_child = new_children[-1]
+                if last_child["type"] != "PLAN" and not has_trailing_plan:
                     raise PlanTaskError(
                         "Discovery sequence at end of additions requires a PLAN task to follow"
                     )
@@ -775,23 +694,59 @@ Be strict. Reject plans that violate any criterion."""
         return similar_count >= OSCILLATION_WINDOW - 1
 
     def _outputs_similar(self, out1: dict[str, Any], out2: dict[str, Any]) -> bool:
-        """Check if two plan outputs are similar (oscillation indicator)."""
+        """Check if two plan outputs are similar (oscillation indicator).
+
+        Compares actual content of modifications, not just counts.
+        Two plans are similar if they have high overlap in:
+        - Task types and descriptions being added
+        - Task IDs being removed
+        - Task IDs being modified
+        """
         m1 = out1.get("modifications", {})
         m2 = out2.get("modifications", {})
 
-        add1 = len(m1.get("add_tasks", []))
-        add2 = len(m2.get("add_tasks", []))
-        remove1 = len(m1.get("remove_tasks", []))
-        remove2 = len(m2.get("remove_tasks", []))
-        modify1 = len(m1.get("modify_tasks", []))
-        modify2 = len(m2.get("modify_tasks", []))
+        # Extract comparable signatures for added tasks (type + description prefix)
+        def add_signatures(mods: dict) -> set[str]:
+            return {
+                f"{t.get('type', '')}:{t.get('description', '')[:50]}"
+                for t in mods.get("add_tasks", [])
+            }
 
-        total1 = add1 + remove1 + modify1
-        total2 = add2 + remove2 + modify2
+        # Extract task IDs for removals and modifications
+        def remove_ids(mods: dict) -> set[str]:
+            return set(mods.get("remove_tasks", []))
+
+        def modify_ids(mods: dict) -> set[str]:
+            return {m.get("task_id", "") for m in mods.get("modify_tasks", [])}
+
+        add1, add2 = add_signatures(m1), add_signatures(m2)
+        rem1, rem2 = remove_ids(m1), remove_ids(m2)
+        mod1, mod2 = modify_ids(m1), modify_ids(m2)
 
         # No-op plans don't indicate oscillation
+        total1 = len(add1) + len(rem1) + len(mod1)
+        total2 = len(add2) + len(rem2) + len(mod2)
         if total1 == 0 or total2 == 0:
             return False
 
-        similarity = 1.0 - abs(total1 - total2) / max(total1, total2)
-        return similarity >= OSCILLATION_SIMILARITY_THRESHOLD
+        # Calculate Jaccard similarity for each category
+        def jaccard(s1: set, s2: set) -> float:
+            if not s1 and not s2:
+                return 1.0  # Both empty = identical
+            if not s1 or not s2:
+                return 0.0  # One empty, one not = different
+            return len(s1 & s2) / len(s1 | s2)
+
+        add_sim = jaccard(add1, add2)
+        rem_sim = jaccard(rem1, rem2)
+        mod_sim = jaccard(mod1, mod2)
+
+        # Weight by category size
+        total_items = max(total1, total2)
+        weighted_sim = (
+            add_sim * max(len(add1), len(add2)) +
+            rem_sim * max(len(rem1), len(rem2)) +
+            mod_sim * max(len(mod1), len(mod2))
+        ) / total_items if total_items > 0 else 0.0
+
+        return weighted_sim >= OSCILLATION_SIMILARITY_THRESHOLD

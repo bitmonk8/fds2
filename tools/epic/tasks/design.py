@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional
-
-from .base import BaseTask, TaskExecutionResult
-from ..state import TaskStatus
-from ..documents import DocumentType, write_document, delete_document
-from ..model_config import resolve_model
+from .discovery_base import DiscoveryTask
+from ..documents import DocumentType
 
 
-class DesignTask(BaseTask):
+class DesignTask(DiscoveryTask):
     """Synthesize findings into actionable approach.
 
     Reviews requirements and visible findings documents to create
@@ -19,117 +14,23 @@ class DesignTask(BaseTask):
     rationale.
     """
 
-    async def execute(self) -> TaskExecutionResult:
-        """Execute design synthesis.
+    execute_model = "opus"
+    verify_model = "opus"
+    document_type = DocumentType.NEW_DESIGN
+    task_verb = "Designing"
 
-        Returns TaskExecutionResult with:
-        - success: True if design completed
-        - status: COMPLETED or FAILED
-        - findings_produced: True (always produces NEW_DESIGN.md)
-        - error_message: Error description if failed
-        """
-        try:
-            self.emitter.activity_update(f"Designing: {self.task.description}")
-
-            # Get requirements and visible context
-            requirements = self.get_requirements()
-            visible_docs = self.get_visible_context()
-
-            # Build prompt for design
-            prompt = self._build_design_prompt(requirements, visible_docs)
-
-            # Execute design session
-            async with self.agent_factory.create_agent(model=resolve_model("opus")) as agent:
-                result = await agent.query(prompt)
-
-            # Write NEW_DESIGN.md first (before verification)
-            design_content = self._format_design(result)
-            write_document(
-                self.project_root,
-                self.task,
-                DocumentType.NEW_DESIGN,
-                design_content
-            )
-
-            # Verify design is sound and addresses requirements
-            verify_success, verify_error = await self.verify()
-            if not verify_success:
-                # Delete incomplete design
-                delete_document(self.project_root, self.task, DocumentType.NEW_DESIGN)
-                return TaskExecutionResult(
-                    success=False,
-                    status=TaskStatus.FAILED,
-                    findings_produced=False,
-                    error_message=verify_error,
-                )
-
-            return TaskExecutionResult(
-                success=True,
-                status=TaskStatus.COMPLETED,
-                findings_produced=True,
-            )
-
-        except Exception as e:
-            self.emitter.log_message("ERROR", f"Design failed: {e}")
-            return TaskExecutionResult(
-                success=False,
-                status=TaskStatus.FAILED,
-                findings_produced=False,
-                error_message=str(e),
-            )
-
-    async def verify(self) -> tuple[bool, Optional[str]]:
-        """Verify design is sound and addresses requirements.
-
-        Returns (success, error_message).
-        """
-        try:
-            self.emitter.activity_update("Verifying design...")
-
-            # Read the design that was produced
-            from ..documents import read_document
-            design = read_document(
-                self.project_root,
-                self.task,
-                DocumentType.NEW_DESIGN
-            )
-
-            if not design:
-                return False, "No design document produced"
-
-            # Build verification prompt
-            verification_prompt = self._build_verification_prompt(design)
-
-            # Ask agent to review design (fresh session for objective evaluation)
-            async with self.agent_factory.create_agent(model=resolve_model("opus")) as agent:
-                result = await agent.query(verification_prompt)
-
-            # Check response for approval
-            result_upper = result.upper()
-            if "DESIGN_VERIFIED" in result_upper or "VERIFIED" in result_upper:
-                return True, None
-            else:
-                # Extract concern from response
-                concern = result.strip()
-                return False, f"Design has issues: {concern}"
-
-        except Exception as e:
-            return False, f"Verification failed: {e}"
-
-    def _build_design_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
+    def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for design session."""
-        # Format visible documents
+        # Use slightly different label for design context
         docs_section = ""
         if visible_docs:
             docs_section = "\n\nVISIBLE FINDINGS AND DESIGNS (from ancestor tasks):\n"
             for doc_name, doc_content in visible_docs.items():
                 docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
 
-        requirements_section = ""
-        if requirements:
-            requirements_section = f"\n\nREQUIREMENTS:\n{requirements}\n"
+        requirements_section = self._format_requirements(requirements)
 
-        prompt = f"""Create a design document that synthesizes findings into an actionable approach.
+        return f"""Create a design document that synthesizes findings into an actionable approach.
 
 TASK:
 {self.task.description}
@@ -166,13 +67,11 @@ DESIGN:
 
 Begin design now."""
 
-        return prompt
-
-    def _build_verification_prompt(self, design: str) -> str:
+    def _build_verification_prompt(self, output: str) -> str:
         """Build prompt for verifying design."""
         requirements = self.get_requirements()
 
-        prompt = f"""Review this design for soundness and completeness.
+        return f"""Review this design for soundness and completeness.
 
 TASK:
 {self.task.description}
@@ -181,7 +80,7 @@ REQUIREMENTS:
 {requirements}
 
 DESIGN:
-{design}
+{output}
 
 VERIFICATION CRITERIA:
 1. Does the approach address all requirements?
@@ -199,16 +98,15 @@ If design has issues:
 DESIGN_ISSUES: <specific problem>
 NEEDED: <what needs to be addressed>
 """
-        return prompt
 
-    def _format_design(self, raw_design: str) -> str:
+    def _format_output(self, raw_output: str) -> str:
         """Format design into NEW_DESIGN.md structure."""
         # If design already has proper structure, use as-is
-        if "## Approach" in raw_design or "# Design" in raw_design:
-            return raw_design
+        if "## Approach" in raw_output or "# Design" in raw_output:
+            return raw_output
 
         # Otherwise, wrap in template
         return f"""# Design: {self.task.description}
 
-{raw_design}
+{raw_output}
 """

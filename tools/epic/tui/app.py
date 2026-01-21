@@ -44,7 +44,7 @@ from .events import (
     VerifyStepStarted,
 )
 from .widgets import OverviewPanel, PlanPanel, LogPanel
-from ..state import cleanup_state_file
+from ..state import cleanup_state_file, EPIC_DIR
 from ..logging_setup import get_current_log_path
 
 
@@ -173,7 +173,7 @@ class EpicApp(App):
 
     def _get_screenshots_dir(self) -> Path:
         """Get the screenshots directory in the project's .epic folder."""
-        screenshots_dir = self.project_root / ".epic" / "screenshots"
+        screenshots_dir = self.project_root / EPIC_DIR / "screenshots"
         screenshots_dir.mkdir(parents=True, exist_ok=True)
         return screenshots_dir
 

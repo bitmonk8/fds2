@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from .state import EpicState, Task, TaskType
+from .state import EpicState, Task, TaskType, EPIC_DIR, EPIC_LOCAL_DIR
 
 
 class DocumentType:
@@ -18,14 +18,14 @@ class DocumentType:
 
 def get_local_dir(project_root: Path) -> Path:
     """Get .epic/local directory for gitignored files."""
-    local_dir = project_root / ".epic" / "local"
+    local_dir = project_root / EPIC_LOCAL_DIR
     local_dir.mkdir(parents=True, exist_ok=True)
     return local_dir
 
 
 def ensure_epic_gitignore(project_root: Path) -> None:
     """Ensure .epic/.gitignore exists with local/ ignored."""
-    epic_dir = project_root / ".epic"
+    epic_dir = project_root / EPIC_DIR
     epic_dir.mkdir(parents=True, exist_ok=True)
 
     gitignore_path = epic_dir / ".gitignore"
@@ -35,7 +35,7 @@ def ensure_epic_gitignore(project_root: Path) -> None:
 
 def get_task_document_dir(project_root: Path, task: Task) -> Path:
     """Get document directory for a task."""
-    doc_path = project_root / ".epic" / task.document_path
+    doc_path = project_root / EPIC_DIR / task.document_path
     doc_path.mkdir(parents=True, exist_ok=True)
     return doc_path
 
@@ -191,7 +191,7 @@ def cleanup_task_documents(project_root: Path, task: Task) -> None:
 
 def cleanup_all_documents(project_root: Path) -> None:
     """Delete all epic documents except .epic/local."""
-    epic_dir = project_root / ".epic"
+    epic_dir = project_root / EPIC_DIR
     if not epic_dir.exists():
         return
 

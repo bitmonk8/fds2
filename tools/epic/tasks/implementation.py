@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from .base import BaseTask, TaskExecutionResult
-from ..state import TaskStatus
+from ..state import TaskStatus, EPIC_LOCAL_DIR
 from ..documents import DocumentType, write_document
 from ..model_config import resolve_model
 
@@ -341,23 +341,33 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         else:
             return False, result
 
+    # Timeouts for project verification commands (seconds)
+    VERIFY_TIMEOUT_BUILD = 300  # 5 minutes
+    VERIFY_TIMEOUT_LINT = 300   # 5 minutes
+    VERIFY_TIMEOUT_TEST = 600   # 10 minutes
+
     def _verify_project(self) -> tuple[bool, Optional[str]]:
         """Run project verification: build, lint, test."""
         commands = [
-            ("Build", ["python", "please.py", "build"]),
-            ("Lint", ["python", "please.py", "lint"]),
-            ("Test", ["python", "please.py", "test"]),
+            ("Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
+            ("Lint", ["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
+            ("Test", ["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
         ]
 
-        for name, cmd in commands:
+        for name, cmd, timeout in commands:
             self.emitter.log_message("DEBUG", f"Running {name} verification...")
 
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
+            try:
+                result = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    cwd=self.project_root,
+                    timeout=timeout,
+                )
+            except subprocess.TimeoutExpired:
+                self.emitter.log_message("DEBUG", f"{name} verification timed out")
+                return False, f"{name} timed out after {timeout} seconds"
 
             self.emitter.subprocess_completed(cmd, result.returncode, result.stdout, result.stderr)
 
@@ -451,8 +461,12 @@ COMMIT_MESSAGE:
         return self._perform_commit(commit_message)
 
     def _write_temp_file(self, name: str, content: str) -> Path:
-        """Write content to temp file and return path."""
-        temp_dir = self.project_root / ".epic" / "temp"
+        """Write content to temp file and return path.
+
+        Uses .epic/local/temp which is gitignored, avoiding committing
+        temporary failure details to the repository.
+        """
+        temp_dir = self.project_root / EPIC_LOCAL_DIR / "temp"
         temp_dir.mkdir(parents=True, exist_ok=True)
         filepath = temp_dir / name
         filepath.write_text(content, encoding="utf-8")

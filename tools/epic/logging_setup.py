@@ -13,13 +13,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from .state import EPIC_DIR
+
 # Global reference to current log file path
 _current_log_path: Optional[Path] = None
 
 
 def get_log_dir(project_root: Path) -> Path:
     """Get the log directory in the project's .epic folder, creating it if needed."""
-    log_dir = project_root / ".epic" / "logs"
+    log_dir = project_root / EPIC_DIR / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     return log_dir
 
