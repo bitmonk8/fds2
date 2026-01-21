@@ -4,34 +4,6 @@ Consolidated bug list from metrics and process reviews.
 
 ---
 
-## BUG-1: Fatal Agent Errors Don't Record Metrics
-
-**Severity**: MEDIUM
-
-**Location**: `agent/agent.py:117-127` (query), `agent/agent.py:191-202` (query_structured)
-
-```python
-except Exception as e:
-    self._config.events.claude_completed(
-        model=self._config.model,
-        cost_usd=0.0,        # ← HARDCODED ZERO
-        input_tokens=0,       # ← HARDCODED ZERO
-        output_tokens=0,      # ← HARDCODED ZERO
-        cached_tokens=0,      # ← HARDCODED ZERO
-    )
-    sys.exit(f"Agent fatal error: {e}...")
-```
-
-**Issue**: When agent encounters fatal error:
-1. `record_invocation()` is NOT called
-2. Event emits hardcoded zeros
-3. `sys.exit()` prevents state save
-4. Token consumption is completely lost
-
-**Fix**: Record partial metrics before `sys.exit()`.
-
----
-
 ## BUG-2: Resume Doesn't Restore TUI Metrics Display
 
 **Severity**: MEDIUM
@@ -75,6 +47,5 @@ def on_state_hydrate(self, event: StateHydrate) -> None:
 
 | Bug ID | Severity | Issue |
 |--------|----------|-------|
-| BUG-1 | MEDIUM | Fatal errors don't record partial metrics |
 | BUG-2 | MEDIUM | Resume doesn't restore TUI metrics |
 | BUG-3 | MEDIUM | TUI metrics diverge from state |

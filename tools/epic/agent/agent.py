@@ -114,9 +114,23 @@ class Agent:
                 "query"
             )
         except Exception as e:
-            # Fatal error - emit event and terminate
+            # Fatal error - record partial metrics before terminating
             duration_ms = int((time.time() - start_time) * 1000)
             self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
+
+            # Record zero-cost invocation to track the failed attempt
+            self._config.metrics.record_invocation(
+                model=self._config.model,
+                input_tokens=0,
+                output_tokens=0,
+                cached_tokens=0,
+                cost_usd=0.0,
+            )
+
+            # Persist state before exit
+            if self._config.on_metrics_updated:
+                self._config.on_metrics_updated()
+
             self._config.events.claude_completed(
                 model=self._config.model,
                 cost_usd=0.0,
@@ -189,9 +203,23 @@ class Agent:
                 "query_structured"
             )
         except Exception as e:
-            # Fatal error - emit event and terminate
+            # Fatal error - record partial metrics before terminating
             duration_ms = int((time.time() - start_time) * 1000)
             self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
+
+            # Record zero-cost invocation to track the failed attempt
+            self._config.metrics.record_invocation(
+                model=self._config.model,
+                input_tokens=0,
+                output_tokens=0,
+                cached_tokens=0,
+                cost_usd=0.0,
+            )
+
+            # Persist state before exit
+            if self._config.on_metrics_updated:
+                self._config.on_metrics_updated()
+
             self._config.events.claude_completed(
                 model=self._config.model,
                 cost_usd=0.0,
