@@ -77,11 +77,8 @@ VERIFICATION CRITERIA:
 4. Are alternatives and trade-offs documented?
 
 RESPONSE FORMAT:
-If findings are sufficient and relevant:
-VERIFIED: Findings are relevant and sufficient.
-DETAILS: <brief confirmation of what was covered>
-
-If findings are insufficient or not relevant:
-FAILED: <specific gap or issue>
-NEEDED: <what additional information is required>
+Return a JSON object with:
+- "verdict": "VERIFIED" if findings are relevant and sufficient, "FAILED" otherwise
+- "reason": Brief explanation of why the findings pass or fail verification
+- "details": (optional) What was covered, or what additional information is required
 """

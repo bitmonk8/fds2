@@ -53,9 +53,14 @@ class Task:
     retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    # PLAN task retry context (persisted for resume)
+    verification_attempts: int = 0  # Current verification attempt count
+    replan_history: list[dict] = field(default_factory=list)  # Previous plan outputs
+    last_rejected_plan: Optional[dict] = None  # Most recent rejected plan
+    last_rejection_reason: Optional[str] = None  # Reason for last rejection
 
     def to_dict(self) -> dict:
-        return {
+        result = {
             "id": self.id,
             "type": self.type.value,
             "description": self.description,
@@ -69,6 +74,16 @@ class Task:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
+        # Only include PLAN retry context if non-default (saves space)
+        if self.verification_attempts > 0:
+            result["verification_attempts"] = self.verification_attempts
+        if self.replan_history:
+            result["replan_history"] = self.replan_history
+        if self.last_rejected_plan:
+            result["last_rejected_plan"] = self.last_rejected_plan
+        if self.last_rejection_reason:
+            result["last_rejection_reason"] = self.last_rejection_reason
+        return result
 
     @classmethod
     def from_dict(cls, data: dict) -> Task:
@@ -85,6 +100,11 @@ class Task:
             retry_count=data.get("retry_count", 0),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),
+            # PLAN task retry context
+            verification_attempts=data.get("verification_attempts", 0),
+            replan_history=data.get("replan_history", []),
+            last_rejected_plan=data.get("last_rejected_plan"),
+            last_rejection_reason=data.get("last_rejection_reason"),
         )
 
     def update_timestamp(self) -> None:
@@ -194,7 +214,7 @@ class EpicState:
         return _traverse(root)
 
 
-CURRENT_SCHEMA_VERSION = 4
+CURRENT_SCHEMA_VERSION = 5
 
 
 def get_epic_dir(project_root: Path) -> Path:
@@ -210,7 +230,11 @@ def get_state_file_path(project_root: Path) -> Path:
 
 
 def load_state(project_root: Path) -> Optional[EpicState]:
-    """Load state from state.json."""
+    """Load state from state.json.
+
+    Resets any RUNNING tasks to PENDING on load, since a task left in
+    RUNNING state indicates the process crashed mid-execution.
+    """
     state_file = get_state_file_path(project_root)
     if not state_file.exists():
         return None
@@ -225,9 +249,34 @@ def load_state(project_root: Path) -> Optional[EpicState]:
                 "Cannot resume from incompatible state."
             )
 
-        return EpicState.from_dict(data)
+        state = EpicState.from_dict(data)
+
+        # Reset any RUNNING tasks to PENDING (indicates crashed mid-execution)
+        reset_count = _reset_running_tasks(state)
+        if reset_count > 0:
+            # Save state with reset tasks
+            save_state(state, project_root)
+
+        return state
     except (json.JSONDecodeError, KeyError, ValueError) as e:
         raise StateCorruptionError(f"Failed to load state from {state_file}: {e}")
+
+
+def _reset_running_tasks(state: EpicState) -> int:
+    """Reset any RUNNING tasks to PENDING.
+
+    Called on state load to handle tasks that were interrupted mid-execution.
+
+    Returns:
+        Number of tasks reset
+    """
+    reset_count = 0
+    for task in state.tasks.values():
+        if task.status == TaskStatus.RUNNING:
+            task.status = TaskStatus.PENDING
+            task.update_timestamp()
+            reset_count += 1
+    return reset_count
 
 
 def save_state(state: EpicState, project_root: Path) -> None:

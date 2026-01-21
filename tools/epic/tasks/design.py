@@ -92,11 +92,8 @@ VERIFICATION CRITERIA:
 5. Are risks identified?
 
 RESPONSE FORMAT:
-If design is sound and complete:
-VERIFIED: Design addresses requirements and is actionable.
-DETAILS: <brief confirmation>
-
-If design has issues:
-FAILED: <specific problem>
-NEEDED: <what needs to be addressed>
+Return a JSON object with:
+- "verdict": "VERIFIED" if design addresses requirements and is actionable, "FAILED" otherwise
+- "reason": Brief explanation of why the design passes or fails verification
+- "details": (optional) What was addressed, or what needs to be fixed
 """

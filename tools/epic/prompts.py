@@ -305,11 +305,9 @@ Review against ALL of the following criteria:
 
 ## RESPONSE FORMAT
 
-If plan passes ALL criteria:
-VERIFIED: Plan is valid and well-structured.
-
-If plan has issues:
-FAILED: <specific issue from criteria above>
-DETAILS: <what needs to change>
+Return a JSON object with:
+- "verdict": "VERIFIED" if plan passes ALL criteria, "FAILED" otherwise
+- "reason": Brief explanation of why the plan passes or fails
+- "details": (optional) Additional context, specific issues, or suggestions
 
 Be strict. Reject plans that violate any criterion."""

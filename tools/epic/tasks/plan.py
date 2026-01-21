@@ -27,7 +27,7 @@ from typing import Any, Optional
 from .base import BaseTask, TaskExecutionResult
 from ..state import Task, TaskType, TaskStatus, EpicState
 from ..documents import (
-    integrate_new_findings,
+    integrate_all_new_findings,
     create_task_document_path,
     get_global_documents,
     DocumentType,
@@ -38,7 +38,8 @@ from ..constants import (
     MAX_REPLAN_PER_EPIC,
     OSCILLATION_WINDOW,
     SIMILARITY_THRESHOLD,
-    is_verification_success,
+    get_verification_output_format,
+    parse_verification_result,
 )
 
 
@@ -52,12 +53,25 @@ class ConvergenceError(PlanTaskError):
     pass
 
 
-def normalize_task_description(description: str) -> str:
-    """Remove hierarchical prefixes from task descriptions."""
-    desc = description.strip()
-    desc = re.sub(r'^Phase\s+[\d.]+:\s*', '', desc)
-    desc = re.sub(r'^\d+(\.\d+)*\.\s*', '', desc)
-    return desc.strip()
+def normalize_task_description(description: str, log_fn=None) -> str:
+    """Remove hierarchical prefixes from task descriptions.
+
+    Args:
+        description: Original task description
+        log_fn: Optional logging function(level, message) to report changes
+
+    Returns:
+        Normalized description with prefixes removed
+    """
+    original = description.strip()
+    normalized = re.sub(r'^Phase\s+[\d.]+:\s*', '', original)
+    normalized = re.sub(r'^\d+(\.\d+)*\.\s*', '', normalized)
+    normalized = normalized.strip()
+
+    if log_fn and normalized != original:
+        log_fn("DEBUG", f"Normalized task description: '{original}' -> '{normalized}'")
+
+    return normalized
 
 
 def is_discovery_task_type(task_type: TaskType) -> bool:
@@ -70,14 +84,10 @@ class PlanTask(BaseTask):
 
     PLAN tasks have global visibility across .epic/ to reason about
     the entire plan, unlike other tasks that only see ancestors.
-    """
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._replan_history: list[dict[str, Any]] = []
-        self._verification_attempts = 0
-        self._last_rejected_plan: Optional[dict[str, Any]] = None
-        self._last_rejection_reason: Optional[str] = None
+    Retry context (verification_attempts, replan_history, last_rejected_plan,
+    last_rejection_reason) is persisted in the Task object for resume support.
+    """
 
     async def execute(self) -> TaskExecutionResult:
         """Execute planning with verification loop.
@@ -97,19 +107,23 @@ class PlanTask(BaseTask):
                     f"Epic exceeded max replan count: {self.state.replan_count}/{MAX_REPLAN_PER_EPIC}"
                 )
 
-            # Integrate any NEW_*.md files from triggering task
-            trigger_task = self._get_trigger_task()
-            if trigger_task:
-                integrate_new_findings(self.state, trigger_task, self.project_root)
+            # Integrate all pending NEW_*.md files across all tasks
+            # This ensures PLAN verification sees finalized findings, not just trigger task's
+            integrated_ids = integrate_all_new_findings(self.state, self.project_root)
+            if integrated_ids:
+                self.emitter.log_message(
+                    "DEBUG",
+                    f"Integrated findings from {len(integrated_ids)} task(s)"
+                )
 
             # Build context for planner
             context = self._build_context()
 
-            # Planning + verification loop with retry
-            while self._verification_attempts < MAX_VERIFICATION_ATTEMPTS:
-                self._verification_attempts += 1
+            # Planning + verification loop with retry (uses persisted context from task)
+            while self.task.verification_attempts < MAX_VERIFICATION_ATTEMPTS:
+                self.task.verification_attempts += 1
                 self.emitter.activity_update(
-                    f"Planning attempt {self._verification_attempts}/{MAX_VERIFICATION_ATTEMPTS}"
+                    f"Planning attempt {self.task.verification_attempts}/{MAX_VERIFICATION_ATTEMPTS}"
                 )
 
                 # Invoke planner
@@ -131,7 +145,7 @@ class PlanTask(BaseTask):
 
                     # Update counters
                     self.state.replan_count += 1
-                    self._replan_history.append(plan_output)
+                    self.task.replan_history.append(plan_output)
 
                     return TaskExecutionResult(
                         success=True,
@@ -139,9 +153,9 @@ class PlanTask(BaseTask):
                         findings_produced=False,
                     )
                 else:
-                    # Store rejection for retry context
-                    self._last_rejected_plan = plan_output
-                    self._last_rejection_reason = rejection_reason
+                    # Store rejection for retry context (persisted for resume)
+                    self.task.last_rejected_plan = plan_output
+                    self.task.last_rejection_reason = rejection_reason
                     self.emitter.log_message(
                         "WARNING",
                         f"Plan verification failed: {rejection_reason}"
@@ -150,7 +164,7 @@ class PlanTask(BaseTask):
             # Exhausted verification attempts
             raise ConvergenceError(
                 f"Plan verification failed {MAX_VERIFICATION_ATTEMPTS} times. "
-                f"Last rejection: {self._last_rejection_reason}"
+                f"Last rejection: {self.task.last_rejection_reason}"
             )
 
         except ConvergenceError as e:
@@ -171,7 +185,7 @@ class PlanTask(BaseTask):
             )
 
     async def verify(self, plan_output: Optional[dict[str, Any]] = None) -> tuple[bool, Optional[str]]:
-        """Verify plan output via independent Opus review.
+        """Verify plan output via independent Opus review with structured output.
 
         Args:
             plan_output: The plan to verify. If None, read from stored state.
@@ -188,19 +202,16 @@ class PlanTask(BaseTask):
             context = self._build_context()
             prompt = self._build_verification_prompt(plan_output, context)
 
-            # Independent Opus review (no tools - pure reasoning over context)
+            # Independent Opus review with structured output (no tools - pure reasoning)
             async with self.agent_factory.create_agent(
                 model="opus",
                 allowed_tools=[],
+                output_format=get_verification_output_format(),
             ) as agent:
-                result = await agent.query(prompt)
+                result = await agent.query_structured(prompt)
 
-            # Parse verification result
-            if is_verification_success(result):
-                return True, None
-            else:
-                # Extract rejection reason
-                return False, result.strip()
+            # Parse structured verification result
+            return parse_verification_result(result)
 
         except Exception as e:
             return False, f"Verification failed: {e}"
@@ -358,16 +369,16 @@ class PlanTask(BaseTask):
 
         # Include retry context if this is a retry
         retry_context = ""
-        if self._last_rejected_plan and self._last_rejection_reason:
-            retry_context = f"""## RETRY CONTEXT (Attempt {self._verification_attempts})
+        if self.task.last_rejected_plan and self.task.last_rejection_reason:
+            retry_context = f"""## RETRY CONTEXT (Attempt {self.task.verification_attempts})
 
 Your previous plan was rejected. Here is the feedback:
 
 **Rejected Plan:**
-{json.dumps(self._last_rejected_plan, indent=2)}
+{json.dumps(self.task.last_rejected_plan, indent=2)}
 
 **Rejection Reason:**
-{self._last_rejection_reason}
+{self.task.last_rejection_reason}
 
 Please address the issues noted above in your new plan."""
 
@@ -488,14 +499,14 @@ Please address the issues noted above in your new plan."""
         """Validate that PLAN tasks follow discovery sequences.
 
         Per the discovery sequence rule: when creating consecutive discovery
-        tasks (EXPLORE, RESEARCH, DESIGN), a PLAN task must follow.
+        tasks (EXPLORE, RESEARCH, DESIGN), a PLAN task must follow before
+        any non-discovery task.
 
-        Note: New tasks are appended to parent's children via _add_task(),
-        so validation checks new additions in their insertion order.
+        Validates the FULL execution sequence including existing pending tasks
+        plus new additions, since new tasks are appended to the end.
         """
         add_tasks = mods.get("add_tasks", [])
-        if not add_tasks:
-            return
+        remove_tasks = set(mods.get("remove_tasks", []))
 
         # Group added tasks by parent
         by_parent: dict[str, list[dict]] = {}
@@ -505,51 +516,70 @@ Please address the issues noted above in your new plan."""
                 by_parent[parent_id] = []
             by_parent[parent_id].append(spec)
 
-        # Check each parent's additions for discovery sequences
+        # Also check parents that have removals but no additions
+        for task_id in remove_tasks:
+            task = self.state.tasks.get(task_id)
+            if task and task.parent_id and task.parent_id not in by_parent:
+                by_parent[task.parent_id] = []
+
+        # Check each affected parent's full execution sequence
         for parent_id, new_children in by_parent.items():
-            # Check if parent already has a pending PLAN task as last child
-            # (would follow the new additions in execution order)
             parent = self.state.tasks.get(parent_id)
-            has_trailing_plan = False
-            if parent and parent.children:
-                # New tasks append to end, but check if there's already a
-                # pending PLAN among existing children that would execute after
-                for existing_child_id in reversed(parent.children):
-                    existing_child = self.state.tasks.get(existing_child_id)
-                    if existing_child and existing_child.status.value == "PENDING":
-                        if existing_child.type == TaskType.PLAN:
-                            has_trailing_plan = True
-                        break  # Only check the last pending task
+            if not parent:
+                continue
 
-            discovery_sequence_start = None
+            # Build full sequence: existing pending children (minus removals) + new additions
+            full_sequence: list[tuple[str, TaskType]] = []
 
-            for i, child in enumerate(new_children):
-                child_type = TaskType(child["type"])
+            # Add existing pending children (excluding those being removed)
+            for child_id in parent.children:
+                if child_id in remove_tasks:
+                    continue
+                child = self.state.tasks.get(child_id)
+                if child and child.status == TaskStatus.PENDING:
+                    full_sequence.append((child.description, child.type))
 
-                if is_discovery_task_type(child_type):
-                    if discovery_sequence_start is None:
-                        discovery_sequence_start = i
-                else:
-                    # Non-discovery task - check if we need a PLAN
-                    if discovery_sequence_start is not None:
-                        # There was a discovery sequence before this
-                        # Check if previous task was PLAN
-                        if i > 0 and new_children[i - 1]["type"] != "PLAN":
-                            # Also check if current task is PLAN
-                            if child_type != TaskType.PLAN:
-                                raise PlanTaskError(
-                                    f"Discovery sequence ending at position {i-1} "
-                                    f"requires a PLAN task before non-discovery task '{child['description']}'"
-                                )
-                        discovery_sequence_start = None
+            # Add new children (appended to end)
+            for spec in new_children:
+                full_sequence.append((spec["description"], TaskType(spec["type"])))
 
-            # Check if sequence ends at the end of additions
-            if discovery_sequence_start is not None:
-                last_child = new_children[-1]
-                if last_child["type"] != "PLAN" and not has_trailing_plan:
-                    raise PlanTaskError(
-                        "Discovery sequence at end of additions requires a PLAN task to follow"
-                    )
+            # Validate the full sequence
+            self._check_discovery_sequence(full_sequence)
+
+    def _check_discovery_sequence(self, sequence: list[tuple[str, TaskType]]) -> None:
+        """Check a task sequence for discovery sequence rule violations.
+
+        Args:
+            sequence: List of (description, TaskType) tuples in execution order
+        """
+        if not sequence:
+            return
+
+        discovery_sequence_start = None
+
+        for i, (desc, task_type) in enumerate(sequence):
+            if is_discovery_task_type(task_type):
+                if discovery_sequence_start is None:
+                    discovery_sequence_start = i
+            else:
+                # Non-discovery task encountered
+                if discovery_sequence_start is not None:
+                    # There was a discovery sequence before this
+                    # Current task must be PLAN to satisfy the rule
+                    if task_type != TaskType.PLAN:
+                        raise PlanTaskError(
+                            f"Discovery sequence (positions {discovery_sequence_start}-{i-1}) "
+                            f"requires a PLAN task before non-discovery task '{desc}'"
+                        )
+                    discovery_sequence_start = None
+
+        # Check if sequence ends with discovery tasks (no trailing PLAN)
+        if discovery_sequence_start is not None:
+            last_desc, last_type = sequence[-1]
+            if last_type != TaskType.PLAN:
+                raise PlanTaskError(
+                    f"Discovery sequence ending at '{last_desc}' requires a PLAN task to follow"
+                )
 
     def _validate_no_circular_dependencies(self, mods: dict[str, Any]) -> None:
         """Validate no circular dependencies in task tree after modifications.
@@ -630,7 +660,7 @@ Please address the issues noted above in your new plan."""
 
         for field, value in changes.items():
             if field == "description":
-                task.description = normalize_task_description(value)
+                task.description = normalize_task_description(value, self.emitter.log_message)
             elif field == "verification_criteria":
                 task.verification_criteria = value
             elif field == "type":
@@ -653,7 +683,7 @@ Please address the issues noted above in your new plan."""
 
         task_id = str(uuid.uuid4())
         task_type = TaskType(spec["type"])
-        description = normalize_task_description(spec["description"])
+        description = normalize_task_description(spec["description"], self.emitter.log_message)
         verification_criteria = spec.get("verification_criteria", [])
 
         task = Task(
@@ -675,18 +705,24 @@ Please address the issues noted above in your new plan."""
         self.emitter.log_message("DEBUG", f"Added task: {task_id} - {description}")
 
     def _is_oscillating(self, current_output: dict[str, Any]) -> bool:
-        """Detect oscillation in planning."""
-        if len(self._replan_history) < OSCILLATION_WINDOW:
+        """Detect oscillation in planning.
+
+        Requires CONSECUTIVE similar plans (not just N within a window)
+        to avoid false positives on healthy retry iterations.
+        """
+        if len(self.task.replan_history) < OSCILLATION_WINDOW:
             return False
 
-        recent = self._replan_history[-OSCILLATION_WINDOW:]
-        similar_count = 0
+        # Check if the last OSCILLATION_WINDOW plans are all similar to current
+        recent = self.task.replan_history[-OSCILLATION_WINDOW:]
 
         for prev_output in recent:
-            if self._outputs_similar(prev_output, current_output):
-                similar_count += 1
+            if not self._outputs_similar(prev_output, current_output):
+                # Found a dissimilar plan - no oscillation
+                return False
 
-        return similar_count >= OSCILLATION_WINDOW - 1
+        # All recent plans are similar to current - oscillation detected
+        return True
 
     def _outputs_similar(self, out1: dict[str, Any], out2: dict[str, Any]) -> bool:
         """Check if two plan outputs are similar (oscillation indicator).

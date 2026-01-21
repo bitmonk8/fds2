@@ -138,7 +138,7 @@ def get_global_documents(state: EpicState, project_root: Path) -> dict[str, str]
 
 
 def integrate_new_findings(state: EpicState, task: Task, project_root: Path) -> bool:
-    """Integrate NEW_*.md files into permanent documents.
+    """Integrate NEW_*.md files into permanent documents for a single task.
 
     Returns True if any NEW_*.md files were found and integrated.
     """
@@ -177,6 +177,24 @@ def integrate_new_findings(state: EpicState, task: Task, project_root: Path) -> 
         integrated = True
 
     return integrated
+
+
+def integrate_all_new_findings(state: EpicState, project_root: Path) -> list[str]:
+    """Integrate all pending NEW_*.md files across all tasks.
+
+    Scans entire task tree and integrates any NEW_FINDINGS.md or NEW_DESIGN.md
+    files into their permanent counterparts. Used by PLAN tasks to ensure
+    all findings are integrated before verification.
+
+    Returns list of task IDs that had findings integrated.
+    """
+    integrated_task_ids = []
+
+    for task in state.tasks.values():
+        if integrate_new_findings(state, task, project_root):
+            integrated_task_ids.append(task.id)
+
+    return integrated_task_ids
 
 
 def cleanup_task_documents(project_root: Path, task: Task) -> None:

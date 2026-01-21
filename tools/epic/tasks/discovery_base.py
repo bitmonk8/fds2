@@ -24,7 +24,7 @@ from typing import Optional
 from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus
 from ..documents import DocumentType, write_document, delete_document, read_document
-from ..constants import is_verification_success
+from ..constants import get_verification_output_format, parse_verification_result
 
 
 class DiscoveryTask(BaseTask):
@@ -107,7 +107,7 @@ class DiscoveryTask(BaseTask):
             )
 
     async def verify(self) -> tuple[bool, Optional[str]]:
-        """Verify output is useful and complete.
+        """Verify output is useful and complete using structured output.
 
         Returns (success, error_message).
         """
@@ -127,17 +127,19 @@ class DiscoveryTask(BaseTask):
             # Build verification prompt
             verification_prompt = self._build_verification_prompt(output)
 
-            # Ask agent to review (fresh session for objective evaluation)
-            async with self.agent_factory.create_agent(model=self.verify_model) as agent:
-                result = await agent.query(verification_prompt)
+            # Ask agent to review with structured output (fresh session for objective evaluation)
+            async with self.agent_factory.create_agent(
+                model=self.verify_model,
+                output_format=get_verification_output_format(),
+            ) as agent:
+                result = await agent.query_structured(verification_prompt)
 
-            # Check response for approval
-            if is_verification_success(result):
+            # Parse structured verification result
+            success, reason = parse_verification_result(result)
+            if success:
                 return True, None
             else:
-                # Extract concern from response
-                concern = result.strip()
-                return False, f"Output incomplete or not useful: {concern}"
+                return False, f"Output incomplete or not useful: {reason}"
 
         except Exception as e:
             return False, f"Verification failed: {e}"
@@ -168,27 +170,19 @@ class DiscoveryTask(BaseTask):
         pass
 
     def _format_output(self, raw_output: str) -> str:
-        """Format raw agent output into document structure.
+        """Format raw agent output for document storage.
 
-        Default implementation wraps raw output in document template if
-        it doesn't already have proper structure. Subclasses can override
-        for custom formatting.
+        Returns the raw output as-is without auto-wrapping.
+        The LLM is expected to produce properly structured output
+        following the format specified in the prompt.
 
         Args:
             raw_output: Raw text response from agent
 
         Returns:
-            Formatted document content
+            Document content (unchanged from input)
         """
-        # If output already has proper structure, use as-is
-        if any(marker in raw_output for marker in self.structure_markers):
-            return raw_output
-
-        # Otherwise, wrap in template
-        return f"""# {self.document_title}: {self.task.description}
-
-{raw_output}
-"""
+        return raw_output
 
     def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
         """Format visible documents for inclusion in prompts."""

@@ -471,8 +471,7 @@ This prevents semantic drift where subtasks lose sight of original intent.
 
 ### Retry Logic
 
-Claude invocations use 3 attempts with exponential backoff (2s, 4s, 8s):
-- Retries transient errors (network, timeout, rate limits)
+Claude invocations retry transient errors (network, timeout, rate limits):
 - Categorizes errors: environment, transient, logic, fatal
 - Fatal errors abort immediately
 

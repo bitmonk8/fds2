@@ -11,7 +11,7 @@ from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus, EPIC_LOCAL_DIR
 from ..documents import DocumentType, write_document
 from ..git_utils import run_command, git_stage_and_commit, git_rollback
-from ..constants import is_verification_success
+from ..constants import get_verification_output_format, parse_verification_result
 
 
 class ImplementationTask(BaseTask):
@@ -78,81 +78,14 @@ class ImplementationTask(BaseTask):
                     int((time.time() - impl_start) * 1000), True
                 )
 
-                # Quick build check
-                build_ok, build_error = self._quick_build()
-                if not build_ok:
-                    if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-                        self.emitter.log_message("WARNING", f"Build failed: {build_error}")
-                        self.emitter.sub_phase_started(self.task.id, "fix")
-                        fix_start = time.time()
-                        implementation_summary = await self._fix(build_error, implementation_summary, attempt)
-                        self.emitter.sub_phase_completed(
-                            self.task.id, "fix",
-                            int((time.time() - fix_start) * 1000), True
-                        )
-                        continue
-                    else:
-                        self._rollback()
-                        return TaskExecutionResult(
-                            success=False,
-                            status=TaskStatus.FAILED,
-                            findings_produced=False,
-                            error_message=f"Build failed after {attempt} attempts: {build_error}",
-                        )
-
-                # Verify task requirements
-                self.emitter.sub_phase_started(self.task.id, "verify")
-                verify_start = time.time()
-                task_ok, task_error = await self._verify_task(requirements, implementation_summary)
-                if not task_ok:
-                    self.emitter.sub_phase_completed(
-                        self.task.id, "verify",
-                        int((time.time() - verify_start) * 1000), False
-                    )
-                    if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-                        self.emitter.log_message("WARNING", f"Task verification failed: {task_error}")
-                        self.emitter.sub_phase_started(self.task.id, "fix")
-                        fix_start = time.time()
-                        implementation_summary = await self._fix(task_error, implementation_summary, attempt)
-                        self.emitter.sub_phase_completed(
-                            self.task.id, "fix",
-                            int((time.time() - fix_start) * 1000), True
-                        )
-                        continue
-                    else:
-                        self._rollback()
-                        return TaskExecutionResult(
-                            success=False,
-                            status=TaskStatus.FAILED,
-                            findings_produced=False,
-                            error_message=f"Task verification failed after {attempt} attempts: {task_error}",
-                        )
-
-                # Verify project requirements (build/lint/test)
-                project_ok, project_error = self._verify_project()
-                self.emitter.sub_phase_completed(
-                    self.task.id, "verify",
-                    int((time.time() - verify_start) * 1000), project_ok
+                # Run verification steps with fix-on-failure
+                result, implementation_summary = await self._run_verification_steps(
+                    requirements, implementation_summary, attempt
                 )
-                if not project_ok:
-                    if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-                        self.emitter.log_message("WARNING", f"Project verification failed: {project_error}")
-                        self.emitter.sub_phase_started(self.task.id, "fix")
-                        fix_start = time.time()
-                        implementation_summary = await self._fix(project_error, implementation_summary, attempt)
-                        self.emitter.sub_phase_completed(
-                            self.task.id, "fix",
-                            int((time.time() - fix_start) * 1000), True
-                        )
-                        continue
-                    else:
-                        self._rollback()
-                        return TaskExecutionResult(
-                            success=False,
-                            status=TaskStatus.FAILED,
-                            findings_produced=False,
-                            error_message=f"Project verification failed after {attempt} attempts: {project_error}",
-                        )
+                if result is not None:
+                    return result  # Final failure - return error result
+                if implementation_summary is None:
+                    continue  # Fixed an issue, retry from implement
 
                 # All verification passed
                 break
@@ -196,6 +129,99 @@ class ImplementationTask(BaseTask):
         if self.task.status == TaskStatus.COMPLETED:
             return True, None
         return False, "Implementation not completed"
+
+    async def _run_verification_steps(
+        self,
+        requirements: str,
+        implementation_summary: str,
+        attempt: int,
+    ) -> tuple[Optional[TaskExecutionResult], Optional[str]]:
+        """Run all verification steps with fix-on-failure handling.
+
+        Args:
+            requirements: Requirements text for task verification
+            implementation_summary: Summary of what was implemented
+            attempt: Current attempt number (1-based)
+
+        Returns:
+            Tuple of (result, updated_summary):
+            - If verification fails finally: (TaskExecutionResult, None)
+            - If fixed and should retry: (None, None)
+            - If all passed: (None, implementation_summary)
+        """
+        # Quick build check
+        build_ok, build_error = self._quick_build()
+        if not build_ok:
+            return await self._handle_verification_failure(
+                "Build", build_error, implementation_summary, attempt
+            )
+
+        # Verify task requirements
+        self.emitter.sub_phase_started(self.task.id, "verify")
+        verify_start = time.time()
+
+        task_ok, task_error = await self._verify_task(requirements, implementation_summary)
+        if not task_ok:
+            self.emitter.sub_phase_completed(
+                self.task.id, "verify",
+                int((time.time() - verify_start) * 1000), False
+            )
+            return await self._handle_verification_failure(
+                "Task verification", task_error, implementation_summary, attempt
+            )
+
+        # Verify project requirements (build/lint/test)
+        project_ok, project_error = self._verify_project()
+        self.emitter.sub_phase_completed(
+            self.task.id, "verify",
+            int((time.time() - verify_start) * 1000), project_ok
+        )
+        if not project_ok:
+            return await self._handle_verification_failure(
+                "Project verification", project_error, implementation_summary, attempt
+            )
+
+        # All verification passed
+        return None, implementation_summary
+
+    async def _handle_verification_failure(
+        self,
+        step_name: str,
+        error: Optional[str],
+        implementation_summary: str,
+        attempt: int,
+    ) -> tuple[Optional[TaskExecutionResult], Optional[str]]:
+        """Handle a verification step failure.
+
+        Args:
+            step_name: Name of the failing step for logging
+            error: Error message from the failing step
+            implementation_summary: Current implementation summary
+            attempt: Current attempt number
+
+        Returns:
+            Tuple of (result, updated_summary):
+            - If can retry: (None, None) - caller should continue loop
+            - If exhausted: (TaskExecutionResult, None) - return this result
+        """
+        if attempt < self.MAX_VERIFICATION_ATTEMPTS:
+            self.emitter.log_message("WARNING", f"{step_name} failed: {error}")
+            self.emitter.sub_phase_started(self.task.id, "fix")
+            fix_start = time.time()
+            await self._fix(error, implementation_summary, attempt)
+            self.emitter.sub_phase_completed(
+                self.task.id, "fix",
+                int((time.time() - fix_start) * 1000), True
+            )
+            return None, None  # Signal to retry
+        else:
+            self._rollback()
+            return TaskExecutionResult(
+                success=False,
+                status=TaskStatus.FAILED,
+                findings_produced=False,
+                error_message=f"{step_name} failed after {attempt} attempts: {error}",
+            ), None
 
     async def _analyze(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Analyze and document detailed solution."""
@@ -310,7 +336,7 @@ These discoveries were made during implementation and may require plan adjustmen
         return False, result.output
 
     async def _verify_task(self, requirements: str, implementation_summary: str) -> tuple[bool, Optional[str]]:
-        """Verify task requirements are satisfied.
+        """Verify task requirements are satisfied using structured output.
 
         Uses fresh session with Opus for independent review - stronger model
         provides more rigorous verification without implementation bias.
@@ -345,25 +371,20 @@ Check each requirement:
 3. Are there any edge cases not handled?
 
 RESPONSE FORMAT:
-If all requirements are verified WITH EVIDENCE:
-VERIFIED: All requirements satisfied
-EVIDENCE:
-- Requirement 1: <specific evidence>
-- Requirement 2: <specific evidence>
-...
-
-If any requirements are not satisfied OR cannot be verified:
-FAILED: <list of unsatisfied/unverified requirements and what's missing>
+Return a JSON object with:
+- "verdict": "VERIFIED" if all requirements are satisfied with evidence, "FAILED" otherwise
+- "reason": Summary of verification result
+- "details": Evidence for each requirement, or list of unsatisfied requirements
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
-        async with self.agent_factory.create_agent(model="opus") as agent:
-            result = await agent.query(prompt)
+        async with self.agent_factory.create_agent(
+            model="opus",
+            output_format=get_verification_output_format(),
+        ) as agent:
+            result = await agent.query_structured(prompt)
 
-        if is_verification_success(result):
-            return True, None
-        else:
-            return False, result
+        return parse_verification_result(result)
 
     def _verify_project(self) -> tuple[bool, Optional[str]]:
         """Run project verification: build, lint, test."""
