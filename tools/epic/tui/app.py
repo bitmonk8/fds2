@@ -194,7 +194,7 @@ class EpicApp(App):
         log_emitter = LoggingEmitter()
         emitter = CompositeEmitter([tui_emitter, log_emitter])
 
-        async def user_input(prompt: str) -> str:
+        def user_input(prompt: str) -> str:
             """User input callback (unused - requirements captured pre-TUI)."""
             return ""
 

@@ -202,7 +202,9 @@ class Agent:
 
         duration_ms = int((time.time() - start_time) * 1000)
 
-        # Record metrics
+        # Record metrics - model must be known for accurate tracking
+        if self._config.model is None:
+            raise RuntimeError("Cannot record metrics: model not specified in agent config")
         self._config.metrics.record_invocation(
             model=self._config.model,
             input_tokens=metrics.input_tokens,
@@ -240,6 +242,10 @@ class Agent:
         """
         duration_ms = int((time.time() - start_time) * 1000)
         self._config.events.log_message("ERROR", f"Fatal agent error: {error}")
+
+        # Model must be known for metrics tracking
+        if self._config.model is None:
+            raise RuntimeError("Cannot record metrics: model not specified in agent config")
 
         # Record zero-cost invocation to track the failed attempt
         self._config.metrics.record_invocation(
@@ -283,6 +289,10 @@ class Agent:
         full_result = ""
         structured_output = None
         metrics = QueryMetrics()
+
+        # Client must be connected (checked by caller)
+        if self._client is None:
+            raise RuntimeError("Agent not connected - _client is None")
 
         # Send query (returns None - must use receive_response())
         await self._client.query(prompt)
@@ -340,7 +350,10 @@ class Agent:
                 await asyncio.sleep(delay)
                 delay = min(delay * self._config.retry_multiplier, self._config.max_retry_delay)
 
-        raise last_error  # Should not reach here
+        # Should not reach here - loop always returns or raises
+        if last_error is not None:
+            raise last_error
+        raise AssertionError("Retry loop completed without success or error - logic error")
 
     def _is_retryable(self, error: Exception) -> bool:
         """Determine if error is transient and worth retrying."""
@@ -352,13 +365,13 @@ class Agent:
 
     async def interrupt(self) -> None:
         """Interrupt current Claude execution."""
-        if not self._connected:
+        if not self._connected or self._client is None:
             raise RuntimeError("Agent not connected")
         await self._client.interrupt()
 
     async def disconnect(self) -> None:
         """Disconnect from Claude Code."""
-        if not self._connected:
+        if not self._connected or self._client is None:
             return
 
         self._config.events.log_message("DEBUG", "Disconnecting from Claude Code...")

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from epic.agent.metrics import AgentMetrics
 
@@ -60,8 +61,8 @@ class Task:
     last_rejected_plan: dict | None = None  # Most recent rejected plan
     last_rejection_reason: str | None = None  # Reason for last rejection
 
-    def to_dict(self) -> dict:
-        result = {
+    def to_dict(self) -> dict[str, Any]:
+        result: dict[str, Any] = {
             "id": self.id,
             "type": self.type.value,
             "description": self.description,

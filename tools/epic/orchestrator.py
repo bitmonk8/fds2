@@ -499,6 +499,8 @@ class Orchestrator:
 
     def _create_task_instance(self, state: EpicState, task: Task):
         """Create appropriate task instance based on task type."""
+        if self.agent_factory is None:
+            raise OrchestratorError("agent_factory not initialized - run() or resume() not called")
         if task.type == TaskType.EXPLORE:
             return ExploreTask(state, task, self.project_root, self.agent_factory, self.emitter)
         elif task.type == TaskType.RESEARCH:

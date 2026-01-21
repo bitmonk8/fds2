@@ -28,3 +28,33 @@ ignore = [
 
 [tool.ruff.format]
 quote-style = "double"
+
+[tool.mypy]
+python_version = "3.10"
+files = ["tools/epic"]
+
+# Error reporting
+show_error_codes = true
+pretty = true
+
+# Strictness settings (incrementally enable as codebase improves)
+check_untyped_defs = true           # Check inside untyped functions
+warn_return_any = true              # Warn when returning Any
+warn_unused_ignores = true          # Warn on unnecessary # type: ignore
+warn_redundant_casts = true         # Warn on unnecessary casts
+warn_unreachable = true             # Warn on unreachable code
+no_implicit_optional = true         # Don't treat x: str = None as Optional[str]
+strict_equality = true              # Warn on comparing incompatible types
+
+# These are stricter - disabled for gradual adoption
+disallow_untyped_defs = false       # Require type annotations on all functions
+disallow_untyped_calls = false      # Disallow calling untyped functions
+disallow_incomplete_defs = false    # Require complete annotations
+disallow_any_generics = false       # Disallow generic types without parameters
+
+# Import handling
+ignore_missing_imports = true       # Don't error on missing stubs
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false

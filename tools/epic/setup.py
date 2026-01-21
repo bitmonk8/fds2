@@ -13,41 +13,6 @@ if TYPE_CHECKING:
 
 from .agent import AgentFactory
 from .prompts import BRANCH_NAME
-from .state import EpicState
-
-
-async def run_setup(
-    state: EpicState,
-    project_root: Path,
-    agent_factory: AgentFactory,
-    emitter: EventEmitter,
-) -> None:
-    """
-    Setup: verify clean state and create branch.
-
-    - Verify no uncommitted changes (root tasks only)
-    - For root tasks: create and switch to epic/<slug> branch
-    - For subtasks: skip entirely (use parent's branch, no clean check)
-    """
-    emitter.activity_update("Setup: Git branch")
-
-    # Subtasks skip setup entirely - they run within parent's context
-    if state.is_subtask():
-        emitter.activity_update("Subtask: using parent branch")
-        return
-
-    # Root task: verify clean working directory
-    emitter.activity_update("Checking for uncommitted changes...")
-    if has_uncommitted_changes(project_root, emitter):
-        raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
-
-    # Root task: create branch using Claude-suggested name
-    emitter.activity_update("Asking Claude for branch name...")
-    branch_name = await suggest_branch_name(state.problem.description, agent_factory, emitter)
-    emitter.activity_update(f"Creating branch: {branch_name}")
-
-    create_branch(branch_name, project_root, emitter)
-    state.branch = branch_name
 
 
 def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:

@@ -80,7 +80,7 @@ def main() -> int:
     if args.resume:
         state = load_state(PROJECT_ROOT)
         if state is not None:
-            task_id = state.task_id
+            task_id = state.epic_run_id
 
     setup_logging(task_id, PROJECT_ROOT)
 

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from ..model_config import MODEL_MAP, resolve_model
 from .agent import Agent
@@ -89,7 +90,7 @@ class AgentFactory:
             Agent instance ready for use with async context manager
         """
         # Build config with overrides
-        overrides = {}
+        overrides: dict[str, Any] = {}
         if model is not None:
             # Resolve shorthand model names to full model IDs
             resolved_model = resolve_model(model) if model in MODEL_MAP else model

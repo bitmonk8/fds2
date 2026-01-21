@@ -76,13 +76,14 @@ class ImplementationTask(BaseTask):
                 )
 
                 # Run verification steps with fix-on-failure
-                result, implementation_summary = await self._run_verification_steps(
+                result, updated_summary = await self._run_verification_steps(
                     requirements, implementation_summary, attempt
                 )
                 if result is not None:
                     return result  # Final failure - return error result
-                if implementation_summary is None:
+                if updated_summary is None:
                     continue  # Fixed an issue, retry from implement
+                implementation_summary = updated_summary
 
                 # All verification passed
                 break
@@ -202,7 +203,8 @@ class ImplementationTask(BaseTask):
             self.emitter.log_message("WARNING", f"{step_name} failed: {error}")
             self.emitter.sub_phase_started(self.task.id, "fix")
             fix_start = time.time()
-            await self._fix(error, implementation_summary, attempt)
+            error_details = error or f"{step_name} failed (no details)"
+            await self._fix(error_details, implementation_summary, attempt)
             self.emitter.sub_phase_completed(
                 self.task.id, "fix", int((time.time() - fix_start) * 1000), True
             )
@@ -525,6 +527,8 @@ COMMIT_MESSAGE:
 
         if not success:
             raise RuntimeError(error)
+        if commit_hash is None:
+            raise RuntimeError("git commit succeeded but returned no commit hash")
 
         self.emitter.log_message("DEBUG", f"Commit created: {commit_hash}")
         return commit_hash
@@ -539,7 +543,7 @@ COMMIT_MESSAGE:
         )
 
         if not success:
-            self.emitter.log_message("WARNING", error)
+            self.emitter.log_message("WARNING", error or "Rollback failed (no details)")
 
         self.emitter.activity_update("Rollback complete")
 

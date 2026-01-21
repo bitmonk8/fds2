@@ -104,7 +104,7 @@ async def run_interactive_capture(
 
         # Finalization: generate document
         doc_content, filename = await _generate_document(agent, console)
-        if doc_content is None:
+        if doc_content is None or filename is None:
             return None
 
         # Document approval loop

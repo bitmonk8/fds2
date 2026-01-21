@@ -251,9 +251,11 @@ class TUIEmitter(EventEmitter):
 
     def emit(self, event: Event) -> None:
         """Convert event to Textual Message and post to app."""
+        from textual.message import Message
+
         from .tui import events as tui_events
 
-        msg = None
+        msg: Message | None = None
 
         if isinstance(event, TaskStartedEvent):
             msg = tui_events.TaskStarted(

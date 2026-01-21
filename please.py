@@ -58,6 +58,11 @@ def cmd_build(args):
         if result.returncode != 0:
             return result.returncode
 
+        print("=== Mypy (epic) ===")
+        result = run(["mypy", str(epic_dir)])
+        if result.returncode != 0:
+            return result.returncode
+
     setup_args = ["meson", "setup", str(BUILD_DIR)]
     if args.wipe:
         setup_args.append("--wipe")
@@ -230,6 +235,24 @@ def cmd_ruff(args):
     return result.returncode
 
 
+def cmd_mypy(args):
+    """Run Mypy type checker on epic tool."""
+    epic_dir = PROJECT_ROOT / "tools" / "epic"
+    if not epic_dir.exists():
+        print(f"epic directory not found: {epic_dir}")
+        return 1
+
+    mypy_args = ["mypy", str(epic_dir)]
+
+    if args.strict:
+        mypy_args.append("--strict")
+
+    result = run(mypy_args)
+    if result.returncode != 0:
+        print("Type errors found.")
+    return result.returncode
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="please",
@@ -261,6 +284,11 @@ def main():
     ruff_parser.add_argument("--fix", action="store_true", help="Auto-fix lint issues")
     ruff_parser.add_argument("--check", action="store_true", help="Check only, don't modify files")
     ruff_parser.set_defaults(func=cmd_ruff)
+
+    # mypy command
+    mypy_parser = subparsers.add_parser("mypy", help="Run Mypy type checker on epic")
+    mypy_parser.add_argument("--strict", action="store_true", help="Enable strict mode")
+    mypy_parser.set_defaults(func=cmd_mypy)
 
     args = parser.parse_args()
     sys.exit(args.func(args))
