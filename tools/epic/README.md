@@ -31,13 +31,14 @@ Epic operationalizes this through:
 
 Four task types replace traditional phase-based execution:
 
-**Explore**: Extract codebase information using Claude Code tools. Produces `FINDINGS.md`.
+| Task Type | Purpose | Produces | Receives |
+|-----------|---------|----------|----------|
+| **Explore** | Extract codebase information using Claude Code tools | `NEW_FINDINGS.md` | Requirements + ancestor docs |
+| **Research** | Gather external information via Perplexity MCP | `NEW_FINDINGS.md` | Requirements + ancestor docs |
+| **Design** | Synthesize findings into implementation approach | `NEW_DESIGN.md` | Requirements + ancestor docs |
+| **Implementation** | Execute code changes | Git commit + optional `NEW_FINDINGS.md` | Requirements + ancestor docs |
 
-**Research**: Gather external information via Perplexity MCP. Produces `FINDINGS.md`.
-
-**Design**: Synthesize findings into implementation approach. Produces `DESIGN.md`.
-
-**Implementation**: Execute code changes. May produce `FINDINGS.md` for discoveries (even on success).
+All tasks receive the requirements document plus all `FINDINGS.md` and `DESIGN.md` from ancestor tasks (see [Visibility Rules](#visibility-rules)).
 
 ### Model Selection Strategy
 
@@ -78,21 +79,42 @@ This escalation strategy balances cost efficiency (Sonnet for straightforward wo
 
 ### The Replanner
 
-A dedicated Opus agent that runs after any task producing `NEW_*.md` files:
+A dedicated Opus agent that runs after any task producing `NEW_*.md` files.
 
-**Inputs**:
-- Current task tree (full structure)
-- All task documents (respecting visibility)
-- New findings from completed task
+**Inputs** (from `replanner.py`):
+```python
+{
+    "task_tree": {...},              # Full serialized tree structure
+    "documents": {...},              # Visible documents for completed task
+    "new_findings": "...",           # Content of NEW_FINDINGS.md (if exists)
+    "new_design": "...",             # Content of NEW_DESIGN.md (if exists)
+    "requirements": "...",           # Original requirements document
+    "completed_task_id": "...",
+    "completed_task_description": "...",
+    "completed_task_type": "EXPLORE|RESEARCH|DESIGN|IMPLEMENTATION"
+}
+```
 
 **Outputs**:
-- Updated task tree
-- Integrated documents (`NEW_*` merged into permanent docs)
-- Optionally: restructured hierarchy
+```python
+{
+    "assessment": "Summary of what was learned",
+    "scope": "task-id or 'root'",    # Where modifications apply
+    "modifications": {
+        "add_tasks": [...],          # New tasks to create
+        "remove_tasks": [...],       # Task IDs to remove
+        "modify_tasks": [...]        # Existing tasks to update
+    },
+    "restructure": boolean,          # Whether hierarchy needs restructuring
+    "rationale": "Why these changes"
+}
+```
 
 **Scope**: Replanner judgment. Minor findings update local plan. Major discoveries restructure entire tree.
 
 **Intent preservation**: The replanner propagates WHY context, negative cases, and anti-patterns from ancestors to descendants, ensuring subtasks remain aligned with original goals.
+
+**Design-before-implementation constraint**: Implementation tasks can only be added after at least one Design task completes. This enforces the flow: EXPLORE/RESEARCH → DESIGN → IMPLEMENTATION.
 
 **Convergence controls**:
 
@@ -124,14 +146,63 @@ project/
                 └── ...           # Further nesting
 ```
 
-**Visibility rule**: A task sees documents from itself and all ancestors (parent chain). Never siblings.
-
-**NEW_*.md convention**: Tasks produce discoveries in `NEW_FINDINGS.md` or `NEW_DESIGN.md`. Replanner integrates these into permanent documents and deletes `NEW_*` files.
-
 **Why hierarchical**:
 - Prevents context window saturation by scoping information to relevance
 - Enables replanner to identify which level needs adjustment
 - Parents provide necessary context without overwhelming detail
+
+### Document Types
+
+| Document | Lifetime | Producer | Purpose |
+|----------|----------|----------|---------|
+| `NEW_FINDINGS.md` | Temporary | Explore, Research, Implementation | Raw discoveries from task execution |
+| `NEW_DESIGN.md` | Temporary | Design | Raw design output |
+| `FINDINGS.md` | Permanent | Replanner (integration) | Accumulated findings for task subtree |
+| `DESIGN.md` | Permanent | Replanner (integration) | Accumulated design decisions |
+
+### Document Lifecycle
+
+```
+1. Task executes → produces NEW_FINDINGS.md or NEW_DESIGN.md
+2. Task completes (success or failure with findings)
+3. Replanner triggered
+4. Integration: NEW_*.md content appended to permanent FINDINGS.md/DESIGN.md
+5. Cleanup: NEW_*.md files deleted
+6. New/updated tasks immediately see integrated permanent documents
+```
+
+Implementation in `documents.py:integrate_new_findings()`.
+
+### Visibility Rules
+
+**Core rule**: A task sees documents from itself and all ancestors (parent chain to root). Never siblings.
+
+Implementation in `documents.py:get_visible_documents()`:
+```python
+visible_tasks = [task] + state.get_ancestors(task)
+# Load FINDINGS.md and DESIGN.md from each visible task
+```
+
+**Example**: Given this task tree:
+```
+Root (DESIGN)
+├── Explore-1 (COMPLETED) → has FINDINGS.md
+├── Research-1 (COMPLETED) → has FINDINGS.md
+└── Subtask-A (DESIGN)
+    ├── Design-A1 (COMPLETED) → has DESIGN.md
+    └── Impl-A1 (RUNNING)
+```
+
+What `Impl-A1` sees:
+- ✓ Own documents (currently empty)
+- ✓ `Subtask-A/DESIGN.md` (parent)
+- ✓ `Root/DESIGN.md` (grandparent, if exists)
+- ✗ `Explore-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
+- ✗ `Research-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
+
+**Implication**: Explore and Research findings must be synthesized into parent Design documents to be visible to implementation tasks. The replanner handles this integration.
+
+**Why this constraint**: Siblings may contain contradictory or superseded information. The design phase synthesizes findings into a coherent approach. Implementation tasks need the synthesized design, not raw exploration data.
 
 ### Task State Machine
 
