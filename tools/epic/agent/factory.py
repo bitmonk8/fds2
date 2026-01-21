@@ -1,13 +1,13 @@
 """Factory for creating Agent instances."""
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
-from .config import AgentConfig
-from .metrics import AgentMetrics
-from .events import AgentEvents
-from .agent import Agent
 from ..model_config import MODEL_MAP, resolve_model
+from .agent import Agent
+from .config import AgentConfig
+from .events import AgentEvents
+from .metrics import AgentMetrics
 
 
 class AgentFactory:

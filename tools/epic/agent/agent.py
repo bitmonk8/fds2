@@ -1,17 +1,17 @@
 """Agent wrapping ClaudeSDKClient for multi-turn conversations."""
 
-import time
 import asyncio
+import time
 from dataclasses import dataclass
 from typing import Any
 
 from claude_agent_sdk import (
-    ClaudeSDKClient,
-    ClaudeAgentOptions,
     AssistantMessage,
+    ClaudeAgentOptions,
+    ClaudeSDKClient,
+    ResultMessage,
     TextBlock,
     ToolUseBlock,
-    ResultMessage,
 )
 
 from .config import AgentConfig
@@ -19,12 +19,14 @@ from .config import AgentConfig
 
 class AgentFatalError(Exception):
     """Raised when agent encounters a non-retryable fatal error."""
+
     pass
 
 
 @dataclass
 class QueryMetrics:
     """Metrics from a single query execution."""
+
     input_tokens: int = 0
     output_tokens: int = 0
     cached_tokens: int = 0
@@ -293,11 +295,7 @@ class Agent:
                         full_result += block.text
                         self._config.events.stream_text(block.text)
                     elif isinstance(block, ToolUseBlock):
-                        self._config.events.stream_tool_use(
-                            block.name,
-                            block.input,
-                            "running"
-                        )
+                        self._config.events.stream_tool_use(block.name, block.input, "running")
 
             elif isinstance(message, ResultMessage):
                 # Extract metrics from result
@@ -310,7 +308,11 @@ class Agent:
                     metrics.cost_usd = message.total_cost_usd
 
                 # Extract structured output if requested
-                if extract_structured and hasattr(message, 'structured_output') and message.structured_output:
+                if (
+                    extract_structured
+                    and hasattr(message, "structured_output")
+                    and message.structured_output
+                ):
                     structured_output = message.structured_output
 
         return full_result, structured_output, metrics
@@ -333,7 +335,7 @@ class Agent:
                     raise
                 self._config.events.log_message(
                     "WARNING",
-                    f"{operation_name} failed (attempt {attempt + 1}), retrying in {delay:.1f}s: {e}"
+                    f"{operation_name} failed (attempt {attempt + 1}), retrying in {delay:.1f}s: {e}",
                 )
                 await asyncio.sleep(delay)
                 delay = min(delay * self._config.retry_multiplier, self._config.max_retry_delay)

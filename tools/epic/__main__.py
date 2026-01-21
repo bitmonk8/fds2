@@ -1,7 +1,8 @@
 """Allow running as python -m epic from tools directory."""
 
-from epic.epic import main
 import sys
+
+from epic.epic import main
 
 if __name__ == "__main__":
     sys.exit(main())

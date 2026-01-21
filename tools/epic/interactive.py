@@ -5,22 +5,28 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from rich.console import Console
-from rich.panel import Panel
 from rich.markdown import Markdown
+from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
 
-from .agent import AgentFactory, AgentMetrics, AgentEvents
-from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE, CAPTURE_REFINE
+from .agent import AgentEvents, AgentFactory, AgentMetrics
+from .prompts import (
+    CAPTURE_FINALIZE,
+    CAPTURE_FOLLOWUP,
+    CAPTURE_GREETING,
+    CAPTURE_INITIAL,
+    CAPTURE_REFINE,
+)
 from .state import REQUIREMENTS_PATH, get_epic_dir
 
 
 @dataclass
 class CapturedRequirements:
     """Result of interactive requirements capture."""
+
     problem_description: str
     requirements_doc_path: str
     doc_content: str
@@ -33,8 +39,8 @@ class CapturedRequirements:
 
 async def run_interactive_capture(
     project_root: Path,
-    initial_problem: Optional[str] = None,
-) -> Optional[CapturedRequirements]:
+    initial_problem: str | None = None,
+) -> CapturedRequirements | None:
     """
     Run interactive requirements capture session with Rich CLI output.
 
@@ -52,11 +58,13 @@ async def run_interactive_capture(
 
     # Welcome banner
     console.print()
-    console.print(Panel.fit(
-        "[bold cyan]Epic Requirements Capture[/bold cyan]\n"
-        "[dim]Interactive session to define your task[/dim]",
-        border_style="cyan",
-    ))
+    console.print(
+        Panel.fit(
+            "[bold cyan]Epic Requirements Capture[/bold cyan]\n"
+            "[dim]Interactive session to define your task[/dim]",
+            border_style="cyan",
+        )
+    )
     console.print()
 
     # Create agent factory with silent events (no receiver)
@@ -123,7 +131,9 @@ async def run_interactive_capture(
 
             # Refinement conversation
             refine_prompt = CAPTURE_REFINE.format(user_feedback=feedback)
-            result = await _run_conversation_loop(agent, refine_prompt, console, conversation_history)
+            result = await _run_conversation_loop(
+                agent, refine_prompt, console, conversation_history
+            )
             if result is None:
                 return None
 
@@ -153,11 +163,13 @@ async def run_interactive_capture(
         console.print()
         console.print(f"[green]Requirements document written to:[/green] {REQUIREMENTS_PATH}")
         console.print()
-        console.print(Panel.fit(
-            "[bold green]Requirements captured successfully![/bold green]\n"
-            "[dim]Switching to TUI mode for execution...[/dim]",
-            border_style="green",
-        ))
+        console.print(
+            Panel.fit(
+                "[bold green]Requirements captured successfully![/bold green]\n"
+                "[dim]Switching to TUI mode for execution...[/dim]",
+                border_style="green",
+            )
+        )
         console.print()
 
         # Get metrics from AgentMetrics
@@ -182,7 +194,7 @@ async def _run_conversation_loop(
     initial_prompt: str,
     console: Console,
     conversation_history: list[str],
-) -> Optional[bool]:
+) -> bool | None:
     """Run conversation loop until READY_TO_FINALIZE or user abort.
 
     Args:
@@ -229,10 +241,12 @@ async def _run_conversation_loop(
             return None
 
         conversation_history.append(f"User: {user_response or 'Continue.'}")
-        prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
+        prompt = CAPTURE_FOLLOWUP.format(
+            user_response=user_response or "Please proceed with what you have."
+        )
 
 
-async def _generate_document(agent, console: Console) -> tuple[Optional[str], Optional[str]]:
+async def _generate_document(agent, console: Console) -> tuple[str | None, str | None]:
     """Generate requirements document from conversation.
 
     Args:
@@ -283,7 +297,7 @@ def _display_agent_message(console: Console, message: str) -> None:
     console.print()
 
 
-def _get_user_input(console: Console) -> Optional[str]:
+def _get_user_input(console: Console) -> str | None:
     """
     Get user input with multiline support via backslash continuation.
 
@@ -314,17 +328,19 @@ def _get_user_input(console: Console) -> Optional[str]:
 def _display_document(console: Console, content: str, filename: str) -> None:
     """Display the requirements document for approval."""
     console.print()
-    console.print(Panel(
-        Markdown(content),
-        title="[bold]Requirements Document[/bold]",
-        subtitle=f"[dim]{filename}[/dim]",
-        border_style="magenta",
-        expand=True,
-    ))
+    console.print(
+        Panel(
+            Markdown(content),
+            title="[bold]Requirements Document[/bold]",
+            subtitle=f"[dim]{filename}[/dim]",
+            border_style="magenta",
+            expand=True,
+        )
+    )
     console.print()
 
 
-def _parse_agent_message(response: str) -> Optional[str]:
+def _parse_agent_message(response: str) -> str | None:
     """Extract message from agent response."""
     # Don't stop at \n\n - agent messages can have multiple paragraphs
     match = re.search(r"MESSAGE:\s*(.+?)(?=READY_TO_FINALIZE|$)", response, re.DOTALL)
@@ -335,7 +351,7 @@ def _parse_agent_message(response: str) -> Optional[str]:
     return None
 
 
-def _parse_document(response: str) -> tuple[Optional[str], Optional[str]]:
+def _parse_document(response: str) -> tuple[str | None, str | None]:
     """Extract document content and filename from response."""
     content = None
     filename = None
@@ -360,13 +376,28 @@ def _parse_document(response: str) -> tuple[Optional[str], Optional[str]]:
 def _generate_filename(problem_description: str) -> str:
     """Generate a filename from problem description."""
     words = re.findall(r"\b[a-z]+\b", problem_description.lower())
-    stop_words = {"the", "a", "an", "to", "for", "and", "or", "in", "on", "of", "is", "it", "this", "that"}
+    stop_words = {
+        "the",
+        "a",
+        "an",
+        "to",
+        "for",
+        "and",
+        "or",
+        "in",
+        "on",
+        "of",
+        "is",
+        "it",
+        "this",
+        "that",
+    }
     words = [w for w in words if w not in stop_words][:4]
     slug = "-".join(words) if words else "requirements"
     return f"epic_{slug}_requirements.md"
 
 
-def _extract_title(doc_content: str) -> Optional[str]:
+def _extract_title(doc_content: str) -> str | None:
     """Extract title from markdown document (first # heading)."""
     if not doc_content:
         return None

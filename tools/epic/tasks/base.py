@@ -5,20 +5,20 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
-from ..state import EpicState, Task, TaskStatus
 from ..agent import AgentFactory
 from ..event_emitter import EventEmitter
+from ..state import EpicState, Task, TaskStatus
 
 
 @dataclass
 class TaskExecutionResult:
     """Result of task execution."""
+
     success: bool
     status: TaskStatus
     documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
 
 class BaseTask(ABC):
@@ -51,7 +51,7 @@ class BaseTask(ABC):
         pass
 
     @abstractmethod
-    async def verify(self) -> tuple[bool, Optional[str]]:
+    async def verify(self) -> tuple[bool, str | None]:
         """Verify task output.
 
         Returns (success, error_message).
@@ -61,6 +61,7 @@ class BaseTask(ABC):
     def get_visible_context(self) -> dict[str, str]:
         """Get visible context for this task (self + ancestors)."""
         from ..documents import get_visible_documents
+
         return get_visible_documents(self.state, self.task, self.project_root)
 
     def get_requirements(self) -> str:

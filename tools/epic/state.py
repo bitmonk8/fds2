@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import json
-import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
 
 from epic.agent.metrics import AgentMetrics
-
 
 # Epic directory constants - single source of truth for paths
 EPIC_DIR = ".epic"
@@ -23,6 +20,7 @@ REQUIREMENTS_PATH = f"{EPIC_DIR}/REQUIREMENTS.md"
 
 class TaskType(Enum):
     """Task type determines execution behavior and verification."""
+
     GROUP = "GROUP"  # Container task for organizing children (never executes)
     EXPLORE = "EXPLORE"
     RESEARCH = "RESEARCH"
@@ -33,6 +31,7 @@ class TaskType(Enum):
 
 class TaskStatus(Enum):
     """Task status tracks execution state."""
+
     PENDING = "PENDING"
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
@@ -42,11 +41,12 @@ class TaskStatus(Enum):
 @dataclass
 class Task:
     """Task in the execution tree."""
+
     id: str
     type: TaskType
     description: str
     status: TaskStatus
-    parent_id: Optional[str]
+    parent_id: str | None
     children: list[str]
     document_path: str
     verification_criteria: list[str]
@@ -57,8 +57,8 @@ class Task:
     # PLAN task retry context (persisted for resume)
     verification_attempts: int = 0  # Current verification attempt count
     replan_history: list[dict] = field(default_factory=list)  # Previous plan outputs
-    last_rejected_plan: Optional[dict] = None  # Most recent rejected plan
-    last_rejection_reason: Optional[str] = None  # Reason for last rejection
+    last_rejected_plan: dict | None = None  # Most recent rejected plan
+    last_rejection_reason: str | None = None  # Reason for last rejection
 
     def to_dict(self) -> dict:
         result = {
@@ -116,12 +116,13 @@ class Task:
 @dataclass
 class EpicState:
     """Epic execution state with task tree."""
+
     schema_version: int
     epic_run_id: str  # Unique identifier for this epic execution
     requirements_path: str
     tasks: dict[str, Task]
     root_task_id: str
-    current_task_id: Optional[str]
+    current_task_id: str | None
     replan_count: int
     branch: str
     agent_metrics: AgentMetrics = field(default_factory=AgentMetrics)
@@ -145,10 +146,7 @@ class EpicState:
 
     @classmethod
     def from_dict(cls, data: dict) -> EpicState:
-        tasks = {
-            task_id: Task.from_dict(task_data)
-            for task_id, task_data in data["tasks"].items()
-        }
+        tasks = {task_id: Task.from_dict(task_data) for task_id, task_data in data["tasks"].items()}
         agent_metrics_data = data.get("agent_metrics", {})
         return cls(
             schema_version=data["schema_version"],
@@ -167,18 +165,18 @@ class EpicState:
     def update_timestamp(self) -> None:
         self.updated_at = datetime.now().isoformat()
 
-    def get_task(self, task_id: str) -> Optional[Task]:
+    def get_task(self, task_id: str) -> Task | None:
         return self.tasks.get(task_id)
 
     def get_root_task(self) -> Task:
         return self.tasks[self.root_task_id]
 
-    def get_current_task(self) -> Optional[Task]:
+    def get_current_task(self) -> Task | None:
         if self.current_task_id:
             return self.tasks.get(self.current_task_id)
         return None
 
-    def get_parent(self, task: Task) -> Optional[Task]:
+    def get_parent(self, task: Task) -> Task | None:
         if task.parent_id:
             return self.tasks.get(task.parent_id)
         return None
@@ -199,13 +197,14 @@ class EpicState:
         """Get direct children in order."""
         return [self.tasks[child_id] for child_id in task.children if child_id in self.tasks]
 
-    def get_next_pending_task(self) -> Optional[Task]:
+    def get_next_pending_task(self) -> Task | None:
         """Get next pending task in depth-first order.
 
         GROUP tasks are skipped as they don't execute directly - they
         complete automatically when all children complete.
         """
-        def _traverse(task: Task) -> Optional[Task]:
+
+        def _traverse(task: Task) -> Task | None:
             # Skip GROUP tasks - they complete via children, not direct execution
             if task.status == TaskStatus.PENDING and task.type != TaskType.GROUP:
                 return task
@@ -264,7 +263,7 @@ def get_state_file_path(project_root: Path) -> Path:
     return get_epic_dir(project_root) / "state.json"
 
 
-def load_state(project_root: Path) -> Optional[EpicState]:
+def load_state(project_root: Path) -> EpicState | None:
     """Load state from state.json.
 
     Resets any RUNNING tasks to PENDING on load, since a task left in
@@ -274,7 +273,7 @@ def load_state(project_root: Path) -> Optional[EpicState]:
     if not state_file.exists():
         return None
     try:
-        with open(state_file, "r", encoding="utf-8") as f:
+        with open(state_file, encoding="utf-8") as f:
             data = json.load(f)
 
         schema_version = data.get("schema_version", 1)
@@ -294,7 +293,7 @@ def load_state(project_root: Path) -> Optional[EpicState]:
 
         return state
     except (json.JSONDecodeError, KeyError, ValueError) as e:
-        raise StateCorruptionError(f"Failed to load state from {state_file}: {e}")
+        raise StateCorruptionError(f"Failed to load state from {state_file}: {e}") from e
 
 
 def _reset_running_tasks(state: EpicState) -> int:
@@ -333,9 +332,11 @@ def cleanup_state_file(project_root: Path) -> bool:
 
 class StateCorruptionError(Exception):
     """Raised when state file is corrupted or invalid."""
+
     pass
 
 
 class StateVersionError(Exception):
     """Raised when state schema version is incompatible."""
+
     pass

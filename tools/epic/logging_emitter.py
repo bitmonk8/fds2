@@ -6,24 +6,24 @@ import logging
 
 from .event_emitter import EventEmitter
 from .events import (
-    Event,
-    TaskStartedEvent,
-    TaskCompletedEvent,
-    TaskTreeUpdatedEvent,
-    ClaudeStartedEvent,
-    ClaudeCompletedEvent,
-    SubPhaseStartedEvent,
-    SubPhaseCompletedEvent,
-    VerifyStepStartedEvent,
-    VerifyStepCompletedEvent,
-    ReplanStartedEvent,
-    ReplanCompletedEvent,
     ActivityEvent,
-    LogEvent,
-    StateHydrateEvent,
-    SubprocessCompletedEvent,
+    ClaudeCompletedEvent,
+    ClaudeStartedEvent,
+    Event,
     ExceptionEvent,
+    LogEvent,
     OrchestratorCompletedEvent,
+    ReplanCompletedEvent,
+    ReplanStartedEvent,
+    StateHydrateEvent,
+    SubPhaseCompletedEvent,
+    SubPhaseStartedEvent,
+    SubprocessCompletedEvent,
+    TaskCompletedEvent,
+    TaskStartedEvent,
+    TaskTreeUpdatedEvent,
+    VerifyStepCompletedEvent,
+    VerifyStepStartedEvent,
 )
 from .logging_setup import MarkdownFileHandler, finalize_log
 
@@ -57,7 +57,7 @@ class LoggingEmitter(EventEmitter):
         ts = event.timestamp
 
         if isinstance(event, TaskStartedEvent):
-            _write_to_log(f"- {ts} [{event.task_type}] \"{event.description}\" → RUNNING\n")
+            _write_to_log(f'- {ts} [{event.task_type}] "{event.description}" → RUNNING\n')
 
         elif isinstance(event, TaskCompletedEvent):
             seconds = event.duration_ms // 1000
@@ -65,12 +65,18 @@ class LoggingEmitter(EventEmitter):
 
         elif isinstance(event, TaskTreeUpdatedEvent):
             if event.children_added:
-                _write_to_log(f"- {ts} Task tree updated: {len(event.children_added)} children added\n")
+                _write_to_log(
+                    f"- {ts} Task tree updated: {len(event.children_added)} children added\n"
+                )
             if event.children_removed:
-                _write_to_log(f"- {ts} Task tree updated: {len(event.children_removed)} children removed\n")
+                _write_to_log(
+                    f"- {ts} Task tree updated: {len(event.children_removed)} children removed\n"
+                )
 
         elif isinstance(event, ClaudeStartedEvent):
-            _write_to_log(f"\n#### `{ts}` Claude invocation starting\n\n```\n{event.prompt}\n```\n\n")
+            _write_to_log(
+                f"\n#### `{ts}` Claude invocation starting\n\n```\n{event.prompt}\n```\n\n"
+            )
 
         elif isinstance(event, ClaudeCompletedEvent):
             seconds = event.duration_ms // 1000
@@ -120,7 +126,9 @@ class LoggingEmitter(EventEmitter):
 
         elif isinstance(event, StateHydrateEvent):
             completed = sum(1 for t in event.tasks.values() if t.get("status") == "COMPLETED")
-            _write_to_log(f"- {ts} State hydrated: {len(event.tasks)} tasks ({completed} completed)\n")
+            _write_to_log(
+                f"- {ts} State hydrated: {len(event.tasks)} tasks ({completed} completed)\n"
+            )
 
         elif isinstance(event, SubprocessCompletedEvent):
             cmd_str = " ".join(event.cmd)
@@ -132,7 +140,7 @@ class LoggingEmitter(EventEmitter):
                 _write_to_log(f"**stderr**:\n```\n{event.stderr}\n```\n\n")
 
         elif isinstance(event, ExceptionEvent):
-            _write_to_log(f"\n### Exception Details\n\n")
+            _write_to_log("\n### Exception Details\n\n")
             if event.context:
                 _write_to_log(f"**Context**: {event.context}\n\n")
             _write_to_log(f"**Type**: `{event.exc_type}`\n\n")

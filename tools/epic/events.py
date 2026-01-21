@@ -9,22 +9,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
 
 
 @dataclass
 class Event:
     """Base class for all events."""
+
     timestamp: str = field(default_factory=lambda: datetime.now().strftime("%H:%M:%S.%f")[:-3])
 
 
 # Task lifecycle events
 
+
 @dataclass
 class TaskStartedEvent(Event):
     """Emitted when a task begins execution."""
+
     task_id: str = ""
-    parent_task_id: Optional[str] = None
+    parent_task_id: str | None = None
     task_type: str = ""  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION, PLAN
     description: str = ""
     index: int = 0
@@ -34,6 +36,7 @@ class TaskStartedEvent(Event):
 @dataclass
 class TaskCompletedEvent(Event):
     """Emitted when a task completes."""
+
     task_id: str = ""
     status: str = ""  # COMPLETED, FAILED
     duration_ms: int = 0
@@ -42,40 +45,48 @@ class TaskCompletedEvent(Event):
 @dataclass
 class TaskTreeUpdatedEvent(Event):
     """Emitted when task tree structure changes."""
+
     parent_task_id: str = ""
-    children_added: list[tuple[str, str, str]] = field(default_factory=list)  # (task_id, task_type, description)
+    children_added: list[tuple[str, str, str]] = field(
+        default_factory=list
+    )  # (task_id, task_type, description)
     children_removed: list[str] = field(default_factory=list)
 
 
 # Claude invocation events
 
+
 @dataclass
 class ClaudeStartedEvent(Event):
     """Emitted when a Claude invocation begins."""
+
     prompt: str = ""
 
 
 @dataclass
 class ClaudeCompletedEvent(Event):
     """Emitted when a Claude invocation completes."""
+
     model: str = ""
     cost_usd: float = 0.0
     duration_ms: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
     cached_tokens: int = 0
-    metrics: Optional[dict[str, dict]] = None  # Full metrics snapshot
+    metrics: dict[str, dict] | None = None  # Full metrics snapshot
 
 
 @dataclass
 class StreamTextEvent(Event):
     """Streamed text chunk from Claude."""
+
     text: str = ""
 
 
 @dataclass
 class StreamToolUseEvent(Event):
     """Tool invocation from Claude."""
+
     tool_name: str = ""
     tool_input: dict = field(default_factory=dict)
     status: str = "running"  # running, completed, failed
@@ -84,14 +95,17 @@ class StreamToolUseEvent(Event):
 @dataclass
 class StreamClearEvent(Event):
     """Clear the stream panel."""
+
     pass
 
 
 # Implementation task sub-phase events
 
+
 @dataclass
 class SubPhaseStartedEvent(Event):
     """Emitted when an implementation sub-phase begins."""
+
     task_id: str = ""
     sub_phase: str = ""  # analyze, implement, verify, fix, commit
 
@@ -99,6 +113,7 @@ class SubPhaseStartedEvent(Event):
 @dataclass
 class SubPhaseCompletedEvent(Event):
     """Emitted when an implementation sub-phase completes."""
+
     task_id: str = ""
     sub_phase: str = ""
     duration_ms: int = 0
@@ -108,6 +123,7 @@ class SubPhaseCompletedEvent(Event):
 @dataclass
 class VerifyStepStartedEvent(Event):
     """Emitted when a verification step begins."""
+
     task_id: str = ""
     step_name: str = ""  # Build, Lint, Test
 
@@ -115,6 +131,7 @@ class VerifyStepStartedEvent(Event):
 @dataclass
 class VerifyStepCompletedEvent(Event):
     """Emitted when a verification step completes."""
+
     task_id: str = ""
     step_name: str = ""
     success: bool = True
@@ -123,9 +140,11 @@ class VerifyStepCompletedEvent(Event):
 
 # Replan events
 
+
 @dataclass
 class ReplanStartedEvent(Event):
     """Emitted when replanning begins."""
+
     task_id: str = ""
     reason: str = ""  # e.g., "implementation findings", "task failure"
 
@@ -133,6 +152,7 @@ class ReplanStartedEvent(Event):
 @dataclass
 class ReplanCompletedEvent(Event):
     """Emitted when replanning completes."""
+
     task_id: str = ""
     success: bool = True
     tasks_added: int = 0
@@ -140,15 +160,18 @@ class ReplanCompletedEvent(Event):
 
 # General events
 
+
 @dataclass
 class ActivityEvent(Event):
     """General activity update."""
+
     message: str = ""
 
 
 @dataclass
 class LogEvent(Event):
     """Log message."""
+
     level: str = "INFO"  # DEBUG, INFO, WARNING, ERROR
     message: str = ""
 
@@ -156,21 +179,24 @@ class LogEvent(Event):
 @dataclass
 class StateUpdatedEvent(Event):
     """Emitted when orchestrator state changes."""
-    branch: Optional[str] = None
-    problem: Optional[str] = None
-    status: Optional[str] = None
+
+    branch: str | None = None
+    problem: str | None = None
+    status: str | None = None
 
 
 @dataclass
 class StateHydrateEvent(Event):
     """Emitted on resume to hydrate TUI with existing state."""
+
     tasks: dict[str, dict] = field(default_factory=dict)
-    metrics: Optional[dict[str, dict]] = None
+    metrics: dict[str, dict] | None = None
 
 
 @dataclass
 class SubprocessCompletedEvent(Event):
     """Emitted when a subprocess completes."""
+
     cmd: list[str] = field(default_factory=list)
     returncode: int = 0
     stdout: str = ""
@@ -180,6 +206,7 @@ class SubprocessCompletedEvent(Event):
 @dataclass
 class ExceptionEvent(Event):
     """Emitted when an exception is logged."""
+
     exc_type: str = ""
     message: str = ""
     context: str = ""
@@ -189,8 +216,9 @@ class ExceptionEvent(Event):
 @dataclass
 class OrchestratorCompletedEvent(Event):
     """Emitted when orchestrator finishes."""
+
     success: bool = True
-    error: Optional[str] = None
+    error: str | None = None
     total_duration_ms: int = 0
     total_cost_usd: float = 0.0
     input_tokens: int = 0

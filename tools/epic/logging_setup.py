@@ -11,12 +11,11 @@ import sys
 import traceback
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from .state import EPIC_DIR
 
 # Global reference to current log file path
-_current_log_path: Optional[Path] = None
+_current_log_path: Path | None = None
 
 
 def get_log_dir(project_root: Path) -> Path:
@@ -26,7 +25,7 @@ def get_log_dir(project_root: Path) -> Path:
     return log_dir
 
 
-def get_current_log_path() -> Optional[Path]:
+def get_current_log_path() -> Path | None:
     """Get the path to the current log file."""
     return _current_log_path
 
@@ -177,7 +176,7 @@ def log_exception(exc: Exception, context: str = "") -> None:
     # Write detailed info to file
     for handler in logger.handlers:
         if isinstance(handler, MarkdownFileHandler):
-            handler.stream.write(f"\n### Exception Details\n\n")
+            handler.stream.write("\n### Exception Details\n\n")
             if context:
                 handler.stream.write(f"**Context**: {context}\n\n")
             handler.stream.write(f"**Type**: `{type(exc).__name__}`\n\n")
@@ -199,13 +198,15 @@ def log_claude_invocation(
 
     for handler in logger.handlers:
         if isinstance(handler, MarkdownFileHandler):
-            handler.stream.write(f"\n#### Claude Invocation\n\n")
+            handler.stream.write("\n#### Claude Invocation\n\n")
             handler.stream.write(f"- **Session**: `{session_id}`\n")
             handler.stream.write(f"- **Continue**: {continue_session}\n")
             handler.stream.write(f"- **Cost**: ${cost_usd:.4f}\n")
             handler.stream.write(f"- **Duration**: {duration_ms}ms\n\n")
             handler.stream.write(f"**Prompt**:\n\n```\n{prompt}\n```\n\n")
-            handler.stream.write(f"**Response** ({len(response_result)} chars):\n\n```\n{response_result}\n```\n\n")
+            handler.stream.write(
+                f"**Response** ({len(response_result)} chars):\n\n```\n{response_result}\n```\n\n"
+            )
             handler.stream.flush()
 
 
@@ -227,7 +228,7 @@ def log_subprocess(cmd: list[str], returncode: int, stdout: str, stderr: str) ->
 
 def finalize_log(
     status: str,
-    error_message: Optional[str] = None,
+    error_message: str | None = None,
     total_duration_ms: int = 0,
     total_cost_usd: float = 0.0,
     input_tokens: int = 0,
@@ -243,7 +244,7 @@ def finalize_log(
 
     for handler in logger.handlers:
         if isinstance(handler, MarkdownFileHandler):
-            handler.stream.write(f"\n---\n\n## Final Summary\n\n")
+            handler.stream.write("\n---\n\n## Final Summary\n\n")
             handler.stream.write(f"- **Status**: {status}\n")
             handler.stream.write(f"- **Completed**: {timestamp}\n")
             if branch:
@@ -264,9 +265,9 @@ def finalize_log(
                     duration_str = f"{seconds}s"
                 handler.stream.write(f"- **Duration**: {duration_str}\n")
 
-            handler.stream.write(f"\n### Metrics\n\n")
-            handler.stream.write(f"| Metric | Value |\n")
-            handler.stream.write(f"|--------|-------|\n")
+            handler.stream.write("\n### Metrics\n\n")
+            handler.stream.write("| Metric | Value |\n")
+            handler.stream.write("|--------|-------|\n")
             handler.stream.write(f"| Sessions | {session_count} |\n")
             handler.stream.write(f"| Subtasks | {subtask_count} |\n")
             handler.stream.write(f"| Input Tokens | {input_tokens:,} |\n")

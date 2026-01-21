@@ -1,11 +1,11 @@
 """Configuration for agent instances."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Callable
 
-from .metrics import AgentMetrics
 from .events import AgentEvents
+from .metrics import AgentMetrics
 
 
 @dataclass

@@ -5,39 +5,39 @@ from __future__ import annotations
 import shutil
 import subprocess
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Optional
 
-from .agent import AgentFactory, AgentEvents
-from .event_emitter import EventEmitter
-from .logging_emitter import LoggingEmitter
-from .state import (
-    EpicState,
-    Task,
-    TaskType,
-    TaskStatus,
-    load_state,
-    save_state,
-    cleanup_state_file,
-    CURRENT_SCHEMA_VERSION,
-    REQUIREMENTS_PATH,
-    EPIC_DIR,
-)
-from .git_utils import git_stage_and_commit
+from .agent import AgentEvents, AgentFactory
 from .documents import (
-    has_new_findings,
     cleanup_all_documents,
     create_task_document_path,
     ensure_epic_gitignore,
+    has_new_findings,
 )
-from .tasks import ExploreTask, ResearchTask, DesignTask, ImplementationTask, PlanTask
+from .event_emitter import EventEmitter
+from .git_utils import git_stage_and_commit
+from .logging_emitter import LoggingEmitter
 from .setup import (
+    SetupError,
+    create_branch,
     has_uncommitted_changes,
     suggest_branch_name,
-    create_branch,
-    SetupError,
 )
+from .state import (
+    CURRENT_SCHEMA_VERSION,
+    EPIC_DIR,
+    REQUIREMENTS_PATH,
+    EpicState,
+    Task,
+    TaskStatus,
+    TaskType,
+    cleanup_state_file,
+    load_state,
+    save_state,
+)
+from .tasks import DesignTask, ExploreTask, ImplementationTask, PlanTask, ResearchTask
 
 
 class Orchestrator:
@@ -48,7 +48,7 @@ class Orchestrator:
         project_root: Path,
         user_input_fn: Callable[[str], str],
         user_output_fn: Callable[[str], None],
-        emitter: Optional[EventEmitter] = None,
+        emitter: EventEmitter | None = None,
     ):
         self.project_root = project_root
         self.user_input_fn = user_input_fn
@@ -82,15 +82,13 @@ class Orchestrator:
                 errors.append(f"git: failed to check repository: {e}")
 
         # Check Claude SDK is importable
-        try:
-            from claude_agent_sdk import query, ClaudeAgentOptions
-        except ImportError as e:
-            errors.append(f"Claude Agent SDK: not installed ({e})")
+        import importlib.util
+
+        if importlib.util.find_spec("claude_agent_sdk") is None:
+            errors.append("Claude Agent SDK: not installed")
 
         if errors:
-            raise EnvironmentError(
-                "Pre-flight check failed:\n" + "\n".join(f"  - {e}" for e in errors)
-            )
+            raise OSError("Pre-flight check failed:\n" + "\n".join(f"  - {e}" for e in errors))
 
         self._environment_verified = True
         self.emitter.log_message("DEBUG", "Pre-flight environment check passed")
@@ -123,10 +121,13 @@ class Orchestrator:
         # Setup: check clean working directory, create branch
         self.emitter.activity_update("Checking for uncommitted changes...")
         if has_uncommitted_changes(self.project_root, self.emitter):
-            raise SetupError("Working directory has uncommitted changes. Commit or stash them first.")
+            raise SetupError(
+                "Working directory has uncommitted changes. Commit or stash them first."
+            )
 
         # Create temporary factory for branch name suggestion (metrics not persisted)
         from .agent import AgentMetrics
+
         temp_factory = AgentFactory(
             project_root=self.project_root,
             metrics=AgentMetrics(),
@@ -134,7 +135,9 @@ class Orchestrator:
         )
 
         self.emitter.activity_update("Creating branch...")
-        branch_name = await suggest_branch_name(problem_description or "epic", temp_factory, self.emitter)
+        branch_name = await suggest_branch_name(
+            problem_description or "epic", temp_factory, self.emitter
+        )
         create_branch(branch_name, self.project_root, self.emitter)
 
         # Ensure .epic/.gitignore exists
@@ -387,7 +390,9 @@ class Orchestrator:
                     # Complete any GROUP tasks whose children are all done
                     completed_groups = state.complete_finished_group_tasks()
                     for group in completed_groups:
-                        self.emitter.log_message("DEBUG", f"GROUP task completed: {group.description}")
+                        self.emitter.log_message(
+                            "DEBUG", f"GROUP task completed: {group.description}"
+                        )
 
                     # Check for new findings and trigger replanning if needed
                     if has_new_findings(self.project_root, task):
@@ -405,6 +410,7 @@ class Orchestrator:
                 except Exception as e:
                     # Task execution exception
                     import traceback
+
                     tb = traceback.format_exception(type(e), e, e.__traceback__)
                     self.emitter.exception_logged(
                         type(e).__name__,
@@ -462,6 +468,7 @@ class Orchestrator:
         except Exception as e:
             # Epic-level failure
             import traceback
+
             tb = traceback.format_exception(type(e), e, e.__traceback__)
             self.emitter.exception_logged(
                 type(e).__name__,
@@ -499,7 +506,9 @@ class Orchestrator:
         elif task.type == TaskType.DESIGN:
             return DesignTask(state, task, self.project_root, self.agent_factory, self.emitter)
         elif task.type == TaskType.IMPLEMENTATION:
-            return ImplementationTask(state, task, self.project_root, self.agent_factory, self.emitter)
+            return ImplementationTask(
+                state, task, self.project_root, self.agent_factory, self.emitter
+            )
         elif task.type == TaskType.PLAN:
             return PlanTask(state, task, self.project_root, self.agent_factory, self.emitter)
         else:
@@ -507,7 +516,7 @@ class Orchestrator:
 
     def _create_plan_sibling(
         self, state: EpicState, trigger_task: Task, trigger_reason: str
-    ) -> Optional[Task]:
+    ) -> Task | None:
         """Create a PLAN task as sibling immediately after trigger task.
 
         Args:
@@ -520,8 +529,7 @@ class Orchestrator:
         """
         if not trigger_task.parent_id:
             self.emitter.log_message(
-                "WARNING",
-                f"Cannot create PLAN sibling for root task {trigger_task.id}"
+                "WARNING", f"Cannot create PLAN sibling for root task {trigger_task.id}"
             )
             return None
 
@@ -550,8 +558,7 @@ class Orchestrator:
         plan_task.document_path = create_task_document_path(state, plan_task)
 
         self.emitter.log_message(
-            "DEBUG",
-            f"Created PLAN task {plan_task_id} after {trigger_task.id}"
+            "DEBUG", f"Created PLAN task {plan_task_id} after {trigger_task.id}"
         )
 
         return plan_task
@@ -571,7 +578,7 @@ class Orchestrator:
             self.emitter.log_message(
                 "DEBUG",
                 f"Task {completed_task.id} ({completed_task.type.value}) produced findings "
-                "but only IMPLEMENTATION tasks auto-trigger PLAN tasks"
+                "but only IMPLEMENTATION tasks auto-trigger PLAN tasks",
             )
             return
 
@@ -589,7 +596,7 @@ class Orchestrator:
                 self.emitter.task_tree_updated(
                     completed_task.parent_id,
                     [(plan_task.id, plan_task.type.value, plan_task.description)],
-                    []
+                    [],
                 )
 
             # Emit replan completed event
@@ -597,7 +604,9 @@ class Orchestrator:
         else:
             self.emitter.replan_completed(completed_task.id, False, 0)
 
-    async def _replan_on_failure(self, state: EpicState, failed_task: Task, error_message: str) -> None:
+    async def _replan_on_failure(
+        self, state: EpicState, failed_task: Task, error_message: str
+    ) -> None:
         """Trigger replanning by creating a PLAN task after task failure.
 
         If failed task has no findings, retry it up to MAX_TASK_RETRY times.
@@ -615,7 +624,7 @@ class Orchestrator:
                 self.emitter.log_message(
                     "WARNING",
                     f"Task {failed_task.id} failed without findings, "
-                    f"retry {failed_task.retry_count}/{MAX_TASK_RETRY}"
+                    f"retry {failed_task.retry_count}/{MAX_TASK_RETRY}",
                 )
                 # Mark task as PENDING to retry on next loop iteration
                 failed_task.status = TaskStatus.PENDING
@@ -624,8 +633,7 @@ class Orchestrator:
                 return
             else:
                 self.emitter.log_message(
-                    "ERROR",
-                    f"Task {failed_task.id} failed {MAX_TASK_RETRY} times without recovery"
+                    "ERROR", f"Task {failed_task.id} failed {MAX_TASK_RETRY} times without recovery"
                 )
                 raise OrchestratorError(
                     f"Task {failed_task.id} failed {MAX_TASK_RETRY} times: {error_message}"
@@ -643,7 +651,7 @@ class Orchestrator:
                 self.emitter.task_tree_updated(
                     failed_task.parent_id,
                     [(plan_task.id, plan_task.type.value, plan_task.description)],
-                    []
+                    [],
                 )
 
             # Emit replan completed event
@@ -725,4 +733,5 @@ class Orchestrator:
 
 class OrchestratorError(Exception):
     """Raised when orchestration fails."""
+
     pass

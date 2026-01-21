@@ -8,17 +8,17 @@ Public API:
     AgentEvents - Event delegation
 """
 
-from .metrics import AgentMetrics
-from .events import AgentEvents
-from .config import AgentConfig
 from .agent import Agent, AgentFatalError
+from .config import AgentConfig
+from .events import AgentEvents
 from .factory import AgentFactory
+from .metrics import AgentMetrics
 
 __all__ = [
     "Agent",
-    "AgentFatalError",
-    "AgentFactory",
     "AgentConfig",
-    "AgentMetrics",
     "AgentEvents",
+    "AgentFactory",
+    "AgentFatalError",
+    "AgentMetrics",
 ]

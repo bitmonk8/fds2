@@ -5,13 +5,12 @@ from __future__ import annotations
 import re
 import time
 from pathlib import Path
-from typing import Optional
 
-from .base import BaseTask, TaskExecutionResult
-from ..state import TaskStatus, EPIC_LOCAL_DIR
-from ..documents import DocumentType, write_document
-from ..git_utils import run_command, git_stage_and_commit, git_rollback
 from ..constants import get_verification_output_format, parse_verification_result
+from ..documents import DocumentType, write_document
+from ..git_utils import git_rollback, git_stage_and_commit, run_command
+from ..state import EPIC_LOCAL_DIR, TaskStatus
+from .base import BaseTask, TaskExecutionResult
 
 
 class ImplementationTask(BaseTask):
@@ -36,8 +35,8 @@ class ImplementationTask(BaseTask):
     # Timeouts for commands (seconds)
     BUILD_TIMEOUT = 120
     VERIFY_TIMEOUT_BUILD = 300  # 5 minutes
-    VERIFY_TIMEOUT_LINT = 300   # 5 minutes
-    VERIFY_TIMEOUT_TEST = 600   # 10 minutes
+    VERIFY_TIMEOUT_LINT = 300  # 5 minutes
+    VERIFY_TIMEOUT_TEST = 600  # 10 minutes
 
     async def execute(self) -> TaskExecutionResult:
         """Execute implementation with verify/fix loop.
@@ -60,8 +59,7 @@ class ImplementationTask(BaseTask):
             analyze_start = time.time()
             solution_document = await self._analyze(requirements, visible_docs)
             self.emitter.sub_phase_completed(
-                self.task.id, "analyze",
-                int((time.time() - analyze_start) * 1000), True
+                self.task.id, "analyze", int((time.time() - analyze_start) * 1000), True
             )
 
             # Step 2: Implementation loop with verification
@@ -74,8 +72,7 @@ class ImplementationTask(BaseTask):
                 impl_start = time.time()
                 implementation_summary = await self._implement(solution_document)
                 self.emitter.sub_phase_completed(
-                    self.task.id, "implement",
-                    int((time.time() - impl_start) * 1000), True
+                    self.task.id, "implement", int((time.time() - impl_start) * 1000), True
                 )
 
                 # Run verification steps with fix-on-failure
@@ -95,8 +92,7 @@ class ImplementationTask(BaseTask):
             commit_start = time.time()
             commit_hash = await self._commit(implementation_summary)
             self.emitter.sub_phase_completed(
-                self.task.id, "commit",
-                int((time.time() - commit_start) * 1000), True
+                self.task.id, "commit", int((time.time() - commit_start) * 1000), True
             )
             self.emitter.activity_update(f"Committed: {commit_hash[:8]}")
 
@@ -119,7 +115,7 @@ class ImplementationTask(BaseTask):
                 error_message=str(e),
             )
 
-    async def verify(self) -> tuple[bool, Optional[str]]:
+    async def verify(self) -> tuple[bool, str | None]:
         """Verify implementation completed successfully.
 
         For implementation tasks, verification happens during execute()
@@ -135,7 +131,7 @@ class ImplementationTask(BaseTask):
         requirements: str,
         implementation_summary: str,
         attempt: int,
-    ) -> tuple[Optional[TaskExecutionResult], Optional[str]]:
+    ) -> tuple[TaskExecutionResult | None, str | None]:
         """Run all verification steps with fix-on-failure handling.
 
         Args:
@@ -163,8 +159,7 @@ class ImplementationTask(BaseTask):
         task_ok, task_error = await self._verify_task(requirements, implementation_summary)
         if not task_ok:
             self.emitter.sub_phase_completed(
-                self.task.id, "verify",
-                int((time.time() - verify_start) * 1000), False
+                self.task.id, "verify", int((time.time() - verify_start) * 1000), False
             )
             return await self._handle_verification_failure(
                 "Task verification", task_error, implementation_summary, attempt
@@ -173,8 +168,7 @@ class ImplementationTask(BaseTask):
         # Verify project requirements (build/lint/test)
         project_ok, project_error = self._verify_project()
         self.emitter.sub_phase_completed(
-            self.task.id, "verify",
-            int((time.time() - verify_start) * 1000), project_ok
+            self.task.id, "verify", int((time.time() - verify_start) * 1000), project_ok
         )
         if not project_ok:
             return await self._handle_verification_failure(
@@ -187,10 +181,10 @@ class ImplementationTask(BaseTask):
     async def _handle_verification_failure(
         self,
         step_name: str,
-        error: Optional[str],
+        error: str | None,
         implementation_summary: str,
         attempt: int,
-    ) -> tuple[Optional[TaskExecutionResult], Optional[str]]:
+    ) -> tuple[TaskExecutionResult | None, str | None]:
         """Handle a verification step failure.
 
         Args:
@@ -210,8 +204,7 @@ class ImplementationTask(BaseTask):
             fix_start = time.time()
             await self._fix(error, implementation_summary, attempt)
             self.emitter.sub_phase_completed(
-                self.task.id, "fix",
-                int((time.time() - fix_start) * 1000), True
+                self.task.id, "fix", int((time.time() - fix_start) * 1000), True
             )
             return None, None  # Signal to retry
         else:
@@ -296,7 +289,9 @@ IMPLEMENTATION_SUMMARY:
         # Check if discoveries were made
         if "DISCOVERIES:" in result:
             # Extract discoveries and write NEW_FINDINGS.md
-            discoveries_match = re.search(r"DISCOVERIES:\s*\n(.*?)\n\nIMPLEMENTATION_SUMMARY:", result, re.DOTALL)
+            discoveries_match = re.search(
+                r"DISCOVERIES:\s*\n(.*?)\n\nIMPLEMENTATION_SUMMARY:", result, re.DOTALL
+            )
             if discoveries_match:
                 discoveries = discoveries_match.group(1).strip()
                 findings_content = f"""# Findings: {self.task.description}
@@ -309,10 +304,7 @@ IMPLEMENTATION_SUMMARY:
 These discoveries were made during implementation and may require plan adjustments.
 """
                 write_document(
-                    self.project_root,
-                    self.task,
-                    DocumentType.NEW_FINDINGS,
-                    findings_content
+                    self.project_root, self.task, DocumentType.NEW_FINDINGS, findings_content
                 )
 
         # Extract implementation summary
@@ -322,7 +314,7 @@ These discoveries were made during implementation and may require plan adjustmen
 
         return result
 
-    def _quick_build(self) -> tuple[bool, Optional[str]]:
+    def _quick_build(self) -> tuple[bool, str | None]:
         """Run quick build check. Returns (success, error_message)."""
         result = run_command(
             ["python", "please.py", "build"],
@@ -335,13 +327,19 @@ These discoveries were made during implementation and may require plan adjustmen
             return True, None
         return False, result.output
 
-    async def _verify_task(self, requirements: str, implementation_summary: str) -> tuple[bool, Optional[str]]:
+    async def _verify_task(
+        self, requirements: str, implementation_summary: str
+    ) -> tuple[bool, str | None]:
         """Verify task requirements are satisfied using structured output.
 
         Uses fresh session with Opus for independent review - stronger model
         provides more rigorous verification without implementation bias.
         """
-        verification_criteria = "\n".join(f"- {vc}" for vc in self.task.verification_criteria) if self.task.verification_criteria else "(none specified)"
+        verification_criteria = (
+            "\n".join(f"- {vc}" for vc in self.task.verification_criteria)
+            if self.task.verification_criteria
+            else "(none specified)"
+        )
 
         prompt = f"""Verify the implementation satisfies all task requirements.
 
@@ -386,7 +384,7 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
 
         return parse_verification_result(result)
 
-    def _verify_project(self) -> tuple[bool, Optional[str]]:
+    def _verify_project(self) -> tuple[bool, str | None]:
         """Run project verification: build, lint, test."""
         commands = [
             ("Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
@@ -432,8 +430,9 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         model = "opus" if attempt > self.ESCALATION_THRESHOLD else "sonnet"
 
         if model == "opus":
-            self.emitter.log_message("INFO",
-                f"Escalating to Opus for fix attempt {attempt} (complex issue detected)")
+            self.emitter.log_message(
+                "INFO", f"Escalating to Opus for fix attempt {attempt} (complex issue detected)"
+            )
 
         # Write failure details to temp file
         failures_file = self._write_temp_file("verification_failure.txt", failure_details)
@@ -547,6 +546,7 @@ COMMIT_MESSAGE:
     def _check_for_findings(self) -> bool:
         """Check if NEW_FINDINGS.md was produced during implementation."""
         from ..documents import get_document_path
+
         findings_path = get_document_path(self.project_root, self.task, DocumentType.NEW_FINDINGS)
         return findings_path.exists()
 

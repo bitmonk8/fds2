@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Callable
 
 
 @dataclass
 class CommandResult:
     """Result from running a command."""
+
     success: bool
     stdout: str
     stderr: str
@@ -25,8 +26,8 @@ class CommandResult:
 def run_command(
     cmd: list[str],
     cwd: Path,
-    timeout: Optional[int] = None,
-    log_fn: Optional[Callable[[list[str], int, str, str], None]] = None,
+    timeout: int | None = None,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
 ) -> CommandResult:
     """Run a command and return result.
 
@@ -84,7 +85,7 @@ def run_command(
 def git_add(
     path: str,
     cwd: Path,
-    log_fn: Optional[Callable[[list[str], int, str, str], None]] = None,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
 ) -> CommandResult:
     """Stage files for commit.
 
@@ -109,7 +110,7 @@ def git_has_staged_changes(cwd: Path) -> bool:
 def git_commit(
     message: str,
     cwd: Path,
-    log_fn: Optional[Callable[[list[str], int, str, str], None]] = None,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
 ) -> CommandResult:
     """Create a commit with the given message.
 
@@ -124,7 +125,7 @@ def git_commit(
     return run_command(["git", "commit", "-m", message], cwd, log_fn=log_fn)
 
 
-def git_get_head_hash(cwd: Path) -> Optional[str]:
+def git_get_head_hash(cwd: Path) -> str | None:
     """Get current HEAD commit hash."""
     result = run_command(["git", "rev-parse", "HEAD"], cwd)
     if result.success:
@@ -136,8 +137,8 @@ def git_stage_and_commit(
     path: str,
     message: str,
     cwd: Path,
-    log_fn: Optional[Callable[[list[str], int, str, str], None]] = None,
-) -> tuple[bool, Optional[str], Optional[str]]:
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
+) -> tuple[bool, str | None, str | None]:
     """Stage and commit changes.
 
     Args:
@@ -173,8 +174,8 @@ def git_stage_and_commit(
 
 def git_rollback(
     cwd: Path,
-    log_fn: Optional[Callable[[list[str], int, str, str], None]] = None,
-) -> tuple[bool, Optional[str]]:
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
+) -> tuple[bool, str | None]:
     """Rollback uncommitted changes.
 
     Discards all changes to tracked files and removes untracked files.

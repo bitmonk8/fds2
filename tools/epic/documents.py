@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
-from .state import EpicState, Task, TaskType, EPIC_DIR, EPIC_LOCAL_DIR
+from .state import EPIC_DIR, EPIC_LOCAL_DIR, EpicState, Task
 
 
 class DocumentType:
     """Document types for tasks."""
+
     FINDINGS = "FINDINGS.md"
     DESIGN = "DESIGN.md"
     NEW_FINDINGS = "NEW_FINDINGS.md"
@@ -46,7 +46,7 @@ def get_document_path(project_root: Path, task: Task, doc_type: str) -> Path:
     return task_dir / doc_type
 
 
-def read_document(project_root: Path, task: Task, doc_type: str) -> Optional[str]:
+def read_document(project_root: Path, task: Task, doc_type: str) -> str | None:
     """Read a document for a task. Returns None if doesn't exist."""
     doc_path = get_document_path(project_root, task, doc_type)
     if not doc_path.exists():
@@ -86,7 +86,7 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
     documents = {}
 
     # Get ancestors (parent chain to root)
-    visible_tasks = [task] + state.get_ancestors(task)
+    visible_tasks = [task, *state.get_ancestors(task)]
 
     for visible_task in visible_tasks:
         # Read FINDINGS.md if exists

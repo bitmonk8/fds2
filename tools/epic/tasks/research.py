@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from .discovery_base import DiscoveryTask
 from ..documents import DocumentType
+from .discovery_base import DiscoveryTask
 
 
 class ResearchTask(DiscoveryTask):

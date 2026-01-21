@@ -1,18 +1,18 @@
 """Task type implementations."""
 
 from .base import BaseTask, TaskExecutionResult
-from .explore import ExploreTask
-from .research import ResearchTask
 from .design import DesignTask
+from .explore import ExploreTask
 from .implementation import ImplementationTask
 from .plan import PlanTask
+from .research import ResearchTask
 
 __all__ = [
     "BaseTask",
-    "TaskExecutionResult",
-    "ExploreTask",
-    "ResearchTask",
     "DesignTask",
+    "ExploreTask",
     "ImplementationTask",
     "PlanTask",
+    "ResearchTask",
+    "TaskExecutionResult",
 ]

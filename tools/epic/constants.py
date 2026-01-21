@@ -15,16 +15,13 @@ VERIFICATION_RESULT_SCHEMA = {
         "verdict": {
             "type": "string",
             "enum": ["VERIFIED", "FAILED"],
-            "description": "Whether verification passed or failed"
+            "description": "Whether verification passed or failed",
         },
-        "reason": {
-            "type": "string",
-            "description": "Explanation for the verdict"
-        },
+        "reason": {"type": "string", "description": "Explanation for the verdict"},
         "details": {
             "type": "string",
-            "description": "Additional details, evidence, or suggestions"
-        }
+            "description": "Additional details, evidence, or suggestions",
+        },
     },
     "required": ["verdict", "reason"],
 }

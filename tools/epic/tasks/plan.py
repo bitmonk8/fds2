@@ -21,34 +21,34 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
-from .base import BaseTask, TaskExecutionResult
-from ..state import Task, TaskType, TaskStatus, EpicState
-from ..documents import (
-    integrate_all_new_findings,
-    create_task_document_path,
-    get_global_documents,
-    DocumentType,
-)
-from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
 from ..constants import (
-    MAX_VERIFICATION_ATTEMPTS,
     MAX_REPLAN_PER_EPIC,
+    MAX_VERIFICATION_ATTEMPTS,
     OSCILLATION_WINDOW,
     get_verification_output_format,
     parse_verification_result,
 )
+from ..documents import (
+    create_task_document_path,
+    get_global_documents,
+    integrate_all_new_findings,
+)
+from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
+from ..state import Task, TaskStatus, TaskType
+from .base import BaseTask, TaskExecutionResult
 
 
 class PlanTaskError(Exception):
     """Raised when plan task fails."""
+
     pass
 
 
 class ConvergenceError(PlanTaskError):
     """Raised when planning fails to converge."""
+
     pass
 
 
@@ -63,8 +63,8 @@ def normalize_task_description(description: str, log_fn=None) -> str:
         Normalized description with prefixes removed
     """
     original = description.strip()
-    normalized = re.sub(r'^Phase\s+[\d.]+:\s*', '', original)
-    normalized = re.sub(r'^\d+(\.\d+)*\.\s*', '', normalized)
+    normalized = re.sub(r"^Phase\s+[\d.]+:\s*", "", original)
+    normalized = re.sub(r"^\d+(\.\d+)*\.\s*", "", normalized)
     normalized = normalized.strip()
 
     if log_fn and normalized != original:
@@ -111,8 +111,7 @@ class PlanTask(BaseTask):
             integrated_ids = integrate_all_new_findings(self.state, self.project_root)
             if integrated_ids:
                 self.emitter.log_message(
-                    "DEBUG",
-                    f"Integrated findings from {len(integrated_ids)} task(s)"
+                    "DEBUG", f"Integrated findings from {len(integrated_ids)} task(s)"
                 )
 
             # Build context for planner
@@ -156,8 +155,7 @@ class PlanTask(BaseTask):
                     self.task.last_rejected_plan = plan_output
                     self.task.last_rejection_reason = rejection_reason
                     self.emitter.log_message(
-                        "WARNING",
-                        f"Plan verification failed: {rejection_reason}"
+                        "WARNING", f"Plan verification failed: {rejection_reason}"
                     )
 
             # Exhausted verification attempts
@@ -183,7 +181,7 @@ class PlanTask(BaseTask):
                 error_message=str(e),
             )
 
-    async def verify(self, plan_output: Optional[dict[str, Any]] = None) -> tuple[bool, Optional[str]]:
+    async def verify(self, plan_output: dict[str, Any] | None = None) -> tuple[bool, str | None]:
         """Verify plan output via independent Opus review with structured output.
 
         Args:
@@ -223,7 +221,7 @@ class PlanTask(BaseTask):
         """
         return get_global_documents(self.state, self.project_root)
 
-    def _get_trigger_task(self) -> Optional[Task]:
+    def _get_trigger_task(self) -> Task | None:
         """Get the task that triggered this PLAN task (previous sibling)."""
         if not self.task.parent_id:
             return None
@@ -270,6 +268,7 @@ class PlanTask(BaseTask):
 
     def _serialize_task_tree(self) -> dict[str, Any]:
         """Serialize task tree for planner context."""
+
         def serialize_task(task_id: str) -> dict[str, Any]:
             task = self.state.tasks[task_id]
             return {
@@ -307,16 +306,13 @@ class PlanTask(BaseTask):
                                     "description": {"type": "string"},
                                     "verification_criteria": {
                                         "type": "array",
-                                        "items": {"type": "string"}
+                                        "items": {"type": "string"},
                                     },
                                 },
                                 "required": ["parent_id", "type", "description"],
                             },
                         },
-                        "remove_tasks": {
-                            "type": "array",
-                            "items": {"type": "string"}
-                        },
+                        "remove_tasks": {"type": "array", "items": {"type": "string"}},
                         "modify_tasks": {
                             "type": "array",
                             "items": {
@@ -436,11 +432,13 @@ Please address the issues noted above in your new plan."""
             parent = self.state.tasks[parent_id]
             new_task_id = parent.children[-1]
             new_task = self.state.tasks[new_task_id]
-            tree_changes[parent_id][0].append((
-                new_task_id,
-                new_task.type.value,
-                new_task.description,
-            ))
+            tree_changes[parent_id][0].append(
+                (
+                    new_task_id,
+                    new_task.type.value,
+                    new_task.description,
+                )
+            )
 
         # Emit task tree updates for TUI
         for parent_id, (added, removed) in tree_changes.items():
@@ -567,7 +565,7 @@ Please address the issues noted above in your new plan."""
                     # Current task must be PLAN to satisfy the rule
                     if task_type != TaskType.PLAN:
                         raise PlanTaskError(
-                            f"Discovery sequence (positions {discovery_sequence_start}-{i-1}) "
+                            f"Discovery sequence (positions {discovery_sequence_start}-{i - 1}) "
                             f"requires a PLAN task before non-discovery task '{desc}'"
                         )
                     discovery_sequence_start = None
@@ -594,17 +592,13 @@ Please address the issues noted above in your new plan."""
         for add_spec in add_tasks:
             parent_id = add_spec["parent_id"]
             if parent_id in remove_tasks:
-                raise PlanTaskError(
-                    f"Cannot add task to parent {parent_id} which is being removed"
-                )
+                raise PlanTaskError(f"Cannot add task to parent {parent_id} which is being removed")
 
             # Also check ancestors of the parent aren't being removed
             current_id = parent_id
             while current_id:
                 if current_id in remove_tasks:
-                    raise PlanTaskError(
-                        f"Cannot add task: ancestor {current_id} is being removed"
-                    )
+                    raise PlanTaskError(f"Cannot add task: ancestor {current_id} is being removed")
                 task = self.state.tasks.get(current_id)
                 if task:
                     current_id = task.parent_id
@@ -632,9 +626,7 @@ Please address the issues noted above in your new plan."""
             current: str | None = start_id
             while current:
                 if current in visited:
-                    raise PlanTaskError(
-                        f"Circular dependency detected involving task {current}"
-                    )
+                    raise PlanTaskError(f"Circular dependency detected involving task {current}")
                 visited.add(current)
                 current = simulated_parents.get(current)
 
@@ -667,10 +659,7 @@ Please address the issues noted above in your new plan."""
             elif field == "status":
                 task.status = TaskStatus(value)
             else:
-                self.emitter.log_message(
-                    "WARNING",
-                    f"Ignoring unknown task field: {field}"
-                )
+                self.emitter.log_message("WARNING", f"Ignoring unknown task field: {field}")
 
         task.update_timestamp()
         self.emitter.log_message("DEBUG", f"Modified task: {task_id}")
@@ -714,14 +703,7 @@ Please address the issues noted above in your new plan."""
 
         # Check if the last OSCILLATION_WINDOW plans are all similar to current
         recent = self.task.replan_history[-OSCILLATION_WINDOW:]
-
-        for prev_output in recent:
-            if not self._outputs_similar(prev_output, current_output):
-                # Found a dissimilar plan - no oscillation
-                return False
-
-        # All recent plans are similar to current - oscillation detected
-        return True
+        return all(self._outputs_similar(prev_output, current_output) for prev_output in recent)
 
     def _outputs_similar(self, out1: dict[str, Any], out2: dict[str, Any]) -> bool:
         """Check if two plan outputs are similar (oscillation indicator).
@@ -744,9 +726,7 @@ Please address the issues noted above in your new plan."""
             for t in mods.get("add_tasks", [])
         )
         remove_sigs = sorted(mods.get("remove_tasks", []))
-        modify_sigs = sorted(
-            m.get("task_id", "") for m in mods.get("modify_tasks", [])
-        )
+        modify_sigs = sorted(m.get("task_id", "") for m in mods.get("modify_tasks", []))
 
         # Combine into single comparable string
         return f"add:{add_sigs}|rem:{remove_sigs}|mod:{modify_sigs}"

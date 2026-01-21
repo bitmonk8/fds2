@@ -19,12 +19,11 @@ This base class extracts the common logic, requiring subclasses to define:
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import Optional
 
-from .base import BaseTask, TaskExecutionResult
-from ..state import TaskStatus
-from ..documents import DocumentType, write_document, delete_document, read_document
 from ..constants import get_verification_output_format, parse_verification_result
+from ..documents import read_document, write_document
+from ..state import TaskStatus
+from .base import BaseTask, TaskExecutionResult
 
 
 class DiscoveryTask(BaseTask):
@@ -72,12 +71,7 @@ class DiscoveryTask(BaseTask):
 
             # Write document first (before verification)
             output_content = self._extract_document_content(result)
-            write_document(
-                self.project_root,
-                self.task,
-                self.document_type,
-                output_content
-            )
+            write_document(self.project_root, self.task, self.document_type, output_content)
 
             # Verify output
             verify_success, verify_error = await self.verify()
@@ -106,7 +100,7 @@ class DiscoveryTask(BaseTask):
                 error_message=str(e),
             )
 
-    async def verify(self) -> tuple[bool, Optional[str]]:
+    async def verify(self) -> tuple[bool, str | None]:
         """Verify output is useful and complete using structured output.
 
         Returns (success, error_message).
@@ -115,11 +109,7 @@ class DiscoveryTask(BaseTask):
             self.emitter.activity_update(f"Verifying {self.task_verb.lower()} output...")
 
             # Read the output that was produced
-            output = read_document(
-                self.project_root,
-                self.task,
-                self.document_type
-            )
+            output = read_document(self.project_root, self.task, self.document_type)
 
             if not output:
                 return False, f"No {self.document_type} document produced"

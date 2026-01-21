@@ -9,9 +9,9 @@ This is the single source of truth for model identification.
 # Model family to full version string mapping
 # These should be updated when newer models become available
 MODEL_MAP: dict[str, str] = {
-    "opus": "claude-opus-4-5-20251101",       # Opus 4.5 - highest reasoning, complex synthesis
-    "sonnet": "claude-sonnet-4-5-20250929",   # Sonnet 4.5 - balanced performance, strong coding
-    "haiku": "claude-3-5-haiku-20241022",     # Haiku 3.5 - fastest, lowest cost for simple tasks
+    "opus": "claude-opus-4-5-20251101",  # Opus 4.5 - highest reasoning, complex synthesis
+    "sonnet": "claude-sonnet-4-5-20250929",  # Sonnet 4.5 - balanced performance, strong coding
+    "haiku": "claude-3-5-haiku-20241022",  # Haiku 3.5 - fastest, lowest cost for simple tasks
 }
 
 # Reverse mapping: full model ID -> family name

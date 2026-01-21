@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 from datetime import datetime
-from typing import Optional
 
 from rich.markup import escape
 from rich.text import Text
 from textual.app import ComposeResult
-from textual.containers import VerticalScroll
 from textual.reactive import reactive
 from textual.widget import Widget
-from textual.widgets import Static, Tree, RichLog
+from textual.widgets import RichLog, Static, Tree
+from textual.widgets.tree import TreeNode
 
 
 class OverviewPanel(Static):
@@ -23,7 +23,7 @@ class OverviewPanel(Static):
     current_task_type: reactive[str] = reactive("")
     replan_count: reactive[int] = reactive(0)
     status: reactive[str] = reactive("RUNNING")
-    started_at: reactive[Optional[datetime]] = reactive(None)
+    started_at: reactive[datetime | None] = reactive(None)
 
     # Per-model metrics
     haiku_sessions: reactive[int] = reactive(0)
@@ -153,7 +153,7 @@ class OverviewPanel(Static):
             return "..."[:max_width]
         # For truncation, work with plain text since preserving partial markup is complex
         plain = Text.from_markup(text).plain
-        return "..." + plain[-(max_width - 3):]
+        return "..." + plain[-(max_width - 3) :]
 
     def _render_metrics_collapsed(self) -> str:
         """Render single-line metrics with totals."""
@@ -172,8 +172,8 @@ class OverviewPanel(Static):
 
     def _render_metrics_expanded(self) -> str:
         """Render per-model metrics table."""
-        from rich.table import Table
         from rich.console import Console
+        from rich.table import Table
 
         table = Table(show_header=True, box=None, padding=(0, 2))
         table.add_column("", style="bold")
@@ -235,7 +235,7 @@ class OverviewPanel(Static):
         branch_max = panel_width - 6 - 1 - len(self.status) - 2  # "[" and "]"
         problem_max = panel_width - 9
 
-        branch_display = self._clamp_text(self.branch or '--', branch_max)
+        branch_display = self._clamp_text(self.branch or "--", branch_max)
         problem_display = self._clamp_text(self.problem, problem_max)
 
         # Format current task with type icon
@@ -264,10 +264,8 @@ class OverviewPanel(Static):
             f"{metrics_section}"
         )
 
-        try:
+        with contextlib.suppress(Exception):
             self.query_one("#summary-content", Static).update(content)
-        except Exception:
-            pass
 
 
 TASK_TYPE_ICONS = {
@@ -292,10 +290,12 @@ class PlanPanel(Widget):
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
-        self._task_nodes: dict[str, "TreeNode"] = {}
+        self._task_nodes: dict[str, TreeNode] = {}
         self._tail_mode: bool = True  # Start in tail mode
         self._current_node_key: str | None = None  # Key of current/active node
-        self._programmatic_selection: bool = False  # Flag to distinguish programmatic vs user selection
+        self._programmatic_selection: bool = (
+            False  # Flag to distinguish programmatic vs user selection
+        )
         # Cached plan state for full re-render
         self._plan_state: dict = {
             "tasks": {},  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
@@ -320,7 +320,7 @@ class PlanPanel(Widget):
         color = colors.get(status.lower(), "white")
         return f"[{color}]{name}{duration_str}[/{color}]"
 
-    def _get_node_depth(self, node: "TreeNode") -> int:
+    def _get_node_depth(self, node: TreeNode) -> int:
         """Calculate depth of a node from root."""
         depth = 0
         current = node
@@ -330,7 +330,7 @@ class PlanPanel(Widget):
         return depth
 
     def _truncate_for_tree(
-        self, text: str, parent_node: "TreeNode", extra_prefix_len: int = 0
+        self, text: str, parent_node: TreeNode, extra_prefix_len: int = 0
     ) -> str:
         """Truncate text based on available width at this tree depth.
 
@@ -352,7 +352,7 @@ class PlanPanel(Widget):
             # Truncate the plain text, preserving markup structure is complex,
             # so strip markup for truncation
             plain = Text.from_markup(text).plain
-            return plain[:available - 3] + "..."
+            return plain[: available - 3] + "..."
         return text
 
     def _rebuild_tree(self) -> None:
@@ -388,7 +388,7 @@ class PlanPanel(Widget):
         if self._tail_mode and self._current_node_key:
             self._select_and_reveal_current()
 
-    def _build_task_subtree(self, parent_node: "TreeNode", task_id: str) -> None:
+    def _build_task_subtree(self, parent_node: TreeNode, task_id: str) -> None:
         """Recursively build task subtree."""
         tasks = self._plan_state.get("tasks", {})
         task_state = tasks.get(task_id)
@@ -425,12 +425,16 @@ class PlanPanel(Widget):
         else:  # PENDING
             label = f"[{type_color}]{status_icon} {type_icon} {desc_short}[/{type_color}]"
 
-        node = parent_node.add(label, data={
-            "task_id": task_id,
-            "status": status,
-            "type": task_type,
-            "description": description,
-        }, allow_expand=len(children) > 0)
+        node = parent_node.add(
+            label,
+            data={
+                "task_id": task_id,
+                "status": status,
+                "type": task_type,
+                "description": description,
+            },
+            allow_expand=len(children) > 0,
+        )
 
         self._task_nodes[task_id] = node
 
@@ -444,7 +448,9 @@ class PlanPanel(Widget):
 
     def hydrate_from_state(
         self,
-        tasks: dict[str, dict],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
+        tasks: dict[
+            str, dict
+        ],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
     ) -> None:
         """Hydrate panel state on resume from existing EpicState.
 
@@ -605,7 +611,7 @@ class LogPanel(Widget):
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
-        self._phase_start_time: Optional[datetime] = None
+        self._phase_start_time: datetime | None = None
         self._anchors: dict[str, float] = {}  # anchor_key -> scroll_y position
         self._auto_scroll: bool = True
 
@@ -691,7 +697,9 @@ class LogPanel(Widget):
         else:
             return tool_name
 
-    def add_metrics(self, cost_usd: float, duration_ms: int, input_tokens: int, output_tokens: int) -> None:
+    def add_metrics(
+        self, cost_usd: float, duration_ms: int, input_tokens: int, output_tokens: int
+    ) -> None:
         """Add task completion metrics."""
         seconds = duration_ms // 1000
         in_fmt = f"{input_tokens / 1000:.1f}K" if input_tokens >= 1000 else str(input_tokens)
@@ -738,10 +746,12 @@ class LogPanel(Widget):
         if returncode == 0:
             self._get_log().write(f"[dim]$ {escape(cmd_str)} [green]✓[/green][/dim]")
         else:
-            self._get_log().write(f"[yellow]$ {escape(cmd_str)} [red]exit {returncode}[/red][/yellow]")
+            self._get_log().write(
+                f"[yellow]$ {escape(cmd_str)} [red]exit {returncode}[/red][/yellow]"
+            )
             if stderr.strip():
                 # Show first line of stderr
-                first_line = stderr.strip().split('\n')[0][:80]
+                first_line = stderr.strip().split("\n")[0][:80]
                 self._get_log().write(f"[red]  {escape(first_line)}[/red]")
         self._maybe_auto_scroll()
 
@@ -750,7 +760,7 @@ class LogPanel(Widget):
         log = self._get_log()
         log.write("")
         log.write("[bold red]════════════════════════════════════════[/bold red]")
-        log.write(f"[bold red]  ✗ EXCEPTION[/bold red]")
+        log.write("[bold red]  ✗ EXCEPTION[/bold red]")
         if context:
             log.write(f"[red]  Context: {escape(context)}[/red]")
         log.write(f"[red]  {escape(exc_type)}: {escape(message[:200])}[/red]")
@@ -809,7 +819,9 @@ class LogPanel(Widget):
         log.write(f"[bold]Duration:[/bold] {duration_str}")
         log.write(f"[bold]Sessions:[/bold] {session_count}")
         log.write(f"[bold]Subtasks:[/bold] {subtask_count}")
-        log.write(f"[bold]Tokens:[/bold] {fmt_tokens(input_tokens)} in / {fmt_tokens(output_tokens)} out / {fmt_tokens(cached_tokens)} cached")
+        log.write(
+            f"[bold]Tokens:[/bold] {fmt_tokens(input_tokens)} in / {fmt_tokens(output_tokens)} out / {fmt_tokens(cached_tokens)} cached"
+        )
         log.write(f"[bold]Est. Cost:[/bold] ${total_cost_usd:.4f}")
 
         if error:
@@ -828,5 +840,3 @@ class LogPanel(Widget):
         """Clear the work log."""
         self._get_log().clear()
         self._anchors.clear()
-
-

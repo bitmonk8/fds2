@@ -24,8 +24,8 @@ if __name__ == "__main__":
     # When run directly, add parent to path for relative imports to work
     sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from epic.state import load_state
 from epic.logging_setup import setup_logging
+from epic.state import load_state
 
 
 def check_dependencies() -> list[str]:

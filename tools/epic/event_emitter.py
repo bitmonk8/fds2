@@ -10,28 +10,28 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from .events import (
-    Event,
-    TaskStartedEvent,
-    TaskCompletedEvent,
-    TaskTreeUpdatedEvent,
-    ClaudeStartedEvent,
+    ActivityEvent,
     ClaudeCompletedEvent,
+    ClaudeStartedEvent,
+    Event,
+    ExceptionEvent,
+    LogEvent,
+    OrchestratorCompletedEvent,
+    ReplanCompletedEvent,
+    ReplanStartedEvent,
+    StateHydrateEvent,
+    StateUpdatedEvent,
+    StreamClearEvent,
     StreamTextEvent,
     StreamToolUseEvent,
-    StreamClearEvent,
-    SubPhaseStartedEvent,
     SubPhaseCompletedEvent,
-    VerifyStepStartedEvent,
-    VerifyStepCompletedEvent,
-    ReplanStartedEvent,
-    ReplanCompletedEvent,
-    ActivityEvent,
-    LogEvent,
-    StateUpdatedEvent,
-    StateHydrateEvent,
+    SubPhaseStartedEvent,
     SubprocessCompletedEvent,
-    ExceptionEvent,
-    OrchestratorCompletedEvent,
+    TaskCompletedEvent,
+    TaskStartedEvent,
+    TaskTreeUpdatedEvent,
+    VerifyStepCompletedEvent,
+    VerifyStepStartedEvent,
 )
 
 if TYPE_CHECKING:
@@ -56,14 +56,16 @@ class EventEmitter(ABC):
         index: int,
         total: int,
     ) -> None:
-        self.emit(TaskStartedEvent(
-            task_id=task_id,
-            parent_task_id=parent_task_id,
-            task_type=task_type,
-            description=description,
-            index=index,
-            total=total,
-        ))
+        self.emit(
+            TaskStartedEvent(
+                task_id=task_id,
+                parent_task_id=parent_task_id,
+                task_type=task_type,
+                description=description,
+                index=index,
+                total=total,
+            )
+        )
 
     def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
         self.emit(TaskCompletedEvent(task_id=task_id, status=status, duration_ms=duration_ms))
@@ -74,11 +76,13 @@ class EventEmitter(ABC):
         children_added: list[tuple[str, str, str]],
         children_removed: list[str] | None = None,
     ) -> None:
-        self.emit(TaskTreeUpdatedEvent(
-            parent_task_id=parent_task_id,
-            children_added=children_added,
-            children_removed=children_removed or [],
-        ))
+        self.emit(
+            TaskTreeUpdatedEvent(
+                parent_task_id=parent_task_id,
+                children_added=children_added,
+                children_removed=children_removed or [],
+            )
+        )
 
     def claude_started(self, prompt: str) -> None:
         self.emit(ClaudeStartedEvent(prompt=prompt))
@@ -93,15 +97,17 @@ class EventEmitter(ABC):
         cached_tokens: int,
         metrics: dict[str, dict] | None = None,
     ) -> None:
-        self.emit(ClaudeCompletedEvent(
-            model=model,
-            cost_usd=cost_usd,
-            duration_ms=duration_ms,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cached_tokens=cached_tokens,
-            metrics=metrics,
-        ))
+        self.emit(
+            ClaudeCompletedEvent(
+                model=model,
+                cost_usd=cost_usd,
+                duration_ms=duration_ms,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cached_tokens=cached_tokens,
+                metrics=metrics,
+            )
+        )
 
     def stream_text(self, text: str) -> None:
         self.emit(StreamTextEvent(text=text))
@@ -118,12 +124,14 @@ class EventEmitter(ABC):
     def sub_phase_completed(
         self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True
     ) -> None:
-        self.emit(SubPhaseCompletedEvent(
-            task_id=task_id,
-            sub_phase=sub_phase,
-            duration_ms=duration_ms,
-            success=success,
-        ))
+        self.emit(
+            SubPhaseCompletedEvent(
+                task_id=task_id,
+                sub_phase=sub_phase,
+                duration_ms=duration_ms,
+                success=success,
+            )
+        )
 
     def verify_step_started(self, task_id: str, step_name: str) -> None:
         self.emit(VerifyStepStartedEvent(task_id=task_id, step_name=step_name))
@@ -131,12 +139,14 @@ class EventEmitter(ABC):
     def verify_step_completed(
         self, task_id: str, step_name: str, success: bool, duration_ms: int
     ) -> None:
-        self.emit(VerifyStepCompletedEvent(
-            task_id=task_id,
-            step_name=step_name,
-            success=success,
-            duration_ms=duration_ms,
-        ))
+        self.emit(
+            VerifyStepCompletedEvent(
+                task_id=task_id,
+                step_name=step_name,
+                success=success,
+                duration_ms=duration_ms,
+            )
+        )
 
     def replan_started(self, task_id: str, reason: str) -> None:
         self.emit(ReplanStartedEvent(task_id=task_id, reason=reason))
@@ -172,12 +182,14 @@ class EventEmitter(ABC):
         stdout: str,
         stderr: str,
     ) -> None:
-        self.emit(SubprocessCompletedEvent(
-            cmd=cmd,
-            returncode=returncode,
-            stdout=stdout,
-            stderr=stderr,
-        ))
+        self.emit(
+            SubprocessCompletedEvent(
+                cmd=cmd,
+                returncode=returncode,
+                stdout=stdout,
+                stderr=stderr,
+            )
+        )
 
     def exception_logged(
         self,
@@ -186,12 +198,14 @@ class EventEmitter(ABC):
         context: str,
         traceback: str,
     ) -> None:
-        self.emit(ExceptionEvent(
-            exc_type=exc_type,
-            message=message,
-            context=context,
-            traceback=traceback,
-        ))
+        self.emit(
+            ExceptionEvent(
+                exc_type=exc_type,
+                message=message,
+                context=context,
+                traceback=traceback,
+            )
+        )
 
     def orchestrator_completed(
         self,
@@ -206,18 +220,20 @@ class EventEmitter(ABC):
         subtask_count: int,
         branch: str,
     ) -> None:
-        self.emit(OrchestratorCompletedEvent(
-            success=success,
-            error=error,
-            total_duration_ms=total_duration_ms,
-            total_cost_usd=total_cost_usd,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cached_tokens=cached_tokens,
-            session_count=session_count,
-            subtask_count=subtask_count,
-            branch=branch,
-        ))
+        self.emit(
+            OrchestratorCompletedEvent(
+                success=success,
+                error=error,
+                total_duration_ms=total_duration_ms,
+                total_cost_usd=total_cost_usd,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cached_tokens=cached_tokens,
+                session_count=session_count,
+                subtask_count=subtask_count,
+                branch=branch,
+            )
+        )
 
 
 class NullEmitter(EventEmitter):
@@ -230,7 +246,7 @@ class NullEmitter(EventEmitter):
 class TUIEmitter(EventEmitter):
     """Emitter that posts messages to Textual app."""
 
-    def __init__(self, app: "App"):
+    def __init__(self, app: App):
         self.app = app
 
     def emit(self, event: Event) -> None:

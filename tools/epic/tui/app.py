@@ -8,14 +8,14 @@ import traceback
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 from textual.app import App, ComposeResult
-
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widgets import Footer, Header, Tree
 
+from ..logging_setup import get_current_log_path
+from ..state import EPIC_DIR, cleanup_state_file
 from .events import (
     ActivityUpdate,
     ClaudeInvocationCompleted,
@@ -28,27 +28,26 @@ from .events import (
     ExecuteSubPhaseStarted,
     LogMessage,
     OrchestratorComplete,
-    ReplanStarted,
     ReplanCompleted,
+    ReplanStarted,
     StateHydrate,
     StateUpdated,
     SubprocessCompleted,
-    TaskStarted,
     TaskCompleted,
+    TaskStarted,
     TaskTreeUpdated,
     VerifyStepCompleted,
     VerifyStepStarted,
 )
-from .widgets import OverviewPanel, PlanPanel, LogPanel
-from ..state import cleanup_state_file, EPIC_DIR
-from ..logging_setup import get_current_log_path
+from .widgets import LogPanel, OverviewPanel, PlanPanel
 
 
 @dataclass
 class FatalError:
     """Information about a fatal error that terminated epic."""
+
     message: str
-    log_path: Optional[Path] = None
+    log_path: Path | None = None
 
 
 class EpicApp(App):
@@ -93,9 +92,9 @@ class EpicApp(App):
     def __init__(
         self,
         project_root: Path,
-        problem_description: Optional[str] = None,
+        problem_description: str | None = None,
         resume: bool = False,
-        requirements_doc_path: Optional[str] = None,
+        requirements_doc_path: str | None = None,
         initial_input_tokens: int = 0,
         initial_output_tokens: int = 0,
         initial_cached_tokens: int = 0,
@@ -113,13 +112,13 @@ class EpicApp(App):
         self._initial_cached_tokens = initial_cached_tokens
         self._initial_session_count = initial_session_count
         # Track orchestrator task
-        self._orchestrator_task: Optional[asyncio.Task] = None
+        self._orchestrator_task: asyncio.Task | None = None
         # Screenshot counter for chronological numbering
         self._screenshot_counter: int = 0
         # Track if first meaningful content has appeared
         self._first_content_shown: bool = False
         # Fatal error info (set when epic crashes, read after TUI exits)
-        self.fatal_error: Optional[FatalError] = None
+        self.fatal_error: FatalError | None = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -186,7 +185,7 @@ class EpicApp(App):
 
     async def _run_orchestrator(self) -> None:
         """Run orchestrator asynchronously."""
-        from ..event_emitter import TUIEmitter, CompositeEmitter
+        from ..event_emitter import CompositeEmitter, TUIEmitter
         from ..logging_emitter import LoggingEmitter
         from ..orchestrator import Orchestrator
 
@@ -264,7 +263,9 @@ class EpicApp(App):
 
         worklog = self.query_one("#worklog", LogPanel)
         worklog.add_anchor(f"task:{event.task_id}")
-        worklog.add_activity(f"Task [{event.index}/{event.total}]: {event.description} ({event.task_type})")
+        worklog.add_activity(
+            f"Task [{event.index}/{event.total}]: {event.description} ({event.task_type})"
+        )
         self.call_later(self._take_screenshot)
 
     def on_task_completed(self, event: TaskCompleted) -> None:

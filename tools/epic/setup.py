@@ -20,7 +20,7 @@ async def run_setup(
     state: EpicState,
     project_root: Path,
     agent_factory: AgentFactory,
-    emitter: "EventEmitter",
+    emitter: EventEmitter,
 ) -> None:
     """
     Setup: verify clean state and create branch.
@@ -50,7 +50,7 @@ async def run_setup(
     state.branch = branch_name
 
 
-def has_uncommitted_changes(project_root: Path, emitter: "EventEmitter") -> bool:
+def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:
     """Check if git working directory has uncommitted changes (ignores untracked files)."""
     result = subprocess.run(
         ["git", "status", "--porcelain", "-uno"],
@@ -72,7 +72,7 @@ def has_uncommitted_changes(project_root: Path, emitter: "EventEmitter") -> bool
 async def suggest_branch_name(
     description: str,
     agent_factory: AgentFactory,
-    emitter: "EventEmitter",
+    emitter: EventEmitter,
 ) -> str:
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
@@ -110,7 +110,7 @@ def fallback_branch_name(description: str) -> str:
     return f"epic/{slug}"
 
 
-def create_branch(branch_name: str, project_root: Path, emitter: "EventEmitter") -> None:
+def create_branch(branch_name: str, project_root: Path, emitter: EventEmitter) -> None:
     """Create and switch to a new git branch."""
     # Check if branch already exists
     emitter.log_message("DEBUG", f"Checking if branch exists: {branch_name}")
@@ -149,11 +149,14 @@ def create_branch(branch_name: str, project_root: Path, emitter: "EventEmitter")
     if result.returncode != 0:
         err = SetupError(f"Failed to create branch: {result.stderr}")
         tb = traceback.format_exception(type(err), err, err.__traceback__)
-        emitter.exception_logged(type(err).__name__, str(err), "Branch creation failed", "".join(tb))
+        emitter.exception_logged(
+            type(err).__name__, str(err), "Branch creation failed", "".join(tb)
+        )
         raise err
     emitter.log_message("DEBUG", f"Branch created successfully: {branch_name}")
 
 
 class SetupError(Exception):
     """Raised when setup fails."""
+
     pass

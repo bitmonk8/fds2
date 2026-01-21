@@ -45,6 +45,19 @@ def run(cmd, **kwargs):
 
 def cmd_build(args):
     """Build the project."""
+    # Run Ruff on epic first (format, then lint in check mode)
+    epic_dir = PROJECT_ROOT / "tools" / "epic"
+    if epic_dir.exists():
+        print("=== Ruff format (epic) ===")
+        result = run(["ruff", "format", str(epic_dir)])
+        if result.returncode != 0:
+            return result.returncode
+
+        print("=== Ruff check (epic) ===")
+        result = run(["ruff", "check", str(epic_dir)])
+        if result.returncode != 0:
+            return result.returncode
+
     setup_args = ["meson", "setup", str(BUILD_DIR)]
     if args.wipe:
         setup_args.append("--wipe")
@@ -184,6 +197,39 @@ def cmd_lint(args):
     return result.returncode
 
 
+def cmd_ruff(args):
+    """Run Ruff formatter and linter on epic tool."""
+    epic_dir = PROJECT_ROOT / "tools" / "epic"
+    if not epic_dir.exists():
+        print(f"epic directory not found: {epic_dir}")
+        return 1
+
+    # Format first
+    print("=== Ruff format ===")
+    format_args = ["ruff", "format"]
+    if args.check:
+        format_args.append("--check")
+    format_args.append(str(epic_dir))
+
+    result = run(format_args)
+    if result.returncode != 0:
+        if args.check:
+            print("Formatting issues found. Run 'please ruff' to fix.")
+        return result.returncode
+
+    # Then lint
+    print("=== Ruff check ===")
+    check_args = ["ruff", "check"]
+    if args.fix:
+        check_args.append("--fix")
+    check_args.append(str(epic_dir))
+
+    result = run(check_args)
+    if result.returncode != 0:
+        print("Lint issues found. Run 'please ruff --fix' to auto-fix where possible.")
+    return result.returncode
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="please",
@@ -209,6 +255,12 @@ def main():
     lint_parser = subparsers.add_parser("lint", help="Run clang-tidy linter")
     lint_parser.add_argument("--fix", action="store_true", help="Apply suggested fixes")
     lint_parser.set_defaults(func=cmd_lint)
+
+    # ruff command
+    ruff_parser = subparsers.add_parser("ruff", help="Run Ruff formatter/linter on epic")
+    ruff_parser.add_argument("--fix", action="store_true", help="Auto-fix lint issues")
+    ruff_parser.add_argument("--check", action="store_true", help="Check only, don't modify files")
+    ruff_parser.set_defaults(func=cmd_ruff)
 
     args = parser.parse_args()
     sys.exit(args.func(args))

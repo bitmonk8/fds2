@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from textual.message import Message
 
 
@@ -26,7 +24,7 @@ class ClaudeInvocationCompleted(Message):
         input_tokens: int,
         output_tokens: int,
         cached_tokens: int,
-        metrics: Optional[dict[str, dict]] = None,
+        metrics: dict[str, dict] | None = None,
     ) -> None:
         self.model = model
         self.cost_usd = cost_usd
@@ -34,7 +32,9 @@ class ClaudeInvocationCompleted(Message):
         self.input_tokens = input_tokens
         self.output_tokens = output_tokens
         self.cached_tokens = cached_tokens
-        self.metrics = metrics  # Full metrics snapshot: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
+        self.metrics = (
+            metrics  # Full metrics snapshot: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
+        )
         super().__init__()
 
 
@@ -61,9 +61,9 @@ class StateUpdated(Message):
 
     def __init__(
         self,
-        branch: Optional[str] = None,
-        problem: Optional[str] = None,
-        status: Optional[str] = None,
+        branch: str | None = None,
+        problem: str | None = None,
+        status: str | None = None,
     ) -> None:
         self.branch = branch
         self.problem = problem
@@ -77,7 +77,7 @@ class OrchestratorComplete(Message):
     def __init__(
         self,
         success: bool,
-        error: Optional[str] = None,
+        error: str | None = None,
         total_duration_ms: int = 0,
         total_cost_usd: float = 0.0,
         input_tokens: int = 0,
@@ -137,7 +137,9 @@ class ExecuteSubPhaseStarted(Message):
 class ExecuteSubPhaseCompleted(Message):
     """Emitted when an execute sub-phase completes."""
 
-    def __init__(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
+    def __init__(
+        self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True
+    ) -> None:
         self.task_id = task_id
         self.sub_phase = sub_phase
         self.duration_ms = duration_ms
@@ -240,7 +242,7 @@ class TaskTreeUpdated(Message):
         self,
         parent_task_id: str,
         children_added: list[tuple[str, str, str]],  # (task_id, task_type, description)
-        children_removed: list[str] = None,
+        children_removed: list[str] | None = None,
     ) -> None:
         self.parent_task_id = parent_task_id
         self.children_added = children_added
@@ -253,8 +255,11 @@ class StateHydrate(Message):
 
     def __init__(
         self,
-        tasks: dict[str, dict],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
-        metrics: Optional[dict[str, dict]] = None,  # per-model metrics: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
+        tasks: dict[
+            str, dict
+        ],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
+        metrics: dict[str, dict]
+        | None = None,  # per-model metrics: {"haiku": {...}, "sonnet": {...}, "opus": {...}}
     ) -> None:
         self.tasks = tasks
         self.metrics = metrics
