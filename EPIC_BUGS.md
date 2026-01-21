@@ -71,29 +71,6 @@ def on_state_hydrate(self, event: StateHydrate) -> None:
 
 ---
 
-## BUG-4: Model Name Parsing is Fragile
-
-**Severity**: LOW
-
-**Location**: `agent/metrics.py:47-55`
-
-```python
-def _get_model_metrics(self, model: str) -> ModelMetrics:
-    model_lower = model.lower()
-    if "haiku" in model_lower:
-        return self.haiku
-    elif "opus" in model_lower:
-        return self.opus
-    else:
-        return self.sonnet  # Default fallback
-```
-
-**Issue**: Substring matching could misclassify future model names containing multiple keywords.
-
-**Fix**: Use explicit model version matching against known model IDs.
-
----
-
 ## Summary
 
 | Bug ID | Severity | Issue |
@@ -101,4 +78,3 @@ def _get_model_metrics(self, model: str) -> ModelMetrics:
 | BUG-1 | MEDIUM | Fatal errors don't record partial metrics |
 | BUG-2 | MEDIUM | Resume doesn't restore TUI metrics |
 | BUG-3 | MEDIUM | TUI metrics diverge from state |
-| BUG-4 | LOW | Model name parsing is fragile |
