@@ -280,6 +280,59 @@ def cmd_mypy(args):
     return result.returncode
 
 
+def cmd_test_ratio(args):
+    """Check test code ratio against production code."""
+    epic_dir = PROJECT_ROOT / "tools" / "epic"
+    if not epic_dir.exists():
+        print(f"epic directory not found: {epic_dir}")
+        return 1
+
+    tests_dir = epic_dir / "tests"
+    if not tests_dir.exists():
+        print(f"tests directory not found: {tests_dir}")
+        return 1
+
+    threshold = args.threshold
+
+    def count_python_loc(directory: Path) -> int:
+        """Count lines of Python source code (excluding blanks and comments)."""
+        total = 0
+        for py_file in directory.rglob("*.py"):
+            try:
+                with open(py_file, encoding="utf-8") as f:
+                    for line in f:
+                        stripped = line.strip()
+                        # Skip blank lines and comments
+                        if stripped and not stripped.startswith("#"):
+                            total += 1
+            except (OSError, UnicodeDecodeError):
+                pass
+        return total
+
+    # Count production LOC (epic dir minus tests)
+    prod_loc = count_python_loc(epic_dir)
+    test_loc = count_python_loc(tests_dir)
+    prod_loc = prod_loc - test_loc  # Remove test LOC from total
+
+    if prod_loc == 0:
+        print("No production code found.")
+        return 1
+
+    ratio = (test_loc / prod_loc) * 100
+
+    print(f"Production LOC: {prod_loc}")
+    print(f"Test LOC: {test_loc}")
+    print(f"Ratio: {ratio:.1f}%")
+    print(f"Threshold: {threshold}%")
+
+    if ratio > threshold:
+        print(f"FAIL: Test code ({ratio:.1f}%) exceeds {threshold}% threshold")
+        return 1
+
+    print(f"OK: Test code within {threshold}% limit")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="please",
@@ -316,6 +369,13 @@ def main():
     mypy_parser = subparsers.add_parser("mypy", help="Run Mypy type checker on epic")
     mypy_parser.add_argument("--strict", action="store_true", help="Enable strict mode")
     mypy_parser.set_defaults(func=cmd_mypy)
+
+    # test-ratio command
+    ratio_parser = subparsers.add_parser("test-ratio", help="Check test/production code ratio")
+    ratio_parser.add_argument(
+        "--threshold", type=int, default=33, help="Max test code percentage (default: 33)"
+    )
+    ratio_parser.set_defaults(func=cmd_test_ratio)
 
     args = parser.parse_args()
     sys.exit(args.func(args))

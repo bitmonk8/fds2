@@ -1,0 +1,363 @@
+"""Tests for orchestrator coordination logic."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from epic.documents import DocumentType
+from epic.events import ReplanStartedEvent, TaskCompletedEvent, TaskStartedEvent
+from epic.orchestrator import Orchestrator
+from epic.state import TaskStatus, TaskType
+
+from .conftest import make_state, make_task
+from .stubs import RecordingEmitter, StubTask, StubTaskFactory
+
+
+@pytest.fixture
+def orchestrator_setup(
+    project_root: Path, recording_emitter: RecordingEmitter, stub_factory: StubTaskFactory
+) -> tuple[Orchestrator, RecordingEmitter, StubTaskFactory]:
+    """Create orchestrator with stub factory and recording emitter."""
+    orchestrator = Orchestrator(
+        project_root=project_root,
+        user_input_fn=lambda _: "",
+        user_output_fn=lambda _: None,
+        emitter=recording_emitter,
+        task_factory=stub_factory,
+    )
+    # Skip environment verification for tests
+    orchestrator._environment_verified = True
+    return orchestrator, recording_emitter, stub_factory
+
+
+class TestDepthFirstExecution:
+    """Tests for depth-first task execution order."""
+
+    @pytest.mark.asyncio
+    async def test_simple_sequential_execution(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Tasks execute in order within a parent."""
+        orchestrator, _emitter, factory = orchestrator_setup
+
+        # Tree: root -> [a, b, c]
+        root = make_task("root", TaskType.GROUP, None, ["a", "b", "c"], TaskStatus.RUNNING)
+        a = make_task("a", TaskType.EXPLORE, "root")
+        b = make_task("b", TaskType.RESEARCH, "root")
+        c = make_task("c", TaskType.DESIGN, "root")
+
+        state = make_state({"root": root, "a": a, "b": b, "c": c}, "root")
+
+        # Inject state and mock agent_factory
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        assert factory.execution_order == ["a", "b", "c"]
+
+    @pytest.mark.asyncio
+    async def test_depth_first_with_nested_children(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Tasks execute depth-first: a, a1, a2, b."""
+        orchestrator, _emitter, factory = orchestrator_setup
+
+        # Tree: root -> [a -> [a1, a2], b]
+        root = make_task("root", TaskType.GROUP, None, ["a", "b"], TaskStatus.RUNNING)
+        a = make_task("a", TaskType.EXPLORE, "root", ["a1", "a2"])
+        a1 = make_task("a1", TaskType.RESEARCH, "a")
+        a2 = make_task("a2", TaskType.DESIGN, "a")
+        b = make_task("b", TaskType.PLAN, "root")
+
+        state = make_state({"root": root, "a": a, "a1": a1, "a2": a2, "b": b}, "root")
+
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        assert factory.execution_order == ["a", "a1", "a2", "b"]
+
+
+class TestGroupTaskCompletion:
+    """Tests for GROUP task auto-completion."""
+
+    @pytest.mark.asyncio
+    async def test_group_completes_when_children_complete(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """GROUP tasks complete when all children complete."""
+        orchestrator, _emitter, factory = orchestrator_setup
+
+        # Tree: root -> [child1, child2]
+        root = make_task("root", TaskType.GROUP, None, ["child1", "child2"], TaskStatus.PENDING)
+        child1 = make_task("child1", TaskType.EXPLORE, "root")
+        child2 = make_task("child2", TaskType.RESEARCH, "root")
+
+        state = make_state({"root": root, "child1": child1, "child2": child2}, "root")
+
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        # Both children should have executed
+        assert factory.was_executed("child1")
+        assert factory.was_executed("child2")
+
+        # GROUP task should be completed
+        assert root.status == TaskStatus.COMPLETED
+
+    @pytest.mark.asyncio
+    async def test_nested_group_completion(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Nested GROUP tasks complete bottom-up."""
+        orchestrator, _emitter, _factory = orchestrator_setup
+
+        # Tree: root -> [group1 -> [task1]]
+        root = make_task("root", TaskType.GROUP, None, ["group1"], TaskStatus.PENDING)
+        group1 = make_task("group1", TaskType.GROUP, "root", ["task1"], TaskStatus.PENDING)
+        task1 = make_task("task1", TaskType.EXPLORE, "group1")
+
+        state = make_state({"root": root, "group1": group1, "task1": task1}, "root")
+
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        # Inner group and root should both be completed
+        assert group1.status == TaskStatus.COMPLETED
+        assert root.status == TaskStatus.COMPLETED
+
+
+class TestReplanTriggering:
+    """Tests for replan behavior when findings are produced."""
+
+    @pytest.mark.asyncio
+    async def test_implementation_with_findings_triggers_replan(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """IMPLEMENTATION task with findings triggers PLAN sibling creation."""
+        orchestrator, emitter, factory = orchestrator_setup
+
+        # Configure implementation to produce findings
+        factory.set_type_result(TaskType.IMPLEMENTATION, StubTask.success_with_findings())
+
+        # Tree: root -> [impl]
+        root = make_task("root", TaskType.GROUP, None, ["impl"], TaskStatus.RUNNING)
+        impl = make_task("impl", TaskType.IMPLEMENTATION, "root")
+
+        state = make_state({"root": root, "impl": impl}, "root")
+
+        # Create NEW_FINDINGS.md so has_new_findings returns True
+        task_dir = project_root / ".epic" / impl.document_path
+        task_dir.mkdir(parents=True, exist_ok=True)
+        (task_dir / DocumentType.NEW_FINDINGS).write_text("Found something")
+
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        # Verify replan event was emitted
+        replan_events = emitter.get_events_of_type(ReplanStartedEvent)
+        assert len(replan_events) >= 1
+        assert replan_events[0].reason == "implementation findings"
+
+    @pytest.mark.asyncio
+    async def test_non_implementation_findings_no_auto_replan(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Non-IMPLEMENTATION tasks don't auto-trigger PLAN tasks."""
+        orchestrator, emitter, factory = orchestrator_setup
+
+        # Configure explore to produce findings
+        factory.set_type_result(TaskType.EXPLORE, StubTask.success_with_findings())
+
+        # Tree: root -> [explore]
+        root = make_task("root", TaskType.GROUP, None, ["explore"], TaskStatus.RUNNING)
+        explore = make_task("explore", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "explore": explore}, "root")
+
+        # Create NEW_FINDINGS.md
+        task_dir = project_root / ".epic" / explore.document_path
+        task_dir.mkdir(parents=True, exist_ok=True)
+        (task_dir / DocumentType.NEW_FINDINGS).write_text("Found something")
+
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        # Verify NO replan event was emitted (only IMPLEMENTATION triggers auto-replan)
+        replan_events = emitter.get_events_of_type(ReplanStartedEvent)
+        assert len(replan_events) == 0
+
+
+class TestFailureHandling:
+    """Tests for task failure handling."""
+
+    @pytest.mark.asyncio
+    async def test_task_failure_without_findings_retries(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Failed task without findings gets retried up to MAX_TASK_RETRY times."""
+        orchestrator, _emitter, factory = orchestrator_setup
+
+        # Configure explore to fail
+        factory.set_type_result(TaskType.EXPLORE, StubTask.failure("Test failure"))
+
+        # Tree: root -> [explore]
+        root = make_task("root", TaskType.GROUP, None, ["explore"], TaskStatus.RUNNING)
+        explore = make_task("explore", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "explore": explore}, "root")
+
+        orchestrator.agent_factory = MagicMock()
+
+        # Should raise after MAX_TASK_RETRY attempts
+        from epic.orchestrator import OrchestratorError
+
+        with pytest.raises(OrchestratorError, match="failed 3 times"):
+            await orchestrator._run_from_state(state)
+
+        # Should have been attempted 3 times
+        assert factory.execution_order.count("explore") == 3
+
+    @pytest.mark.asyncio
+    async def test_task_failure_with_findings_triggers_replan(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Failed task WITH findings triggers replan instead of retry."""
+        orchestrator, emitter, factory = orchestrator_setup
+
+        # Configure explore to fail with findings
+        factory.set_type_result(TaskType.EXPLORE, StubTask.failure_with_findings("Test failure"))
+
+        # Tree: root -> [explore]
+        root = make_task("root", TaskType.GROUP, None, ["explore"], TaskStatus.RUNNING)
+        explore = make_task("explore", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "explore": explore}, "root")
+
+        # Create NEW_FINDINGS.md so has_new_findings returns True
+        task_dir = project_root / ".epic" / explore.document_path
+        task_dir.mkdir(parents=True, exist_ok=True)
+        (task_dir / DocumentType.NEW_FINDINGS).write_text("Found something before failure")
+
+        orchestrator.agent_factory = MagicMock()
+
+        # Orchestrator will raise because there's a failed task after running all tasks
+        from epic.orchestrator import OrchestratorError
+
+        with pytest.raises(OrchestratorError, match="failed task"):
+            await orchestrator._run_from_state(state)
+
+        # Verify replan was triggered (before the error was raised)
+        replan_events = emitter.get_events_of_type(ReplanStartedEvent)
+        assert len(replan_events) >= 1
+        assert replan_events[0].reason == "task failure"
+
+
+class TestEventEmission:
+    """Tests for proper event emission."""
+
+    @pytest.mark.asyncio
+    async def test_task_started_event_emitted(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """TaskStartedEvent emitted for each task."""
+        orchestrator, emitter, _factory = orchestrator_setup
+
+        root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
+        task1 = make_task("task1", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "task1": task1}, "root")
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        started_events = emitter.get_events_of_type(TaskStartedEvent)
+        assert len(started_events) == 1
+        assert started_events[0].task_id == "task1"
+        assert started_events[0].task_type == "EXPLORE"
+
+    @pytest.mark.asyncio
+    async def test_task_completed_event_emitted(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """TaskCompletedEvent emitted after successful task."""
+        orchestrator, emitter, _factory = orchestrator_setup
+
+        root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
+        task1 = make_task("task1", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "task1": task1}, "root")
+        orchestrator.agent_factory = MagicMock()
+
+        await orchestrator._run_from_state(state)
+
+        completed_events = emitter.get_events_of_type(TaskCompletedEvent)
+        assert len(completed_events) == 1
+        assert completed_events[0].task_id == "task1"
+        assert completed_events[0].status == "COMPLETED"
+
+
+class TestStateTransitions:
+    """Tests for correct state transitions."""
+
+    @pytest.mark.asyncio
+    async def test_pending_to_running_to_completed(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Task transitions PENDING -> RUNNING -> COMPLETED."""
+        orchestrator, _emitter, _factory = orchestrator_setup
+
+        root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
+        task1 = make_task("task1", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "task1": task1}, "root")
+        orchestrator.agent_factory = MagicMock()
+
+        # Initial state
+        assert task1.status == TaskStatus.PENDING
+
+        await orchestrator._run_from_state(state)
+
+        # Final state
+        assert task1.status == TaskStatus.COMPLETED
+
+    @pytest.mark.asyncio
+    async def test_pending_to_running_to_failed(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """Task transitions PENDING -> RUNNING -> FAILED on failure."""
+        orchestrator, _emitter, factory = orchestrator_setup
+
+        # Configure to fail with findings (so it doesn't retry)
+        factory.set_type_result(TaskType.EXPLORE, StubTask.failure_with_findings())
+
+        root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
+        task1 = make_task("task1", TaskType.EXPLORE, "root")
+
+        state = make_state({"root": root, "task1": task1}, "root")
+
+        # Create findings so replan triggers instead of retry
+        task_dir = project_root / ".epic" / task1.document_path
+        task_dir.mkdir(parents=True, exist_ok=True)
+        (task_dir / DocumentType.NEW_FINDINGS).write_text("Findings")
+
+        orchestrator.agent_factory = MagicMock()
+
+        # Initial state
+        assert task1.status == TaskStatus.PENDING
+
+        # Orchestrator will raise because there's a failed task
+        from epic.orchestrator import OrchestratorError
+
+        with pytest.raises(OrchestratorError, match="failed task"):
+            await orchestrator._run_from_state(state)
+
+        # Task should be marked as failed
+        assert task1.status == TaskStatus.FAILED

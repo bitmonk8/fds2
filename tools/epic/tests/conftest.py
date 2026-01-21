@@ -1,0 +1,100 @@
+"""Shared fixtures for epic tests."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from epic.agent.metrics import AgentMetrics
+from epic.state import EpicState, Task, TaskStatus, TaskType
+
+from .stubs import RecordingEmitter, StubTaskFactory
+
+
+@pytest.fixture
+def project_root(tmp_path: Path) -> Path:
+    """Create minimal project structure with git repo."""
+    epic_dir = tmp_path / ".epic"
+    epic_dir.mkdir()
+    (epic_dir / "REQUIREMENTS.md").write_text("Test requirements")
+
+    # Initialize git repo (orchestrator checks this)
+    subprocess.run(["git", "init"], cwd=tmp_path, capture_output=True, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "test@test.com"],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "Test"],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+    )
+    # Create initial commit
+    (tmp_path / "README.md").write_text("Test project")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, capture_output=True, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "Initial commit"],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+    )
+
+    return tmp_path
+
+
+@pytest.fixture
+def recording_emitter() -> RecordingEmitter:
+    """Create a fresh recording emitter."""
+    return RecordingEmitter()
+
+
+@pytest.fixture
+def stub_factory() -> StubTaskFactory:
+    """Create a fresh stub task factory configured for success."""
+    return StubTaskFactory().all_succeed()
+
+
+def make_task(
+    task_id: str,
+    task_type: TaskType,
+    parent_id: str | None,
+    children: list[str] | None = None,
+    status: TaskStatus = TaskStatus.PENDING,
+    description: str | None = None,
+) -> Task:
+    """Helper to create Task with defaults."""
+    return Task(
+        id=task_id,
+        type=task_type,
+        description=description or f"Task {task_id}",
+        status=status,
+        parent_id=parent_id,
+        children=children or [],
+        document_path=f"root/{task_id}" if parent_id else "root",
+        verification_criteria=[],
+        documents_produced=False,
+    )
+
+
+def make_state(
+    tasks: dict[str, Task],
+    root_task_id: str,
+    branch: str = "epic/test",
+) -> EpicState:
+    """Helper to create EpicState with defaults."""
+    return EpicState(
+        schema_version=6,
+        epic_run_id="test_run",
+        requirements_path=".epic/REQUIREMENTS.md",
+        tasks=tasks,
+        root_task_id=root_task_id,
+        current_task_id=None,
+        replan_count=0,
+        branch=branch,
+        agent_metrics=AgentMetrics(),
+    )

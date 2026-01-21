@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Protocol
 
 from .agent import AgentEvents, AgentFactory
 from .documents import (
@@ -38,6 +39,42 @@ from .state import (
     save_state,
 )
 from .tasks import DesignTask, ExploreTask, ImplementationTask, PlanTask, ResearchTask
+from .tasks.base import BaseTask
+
+
+class TaskFactory(Protocol):
+    """Protocol for task creation - enables stub injection for testing."""
+
+    def __call__(
+        self,
+        state: EpicState,
+        task: Task,
+        project_root: Path,
+        agent_factory: AgentFactory,
+        emitter: EventEmitter,
+    ) -> BaseTask: ...
+
+
+def default_task_factory(
+    state: EpicState,
+    task: Task,
+    project_root: Path,
+    agent_factory: AgentFactory,
+    emitter: EventEmitter,
+) -> BaseTask:
+    """Default factory - creates real task instances."""
+    if task.type == TaskType.EXPLORE:
+        return ExploreTask(state, task, project_root, agent_factory, emitter)
+    elif task.type == TaskType.RESEARCH:
+        return ResearchTask(state, task, project_root, agent_factory, emitter)
+    elif task.type == TaskType.DESIGN:
+        return DesignTask(state, task, project_root, agent_factory, emitter)
+    elif task.type == TaskType.IMPLEMENTATION:
+        return ImplementationTask(state, task, project_root, agent_factory, emitter)
+    elif task.type == TaskType.PLAN:
+        return PlanTask(state, task, project_root, agent_factory, emitter)
+    else:
+        raise OrchestratorError(f"Unknown task type: {task.type}")
 
 
 class Orchestrator:
@@ -49,6 +86,7 @@ class Orchestrator:
         user_input_fn: Callable[[str], str],
         user_output_fn: Callable[[str], None],
         emitter: EventEmitter | None = None,
+        task_factory: TaskFactory | None = None,
     ):
         self.project_root = project_root
         self.user_input_fn = user_input_fn
@@ -56,6 +94,7 @@ class Orchestrator:
         self.emitter = emitter or LoggingEmitter()
         self.agent_events = AgentEvents(self.emitter)
         self.agent_factory: AgentFactory | None = None  # Created when state exists
+        self._task_factory = task_factory or default_task_factory
         self._environment_verified = False
 
     def _verify_environment(self) -> None:
@@ -376,7 +415,9 @@ class Orchestrator:
 
                         # Trigger replanning on failure
                         if result.status == TaskStatus.FAILED:
-                            await self._replan_on_failure(state, task, result.error_message)
+                            await self._replan_on_failure(
+                                state, task, result.error_message or "Unknown error"
+                            )
 
                         continue
 
@@ -407,6 +448,9 @@ class Orchestrator:
                     self.emitter.task_completed(task.id, task.status.value, duration_ms)
                     self.emitter.log_message("DEBUG", f"Task completed: {task.id}")
 
+                except OrchestratorError:
+                    # Don't catch orchestrator errors - let them propagate
+                    raise
                 except Exception as e:
                     # Task execution exception
                     import traceback
@@ -497,24 +541,11 @@ class Orchestrator:
             )
             raise
 
-    def _create_task_instance(self, state: EpicState, task: Task):
+    def _create_task_instance(self, state: EpicState, task: Task) -> BaseTask:
         """Create appropriate task instance based on task type."""
         if self.agent_factory is None:
             raise OrchestratorError("agent_factory not initialized - run() or resume() not called")
-        if task.type == TaskType.EXPLORE:
-            return ExploreTask(state, task, self.project_root, self.agent_factory, self.emitter)
-        elif task.type == TaskType.RESEARCH:
-            return ResearchTask(state, task, self.project_root, self.agent_factory, self.emitter)
-        elif task.type == TaskType.DESIGN:
-            return DesignTask(state, task, self.project_root, self.agent_factory, self.emitter)
-        elif task.type == TaskType.IMPLEMENTATION:
-            return ImplementationTask(
-                state, task, self.project_root, self.agent_factory, self.emitter
-            )
-        elif task.type == TaskType.PLAN:
-            return PlanTask(state, task, self.project_root, self.agent_factory, self.emitter)
-        else:
-            raise OrchestratorError(f"Unknown task type: {task.type}")
+        return self._task_factory(state, task, self.project_root, self.agent_factory, self.emitter)
 
     def _create_plan_sibling(
         self, state: EpicState, trigger_task: Task, trigger_reason: str
