@@ -18,6 +18,8 @@ class ExploreTask(DiscoveryTask):
     verify_model = "sonnet"
     document_type = DocumentType.NEW_FINDINGS
     task_verb = "Exploring"
+    document_title = "Findings"
+    structure_markers = ("## Summary", "# Findings")
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for exploration session."""
@@ -82,16 +84,4 @@ DETAILS: <brief confirmation of what was covered>
 If findings are insufficient or not useful:
 FINDINGS_INSUFFICIENT: <specific gap or issue>
 NEEDED: <what additional information is required>
-"""
-
-    def _format_output(self, raw_output: str) -> str:
-        """Format findings into NEW_FINDINGS.md structure."""
-        # If findings already have proper structure, use as-is
-        if "## Summary" in raw_output or "# Findings" in raw_output:
-            return raw_output
-
-        # Otherwise, wrap in template
-        return f"""# Findings: {self.task.description}
-
-{raw_output}
 """

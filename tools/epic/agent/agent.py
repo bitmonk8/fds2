@@ -1,8 +1,8 @@
 """Agent wrapping ClaudeSDKClient for multi-turn conversations."""
 
-import sys
 import time
 import asyncio
+from dataclasses import dataclass
 from typing import Any
 
 from claude_agent_sdk import (
@@ -15,6 +15,28 @@ from claude_agent_sdk import (
 )
 
 from epic.agent.config import AgentConfig
+
+
+class AgentFatalError(Exception):
+    """Raised when agent encounters a non-retryable fatal error."""
+    pass
+
+
+@dataclass
+class QueryMetrics:
+    """Metrics from a single query execution."""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
+    cost_usd: float = 0.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "cached_tokens": self.cached_tokens,
+            "cost_usd": self.cost_usd,
+        }
 
 
 class Agent:
@@ -97,78 +119,17 @@ class Agent:
 
         Raises:
             RuntimeError: If not connected (use async with or call connect())
-            SystemExit: On fatal errors (non-retryable failures)
+            AgentFatalError: On fatal errors (non-retryable failures)
         """
         if not self._connected:
             raise RuntimeError("Agent not connected. Use async with or call connect()")
 
-        # Emit start event
-        self._config.events.claude_started(prompt)
-
-        start_time = time.time()
-
-        # Send query and receive response with retry
-        try:
-            full_result, metrics = await self._retry_with_backoff(
-                lambda: self._execute_query(prompt),
-                "query"
-            )
-        except Exception as e:
-            # Fatal error - record partial metrics before terminating
-            duration_ms = int((time.time() - start_time) * 1000)
-            self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
-
-            # Record zero-cost invocation to track the failed attempt
-            self._config.metrics.record_invocation(
-                model=self._config.model,
-                input_tokens=0,
-                output_tokens=0,
-                cached_tokens=0,
-                cost_usd=0.0,
-            )
-
-            # Persist state before exit
-            if self._config.on_metrics_updated:
-                self._config.on_metrics_updated()
-
-            self._config.events.claude_completed(
-                model=self._config.model,
-                cost_usd=0.0,
-                duration_ms=duration_ms,
-                input_tokens=0,
-                output_tokens=0,
-                cached_tokens=0,
-                metrics=self._config.metrics.to_dict(),
-            )
-            sys.exit(f"Agent fatal error: {e}. See logs for details.")
-
-        duration_ms = int((time.time() - start_time) * 1000)
-
-        # Record metrics
-        self._config.metrics.record_invocation(
-            model=self._config.model,
-            input_tokens=metrics["input_tokens"],
-            output_tokens=metrics["output_tokens"],
-            cached_tokens=metrics["cached_tokens"],
-            cost_usd=metrics["cost_usd"],
+        result_text, _, _ = await self._execute_with_metrics(
+            prompt,
+            operation_name="query",
+            extract_structured=False,
         )
-
-        # Notify metrics updated (allows state persistence)
-        if self._config.on_metrics_updated:
-            self._config.on_metrics_updated()
-
-        # Emit completion event
-        self._config.events.claude_completed(
-            model=self._config.model,
-            cost_usd=metrics["cost_usd"],
-            duration_ms=duration_ms,
-            input_tokens=metrics["input_tokens"],
-            output_tokens=metrics["output_tokens"],
-            cached_tokens=metrics["cached_tokens"],
-            metrics=self._config.metrics.to_dict(),
-        )
-
-        return full_result
+        return result_text
 
     async def query_structured(self, prompt: str) -> dict[str, Any]:
         """Send a query and receive structured JSON response.
@@ -183,7 +144,7 @@ class Agent:
 
         Raises:
             RuntimeError: If not connected, no output_format configured, or structured output not provided
-            SystemExit: On fatal errors
+            AgentFatalError: On fatal errors
         """
         if not self._connected:
             raise RuntimeError("Agent not connected. Use async with or call connect()")
@@ -193,55 +154,59 @@ class Agent:
                 "No output_format configured. Create agent with output_format parameter."
             )
 
-        # Emit start event
-        self._config.events.claude_started(prompt)
+        _, structured_output, _ = await self._execute_with_metrics(
+            prompt,
+            operation_name="query_structured",
+            extract_structured=True,
+        )
 
+        if not structured_output:
+            raise RuntimeError("Structured output not provided by SDK")
+
+        return structured_output
+
+    async def _execute_with_metrics(
+        self,
+        prompt: str,
+        operation_name: str,
+        extract_structured: bool,
+    ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+        """Execute query with metrics recording and event emission.
+
+        Consolidates common logic between query() and query_structured().
+
+        Args:
+            prompt: The message to send to Claude
+            operation_name: Name for logging (e.g., "query", "query_structured")
+            extract_structured: Whether to extract structured output from response
+
+        Returns:
+            Tuple of (result_text, structured_output, metrics)
+
+        Raises:
+            AgentFatalError: On non-retryable failures
+        """
+        self._config.events.claude_started(prompt)
         start_time = time.time()
 
-        # Send query and receive response with retry
         try:
-            full_result, structured_output, metrics = await self._retry_with_backoff(
-                lambda: self._execute_query_with_structured(prompt),
-                "query_structured"
+            result_text, structured_output, metrics = await self._retry_with_backoff(
+                lambda: self._stream_response(prompt, extract_structured),
+                operation_name,
             )
         except Exception as e:
-            # Fatal error - record partial metrics before terminating
-            duration_ms = int((time.time() - start_time) * 1000)
-            self._config.events.log_message("ERROR", f"Fatal agent error: {e}")
-
-            # Record zero-cost invocation to track the failed attempt
-            self._config.metrics.record_invocation(
-                model=self._config.model,
-                input_tokens=0,
-                output_tokens=0,
-                cached_tokens=0,
-                cost_usd=0.0,
-            )
-
-            # Persist state before exit
-            if self._config.on_metrics_updated:
-                self._config.on_metrics_updated()
-
-            self._config.events.claude_completed(
-                model=self._config.model,
-                cost_usd=0.0,
-                duration_ms=duration_ms,
-                input_tokens=0,
-                output_tokens=0,
-                cached_tokens=0,
-                metrics=self._config.metrics.to_dict(),
-            )
-            sys.exit(f"Agent fatal error: {e}. See logs for details.")
+            # Fatal error - record partial metrics and raise
+            self._handle_fatal_error(e, start_time)
 
         duration_ms = int((time.time() - start_time) * 1000)
 
         # Record metrics
         self._config.metrics.record_invocation(
             model=self._config.model,
-            input_tokens=metrics["input_tokens"],
-            output_tokens=metrics["output_tokens"],
-            cached_tokens=metrics["cached_tokens"],
-            cost_usd=metrics["cost_usd"],
+            input_tokens=metrics.input_tokens,
+            output_tokens=metrics.output_tokens,
+            cached_tokens=metrics.cached_tokens,
+            cost_usd=metrics.cost_usd,
         )
 
         # Notify metrics updated (allows state persistence)
@@ -251,89 +216,77 @@ class Agent:
         # Emit completion event
         self._config.events.claude_completed(
             model=self._config.model,
-            cost_usd=metrics["cost_usd"],
+            cost_usd=metrics.cost_usd,
             duration_ms=duration_ms,
-            input_tokens=metrics["input_tokens"],
-            output_tokens=metrics["output_tokens"],
-            cached_tokens=metrics["cached_tokens"],
+            input_tokens=metrics.input_tokens,
+            output_tokens=metrics.output_tokens,
+            cached_tokens=metrics.cached_tokens,
             metrics=self._config.metrics.to_dict(),
         )
 
-        if not structured_output:
-            raise RuntimeError("Structured output not provided by SDK")
+        return result_text, structured_output, metrics
 
-        return structured_output
+    def _handle_fatal_error(self, error: Exception, start_time: float) -> None:
+        """Handle fatal error by recording metrics and raising AgentFatalError.
 
-    async def _execute_query(self, prompt: str) -> tuple[str, dict]:
-        """Execute query and stream response (internal, called by retry logic).
+        Args:
+            error: The original exception
+            start_time: Query start time for duration calculation
+
+        Raises:
+            AgentFatalError: Always raised with error details
+        """
+        duration_ms = int((time.time() - start_time) * 1000)
+        self._config.events.log_message("ERROR", f"Fatal agent error: {error}")
+
+        # Record zero-cost invocation to track the failed attempt
+        self._config.metrics.record_invocation(
+            model=self._config.model,
+            input_tokens=0,
+            output_tokens=0,
+            cached_tokens=0,
+            cost_usd=0.0,
+        )
+
+        # Persist state before raising
+        if self._config.on_metrics_updated:
+            self._config.on_metrics_updated()
+
+        self._config.events.claude_completed(
+            model=self._config.model,
+            cost_usd=0.0,
+            duration_ms=duration_ms,
+            input_tokens=0,
+            output_tokens=0,
+            cached_tokens=0,
+            metrics=self._config.metrics.to_dict(),
+        )
+
+        raise AgentFatalError(f"Agent fatal error: {error}") from error
+
+    async def _stream_response(
+        self,
+        prompt: str,
+        extract_structured: bool,
+    ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+        """Stream response from Claude and collect results.
+
+        Args:
+            prompt: The message to send
+            extract_structured: Whether to extract structured output
 
         Returns:
-            Tuple of (result_text, metrics_dict)
+            Tuple of (result_text, structured_output, metrics)
         """
         full_result = ""
-        input_tokens = 0
-        output_tokens = 0
-        cached_tokens = 0
-        cost_usd = 0.0
-
-        # Send query (returns None - must use receive_response())
-        await self._client.query(prompt)
-
-        # Stream response
-        async for message in self._client.receive_response():
-            # Handle different message types
-            if isinstance(message, AssistantMessage):
-                for block in message.content:
-                    if isinstance(block, TextBlock):
-                        full_result += block.text
-                        self._config.events.stream_text(block.text)
-                    elif isinstance(block, ToolUseBlock):
-                        self._config.events.stream_tool_use(
-                            block.name,
-                            block.input,
-                            "running"
-                        )
-
-            elif isinstance(message, ResultMessage):
-                # Extract metrics from result
-                if message.usage:
-                    input_tokens = message.usage.get("input_tokens", 0)
-                    output_tokens = message.usage.get("output_tokens", 0)
-                    cached_tokens = message.usage.get("cache_read_input_tokens", 0)
-
-                if message.total_cost_usd:
-                    cost_usd = message.total_cost_usd
-
-        metrics = {
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cached_tokens": cached_tokens,
-            "cost_usd": cost_usd,
-        }
-
-        return full_result, metrics
-
-    async def _execute_query_with_structured(self, prompt: str) -> tuple[str, dict[str, Any] | None, dict]:
-        """Execute query using main client and extract structured output.
-
-        Requires output_format to be configured at agent creation time.
-
-        Returns:
-            Tuple of (result_text, structured_output, metrics_dict)
-        """
-        full_result = ""
-        input_tokens = 0
-        output_tokens = 0
-        cached_tokens = 0
-        cost_usd = 0.0
         structured_output = None
+        metrics = QueryMetrics()
 
         # Send query (returns None - must use receive_response())
         await self._client.query(prompt)
 
         # Stream response
         async for message in self._client.receive_response():
-            # Handle different message types
             if isinstance(message, AssistantMessage):
                 for block in message.content:
                     if isinstance(block, TextBlock):
@@ -349,23 +302,16 @@ class Agent:
             elif isinstance(message, ResultMessage):
                 # Extract metrics from result
                 if message.usage:
-                    input_tokens = message.usage.get("input_tokens", 0)
-                    output_tokens = message.usage.get("output_tokens", 0)
-                    cached_tokens = message.usage.get("cache_read_input_tokens", 0)
+                    metrics.input_tokens = message.usage.get("input_tokens", 0)
+                    metrics.output_tokens = message.usage.get("output_tokens", 0)
+                    metrics.cached_tokens = message.usage.get("cache_read_input_tokens", 0)
 
                 if message.total_cost_usd:
-                    cost_usd = message.total_cost_usd
+                    metrics.cost_usd = message.total_cost_usd
 
-                # Extract structured output if available
-                if hasattr(message, 'structured_output') and message.structured_output:
+                # Extract structured output if requested
+                if extract_structured and hasattr(message, 'structured_output') and message.structured_output:
                     structured_output = message.structured_output
-
-        metrics = {
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cached_tokens": cached_tokens,
-            "cost_usd": cost_usd,
-        }
 
         return full_result, structured_output, metrics
 

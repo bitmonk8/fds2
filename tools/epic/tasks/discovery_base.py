@@ -24,6 +24,7 @@ from typing import Optional
 from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus
 from ..documents import DocumentType, write_document, delete_document, read_document
+from ..constants import is_verification_success
 
 
 class DiscoveryTask(BaseTask):
@@ -34,6 +35,8 @@ class DiscoveryTask(BaseTask):
     - verify_model: str - Model shorthand for verification
     - document_type: str - DocumentType constant (NEW_FINDINGS or NEW_DESIGN)
     - task_verb: str - Verb for activity messages (e.g., "Exploring", "Researching")
+    - document_title: str - Title prefix for document (e.g., "Findings", "Design")
+    - structure_markers: tuple[str, ...] - Markers indicating proper structure
     """
 
     # Subclasses must override these
@@ -41,6 +44,8 @@ class DiscoveryTask(BaseTask):
     verify_model: str
     document_type: str
     task_verb: str
+    document_title: str = "Findings"  # Default for most discovery tasks
+    structure_markers: tuple[str, ...] = ("## Summary", "# Findings")
 
     async def execute(self) -> TaskExecutionResult:
         """Execute discovery task.
@@ -131,8 +136,7 @@ class DiscoveryTask(BaseTask):
                 result = await agent.query(verification_prompt)
 
             # Check response for approval
-            result_upper = result.upper()
-            if self._is_verified(result_upper):
+            if is_verification_success(result):
                 return True, None
             else:
                 # Extract concern from response
@@ -141,13 +145,6 @@ class DiscoveryTask(BaseTask):
 
         except Exception as e:
             return False, f"Verification failed: {e}"
-
-    def _is_verified(self, result_upper: str) -> bool:
-        """Check if verification response indicates approval.
-
-        Override in subclass for custom verification keywords.
-        """
-        return "VERIFIED" in result_upper
 
     @abstractmethod
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
@@ -174,9 +171,12 @@ class DiscoveryTask(BaseTask):
         """
         pass
 
-    @abstractmethod
     def _format_output(self, raw_output: str) -> str:
         """Format raw agent output into document structure.
+
+        Default implementation wraps raw output in document template if
+        it doesn't already have proper structure. Subclasses can override
+        for custom formatting.
 
         Args:
             raw_output: Raw text response from agent
@@ -184,7 +184,15 @@ class DiscoveryTask(BaseTask):
         Returns:
             Formatted document content
         """
-        pass
+        # If output already has proper structure, use as-is
+        if any(marker in raw_output for marker in self.structure_markers):
+            return raw_output
+
+        # Otherwise, wrap in template
+        return f"""# {self.document_title}: {self.task.description}
+
+{raw_output}
+"""
 
     def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
         """Format visible documents for inclusion in prompts."""

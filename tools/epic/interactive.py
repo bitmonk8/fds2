@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -92,83 +91,14 @@ async def run_interactive_capture(
 
     try:
         # Main conversation loop
-        while True:
-            # Show thinking indicator
-            with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
-                try:
-                    result = await agent.query(prompt)
-                except Exception as e:
-                    console.print(f"[red]Agent error: {e}[/red]")
-                    await agent.disconnect()
-                    return None
-                except KeyboardInterrupt:
-                    console.print("\n[yellow]Aborted by user.[/yellow]")
-                    await agent.disconnect()
-                    return None
-
-            result = result.strip()
-
-            # Check for finalization signal
-            if "READY_TO_FINALIZE" in result:
-                break
-
-            # Extract and display agent message
-            message = _parse_agent_message(result)
-            if message:
-                _display_agent_message(console, message)
-                conversation_history.append(f"Agent: {message}")
-
-                # Get user input
-                user_response = _get_user_input(console)
-                if user_response is None:  # User abort
-                    await agent.disconnect()
-                    return None
-
-                conversation_history.append(f"User: {user_response}")
-                prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
-            else:
-                # Unexpected format - show raw
-                _display_agent_message(console, result)
-                conversation_history.append(f"Agent: {result}")
-
-                user_response = _get_user_input(console)
-                if user_response is None:
-                    await agent.disconnect()
-                    return None
-
-                conversation_history.append(f"User: {user_response or 'Continue.'}")
-                prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
+        result = await _run_conversation_loop(agent, prompt, console, conversation_history)
+        if result is None:
+            return None
 
         # Finalization: generate document
-        console.print()
-        with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
-            try:
-                result = await agent.query(CAPTURE_FINALIZE)
-            except Exception as e:
-                console.print(f"[red]Agent error: {e}[/red]")
-                await agent.disconnect()
-                return None
-
-        result = result.strip()
-        doc_content, filename = _parse_document(result)
-
-        if not doc_content:
-            # Parsing failed - retry with explicit format reminder
-            console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
-            retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
-            try:
-                retry_result = await agent.query(retry_prompt)
-                doc_content, filename = _parse_document(retry_result.strip())
-            except (Exception, KeyboardInterrupt):
-                pass  # Fall through to generate default filename
-
-            if not doc_content:
-                # Still failed - use raw result but warn user
-                console.print("[yellow]Warning: Using raw response as document content.[/yellow]")
-                doc_content = result
-
-        if not filename:
-            filename = _generate_filename(initial_problem or "requirements")
+        doc_content, filename = await _generate_document(agent, console)
+        if doc_content is None:
+            return None
 
         # Document approval loop
         while True:
@@ -184,93 +114,26 @@ async def run_interactive_capture(
             if approval in ("yes", "y"):
                 break
 
-            # User rejected - enter refinement conversation loop
+            # User rejected - get feedback and refine
             console.print("[yellow]Please describe what needs to change:[/yellow]")
             feedback = _get_user_input(console)
             if feedback is None:
-                await agent.disconnect()
                 return None
             if not feedback:
                 continue  # No feedback given, show document again
 
-            # Start refinement conversation with CAPTURE_REFINE
-            prompt = CAPTURE_REFINE.format(user_feedback=feedback)
+            # Refinement conversation
+            refine_prompt = CAPTURE_REFINE.format(user_feedback=feedback)
+            result = await _run_conversation_loop(agent, refine_prompt, console, conversation_history)
+            if result is None:
+                return None
 
-            # Refinement conversation loop (same structure as main conversation)
-            while True:
-                with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
-                    try:
-                        result = await agent.query(prompt)
-                    except Exception as e:
-                        console.print(f"[red]Agent error: {e}[/red]")
-                        await agent.disconnect()
-                        return None
-                    except KeyboardInterrupt:
-                        console.print("\n[yellow]Aborted by user.[/yellow]")
-                        await agent.disconnect()
-                        return None
-
-                result = result.strip()
-
-                # Check for finalization signal
-                if "READY_TO_FINALIZE" in result:
-                    break
-
-                # Extract and display agent message
-                message = _parse_agent_message(result)
-                if message:
-                    _display_agent_message(console, message)
-
-                    user_response = _get_user_input(console)
-                    if user_response is None:
-                        await agent.disconnect()
-                        return None
-
-                    prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
-                else:
-                    _display_agent_message(console, result)
-
-                    user_response = _get_user_input(console)
-                    if user_response is None:
-                        await agent.disconnect()
-                        return None
-
-                    prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Continue.")
-
-            # Generate new document after refinement conversation
-            console.print()
-            with console.status("[cyan]Regenerating requirements document...[/cyan]", spinner="dots"):
-                try:
-                    result = await agent.query(CAPTURE_FINALIZE)
-                except Exception as e:
-                    console.print(f"[red]Agent error: {e}[/red]")
-                    await agent.disconnect()
-                    return None
-
-            result = result.strip()
-            new_doc_content, new_filename = _parse_document(result)
-
+            # Regenerate document
+            new_doc_content, new_filename = await _generate_document(agent, console)
             if new_doc_content:
                 doc_content = new_doc_content
                 if new_filename:
                     filename = new_filename
-            else:
-                # Parsing failed - log warning but don't save garbage
-                console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
-                # Retry once with explicit format reminder
-                retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
-                try:
-                    retry_result = await agent.query(retry_prompt)
-                    new_doc_content, new_filename = _parse_document(retry_result.strip())
-                    if new_doc_content:
-                        doc_content = new_doc_content
-                        if new_filename:
-                            filename = new_filename
-                    else:
-                        console.print("[red]Failed to parse document after retry. Please try again.[/red]")
-                except (Exception, KeyboardInterrupt):
-                    console.print("[red]Failed to regenerate document.[/red]")
-            # Loop back to show new document for approval
 
         # Extract problem description from document or conversation
         problem_description = initial_problem or _extract_title(doc_content)
@@ -315,6 +178,103 @@ async def run_interactive_capture(
         await agent.disconnect()
 
 
+async def _run_conversation_loop(
+    agent,
+    initial_prompt: str,
+    console: Console,
+    conversation_history: list[str],
+) -> Optional[bool]:
+    """Run conversation loop until READY_TO_FINALIZE or user abort.
+
+    Args:
+        agent: Connected agent instance
+        initial_prompt: First prompt to send
+        console: Rich console for output
+        conversation_history: List to append conversation entries to
+
+    Returns:
+        True if reached READY_TO_FINALIZE, None if user aborted
+    """
+    prompt = initial_prompt
+
+    while True:
+        # Show thinking indicator
+        with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
+            try:
+                result = await agent.query(prompt)
+            except Exception as e:
+                console.print(f"[red]Agent error: {e}[/red]")
+                return None
+            except KeyboardInterrupt:
+                console.print("\n[yellow]Aborted by user.[/yellow]")
+                return None
+
+        result = result.strip()
+
+        # Check for finalization signal
+        if "READY_TO_FINALIZE" in result:
+            return True
+
+        # Extract and display agent message
+        message = _parse_agent_message(result)
+        if message:
+            _display_agent_message(console, message)
+            conversation_history.append(f"Agent: {message}")
+        else:
+            _display_agent_message(console, result)
+            conversation_history.append(f"Agent: {result}")
+
+        # Get user input
+        user_response = _get_user_input(console)
+        if user_response is None:  # User abort
+            return None
+
+        conversation_history.append(f"User: {user_response or 'Continue.'}")
+        prompt = CAPTURE_FOLLOWUP.format(user_response=user_response or "Please proceed with what you have.")
+
+
+async def _generate_document(agent, console: Console) -> tuple[Optional[str], Optional[str]]:
+    """Generate requirements document from conversation.
+
+    Args:
+        agent: Connected agent instance
+        console: Rich console for output
+
+    Returns:
+        Tuple of (doc_content, filename), both may be None on failure
+    """
+    console.print()
+    with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
+        try:
+            result = await agent.query(CAPTURE_FINALIZE)
+        except Exception as e:
+            console.print(f"[red]Agent error: {e}[/red]")
+            return None, None
+
+    result = result.strip()
+    doc_content, filename = _parse_document(result)
+
+    if not doc_content:
+        # Parsing failed - retry with explicit format reminder
+        console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
+        retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
+        try:
+            retry_result = await agent.query(retry_prompt)
+            doc_content, filename = _parse_document(retry_result.strip())
+        except (Exception, KeyboardInterrupt):
+            pass  # Fall through to use raw result
+
+        if not doc_content:
+            # Still failed - use raw result but warn user
+            console.print("[yellow]Warning: Using raw response as document content.[/yellow]")
+            doc_content = result
+
+    if not filename:
+        filename = _generate_filename("requirements")
+
+    return doc_content, filename
+
+
 def _display_agent_message(console: Console, message: str) -> None:
     """Display an agent message with styling."""
     console.print()
@@ -357,7 +317,7 @@ def _display_document(console: Console, content: str, filename: str) -> None:
     console.print()
     console.print(Panel(
         Markdown(content),
-        title=f"[bold]Requirements Document[/bold]",
+        title="[bold]Requirements Document[/bold]",
         subtitle=f"[dim]{filename}[/dim]",
         border_style="magenta",
         expand=True,

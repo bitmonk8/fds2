@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -12,6 +10,8 @@ from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus, EPIC_LOCAL_DIR
 from ..documents import DocumentType, write_document
 from ..model_config import resolve_model
+from ..git_utils import run_command, git_stage_and_commit, git_rollback
+from ..constants import is_verification_success
 
 
 class ImplementationTask(BaseTask):
@@ -31,6 +31,13 @@ class ImplementationTask(BaseTask):
     """
 
     MAX_VERIFICATION_ATTEMPTS = 3
+    ESCALATION_THRESHOLD = 1
+
+    # Timeouts for commands (seconds)
+    BUILD_TIMEOUT = 120
+    VERIFY_TIMEOUT_BUILD = 300  # 5 minutes
+    VERIFY_TIMEOUT_LINT = 300   # 5 minutes
+    VERIFY_TIMEOUT_TEST = 600   # 10 minutes
 
     async def execute(self) -> TaskExecutionResult:
         """Execute implementation with verify/fix loop.
@@ -71,7 +78,6 @@ class ImplementationTask(BaseTask):
                         implementation_summary = await self._fix(build_error, implementation_summary, attempt)
                         continue
                     else:
-                        # Rollback and fail
                         self._rollback()
                         return TaskExecutionResult(
                             success=False,
@@ -90,7 +96,6 @@ class ImplementationTask(BaseTask):
                         implementation_summary = await self._fix(task_error, implementation_summary, attempt)
                         continue
                     else:
-                        # Rollback and fail
                         self._rollback()
                         return TaskExecutionResult(
                             success=False,
@@ -109,7 +114,6 @@ class ImplementationTask(BaseTask):
                         implementation_summary = await self._fix(project_error, implementation_summary, attempt)
                         continue
                     else:
-                        # Rollback and fail
                         self._rollback()
                         return TaskExecutionResult(
                             success=False,
@@ -158,16 +162,8 @@ class ImplementationTask(BaseTask):
 
     async def _analyze(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Analyze and document detailed solution."""
-        # Format visible documents
-        docs_section = ""
-        if visible_docs:
-            docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
-            for doc_name, doc_content in visible_docs.items():
-                docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
-
-        requirements_section = ""
-        if requirements:
-            requirements_section = f"\n\nREQUIREMENTS:\n{requirements}\n"
+        docs_section = self._format_docs_section(visible_docs)
+        requirements_section = f"\n\nREQUIREMENTS:\n{requirements}\n" if requirements else ""
 
         prompt = f"""Perform thorough analysis and document the detailed solution.
 
@@ -265,25 +261,16 @@ These discoveries were made during implementation and may require plan adjustmen
 
     def _quick_build(self) -> tuple[bool, Optional[str]]:
         """Run quick build check. Returns (success, error_message)."""
-        try:
-            result = subprocess.run(
-                ["python", "please.py", "build"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-                timeout=120,
-            )
+        result = run_command(
+            ["python", "please.py", "build"],
+            cwd=self.project_root,
+            timeout=self.BUILD_TIMEOUT,
+            log_fn=self.emitter.subprocess_completed,
+        )
 
-            if result.returncode != 0:
-                error = result.stderr or result.stdout
-                return False, error
-
+        if result.success:
             return True, None
-
-        except subprocess.TimeoutExpired:
-            return False, "Build timed out after 120 seconds"
-        except Exception as e:
-            return False, f"Build command failed: {e}"
+        return False, result.output
 
     async def _verify_task(self, requirements: str, implementation_summary: str) -> tuple[bool, Optional[str]]:
         """Verify task requirements are satisfied.
@@ -336,15 +323,10 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         async with self.agent_factory.create_agent(model=resolve_model("opus")) as agent:
             result = await agent.query(prompt)
 
-        if "VERIFIED" in result.upper():
+        if is_verification_success(result):
             return True, None
         else:
             return False, result
-
-    # Timeouts for project verification commands (seconds)
-    VERIFY_TIMEOUT_BUILD = 300  # 5 minutes
-    VERIFY_TIMEOUT_LINT = 300   # 5 minutes
-    VERIFY_TIMEOUT_TEST = 600   # 10 minutes
 
     def _verify_project(self) -> tuple[bool, Optional[str]]:
         """Run project verification: build, lint, test."""
@@ -357,24 +339,16 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         for name, cmd, timeout in commands:
             self.emitter.log_message("DEBUG", f"Running {name} verification...")
 
-            try:
-                result = subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    text=True,
-                    cwd=self.project_root,
-                    timeout=timeout,
-                )
-            except subprocess.TimeoutExpired:
-                self.emitter.log_message("DEBUG", f"{name} verification timed out")
-                return False, f"{name} timed out after {timeout} seconds"
+            result = run_command(
+                cmd,
+                cwd=self.project_root,
+                timeout=timeout,
+                log_fn=self.emitter.subprocess_completed,
+            )
 
-            self.emitter.subprocess_completed(cmd, result.returncode, result.stdout, result.stderr)
-
-            if result.returncode != 0:
+            if not result.success:
                 self.emitter.log_message("DEBUG", f"{name} verification failed")
-                error = f"{name} failed:\n{result.stdout}\n{result.stderr}"
-                return False, error
+                return False, f"{name} failed:\n{result.output}"
 
             self.emitter.log_message("DEBUG", f"{name} verification passed")
 
@@ -384,7 +358,7 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         """Fix verification failures with adaptive model escalation.
 
         Uses fresh session per fix to avoid accumulated bias from prior attempts.
-        Escalates to Opus after first failed attempt (threshold=1).
+        Escalates to Opus after first failed attempt.
 
         Args:
             failure_details: Error messages and failure information
@@ -394,9 +368,7 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         Returns:
             Updated implementation summary
         """
-        # Adaptive model selection: Sonnet for first attempt, Opus for subsequent
-        ESCALATION_THRESHOLD = 1
-        model = "opus" if attempt > ESCALATION_THRESHOLD else "sonnet"
+        model = "opus" if attempt > self.ESCALATION_THRESHOLD else "sonnet"
 
         if model == "opus":
             self.emitter.log_message("INFO",
@@ -482,61 +454,18 @@ COMMIT_MESSAGE:
     def _perform_commit(self, message: str) -> str:
         """Stage all changes and commit. Returns commit hash."""
         self.emitter.log_message("DEBUG", "Staging all changes...")
-
-        # Stage all changes
-        result = subprocess.run(
-            ["git", "add", "-A"],
-            capture_output=True,
-            text=True,
-            cwd=self.project_root,
-        )
-        self.emitter.subprocess_completed(["git", "add", "-A"], result.returncode, result.stdout, result.stderr)
-
-        if result.returncode != 0:
-            raise RuntimeError(f"git add failed: {result.stderr}")
-
-        # Check if there are changes to commit
-        result = subprocess.run(
-            ["git", "diff", "--cached", "--quiet"],
-            capture_output=True,
-            text=True,
-            cwd=self.project_root,
-        )
-
-        if result.returncode == 0:
-            # No changes staged - Claude Code may have already committed
-            self.emitter.log_message("DEBUG", "No staged changes, getting current HEAD")
-            result = subprocess.run(
-                ["git", "rev-parse", "HEAD"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-            return result.stdout.strip()
-
-        # Commit
-        self.emitter.log_message("DEBUG", "Committing changes...")
         self.emitter.log_message("INFO", f"Commit message:\n{message}")
 
-        result = subprocess.run(
-            ["git", "commit", "-m", message],
-            capture_output=True,
-            text=True,
-            cwd=self.project_root,
+        success, commit_hash, error = git_stage_and_commit(
+            "-A",
+            message,
+            self.project_root,
+            log_fn=self.emitter.subprocess_completed,
         )
-        self.emitter.subprocess_completed(["git", "commit", "-m", "..."], result.returncode, result.stdout, result.stderr)
 
-        if result.returncode != 0:
-            raise RuntimeError(f"git commit failed: {result.stderr}")
+        if not success:
+            raise RuntimeError(error)
 
-        # Get commit hash
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=self.project_root,
-        )
-        commit_hash = result.stdout.strip()
         self.emitter.log_message("DEBUG", f"Commit created: {commit_hash}")
         return commit_hash
 
@@ -544,29 +473,13 @@ COMMIT_MESSAGE:
         """Rollback uncommitted changes."""
         self.emitter.activity_update("Rolling back uncommitted changes...")
 
-        # Discard all changes to tracked files
-        result = subprocess.run(
-            ["git", "checkout", "."],
-            capture_output=True,
-            text=True,
-            cwd=self.project_root,
+        success, error = git_rollback(
+            self.project_root,
+            log_fn=self.emitter.subprocess_completed,
         )
-        self.emitter.subprocess_completed(["git", "checkout", "."], result.returncode, result.stdout, result.stderr)
 
-        if result.returncode != 0:
-            self.emitter.log_message("WARNING", f"git checkout failed: {result.stderr}")
-
-        # Remove untracked files
-        result = subprocess.run(
-            ["git", "clean", "-fd"],
-            capture_output=True,
-            text=True,
-            cwd=self.project_root,
-        )
-        self.emitter.subprocess_completed(["git", "clean", "-fd"], result.returncode, result.stdout, result.stderr)
-
-        if result.returncode != 0:
-            self.emitter.log_message("WARNING", f"git clean failed: {result.stderr}")
+        if not success:
+            self.emitter.log_message("WARNING", error)
 
         self.emitter.activity_update("Rollback complete")
 
@@ -575,3 +488,13 @@ COMMIT_MESSAGE:
         from ..documents import get_document_path
         findings_path = get_document_path(self.project_root, self.task, DocumentType.NEW_FINDINGS)
         return findings_path.exists()
+
+    def _format_docs_section(self, visible_docs: dict[str, str]) -> str:
+        """Format visible documents for prompt."""
+        if not visible_docs:
+            return ""
+
+        docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
+        for doc_name, doc_content in visible_docs.items():
+            docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
+        return docs_section

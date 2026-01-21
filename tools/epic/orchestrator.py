@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +23,7 @@ from .state import (
     REQUIREMENTS_PATH,
     EPIC_DIR,
 )
+from .git_utils import git_stage_and_commit
 from .documents import (
     has_new_findings,
     cleanup_all_documents,
@@ -333,13 +333,22 @@ class Orchestrator:
 
                 # Execute task
                 task_start = datetime.now()
+
+                # Compute sibling index and total from parent's children
+                sibling_index, sibling_total = 0, 1
+                if task.parent_id:
+                    parent = state.tasks.get(task.parent_id)
+                    if parent and task.id in parent.children:
+                        sibling_index = parent.children.index(task.id)
+                        sibling_total = len(parent.children)
+
                 self.emitter.task_started(
                     task_id=task.id,
                     parent_task_id=task.parent_id,
                     task_type=task.type.value,
                     description=task.description,
-                    index=0,  # Index within siblings (could compute from parent.children)
-                    total=1,  # Total siblings (could compute from parent.children)
+                    index=sibling_index,
+                    total=sibling_total,
                 )
                 self.emitter.activity_update(f"Executing: {task.description}")
                 self.emitter.log_message("DEBUG", f"Starting task {task.id}: {task.description}")
@@ -416,9 +425,17 @@ class Orchestrator:
                     # Continue loop to retry task or process other tasks
                     continue
 
-            # All tasks completed
+            # All tasks processed - check for failures
             state.current_task_id = None
             save_state(state, self.project_root)
+
+            # Check if any tasks failed (shouldn't happen - failures trigger replan or raise)
+            failed_tasks = [t for t in state.tasks.values() if t.status == TaskStatus.FAILED]
+            if failed_tasks:
+                failed_descriptions = [t.description for t in failed_tasks[:3]]
+                raise OrchestratorError(
+                    f"Epic completed with {len(failed_tasks)} failed task(s): {failed_descriptions}"
+                )
 
             # Final cleanup commit
             await self._final_cleanup(state)
@@ -624,56 +641,20 @@ class Orchestrator:
     async def _commit_task_state(self, state: EpicState, task: Task, success: bool) -> None:
         """Commit task state and findings (even on failure)."""
         try:
-            # Stage .epic directory (state + documents)
-            result = subprocess.run(
-                ["git", "add", f"{EPIC_DIR}/"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-            self.emitter.subprocess_completed(
-                ["git", "add", f"{EPIC_DIR}/"],
-                result.returncode,
-                result.stdout,
-                result.stderr,
-            )
-
-            if result.returncode != 0:
-                self.emitter.log_message("WARNING", f"git add failed: {result.stderr}")
-                return
-
-            # Check if there are changes to commit
-            result = subprocess.run(
-                ["git", "diff", "--cached", "--quiet"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-
-            if result.returncode == 0:
-                # No changes
-                self.emitter.log_message("DEBUG", "No state changes to commit")
-                return
-
-            # Commit
             status_str = "completed" if success else "failed"
             commit_message = f"epic: task {status_str} - {task.description}"
 
-            result = subprocess.run(
-                ["git", "commit", "-m", commit_message],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-            self.emitter.subprocess_completed(
-                ["git", "commit", "-m", "..."],
-                result.returncode,
-                result.stdout,
-                result.stderr,
+            success_commit, _, error = git_stage_and_commit(
+                f"{EPIC_DIR}/",
+                commit_message,
+                self.project_root,
+                log_fn=self.emitter.subprocess_completed,
             )
 
-            if result.returncode != 0:
-                self.emitter.log_message("WARNING", f"git commit failed: {result.stderr}")
+            if not success_commit and error:
+                self.emitter.log_message("WARNING", error)
+            elif success_commit:
+                self.emitter.log_message("DEBUG", "Task state committed")
 
         except Exception as e:
             self.emitter.log_message("WARNING", f"Failed to commit task state: {e}")
@@ -690,41 +671,17 @@ class Orchestrator:
             cleanup_state_file(self.project_root)
 
             # Commit cleanup
-            result = subprocess.run(
-                ["git", "add", "-A"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-
-            if result.returncode != 0:
-                self.emitter.log_message("WARNING", f"git add failed: {result.stderr}")
-                return
-
-            # Check if there are changes
-            result = subprocess.run(
-                ["git", "diff", "--cached", "--quiet"],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
-            )
-
-            if result.returncode == 0:
-                self.emitter.log_message("DEBUG", "No cleanup changes to commit")
-                return
-
-            # Commit
             commit_message = "epic: cleanup - remove epic documents"
 
-            result = subprocess.run(
-                ["git", "commit", "-m", commit_message],
-                capture_output=True,
-                text=True,
-                cwd=self.project_root,
+            success, _, error = git_stage_and_commit(
+                "-A",
+                commit_message,
+                self.project_root,
+                log_fn=self.emitter.subprocess_completed,
             )
 
-            if result.returncode != 0:
-                self.emitter.log_message("WARNING", f"git commit failed: {result.stderr}")
+            if not success and error:
+                self.emitter.log_message("WARNING", error)
 
         except Exception as e:
             self.emitter.log_message("WARNING", f"Final cleanup failed: {e}")

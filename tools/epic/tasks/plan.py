@@ -34,15 +34,13 @@ from ..documents import (
 )
 from ..model_config import resolve_model
 from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
-
-
-# Convergence limits
-MAX_VERIFICATION_ATTEMPTS = 10
-MAX_REPLAN_PER_EPIC = 50
-
-# Oscillation detection
-OSCILLATION_WINDOW = 3
-OSCILLATION_SIMILARITY_THRESHOLD = 0.7
+from ..constants import (
+    MAX_VERIFICATION_ATTEMPTS,
+    MAX_REPLAN_PER_EPIC,
+    OSCILLATION_WINDOW,
+    SIMILARITY_THRESHOLD,
+    is_verification_success,
+)
 
 
 class PlanTaskError(Exception):
@@ -199,8 +197,7 @@ class PlanTask(BaseTask):
                 result = await agent.query(prompt)
 
             # Parse verification result
-            result_upper = result.upper()
-            if "PLAN_VERIFIED" in result_upper or "VERIFIED" in result_upper:
+            if is_verification_success(result):
                 return True, None
             else:
                 # Extract rejection reason
@@ -749,4 +746,4 @@ Please address the issues noted above in your new plan."""
             mod_sim * max(len(mod1), len(mod2))
         ) / total_items if total_items > 0 else 0.0
 
-        return weighted_sim >= OSCILLATION_SIMILARITY_THRESHOLD
+        return weighted_sim >= SIMILARITY_THRESHOLD

@@ -18,6 +18,8 @@ class DesignTask(DiscoveryTask):
     verify_model = "opus"
     document_type = DocumentType.NEW_DESIGN
     task_verb = "Designing"
+    document_title = "Design"
+    structure_markers = ("## Approach", "# Design")
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for design session."""
@@ -97,16 +99,4 @@ DETAILS: <brief confirmation>
 If design has issues:
 DESIGN_ISSUES: <specific problem>
 NEEDED: <what needs to be addressed>
-"""
-
-    def _format_output(self, raw_output: str) -> str:
-        """Format design into NEW_DESIGN.md structure."""
-        # If design already has proper structure, use as-is
-        if "## Approach" in raw_output or "# Design" in raw_output:
-            return raw_output
-
-        # Otherwise, wrap in template
-        return f"""# Design: {self.task.description}
-
-{raw_output}
 """
