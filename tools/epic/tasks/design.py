@@ -15,7 +15,7 @@ class DesignTask(DiscoveryTask):
     """
 
     execute_model = "opus"
-    verify_model = "opus"
+    verification_model = "opus"
     document_type = DocumentType.NEW_DESIGN
     task_verb = "Designing"
     document_title = "Design"

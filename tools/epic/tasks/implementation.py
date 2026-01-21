@@ -45,7 +45,7 @@ class ImplementationTask(BaseTask):
         Returns TaskExecutionResult with:
         - success: True if implementation completed
         - status: COMPLETED, FAILED
-        - findings_produced: True if NEW_FINDINGS.md created
+        - documents_produced: True if NEW_FINDINGS.md created
         - error_message: Error description if failed
         """
         try:
@@ -101,12 +101,12 @@ class ImplementationTask(BaseTask):
             self.emitter.activity_update(f"Committed: {commit_hash[:8]}")
 
             # Check if findings were produced during implementation
-            findings_produced = self._check_for_findings()
+            documents_produced = self._check_for_findings()
 
             return TaskExecutionResult(
                 success=True,
                 status=TaskStatus.COMPLETED,
-                findings_produced=findings_produced,
+                documents_produced=documents_produced,
             )
 
         except Exception as e:
@@ -115,7 +115,7 @@ class ImplementationTask(BaseTask):
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
-                findings_produced=False,
+                documents_produced=False,
                 error_message=str(e),
             )
 
@@ -219,7 +219,7 @@ class ImplementationTask(BaseTask):
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
-                findings_produced=False,
+                documents_produced=False,
                 error_message=f"{step_name} failed after {attempt} attempts: {error}",
             ), None
 

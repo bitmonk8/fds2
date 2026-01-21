@@ -32,7 +32,7 @@ class DiscoveryTask(BaseTask):
 
     Subclasses must define:
     - execute_model: str - Model shorthand for execution ("sonnet", "opus", "haiku")
-    - verify_model: str - Model shorthand for verification
+    - verification_model: str - Model shorthand for verification
     - document_type: str - DocumentType constant (NEW_FINDINGS or NEW_DESIGN)
     - task_verb: str - Verb for activity messages (e.g., "Exploring", "Researching")
     - document_title: str - Title prefix for document (e.g., "Findings", "Design")
@@ -41,7 +41,7 @@ class DiscoveryTask(BaseTask):
 
     # Subclasses must override these
     execute_model: str
-    verify_model: str
+    verification_model: str
     document_type: str
     task_verb: str
     document_title: str = "Findings"  # Default for most discovery tasks
@@ -53,7 +53,7 @@ class DiscoveryTask(BaseTask):
         Returns TaskExecutionResult with:
         - success: True if task completed successfully
         - status: COMPLETED or FAILED
-        - findings_produced: True if document was written
+        - documents_produced: True if document was written
         - error_message: Error description if failed
         """
         try:
@@ -71,7 +71,7 @@ class DiscoveryTask(BaseTask):
                 result = await agent.query(prompt)
 
             # Write document first (before verification)
-            output_content = self._format_output(result)
+            output_content = self._extract_document_content(result)
             write_document(
                 self.project_root,
                 self.task,
@@ -82,19 +82,19 @@ class DiscoveryTask(BaseTask):
             # Verify output
             verify_success, verify_error = await self.verify()
             if not verify_success:
-                # Delete incomplete output
-                delete_document(self.project_root, self.task, self.document_type)
+                # Keep partial findings for planner to react to (don't delete)
+                # The document may contain useful partial information
                 return TaskExecutionResult(
                     success=False,
                     status=TaskStatus.FAILED,
-                    findings_produced=False,
+                    documents_produced=True,  # Document exists, even if incomplete
                     error_message=verify_error,
                 )
 
             return TaskExecutionResult(
                 success=True,
                 status=TaskStatus.COMPLETED,
-                findings_produced=True,
+                documents_produced=True,
             )
 
         except Exception as e:
@@ -102,7 +102,7 @@ class DiscoveryTask(BaseTask):
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
-                findings_produced=False,
+                documents_produced=False,
                 error_message=str(e),
             )
 
@@ -129,7 +129,7 @@ class DiscoveryTask(BaseTask):
 
             # Ask agent to review with structured output (fresh session for objective evaluation)
             async with self.agent_factory.create_agent(
-                model=self.verify_model,
+                model=self.verification_model,
                 output_format=get_verification_output_format(),
             ) as agent:
                 result = await agent.query_structured(verification_prompt)
@@ -169,18 +169,21 @@ class DiscoveryTask(BaseTask):
         """
         pass
 
-    def _format_output(self, raw_output: str) -> str:
-        """Format raw agent output for document storage.
+    def _extract_document_content(self, raw_output: str) -> str:
+        """Extract document content from agent output.
 
-        Returns the raw output as-is without auto-wrapping.
+        Default implementation returns raw output unchanged.
         The LLM is expected to produce properly structured output
         following the format specified in the prompt.
+
+        Subclasses may override to extract specific sections or
+        apply formatting to the agent response.
 
         Args:
             raw_output: Raw text response from agent
 
         Returns:
-            Document content (unchanged from input)
+            Document content for storage
         """
         return raw_output
 

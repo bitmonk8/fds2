@@ -15,7 +15,7 @@ class ExploreTask(DiscoveryTask):
     """
 
     execute_model = "sonnet"
-    verify_model = "sonnet"
+    verification_model = "sonnet"
     document_type = DocumentType.NEW_FINDINGS
     task_verb = "Exploring"
     document_title = "Findings"

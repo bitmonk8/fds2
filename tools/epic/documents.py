@@ -257,33 +257,3 @@ def create_task_document_path(state: EpicState, task: Task) -> str:
         return "/".join(path_parts)
 
     return "root"
-
-
-def format_findings_template(task_description: str) -> str:
-    """Generate FINDINGS.md template."""
-    return f"""# Findings: {task_description}
-
-## Summary
-[1-2 sentence summary of key findings]
-
-## Details
-[Structured findings from investigation]
-
-## Implications
-[How these findings affect the plan or implementation]
-"""
-
-
-def format_design_template(task_description: str) -> str:
-    """Generate DESIGN.md template."""
-    return f"""# Design: {task_description}
-
-## Approach
-[High-level approach and strategy]
-
-## Rationale
-[Why this approach was chosen, trade-offs considered]
-
-## Tasks
-[Implementation tasks required by this design]
-"""

@@ -23,6 +23,7 @@ REQUIREMENTS_PATH = f"{EPIC_DIR}/REQUIREMENTS.md"
 
 class TaskType(Enum):
     """Task type determines execution behavior and verification."""
+    GROUP = "GROUP"  # Container task for organizing children (never executes)
     EXPLORE = "EXPLORE"
     RESEARCH = "RESEARCH"
     DESIGN = "DESIGN"
@@ -49,7 +50,7 @@ class Task:
     children: list[str]
     document_path: str
     verification_criteria: list[str]
-    findings_produced: bool
+    documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
     retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
@@ -69,7 +70,7 @@ class Task:
             "children": self.children,
             "document_path": self.document_path,
             "verification_criteria": self.verification_criteria,
-            "findings_produced": self.findings_produced,
+            "documents_produced": self.documents_produced,
             "retry_count": self.retry_count,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -96,7 +97,8 @@ class Task:
             children=data.get("children", []),
             document_path=data["document_path"],
             verification_criteria=data.get("verification_criteria", []),
-            findings_produced=data.get("findings_produced", False),
+            # Backward compat: old state files use findings_produced
+            documents_produced=data.get("documents_produced", data.get("findings_produced", False)),
             retry_count=data.get("retry_count", 0),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),
@@ -115,7 +117,7 @@ class Task:
 class EpicState:
     """Epic execution state with task tree."""
     schema_version: int
-    task_id: str  # Epic run ID (matches NEW_EPIC.md spec)
+    epic_run_id: str  # Unique identifier for this epic execution
     requirements_path: str
     tasks: dict[str, Task]
     root_task_id: str
@@ -129,7 +131,7 @@ class EpicState:
     def to_dict(self) -> dict:
         return {
             "schema_version": self.schema_version,
-            "task_id": self.task_id,
+            "epic_run_id": self.epic_run_id,
             "requirements_path": self.requirements_path,
             "tasks": {task_id: task.to_dict() for task_id, task in self.tasks.items()},
             "root_task_id": self.root_task_id,
@@ -150,7 +152,7 @@ class EpicState:
         agent_metrics_data = data.get("agent_metrics", {})
         return cls(
             schema_version=data["schema_version"],
-            task_id=data["task_id"],
+            epic_run_id=data.get("epic_run_id", data.get("task_id", "")),  # Backward compat
             requirements_path=data["requirements_path"],
             tasks=tasks,
             root_task_id=data["root_task_id"],
@@ -198,9 +200,14 @@ class EpicState:
         return [self.tasks[child_id] for child_id in task.children if child_id in self.tasks]
 
     def get_next_pending_task(self) -> Optional[Task]:
-        """Get next pending task in depth-first order."""
+        """Get next pending task in depth-first order.
+
+        GROUP tasks are skipped as they don't execute directly - they
+        complete automatically when all children complete.
+        """
         def _traverse(task: Task) -> Optional[Task]:
-            if task.status == TaskStatus.PENDING:
+            # Skip GROUP tasks - they complete via children, not direct execution
+            if task.status == TaskStatus.PENDING and task.type != TaskType.GROUP:
                 return task
             for child_id in task.children:
                 child = self.tasks.get(child_id)
@@ -213,8 +220,36 @@ class EpicState:
         root = self.get_root_task()
         return _traverse(root)
 
+    def complete_finished_group_tasks(self) -> list[Task]:
+        """Mark GROUP tasks as COMPLETED when all children are done.
 
-CURRENT_SCHEMA_VERSION = 5
+        Returns list of GROUP tasks that were completed.
+        """
+        completed = []
+
+        def _check_group(task: Task) -> None:
+            if task.type != TaskType.GROUP or task.status != TaskStatus.PENDING:
+                return
+
+            # Check all children recursively first
+            for child_id in task.children:
+                child = self.tasks.get(child_id)
+                if child:
+                    _check_group(child)
+
+            # Now check if all children are completed
+            children = self.get_children(task)
+            if children and all(c.status == TaskStatus.COMPLETED for c in children):
+                task.status = TaskStatus.COMPLETED
+                task.update_timestamp()
+                completed.append(task)
+
+        root = self.get_root_task()
+        _check_group(root)
+        return completed
+
+
+CURRENT_SCHEMA_VERSION = 6
 
 
 def get_epic_dir(project_root: Path) -> Path:

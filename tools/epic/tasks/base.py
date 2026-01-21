@@ -17,7 +17,7 @@ class TaskExecutionResult:
     """Result of task execution."""
     success: bool
     status: TaskStatus
-    findings_produced: bool
+    documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
     error_message: Optional[str] = None
 
 
@@ -45,7 +45,7 @@ class BaseTask(ABC):
         Returns TaskExecutionResult with:
         - success: True if task completed successfully
         - status: Final task status (COMPLETED, FAILED)
-        - findings_produced: True if NEW_*.md files were created
+        - documents_produced: True if NEW_*.md files were created
         - error_message: Optional error description if failed
         """
         pass

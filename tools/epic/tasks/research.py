@@ -15,7 +15,7 @@ class ResearchTask(DiscoveryTask):
     """
 
     execute_model = "haiku"
-    verify_model = "haiku"
+    verification_model = "haiku"
     document_type = DocumentType.NEW_FINDINGS
     task_verb = "Researching"
     document_title = "Findings"

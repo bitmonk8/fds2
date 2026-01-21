@@ -29,10 +29,11 @@ Epic operationalizes this through:
 
 ### Task Types
 
-Five task types replace traditional phase-based execution:
+Six task types provide different execution behaviors:
 
 | Task Type | Purpose | Produces | Receives |
 |-----------|---------|----------|----------|
+| **Group** | Container for organizing child tasks | Nothing (never executes) | N/A |
 | **Explore** | Extract codebase information using Claude Code tools | `NEW_FINDINGS.md` | Requirements + ancestor docs |
 | **Research** | Gather external information via Perplexity MCP | `NEW_FINDINGS.md` | Requirements + ancestor docs |
 | **Design** | Synthesize findings into implementation approach | `NEW_DESIGN.md` | Requirements + ancestor docs |
@@ -497,7 +498,7 @@ State file (`state.json`) tracks:
 - Token usage metrics
 - Replan count
 
-**Schema version**: Current version is 4. Incompatible versions fail with clear error.
+**Schema version**: Current version is 6. Incompatible versions fail with clear error.
 
 ## Troubleshooting
 

@@ -214,14 +214,14 @@ class Orchestrator:
         root_task_id = str(uuid.uuid4())
         root_task = Task(
             id=root_task_id,
-            type=TaskType.DESIGN,  # Root is conceptually a design task
+            type=TaskType.GROUP,  # Container for organizing children (never executes)
             description=problem_description,
             status=TaskStatus.PENDING,
             parent_id=None,
             children=[],
             document_path="root",
             verification_criteria=[],
-            findings_produced=False,
+            documents_produced=False,
         )
 
         # Create initial explore task
@@ -235,7 +235,7 @@ class Orchestrator:
             children=[],
             document_path="root/subtask-1",
             verification_criteria=["Relevant files identified", "Existing patterns documented"],
-            findings_produced=False,
+            documents_produced=False,
         )
 
         # Create initial research task (gather external information)
@@ -249,7 +249,7 @@ class Orchestrator:
             children=[],
             document_path="root/subtask-2",
             verification_criteria=["Relevant documentation gathered", "Best practices identified"],
-            findings_produced=False,
+            documents_produced=False,
         )
 
         # Create initial design task (runs after explore and research complete)
@@ -263,7 +263,7 @@ class Orchestrator:
             children=[],
             document_path="root/subtask-3",
             verification_criteria=["Approach is sound", "Implementation tasks are clear"],
-            findings_produced=False,
+            documents_produced=False,
         )
 
         # Create initial plan task (after discovery sequence completes)
@@ -277,7 +277,7 @@ class Orchestrator:
             children=[],
             document_path="root/subtask-4",
             verification_criteria=[],
-            findings_produced=False,
+            documents_produced=False,
         )
 
         # Link tasks
@@ -286,7 +286,7 @@ class Orchestrator:
         # Create state
         state = EpicState(
             schema_version=CURRENT_SCHEMA_VERSION,
-            task_id=str(uuid.uuid4()),
+            epic_run_id=str(uuid.uuid4()),
             requirements_path=REQUIREMENTS_PATH,
             tasks={
                 root_task_id: root_task,
@@ -361,7 +361,7 @@ class Orchestrator:
 
                     # Update task status
                     task.status = result.status
-                    task.findings_produced = result.findings_produced
+                    task.documents_produced = result.documents_produced
 
                     if not result.success:
                         self.emitter.log_message("ERROR", f"Task failed: {result.error_message}")
@@ -384,9 +384,14 @@ class Orchestrator:
                     # Commit task state (findings preserved)
                     await self._commit_task_state(state, task, success=True)
 
+                    # Complete any GROUP tasks whose children are all done
+                    completed_groups = state.complete_finished_group_tasks()
+                    for group in completed_groups:
+                        self.emitter.log_message("DEBUG", f"GROUP task completed: {group.description}")
+
                     # Check for new findings and trigger replanning if needed
                     if has_new_findings(self.project_root, task):
-                        task.findings_produced = True
+                        task.documents_produced = True
                         save_state(state, self.project_root)
 
                         self.emitter.activity_update("New findings detected, replanning...")
@@ -534,7 +539,7 @@ class Orchestrator:
             children=[],
             document_path="",  # Will be computed below
             verification_criteria=[],
-            findings_produced=False,
+            documents_produced=False,
         )
 
         # Add to state and parent's children after trigger task

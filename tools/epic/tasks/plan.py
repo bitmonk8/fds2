@@ -37,7 +37,6 @@ from ..constants import (
     MAX_VERIFICATION_ATTEMPTS,
     MAX_REPLAN_PER_EPIC,
     OSCILLATION_WINDOW,
-    SIMILARITY_THRESHOLD,
     get_verification_output_format,
     parse_verification_result,
 )
@@ -95,7 +94,7 @@ class PlanTask(BaseTask):
         Returns TaskExecutionResult with:
         - success: True if planning completed and verified
         - status: COMPLETED or FAILED
-        - findings_produced: False (PLAN tasks don't produce findings)
+        - documents_produced: False (PLAN tasks don't produce documents)
         - error_message: Error description if failed
         """
         try:
@@ -150,7 +149,7 @@ class PlanTask(BaseTask):
                     return TaskExecutionResult(
                         success=True,
                         status=TaskStatus.COMPLETED,
-                        findings_produced=False,
+                        documents_produced=False,
                     )
                 else:
                     # Store rejection for retry context (persisted for resume)
@@ -172,7 +171,7 @@ class PlanTask(BaseTask):
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
-                findings_produced=False,
+                documents_produced=False,
                 error_message=str(e),
             )
         except Exception as e:
@@ -180,7 +179,7 @@ class PlanTask(BaseTask):
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
-                findings_produced=False,
+                documents_produced=False,
                 error_message=str(e),
             )
 
@@ -474,7 +473,7 @@ Please address the issues noted above in your new plan."""
 
             # Validate task type
             task_type = add_spec["type"]
-            valid_types = ["EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"]
+            valid_types = ["GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"]
             if task_type not in valid_types:
                 raise PlanTaskError(f"Invalid task type: {task_type}")
 
@@ -695,7 +694,7 @@ Please address the issues noted above in your new plan."""
             children=[],
             document_path="",
             verification_criteria=verification_criteria,
-            findings_produced=False,
+            documents_produced=False,
         )
 
         self.state.tasks[task_id] = task
@@ -727,57 +726,27 @@ Please address the issues noted above in your new plan."""
     def _outputs_similar(self, out1: dict[str, Any], out2: dict[str, Any]) -> bool:
         """Check if two plan outputs are similar (oscillation indicator).
 
-        Compares actual content of modifications, not just counts.
-        Two plans are similar if they have high overlap in:
-        - Task types and descriptions being added
-        - Task IDs being removed
-        - Task IDs being modified
+        Uses hash comparison of modification signatures for simplicity.
         """
-        m1 = out1.get("modifications", {})
-        m2 = out2.get("modifications", {})
+        return self._plan_signature(out1) == self._plan_signature(out2)
 
-        # Extract comparable signatures for added tasks (type + description prefix)
-        def add_signatures(mods: dict) -> set[str]:
-            return {
-                f"{t.get('type', '')}:{t.get('description', '')[:50]}"
-                for t in mods.get("add_tasks", [])
-            }
+    def _plan_signature(self, output: dict[str, Any]) -> str:
+        """Generate a comparable signature for a plan output.
 
-        # Extract task IDs for removals and modifications
-        def remove_ids(mods: dict) -> set[str]:
-            return set(mods.get("remove_tasks", []))
+        Returns a string hash of the plan's modifications that can be
+        compared for equality to detect oscillation.
+        """
+        mods = output.get("modifications", {})
 
-        def modify_ids(mods: dict) -> set[str]:
-            return {m.get("task_id", "") for m in mods.get("modify_tasks", [])}
+        # Build sorted signature components
+        add_sigs = sorted(
+            f"{t.get('type', '')}:{t.get('description', '')[:50]}"
+            for t in mods.get("add_tasks", [])
+        )
+        remove_sigs = sorted(mods.get("remove_tasks", []))
+        modify_sigs = sorted(
+            m.get("task_id", "") for m in mods.get("modify_tasks", [])
+        )
 
-        add1, add2 = add_signatures(m1), add_signatures(m2)
-        rem1, rem2 = remove_ids(m1), remove_ids(m2)
-        mod1, mod2 = modify_ids(m1), modify_ids(m2)
-
-        # No-op plans don't indicate oscillation
-        total1 = len(add1) + len(rem1) + len(mod1)
-        total2 = len(add2) + len(rem2) + len(mod2)
-        if total1 == 0 or total2 == 0:
-            return False
-
-        # Calculate Jaccard similarity for each category
-        def jaccard(s1: set, s2: set) -> float:
-            if not s1 and not s2:
-                return 1.0  # Both empty = identical
-            if not s1 or not s2:
-                return 0.0  # One empty, one not = different
-            return len(s1 & s2) / len(s1 | s2)
-
-        add_sim = jaccard(add1, add2)
-        rem_sim = jaccard(rem1, rem2)
-        mod_sim = jaccard(mod1, mod2)
-
-        # Weight by category size
-        total_items = max(total1, total2)
-        weighted_sim = (
-            add_sim * max(len(add1), len(add2)) +
-            rem_sim * max(len(rem1), len(rem2)) +
-            mod_sim * max(len(mod1), len(mod2))
-        ) / total_items if total_items > 0 else 0.0
-
-        return weighted_sim >= SIMILARITY_THRESHOLD
+        # Combine into single comparable string
+        return f"add:{add_sigs}|rem:{remove_sigs}|mod:{modify_sigs}"

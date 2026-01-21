@@ -213,6 +213,7 @@ Your job is to determine how to update the task tree based on the current state 
 Tasks execute depth-first: complete entire subtree before moving to siblings.
 
 Task Types:
+- GROUP: Container for organizing child tasks (never executes directly).
 - EXPLORE: Codebase investigation. Produces FINDINGS.md.
 - RESEARCH: External information gathering via Perplexity. Produces FINDINGS.md.
 - DESIGN: Synthesize findings into approach. Produces DESIGN.md.
@@ -261,7 +262,7 @@ Produce a plan with:
 
 3. **Modifications**:
    - add_tasks: Array of {{parent_id, type, description, verification_criteria}}
-     - type must be: "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
+     - type must be: "GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
      - verification_criteria: array of strings (can be empty)
    - remove_tasks: Array of task IDs to remove (only PENDING tasks)
    - modify_tasks: Array of {{task_id, changes}}

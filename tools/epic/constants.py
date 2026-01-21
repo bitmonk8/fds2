@@ -6,7 +6,6 @@ from typing import Any
 MAX_VERIFICATION_ATTEMPTS = 10
 MAX_REPLAN_PER_EPIC = 50
 OSCILLATION_WINDOW = 3
-SIMILARITY_THRESHOLD = 0.9
 
 
 # JSON schema for structured verification responses
@@ -62,18 +61,3 @@ def parse_verification_result(result: dict[str, Any]) -> tuple[bool, str]:
         if details:
             return False, f"{reason}\n{details}"
         return False, reason
-
-
-# Legacy function for backward compatibility with text-based responses
-def is_verification_success(response: str) -> bool:
-    """Check if text response indicates successful verification.
-
-    DEPRECATED: Use structured verification with parse_verification_result() instead.
-
-    Args:
-        response: LLM response text
-
-    Returns:
-        True if VERIFIED appears in response (case-insensitive)
-    """
-    return "VERIFIED" in response.upper()
