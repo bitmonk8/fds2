@@ -28,15 +28,11 @@ from .events import (
     ExecuteSubPhaseStarted,
     LogMessage,
     OrchestratorComplete,
-    ParentVerifyCompleted,
-    ParentVerifyStarted,
-    PlanningSubtask,
     ReplanStarted,
     ReplanCompleted,
     StateHydrate,
     StateUpdated,
     SubprocessCompleted,
-    SubtasksReady,
     TaskStarted,
     TaskCompleted,
     TaskTreeUpdated,
@@ -415,19 +411,19 @@ class EpicApp(App):
         worklog.clear()
 
     def on_replan_started(self, event: ReplanStarted) -> None:
-        """Handle task replanning after failure."""
+        """Handle task replanning."""
         summary = self.query_one("#summary", OverviewPanel)
         summary.replan_count += 1
 
         worklog = self.query_one("#worklog", LogPanel)
-        worklog.add_replan(event.failed_subtask, event.attempt, event.max_attempts)
+        worklog.add_replan(event.reason, event.attempt, event.max_attempts)
         self.call_later(self._take_screenshot)
 
     def on_replan_completed(self, event: ReplanCompleted) -> None:
         """Handle replan completion."""
         worklog = self.query_one("#worklog", LogPanel)
         if event.success:
-            worklog.add_activity(f"Replan completed: {event.new_children_count} new tasks")
+            worklog.add_activity(f"Replan completed: {event.tasks_added} new tasks")
         else:
             worklog.add_activity("Replan failed")
         self.call_later(self._take_screenshot)
@@ -513,29 +509,3 @@ class EpicApp(App):
         status = "✓" if event.success else "✗"
         seconds = event.duration_ms // 1000
         worklog.add_activity(f"    {status} {event.step_name} [{seconds}s]")
-
-    def on_parent_verify_started(self, event: ParentVerifyStarted) -> None:
-        """Handle parent task verification start."""
-        worklog = self.query_one("#worklog", LogPanel)
-        worklog.add_activity(f"Verifying parent [{event.attempt}/{event.max_attempts}]...")
-
-    def on_parent_verify_completed(self, event: ParentVerifyCompleted) -> None:
-        """Handle parent task verification completion."""
-        worklog = self.query_one("#worklog", LogPanel)
-        result_map = {
-            "OBJECTIVES_MET": "✓ Objectives met",
-            "GAPS_ADDRESSABLE": f"⚠ {event.gaps_count} gaps found",
-            "GAPS_UNADDRESSABLE": "✗ Unaddressable gaps",
-        }
-        msg = result_map.get(event.result, event.result)
-        worklog.add_activity(f"  {msg}")
-
-    def on_planning_subtask(self, event: PlanningSubtask) -> None:
-        """Handle subtask planning phase."""
-        worklog = self.query_one("#worklog", LogPanel)
-        worklog.add_activity(f"Planning [{event.index}/{event.total}]: {event.description[:50]}...")
-
-    def on_subtasks_ready(self, event: SubtasksReady) -> None:
-        """Handle subtasks ready for execution."""
-        worklog = self.query_one("#worklog", LogPanel)
-        worklog.add_activity(f"Ready: {len(event.subtasks)} subtasks planned")

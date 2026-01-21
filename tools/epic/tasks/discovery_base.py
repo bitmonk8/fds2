@@ -56,8 +56,6 @@ class DiscoveryTask(BaseTask):
         - findings_produced: True if document was written
         - error_message: Error description if failed
         """
-        from ..model_config import resolve_model
-
         try:
             self.emitter.activity_update(f"{self.task_verb}: {self.task.description}")
 
@@ -69,7 +67,7 @@ class DiscoveryTask(BaseTask):
             prompt = self._build_execute_prompt(requirements, visible_docs)
 
             # Execute session
-            async with self.agent_factory.create_agent(model=resolve_model(self.execute_model)) as agent:
+            async with self.agent_factory.create_agent(model=self.execute_model) as agent:
                 result = await agent.query(prompt)
 
             # Write document first (before verification)
@@ -113,8 +111,6 @@ class DiscoveryTask(BaseTask):
 
         Returns (success, error_message).
         """
-        from ..model_config import resolve_model
-
         try:
             self.emitter.activity_update(f"Verifying {self.task_verb.lower()} output...")
 
@@ -132,7 +128,7 @@ class DiscoveryTask(BaseTask):
             verification_prompt = self._build_verification_prompt(output)
 
             # Ask agent to review (fresh session for objective evaluation)
-            async with self.agent_factory.create_agent(model=resolve_model(self.verify_model)) as agent:
+            async with self.agent_factory.create_agent(model=self.verify_model) as agent:
                 result = await agent.query(verification_prompt)
 
             # Check response for approval

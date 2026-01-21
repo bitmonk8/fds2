@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from epic.model_config import get_model_family
+from ..model_config import get_model_family
 
 
 @dataclass

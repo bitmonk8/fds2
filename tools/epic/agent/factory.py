@@ -3,10 +3,11 @@
 from pathlib import Path
 from typing import Callable
 
-from epic.agent.config import AgentConfig
-from epic.agent.metrics import AgentMetrics
-from epic.agent.events import AgentEvents
-from epic.agent.agent import Agent
+from .config import AgentConfig
+from .metrics import AgentMetrics
+from .events import AgentEvents
+from .agent import Agent
+from ..model_config import MODEL_MAP, resolve_model
 
 
 class AgentFactory:
@@ -76,7 +77,8 @@ class AgentFactory:
         """Create a new Agent instance with optional config overrides.
 
         Args:
-            model: Override default model
+            model: Override default model. Accepts shorthand ("sonnet", "opus", "haiku")
+                   or full model ID.
             permission_mode: Override permission mode
             allowed_tools: Override allowed tools
             max_turns: Override max turns
@@ -89,7 +91,9 @@ class AgentFactory:
         # Build config with overrides
         overrides = {}
         if model is not None:
-            overrides["model"] = model
+            # Resolve shorthand model names to full model IDs
+            resolved_model = resolve_model(model) if model in MODEL_MAP else model
+            overrides["model"] = resolved_model
         if permission_mode is not None:
             overrides["permission_mode"] = permission_mode
         if allowed_tools is not None:

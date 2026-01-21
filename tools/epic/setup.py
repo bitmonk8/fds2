@@ -12,7 +12,6 @@ if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
 from .agent import AgentFactory
-from .model_config import resolve_model
 from .prompts import BRANCH_NAME
 from .state import EpicState
 
@@ -78,7 +77,7 @@ async def suggest_branch_name(
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
 
-    async with agent_factory.create_agent(model=resolve_model("haiku")) as agent:
+    async with agent_factory.create_agent(model="haiku") as agent:
         result = await agent.query(prompt)
 
     branch_name = parse_branch_name(result)

@@ -14,7 +14,7 @@ from claude_agent_sdk import (
     ResultMessage,
 )
 
-from epic.agent.config import AgentConfig
+from .config import AgentConfig
 
 
 class AgentFatalError(Exception):

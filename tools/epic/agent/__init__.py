@@ -8,11 +8,11 @@ Public API:
     AgentEvents - Event delegation
 """
 
-from epic.agent.metrics import AgentMetrics
-from epic.agent.events import AgentEvents
-from epic.agent.config import AgentConfig
-from epic.agent.agent import Agent, AgentFatalError
-from epic.agent.factory import AgentFactory
+from .metrics import AgentMetrics
+from .events import AgentEvents
+from .config import AgentConfig
+from .agent import Agent, AgentFatalError
+from .factory import AgentFactory
 
 __all__ = [
     "Agent",

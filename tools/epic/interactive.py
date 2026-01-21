@@ -14,7 +14,6 @@ from rich.prompt import Prompt
 from rich.text import Text
 
 from .agent import AgentFactory, AgentMetrics, AgentEvents
-from .model_config import resolve_model
 from .prompts import CAPTURE_GREETING, CAPTURE_INITIAL, CAPTURE_FOLLOWUP, CAPTURE_FINALIZE, CAPTURE_REFINE
 from .state import REQUIREMENTS_PATH, get_epic_dir
 
@@ -83,7 +82,7 @@ async def run_interactive_capture(
 
     # Create single agent for entire conversation
     try:
-        agent = agent_factory.create_agent(model=resolve_model("sonnet"))
+        agent = agent_factory.create_agent(model="sonnet")
         await agent.connect()
     except Exception as e:
         console.print(f"[red]Failed to create agent: {e}[/red]")

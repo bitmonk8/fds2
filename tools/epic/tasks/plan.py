@@ -32,7 +32,6 @@ from ..documents import (
     get_global_documents,
     DocumentType,
 )
-from ..model_config import resolve_model
 from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
 from ..constants import (
     MAX_VERIFICATION_ATTEMPTS,
@@ -191,7 +190,7 @@ class PlanTask(BaseTask):
 
             # Independent Opus review (no tools - pure reasoning over context)
             async with self.agent_factory.create_agent(
-                model=resolve_model("opus"),
+                model="opus",
                 allowed_tools=[],
             ) as agent:
                 result = await agent.query(prompt)
@@ -329,7 +328,7 @@ class PlanTask(BaseTask):
         output_format = {"type": "json_schema", "schema": output_schema}
         # No tools - PLAN tasks reason over provided context only
         async with self.agent_factory.create_agent(
-            model=resolve_model("opus"),
+            model="opus",
             output_format=output_format,
             allowed_tools=[],
         ) as agent:
@@ -667,7 +666,6 @@ Please address the issues noted above in your new plan."""
             document_path="",
             verification_criteria=verification_criteria,
             findings_produced=False,
-            replan_count=0,
         )
 
         self.state.tasks[task_id] = task

@@ -78,10 +78,10 @@ VERIFICATION CRITERIA:
 
 RESPONSE FORMAT:
 If findings are sufficient and relevant:
-FINDINGS_VERIFIED: Findings are relevant and sufficient.
+VERIFIED: Findings are relevant and sufficient.
 DETAILS: <brief confirmation of what was covered>
 
 If findings are insufficient or not relevant:
-FINDINGS_INSUFFICIENT: <specific gap or issue>
+FAILED: <specific gap or issue>
 NEEDED: <what additional information is required>
 """

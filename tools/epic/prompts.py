@@ -306,10 +306,10 @@ Review against ALL of the following criteria:
 ## RESPONSE FORMAT
 
 If plan passes ALL criteria:
-PLAN_VERIFIED: Plan is valid and well-structured.
+VERIFIED: Plan is valid and well-structured.
 
 If plan has issues:
-PLAN_REJECTED: <specific issue from criteria above>
+FAILED: <specific issue from criteria above>
 DETAILS: <what needs to change>
 
 Be strict. Reject plans that violate any criterion."""

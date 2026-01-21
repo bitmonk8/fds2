@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 from typing import Optional
 
 from .base import BaseTask, TaskExecutionResult
 from ..state import TaskStatus, EPIC_LOCAL_DIR
 from ..documents import DocumentType, write_document
-from ..model_config import resolve_model
 from ..git_utils import run_command, git_stage_and_commit, git_rollback
 from ..constants import is_verification_success
 
@@ -56,8 +56,13 @@ class ImplementationTask(BaseTask):
             visible_docs = self.get_visible_context()
 
             # Step 1: Analysis and solution documentation
-            self.emitter.activity_update("Analyzing and documenting solution...")
+            self.emitter.sub_phase_started(self.task.id, "analyze")
+            analyze_start = time.time()
             solution_document = await self._analyze(requirements, visible_docs)
+            self.emitter.sub_phase_completed(
+                self.task.id, "analyze",
+                int((time.time() - analyze_start) * 1000), True
+            )
 
             # Step 2: Implementation loop with verification
             implementation_summary = ""
@@ -65,17 +70,26 @@ class ImplementationTask(BaseTask):
                 self.emitter.activity_update(f"Attempt {attempt}/{self.MAX_VERIFICATION_ATTEMPTS}")
 
                 # Implement
-                self.emitter.activity_update("Implementing solution...")
+                self.emitter.sub_phase_started(self.task.id, "implement")
+                impl_start = time.time()
                 implementation_summary = await self._implement(solution_document)
+                self.emitter.sub_phase_completed(
+                    self.task.id, "implement",
+                    int((time.time() - impl_start) * 1000), True
+                )
 
                 # Quick build check
-                self.emitter.activity_update("Quick build check...")
                 build_ok, build_error = self._quick_build()
                 if not build_ok:
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
                         self.emitter.log_message("WARNING", f"Build failed: {build_error}")
-                        self.emitter.activity_update("Fixing build issues...")
+                        self.emitter.sub_phase_started(self.task.id, "fix")
+                        fix_start = time.time()
                         implementation_summary = await self._fix(build_error, implementation_summary, attempt)
+                        self.emitter.sub_phase_completed(
+                            self.task.id, "fix",
+                            int((time.time() - fix_start) * 1000), True
+                        )
                         continue
                     else:
                         self._rollback()
@@ -87,13 +101,23 @@ class ImplementationTask(BaseTask):
                         )
 
                 # Verify task requirements
-                self.emitter.activity_update("Verifying task requirements...")
+                self.emitter.sub_phase_started(self.task.id, "verify")
+                verify_start = time.time()
                 task_ok, task_error = await self._verify_task(requirements, implementation_summary)
                 if not task_ok:
+                    self.emitter.sub_phase_completed(
+                        self.task.id, "verify",
+                        int((time.time() - verify_start) * 1000), False
+                    )
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
                         self.emitter.log_message("WARNING", f"Task verification failed: {task_error}")
-                        self.emitter.activity_update("Fixing task issues...")
+                        self.emitter.sub_phase_started(self.task.id, "fix")
+                        fix_start = time.time()
                         implementation_summary = await self._fix(task_error, implementation_summary, attempt)
+                        self.emitter.sub_phase_completed(
+                            self.task.id, "fix",
+                            int((time.time() - fix_start) * 1000), True
+                        )
                         continue
                     else:
                         self._rollback()
@@ -105,13 +129,21 @@ class ImplementationTask(BaseTask):
                         )
 
                 # Verify project requirements (build/lint/test)
-                self.emitter.activity_update("Verifying project requirements...")
                 project_ok, project_error = self._verify_project()
+                self.emitter.sub_phase_completed(
+                    self.task.id, "verify",
+                    int((time.time() - verify_start) * 1000), project_ok
+                )
                 if not project_ok:
                     if attempt < self.MAX_VERIFICATION_ATTEMPTS:
                         self.emitter.log_message("WARNING", f"Project verification failed: {project_error}")
-                        self.emitter.activity_update("Fixing project issues...")
+                        self.emitter.sub_phase_started(self.task.id, "fix")
+                        fix_start = time.time()
                         implementation_summary = await self._fix(project_error, implementation_summary, attempt)
+                        self.emitter.sub_phase_completed(
+                            self.task.id, "fix",
+                            int((time.time() - fix_start) * 1000), True
+                        )
                         continue
                     else:
                         self._rollback()
@@ -126,8 +158,13 @@ class ImplementationTask(BaseTask):
                 break
 
             # Step 3: Commit
-            self.emitter.activity_update("Generating commit message...")
+            self.emitter.sub_phase_started(self.task.id, "commit")
+            commit_start = time.time()
             commit_hash = await self._commit(implementation_summary)
+            self.emitter.sub_phase_completed(
+                self.task.id, "commit",
+                int((time.time() - commit_start) * 1000), True
+            )
             self.emitter.activity_update(f"Committed: {commit_hash[:8]}")
 
             # Check if findings were produced during implementation
@@ -187,7 +224,7 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 
 Be precise and actionable."""
 
-        async with self.agent_factory.create_agent(model=resolve_model("sonnet")) as agent:
+        async with self.agent_factory.create_agent(model="sonnet") as agent:
             result = await agent.query(prompt)
         return result
 
@@ -227,7 +264,7 @@ IMPLEMENTATION_SUMMARY:
 <summary of what was implemented>
 """
 
-        async with self.agent_factory.create_agent(model=resolve_model("sonnet")) as agent:
+        async with self.agent_factory.create_agent(model="sonnet") as agent:
             result = await agent.query(prompt)
 
         # Check if discoveries were made
@@ -320,7 +357,7 @@ FAILED: <list of unsatisfied/unverified requirements and what's missing>
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
-        async with self.agent_factory.create_agent(model=resolve_model("opus")) as agent:
+        async with self.agent_factory.create_agent(model="opus") as agent:
             result = await agent.query(prompt)
 
         if is_verification_success(result):
@@ -337,7 +374,8 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         ]
 
         for name, cmd, timeout in commands:
-            self.emitter.log_message("DEBUG", f"Running {name} verification...")
+            self.emitter.verify_step_started(self.task.id, name)
+            step_start = time.time()
 
             result = run_command(
                 cmd,
@@ -346,11 +384,13 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
                 log_fn=self.emitter.subprocess_completed,
             )
 
+            step_duration = int((time.time() - step_start) * 1000)
+
             if not result.success:
-                self.emitter.log_message("DEBUG", f"{name} verification failed")
+                self.emitter.verify_step_completed(self.task.id, name, False, step_duration)
                 return False, f"{name} failed:\n{result.output}"
 
-            self.emitter.log_message("DEBUG", f"{name} verification passed")
+            self.emitter.verify_step_completed(self.task.id, name, True, step_duration)
 
         return True, None
 
@@ -399,7 +439,7 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 
 After fixing, summarize what was changed."""
 
-        async with self.agent_factory.create_agent(model=resolve_model(model)) as agent:
+        async with self.agent_factory.create_agent(model=model) as agent:
             result = await agent.query(prompt)
         return result
 
@@ -425,7 +465,7 @@ RESPONSE FORMAT:
 COMMIT_MESSAGE:
 <the commit message>"""
 
-        async with self.agent_factory.create_agent(model=resolve_model("haiku")) as agent:
+        async with self.agent_factory.create_agent(model="haiku") as agent:
             result = await agent.query(prompt)
         commit_message = self._parse_commit_message(result)
 

@@ -3,10 +3,28 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
-from typing import Optional
 
 from .event_emitter import EventEmitter
+from .events import (
+    Event,
+    TaskStartedEvent,
+    TaskCompletedEvent,
+    TaskTreeUpdatedEvent,
+    ClaudeStartedEvent,
+    ClaudeCompletedEvent,
+    SubPhaseStartedEvent,
+    SubPhaseCompletedEvent,
+    VerifyStepStartedEvent,
+    VerifyStepCompletedEvent,
+    ReplanStartedEvent,
+    ReplanCompletedEvent,
+    ActivityEvent,
+    LogEvent,
+    StateHydrateEvent,
+    SubprocessCompletedEvent,
+    ExceptionEvent,
+    OrchestratorCompletedEvent,
+)
 from .logging_setup import MarkdownFileHandler, finalize_log
 
 
@@ -27,11 +45,6 @@ def _write_to_log(text: str) -> None:
         handler.stream.flush()
 
 
-def _format_timestamp() -> str:
-    """Get current timestamp for log entries."""
-    return datetime.now().strftime("%H:%M:%S.%f")[:-3]
-
-
 class LoggingEmitter(EventEmitter):
     """Emitter that writes events directly to markdown log file.
 
@@ -39,222 +52,108 @@ class LoggingEmitter(EventEmitter):
     to avoid duplicate messages when used with TUIEmitter.
     """
 
-    def phase_started(self, phase: str, index: int, task_id: str | None = None) -> None:
-        if task_id:
-            _write_to_log(f"- {_format_timestamp()} [{index}] Starting phase: {phase}\n")
-        else:
-            _write_to_log(f"\n### Phase {index}: {phase}\n\n")
+    def emit(self, event: Event) -> None:
+        """Handle event by writing to log file."""
+        ts = event.timestamp
 
-    def phase_completed(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
-        seconds = duration_ms // 1000
-        if task_id:
-            _write_to_log(f"- {_format_timestamp()} Phase {phase} completed [{seconds}s]\n")
-        else:
-            _write_to_log(f"- {_format_timestamp()} Phase {phase} completed [{seconds}s]\n")
+        if isinstance(event, TaskStartedEvent):
+            _write_to_log(f"- {ts} [{event.task_type}] \"{event.description}\" → RUNNING\n")
 
-    def subtask_started(
-        self,
-        task_id: str,
-        parent_task_id: str | None,
-        description: str,
-        index: int,
-        total: int,
-    ) -> None:
-        _write_to_log(f"- {_format_timestamp()} [{index}/{total}] \"{description}\" → RUNNING\n")
+        elif isinstance(event, TaskCompletedEvent):
+            seconds = event.duration_ms // 1000
+            _write_to_log(f"- {ts} Task {event.task_id[:8]} → {event.status} [{seconds}s]\n")
 
-    def subtask_completed(self, task_id: str, status: str) -> None:
-        _write_to_log(f"- {_format_timestamp()} Subtask {task_id[:8]} → {status}\n")
+        elif isinstance(event, TaskTreeUpdatedEvent):
+            if event.children_added:
+                _write_to_log(f"- {ts} Task tree updated: {len(event.children_added)} children added\n")
+            if event.children_removed:
+                _write_to_log(f"- {ts} Task tree updated: {len(event.children_removed)} children removed\n")
 
-    def task_started(
-        self,
-        task_id: str,
-        parent_task_id: str | None,
-        task_type: str,
-        description: str,
-        index: int,
-        total: int,
-    ) -> None:
-        _write_to_log(f"- {_format_timestamp()} [{task_type}] \"{description}\" → RUNNING\n")
+        elif isinstance(event, ClaudeStartedEvent):
+            _write_to_log(f"\n#### `{ts}` Claude invocation starting\n\n```\n{event.prompt}\n```\n\n")
 
-    def task_completed(self, task_id: str, status: str, duration_ms: int = 0) -> None:
-        seconds = duration_ms // 1000
-        _write_to_log(f"- {_format_timestamp()} Task {task_id[:8]} → {status} [{seconds}s]\n")
+        elif isinstance(event, ClaudeCompletedEvent):
+            seconds = event.duration_ms // 1000
+            _write_to_log(
+                f"- `{ts}` Claude completed ({event.model}): "
+                f"${event.cost_usd:.4f}, {seconds}s, "
+                f"{event.input_tokens}in/{event.output_tokens}out/{event.cached_tokens}cached\n"
+            )
 
-    def task_tree_updated(
-        self,
-        parent_task_id: str,
-        children_added: list[tuple[str, str, str]],
-        children_removed: list[str] | None = None,
-    ) -> None:
-        if children_added:
-            _write_to_log(f"- {_format_timestamp()} Task tree updated: {len(children_added)} children added\n")
-        if children_removed:
-            _write_to_log(f"- {_format_timestamp()} Task tree updated: {len(children_removed)} children removed\n")
+        elif isinstance(event, SubPhaseStartedEvent):
+            _write_to_log(f"- {ts} → {event.sub_phase.capitalize()}\n")
 
-    def claude_started(self, prompt: str) -> None:
-        _write_to_log(f"\n#### `{_format_timestamp()}` Claude invocation starting\n\n```\n{prompt}\n```\n\n")
+        elif isinstance(event, SubPhaseCompletedEvent):
+            status = "✓" if event.success else "✗"
+            seconds = event.duration_ms // 1000
+            _write_to_log(f"- {ts}   {status} {event.sub_phase.capitalize()} [{seconds}s]\n")
 
-    def claude_completed(
-        self,
-        model: str,
-        cost_usd: float,
-        duration_ms: int,
-        input_tokens: int,
-        output_tokens: int,
-        cached_tokens: int,
-        metrics: dict[str, dict] | None = None,
-    ) -> None:
-        seconds = duration_ms // 1000
-        _write_to_log(f"- `{_format_timestamp()}` Claude completed ({model}): ${cost_usd:.4f}, {seconds}s, {input_tokens}in/{output_tokens}out/{cached_tokens}cached\n")
+        elif isinstance(event, VerifyStepStartedEvent):
+            _write_to_log(f"- {ts}   ▸ {event.step_name}...\n")
 
-    def activity_update(self, message: str) -> None:
-        _write_to_log(f"- {_format_timestamp()} {message}\n")
+        elif isinstance(event, VerifyStepCompletedEvent):
+            status = "✓" if event.success else "✗"
+            seconds = event.duration_ms // 1000
+            _write_to_log(f"- {ts}     {status} {event.step_name} [{seconds}s]\n")
 
-    def state_updated(
-        self,
-        branch: Optional[str],
-        problem: Optional[str],
-        status: Optional[str],
-    ) -> None:
-        # State updates are internal, no need to log
-        pass
+        elif isinstance(event, ReplanStartedEvent):
+            _write_to_log(f"\n**{ts} REPLAN**: {event.reason}\n")
 
-    def stream_text(self, text: str) -> None:
-        # Streaming text is for TUI display only
-        pass
+        elif isinstance(event, ReplanCompletedEvent):
+            if event.success:
+                _write_to_log(f"- {ts} Replan completed: {event.tasks_added} tasks added\n")
+            else:
+                _write_to_log(f"- {ts} Replan failed\n")
 
-    def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
-        # Tool use streaming is for TUI display only
-        pass
+        elif isinstance(event, ActivityEvent):
+            _write_to_log(f"- {ts} {event.message}\n")
 
-    def stream_clear(self) -> None:
-        # Stream clear is for TUI display only
-        pass
+        elif isinstance(event, LogEvent):
+            if event.level == "ERROR":
+                _write_to_log(f"\n### {ts} ERROR\n\n{event.message}\n")
+            elif event.level == "WARNING":
+                _write_to_log(f"\n**{ts} WARNING**: {event.message}\n")
+            elif event.level == "DEBUG":
+                _write_to_log(f"- `{ts}` {event.message}\n")
+            else:
+                _write_to_log(f"- {ts} {event.message}\n")
 
-    def execute_sub_phase_started(self, task_id: str, sub_phase: str) -> None:
-        _write_to_log(f"- {_format_timestamp()} Execute: {sub_phase}\n")
+        elif isinstance(event, StateHydrateEvent):
+            completed = sum(1 for t in event.tasks.values() if t.get("status") == "COMPLETED")
+            _write_to_log(f"- {ts} State hydrated: {len(event.tasks)} tasks ({completed} completed)\n")
 
-    def execute_sub_phase_completed(self, task_id: str, sub_phase: str, duration_ms: int, success: bool = True) -> None:
-        status = "passed" if success else "failed"
-        seconds = duration_ms // 1000
-        _write_to_log(f"- {_format_timestamp()} Execute {sub_phase} {status} [{seconds}s]\n")
+        elif isinstance(event, SubprocessCompletedEvent):
+            cmd_str = " ".join(event.cmd)
+            _write_to_log(f"\n#### Subprocess: `{cmd_str}`\n\n")
+            _write_to_log(f"- **Return code**: {event.returncode}\n\n")
+            if event.stdout.strip():
+                _write_to_log(f"**stdout**:\n```\n{event.stdout}\n```\n\n")
+            if event.stderr.strip():
+                _write_to_log(f"**stderr**:\n```\n{event.stderr}\n```\n\n")
 
-    def verify_step_started(self, task_id: str, step_name: str) -> None:
-        _write_to_log(f"- {_format_timestamp()} {step_name}...\n")
+        elif isinstance(event, ExceptionEvent):
+            _write_to_log(f"\n### Exception Details\n\n")
+            if event.context:
+                _write_to_log(f"**Context**: {event.context}\n\n")
+            _write_to_log(f"**Type**: `{event.exc_type}`\n\n")
+            _write_to_log(f"**Message**: {event.message}\n\n")
+            _write_to_log(f"**Traceback**:\n\n```\n{event.traceback}```\n\n")
 
-    def verify_step_completed(self, task_id: str, step_name: str, success: bool, duration_ms: int) -> None:
-        status = "✓" if success else "✗"
-        seconds = duration_ms // 1000
-        _write_to_log(f"- {_format_timestamp()} {step_name} {status} [{seconds}s]\n")
+        elif isinstance(event, OrchestratorCompletedEvent):
+            status = "COMPLETED" if event.success else "FAILED"
+            finalize_log(
+                status=status,
+                error_message=event.error,
+                total_duration_ms=event.total_duration_ms,
+                total_cost_usd=event.total_cost_usd,
+                input_tokens=event.input_tokens,
+                output_tokens=event.output_tokens,
+                cached_tokens=event.cached_tokens,
+                session_count=event.session_count,
+                subtask_count=event.subtask_count,
+                branch=event.branch,
+            )
 
-    def replan_started(
-        self,
-        task_id: str,
-        failed_subtask: str,
-        attempt: int,
-        max_attempts: int,
-    ) -> None:
-        _write_to_log(f"\n**{_format_timestamp()} WARNING**: Replanning ({attempt}/{max_attempts}): {failed_subtask}\n")
-
-    def parent_verify_started(self, task_id: str, attempt: int, max_attempts: int) -> None:
-        _write_to_log(f"- {_format_timestamp()} Parent verification ({attempt}/{max_attempts})\n")
-
-    def parent_verify_completed(
-        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
-    ) -> None:
-        if gaps_count > 0:
-            _write_to_log(f"- {_format_timestamp()} Parent verification: {result} ({gaps_count} gaps)\n")
-        else:
-            _write_to_log(f"- {_format_timestamp()} Parent verification: {result}\n")
-
-    def planning_subtask(
-        self,
-        task_id: str,
-        parent_task_id: str | None,
-        description: str,
-        index: int,
-        total: int,
-    ) -> None:
-        _write_to_log(f"- {_format_timestamp()} Planning [{index}/{total}]: {description}\n")
-
-    def subtasks_ready(
-        self,
-        subtasks: list[tuple[str, str | None, str]],
-    ) -> None:
-        _write_to_log(f"- {_format_timestamp()} {len(subtasks)} subtasks planned\n")
-
-    def state_hydrate(
-        self,
-        tasks: dict[str, dict],
-        metrics: dict[str, dict] | None = None,
-    ) -> None:
-        # Log hydration for resume tracking
-        completed = sum(1 for t in tasks.values() if t.get("status") == "COMPLETED")
-        _write_to_log(f"- {_format_timestamp()} State hydrated: {len(tasks)} tasks ({completed} completed)\n")
-
-    def log_message(self, level: str, message: str) -> None:
-        ts = _format_timestamp()
-        if level == "ERROR":
-            _write_to_log(f"\n### {ts} ERROR\n\n{message}\n")
-        elif level == "WARNING":
-            _write_to_log(f"\n**{ts} WARNING**: {message}\n")
-        elif level == "DEBUG":
-            _write_to_log(f"- `{ts}` {message}\n")
-        else:
-            _write_to_log(f"- {ts} {message}\n")
-
-    def subprocess_completed(
-        self,
-        cmd: list[str],
-        returncode: int,
-        stdout: str,
-        stderr: str,
-    ) -> None:
-        cmd_str = " ".join(cmd)
-        _write_to_log(f"\n#### Subprocess: `{cmd_str}`\n\n")
-        _write_to_log(f"- **Return code**: {returncode}\n\n")
-        if stdout.strip():
-            _write_to_log(f"**stdout**:\n```\n{stdout}\n```\n\n")
-        if stderr.strip():
-            _write_to_log(f"**stderr**:\n```\n{stderr}\n```\n\n")
-
-    def exception_logged(
-        self,
-        exc_type: str,
-        message: str,
-        context: str,
-        traceback: str,
-    ) -> None:
-        _write_to_log(f"\n### Exception Details\n\n")
-        if context:
-            _write_to_log(f"**Context**: {context}\n\n")
-        _write_to_log(f"**Type**: `{exc_type}`\n\n")
-        _write_to_log(f"**Message**: {message}\n\n")
-        _write_to_log(f"**Traceback**:\n\n```\n{traceback}```\n\n")
-
-    def orchestrator_completed(
-        self,
-        success: bool,
-        error: Optional[str],
-        total_duration_ms: int,
-        total_cost_usd: float,
-        input_tokens: int,
-        output_tokens: int,
-        cached_tokens: int,
-        session_count: int,
-        subtask_count: int,
-        branch: str,
-    ) -> None:
-        status = "COMPLETED" if success else "FAILED"
-        finalize_log(
-            status=status,
-            error_message=error,
-            total_duration_ms=total_duration_ms,
-            total_cost_usd=total_cost_usd,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cached_tokens=cached_tokens,
-            session_count=session_count,
-            subtask_count=subtask_count,
-            branch=branch,
-        )
+        # Events that don't need logging:
+        # - StreamTextEvent, StreamToolUseEvent, StreamClearEvent (TUI only)
+        # - StateUpdatedEvent (internal state)

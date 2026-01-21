@@ -7,54 +7,6 @@ from typing import Optional
 from textual.message import Message
 
 
-class PhaseStarted(Message):
-    """Emitted when a phase begins."""
-
-    def __init__(self, phase: str, phase_index: int, task_id: str | None = None) -> None:
-        self.phase = phase
-        self.phase_index = phase_index
-        self.task_id = task_id  # None for root task
-        super().__init__()
-
-
-class PhaseCompleted(Message):
-    """Emitted when a phase completes."""
-
-    def __init__(self, phase: str, duration_ms: int, task_id: str | None = None) -> None:
-        self.phase = phase
-        self.duration_ms = duration_ms
-        self.task_id = task_id  # None for root task
-        super().__init__()
-
-
-class SubtaskStarted(Message):
-    """Emitted when a subtask begins."""
-
-    def __init__(
-        self,
-        task_id: str,
-        parent_task_id: str | None,
-        description: str,
-        index: int,
-        total: int,
-    ) -> None:
-        self.task_id = task_id
-        self.parent_task_id = parent_task_id
-        self.description = description
-        self.index = index
-        self.total = total
-        super().__init__()
-
-
-class SubtaskCompleted(Message):
-    """Emitted when a subtask completes."""
-
-    def __init__(self, task_id: str, status: str) -> None:
-        self.task_id = task_id
-        self.status = status
-        super().__init__()
-
-
 class ClaudeInvocationStarted(Message):
     """Emitted when a Claude invocation begins."""
 
@@ -178,7 +130,7 @@ class ExecuteSubPhaseStarted(Message):
 
     def __init__(self, task_id: str, sub_phase: str) -> None:
         self.task_id = task_id
-        self.sub_phase = sub_phase  # "analyze", "implement", "verify", "commit"
+        self.sub_phase = sub_phase  # "analyze", "implement", "verify", "fix", "commit"
         super().__init__()
 
 
@@ -214,34 +166,34 @@ class VerifyStepCompleted(Message):
 
 
 class ReplanStarted(Message):
-    """Emitted when task replanning begins after a failure."""
+    """Emitted when replanning begins."""
 
     def __init__(
         self,
         task_id: str,
-        failed_subtask: str,
-        attempt: int,
-        max_attempts: int,
+        reason: str,
+        attempt: int = 1,
+        max_attempts: int = 1,
     ) -> None:
         self.task_id = task_id
-        self.failed_subtask = failed_subtask
+        self.reason = reason
         self.attempt = attempt
         self.max_attempts = max_attempts
         super().__init__()
 
 
 class ReplanCompleted(Message):
-    """Emitted when task replanning completes."""
+    """Emitted when replanning completes."""
 
     def __init__(
         self,
         task_id: str,
         success: bool,
-        new_children_count: int = 0,
+        tasks_added: int = 0,
     ) -> None:
         self.task_id = task_id
         self.success = success
-        self.new_children_count = new_children_count
+        self.tasks_added = tasks_added
         super().__init__()
 
 
@@ -259,7 +211,7 @@ class TaskStarted(Message):
     ) -> None:
         self.task_id = task_id
         self.parent_task_id = parent_task_id
-        self.task_type = task_type  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION
+        self.task_type = task_type  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION, PLAN
         self.description = description
         self.index = index
         self.total = total
@@ -293,59 +245,6 @@ class TaskTreeUpdated(Message):
         self.parent_task_id = parent_task_id
         self.children_added = children_added
         self.children_removed = children_removed or []
-        super().__init__()
-
-
-class ParentVerifyStarted(Message):
-    """Emitted when parent task verification begins after all subtasks complete."""
-
-    def __init__(self, task_id: str, attempt: int, max_attempts: int) -> None:
-        self.task_id = task_id
-        self.attempt = attempt
-        self.max_attempts = max_attempts
-        super().__init__()
-
-
-class ParentVerifyCompleted(Message):
-    """Emitted when parent task verification completes."""
-
-    def __init__(
-        self, task_id: str, result: str, attempt: int, gaps_count: int = 0
-    ) -> None:
-        self.task_id = task_id
-        self.result = result  # "OBJECTIVES_MET", "GAPS_ADDRESSABLE", "GAPS_UNADDRESSABLE"
-        self.attempt = attempt
-        self.gaps_count = gaps_count
-        super().__init__()
-
-
-class PlanningSubtask(Message):
-    """Emitted when planning (magnitude + decompose) a subtask before execution."""
-
-    def __init__(
-        self,
-        task_id: str,
-        parent_task_id: str | None,
-        description: str,
-        index: int,
-        total: int,
-    ) -> None:
-        self.task_id = task_id
-        self.parent_task_id = parent_task_id
-        self.description = description
-        self.index = index
-        self.total = total
-        super().__init__()
-
-
-class SubtasksReady(Message):
-    """Emitted when all subtasks are planned and ready for execution."""
-
-    def __init__(
-        self,
-        subtasks: list[tuple[str, str | None, str]],  # (task_id, parent_task_id, description)
-    ) -> None:
-        self.subtasks = subtasks
         super().__init__()
 
 

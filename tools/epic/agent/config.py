@@ -4,8 +4,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
-from epic.agent.metrics import AgentMetrics
-from epic.agent.events import AgentEvents
+from .metrics import AgentMetrics
+from .events import AgentEvents
 
 
 @dataclass

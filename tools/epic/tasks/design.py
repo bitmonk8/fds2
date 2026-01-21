@@ -93,10 +93,10 @@ VERIFICATION CRITERIA:
 
 RESPONSE FORMAT:
 If design is sound and complete:
-DESIGN_VERIFIED: Design addresses requirements and is actionable.
+VERIFIED: Design addresses requirements and is actionable.
 DETAILS: <brief confirmation>
 
 If design has issues:
-DESIGN_ISSUES: <specific problem>
+FAILED: <specific problem>
 NEEDED: <what needs to be addressed>
 """

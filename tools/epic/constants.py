@@ -1,13 +1,8 @@
 """Constants shared across epic modules."""
 
-# Verification keywords used to detect successful verification in LLM responses
-VERIFICATION_SUCCESS_KEYWORDS = frozenset({
-    "VERIFIED",
-    "PLAN_VERIFIED",
-    "FINDINGS_VERIFIED",
-    "DESIGN_VERIFIED",
-    "IMPLEMENTATION_VERIFIED",
-})
+# Verification keyword used to detect successful verification in LLM responses
+# Unified single keyword simplifies prompt management
+VERIFICATION_SUCCESS_KEYWORD = "VERIFIED"
 
 # Convergence control limits
 MAX_VERIFICATION_ATTEMPTS = 10
@@ -23,7 +18,6 @@ def is_verification_success(response: str) -> bool:
         response: LLM response text
 
     Returns:
-        True if any verification success keyword is found
+        True if VERIFIED keyword is found in response
     """
-    response_upper = response.upper()
-    return any(keyword in response_upper for keyword in VERIFICATION_SUCCESS_KEYWORDS)
+    return VERIFICATION_SUCCESS_KEYWORD in response.upper()

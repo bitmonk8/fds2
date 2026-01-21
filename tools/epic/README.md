@@ -321,8 +321,34 @@ The Terminal UI displays:
 - **Claude output**: Streaming text blocks and tool calls in real-time
 - **Activity log**: Current operation and recent events
 - **Metrics**: Token usage (input/output/cached) per task and total
-- **Verification steps**: Build/lint/test progress for implementation tasks
-- **Replan events**: When and why replanning occurs
+
+**Phase-level progress for implementation tasks**:
+```
+Task [3/4]: Implement feature X (IMPLEMENTATION)
+→ Analyze
+  ... Claude output ...
+  ✓ Analyze [45s]
+→ Implement
+  ... Claude output ...
+  ✓ Implement [120s]
+→ Verify
+  ▸ Build...
+    ✓ Build [10s]
+  ▸ Lint...
+    ✓ Lint [15s]
+  ▸ Test...
+    ✓ Test [30s]
+  ✓ Verify [55s]
+→ Commit
+  ✓ Commit [5s]
+```
+
+**Replan events**:
+```
+REPLAN: implementation findings
+  ... planning output ...
+Replan completed: 3 new tasks
+```
 
 **Keybindings**:
 - `q`: Quit

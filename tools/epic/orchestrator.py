@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -221,7 +222,6 @@ class Orchestrator:
             document_path="root",
             verification_criteria=[],
             findings_produced=False,
-            replan_count=0,
         )
 
         # Create initial explore task
@@ -236,7 +236,6 @@ class Orchestrator:
             document_path="root/subtask-1",
             verification_criteria=["Relevant files identified", "Existing patterns documented"],
             findings_produced=False,
-            replan_count=0,
         )
 
         # Create initial research task (gather external information)
@@ -251,7 +250,6 @@ class Orchestrator:
             document_path="root/subtask-2",
             verification_criteria=["Relevant documentation gathered", "Best practices identified"],
             findings_produced=False,
-            replan_count=0,
         )
 
         # Create initial design task (runs after explore and research complete)
@@ -266,7 +264,6 @@ class Orchestrator:
             document_path="root/subtask-3",
             verification_criteria=["Approach is sound", "Implementation tasks are clear"],
             findings_produced=False,
-            replan_count=0,
         )
 
         # Create initial plan task (after discovery sequence completes)
@@ -281,7 +278,6 @@ class Orchestrator:
             document_path="root/subtask-4",
             verification_criteria=[],
             findings_produced=False,
-            replan_count=0,
         )
 
         # Link tasks
@@ -539,7 +535,6 @@ class Orchestrator:
             document_path="",  # Will be computed below
             verification_criteria=[],
             findings_produced=False,
-            replan_count=0,
         )
 
         # Add to state and parent's children after trigger task
@@ -575,6 +570,9 @@ class Orchestrator:
             )
             return
 
+        # Emit replan started event
+        self.emitter.replan_started(completed_task.id, "implementation findings")
+
         # Create PLAN task as sibling (immediately after completed task)
         plan_task = self._create_plan_sibling(state, completed_task, "implementation findings")
         if plan_task:
@@ -588,6 +586,11 @@ class Orchestrator:
                     [(plan_task.id, plan_task.type.value, plan_task.description)],
                     []
                 )
+
+            # Emit replan completed event
+            self.emitter.replan_completed(completed_task.id, True, 1)
+        else:
+            self.emitter.replan_completed(completed_task.id, False, 0)
 
     async def _replan_on_failure(self, state: EpicState, failed_task: Task, error_message: str) -> None:
         """Trigger replanning by creating a PLAN task after task failure.
@@ -624,7 +627,7 @@ class Orchestrator:
                 )
 
         # Task failed but produced findings - create PLAN task to reassess
-        self.emitter.activity_update("Task failed with findings, creating PLAN task...")
+        self.emitter.replan_started(failed_task.id, "task failure")
         plan_task = self._create_plan_sibling(state, failed_task, "task failure")
         if plan_task:
             self.emitter.activity_update(f"Created PLAN task: {plan_task.description}")
@@ -637,6 +640,11 @@ class Orchestrator:
                     [(plan_task.id, plan_task.type.value, plan_task.description)],
                     []
                 )
+
+            # Emit replan completed event
+            self.emitter.replan_completed(failed_task.id, True, 1)
+        else:
+            self.emitter.replan_completed(failed_task.id, False, 0)
 
     async def _commit_task_state(self, state: EpicState, task: Task, success: bool) -> None:
         """Commit task state and findings (even on failure)."""

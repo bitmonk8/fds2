@@ -50,7 +50,6 @@ class Task:
     document_path: str
     verification_criteria: list[str]
     findings_produced: bool
-    replan_count: int
     retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
@@ -66,7 +65,6 @@ class Task:
             "document_path": self.document_path,
             "verification_criteria": self.verification_criteria,
             "findings_produced": self.findings_produced,
-            "replan_count": self.replan_count,
             "retry_count": self.retry_count,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -84,7 +82,6 @@ class Task:
             document_path=data["document_path"],
             verification_criteria=data.get("verification_criteria", []),
             findings_produced=data.get("findings_produced", False),
-            replan_count=data.get("replan_count", 0),
             retry_count=data.get("retry_count", 0),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),
