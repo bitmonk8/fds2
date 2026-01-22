@@ -192,7 +192,7 @@ def format_requirements(requirements: list[str]) -> str:
 
 PLAN_PLANNER = """You are the planner agent for an epic task orchestration system.
 
-Your job is to determine how to update the task tree based on the current state and any new information.
+Your job is to output the desired state of the task tree under a given scope.
 
 ## TASK EXECUTION MODEL
 
@@ -204,7 +204,7 @@ Task Types:
 - RESEARCH: External information gathering via Perplexity. Produces FINDINGS.md.
 - DESIGN: Synthesize findings into approach. Produces DESIGN.md.
 - IMPLEMENTATION: Code changes. May produce FINDINGS.md on discoveries.
-- PLAN: Planning task (this task type). Produces task tree modifications.
+- PLAN: Planning task (this task type). Produces task tree structure.
 
 Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes)
 
@@ -264,7 +264,7 @@ BAD:
 
 4. **No Enumeration**: Task descriptions must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
 
-5. **Only Modify PENDING/RUNNING**: Never modify COMPLETED or FAILED tasks.
+5. **Preserve COMPLETED/FAILED Tasks**: You MUST include all COMPLETED and FAILED tasks in your output unchanged. These cannot be removed or reorganized.
 
 6. **Task Naming**: Each task must have a `name` field that is a valid cross-platform folder name:
    - Lowercase letters, digits, and hyphens only (a-z, 0-9, -)
@@ -296,21 +296,28 @@ Visible Documents:
 
 ## YOUR RESPONSE
 
-Produce a plan with:
+Produce a plan describing the desired state of children under the scope task:
 
 1. **Assessment**: Summarize the current state and what needs to happen (1-2 sentences)
 
-2. **Scope**: Which level needs changes (task ID or "root")
+2. **Scope**: The task ID whose children you are planning (use the root task ID to plan top-level children)
 
-3. **Modifications**:
-   - add_tasks: Array of {{parent_id, type, name, description, verification_criteria}}
-     - type must be: "GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
-     - name: folder-safe identifier (see Task Naming rule above)
-     - verification_criteria: array of strings (can be empty)
-   - remove_tasks: Array of task IDs to remove (only PENDING tasks)
-   - modify_tasks: Array of {{task_id, changes}}
+3. **Planned Children**: Array of tasks that should exist as children of the scope task.
+   Each task object has:
+   - name: folder-safe identifier (see Task Naming rule above)
+   - type: "GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
+   - description: what the task does
+   - verification_criteria: array of strings (optional, can be empty)
+   - children: nested array for GROUP tasks (optional)
 
-4. **Rationale**: Why these changes are needed (2-3 sentences)
+   IMPORTANT: Include ALL tasks that should exist under the scope, including:
+   - Existing COMPLETED and FAILED tasks (unchanged)
+   - Existing PENDING tasks you want to keep (can be modified)
+   - New tasks you want to add
+
+   Tasks NOT in your output (except COMPLETED/FAILED) will be removed.
+
+4. **Rationale**: Why this structure is needed (2-3 sentences)
 
 Return your response as structured JSON matching the schema provided."""
 
@@ -328,13 +335,19 @@ PLAN_VERIFICATION = """Review this plan for quality and correctness.
 
 {plan}
 
+The plan describes the desired state of children under a scope task. The system will:
+- Match tasks by name to identify existing vs new tasks
+- Remove PENDING tasks not in the output
+- Add new tasks that weren't in the current tree
+- Preserve COMPLETED/FAILED tasks (error if omitted)
+
 ## VERIFICATION CRITERIA
 
 Review against ALL of the following criteria:
 
-1. **Structural validity**: Schema correct, referenced tasks exist
+1. **Structural validity**: Schema correct, task names are valid folder names
 2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
-3. **Dependency checking**: No circular dependencies, proper ordering
+3. **COMPLETED/FAILED preservation**: All COMPLETED and FAILED tasks from current tree must appear in planned_children unchanged
 4. **Leaf implementation task atomicity**: Each must:
    - Produce compilable, testable code
    - Leave the codebase in a working state (tests pass)

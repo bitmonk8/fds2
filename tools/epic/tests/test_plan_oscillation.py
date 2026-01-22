@@ -55,57 +55,60 @@ def create_plan_task_for_testing(
 class TestPlanSignature:
     """Tests for _plan_signature method."""
 
-    def test_empty_modifications(self) -> None:
-        """Empty modifications produce consistent signature."""
+    def test_empty_planned_children(self) -> None:
+        """Empty planned_children produce consistent signature."""
         plan_task = create_plan_task_for_testing()
-        output: dict[str, Any] = {"modifications": {}}
+        output: dict[str, Any] = {"planned_children": []}
 
         sig = plan_task._plan_signature(output)
 
-        assert sig == "add:[]|rem:[]|mod:[]"
+        assert sig == "plan:[]"
 
-    def test_add_tasks_signature(self) -> None:
-        """add_tasks are included in signature."""
+    def test_planned_children_signature(self) -> None:
+        """planned_children are included in signature."""
         plan_task = create_plan_task_for_testing()
         output: dict[str, Any] = {
-            "modifications": {
-                "add_tasks": [
-                    {"type": "IMPLEMENTATION", "description": "Implement feature X"},
-                    {"type": "EXPLORE", "description": "Explore codebase"},
-                ]
-            }
+            "planned_children": [
+                {
+                    "name": "impl-feature",
+                    "type": "IMPLEMENTATION",
+                    "description": "Implement feature X",
+                },
+                {"name": "explore-code", "type": "EXPLORE", "description": "Explore codebase"},
+            ]
         }
 
         sig = plan_task._plan_signature(output)
 
-        assert "IMPLEMENTATION:Implement feature X" in sig
-        assert "EXPLORE:Explore codebase" in sig
+        assert "impl-feature" in sig
+        assert "explore-code" in sig
+        assert "IMPLEMENTATION" in sig
+        assert "EXPLORE" in sig
 
-    def test_remove_tasks_signature(self) -> None:
-        """remove_tasks are included in signature."""
-        plan_task = create_plan_task_for_testing()
-        output: dict[str, Any] = {"modifications": {"remove_tasks": ["task-1", "task-2"]}}
-
-        sig = plan_task._plan_signature(output)
-
-        assert "rem:['task-1', 'task-2']" in sig
-
-    def test_modify_tasks_signature(self) -> None:
-        """modify_tasks are included in signature."""
+    def test_nested_children_in_signature(self) -> None:
+        """Nested children are included in signature."""
         plan_task = create_plan_task_for_testing()
         output: dict[str, Any] = {
-            "modifications": {
-                "modify_tasks": [
-                    {"task_id": "task-a", "changes": {"description": "Updated"}},
-                    {"task_id": "task-b", "changes": {"status": "COMPLETED"}},
-                ]
-            }
+            "planned_children": [
+                {
+                    "name": "group-task",
+                    "type": "GROUP",
+                    "description": "A group",
+                    "children": [
+                        {
+                            "name": "child-task",
+                            "type": "IMPLEMENTATION",
+                            "description": "Child task",
+                        },
+                    ],
+                },
+            ]
         }
 
         sig = plan_task._plan_signature(output)
 
-        assert "task-a" in sig
-        assert "task-b" in sig
+        assert "group-task" in sig
+        assert "child-task" in sig
 
     def test_signature_sorted_for_consistency(self) -> None:
         """Signature is sorted for consistent comparison."""
@@ -113,22 +116,18 @@ class TestPlanSignature:
 
         # Order 1
         output1: dict[str, Any] = {
-            "modifications": {
-                "add_tasks": [
-                    {"type": "EXPLORE", "description": "B"},
-                    {"type": "DESIGN", "description": "A"},
-                ]
-            }
+            "planned_children": [
+                {"name": "task-b", "type": "EXPLORE", "description": "B"},
+                {"name": "task-a", "type": "DESIGN", "description": "A"},
+            ]
         }
 
         # Order 2 (reversed)
         output2: dict[str, Any] = {
-            "modifications": {
-                "add_tasks": [
-                    {"type": "DESIGN", "description": "A"},
-                    {"type": "EXPLORE", "description": "B"},
-                ]
-            }
+            "planned_children": [
+                {"name": "task-a", "type": "DESIGN", "description": "A"},
+                {"name": "task-b", "type": "EXPLORE", "description": "B"},
+            ]
         }
 
         sig1 = plan_task._plan_signature(output1)
@@ -141,7 +140,7 @@ class TestPlanSignature:
         plan_task = create_plan_task_for_testing()
         long_desc = "x" * 100
         output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "TEST", "description": long_desc}]}
+            "planned_children": [{"name": "test-task", "type": "TEST", "description": long_desc}]
         }
 
         sig = plan_task._plan_signature(output)
@@ -158,7 +157,7 @@ class TestOutputsSimilar:
         """Identical outputs are detected as similar."""
         plan_task = create_plan_task_for_testing()
         output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "IMPL", "description": "Test"}]}
+            "planned_children": [{"name": "test-task", "type": "IMPL", "description": "Test"}]
         }
 
         assert plan_task._outputs_similar(output, output) is True
@@ -167,10 +166,10 @@ class TestOutputsSimilar:
         """Different outputs are not similar."""
         plan_task = create_plan_task_for_testing()
         output1: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "IMPL", "description": "Test"}]}
+            "planned_children": [{"name": "test-task", "type": "IMPL", "description": "Test"}]
         }
         output2: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "IMPL", "description": "Different"}]}
+            "planned_children": [{"name": "test-task", "type": "IMPL", "description": "Different"}]
         }
 
         assert plan_task._outputs_similar(output1, output2) is False
@@ -178,8 +177,20 @@ class TestOutputsSimilar:
     def test_same_content_different_order_similar(self) -> None:
         """Same content in different order is detected as similar."""
         plan_task = create_plan_task_for_testing()
-        output1: dict[str, Any] = {"modifications": {"remove_tasks": ["a", "b", "c"]}}
-        output2: dict[str, Any] = {"modifications": {"remove_tasks": ["c", "a", "b"]}}
+        output1: dict[str, Any] = {
+            "planned_children": [
+                {"name": "task-a", "type": "IMPL", "description": "A"},
+                {"name": "task-b", "type": "IMPL", "description": "B"},
+                {"name": "task-c", "type": "IMPL", "description": "C"},
+            ]
+        }
+        output2: dict[str, Any] = {
+            "planned_children": [
+                {"name": "task-c", "type": "IMPL", "description": "C"},
+                {"name": "task-a", "type": "IMPL", "description": "A"},
+                {"name": "task-b", "type": "IMPL", "description": "B"},
+            ]
+        }
 
         assert plan_task._outputs_similar(output1, output2) is True
 
@@ -190,7 +201,7 @@ class TestIsOscillating:
     def test_no_history_not_oscillating(self) -> None:
         """Empty history doesn't trigger oscillation."""
         plan_task = create_plan_task_for_testing(replan_history=[])
-        current: dict[str, Any] = {"modifications": {}}
+        current: dict[str, Any] = {"planned_children": []}
 
         assert plan_task._is_oscillating(current) is False
 
@@ -198,17 +209,17 @@ class TestIsOscillating:
         """Less than OSCILLATION_WINDOW history doesn't trigger."""
         # Need OSCILLATION_WINDOW - 1 history items (less than required)
         history: list[dict[str, Any]] = [
-            {"modifications": {}} for _ in range(OSCILLATION_WINDOW - 1)
+            {"planned_children": []} for _ in range(OSCILLATION_WINDOW - 1)
         ]
         plan_task = create_plan_task_for_testing(replan_history=history)
-        current: dict[str, Any] = {"modifications": {}}
+        current: dict[str, Any] = {"planned_children": []}
 
         assert plan_task._is_oscillating(current) is False
 
     def test_identical_plans_triggers_oscillation(self) -> None:
         """OSCILLATION_WINDOW identical plans triggers oscillation."""
         same_output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "IMPL", "description": "Same task"}]}
+            "planned_children": [{"name": "same-task", "type": "IMPL", "description": "Same task"}]
         }
         history = [same_output for _ in range(OSCILLATION_WINDOW)]
         plan_task = create_plan_task_for_testing(replan_history=history)
@@ -218,10 +229,10 @@ class TestIsOscillating:
     def test_different_recent_plan_no_oscillation(self) -> None:
         """Different plan in recent history prevents oscillation."""
         same_output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "IMPL", "description": "Same"}]}
+            "planned_children": [{"name": "same-task", "type": "IMPL", "description": "Same"}]
         }
         different_output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "IMPL", "description": "Different"}]}
+            "planned_children": [{"name": "diff-task", "type": "IMPL", "description": "Different"}]
         }
 
         # History: [same, different, same] - middle one breaks the sequence
@@ -234,10 +245,10 @@ class TestIsOscillating:
     def test_only_checks_recent_window(self) -> None:
         """Only the most recent OSCILLATION_WINDOW plans are checked."""
         old_output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "OLD", "description": "Old task"}]}
+            "planned_children": [{"name": "old-task", "type": "OLD", "description": "Old task"}]
         }
         current_output: dict[str, Any] = {
-            "modifications": {"add_tasks": [{"type": "NEW", "description": "New task"}]}
+            "planned_children": [{"name": "new-task", "type": "NEW", "description": "New task"}]
         }
 
         # Long history with old patterns, but recent ones match current

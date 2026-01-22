@@ -1,13 +1,18 @@
 """PlanTask: First-class planning task with verification.
 
-PLAN tasks manage task tree modifications with independent verification.
+PLAN tasks manage task tree structure with independent verification.
 
 Key responsibilities:
 1. Gather global context from .epic/ (full visibility exception)
-2. Invoke Claude Opus to produce plan modifications
-3. Verify modifications via independent Opus review
-4. Apply modifications to task tree
+2. Invoke Claude Opus to produce desired task tree state
+3. Verify plan via independent Opus review
+4. Compute diff and apply changes to task tree
 5. Retry with feedback on verification failure (max 10 attempts)
+
+Output format:
+- Planner outputs the desired state of children under the scope task
+- System computes diff (adds, removes, modifications) from current state
+- Matching uses task `name` as stable identifier
 
 Trigger sources:
 - Initial startup (after discovery sequence: EXPLORE, RESEARCH, DESIGN)
@@ -21,6 +26,8 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 
 from ..constants import (
@@ -39,6 +46,11 @@ from ..state import Task, TaskStatus, TaskType
 from ..validation import validate_sibling_names_unique, validate_task_name
 from .base import BaseTask, TaskExecutionResult
 
+# Maximum nesting depth for planned_children JSON schema.
+# JSON Schema doesn't support true recursion, so we unroll to this depth.
+# Actual parsing has no limit - this only constrains LLM output validation.
+PLAN_SCHEMA_MAX_DEPTH = 5
+
 
 class PlanTaskError(Exception):
     """Raised when plan task fails."""
@@ -50,6 +62,29 @@ class ConvergenceError(PlanTaskError):
     """Raised when planning fails to converge."""
 
     pass
+
+
+@dataclass
+class TaskSpec:
+    """Specification for a task in the planned tree."""
+
+    name: str
+    type: str
+    description: str
+    verification_criteria: list[str] = dataclass_field(default_factory=list)
+    children: list[TaskSpec] = dataclass_field(default_factory=list)
+
+
+@dataclass
+class ComputedDiff:
+    """Diff computed from comparing planned state to current state."""
+
+    # Tasks to add: (parent_id, TaskSpec)
+    add_tasks: list[tuple[str, TaskSpec]] = dataclass_field(default_factory=list)
+    # Task IDs to remove
+    remove_tasks: list[str] = dataclass_field(default_factory=list)
+    # Tasks to modify: (task_id, {field: new_value})
+    modify_tasks: list[tuple[str, dict[str, Any]]] = dataclass_field(default_factory=list)
 
 
 def normalize_task_description(description: str, log_fn=None) -> str:
@@ -76,6 +111,123 @@ def normalize_task_description(description: str, log_fn=None) -> str:
 def is_discovery_task_type(task_type: TaskType) -> bool:
     """Check if task type is a discovery type (produces info, no code changes)."""
     return task_type in (TaskType.EXPLORE, TaskType.RESEARCH, TaskType.DESIGN)
+
+
+def parse_planned_children(raw_children: list[dict[str, Any]]) -> list[TaskSpec]:
+    """Parse raw JSON children into TaskSpec objects."""
+    result: list[TaskSpec] = []
+    for child in raw_children:
+        spec = TaskSpec(
+            name=child["name"],
+            type=child["type"],
+            description=child["description"],
+            verification_criteria=child.get("verification_criteria", []),
+            children=parse_planned_children(child.get("children", [])),
+        )
+        result.append(spec)
+    return result
+
+
+def compute_diff(
+    state: Any,  # EpicState
+    scope_task_id: str,
+    planned_children: list[TaskSpec],
+    log_fn: Any = None,
+) -> ComputedDiff:
+    """Compute diff between current state and planned state.
+
+    Matches tasks by name within each parent scope. Tasks are matched recursively.
+
+    Args:
+        state: The EpicState containing current task tree
+        scope_task_id: The task ID whose children are being planned
+        planned_children: The desired children structure from the planner
+        log_fn: Optional logging function(level, message)
+
+    Returns:
+        ComputedDiff with adds, removes, and modifications
+    """
+    diff = ComputedDiff()
+
+    def log(level: str, msg: str) -> None:
+        if log_fn:
+            log_fn(level, msg)
+
+    def process_level(
+        parent_id: str,
+        current_child_ids: list[str],
+        planned_specs: list[TaskSpec],
+    ) -> None:
+        """Process one level of the tree, computing diff for children."""
+        # Build lookup of current children by name
+        current_by_name: dict[str, Task] = {}
+        for child_id in current_child_ids:
+            child = state.tasks.get(child_id)
+            if child:
+                current_by_name[child.name] = child
+
+        # Build set of planned names
+        planned_names = {spec.name for spec in planned_specs}
+
+        # Find removed tasks (in current but not in planned)
+        for name, task in current_by_name.items():
+            if name not in planned_names:
+                # Only PENDING tasks can be removed
+                if task.status == TaskStatus.PENDING:
+                    diff.remove_tasks.append(task.id)
+                    log("DEBUG", f"Will remove task: {task.id} ({name})")
+                elif task.status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+                    raise PlanTaskError(
+                        f"Planner omitted {task.status.value} task '{name}' (id: {task.id}). "
+                        f"COMPLETED and FAILED tasks must be preserved in the plan."
+                    )
+                else:
+                    # RUNNING task - cannot remove
+                    raise PlanTaskError(f"Cannot remove RUNNING task '{name}' (id: {task.id})")
+
+        # Process planned tasks (in order)
+        for spec in planned_specs:
+            existing = current_by_name.get(spec.name)
+
+            if existing:
+                # Task exists - check for modifications
+                changes: dict[str, Any] = {}
+
+                # Check if type changed (only for PENDING tasks)
+                if spec.type != existing.type.value:
+                    if existing.status != TaskStatus.PENDING:
+                        raise PlanTaskError(f"Cannot change type of non-PENDING task '{spec.name}'")
+                    changes["type"] = spec.type
+
+                # Check if description changed
+                normalized_desc = normalize_task_description(spec.description, log_fn)
+                if normalized_desc != existing.description:
+                    changes["description"] = normalized_desc
+
+                # Check if verification_criteria changed
+                if spec.verification_criteria != existing.verification_criteria:
+                    changes["verification_criteria"] = spec.verification_criteria
+
+                if changes:
+                    diff.modify_tasks.append((existing.id, changes))
+                    log("DEBUG", f"Will modify task: {existing.id} ({spec.name})")
+
+                # Recursively process children if this task has children in the plan
+                if spec.children:
+                    process_level(existing.id, existing.children, spec.children)
+            else:
+                # New task
+                diff.add_tasks.append((parent_id, spec))
+                log("DEBUG", f"Will add task: {spec.name} under {parent_id}")
+
+    # Start processing from the scope task
+    scope_task = state.tasks.get(scope_task_id)
+    if not scope_task:
+        raise PlanTaskError(f"Scope task not found: {scope_task_id}")
+
+    process_level(scope_task_id, scope_task.children, planned_children)
+
+    return diff
 
 
 class PlanTask(BaseTask):
@@ -138,8 +290,8 @@ class PlanTask(BaseTask):
                             "plans produced similar changes"
                         )
 
-                    # Apply modifications to task tree
-                    self._apply_modifications(plan_output)
+                    # Apply plan to task tree
+                    self._apply_plan(plan_output)
 
                     # Update counters
                     self.state.replan_count += 1
@@ -273,6 +425,7 @@ class PlanTask(BaseTask):
             task = self.state.tasks[task_id]
             return {
                 "id": task.id,
+                "name": task.name,
                 "type": task.type.value,
                 "description": task.description,
                 "status": task.status.value,
@@ -284,52 +437,43 @@ class PlanTask(BaseTask):
         return serialize_task(self.state.root_task_id)
 
     async def _invoke_planner(self, context: dict[str, Any]) -> dict[str, Any]:
-        """Invoke Claude Opus to produce plan modifications."""
+        """Invoke Claude Opus to produce desired task tree state."""
         prompt = self._build_planner_prompt(context)
 
-        # Define output schema for structured response
+        # Recursive schema for task children (unrolled to PLAN_SCHEMA_MAX_DEPTH)
+        def task_schema(depth: int = 0) -> dict[str, Any]:
+            schema: dict[str, Any] = {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "type": {"type": "string"},
+                    "description": {"type": "string"},
+                    "verification_criteria": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                },
+                "required": ["name", "type", "description"],
+            }
+            if depth < PLAN_SCHEMA_MAX_DEPTH:
+                schema["properties"]["children"] = {
+                    "type": "array",
+                    "items": task_schema(depth + 1),
+                }
+            return schema
+
         output_schema = {
             "type": "object",
             "properties": {
                 "assessment": {"type": "string"},
                 "scope": {"type": "string"},
-                "modifications": {
-                    "type": "object",
-                    "properties": {
-                        "add_tasks": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "parent_id": {"type": "string"},
-                                    "type": {"type": "string"},
-                                    "name": {"type": "string"},
-                                    "description": {"type": "string"},
-                                    "verification_criteria": {
-                                        "type": "array",
-                                        "items": {"type": "string"},
-                                    },
-                                },
-                                "required": ["parent_id", "type", "name", "description"],
-                            },
-                        },
-                        "remove_tasks": {"type": "array", "items": {"type": "string"}},
-                        "modify_tasks": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "task_id": {"type": "string"},
-                                    "changes": {"type": "object"},
-                                },
-                                "required": ["task_id", "changes"],
-                            },
-                        },
-                    },
+                "planned_children": {
+                    "type": "array",
+                    "items": task_schema(),
                 },
                 "rationale": {"type": "string"},
             },
-            "required": ["assessment", "scope", "modifications", "rationale"],
+            "required": ["assessment", "scope", "planned_children", "rationale"],
         }
 
         output_format = {"type": "json_schema", "schema": output_schema}
@@ -400,18 +544,30 @@ Please address the issues noted above in your new plan."""
             plan=plan_str,
         )
 
-    def _apply_modifications(self, plan_output: dict[str, Any]) -> None:
-        """Apply modifications to task tree atomically."""
-        mods = plan_output.get("modifications", {})
+    def _apply_plan(self, plan_output: dict[str, Any]) -> None:
+        """Apply plan output to task tree by computing and applying diff."""
+        scope = plan_output.get("scope", self.state.root_task_id)
+        raw_children = plan_output.get("planned_children", [])
 
-        # Validate before applying
-        self._validate_modifications(mods)
+        # Parse planned children into TaskSpec objects
+        planned_children = parse_planned_children(raw_children)
+
+        # Compute diff from current state to planned state
+        diff = compute_diff(
+            self.state,
+            scope,
+            planned_children,
+            self.emitter.log_message,
+        )
+
+        # Validate the computed diff
+        self._validate_diff(diff)
 
         # Track tree changes for TUI notification
         tree_changes: dict[str, tuple[list[tuple[str, str, str, str]], list[str]]] = {}
 
         # Apply removals first
-        for task_id in mods.get("remove_tasks", []):
+        for task_id in diff.remove_tasks:
             task = self.state.tasks.get(task_id)
             if task and task.parent_id:
                 if task.parent_id not in tree_changes:
@@ -420,15 +576,14 @@ Please address the issues noted above in your new plan."""
             self._remove_task(task_id)
 
         # Apply modifications
-        for mod in mods.get("modify_tasks", []):
-            self._modify_task(mod["task_id"], mod["changes"])
+        for task_id, changes in diff.modify_tasks:
+            self._modify_task(task_id, changes)
 
         # Apply additions
-        for add_spec in mods.get("add_tasks", []):
-            parent_id = add_spec["parent_id"]
+        for parent_id, spec in diff.add_tasks:
             if parent_id not in tree_changes:
                 tree_changes[parent_id] = ([], [])
-            self._add_task(add_spec)
+            self._add_task_from_spec(parent_id, spec)
             # Get the newly added task (last child of parent)
             parent = self.state.tasks[parent_id]
             new_task_id = parent.children[-1]
@@ -447,46 +602,35 @@ Please address the issues noted above in your new plan."""
             if added or removed:
                 self.emitter.task_tree_updated(parent_id, added, removed)
 
-    def _validate_modifications(self, mods: dict[str, Any]) -> None:
-        """Validate modifications before applying."""
-        # Check that removed tasks exist and are modifiable
-        for task_id in mods.get("remove_tasks", []):
-            if task_id not in self.state.tasks:
-                raise PlanTaskError(f"Cannot remove non-existent task: {task_id}")
-            task = self.state.tasks[task_id]
-            if task.status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
-                raise PlanTaskError(
-                    f"Cannot remove completed/failed task: {task_id} ({task.status.value})"
-                )
+    def _validate_diff(self, diff: ComputedDiff) -> None:
+        """Validate computed diff before applying.
 
-        # Check that modified tasks exist
-        for mod in mods.get("modify_tasks", []):
-            task_id = mod["task_id"]
-            if task_id not in self.state.tasks:
-                raise PlanTaskError(f"Cannot modify non-existent task: {task_id}")
+        The diff computation already enforces:
+        - COMPLETED/FAILED tasks cannot be removed (raises PlanTaskError in compute_diff)
+        - Tasks are matched by name within parent scope
 
-        # Check additions
-        for add_spec in mods.get("add_tasks", []):
-            parent_id = add_spec["parent_id"]
-            if parent_id not in self.state.tasks:
-                raise PlanTaskError(f"Cannot add task to non-existent parent: {parent_id}")
+        This method validates:
+        - Task names are valid
+        - Task types are valid
+        - Design before implementation rule
+        - Sibling name uniqueness (for new tasks)
+        - Discovery sequence rule
+        """
+        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"}
 
+        # Validate additions
+        for _parent_id, spec in diff.add_tasks:
             # Validate task type
-            task_type = add_spec["type"]
-            valid_types = ["GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"]
-            if task_type not in valid_types:
-                raise PlanTaskError(f"Invalid task type: {task_type}")
+            if spec.type not in valid_types:
+                raise PlanTaskError(f"Invalid task type: {spec.type}")
 
             # Validate task name
-            task_name = add_spec.get("name")
-            if not task_name:
-                raise PlanTaskError("Task must have a name")
-            valid, error = validate_task_name(task_name)
+            valid, error = validate_task_name(spec.name)
             if not valid:
-                raise PlanTaskError(f"Invalid task name '{task_name}': {error}")
+                raise PlanTaskError(f"Invalid task name '{spec.name}': {error}")
 
             # Design before implementation check
-            if task_type == "IMPLEMENTATION":
+            if spec.type == "IMPLEMENTATION":
                 design_completed = any(
                     task.type == TaskType.DESIGN and task.status == TaskStatus.COMPLETED
                     for task in self.state.tasks.values()
@@ -496,33 +640,58 @@ Please address the issues noted above in your new plan."""
                         "Cannot add IMPLEMENTATION tasks before any DESIGN task completes."
                     )
 
-        # Validate sibling name uniqueness
-        self._validate_sibling_name_uniqueness(mods)
+            # Recursively validate nested children
+            self._validate_task_spec_recursive(spec)
+
+        # Validate sibling name uniqueness for new tasks
+        self._validate_sibling_names_in_diff(diff)
 
         # Validate discovery sequence rule
-        self._validate_discovery_sequences(mods)
+        self._validate_discovery_sequences_in_diff(diff)
 
-        # Validate no circular dependencies
-        self._validate_no_circular_dependencies(mods)
+    def _validate_task_spec_recursive(self, spec: TaskSpec) -> None:
+        """Recursively validate a TaskSpec and its children."""
+        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"}
 
-    def _validate_sibling_name_uniqueness(self, mods: dict[str, Any]) -> None:
-        """Validate that sibling tasks have unique names.
+        # Check sibling uniqueness once for all children at this level
+        if spec.children:
+            child_names = [c.name for c in spec.children]
+            valid, error = validate_sibling_names_unique(child_names)
+            if not valid:
+                raise PlanTaskError(f"Sibling name conflict: {error}")
 
-        Checks both existing siblings and new tasks being added to the same parent.
-        """
-        add_tasks = mods.get("add_tasks", [])
-        remove_tasks = set(mods.get("remove_tasks", []))
+        for child in spec.children:
+            if child.type not in valid_types:
+                raise PlanTaskError(f"Invalid task type: {child.type}")
+
+            valid, error = validate_task_name(child.name)
+            if not valid:
+                raise PlanTaskError(f"Invalid task name '{child.name}': {error}")
+
+            if child.type == "IMPLEMENTATION":
+                design_completed = any(
+                    task.type == TaskType.DESIGN and task.status == TaskStatus.COMPLETED
+                    for task in self.state.tasks.values()
+                )
+                if not design_completed:
+                    raise PlanTaskError(
+                        "Cannot add IMPLEMENTATION tasks before any DESIGN task completes."
+                    )
+
+            self._validate_task_spec_recursive(child)
+
+    def _validate_sibling_names_in_diff(self, diff: ComputedDiff) -> None:
+        """Validate sibling name uniqueness for new tasks in diff."""
+        remove_set = set(diff.remove_tasks)
 
         # Group new tasks by parent
-        new_tasks_by_parent: dict[str, list[str]] = {}
-        for spec in add_tasks:
-            parent_id = spec["parent_id"]
-            if parent_id not in new_tasks_by_parent:
-                new_tasks_by_parent[parent_id] = []
-            new_tasks_by_parent[parent_id].append(spec["name"])
+        new_by_parent: dict[str, list[str]] = {}
+        for parent_id, spec in diff.add_tasks:
+            if parent_id not in new_by_parent:
+                new_by_parent[parent_id] = []
+            new_by_parent[parent_id].append(spec.name)
 
-        # Check each parent's children for name collisions
-        for parent_id, new_names in new_tasks_by_parent.items():
+        for parent_id, new_names in new_by_parent.items():
             parent = self.state.tasks.get(parent_id)
             if not parent:
                 continue
@@ -530,75 +699,56 @@ Please address the issues noted above in your new plan."""
             # Get existing sibling names (excluding removed tasks)
             existing_names: list[str] = []
             for child_id in parent.children:
-                if child_id in remove_tasks:
+                if child_id in remove_set:
                     continue
                 child = self.state.tasks.get(child_id)
                 if child:
                     existing_names.append(child.name)
 
-            # Combine existing and new names, check for duplicates
             all_names = existing_names + new_names
             valid, error = validate_sibling_names_unique(all_names)
             if not valid:
                 raise PlanTaskError(f"Sibling name conflict in parent {parent_id}: {error}")
 
-    def _validate_discovery_sequences(self, mods: dict[str, Any]) -> None:
-        """Validate that PLAN tasks follow discovery sequences.
+    def _validate_discovery_sequences_in_diff(self, diff: ComputedDiff) -> None:
+        """Validate discovery sequence rule for tasks in diff."""
+        remove_set = set(diff.remove_tasks)
 
-        Per the discovery sequence rule: when creating consecutive discovery
-        tasks (EXPLORE, RESEARCH, DESIGN), a PLAN task must follow before
-        any non-discovery task.
-
-        Validates the FULL execution sequence including existing pending tasks
-        plus new additions, since new tasks are appended to the end.
-        """
-        add_tasks = mods.get("add_tasks", [])
-        remove_tasks = set(mods.get("remove_tasks", []))
-
-        # Group added tasks by parent
-        by_parent: dict[str, list[dict]] = {}
-        for spec in add_tasks:
-            parent_id = spec["parent_id"]
+        # Group additions by parent
+        by_parent: dict[str, list[TaskSpec]] = {}
+        for parent_id, spec in diff.add_tasks:
             if parent_id not in by_parent:
                 by_parent[parent_id] = []
             by_parent[parent_id].append(spec)
 
-        # Also check parents that have removals but no additions
-        for task_id in remove_tasks:
+        # Also check parents that have removals
+        for task_id in diff.remove_tasks:
             task = self.state.tasks.get(task_id)
             if task and task.parent_id and task.parent_id not in by_parent:
                 by_parent[task.parent_id] = []
 
-        # Check each affected parent's full execution sequence
-        for parent_id, new_children in by_parent.items():
+        for parent_id, new_specs in by_parent.items():
             parent = self.state.tasks.get(parent_id)
             if not parent:
                 continue
 
-            # Build full sequence: existing pending children (minus removals) + new additions
-            full_sequence: list[tuple[str, TaskType]] = []
+            # Build sequence: existing pending (minus removals) + new
+            sequence: list[tuple[str, TaskType]] = []
 
-            # Add existing pending children (excluding those being removed)
             for child_id in parent.children:
-                if child_id in remove_tasks:
+                if child_id in remove_set:
                     continue
                 child = self.state.tasks.get(child_id)
                 if child and child.status == TaskStatus.PENDING:
-                    full_sequence.append((child.description, child.type))
+                    sequence.append((child.description, child.type))
 
-            # Add new children (appended to end)
-            for spec in new_children:
-                full_sequence.append((spec["description"], TaskType(spec["type"])))
+            for spec in new_specs:
+                sequence.append((spec.description, TaskType(spec.type)))
 
-            # Validate the full sequence
-            self._check_discovery_sequence(full_sequence)
+            self._check_discovery_sequence(sequence)
 
     def _check_discovery_sequence(self, sequence: list[tuple[str, TaskType]]) -> None:
-        """Check a task sequence for discovery sequence rule violations.
-
-        Args:
-            sequence: List of (description, TaskType) tuples in execution order
-        """
+        """Check a task sequence for discovery sequence rule violations."""
         if not sequence:
             return
 
@@ -609,10 +759,7 @@ Please address the issues noted above in your new plan."""
                 if discovery_sequence_start is None:
                     discovery_sequence_start = i
             else:
-                # Non-discovery task encountered
                 if discovery_sequence_start is not None:
-                    # There was a discovery sequence before this
-                    # Current task must be PLAN to satisfy the rule
                     if task_type != TaskType.PLAN:
                         raise PlanTaskError(
                             f"Discovery sequence (positions {discovery_sequence_start}-{i - 1}) "
@@ -620,65 +767,12 @@ Please address the issues noted above in your new plan."""
                         )
                     discovery_sequence_start = None
 
-        # Check if sequence ends with discovery tasks (no trailing PLAN)
         if discovery_sequence_start is not None:
             last_desc, last_type = sequence[-1]
             if last_type != TaskType.PLAN:
                 raise PlanTaskError(
                     f"Discovery sequence ending at '{last_desc}' requires a PLAN task to follow"
                 )
-
-    def _validate_no_circular_dependencies(self, mods: dict[str, Any]) -> None:
-        """Validate no circular dependencies in task tree after modifications.
-
-        Checks:
-        1. Parent IDs for new tasks are not being removed
-        2. The resulting tree structure has no cycles (safety net)
-        """
-        remove_tasks = set(mods.get("remove_tasks", []))
-        add_tasks = mods.get("add_tasks", [])
-
-        # Check that new tasks aren't being added to parents that are being removed
-        for add_spec in add_tasks:
-            parent_id = add_spec["parent_id"]
-            if parent_id in remove_tasks:
-                raise PlanTaskError(f"Cannot add task to parent {parent_id} which is being removed")
-
-            # Also check ancestors of the parent aren't being removed
-            current_id = parent_id
-            while current_id:
-                if current_id in remove_tasks:
-                    raise PlanTaskError(f"Cannot add task: ancestor {current_id} is being removed")
-                task = self.state.tasks.get(current_id)
-                if task:
-                    current_id = task.parent_id
-                else:
-                    break
-
-        # Build simulated tree to detect cycles (safety net)
-        # Since add_tasks creates new UUIDs and we only allow valid parent_ids,
-        # cycles are impossible in normal operation, but this catches edge cases
-        simulated_parents: dict[str, str | None] = {}
-
-        # Copy existing parent relationships (excluding removed tasks)
-        for task_id, task in self.state.tasks.items():
-            if task_id not in remove_tasks:
-                simulated_parents[task_id] = task.parent_id
-
-        # Add new tasks (using placeholder IDs based on position)
-        for i, add_spec in enumerate(add_tasks):
-            new_id = f"__new_{i}__"
-            simulated_parents[new_id] = add_spec["parent_id"]
-
-        # Check for cycles by walking up from each node
-        for start_id in simulated_parents:
-            visited: set[str] = set()
-            current: str | None = start_id
-            while current:
-                if current in visited:
-                    raise PlanTaskError(f"Circular dependency detected involving task {current}")
-                visited.add(current)
-                current = simulated_parents.get(current)
 
     def _remove_task(self, task_id: str) -> None:
         """Remove task from tree."""
@@ -699,47 +793,52 @@ Please address the issues noted above in your new plan."""
         """Modify task fields."""
         task = self.state.tasks[task_id]
 
-        for field, value in changes.items():
-            if field == "name":
+        for field_name, value in changes.items():
+            if field_name == "name":
                 # Validate new name
                 valid, error = validate_task_name(value)
                 if not valid:
                     raise PlanTaskError(f"Invalid task name '{value}': {error}")
                 task.name = value
-            elif field == "description":
+            elif field_name == "description":
                 task.description = normalize_task_description(value, self.emitter.log_message)
-            elif field == "verification_criteria":
+            elif field_name == "verification_criteria":
                 task.verification_criteria = value
-            elif field == "type":
+            elif field_name == "type":
                 task.type = TaskType(value)
-            elif field == "status":
+            elif field_name == "status":
                 task.status = TaskStatus(value)
             else:
-                self.emitter.log_message("WARNING", f"Ignoring unknown task field: {field}")
+                self.emitter.log_message("WARNING", f"Ignoring unknown task field: {field_name}")
 
         task.update_timestamp()
         self.emitter.log_message("DEBUG", f"Modified task: {task_id}")
 
-    def _add_task(self, spec: dict[str, Any]) -> None:
-        """Add new task to tree."""
-        parent_id = spec["parent_id"]
+    def _add_task_from_spec(self, parent_id: str, spec: TaskSpec) -> str:
+        """Add new task to tree from TaskSpec, recursively adding children.
+
+        Args:
+            parent_id: ID of parent task
+            spec: TaskSpec describing the new task
+
+        Returns:
+            ID of the newly created task
+        """
         parent = self.state.tasks[parent_id]
 
         task_id = str(uuid.uuid4())
-        task_type = TaskType(spec["type"])
-        task_name = spec["name"]
-        description = normalize_task_description(spec["description"], self.emitter.log_message)
-        verification_criteria = spec.get("verification_criteria", [])
+        task_type = TaskType(spec.type)
+        description = normalize_task_description(spec.description, self.emitter.log_message)
 
         task = Task(
             id=task_id,
             type=task_type,
-            name=task_name,
+            name=spec.name,
             description=description,
             status=TaskStatus.PENDING,
             parent_id=parent_id,
             children=[],
-            verification_criteria=verification_criteria,
+            verification_criteria=spec.verification_criteria,
             documents_produced=False,
         )
 
@@ -747,6 +846,12 @@ Please address the issues noted above in your new plan."""
         parent.children.append(task_id)
 
         self.emitter.log_message("DEBUG", f"Added task: {task_id} - {description}")
+
+        # Recursively add children
+        for child_spec in spec.children:
+            self._add_task_from_spec(task_id, child_spec)
+
+        return task_id
 
     def _is_oscillating(self, current_output: dict[str, Any]) -> bool:
         """Detect oscillation in planning.
@@ -764,25 +869,27 @@ Please address the issues noted above in your new plan."""
     def _outputs_similar(self, out1: dict[str, Any], out2: dict[str, Any]) -> bool:
         """Check if two plan outputs are similar (oscillation indicator).
 
-        Uses hash comparison of modification signatures for simplicity.
+        Uses hash comparison of plan signatures for simplicity.
         """
         return self._plan_signature(out1) == self._plan_signature(out2)
 
     def _plan_signature(self, output: dict[str, Any]) -> str:
         """Generate a comparable signature for a plan output.
 
-        Returns a string hash of the plan's modifications that can be
+        Returns a string hash of the plan's structure that can be
         compared for equality to detect oscillation.
         """
-        mods = output.get("modifications", {})
+        planned_children = output.get("planned_children", [])
 
-        # Build sorted signature components
-        add_sigs = sorted(
-            f"{t.get('type', '')}:{t.get('description', '')[:50]}"
-            for t in mods.get("add_tasks", [])
-        )
-        remove_sigs = sorted(mods.get("remove_tasks", []))
-        modify_sigs = sorted(m.get("task_id", "") for m in mods.get("modify_tasks", []))
+        def task_sig(t: dict[str, Any]) -> str:
+            """Generate signature for a single task."""
+            type_str = t.get("type", "")
+            desc = t.get("description", "")[:50]
+            name = t.get("name", "")
+            children = t.get("children", [])
+            child_sigs = sorted(task_sig(c) for c in children)
+            return f"{name}:{type_str}:{desc}:{child_sigs}"
 
-        # Combine into single comparable string
-        return f"add:{add_sigs}|rem:{remove_sigs}|mod:{modify_sigs}"
+        # Build sorted signature of all planned children
+        sigs = sorted(task_sig(t) for t in planned_children)
+        return f"plan:{sigs}"
