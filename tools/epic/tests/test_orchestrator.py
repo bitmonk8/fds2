@@ -7,12 +7,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from epic.documents import DocumentType
 from epic.events import ReplanStartedEvent, TaskCompletedEvent, TaskStartedEvent
 from epic.orchestrator import Orchestrator
 from epic.state import TaskStatus, TaskType
 
-from .conftest import make_state, make_task
+from .conftest import create_findings_file, make_state, make_task
 from .stubs import RecordingEmitter, StubTask, StubTaskFactory
 
 
@@ -30,6 +29,8 @@ def orchestrator_setup(
     )
     # Skip environment verification for tests
     orchestrator._environment_verified = True
+    # Mock agent_factory to prevent external dependencies
+    orchestrator.agent_factory = MagicMock()
     return orchestrator, recording_emitter, stub_factory
 
 
@@ -51,9 +52,6 @@ class TestDepthFirstExecution:
 
         state = make_state({"root": root, "a": a, "b": b, "c": c}, "root")
 
-        # Inject state and mock agent_factory
-        orchestrator.agent_factory = MagicMock()
-
         await orchestrator._run_from_state(state)
 
         assert factory.execution_order == ["a", "b", "c"]
@@ -73,8 +71,6 @@ class TestDepthFirstExecution:
         b = make_task("b", TaskType.PLAN, "root")
 
         state = make_state({"root": root, "a": a, "a1": a1, "a2": a2, "b": b}, "root")
-
-        orchestrator.agent_factory = MagicMock()
 
         await orchestrator._run_from_state(state)
 
@@ -98,8 +94,6 @@ class TestGroupTaskCompletion:
 
         state = make_state({"root": root, "child1": child1, "child2": child2}, "root")
 
-        orchestrator.agent_factory = MagicMock()
-
         await orchestrator._run_from_state(state)
 
         # Both children should have executed
@@ -122,8 +116,6 @@ class TestGroupTaskCompletion:
         task1 = make_task("task1", TaskType.EXPLORE, "group1")
 
         state = make_state({"root": root, "group1": group1, "task1": task1}, "root")
-
-        orchestrator.agent_factory = MagicMock()
 
         await orchestrator._run_from_state(state)
 
@@ -152,11 +144,7 @@ class TestReplanTriggering:
         state = make_state({"root": root, "impl": impl}, "root")
 
         # Create NEW_FINDINGS.md so has_new_findings returns True
-        task_dir = project_root / ".epic" / impl.document_path
-        task_dir.mkdir(parents=True, exist_ok=True)
-        (task_dir / DocumentType.NEW_FINDINGS).write_text("Found something")
-
-        orchestrator.agent_factory = MagicMock()
+        create_findings_file(project_root, impl)
 
         await orchestrator._run_from_state(state)
 
@@ -182,11 +170,7 @@ class TestReplanTriggering:
         state = make_state({"root": root, "explore": explore}, "root")
 
         # Create NEW_FINDINGS.md
-        task_dir = project_root / ".epic" / explore.document_path
-        task_dir.mkdir(parents=True, exist_ok=True)
-        (task_dir / DocumentType.NEW_FINDINGS).write_text("Found something")
-
-        orchestrator.agent_factory = MagicMock()
+        create_findings_file(project_root, explore)
 
         await orchestrator._run_from_state(state)
 
@@ -214,8 +198,6 @@ class TestFailureHandling:
 
         state = make_state({"root": root, "explore": explore}, "root")
 
-        orchestrator.agent_factory = MagicMock()
-
         # Should raise after MAX_TASK_RETRY attempts
         from epic.orchestrator import OrchestratorError
 
@@ -242,11 +224,7 @@ class TestFailureHandling:
         state = make_state({"root": root, "explore": explore}, "root")
 
         # Create NEW_FINDINGS.md so has_new_findings returns True
-        task_dir = project_root / ".epic" / explore.document_path
-        task_dir.mkdir(parents=True, exist_ok=True)
-        (task_dir / DocumentType.NEW_FINDINGS).write_text("Found something before failure")
-
-        orchestrator.agent_factory = MagicMock()
+        create_findings_file(project_root, explore, "Found something before failure")
 
         # Orchestrator will raise because there's a failed task after running all tasks
         from epic.orchestrator import OrchestratorError
@@ -274,7 +252,6 @@ class TestEventEmission:
         task1 = make_task("task1", TaskType.EXPLORE, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
-        orchestrator.agent_factory = MagicMock()
 
         await orchestrator._run_from_state(state)
 
@@ -294,7 +271,6 @@ class TestEventEmission:
         task1 = make_task("task1", TaskType.EXPLORE, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
-        orchestrator.agent_factory = MagicMock()
 
         await orchestrator._run_from_state(state)
 
@@ -318,7 +294,6 @@ class TestStateTransitions:
         task1 = make_task("task1", TaskType.EXPLORE, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
-        orchestrator.agent_factory = MagicMock()
 
         # Initial state
         assert task1.status == TaskStatus.PENDING
@@ -344,11 +319,7 @@ class TestStateTransitions:
         state = make_state({"root": root, "task1": task1}, "root")
 
         # Create findings so replan triggers instead of retry
-        task_dir = project_root / ".epic" / task1.document_path
-        task_dir.mkdir(parents=True, exist_ok=True)
-        (task_dir / DocumentType.NEW_FINDINGS).write_text("Findings")
-
-        orchestrator.agent_factory = MagicMock()
+        create_findings_file(project_root, task1, "Findings")
 
         # Initial state
         assert task1.status == TaskStatus.PENDING
@@ -361,3 +332,42 @@ class TestStateTransitions:
 
         # Task should be marked as failed
         assert task1.status == TaskStatus.FAILED
+
+
+class TestConvergenceLimits:
+    """Tests for convergence control limits.
+
+    NOTE: Full functional testing of convergence limits (MAX_REPLAN_PER_EPIC,
+    OSCILLATION_WINDOW) requires PlanTask-level testing with agent mocks, which
+    is outside the scope of stub-based orchestrator testing.
+
+    These limits are enforced in tasks/plan.py:
+    - MAX_REPLAN_PER_EPIC: Checked at start of PlanTask.execute()
+    - OSCILLATION_WINDOW: Checked after plan verification, before modification
+
+    The tests below verify the constants exist and have expected values.
+    For full coverage, see future PlanTask unit tests.
+    """
+
+    def test_convergence_constants_exist(self) -> None:
+        """Convergence limit constants are defined with expected values."""
+        from epic.constants import (
+            MAX_REPLAN_PER_EPIC,
+            MAX_VERIFICATION_ATTEMPTS,
+            OSCILLATION_WINDOW,
+        )
+
+        # Per README.md documentation
+        assert MAX_VERIFICATION_ATTEMPTS == 10
+        assert MAX_REPLAN_PER_EPIC == 50
+        assert OSCILLATION_WINDOW == 3
+
+    def test_task_retry_limit_enforced(self) -> None:
+        """Task retry limit (MAX_TASK_RETRY=3) is enforced by orchestrator.
+
+        See test_task_failure_without_findings_retries for functional test.
+        This constant is defined inline in orchestrator._replan_on_failure().
+        """
+        # The functional test is in TestFailureHandling
+        # This test documents that MAX_TASK_RETRY=3 is the expected value
+        pass

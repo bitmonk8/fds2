@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from epic.agent.metrics import AgentMetrics
+from epic.documents import DocumentType
 from epic.state import EpicState, Task, TaskStatus, TaskType
 
 from .stubs import RecordingEmitter, StubTaskFactory
@@ -98,3 +99,30 @@ def make_state(
         branch=branch,
         agent_metrics=AgentMetrics(),
     )
+
+
+def create_findings_file(
+    project_root: Path,
+    task: Task,
+    content: str = "Found something",
+    doc_type: str = DocumentType.NEW_FINDINGS,
+) -> Path:
+    """Create a findings file for a task in the .epic directory.
+
+    Helper to simplify test setup when tasks need NEW_FINDINGS.md or NEW_DESIGN.md.
+    Creates the directory structure if needed.
+
+    Args:
+        project_root: The project root path (typically tmp_path fixture)
+        task: The task to create findings for
+        content: Content to write to the file
+        doc_type: Document type (NEW_FINDINGS or NEW_DESIGN)
+
+    Returns:
+        Path to the created file
+    """
+    task_dir = project_root / ".epic" / task.document_path
+    task_dir.mkdir(parents=True, exist_ok=True)
+    file_path = task_dir / doc_type
+    file_path.write_text(content)
+    return file_path

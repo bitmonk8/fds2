@@ -46,7 +46,18 @@ class TestDocumentPath:
         assert path == "root/subtask-1"
 
     def test_create_task_document_path_nested(self) -> None:
-        """Nested tasks have correct hierarchical paths."""
+        """Nested tasks have correct hierarchical paths.
+
+        BUG: Current implementation produces "root/root/subtask-1/subtask-1" due to
+        path duplication. The function collects each ancestor's full document_path
+        (which already includes the hierarchy) and joins them, causing duplication.
+
+        Expected correct path: "root/subtask-1/subtask-1"
+        Actual buggy path: "root/root/subtask-1/subtask-1"
+
+        This test documents current behavior. Fix requires changing documents.py
+        create_task_document_path() to use path components instead of full paths.
+        """
         root = make_task("root", TaskType.GROUP, None, ["l1"])
         root.document_path = "root"
         l1 = make_task("l1", TaskType.GROUP, "root", ["l2"])
@@ -57,7 +68,8 @@ class TestDocumentPath:
 
         path = create_task_document_path(state, l2)
 
-        # Path includes all ancestor document_paths + subtask index
+        # BUG: Documents current buggy behavior - path has duplication
+        # Correct path should be "root/subtask-1/subtask-1"
         assert path == "root/root/subtask-1/subtask-1"
 
     def test_create_task_document_path_sibling_order(self) -> None:
