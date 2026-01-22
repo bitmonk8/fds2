@@ -6,12 +6,28 @@ requirements document (skipping the interactive session).
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
 from .state import EPIC_DIR, REQUIREMENTS_PATH
+
+
+def paths_equal(path_a: Path, path_b: Path) -> bool:
+    """Check if two paths refer to the same file.
+
+    Handles relative paths and case-insensitive comparison on Windows.
+    """
+    try:
+        resolved_a = path_a.resolve()
+        resolved_b = path_b.resolve()
+        # os.path.normcase lowercases on Windows, no-op on Unix
+        return os.path.normcase(resolved_a) == os.path.normcase(resolved_b)
+    except OSError:
+        # If resolution fails (e.g., file doesn't exist), fall back to string comparison
+        return os.path.normcase(str(path_a)) == os.path.normcase(str(path_b))
 
 
 class RequirementsValidationError(Exception):
@@ -166,8 +182,15 @@ def _run_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
     return result.returncode, result.stdout, result.stderr
 
 
-def cleanup_git_state(project_root: Path) -> tuple[str | None, list[str]]:
+def cleanup_git_state(
+    project_root: Path, exclude_epic_dir: bool = False
+) -> tuple[str | None, list[str]]:
     """Clean up git state: revert changes, switch to main, delete epic branch.
+
+    Args:
+        project_root: The project root directory.
+        exclude_epic_dir: If True, exclude .epic/ from git checkout to preserve
+            files that may be the import source.
 
     Returns (deleted_branch_name, warnings).
     """
@@ -181,9 +204,11 @@ def cleanup_git_state(project_root: Path) -> tuple[str | None, list[str]]:
     current_branch = stdout.strip()
 
     # Revert uncommitted changes
-    rc, _, stderr = _run_git(["checkout", "."], project_root)
+    # Use pathspec to exclude .epic/ if the source file is inside it
+    checkout_args = ["checkout", ".", "--", ":!.epic/"] if exclude_epic_dir else ["checkout", "."]
+    rc, _, stderr = _run_git(checkout_args, project_root)
     if rc != 0:
-        warnings.append(f"git checkout . failed: {stderr}")
+        warnings.append(f"git checkout failed: {stderr}")
 
     # Clean untracked files (but not .epic/)
     rc, _, stderr = _run_git(["clean", "-fd", "--exclude=.epic"], project_root)
@@ -207,8 +232,12 @@ def cleanup_git_state(project_root: Path) -> tuple[str | None, list[str]]:
     return deleted_branch, warnings
 
 
-def cleanup_epic_dir(project_root: Path) -> list[str]:
+def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> list[str]:
     """Clean up .epic/ directory, preserving logs and screenshots.
+
+    Args:
+        project_root: The project root directory.
+        preserve_file: Optional file path to preserve (e.g., the import source).
 
     Returns list of warnings.
     """
@@ -221,7 +250,7 @@ def cleanup_epic_dir(project_root: Path) -> list[str]:
     # List of directories to preserve
     preserve_dirs = {"logs", "screenshots"}
 
-    # Delete everything except preserved directories
+    # Delete everything except preserved directories and the preserve_file
     for item in epic_dir.iterdir():
         if item.is_dir():
             if item.name in preserve_dirs:
@@ -231,6 +260,9 @@ def cleanup_epic_dir(project_root: Path) -> list[str]:
             except Exception as e:
                 warnings.append(f"Failed to delete {item}: {e}")
         else:
+            # Skip deletion if this is the file we need to preserve
+            if preserve_file is not None and paths_equal(item, preserve_file):
+                continue
             try:
                 item.unlink()
             except Exception as e:
@@ -242,14 +274,33 @@ def cleanup_epic_dir(project_root: Path) -> list[str]:
 def copy_requirements(source_path: Path, project_root: Path) -> Path:
     """Copy requirements document to .epic/REQUIREMENTS.md.
 
+    Skips the copy if source and destination are the same path.
+
     Returns the destination path.
     """
     epic_dir = project_root / EPIC_DIR
     epic_dir.mkdir(parents=True, exist_ok=True)
 
     dest_path = project_root / REQUIREMENTS_PATH
-    shutil.copy2(source_path, dest_path)
+
+    # Skip copy if source and destination are the same
+    if not paths_equal(source_path, dest_path):
+        shutil.copy2(source_path, dest_path)
+
     return dest_path
+
+
+def _is_inside_epic_dir(path: Path, project_root: Path) -> bool:
+    """Check if a path is inside the .epic/ directory."""
+    try:
+        epic_dir = (project_root / EPIC_DIR).resolve()
+        resolved_path = path.resolve()
+        # Check if the path starts with the epic directory
+        return os.path.normcase(str(resolved_path)).startswith(
+            os.path.normcase(str(epic_dir) + os.sep)
+        ) or paths_equal(resolved_path.parent, epic_dir)
+    except OSError:
+        return False
 
 
 async def import_requirements(
@@ -273,17 +324,22 @@ async def import_requirements(
 
     all_warnings: list[str] = []
 
+    # Check if source is inside .epic/ - if so, we need to preserve it during cleanup
+    source_in_epic = _is_inside_epic_dir(requirements_path, project_root)
+
     # Clean up git state
     try:
-        deleted_branch, warnings = cleanup_git_state(project_root)
+        deleted_branch, warnings = cleanup_git_state(project_root, exclude_epic_dir=source_in_epic)
         all_warnings.extend(warnings)
         if deleted_branch:
             all_warnings.append(f"Deleted branch: {deleted_branch}")
     except CleanupError as e:
         return False, f"Git cleanup failed: {e}", None
 
-    # Clean up .epic/ directory
-    warnings = cleanup_epic_dir(project_root)
+    # Clean up .epic/ directory (preserve source file if it's inside .epic/)
+    warnings = cleanup_epic_dir(
+        project_root, preserve_file=requirements_path if source_in_epic else None
+    )
     all_warnings.extend(warnings)
 
     # Copy requirements
