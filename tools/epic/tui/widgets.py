@@ -230,13 +230,12 @@ class OverviewPanel(Static):
 
         # Calculate available widths based on actual panel width (fallback to 80 if not yet mounted)
         # Line 1: "EPIC: " (6) + branch + " " (1) + "[STATUS]" (~10) = branch gets ~63
-        # Line 2: "Problem: " (9) = problem gets ~71
+        # Problem line wraps naturally - no clamping needed since panel has height: auto
         panel_width = self.size.width if self.size.width > 0 else 80
         branch_max = panel_width - 6 - 1 - len(self.status) - 2  # "[" and "]"
-        problem_max = panel_width - 9
 
         branch_display = self._clamp_text(self.branch or "--", branch_max)
-        problem_display = self._clamp_text(self.problem, problem_max)
+        problem_display = self.problem
 
         # Format current task with type icon
         task_type_icons = {
