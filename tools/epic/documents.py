@@ -33,47 +33,49 @@ def ensure_epic_gitignore(project_root: Path) -> None:
         gitignore_path.write_text("local/\n", encoding="utf-8")
 
 
-def get_task_document_dir(project_root: Path, task: Task) -> Path:
+def get_task_document_dir(project_root: Path, state: EpicState, task: Task) -> Path:
     """Get document directory for a task."""
-    doc_path = project_root / EPIC_DIR / task.document_path
+    doc_path = project_root / EPIC_DIR / state.get_document_path(task)
     doc_path.mkdir(parents=True, exist_ok=True)
     return doc_path
 
 
-def get_document_path(project_root: Path, task: Task, doc_type: str) -> Path:
-    """Get path to a specific document for a task."""
-    task_dir = get_task_document_dir(project_root, task)
+def get_document_file_path(project_root: Path, state: EpicState, task: Task, doc_type: str) -> Path:
+    """Get path to a specific document file for a task."""
+    task_dir = get_task_document_dir(project_root, state, task)
     return task_dir / doc_type
 
 
-def read_document(project_root: Path, task: Task, doc_type: str) -> str | None:
+def read_document(project_root: Path, state: EpicState, task: Task, doc_type: str) -> str | None:
     """Read a document for a task. Returns None if doesn't exist."""
-    doc_path = get_document_path(project_root, task, doc_type)
+    doc_path = get_document_file_path(project_root, state, task, doc_type)
     if not doc_path.exists():
         return None
     return doc_path.read_text(encoding="utf-8")
 
 
-def write_document(project_root: Path, task: Task, doc_type: str, content: str) -> None:
+def write_document(
+    project_root: Path, state: EpicState, task: Task, doc_type: str, content: str
+) -> None:
     """Write a document for a task."""
-    doc_path = get_document_path(project_root, task, doc_type)
+    doc_path = get_document_file_path(project_root, state, task, doc_type)
     doc_path.write_text(content, encoding="utf-8")
 
 
-def delete_document(project_root: Path, task: Task, doc_type: str) -> bool:
+def delete_document(project_root: Path, state: EpicState, task: Task, doc_type: str) -> bool:
     """Delete a document for a task. Returns True if deleted."""
-    doc_path = get_document_path(project_root, task, doc_type)
+    doc_path = get_document_file_path(project_root, state, task, doc_type)
     if doc_path.exists():
         doc_path.unlink()
         return True
     return False
 
 
-def has_new_findings(project_root: Path, task: Task) -> bool:
+def has_new_findings(project_root: Path, state: EpicState, task: Task) -> bool:
     """Check if task has NEW_FINDINGS.md or NEW_DESIGN.md."""
     return (
-        get_document_path(project_root, task, DocumentType.NEW_FINDINGS).exists()
-        or get_document_path(project_root, task, DocumentType.NEW_DESIGN).exists()
+        get_document_file_path(project_root, state, task, DocumentType.NEW_FINDINGS).exists()
+        or get_document_file_path(project_root, state, task, DocumentType.NEW_DESIGN).exists()
     )
 
 
@@ -90,12 +92,12 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
 
     for visible_task in visible_tasks:
         # Read FINDINGS.md if exists
-        findings = read_document(project_root, visible_task, DocumentType.FINDINGS)
+        findings = read_document(project_root, state, visible_task, DocumentType.FINDINGS)
         if findings:
             documents[f"findings_{visible_task.id}"] = findings
 
         # Read DESIGN.md if exists
-        design = read_document(project_root, visible_task, DocumentType.DESIGN)
+        design = read_document(project_root, state, visible_task, DocumentType.DESIGN)
         if design:
             documents[f"design_{visible_task.id}"] = design
 
@@ -115,22 +117,22 @@ def get_global_documents(state: EpicState, project_root: Path) -> dict[str, str]
 
     for task in state.tasks.values():
         # Read FINDINGS.md if exists
-        findings = read_document(project_root, task, DocumentType.FINDINGS)
+        findings = read_document(project_root, state, task, DocumentType.FINDINGS)
         if findings:
             documents[f"findings_{task.id}"] = findings
 
         # Read DESIGN.md if exists
-        design = read_document(project_root, task, DocumentType.DESIGN)
+        design = read_document(project_root, state, task, DocumentType.DESIGN)
         if design:
             documents[f"design_{task.id}"] = design
 
         # Read NEW_FINDINGS.md if exists (not yet integrated)
-        new_findings = read_document(project_root, task, DocumentType.NEW_FINDINGS)
+        new_findings = read_document(project_root, state, task, DocumentType.NEW_FINDINGS)
         if new_findings:
             documents[f"new_findings_{task.id}"] = new_findings
 
         # Read NEW_DESIGN.md if exists (not yet integrated)
-        new_design = read_document(project_root, task, DocumentType.NEW_DESIGN)
+        new_design = read_document(project_root, state, task, DocumentType.NEW_DESIGN)
         if new_design:
             documents[f"new_design_{task.id}"] = new_design
 
@@ -145,35 +147,35 @@ def integrate_new_findings(state: EpicState, task: Task, project_root: Path) -> 
     integrated = False
 
     # Integrate NEW_FINDINGS.md
-    new_findings = read_document(project_root, task, DocumentType.NEW_FINDINGS)
+    new_findings = read_document(project_root, state, task, DocumentType.NEW_FINDINGS)
     if new_findings:
-        existing_findings = read_document(project_root, task, DocumentType.FINDINGS) or ""
+        existing_findings = read_document(project_root, state, task, DocumentType.FINDINGS) or ""
 
         if existing_findings:
             # Append to existing
             combined = f"{existing_findings}\n\n---\n\n{new_findings}"
-            write_document(project_root, task, DocumentType.FINDINGS, combined)
+            write_document(project_root, state, task, DocumentType.FINDINGS, combined)
         else:
             # Create new
-            write_document(project_root, task, DocumentType.FINDINGS, new_findings)
+            write_document(project_root, state, task, DocumentType.FINDINGS, new_findings)
 
-        delete_document(project_root, task, DocumentType.NEW_FINDINGS)
+        delete_document(project_root, state, task, DocumentType.NEW_FINDINGS)
         integrated = True
 
     # Integrate NEW_DESIGN.md
-    new_design = read_document(project_root, task, DocumentType.NEW_DESIGN)
+    new_design = read_document(project_root, state, task, DocumentType.NEW_DESIGN)
     if new_design:
-        existing_design = read_document(project_root, task, DocumentType.DESIGN) or ""
+        existing_design = read_document(project_root, state, task, DocumentType.DESIGN) or ""
 
         if existing_design:
             # Append to existing
             combined = f"{existing_design}\n\n---\n\n{new_design}"
-            write_document(project_root, task, DocumentType.DESIGN, combined)
+            write_document(project_root, state, task, DocumentType.DESIGN, combined)
         else:
             # Create new
-            write_document(project_root, task, DocumentType.DESIGN, new_design)
+            write_document(project_root, state, task, DocumentType.DESIGN, new_design)
 
-        delete_document(project_root, task, DocumentType.NEW_DESIGN)
+        delete_document(project_root, state, task, DocumentType.NEW_DESIGN)
         integrated = True
 
     return integrated
@@ -197,9 +199,9 @@ def integrate_all_new_findings(state: EpicState, project_root: Path) -> list[str
     return integrated_task_ids
 
 
-def cleanup_task_documents(project_root: Path, task: Task) -> None:
+def cleanup_task_documents(project_root: Path, state: EpicState, task: Task) -> None:
     """Delete all documents for a task."""
-    task_dir = get_task_document_dir(project_root, task)
+    task_dir = get_task_document_dir(project_root, state, task)
     if task_dir.exists():
         for file in task_dir.iterdir():
             if file.is_file():
@@ -234,21 +236,3 @@ def _delete_dir_recursive(path: Path) -> None:
         elif item.is_dir():
             _delete_dir_recursive(item)
     path.rmdir()
-
-
-def create_task_document_path(state: EpicState, task: Task) -> str:
-    """Generate document path for a task based on hierarchy using task names.
-
-    Returns relative path like "root" or "root/explore-codebase" or "root/impl/add-auth"
-    """
-    if task.parent_id is None:
-        return task.name
-
-    # Build path from ancestors (root first) using task names
-    ancestors = state.get_ancestors(task)
-    ancestors.reverse()  # Root first
-
-    # Path is: ancestor_names... / task_name
-    path_parts = [ancestor.name for ancestor in ancestors]
-    path_parts.append(task.name)
-    return "/".join(path_parts)

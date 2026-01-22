@@ -50,7 +50,6 @@ class Task:
     status: TaskStatus
     parent_id: str | None
     children: list[str]
-    document_path: str
     verification_criteria: list[str]
     documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
     retry_count: int = 0  # Retry attempts after failure without findings
@@ -71,7 +70,6 @@ class Task:
             "status": self.status.value,
             "parent_id": self.parent_id,
             "children": self.children,
-            "document_path": self.document_path,
             "verification_criteria": self.verification_criteria,
             "documents_produced": self.documents_produced,
             "retry_count": self.retry_count,
@@ -99,7 +97,6 @@ class Task:
             status=TaskStatus(data["status"]),
             parent_id=data.get("parent_id"),
             children=data.get("children", []),
-            document_path=data["document_path"],
             verification_criteria=data.get("verification_criteria", []),
             # Backward compat: old state files use findings_produced
             documents_produced=data.get("documents_produced", data.get("findings_produced", False)),
@@ -197,6 +194,23 @@ class EpicState:
             current = parent
         return ancestors
 
+    def get_document_path(self, task: Task) -> str:
+        """Compute document path for a task based on hierarchy using task names.
+
+        Returns relative path like "root" or "root/explore-codebase" or "root/impl/add-auth"
+        """
+        if task.parent_id is None:
+            return task.name
+
+        # Build path from ancestors (root first) using task names
+        ancestors = self.get_ancestors(task)
+        ancestors.reverse()  # Root first
+
+        # Path is: ancestor_names... / task_name
+        path_parts = [ancestor.name for ancestor in ancestors]
+        path_parts.append(task.name)
+        return "/".join(path_parts)
+
     def get_children(self, task: Task) -> list[Task]:
         """Get direct children in order."""
         return [self.tasks[child_id] for child_id in task.children if child_id in self.tasks]
@@ -252,7 +266,7 @@ class EpicState:
         return completed
 
 
-CURRENT_SCHEMA_VERSION = 6
+CURRENT_SCHEMA_VERSION = 7
 
 
 def get_epic_dir(project_root: Path) -> Path:

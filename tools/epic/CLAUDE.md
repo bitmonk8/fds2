@@ -33,6 +33,11 @@ Tests are located in `tools/epic/tests/`. Add new tests as `test_*.py` files.
 
 **Test code quality**: Test code follows the same Ruff and Mypy rules as production code. No relaxed settings for tests.
 
+**Test constraints**: Tests must not:
+- Run actual AI agents (use stubs/mocks)
+- Test the TUI
+- Have permanent side effects (use tmp_path fixtures)
+
 ## Configuration
 
 - **Ruff**: `tools/epic/pyproject.toml` under `[tool.ruff]`

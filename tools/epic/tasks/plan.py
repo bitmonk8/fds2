@@ -31,7 +31,6 @@ from ..constants import (
     parse_verification_result,
 )
 from ..documents import (
-    create_task_document_path,
     get_global_documents,
     integrate_all_new_findings,
 )
@@ -706,8 +705,6 @@ Please address the issues noted above in your new plan."""
                 if not valid:
                     raise PlanTaskError(f"Invalid task name '{value}': {error}")
                 task.name = value
-                # Update document_path to reflect new name
-                task.document_path = create_task_document_path(self.state, task)
             elif field == "description":
                 task.description = normalize_task_description(value, self.emitter.log_message)
             elif field == "verification_criteria":
@@ -741,14 +738,12 @@ Please address the issues noted above in your new plan."""
             status=TaskStatus.PENDING,
             parent_id=parent_id,
             children=[],
-            document_path="",
             verification_criteria=verification_criteria,
             documents_produced=False,
         )
 
         self.state.tasks[task_id] = task
         parent.children.append(task_id)
-        task.document_path = create_task_document_path(self.state, task)
 
         self.emitter.log_message("DEBUG", f"Added task: {task_id} - {description}")
 

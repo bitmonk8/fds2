@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from epic.validation import validate_sibling_names_unique, validate_task_name
+from epic.validation import (
+    generate_plan_name,
+    validate_sibling_names_unique,
+    validate_task_name,
+)
 
 
 class TestValidateTaskName:
@@ -142,3 +146,46 @@ class TestValidateSiblingNamesUnique:
         valid, error = validate_sibling_names_unique([])
         assert valid is True
         assert error is None
+
+
+class TestGeneratePlanName:
+    """Tests for generate_plan_name function."""
+
+    def test_basic_trigger_reason(self) -> None:
+        """Simple trigger reason produces valid plan name."""
+        name = generate_plan_name("implementation findings", set())
+        assert name == "plan-implementation-findings"
+
+    def test_single_word_trigger(self) -> None:
+        """Single-word trigger produces valid name."""
+        name = generate_plan_name("discovery", set())
+        assert name == "plan-discovery"
+
+    def test_uppercase_trigger_lowercased(self) -> None:
+        """Uppercase in trigger reason is lowercased."""
+        name = generate_plan_name("Implementation Findings", set())
+        assert name == "plan-implementation-findings"
+
+    def test_uniqueness_with_counter(self) -> None:
+        """Counter appended when name already exists."""
+        existing = {"plan-task-failure"}
+        name = generate_plan_name("task failure", existing)
+        assert name == "plan-task-failure-2"
+
+    def test_multiple_collisions(self) -> None:
+        """Counter increments past existing names."""
+        existing = {"plan-test", "plan-test-2", "plan-test-3"}
+        name = generate_plan_name("test", existing)
+        assert name == "plan-test-4"
+
+    def test_no_collision_with_similar_names(self) -> None:
+        """Names that start similarly don't cause false collisions."""
+        existing = {"plan-task", "plan-task-two"}
+        name = generate_plan_name("task failure", existing)
+        # "plan-task-failure" doesn't collide with "plan-task"
+        assert name == "plan-task-failure"
+
+    def test_empty_existing_names(self) -> None:
+        """Empty existing names set works correctly."""
+        name = generate_plan_name("test", set())
+        assert name == "plan-test"

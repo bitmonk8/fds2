@@ -144,7 +144,7 @@ class TestReplanTriggering:
         state = make_state({"root": root, "impl": impl}, "root")
 
         # Create NEW_FINDINGS.md so has_new_findings returns True
-        create_findings_file(project_root, impl)
+        create_findings_file(project_root, state, impl)
 
         await orchestrator._run_from_state(state)
 
@@ -170,7 +170,7 @@ class TestReplanTriggering:
         state = make_state({"root": root, "explore": explore}, "root")
 
         # Create NEW_FINDINGS.md
-        create_findings_file(project_root, explore)
+        create_findings_file(project_root, state, explore)
 
         await orchestrator._run_from_state(state)
 
@@ -224,7 +224,7 @@ class TestFailureHandling:
         state = make_state({"root": root, "explore": explore}, "root")
 
         # Create NEW_FINDINGS.md so has_new_findings returns True
-        create_findings_file(project_root, explore, "Found something before failure")
+        create_findings_file(project_root, state, explore, "Found something before failure")
 
         # Orchestrator will raise because there's a failed task after running all tasks
         from epic.orchestrator import OrchestratorError
@@ -319,7 +319,7 @@ class TestStateTransitions:
         state = make_state({"root": root, "task1": task1}, "root")
 
         # Create findings so replan triggers instead of retry
-        create_findings_file(project_root, task1, "Findings")
+        create_findings_file(project_root, state, task1, "Findings")
 
         # Initial state
         assert task1.status == TaskStatus.PENDING

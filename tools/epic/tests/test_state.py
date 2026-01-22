@@ -36,7 +36,6 @@ class TestTaskSerialization:
             status=TaskStatus.PENDING,
             parent_id=None,
             children=["child_1", "child_2"],
-            document_path=".epic/explore",
             verification_criteria=["Relevant files identified"],
             documents_produced=True,
             retry_count=2,
@@ -55,7 +54,6 @@ class TestTaskSerialization:
         assert restored.status == task.status
         assert restored.parent_id == task.parent_id
         assert restored.children == task.children
-        assert restored.document_path == task.document_path
         assert restored.verification_criteria == task.verification_criteria
         assert restored.documents_produced == task.documents_produced
         assert restored.retry_count == task.retry_count
@@ -74,7 +72,6 @@ class TestTaskSerialization:
             "status": "PENDING",
             "parent_id": None,
             "children": [],
-            "document_path": ".epic/test",
             # Missing: documents_produced, retry_count, verification_attempts, replan_history
         }
 
@@ -98,7 +95,6 @@ class TestTaskSerialization:
             "status": "COMPLETED",
             "parent_id": None,
             "children": [],
-            "document_path": ".epic/test",
             "findings_produced": True,  # Old field name
         }
 
@@ -116,7 +112,6 @@ class TestTaskSerialization:
             status=TaskStatus.PENDING,
             parent_id=None,
             children=[],
-            document_path=".epic/plan",
             verification_criteria=[],
             documents_produced=False,
             # All defaults
@@ -144,7 +139,6 @@ class TestTaskSerialization:
             status=TaskStatus.PENDING,
             parent_id=None,
             children=[],
-            document_path=".epic/plan",
             verification_criteria=[],
             documents_produced=False,
             verification_attempts=5,

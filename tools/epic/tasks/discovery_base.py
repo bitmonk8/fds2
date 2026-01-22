@@ -71,7 +71,9 @@ class DiscoveryTask(BaseTask):
 
             # Write document first (before verification)
             output_content = self._extract_document_content(result)
-            write_document(self.project_root, self.task, self.document_type, output_content)
+            write_document(
+                self.project_root, self.state, self.task, self.document_type, output_content
+            )
 
             # Verify output
             verify_success, verify_error = await self.verify()
@@ -109,7 +111,7 @@ class DiscoveryTask(BaseTask):
             self.emitter.activity_update(f"Verifying {self.task_verb.lower()} output...")
 
             # Read the output that was produced
-            output = read_document(self.project_root, self.task, self.document_type)
+            output = read_document(self.project_root, self.state, self.task, self.document_type)
 
             if not output:
                 return False, f"No {self.document_type} document produced"

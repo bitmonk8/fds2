@@ -306,7 +306,11 @@ IMPLEMENTATION_SUMMARY:
 These discoveries were made during implementation and may require plan adjustments.
 """
                 write_document(
-                    self.project_root, self.task, DocumentType.NEW_FINDINGS, findings_content
+                    self.project_root,
+                    self.state,
+                    self.task,
+                    DocumentType.NEW_FINDINGS,
+                    findings_content,
                 )
 
         # Extract implementation summary
@@ -549,9 +553,11 @@ COMMIT_MESSAGE:
 
     def _check_for_findings(self) -> bool:
         """Check if NEW_FINDINGS.md was produced during implementation."""
-        from ..documents import get_document_path
+        from ..documents import get_document_file_path
 
-        findings_path = get_document_path(self.project_root, self.task, DocumentType.NEW_FINDINGS)
+        findings_path = get_document_file_path(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+        )
         return findings_path.exists()
 
     def _format_docs_section(self, visible_docs: dict[str, str]) -> str:

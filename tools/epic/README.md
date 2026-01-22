@@ -158,10 +158,13 @@ project/
     └── root/
         ├── FINDINGS.md           # Root-level exploration findings
         ├── DESIGN.md             # Root-level design decisions
-        └── subtask-1/
-            ├── FINDINGS.md       # Subtask-specific findings
+        ├── explore-codebase/     # Task directories use semantic names
+        │   └── FINDINGS.md
+        ├── research-external/
+        │   └── FINDINGS.md
+        └── implement-feature/
             ├── DESIGN.md         # Subtask-specific design
-            └── subtask-1-1/
+            └── implement-subcomponent/
                 └── ...           # Further nesting
 ```
 

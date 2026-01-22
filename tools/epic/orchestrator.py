@@ -13,7 +13,6 @@ from typing import Protocol
 from .agent import AgentEvents, AgentFactory
 from .documents import (
     cleanup_all_documents,
-    create_task_document_path,
     ensure_epic_gitignore,
     has_new_findings,
 )
@@ -40,6 +39,7 @@ from .state import (
 )
 from .tasks import DesignTask, ExploreTask, ImplementationTask, PlanTask, ResearchTask
 from .tasks.base import BaseTask
+from .validation import generate_plan_name
 
 
 class TaskFactory(Protocol):
@@ -262,7 +262,6 @@ class Orchestrator:
             status=TaskStatus.PENDING,
             parent_id=None,
             children=[],
-            document_path="root",
             verification_criteria=[],
             documents_produced=False,
         )
@@ -277,7 +276,6 @@ class Orchestrator:
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/explore-codebase",
             verification_criteria=["Relevant files identified", "Existing patterns documented"],
             documents_produced=False,
         )
@@ -292,7 +290,6 @@ class Orchestrator:
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/research-external",
             verification_criteria=["Relevant documentation gathered", "Best practices identified"],
             documents_produced=False,
         )
@@ -307,7 +304,6 @@ class Orchestrator:
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/design-approach",
             verification_criteria=["Approach is sound", "Implementation tasks are clear"],
             documents_produced=False,
         )
@@ -322,7 +318,6 @@ class Orchestrator:
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/plan-initial",
             verification_criteria=[],
             documents_produced=False,
         )
@@ -441,7 +436,7 @@ class Orchestrator:
                         )
 
                     # Check for new findings and trigger replanning if needed
-                    if has_new_findings(self.project_root, task):
+                    if has_new_findings(self.project_root, state, task):
                         task.documents_produced = True
                         save_state(state, self.project_root)
 
@@ -574,16 +569,9 @@ class Orchestrator:
         parent = state.tasks[trigger_task.parent_id]
         trigger_index = parent.children.index(trigger_task.id)
 
-        # Generate unique plan name by converting trigger_reason to valid name format
-        # e.g., "implementation findings" -> "plan-impl-findings"
-        base_name = "plan-" + trigger_reason.replace(" ", "-").lower()
-        # Ensure uniqueness by appending a counter if needed
+        # Generate unique plan name
         existing_names = {state.tasks[cid].name for cid in parent.children if cid in state.tasks}
-        plan_name = base_name
-        counter = 2
-        while plan_name in existing_names:
-            plan_name = f"{base_name}-{counter}"
-            counter += 1
+        plan_name = generate_plan_name(trigger_reason, existing_names)
 
         # Create PLAN task
         plan_task_id = str(uuid.uuid4())
@@ -595,7 +583,6 @@ class Orchestrator:
             status=TaskStatus.PENDING,
             parent_id=trigger_task.parent_id,
             children=[],
-            document_path="",  # Will be computed below
             verification_criteria=[],
             documents_produced=False,
         )
@@ -603,9 +590,6 @@ class Orchestrator:
         # Add to state and parent's children after trigger task
         state.tasks[plan_task_id] = plan_task
         parent.children.insert(trigger_index + 1, plan_task_id)
-
-        # Compute document path after adding to tree
-        plan_task.document_path = create_task_document_path(state, plan_task)
 
         self.emitter.log_message(
             "DEBUG", f"Created PLAN task {plan_task_id} after {trigger_task.id}"
@@ -665,7 +649,7 @@ class Orchestrator:
         MAX_TASK_RETRY = 3
 
         # Check if task produced any findings to inform replanning
-        has_findings = has_new_findings(self.project_root, failed_task)
+        has_findings = has_new_findings(self.project_root, state, failed_task)
 
         if not has_findings:
             # No findings to inform planning - retry the task directly

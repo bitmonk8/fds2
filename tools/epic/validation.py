@@ -83,3 +83,32 @@ def validate_sibling_names_unique(
         return False, f"name already exists among siblings: {new_name}"
 
     return True, None
+
+
+def generate_plan_name(trigger_reason: str, existing_names: set[str]) -> str:
+    """Generate a unique PLAN task name from a trigger reason.
+
+    Converts the trigger reason to a valid task name format:
+    - Prefixed with "plan-"
+    - Spaces replaced with hyphens
+    - Lowercased
+    - Counter appended if name already exists
+
+    Args:
+        trigger_reason: Human-readable reason (e.g., "implementation findings")
+        existing_names: Set of existing sibling task names
+
+    Returns:
+        A unique, valid plan name (e.g., "plan-implementation-findings")
+    """
+    # Convert trigger reason to valid name format
+    base_name = "plan-" + trigger_reason.replace(" ", "-").lower()
+
+    # Ensure uniqueness by appending counter if needed
+    plan_name = base_name
+    counter = 2
+    while plan_name in existing_names:
+        plan_name = f"{base_name}-{counter}"
+        counter += 1
+
+    return plan_name
