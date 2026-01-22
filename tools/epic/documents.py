@@ -237,23 +237,18 @@ def _delete_dir_recursive(path: Path) -> None:
 
 
 def create_task_document_path(state: EpicState, task: Task) -> str:
-    """Generate document path for a task based on hierarchy.
+    """Generate document path for a task based on hierarchy using task names.
 
-    Returns relative path like "root" or "root/subtask-1" or "root/subtask-1/subtask-1-1"
+    Returns relative path like "root" or "root/explore-codebase" or "root/impl/add-auth"
     """
     if task.parent_id is None:
-        return "root"
+        return task.name
 
-    # Build path from ancestors
+    # Build path from ancestors (root first) using task names
     ancestors = state.get_ancestors(task)
     ancestors.reverse()  # Root first
 
-    # Get sibling index
-    parent = state.get_parent(task)
-    if parent:
-        sibling_index = parent.children.index(task.id) + 1
-        path_parts = [ancestor.document_path for ancestor in ancestors]
-        path_parts.append(f"subtask-{sibling_index}")
-        return "/".join(path_parts)
-
-    return "root"
+    # Path is: ancestor_names... / task_name
+    path_parts = [ancestor.name for ancestor in ancestors]
+    path_parts.append(task.name)
+    return "/".join(path_parts)

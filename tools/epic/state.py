@@ -45,6 +45,7 @@ class Task:
 
     id: str
     type: TaskType
+    name: str  # Short, folder-safe identifier (lowercase alphanumeric + hyphens)
     description: str
     status: TaskStatus
     parent_id: str | None
@@ -65,6 +66,7 @@ class Task:
         result: dict[str, Any] = {
             "id": self.id,
             "type": self.type.value,
+            "name": self.name,
             "description": self.description,
             "status": self.status.value,
             "parent_id": self.parent_id,
@@ -92,6 +94,7 @@ class Task:
         return cls(
             id=data["id"],
             type=TaskType(data["type"]),
+            name=data["name"],
             description=data["description"],
             status=TaskStatus(data["status"]),
             parent_id=data.get("parent_id"),

@@ -31,6 +31,7 @@ class TestTaskSerialization:
         task = Task(
             id="task_001",
             type=TaskType.EXPLORE,
+            name="explore-codebase",
             description="Explore codebase",
             status=TaskStatus.PENDING,
             parent_id=None,
@@ -49,6 +50,7 @@ class TestTaskSerialization:
 
         assert restored.id == task.id
         assert restored.type == task.type
+        assert restored.name == task.name
         assert restored.description == task.description
         assert restored.status == task.status
         assert restored.parent_id == task.parent_id
@@ -63,10 +65,11 @@ class TestTaskSerialization:
         assert restored.last_rejection_reason == task.last_rejection_reason
 
     def test_task_from_dict_backward_compatibility(self) -> None:
-        """Old state files without new fields load with defaults."""
+        """State files without optional fields load with defaults."""
         old_dict: dict[str, object] = {
             "id": "task_001",
             "type": "EXPLORE",
+            "name": "explore-test",
             "description": "test",
             "status": "PENDING",
             "parent_id": None,
@@ -77,6 +80,7 @@ class TestTaskSerialization:
 
         task = Task.from_dict(old_dict)  # type: ignore[arg-type]
 
+        assert task.name == "explore-test"
         assert task.documents_produced is False
         assert task.retry_count == 0
         assert task.verification_attempts == 0
@@ -89,6 +93,7 @@ class TestTaskSerialization:
         old_dict: dict[str, object] = {
             "id": "task_001",
             "type": "EXPLORE",
+            "name": "explore-test",
             "description": "test",
             "status": "COMPLETED",
             "parent_id": None,
@@ -106,6 +111,7 @@ class TestTaskSerialization:
         task = Task(
             id="task_001",
             type=TaskType.PLAN,
+            name="plan-initial",
             description="Plan",
             status=TaskStatus.PENDING,
             parent_id=None,
@@ -122,6 +128,7 @@ class TestTaskSerialization:
 
         d = task.to_dict()
 
+        assert d["name"] == "plan-initial"
         assert "verification_attempts" not in d
         assert "replan_history" not in d
         assert "last_rejected_plan" not in d
@@ -132,6 +139,7 @@ class TestTaskSerialization:
         task = Task(
             id="task_001",
             type=TaskType.PLAN,
+            name="plan-retry",
             description="Plan",
             status=TaskStatus.PENDING,
             parent_id=None,
@@ -147,6 +155,7 @@ class TestTaskSerialization:
 
         d = task.to_dict()
 
+        assert d["name"] == "plan-retry"
         assert d["verification_attempts"] == 5
         assert d["replan_history"] == [{"attempt": 1}]
         assert d["last_rejected_plan"] == {"tasks": []}

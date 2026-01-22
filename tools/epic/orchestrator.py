@@ -257,6 +257,7 @@ class Orchestrator:
         root_task = Task(
             id=root_task_id,
             type=TaskType.GROUP,  # Container for organizing children (never executes)
+            name="root",
             description=problem_description,
             status=TaskStatus.PENDING,
             parent_id=None,
@@ -271,11 +272,12 @@ class Orchestrator:
         explore_task = Task(
             id=explore_task_id,
             type=TaskType.EXPLORE,
+            name="explore-codebase",
             description="Explore codebase structure and identify relevant files",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/subtask-1",
+            document_path="root/explore-codebase",
             verification_criteria=["Relevant files identified", "Existing patterns documented"],
             documents_produced=False,
         )
@@ -285,11 +287,12 @@ class Orchestrator:
         research_task = Task(
             id=research_task_id,
             type=TaskType.RESEARCH,
+            name="research-external",
             description="Research external documentation and best practices",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/subtask-2",
+            document_path="root/research-external",
             verification_criteria=["Relevant documentation gathered", "Best practices identified"],
             documents_produced=False,
         )
@@ -299,11 +302,12 @@ class Orchestrator:
         design_task = Task(
             id=design_task_id,
             type=TaskType.DESIGN,
+            name="design-approach",
             description="Synthesize findings into implementation approach",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/subtask-3",
+            document_path="root/design-approach",
             verification_criteria=["Approach is sound", "Implementation tasks are clear"],
             documents_produced=False,
         )
@@ -313,11 +317,12 @@ class Orchestrator:
         plan_task = Task(
             id=plan_task_id,
             type=TaskType.PLAN,
+            name="plan-initial",
             description="Plan (after discovery)",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            document_path="root/subtask-4",
+            document_path="root/plan-initial",
             verification_criteria=[],
             documents_produced=False,
         )
@@ -569,11 +574,23 @@ class Orchestrator:
         parent = state.tasks[trigger_task.parent_id]
         trigger_index = parent.children.index(trigger_task.id)
 
+        # Generate unique plan name by converting trigger_reason to valid name format
+        # e.g., "implementation findings" -> "plan-impl-findings"
+        base_name = "plan-" + trigger_reason.replace(" ", "-").lower()
+        # Ensure uniqueness by appending a counter if needed
+        existing_names = {state.tasks[cid].name for cid in parent.children if cid in state.tasks}
+        plan_name = base_name
+        counter = 2
+        while plan_name in existing_names:
+            plan_name = f"{base_name}-{counter}"
+            counter += 1
+
         # Create PLAN task
         plan_task_id = str(uuid.uuid4())
         plan_task = Task(
             id=plan_task_id,
             type=TaskType.PLAN,
+            name=plan_name,
             description=f"Plan (after {trigger_reason})",
             status=TaskStatus.PENDING,
             parent_id=trigger_task.parent_id,

@@ -23,67 +23,58 @@ from .conftest import make_state, make_task
 
 
 class TestDocumentPath:
-    """Tests for document path generation."""
+    """Tests for document path generation using task names."""
 
     def test_create_task_document_path_root(self) -> None:
-        """Root task has 'root' document path."""
-        root = make_task("root", TaskType.GROUP, None)
-        state = make_state({"root": root}, "root")
+        """Root task has its name as document path."""
+        root = make_task("root-id", TaskType.GROUP, None, name="root")
+        state = make_state({"root-id": root}, "root-id")
 
         path = create_task_document_path(state, root)
 
         assert path == "root"
 
     def test_create_task_document_path_first_child(self) -> None:
-        """First child has 'root/subtask-1' path."""
-        root = make_task("root", TaskType.GROUP, None, ["child1"])
-        child1 = make_task("child1", TaskType.EXPLORE, "root")
+        """First child has 'root/child-name' path."""
+        root = make_task("root-id", TaskType.GROUP, None, ["child1"], name="root")
+        child1 = make_task("child1", TaskType.EXPLORE, "root-id", name="explore-codebase")
 
-        state = make_state({"root": root, "child1": child1}, "root")
+        state = make_state({"root-id": root, "child1": child1}, "root-id")
 
         path = create_task_document_path(state, child1)
 
-        assert path == "root/subtask-1"
+        assert path == "root/explore-codebase"
 
     def test_create_task_document_path_nested(self) -> None:
-        """Nested tasks have correct hierarchical paths.
+        """Nested tasks have correct hierarchical paths using task names.
 
-        BUG: Current implementation produces "root/root/subtask-1/subtask-1" due to
-        path duplication. The function collects each ancestor's full document_path
-        (which already includes the hierarchy) and joins them, causing duplication.
-
-        Expected correct path: "root/subtask-1/subtask-1"
-        Actual buggy path: "root/root/subtask-1/subtask-1"
-
-        This test documents current behavior. Fix requires changing documents.py
-        create_task_document_path() to use path components instead of full paths.
+        Path is derived from the hierarchy of task names:
+        root -> level-one -> level-two
+        Results in: "root/level-one/level-two"
         """
-        root = make_task("root", TaskType.GROUP, None, ["l1"])
-        root.document_path = "root"
-        l1 = make_task("l1", TaskType.GROUP, "root", ["l2"])
-        l1.document_path = "root/subtask-1"
-        l2 = make_task("l2", TaskType.EXPLORE, "l1")
+        root = make_task("root-id", TaskType.GROUP, None, ["l1"], name="root")
+        l1 = make_task("l1", TaskType.GROUP, "root-id", ["l2"], name="level-one")
+        l2 = make_task("l2", TaskType.EXPLORE, "l1", name="level-two")
 
-        state = make_state({"root": root, "l1": l1, "l2": l2}, "root")
+        state = make_state({"root-id": root, "l1": l1, "l2": l2}, "root-id")
 
         path = create_task_document_path(state, l2)
 
-        # BUG: Documents current buggy behavior - path has duplication
-        # Correct path should be "root/subtask-1/subtask-1"
-        assert path == "root/root/subtask-1/subtask-1"
+        # Path is derived from task names in hierarchy
+        assert path == "root/level-one/level-two"
 
-    def test_create_task_document_path_sibling_order(self) -> None:
-        """Sibling tasks have sequential subtask numbers."""
-        root = make_task("root", TaskType.GROUP, None, ["c1", "c2", "c3"])
-        c1 = make_task("c1", TaskType.EXPLORE, "root")
-        c2 = make_task("c2", TaskType.RESEARCH, "root")
-        c3 = make_task("c3", TaskType.DESIGN, "root")
+    def test_create_task_document_path_sibling_names(self) -> None:
+        """Sibling tasks have their own unique names in paths."""
+        root = make_task("root-id", TaskType.GROUP, None, ["c1", "c2", "c3"], name="root")
+        c1 = make_task("c1", TaskType.EXPLORE, "root-id", name="explore-codebase")
+        c2 = make_task("c2", TaskType.RESEARCH, "root-id", name="research-docs")
+        c3 = make_task("c3", TaskType.DESIGN, "root-id", name="design-approach")
 
-        state = make_state({"root": root, "c1": c1, "c2": c2, "c3": c3}, "root")
+        state = make_state({"root-id": root, "c1": c1, "c2": c2, "c3": c3}, "root-id")
 
-        assert create_task_document_path(state, c1) == "root/subtask-1"
-        assert create_task_document_path(state, c2) == "root/subtask-2"
-        assert create_task_document_path(state, c3) == "root/subtask-3"
+        assert create_task_document_path(state, c1) == "root/explore-codebase"
+        assert create_task_document_path(state, c2) == "root/research-docs"
+        assert create_task_document_path(state, c3) == "root/design-approach"
 
 
 class TestDocumentReadWrite:

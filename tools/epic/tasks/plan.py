@@ -37,6 +37,7 @@ from ..documents import (
 )
 from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
 from ..state import Task, TaskStatus, TaskType
+from ..validation import validate_sibling_names_unique, validate_task_name
 from .base import BaseTask, TaskExecutionResult
 
 
@@ -303,13 +304,14 @@ class PlanTask(BaseTask):
                                 "properties": {
                                     "parent_id": {"type": "string"},
                                     "type": {"type": "string"},
+                                    "name": {"type": "string"},
                                     "description": {"type": "string"},
                                     "verification_criteria": {
                                         "type": "array",
                                         "items": {"type": "string"},
                                     },
                                 },
-                                "required": ["parent_id", "type", "description"],
+                                "required": ["parent_id", "type", "name", "description"],
                             },
                         },
                         "remove_tasks": {"type": "array", "items": {"type": "string"}},
@@ -475,6 +477,14 @@ Please address the issues noted above in your new plan."""
             if task_type not in valid_types:
                 raise PlanTaskError(f"Invalid task type: {task_type}")
 
+            # Validate task name
+            task_name = add_spec.get("name")
+            if not task_name:
+                raise PlanTaskError("Task must have a name")
+            valid, error = validate_task_name(task_name)
+            if not valid:
+                raise PlanTaskError(f"Invalid task name '{task_name}': {error}")
+
             # Design before implementation check
             if task_type == "IMPLEMENTATION":
                 design_completed = any(
@@ -486,11 +496,51 @@ Please address the issues noted above in your new plan."""
                         "Cannot add IMPLEMENTATION tasks before any DESIGN task completes."
                     )
 
+        # Validate sibling name uniqueness
+        self._validate_sibling_name_uniqueness(mods)
+
         # Validate discovery sequence rule
         self._validate_discovery_sequences(mods)
 
         # Validate no circular dependencies
         self._validate_no_circular_dependencies(mods)
+
+    def _validate_sibling_name_uniqueness(self, mods: dict[str, Any]) -> None:
+        """Validate that sibling tasks have unique names.
+
+        Checks both existing siblings and new tasks being added to the same parent.
+        """
+        add_tasks = mods.get("add_tasks", [])
+        remove_tasks = set(mods.get("remove_tasks", []))
+
+        # Group new tasks by parent
+        new_tasks_by_parent: dict[str, list[str]] = {}
+        for spec in add_tasks:
+            parent_id = spec["parent_id"]
+            if parent_id not in new_tasks_by_parent:
+                new_tasks_by_parent[parent_id] = []
+            new_tasks_by_parent[parent_id].append(spec["name"])
+
+        # Check each parent's children for name collisions
+        for parent_id, new_names in new_tasks_by_parent.items():
+            parent = self.state.tasks.get(parent_id)
+            if not parent:
+                continue
+
+            # Get existing sibling names (excluding removed tasks)
+            existing_names: list[str] = []
+            for child_id in parent.children:
+                if child_id in remove_tasks:
+                    continue
+                child = self.state.tasks.get(child_id)
+                if child:
+                    existing_names.append(child.name)
+
+            # Combine existing and new names, check for duplicates
+            all_names = existing_names + new_names
+            valid, error = validate_sibling_names_unique(all_names)
+            if not valid:
+                raise PlanTaskError(f"Sibling name conflict in parent {parent_id}: {error}")
 
     def _validate_discovery_sequences(self, mods: dict[str, Any]) -> None:
         """Validate that PLAN tasks follow discovery sequences.
@@ -650,7 +700,15 @@ Please address the issues noted above in your new plan."""
         task = self.state.tasks[task_id]
 
         for field, value in changes.items():
-            if field == "description":
+            if field == "name":
+                # Validate new name
+                valid, error = validate_task_name(value)
+                if not valid:
+                    raise PlanTaskError(f"Invalid task name '{value}': {error}")
+                task.name = value
+                # Update document_path to reflect new name
+                task.document_path = create_task_document_path(self.state, task)
+            elif field == "description":
                 task.description = normalize_task_description(value, self.emitter.log_message)
             elif field == "verification_criteria":
                 task.verification_criteria = value
@@ -671,12 +729,14 @@ Please address the issues noted above in your new plan."""
 
         task_id = str(uuid.uuid4())
         task_type = TaskType(spec["type"])
+        task_name = spec["name"]
         description = normalize_task_description(spec["description"], self.emitter.log_message)
         verification_criteria = spec.get("verification_criteria", [])
 
         task = Task(
             id=task_id,
             type=task_type,
+            name=task_name,
             description=description,
             status=TaskStatus.PENDING,
             parent_id=parent_id,

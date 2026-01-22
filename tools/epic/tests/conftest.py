@@ -67,16 +67,19 @@ def make_task(
     children: list[str] | None = None,
     status: TaskStatus = TaskStatus.PENDING,
     description: str | None = None,
+    name: str | None = None,
 ) -> Task:
     """Helper to create Task with defaults."""
+    task_name = name or task_id
     return Task(
         id=task_id,
         type=task_type,
+        name=task_name,
         description=description or f"Task {task_id}",
         status=status,
         parent_id=parent_id,
         children=children or [],
-        document_path=f"root/{task_id}" if parent_id else "root",
+        document_path=f"root/{task_name}" if parent_id else "root",
         verification_criteria=[],
         documents_produced=False,
     )
