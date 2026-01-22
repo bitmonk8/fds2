@@ -276,14 +276,6 @@ TASK_TYPE_ICONS = {
     "PLAN": "⟳",
 }
 
-TASK_TYPE_COLORS = {
-    "EXPLORE": "cyan",
-    "RESEARCH": "blue",
-    "DESIGN": "magenta",
-    "IMPLEMENTATION": "green",
-    "PLAN": "yellow",
-}
-
 
 class PlanPanel(Widget):
     """Tree view of tasks with status icons and type indicators."""
@@ -403,9 +395,8 @@ class PlanPanel(Widget):
         status = task_state.get("status", "PENDING")
         children = task_state.get("children", [])
 
-        # Format label with type icon and status
+        # Format label with type icon
         type_icon = TASK_TYPE_ICONS.get(task_type, "")
-        type_color = TASK_TYPE_COLORS.get(task_type, "white")
 
         # Truncate name for tree width (use name, not description)
         desc_short = self._truncate_for_tree(display_name, parent_node)
@@ -426,7 +417,7 @@ class PlanPanel(Widget):
         elif status == "RUNNING":
             label = f"[yellow]{status_icon} {type_icon} {desc_short}[/yellow]"
         else:  # PENDING
-            label = f"[{type_color}]{status_icon} {type_icon} {desc_short}[/{type_color}]"
+            label = f"[dim]{status_icon} {type_icon} {desc_short}[/dim]"
 
         node = parent_node.add(
             label,
