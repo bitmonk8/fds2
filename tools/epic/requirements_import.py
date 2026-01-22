@@ -110,32 +110,37 @@ Only reject clearly invalid documents (e.g., not a requirements doc, missing con
 DOCUMENT:
 ```markdown
 {content}
-```
+```"""
 
-Respond with EXACTLY one of:
-VALID: <brief reason>
-INVALID: <brief reason>"""
+    output_schema = {
+        "type": "object",
+        "properties": {
+            "valid": {
+                "type": "boolean",
+                "description": "True if the document is a valid requirements document",
+            },
+            "reason": {
+                "type": "string",
+                "description": "Brief explanation of the validation result",
+            },
+        },
+        "required": ["valid", "reason"],
+    }
+    output_format = {"type": "json_schema", "schema": output_schema}
 
-    agent = factory.create_agent(model="haiku")
     try:
-        await agent.connect()
-        response = await agent.query(prompt)
-        response = response.strip()
-
-        if response.startswith("VALID:"):
-            return True, response[6:].strip()
-        elif response.startswith("INVALID:"):
-            return False, response[8:].strip()
-        else:
-            # If response doesn't match expected format, be lenient
-            if "invalid" in response.lower() or "reject" in response.lower():
-                return False, response
-            return True, "Document accepted"
+        async with factory.create_agent(
+            model="haiku",
+            output_format=output_format,
+            allowed_tools=[],
+        ) as agent:
+            result = await agent.query_structured(prompt)
+            is_valid = result.get("valid", True)
+            reason = result.get("reason", "Document accepted")
+            return is_valid, reason
     except Exception as e:
         # On agent error, fall back to structural validation only
         return True, f"Semantic validation skipped due to error: {e}"
-    finally:
-        await agent.disconnect()
 
 
 async def validate_requirements(requirements_path: Path, factory: AgentFactory) -> tuple[bool, str]:
