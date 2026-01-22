@@ -13,6 +13,12 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
 
+from .constants import (
+    get_conversation_state_output_format,
+    get_document_generation_output_format,
+    parse_conversation_state,
+    parse_document_generation,
+)
 from .prompts import (
     CAPTURE_FINALIZE,
     CAPTURE_FOLLOWUP,
@@ -75,23 +81,40 @@ async def run_interactive_capture(
 
     conversation_history: list[str] = []
 
-    # Create single agent for entire conversation
+    # Create conversation agent with structured output for conversation state
     # Metrics are accumulated in the shared AgentMetrics via the factory
     try:
-        agent = factory.create_agent(model="sonnet")
-        await agent.connect()
+        conversation_agent = factory.create_agent(
+            model="sonnet",
+            output_format=get_conversation_state_output_format(),
+        )
+        await conversation_agent.connect()
     except Exception as e:
-        console.print(f"[red]Failed to create agent: {e}[/red]")
+        console.print(f"[red]Failed to create conversation agent: {e}[/red]")
+        return None
+
+    # Create document agent with structured output for document generation
+    try:
+        document_agent = factory.create_agent(
+            model="sonnet",
+            output_format=get_document_generation_output_format(),
+        )
+        await document_agent.connect()
+    except Exception as e:
+        console.print(f"[red]Failed to create document agent: {e}[/red]")
+        await conversation_agent.disconnect()
         return None
 
     try:
         # Main conversation loop
-        result = await _run_conversation_loop(agent, prompt, console, conversation_history)
+        result = await _run_conversation_loop(
+            conversation_agent, prompt, console, conversation_history
+        )
         if result is None:
             return None
 
         # Finalization: generate document
-        doc_content, filename = await _generate_document(agent, console)
+        doc_content, filename = await _generate_document(document_agent, console)
         if doc_content is None or filename is None:
             return None
 
@@ -120,13 +143,13 @@ async def run_interactive_capture(
             # Refinement conversation
             refine_prompt = CAPTURE_REFINE.format(user_feedback=feedback)
             result = await _run_conversation_loop(
-                agent, refine_prompt, console, conversation_history
+                conversation_agent, refine_prompt, console, conversation_history
             )
             if result is None:
                 return None
 
             # Regenerate document
-            new_doc_content, new_filename = await _generate_document(agent, console)
+            new_doc_content, new_filename = await _generate_document(document_agent, console)
             if new_doc_content:
                 doc_content = new_doc_content
                 if new_filename:
@@ -168,8 +191,9 @@ async def run_interactive_capture(
             doc_content=doc_content,
         )
     finally:
-        # Ensure agent is disconnected
-        await agent.disconnect()
+        # Ensure agents are disconnected
+        await conversation_agent.disconnect()
+        await document_agent.disconnect()
 
 
 async def _run_conversation_loop(
@@ -178,16 +202,16 @@ async def _run_conversation_loop(
     console: Console,
     conversation_history: list[str],
 ) -> bool | None:
-    """Run conversation loop until READY_TO_FINALIZE or user abort.
+    """Run conversation loop until ready_to_finalize or user abort.
 
     Args:
-        agent: Connected agent instance
+        agent: Connected agent instance with conversation state output format
         initial_prompt: First prompt to send
         console: Rich console for output
         conversation_history: List to append conversation entries to
 
     Returns:
-        True if reached READY_TO_FINALIZE, None if user aborted
+        True if ready to finalize, None if user aborted
     """
     prompt = initial_prompt
 
@@ -195,7 +219,7 @@ async def _run_conversation_loop(
         # Show thinking indicator
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
-                result = await agent.query(prompt)
+                result = await agent.query_structured(prompt)
             except Exception as e:
                 console.print(f"[red]Agent error: {e}[/red]")
                 return None
@@ -203,20 +227,16 @@ async def _run_conversation_loop(
                 console.print("\n[yellow]Aborted by user.[/yellow]")
                 return None
 
-        result = result.strip()
+        message, ready_to_finalize = parse_conversation_state(result)
 
         # Check for finalization signal
-        if "READY_TO_FINALIZE" in result:
+        if ready_to_finalize:
             return True
 
-        # Extract and display agent message
-        message = _parse_agent_message(result)
+        # Display agent message if provided
         if message:
             _display_agent_message(console, message)
             conversation_history.append(f"Agent: {message}")
-        else:
-            _display_agent_message(console, result)
-            conversation_history.append(f"Agent: {result}")
 
         # Get user input
         user_response = _get_user_input(console)
@@ -233,7 +253,7 @@ async def _generate_document(agent, console: Console) -> tuple[str | None, str |
     """Generate requirements document from conversation.
 
     Args:
-        agent: Connected agent instance
+        agent: Connected agent instance with document generation output format
         console: Rich console for output
 
     Returns:
@@ -242,33 +262,21 @@ async def _generate_document(agent, console: Console) -> tuple[str | None, str |
     console.print()
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
-            result = await agent.query(CAPTURE_FINALIZE)
+            result = await agent.query_structured(CAPTURE_FINALIZE)
         except Exception as e:
             console.print(f"[red]Agent error: {e}[/red]")
             return None, None
 
-    result = result.strip()
-    doc_content, filename = _parse_document(result)
+    filename, content = parse_document_generation(result)
 
-    if not doc_content:
-        # Parsing failed - retry with explicit format reminder
-        console.print("[yellow]Warning: Could not parse document format. Retrying...[/yellow]")
-        retry_prompt = "Please output the document in the exact format requested: FILENAME: followed by a markdown code block."
-        try:
-            retry_result = await agent.query(retry_prompt)
-            doc_content, filename = _parse_document(retry_result.strip())
-        except (Exception, KeyboardInterrupt):
-            pass  # Fall through to use raw result
-
-        if not doc_content:
-            # Still failed - use raw result but warn user
-            console.print("[yellow]Warning: Using raw response as document content.[/yellow]")
-            doc_content = result
+    if not content:
+        console.print("[yellow]Warning: Empty document content received.[/yellow]")
+        return None, None
 
     if not filename:
         filename = _generate_filename("requirements")
 
-    return doc_content, filename
+    return content, filename
 
 
 def _display_agent_message(console: Console, message: str) -> None:
@@ -321,39 +329,6 @@ def _display_document(console: Console, content: str, filename: str) -> None:
         )
     )
     console.print()
-
-
-def _parse_agent_message(response: str) -> str | None:
-    """Extract message from agent response."""
-    # Don't stop at \n\n - agent messages can have multiple paragraphs
-    match = re.search(r"MESSAGE:\s*(.+?)(?=READY_TO_FINALIZE|$)", response, re.DOTALL)
-    if match:
-        return match.group(1).strip()
-    if "READY_TO_FINALIZE" not in response:
-        return response.strip()
-    return None
-
-
-def _parse_document(response: str) -> tuple[str | None, str | None]:
-    """Extract document content and filename from response."""
-    content = None
-    filename = None
-
-    filename_match = re.search(r"FILENAME:\s*(\S+\.md)", response)
-    if filename_match:
-        filename = filename_match.group(1)
-
-    # Use greedy match anchored to end of string to handle nested code blocks.
-    # The closing ``` should be the last thing in the response (after the markdown block).
-    doc_match = re.search(r"```markdown\n(.+)```\s*$", response, re.DOTALL)
-    if doc_match:
-        content = doc_match.group(1).strip()
-    else:
-        doc_match = re.search(r"DOCUMENT:\s*\n(.+?)(?:\nFILENAME:|$)", response, re.DOTALL)
-        if doc_match:
-            content = doc_match.group(1).strip()
-
-    return content, filename
 
 
 def _generate_filename(problem_description: str) -> str:

@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-import re
 import time
 from pathlib import Path
 
-from ..constants import get_verification_output_format, parse_verification_result
+from ..constants import (
+    get_commit_message_output_format,
+    get_implementation_result_output_format,
+    get_verification_output_format,
+    parse_commit_message_result,
+    parse_implementation_result,
+    parse_verification_result,
+)
 from ..documents import DocumentType, write_document
 from ..git_utils import git_rollback, git_stage_and_commit, run_command
 from ..state import EPIC_LOCAL_DIR, TaskStatus
@@ -283,31 +289,23 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator will handle all project-level verification
 
 If you discover something unexpected during implementation that affects
-the plan or design, note it as a finding.
+the plan or design, include it in the discoveries field.
 
-After implementation, summarize what was done.
+Return a JSON object with:
+- "discoveries": Any unexpected findings (or null if none)
+- "implementation_summary": Summary of what was implemented"""
 
-If discoveries were made, output them in this format:
-DISCOVERIES:
-<what was discovered and why it matters>
+        async with self.agent_factory.create_agent(
+            model="sonnet",
+            output_format=get_implementation_result_output_format(),
+        ) as agent:
+            result = await agent.query_structured(prompt)
 
-Then provide:
-IMPLEMENTATION_SUMMARY:
-<summary of what was implemented>
-"""
+        discoveries, summary = parse_implementation_result(result)
 
-        async with self.agent_factory.create_agent(model="sonnet") as agent:
-            result = await agent.query(prompt)
-
-        # Check if discoveries were made
-        if "DISCOVERIES:" in result:
-            # Extract discoveries and write NEW_FINDINGS.md
-            discoveries_match = re.search(
-                r"DISCOVERIES:\s*\n(.*?)\n\nIMPLEMENTATION_SUMMARY:", result, re.DOTALL
-            )
-            if discoveries_match:
-                discoveries = discoveries_match.group(1).strip()
-                findings_content = f"""# Findings: {self.task.description}
+        # Write findings if discoveries were made
+        if discoveries:
+            findings_content = f"""# Findings: {self.task.description}
 
 ## Discoveries During Implementation
 
@@ -316,20 +314,15 @@ IMPLEMENTATION_SUMMARY:
 ## Implications
 These discoveries were made during implementation and may require plan adjustments.
 """
-                write_document(
-                    self.project_root,
-                    self.state,
-                    self.task,
-                    DocumentType.NEW_FINDINGS,
-                    findings_content,
-                )
+            write_document(
+                self.project_root,
+                self.state,
+                self.task,
+                DocumentType.NEW_FINDINGS,
+                findings_content,
+            )
 
-        # Extract implementation summary
-        summary_match = re.search(r"IMPLEMENTATION_SUMMARY:\s*\n(.*)", result, re.DOTALL)
-        if summary_match:
-            return summary_match.group(1).strip()
-
-        return result
+        return summary
 
     def _quick_build(self) -> tuple[bool, str | None]:
         """Run quick build check. Returns (success, error_message)."""
@@ -507,13 +500,18 @@ Generate a commit message following conventional commit format:
 - Brief subject line (max 72 chars)
 - Optional body with more details if needed
 
-RESPONSE FORMAT:
-COMMIT_MESSAGE:
-<the commit message>"""
+Return a JSON object with:
+- "commit_message": The complete commit message"""
 
-        async with self.agent_factory.create_agent(model="haiku") as agent:
-            result = await agent.query(prompt)
-        commit_message = self._parse_commit_message(result)
+        async with self.agent_factory.create_agent(
+            model="haiku",
+            output_format=get_commit_message_output_format(),
+        ) as agent:
+            result = await agent.query_structured(prompt)
+
+        commit_message = parse_commit_message_result(result)
+        if not commit_message:
+            raise RuntimeError("Agent returned empty commit message")
 
         # Perform commit
         return self._perform_commit(commit_message)
@@ -529,13 +527,6 @@ COMMIT_MESSAGE:
         filepath = temp_dir / name
         filepath.write_text(content, encoding="utf-8")
         return filepath
-
-    def _parse_commit_message(self, response: str) -> str:
-        """Extract commit message from response."""
-        match = re.search(r"COMMIT_MESSAGE:\s*\n?(.*)", response, re.DOTALL | re.IGNORECASE)
-        if match:
-            return match.group(1).strip()
-        return response.strip()
 
     def _perform_commit(self, message: str) -> str:
         """Stage all changes and commit. Returns commit hash."""

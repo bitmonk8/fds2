@@ -58,3 +58,155 @@ def parse_verification_result(result: dict[str, Any]) -> tuple[bool, str]:
         if details:
             return False, f"{reason}\n{details}"
         return False, reason
+
+
+# Implementation result schema
+IMPLEMENTATION_RESULT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "discoveries": {
+            "type": ["string", "null"],
+            "description": "Unexpected findings during implementation, or null if none",
+        },
+        "implementation_summary": {
+            "type": "string",
+            "description": "Summary of what was implemented",
+        },
+    },
+    "required": ["implementation_summary"],
+}
+
+
+def get_implementation_result_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured implementation results."""
+    return {"type": "json_schema", "schema": IMPLEMENTATION_RESULT_SCHEMA}
+
+
+def parse_implementation_result(result: dict[str, Any]) -> tuple[str | None, str]:
+    """Parse structured implementation result.
+
+    Returns:
+        Tuple of (discoveries, implementation_summary)
+    """
+    discoveries = result.get("discoveries")
+    summary = result.get("implementation_summary", "")
+    return discoveries, summary
+
+
+# Commit message schema
+COMMIT_MESSAGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "commit_message": {
+            "type": "string",
+            "description": "Git commit message in conventional format",
+        },
+    },
+    "required": ["commit_message"],
+}
+
+
+def get_commit_message_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured commit messages."""
+    return {"type": "json_schema", "schema": COMMIT_MESSAGE_SCHEMA}
+
+
+def parse_commit_message_result(result: dict[str, Any]) -> str:
+    """Parse structured commit message result."""
+    return result.get("commit_message", "")
+
+
+# Branch name schema
+BRANCH_NAME_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "branch": {
+            "type": "string",
+            "description": "Branch name in format epic/<slug>",
+        },
+    },
+    "required": ["branch"],
+}
+
+
+def get_branch_name_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured branch names."""
+    return {"type": "json_schema", "schema": BRANCH_NAME_SCHEMA}
+
+
+def parse_branch_name_result(result: dict[str, Any]) -> str | None:
+    """Parse structured branch name result.
+
+    Returns:
+        Branch name if valid format, None otherwise
+    """
+    branch = result.get("branch", "")
+    if branch.startswith("epic/"):
+        return branch.lower()
+    return None
+
+
+# Conversation state schema (interactive capture)
+CONVERSATION_STATE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "message": {
+            "type": ["string", "null"],
+            "description": "Question for the user, null if ready to finalize",
+        },
+        "ready_to_finalize": {
+            "type": "boolean",
+            "description": "True when ready to generate document",
+        },
+    },
+    "required": ["ready_to_finalize"],
+}
+
+
+def get_conversation_state_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured conversation state."""
+    return {"type": "json_schema", "schema": CONVERSATION_STATE_SCHEMA}
+
+
+def parse_conversation_state(result: dict[str, Any]) -> tuple[str | None, bool]:
+    """Parse structured conversation state result.
+
+    Returns:
+        Tuple of (message, ready_to_finalize)
+    """
+    message = result.get("message")
+    ready = result.get("ready_to_finalize", False)
+    return message, ready
+
+
+# Document generation schema
+DOCUMENT_GENERATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "filename": {
+            "type": "string",
+            "description": "Filename in format epic_<slug>_requirements.md",
+        },
+        "content": {
+            "type": "string",
+            "description": "Full markdown document content",
+        },
+    },
+    "required": ["filename", "content"],
+}
+
+
+def get_document_generation_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured document generation."""
+    return {"type": "json_schema", "schema": DOCUMENT_GENERATION_SCHEMA}
+
+
+def parse_document_generation(result: dict[str, Any]) -> tuple[str, str]:
+    """Parse structured document generation result.
+
+    Returns:
+        Tuple of (filename, content)
+    """
+    filename = result.get("filename", "")
+    content = result.get("content", "")
+    return filename, content

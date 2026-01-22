@@ -31,11 +31,9 @@ For tasks involving REMOVAL or DELETION of code/features, also ask:
 - "After completion, what should NOT exist in any form?"
 
 RESPONSE FORMAT:
-If you need more information, respond with:
-MESSAGE: <your question or comment to the user>
-
-When you have gathered enough information to write a complete requirements document, respond with:
-READY_TO_FINALIZE
+Return a JSON object with:
+- "message": Your question or comment for the user (null if ready to proceed)
+- "ready_to_finalize": true when you have enough information, false otherwise
 
 Start by greeting the user and briefly explaining that epic will handle build/lint/test automatically, then ask what they want to accomplish. If they ask how epic works, explain the automatic verification process."""
 
@@ -71,11 +69,9 @@ For tasks involving REMOVAL or DELETION of code/features, also ask:
 - "After completion, what should NOT exist in any form?"
 
 RESPONSE FORMAT:
-If you need more information, respond with:
-MESSAGE: <your question or comment to the user>
-
-When you have gathered enough information to write a complete requirements document, respond with:
-READY_TO_FINALIZE
+Return a JSON object with:
+- "message": Your question or comment for the user (null if ready to proceed)
+- "ready_to_finalize": true when you have enough information, false otherwise
 
 Start by asking about the WHY - what problem is being solved or what value will this provide?"""
 
@@ -89,11 +85,9 @@ Continue the conversation. Ask follow-up questions to clarify:
 - SUCCESS CRITERIA (how to verify completion) - if not yet clear
 
 RESPONSE FORMAT:
-If you need more information, respond with:
-MESSAGE: <your question or comment to the user>
-
-When you have gathered enough information to write a complete requirements document, respond with:
-READY_TO_FINALIZE"""
+Return a JSON object with:
+- "message": Your question or comment for the user (null if ready to proceed)
+- "ready_to_finalize": true when you have enough information, false otherwise"""
 
 # Used when user rejects the generated document and provides feedback
 CAPTURE_REFINE = """The user reviewed the requirements document you generated but it doesn't match their intentions.
@@ -105,11 +99,9 @@ Continue the conversation to understand what needs to change. Ask clarifying que
 The goal is to refine the requirements until the user is satisfied.
 
 RESPONSE FORMAT:
-If you need more information or want to confirm understanding, respond with:
-MESSAGE: <your question or comment to the user>
-
-When you have enough information to regenerate the document with the requested changes, respond with:
-READY_TO_FINALIZE"""
+Return a JSON object with:
+- "message": Your question or comment for the user (null if ready to proceed)
+- "ready_to_finalize": true when you have enough information, false otherwise"""
 
 CAPTURE_FINALIZE = """Based on the conversation, create a requirements document.
 
@@ -134,9 +126,11 @@ Also generate a filename in the format: epic_<short-slug>_requirements.md
 The slug should be 2-4 words capturing the essence of the task.
 
 RESPONSE FORMAT:
-FILENAME: <filename.md>
+Return a JSON object with:
+- "filename": The filename (format: epic_<slug>_requirements.md)
+- "content": The complete markdown document content (raw markdown, NOT in a code block)
 
-```markdown
+The document content should follow this structure:
 # <Title>
 
 ## Why
@@ -159,14 +153,11 @@ FILENAME: <filename.md>
 <implementations that satisfy the literal request but miss the intent>
 - <anti-pattern 1>
 - <anti-pattern 2>
-```
 
-If this is a removal task, add:
-```markdown
+If this is a removal task, also include:
 ## Removal Verification
 After completion, these should NOT exist in any form:
-- <specific content/functionality that must be gone>
-```"""
+- <specific content/functionality that must be gone>"""
 
 # Phase 1: Setup - Branch Name Generation
 
@@ -193,8 +184,8 @@ Bad examples (too long/verbose):
 - epic/fix-the-bug-where-login-fails-after-timeout
 
 RESPONSE FORMAT:
-Respond with EXACTLY this format (nothing else):
-BRANCH: epic/<your-slug>"""
+Return a JSON object with:
+- "branch": The branch name in format epic/<slug>"""
 
 
 def format_requirements(requirements: list[str]) -> str:

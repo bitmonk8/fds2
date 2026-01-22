@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
 from .agent import AgentFactory
+from .constants import get_branch_name_output_format, parse_branch_name_result
 from .prompts import BRANCH_NAME
 
 
@@ -42,24 +43,19 @@ async def suggest_branch_name(
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
 
-    async with agent_factory.create_agent(model="haiku") as agent:
-        result = await agent.query(prompt)
+    async with agent_factory.create_agent(
+        model="haiku",
+        output_format=get_branch_name_output_format(),
+    ) as agent:
+        result = await agent.query_structured(prompt)
 
-    branch_name = parse_branch_name(result)
+    branch_name = parse_branch_name_result(result)
     if branch_name:
         return branch_name
 
-    # Fallback to simple slugification if Claude response parsing fails
-    emitter.log_message("WARNING", "Claude response parsing failed, using fallback")
+    # Fallback to simple slugification if structured response validation fails
+    emitter.log_message("WARNING", "Structured response parsing failed, using fallback")
     return fallback_branch_name(description)
-
-
-def parse_branch_name(response: str) -> str | None:
-    """Extract branch name from BRANCH: format."""
-    match = re.search(r"BRANCH:\s*(epic/[a-z0-9-]+)", response, re.IGNORECASE)
-    if match:
-        return match.group(1).lower()
-    return None
 
 
 def fallback_branch_name(description: str) -> str:
