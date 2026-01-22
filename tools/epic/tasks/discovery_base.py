@@ -36,6 +36,10 @@ class DiscoveryTask(BaseTask):
     - task_verb: str - Verb for activity messages (e.g., "Exploring", "Researching")
     - document_title: str - Title prefix for document (e.g., "Findings", "Design")
     - structure_markers: tuple[str, ...] - Markers indicating proper structure
+
+    Subclasses may override tool permissions:
+    - execute_allowed_tools: Tools available during execution (None = all tools)
+    - verify_allowed_tools: Tools available during verification (default: no tools)
     """
 
     # Subclasses must override these
@@ -45,6 +49,11 @@ class DiscoveryTask(BaseTask):
     task_verb: str
     document_title: str = "Findings"  # Default for most discovery tasks
     structure_markers: tuple[str, ...] = ("## Summary", "# Findings")
+
+    # Tool permissions - subclasses override as needed
+    # None = use default (all tools), [] = no tools, [...] = specific tools only
+    execute_allowed_tools: list[str] | None = None
+    verify_allowed_tools: list[str] | None = []  # Default: no tools for verification
 
     async def execute(self) -> TaskExecutionResult:
         """Execute discovery task.
@@ -65,8 +74,11 @@ class DiscoveryTask(BaseTask):
             # Build prompt for execution
             prompt = self._build_execute_prompt(requirements, visible_docs)
 
-            # Execute session
-            async with self.agent_factory.create_agent(model=self.execute_model) as agent:
+            # Execute session with tool restrictions
+            async with self.agent_factory.create_agent(
+                model=self.execute_model,
+                allowed_tools=self.execute_allowed_tools,
+            ) as agent:
                 result = await agent.query(prompt)
 
             # Write document first (before verification)
@@ -120,9 +132,11 @@ class DiscoveryTask(BaseTask):
             verification_prompt = self._build_verification_prompt(output)
 
             # Ask agent to review with structured output (fresh session for objective evaluation)
+            # Verification agents have no tools - pure reasoning over provided output
             async with self.agent_factory.create_agent(
                 model=self.verification_model,
                 output_format=get_verification_output_format(),
+                allowed_tools=self.verify_allowed_tools,
             ) as agent:
                 result = await agent.query_structured(verification_prompt)
 

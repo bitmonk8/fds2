@@ -21,6 +21,10 @@ class ExploreTask(DiscoveryTask):
     document_title = "Findings"
     structure_markers = ("## Summary", "# Findings")
 
+    # Read-only tools for codebase exploration - no editing allowed
+    execute_allowed_tools = ["Read", "Glob", "Grep", "LSP", "Task"]
+    # Verification uses no tools (inherited default)
+
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for exploration session."""
         docs_section = self._format_visible_docs(visible_docs)
@@ -40,11 +44,17 @@ Your job is to:
 4. Note any dependencies or constraints
 5. Identify potential risks or concerns
 
+AVAILABLE TOOLS:
+- Read, Glob, Grep: File reading and searching
+- LSP: Language server for code navigation
+- Task: Delegate sub-explorations
+
 IMPORTANT:
 - Focus on what's relevant to the task requirements
 - Stop when you have sufficient context (don't over-explore)
 - Produce structured findings, not stream-of-consciousness notes
 - If you discover something that invalidates the current plan, note it clearly
+- Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
 
 After exploration, provide your findings in this format:
 

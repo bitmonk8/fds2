@@ -194,6 +194,33 @@ class EpicState:
             current = parent
         return ancestors
 
+    def get_preceding_siblings(self, task: Task) -> list[Task]:
+        """Get siblings that appear before this task in execution order.
+
+        Siblings are tasks with the same parent. Preceding siblings are those
+        that appear earlier in the parent's children list (and thus execute first).
+
+        This is used for document visibility - a DESIGN task should see the
+        output of preceding EXPLORE and RESEARCH tasks.
+        """
+        if not task.parent_id:
+            return []
+
+        parent = self.get_parent(task)
+        if not parent:
+            return []
+
+        preceding = []
+        for child_id in parent.children:
+            if child_id == task.id:
+                # Stop when we reach the current task
+                break
+            child = self.tasks.get(child_id)
+            if child:
+                preceding.append(child)
+
+        return preceding
+
     def get_document_path(self, task: Task) -> str:
         """Compute document path for a task based on hierarchy using task names.
 

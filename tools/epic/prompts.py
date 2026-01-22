@@ -244,40 +244,47 @@ Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes
 
 When creating IMPLEMENTATION tasks, each leaf task must:
 
-1. **Complete a vertical slice**: Implement end-to-end functionality through the stack, not horizontal layers.
-   - GOOD: "Add user registration endpoint" (includes route, validation, DB, response)
-   - BAD: "Add User class, UserService, UserRepository" (horizontal layer with no user capability)
+1. **Leave codebase working**: After each task, code compiles and tests pass.
 
 2. **Deliver real progress**: Add actual functionality, not just scaffolding.
    - GOOD: "Implement password reset with email integration" (email service used immediately)
    - BAD: "Add utility functions for future features" (unused code)
 
-3. **Be independently valuable**: Each commit should be deployable (even if feature-flagged).
-   - GOOD: "Add feature flag for new checkout flow"
-   - BAD: "WIP: Partial implementation of dashboard"
+3. **Be coherent**: Each task should represent one logical change.
 
-4. **Avoid premature abstraction**: Don't add infrastructure that sits unused for multiple commits.
-   - GOOD: Add database schema in the same task that first queries it
-   - BAD: "Add database schema for upcoming recommendation engine" (unused for 5+ commits)
+### Task Type Matters
+
+**FEATURE tasks** (adding new user-facing functionality):
+- Should complete vertical slices (end-to-end functionality through the stack)
+- GOOD: "Add user registration endpoint" (includes route, validation, DB, response)
+- BAD: "Add User class, UserService, UserRepository" (horizontal layer with no user capability)
+
+**REFACTORING tasks** (API changes, pattern conversions, code reorganization):
+- Horizontal layer tasks ARE acceptable when the task is pure refactoring
+- GOOD: "Convert all cursor freestanding functions to member functions"
+- GOOD: "Add handle class declarations and implementations"
+- The key criterion: tests pass after each task (validates no behavior change)
+- Each task should be a coherent unit of refactoring work
 
 ANTI-PATTERNS TO REJECT:
 - Tasks described as "Part 1 of N" or "Phase A"
-- Tasks that add code without any consumer in the same commit
-- Tasks that "prepare" or "set up" without delivering functionality
-- Tasks that separate interface definition from implementation
+- Tasks that add code that will never be used until a later task completes (true scaffolding)
+- For features: Tasks that prepare horizontal layers without vertical integration
 
 ### Decomposition Examples
 
-GOOD:
-- "Add user authentication endpoint with JWT validation" (vertical slice: API + validation + error handling)
-- "Refactor database connection pool to singleton pattern" (single focused change, all call sites updated)
-- "Fix null reference exception in payment processing" (atomic bug fix with test)
+GOOD (Features):
+- "Add user authentication endpoint with JWT validation" (vertical slice)
+- "Fix null reference exception in payment processing" (atomic bug fix)
+
+GOOD (Refactoring):
+- "Convert cursor internal functions to member functions" (horizontal but coherent)
+- "Add handle classes with method implementations" (complete layer)
+- "Update all call sites to use new API" (systematic change)
 
 BAD:
 - "Add utility functions for future features" → Add utilities when first needed
-- "Add User class, UserService, UserRepository, UserController" → "Implement user registration endpoint" (only parts needed)
-- "Refactor authentication module (part 1 of 4)" → Find atomic steps where each commit works independently
-- "Add database schema for upcoming recommendation engine" → Add schema when implementing first query
+- "Refactor authentication module (part 1 of 4)" → Name tasks by what they do, not sequence
 
 ## CRITICAL RULES
 
@@ -362,30 +369,34 @@ Review against ALL of the following criteria:
 3. **Dependency checking**: No circular dependencies, proper ordering
 4. **Leaf implementation task atomicity**: Each must:
    - Produce compilable, testable code
-   - Complete a vertical slice (end-to-end functionality, not horizontal layers)
-   - Be independently deployable (even if feature-flagged)
-   - Not require subsequent tasks to become useful
-5. **Leaf implementation task commit scope**: Each must:
-   - Represent a single logical change
-   - Deliver real progress (not just scaffolding or preparation)
-   - Have all code immediately used (no dead code paths)
+   - Leave the codebase in a working state (tests pass)
    - Be safely revertible without breaking unrelated functionality
-6. **No scaffolding anti-patterns**: Reject tasks that:
+5. **Leaf implementation task commit scope**: Each must:
+   - Represent a coherent logical change
+   - Deliver real progress (not just scaffolding or preparation)
+6. **Task type awareness for atomicity**:
+   - FEATURE tasks: Should complete vertical slices (end-to-end user-facing functionality)
+   - REFACTORING tasks (API changes, pattern conversions, code reorganization): Horizontal layer tasks ARE acceptable when:
+     * The task is pure internal refactoring with no feature change
+     * Tests pass after each task (validates no behavior change)
+     * Each task is a coherent unit (e.g., "convert all cursor functions" is valid)
+   - The key question: Does each task leave the codebase compilable and tests passing?
+7. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
-   - Create infrastructure "for future use"
+   - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-   - Separate interface definition from first implementation
-7. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
-8. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
-9. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
-10. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
-11. **Sibling name uniqueness**: No duplicate names among sibling tasks
-12. **Research/Explore coverage**: If exploration needed, suitable tasks exist
-13. **Progress requirement**: Plan must do more than just create another PLAN
-14. **No premature delegation**: Plan now if possible with current information
-15. **Discovery sequence coverage**: PLAN task after discovery sequences
-16. **Specification coverage**: Plan makes progress toward requirements
-17. **Soundness**: Approach is likely to succeed given goals and information
+   - NOTE: For refactoring, adding declarations + implementations together IS acceptable
+8. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
+9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
+10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
+11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
+12. **Sibling name uniqueness**: No duplicate names among sibling tasks
+13. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+14. **Progress requirement**: Plan must do more than just create another PLAN
+15. **No premature delegation**: Plan now if possible with current information
+16. **Discovery sequence coverage**: PLAN task after discovery sequences
+17. **Specification coverage**: Plan makes progress toward requirements
+18. **Soundness**: Approach is likely to succeed given goals and information
 
 ## RESPONSE FORMAT
 
@@ -394,4 +405,4 @@ Return a JSON object with:
 - "reason": Brief explanation of why the plan passes or fails
 - "details": (optional) Additional context, specific issues, or suggestions
 
-Be strict. Reject plans that violate any criterion."""
+Be strict but reasonable. Consider whether the task is a feature or refactoring when evaluating atomicity."""

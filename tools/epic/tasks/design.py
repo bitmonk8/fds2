@@ -12,6 +12,9 @@ class DesignTask(DiscoveryTask):
     Reviews requirements and visible findings documents to create
     a design document. Produces NEW_DESIGN.md with approach and
     rationale.
+
+    DESIGN tasks have NO tools - they reason purely over the provided
+    context (requirements + findings from EXPLORE/RESEARCH tasks).
     """
 
     execute_model = "opus"
@@ -20,6 +23,11 @@ class DesignTask(DiscoveryTask):
     task_verb = "Designing"
     document_title = "Design"
     structure_markers = ("## Approach", "# Design")
+
+    # NO tools - pure reasoning over provided requirements and findings
+    # DESIGN tasks must not read source code; that's EXPLORE's job
+    execute_allowed_tools: list[str] = []
+    # Verification uses no tools (inherited default)
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for design session."""

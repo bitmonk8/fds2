@@ -80,7 +80,15 @@ def has_new_findings(project_root: Path, state: EpicState, task: Task) -> bool:
 
 
 def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> dict[str, str]:
-    """Get all visible documents for a task (self + ancestors).
+    """Get all visible documents for a task.
+
+    Visibility includes:
+    - Self and ancestors (parent chain to root)
+    - Preceding siblings (earlier siblings that have completed)
+
+    For each visible task, reads both integrated (FINDINGS.md) and
+    unintegrated (NEW_FINDINGS.md) documents, since integration only
+    happens during PLAN tasks.
 
     Returns dict with keys: findings_{task_id}, design_{task_id}
     Only includes documents that exist.
@@ -90,16 +98,32 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
     # Get ancestors (parent chain to root)
     visible_tasks = [task, *state.get_ancestors(task)]
 
+    # Also include preceding siblings (tasks that ran before this one)
+    preceding_siblings = state.get_preceding_siblings(task)
+    visible_tasks.extend(preceding_siblings)
+
     for visible_task in visible_tasks:
-        # Read FINDINGS.md if exists
+        # Read FINDINGS.md if exists (integrated)
         findings = read_document(project_root, state, visible_task, DocumentType.FINDINGS)
         if findings:
             documents[f"findings_{visible_task.id}"] = findings
 
-        # Read DESIGN.md if exists
+        # Read NEW_FINDINGS.md if exists (not yet integrated)
+        # This is important for DESIGN tasks seeing EXPLORE/RESEARCH output
+        new_findings = read_document(project_root, state, visible_task, DocumentType.NEW_FINDINGS)
+        if new_findings:
+            # Use same key - prefer NEW_ if both exist (more recent)
+            documents[f"findings_{visible_task.id}"] = new_findings
+
+        # Read DESIGN.md if exists (integrated)
         design = read_document(project_root, state, visible_task, DocumentType.DESIGN)
         if design:
             documents[f"design_{visible_task.id}"] = design
+
+        # Read NEW_DESIGN.md if exists (not yet integrated)
+        new_design = read_document(project_root, state, visible_task, DocumentType.NEW_DESIGN)
+        if new_design:
+            documents[f"design_{visible_task.id}"] = new_design
 
     return documents
 

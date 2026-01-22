@@ -7,11 +7,14 @@ from .discovery_base import DiscoveryTask
 
 
 class ResearchTask(DiscoveryTask):
-    """Gather external information via Perplexity MCP.
+    """Gather external information via web research tools.
 
-    Uses Perplexity to research third-party libraries, best practices,
-    platform-specific issues, or other external knowledge needed for
-    the task. Produces NEW_FINDINGS.md with research results.
+    Uses Perplexity, WebSearch, and WebFetch to research third-party
+    libraries, best practices, platform-specific issues, or other
+    external knowledge needed for the task. Produces NEW_FINDINGS.md
+    with research results.
+
+    Can also read preceding discovery task output for context.
     """
 
     execute_model = "haiku"
@@ -20,6 +23,16 @@ class ResearchTask(DiscoveryTask):
     task_verb = "Researching"
     document_title = "Findings"
     structure_markers = ("## Summary", "# Findings")
+
+    # Web research tools only - no codebase access
+    # Perplexity for AI-powered research, WebSearch for broader search, WebFetch for fetching pages
+    # Note: Preceding discovery task output is injected into the prompt via get_visible_context()
+    execute_allowed_tools = [
+        "mcp__perplexity-ask__perplexity_ask",
+        "WebSearch",
+        "WebFetch",
+    ]
+    # Verification uses no tools (inherited default)
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for research session."""
@@ -34,17 +47,23 @@ TASK:
 {docs_section}
 
 Your job is to:
-1. Use the Perplexity MCP tool to research relevant information
+1. Use Perplexity MCP, WebSearch, or WebFetch to research relevant information
 2. Focus on authoritative sources and best practices
 3. Gather version-specific information where relevant
 4. Identify potential pitfalls or gotchas
 5. Document alternatives and trade-offs
+
+AVAILABLE TOOLS:
+- mcp__perplexity-ask__perplexity_ask: AI-powered research (preferred for complex questions)
+- WebSearch: Broader web search
+- WebFetch: Fetch specific web pages
 
 IMPORTANT:
 - Formulate specific queries (not vague "tell me about X")
 - Focus on information relevant to the task requirements
 - Stop when you have sufficient information
 - If research reveals the task is not feasible, document why
+- Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
 
 After research, provide your findings in this format:
 
