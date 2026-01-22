@@ -441,8 +441,10 @@ class PlanPanel(Widget):
 
         self._task_nodes[task_id] = node
 
-        # Expand node if it has children and is running or completed
-        if children and status in ("RUNNING", "COMPLETED"):
+        # Expand node if it has children and:
+        # - It's a GROUP (containers should always show children), OR
+        # - It's running or completed
+        if children and (task_type == "GROUP" or status in ("RUNNING", "COMPLETED")):
             node.expand()
 
         # Recursively build children
