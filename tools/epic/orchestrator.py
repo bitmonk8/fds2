@@ -24,6 +24,7 @@ from .setup import (
     create_branch,
     has_uncommitted_changes,
     suggest_branch_name,
+    summarize_problem_for_display,
 )
 from .state import (
     EPIC_DIR,
@@ -182,6 +183,12 @@ class Orchestrator:
         )
         create_branch(branch_name, self.project_root, self.emitter)
 
+        # Generate short problem summary for TUI display
+        self.emitter.activity_update("Summarizing problem...")
+        problem_summary = await summarize_problem_for_display(
+            problem_description or "Epic task", self.agent_factory, self.emitter
+        )
+
         # Ensure .epic/.gitignore exists
         ensure_epic_gitignore(self.project_root)
 
@@ -199,7 +206,7 @@ class Orchestrator:
 
         # Hydrate TUI with initial task tree and branch
         self._emit_hydration(state)
-        self.emitter.state_updated(branch=state.branch)
+        self.emitter.state_updated(branch=state.branch, problem=problem_summary)
 
         save_state(state, self.project_root)
         await self._run_from_state(state)
@@ -219,9 +226,19 @@ class Orchestrator:
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
 
+        # Get root task description for problem summary
+        root_task = state.tasks.get(state.root_task_id)
+        problem_desc = root_task.description if root_task else "Epic task"
+
+        # Generate short problem summary for TUI display
+        self.emitter.activity_update("Resuming...")
+        problem_summary = await summarize_problem_for_display(
+            problem_desc, self.agent_factory, self.emitter
+        )
+
         # Hydrate TUI with existing state before resuming
         self._emit_hydration(state)
-        self.emitter.state_updated(branch=state.branch)
+        self.emitter.state_updated(branch=state.branch, problem=problem_summary)
 
         self.emitter.activity_update(f"Resuming epic: {len(state.tasks)} tasks")
         await self._run_from_state(state)

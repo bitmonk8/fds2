@@ -210,3 +210,26 @@ def parse_document_generation(result: dict[str, Any]) -> tuple[str, str]:
     filename = result.get("filename", "")
     content = result.get("content", "")
     return filename, content
+
+
+# Problem summary schema (for TUI display)
+PROBLEM_SUMMARY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {
+            "type": "string",
+            "description": "Short headline summary of the problem (max 60 chars)",
+        },
+    },
+    "required": ["summary"],
+}
+
+
+def get_problem_summary_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured problem summary."""
+    return {"type": "json_schema", "schema": PROBLEM_SUMMARY_SCHEMA}
+
+
+def parse_problem_summary(result: dict[str, Any]) -> str:
+    """Parse structured problem summary result."""
+    return result.get("summary", "")

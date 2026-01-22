@@ -12,8 +12,13 @@ if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
 from .agent import AgentFactory
-from .constants import get_branch_name_output_format, parse_branch_name_result
-from .prompts import BRANCH_NAME
+from .constants import (
+    get_branch_name_output_format,
+    get_problem_summary_output_format,
+    parse_branch_name_result,
+    parse_problem_summary,
+)
+from .prompts import BRANCH_NAME, PROBLEM_SUMMARY
 
 
 def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:
@@ -33,6 +38,47 @@ def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:
     has_changes = bool(result.stdout.strip())
     emitter.log_message("DEBUG", f"Has uncommitted changes: {has_changes}")
     return has_changes
+
+
+async def summarize_problem_for_display(
+    description: str,
+    agent_factory: AgentFactory,
+    emitter: EventEmitter,
+) -> str:
+    """Generate a short headline summary of the problem for TUI display.
+
+    Uses haiku model for fast, low-cost summarization.
+
+    Args:
+        description: Full problem description (may be long)
+        agent_factory: Factory for creating agents
+        emitter: Event emitter for logging
+
+    Returns:
+        Short summary (max 60 chars) suitable for TUI display
+    """
+    # Skip summarization for already-short descriptions
+    if len(description) <= 60:
+        return description
+
+    prompt = PROBLEM_SUMMARY.format(problem_description=description)
+
+    async with agent_factory.create_agent(
+        model="haiku",
+        output_format=get_problem_summary_output_format(),
+    ) as agent:
+        result = await agent.query_structured(prompt)
+
+    summary = parse_problem_summary(result)
+    if summary:
+        # Enforce max length
+        if len(summary) > 60:
+            summary = summary[:57] + "..."
+        return summary
+
+    # Fallback: truncate original description
+    emitter.log_message("WARNING", "Problem summary failed, using truncation fallback")
+    return description[:57] + "..."
 
 
 async def suggest_branch_name(

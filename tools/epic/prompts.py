@@ -161,6 +161,33 @@ After completion, these should NOT exist in any form:
 
 # Phase 1: Setup - Branch Name Generation
 
+PROBLEM_SUMMARY = """Create a short headline summary of this problem for display in a status panel.
+
+PROBLEM DESCRIPTION:
+{problem_description}
+
+Requirements:
+1. Maximum 60 characters
+2. Capture the essence of the task in a few words
+3. Use sentence case (capitalize first word only)
+4. No trailing punctuation
+5. Be specific, not generic
+
+Good examples:
+- "Add dark mode toggle to settings"
+- "Fix login timeout on slow connections"
+- "Refactor database connection pooling"
+- "Convert FDS types to C++ member functions"
+
+Bad examples (too generic or long):
+- "Implement new feature"
+- "Fix bug"
+- "Add the ability for users to customize their dashboard settings and preferences"
+
+RESPONSE FORMAT:
+Return a JSON object with:
+- "summary": The short headline summary (max 60 characters)"""
+
 BRANCH_NAME = """Suggest a git branch name for this task.
 
 PROBLEM DESCRIPTION:
