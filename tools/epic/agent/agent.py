@@ -318,7 +318,11 @@ class Agent:
             elif isinstance(message, ResultMessage):
                 # Extract metrics from result (accumulate - SDK may yield multiple ResultMessages per session)
                 if message.usage:
+                    # input_tokens = uncached new tokens
+                    # cache_creation_input_tokens = new tokens also written to cache
+                    # Both are "new" input (not read from cache), so sum them
                     metrics.input_tokens += message.usage.get("input_tokens", 0)
+                    metrics.input_tokens += message.usage.get("cache_creation_input_tokens", 0)
                     metrics.output_tokens += message.usage.get("output_tokens", 0)
                     metrics.cached_tokens += message.usage.get("cache_read_input_tokens", 0)
 
