@@ -59,13 +59,18 @@ class TestEventBasics:
         """TaskTreeUpdatedEvent captures tree changes."""
         event = TaskTreeUpdatedEvent(
             parent_task_id="parent_001",
-            children_added=[("child_001", "IMPLEMENTATION", "Do something")],
+            children_added=[("child_001", "IMPLEMENTATION", "do-something", "Do something")],
             children_removed=["old_child"],
         )
 
         assert event.parent_task_id == "parent_001"
         assert len(event.children_added) == 1
-        assert event.children_added[0] == ("child_001", "IMPLEMENTATION", "Do something")
+        assert event.children_added[0] == (
+            "child_001",
+            "IMPLEMENTATION",
+            "do-something",
+            "Do something",
+        )
         assert event.children_removed == ["old_child"]
 
 
@@ -77,8 +82,8 @@ class TestNullEmitter:
         emitter = NullEmitter()
 
         # Should not raise
-        emitter.emit(TaskStartedEvent(task_id="t1", task_type="X", description="Y"))
-        emitter.task_started("t1", None, "X", "Y", 0, 1)
+        emitter.emit(TaskStartedEvent(task_id="t1", task_type="X", name="y-task", description="Y"))
+        emitter.task_started("t1", None, "X", "y-task", "Y", 0, 1)
         emitter.task_completed("t1", "COMPLETED", 0)
 
 
@@ -179,7 +184,7 @@ class TestConvenienceMethods:
         """task_started() creates correct event type."""
         emitter = RecordingEmitter()
 
-        emitter.task_started("t1", "parent", "EXPLORE", "desc", 0, 1)
+        emitter.task_started("t1", "parent", "EXPLORE", "explore-task", "desc", 0, 1)
 
         assert len(emitter.events) == 1
         assert isinstance(emitter.events[0], TaskStartedEvent)
@@ -187,6 +192,7 @@ class TestConvenienceMethods:
         assert event.task_id == "t1"
         assert event.parent_task_id == "parent"
         assert event.task_type == "EXPLORE"
+        assert event.name == "explore-task"
         assert event.description == "desc"
 
     def test_task_completed_convenience(self) -> None:
@@ -208,7 +214,7 @@ class TestConvenienceMethods:
 
         emitter.task_tree_updated(
             "parent",
-            [("c1", "IMPLEMENTATION", "Task 1")],
+            [("c1", "IMPLEMENTATION", "task-1", "Task 1")],
             ["old_child"],
         )
 
@@ -216,5 +222,5 @@ class TestConvenienceMethods:
         assert isinstance(emitter.events[0], TaskTreeUpdatedEvent)
         event = emitter.events[0]
         assert event.parent_task_id == "parent"
-        assert event.children_added == [("c1", "IMPLEMENTATION", "Task 1")]
+        assert event.children_added == [("c1", "IMPLEMENTATION", "task-1", "Task 1")]
         assert event.children_removed == ["old_child"]

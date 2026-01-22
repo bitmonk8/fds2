@@ -213,6 +213,14 @@ class Agent:
             cost_usd=metrics.cost_usd,
         )
 
+        # Log per-session metrics for audit trail
+        self._config.events.log_message(
+            "INFO",
+            f"Session metrics: model={self._config.model}, "
+            f"input={metrics.input_tokens}, output={metrics.output_tokens}, "
+            f"cached={metrics.cached_tokens}, cost=${metrics.cost_usd:.4f}",
+        )
+
         # Notify metrics updated (allows state persistence)
         if self._config.on_metrics_updated:
             self._config.on_metrics_updated()
@@ -308,11 +316,11 @@ class Agent:
                         self._config.events.stream_tool_use(block.name, block.input, "running")
 
             elif isinstance(message, ResultMessage):
-                # Extract metrics from result
+                # Extract metrics from result (accumulate - SDK may yield multiple ResultMessages per session)
                 if message.usage:
-                    metrics.input_tokens = message.usage.get("input_tokens", 0)
-                    metrics.output_tokens = message.usage.get("output_tokens", 0)
-                    metrics.cached_tokens = message.usage.get("cache_read_input_tokens", 0)
+                    metrics.input_tokens += message.usage.get("input_tokens", 0)
+                    metrics.output_tokens += message.usage.get("output_tokens", 0)
+                    metrics.cached_tokens += message.usage.get("cache_read_input_tokens", 0)
 
                 if message.total_cost_usd:
                     metrics.cost_usd = message.total_cost_usd

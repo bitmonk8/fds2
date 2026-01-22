@@ -25,8 +25,11 @@ if __name__ == "__main__":
     # When run directly, add parent to path for relative imports to work
     sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from epic.agent.events import AgentEvents
+from epic.agent.factory import AgentFactory
+from epic.agent.metrics import AgentMetrics
 from epic.logging_setup import setup_logging
-from epic.state import load_state
+from epic.state import CURRENT_SCHEMA_VERSION, REQUIREMENTS_PATH, EpicState, load_state
 
 
 def check_dependencies() -> list[str]:
@@ -89,20 +92,48 @@ def main() -> int:
 
     # Setup logging early (file logging only)
     task_id = str(uuid.uuid4())
+
+    # Create singleton instances (MUST be created here, nowhere else except tests)
+    # AgentMetrics accumulates all token usage across the entire session.
+    # AgentEvents starts with no receiver (silent); receiver set when TUI starts.
+    # AgentFactory uses the shared metrics and events.
+    # EpicState is loaded (resume) or created with placeholders (new run).
+    metrics = AgentMetrics()
+    agent_events = AgentEvents()  # No receiver until TUI starts
+    factory = AgentFactory(
+        project_root=PROJECT_ROOT,
+        metrics=metrics,
+        events=agent_events,
+    )
+
+    # Create or load EpicState (singleton)
+    is_resume = False
     if args.resume:
         state = load_state(PROJECT_ROOT)
-        if state is not None:
-            task_id = state.epic_run_id
+        if state is None:
+            print("epic: no state file found, cannot resume", file=sys.stderr)
+            return 1
+        task_id = state.epic_run_id
+        is_resume = True
+    else:
+        # Create state with placeholders - orchestrator will initialize task tree and branch
+        state = EpicState(
+            schema_version=CURRENT_SCHEMA_VERSION,
+            epic_run_id=task_id,
+            requirements_path=REQUIREMENTS_PATH,
+            tasks={},
+            root_task_id="",
+            current_task_id=None,
+            replan_count=0,
+            branch="",  # Set by orchestrator after branch naming
+            agent_metrics=metrics,
+        )
 
     setup_logging(task_id, PROJECT_ROOT)
 
     # Handle requirements capture based on mode
     problem_description = None
     requirements_doc_path = None
-    initial_input_tokens = 0
-    initial_output_tokens = 0
-    initial_cached_tokens = 0
-    initial_session_count = 0
 
     if args.resume:
         # Resume mode: skip interactive capture, load from state
@@ -120,7 +151,7 @@ def main() -> int:
 
         print(f"epic: importing requirements from {requirements_path}")
         success, message, dest_path = asyncio.run(
-            import_requirements(requirements_path, PROJECT_ROOT)
+            import_requirements(requirements_path, PROJECT_ROOT, factory)
         )
 
         if not success:
@@ -133,32 +164,28 @@ def main() -> int:
         content = dest_path.read_text(encoding="utf-8") if dest_path else ""
         problem_description = extract_problem_description(content)
         requirements_doc_path = str(dest_path) if dest_path else None
+        # Metrics already accumulated in shared 'metrics' instance - no extraction needed
     else:
         # New task: run interactive requirements capture before TUI
         from epic.interactive import run_interactive_capture
 
-        captured = asyncio.run(run_interactive_capture(PROJECT_ROOT, args.problem))
+        captured = asyncio.run(run_interactive_capture(PROJECT_ROOT, args.problem, factory))
         if captured is None:
             # User aborted
             return 1
 
         problem_description = captured.problem_description
         requirements_doc_path = captured.requirements_doc_path
-        initial_input_tokens = captured.input_tokens
-        initial_output_tokens = captured.output_tokens
-        initial_cached_tokens = captured.cached_tokens
-        initial_session_count = captured.session_count
+        # Metrics already accumulated in shared 'metrics' instance - no extraction needed
 
     app = EpicApp(
         project_root=PROJECT_ROOT,
         task_id=task_id,
         problem_description=problem_description,
-        resume=args.resume,
+        is_resume=is_resume,
+        state=state,
         requirements_doc_path=requirements_doc_path,
-        initial_input_tokens=initial_input_tokens,
-        initial_output_tokens=initial_output_tokens,
-        initial_cached_tokens=initial_cached_tokens,
-        initial_session_count=initial_session_count,
+        agent_factory=factory,
     )
     app.run()
 

@@ -26,6 +26,17 @@ class AgentEvents:
         """
         self._receiver = receiver
 
+    def set_receiver(self, receiver: "EventEmitter | None") -> None:
+        """Update the event receiver.
+
+        Used for deferred binding when the receiver (e.g., TUI emitter)
+        isn't available at construction time.
+
+        Args:
+            receiver: EventEmitter instance to forward events to, or None for silent mode
+        """
+        self._receiver = receiver
+
     def activity_update(self, message: str) -> None:
         """Forward activity update to receiver."""
         if self._receiver:

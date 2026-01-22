@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from .agent import AgentEvents, AgentFactory
+from .agent import AgentFactory
 from .documents import (
     cleanup_all_documents,
     ensure_epic_gitignore,
@@ -26,7 +26,6 @@ from .setup import (
     suggest_branch_name,
 )
 from .state import (
-    CURRENT_SCHEMA_VERSION,
     EPIC_DIR,
     REQUIREMENTS_PATH,
     EpicState,
@@ -34,7 +33,6 @@ from .state import (
     TaskStatus,
     TaskType,
     cleanup_state_file,
-    load_state,
     save_state,
 )
 from .tasks import DesignTask, ExploreTask, ImplementationTask, PlanTask, ResearchTask
@@ -85,15 +83,25 @@ class Orchestrator:
         project_root: Path,
         user_input_fn: Callable[[str], str],
         user_output_fn: Callable[[str], None],
+        agent_factory: AgentFactory,
         emitter: EventEmitter | None = None,
         task_factory: TaskFactory | None = None,
     ):
+        """Initialize orchestrator.
+
+        Args:
+            project_root: Project working directory
+            user_input_fn: Callback for getting user input
+            user_output_fn: Callback for showing output to user
+            agent_factory: Factory for creating agents (singleton from main())
+            emitter: Event emitter for TUI/logging
+            task_factory: Optional custom task factory (for testing)
+        """
         self.project_root = project_root
         self.user_input_fn = user_input_fn
         self.user_output_fn = user_output_fn
+        self.agent_factory = agent_factory
         self.emitter = emitter or LoggingEmitter()
-        self.agent_events = AgentEvents(self.emitter)
-        self.agent_factory: AgentFactory | None = None  # Created when state exists
         self._task_factory = task_factory or default_task_factory
         self._environment_verified = False
 
@@ -134,17 +142,20 @@ class Orchestrator:
 
     async def run(
         self,
+        state: EpicState,
         problem_description: str | None = None,
         requirements_doc_path: str | None = None,
-        initial_input_tokens: int = 0,
-        initial_output_tokens: int = 0,
-        initial_cached_tokens: int = 0,
-        initial_session_count: int = 0,
     ) -> None:
         """Run a new epic from scratch.
 
+        Args:
+            state: EpicState singleton from main() (with placeholder values)
+            problem_description: Problem description for the epic
+            requirements_doc_path: Path to requirements document
+
         Requirements have already been captured in pre-TUI interactive session.
-        Initial token metrics from that session are passed here for persistence.
+        Metrics from that session are already accumulated in the shared AgentMetrics
+        via the factory passed to the constructor.
         """
         # Verify environment before starting
         self._verify_environment()
@@ -164,82 +175,67 @@ class Orchestrator:
                 "Working directory has uncommitted changes. Commit or stash them first."
             )
 
-        # Create temporary factory for branch name suggestion (metrics not persisted)
-        from .agent import AgentMetrics
-
-        temp_factory = AgentFactory(
-            project_root=self.project_root,
-            metrics=AgentMetrics(),
-            events=self.agent_events,
-        )
-
+        # Branch naming uses the shared factory (metrics accumulate automatically)
         self.emitter.activity_update("Creating branch...")
         branch_name = await suggest_branch_name(
-            problem_description or "epic", temp_factory, self.emitter
+            problem_description or "epic", self.agent_factory, self.emitter
         )
         create_branch(branch_name, self.project_root, self.emitter)
 
         # Ensure .epic/.gitignore exists
         ensure_epic_gitignore(self.project_root)
 
-        # Create initial state with task tree (includes AgentMetrics)
-        state = await self._create_initial_state(
-            problem_description or "Epic task",
-            branch_name,
-            initial_input_tokens,
-            initial_output_tokens,
-            initial_cached_tokens,
-            initial_session_count,
-        )
+        # Initialize the state with task tree and branch
+        # State was created in main() with placeholders, now we populate it
+        self._initialize_state(state, problem_description or "Epic task", branch_name)
 
-        # Create factory backed by state's metrics (persisted across resume)
-        # Callback saves state after each agent query for real-time metric persistence
-        self.agent_factory = AgentFactory(
-            project_root=self.project_root,
-            metrics=state.agent_metrics,
-            events=self.agent_events,
+        # Configure factory for state persistence
+        # state.agent_metrics IS factory.metrics (same object), so no data is lost
+        # The callback enables real-time persistence after each agent query
+        self.agent_factory.configure_for_state(
+            state.agent_metrics,
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
 
-        # Hydrate TUI with initial task tree
+        # Hydrate TUI with initial task tree and branch
         self._emit_hydration(state)
+        self.emitter.state_updated(branch=state.branch)
 
         save_state(state, self.project_root)
         await self._run_from_state(state)
 
-    async def resume(self) -> None:
-        """Resume an existing epic from state file."""
-        state = load_state(self.project_root)
-        if state is None:
-            raise OrchestratorError("No state file found. Start a new epic instead.")
+    async def resume(self, state: EpicState) -> None:
+        """Resume an existing epic from loaded state.
 
-        # Create factory backed by state's metrics (restored from persistence)
-        # Callback saves state after each agent query for real-time metric persistence
-        self.agent_factory = AgentFactory(
-            project_root=self.project_root,
-            metrics=state.agent_metrics,
-            events=self.agent_events,
+        Args:
+            state: EpicState loaded in main() - singleton requirement
+        """
+
+        # Configure factory to use state's persisted metrics
+        # This replaces the fresh metrics from main() with the restored metrics
+        # Callback enables real-time persistence after each agent query
+        self.agent_factory.configure_for_state(
+            state.agent_metrics,
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
 
         # Hydrate TUI with existing state before resuming
         self._emit_hydration(state)
+        self.emitter.state_updated(branch=state.branch)
 
         self.emitter.activity_update(f"Resuming epic: {len(state.tasks)} tasks")
         await self._run_from_state(state)
 
-    async def _create_initial_state(
+    def _initialize_state(
         self,
+        state: EpicState,
         problem_description: str,
         branch: str,
-        initial_input_tokens: int = 0,
-        initial_output_tokens: int = 0,
-        initial_cached_tokens: int = 0,
-        initial_session_count: int = 0,
-    ) -> EpicState:
-        """Create initial state with skeleton task tree.
+    ) -> None:
+        """Initialize state with skeleton task tree.
 
-        Initial metrics from requirements capture (pre-TUI) are applied to state.
+        Populates the state (created in main() with placeholders) with the initial
+        task tree and branch name.
 
         Every epic starts with:
         1. Explore task (gather codebase context)
@@ -325,31 +321,16 @@ class Orchestrator:
         # Link tasks
         root_task.children = [explore_task_id, research_task_id, design_task_id, plan_task_id]
 
-        # Create state
-        state = EpicState(
-            schema_version=CURRENT_SCHEMA_VERSION,
-            epic_run_id=str(uuid.uuid4()),
-            requirements_path=REQUIREMENTS_PATH,
-            tasks={
-                root_task_id: root_task,
-                explore_task_id: explore_task,
-                research_task_id: research_task,
-                design_task_id: design_task,
-                plan_task_id: plan_task,
-            },
-            root_task_id=root_task_id,
-            current_task_id=None,
-            replan_count=0,
-            branch=branch,
-        )
-
-        # Apply initial metrics from requirements capture (uses Sonnet)
-        state.agent_metrics.sonnet.sessions = initial_session_count
-        state.agent_metrics.sonnet.input_tokens = initial_input_tokens
-        state.agent_metrics.sonnet.output_tokens = initial_output_tokens
-        state.agent_metrics.sonnet.cached_tokens = initial_cached_tokens
-
-        return state
+        # Populate the state (created in main() with placeholders)
+        state.tasks = {
+            root_task_id: root_task,
+            explore_task_id: explore_task,
+            research_task_id: research_task,
+            design_task_id: design_task,
+            plan_task_id: plan_task,
+        }
+        state.root_task_id = root_task_id
+        state.branch = branch
 
     async def _run_from_state(self, state: EpicState) -> None:
         """Execute tasks starting from current state."""
@@ -384,6 +365,7 @@ class Orchestrator:
                     task_id=task.id,
                     parent_task_id=task.parent_id,
                     task_type=task.type.value,
+                    name=task.name,
                     description=task.description,
                     index=sibling_index,
                     total=sibling_total,
@@ -491,7 +473,8 @@ class Orchestrator:
             # Final cleanup commit
             await self._final_cleanup(state)
 
-            # Emit completion (metrics from state, persisted across resume)
+            # Update status and emit completion (metrics from state, persisted across resume)
+            self.emitter.state_updated(status="COMPLETED")
             duration_ms = int(
                 (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
             )
@@ -523,7 +506,8 @@ class Orchestrator:
 
             save_state(state, self.project_root)
 
-            # Emit failure completion (metrics from state, persisted across resume)
+            # Update status and emit failure completion (metrics from state, persisted across resume)
+            self.emitter.state_updated(status="FAILED")
             duration_ms = int(
                 (datetime.now() - datetime.fromisoformat(state.created_at)).total_seconds() * 1000
             )
@@ -629,7 +613,7 @@ class Orchestrator:
             if completed_task.parent_id:
                 self.emitter.task_tree_updated(
                     completed_task.parent_id,
-                    [(plan_task.id, plan_task.type.value, plan_task.description)],
+                    [(plan_task.id, plan_task.type.value, plan_task.name, plan_task.description)],
                     [],
                 )
 
@@ -684,7 +668,7 @@ class Orchestrator:
             if failed_task.parent_id:
                 self.emitter.task_tree_updated(
                     failed_task.parent_id,
-                    [(plan_task.id, plan_task.type.value, plan_task.description)],
+                    [(plan_task.id, plan_task.type.value, plan_task.name, plan_task.description)],
                     [],
                 )
 
@@ -753,6 +737,7 @@ class Orchestrator:
         for task_id, task in state.tasks.items():
             tasks[task_id] = {
                 "parent": task.parent_id,
+                "name": task.name,
                 "desc": task.description,
                 "type": task.type.value,
                 "status": task.status.value,

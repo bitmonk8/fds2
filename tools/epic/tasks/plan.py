@@ -408,7 +408,7 @@ Please address the issues noted above in your new plan."""
         self._validate_modifications(mods)
 
         # Track tree changes for TUI notification
-        tree_changes: dict[str, tuple[list[tuple[str, str, str]], list[str]]] = {}
+        tree_changes: dict[str, tuple[list[tuple[str, str, str, str]], list[str]]] = {}
 
         # Apply removals first
         for task_id in mods.get("remove_tasks", []):
@@ -437,6 +437,7 @@ Please address the issues noted above in your new plan."""
                 (
                     new_task_id,
                     new_task.type.value,
+                    new_task.name,
                     new_task.description,
                 )
             )

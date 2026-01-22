@@ -11,8 +11,12 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .state import EPIC_DIR, REQUIREMENTS_PATH
+
+if TYPE_CHECKING:
+    from .agent.factory import AgentFactory
 
 
 def paths_equal(path_a: Path, path_b: Path) -> bool:
@@ -80,23 +84,15 @@ def validate_requirements_structure(content: str) -> list[str]:
     return missing
 
 
-async def validate_requirements_semantic(content: str, project_root: Path) -> tuple[bool, str]:
+async def validate_requirements_semantic(content: str, factory: AgentFactory) -> tuple[bool, str]:
     """Validate requirements document semantically using an agent.
+
+    Args:
+        content: The requirements document content
+        factory: AgentFactory for creating agents (metrics accumulated automatically)
 
     Returns (is_valid, reason).
     """
-    from .agent.events import AgentEvents
-    from .agent.factory import AgentFactory
-    from .agent.metrics import AgentMetrics
-
-    metrics = AgentMetrics()
-    events = AgentEvents()  # No receiver = silent mode
-    factory = AgentFactory(
-        project_root=project_root,
-        metrics=metrics,
-        events=events,
-    )
-
     prompt = f"""Validate this requirements document. It should be a valid epic requirements
 document produced by an interactive requirements gathering session.
 
@@ -142,8 +138,12 @@ INVALID: <brief reason>"""
         await agent.disconnect()
 
 
-async def validate_requirements(requirements_path: Path, project_root: Path) -> tuple[bool, str]:
+async def validate_requirements(requirements_path: Path, factory: AgentFactory) -> tuple[bool, str]:
     """Validate a requirements document for import.
+
+    Args:
+        requirements_path: Path to the requirements document
+        factory: AgentFactory for creating agents (metrics accumulated automatically)
 
     Returns (is_valid, message).
     """
@@ -163,8 +163,8 @@ async def validate_requirements(requirements_path: Path, project_root: Path) -> 
     if missing:
         return False, f"Missing required sections: {', '.join(missing)}"
 
-    # Semantic validation
-    is_valid, reason = await validate_requirements_semantic(content, project_root)
+    # Semantic validation (uses shared factory, metrics accumulated automatically)
+    is_valid, reason = await validate_requirements_semantic(content, factory)
     if not is_valid:
         return False, f"Semantic validation failed: {reason}"
 
@@ -304,7 +304,7 @@ def _is_inside_epic_dir(path: Path, project_root: Path) -> bool:
 
 
 async def import_requirements(
-    requirements_path: Path, project_root: Path
+    requirements_path: Path, project_root: Path, factory: AgentFactory
 ) -> tuple[bool, str, Path | None]:
     """Import a requirements document for a new epic session.
 
@@ -315,10 +315,15 @@ async def import_requirements(
     4. Clean .epic/ folder (preserving logs and screenshots)
     5. Copy requirements to .epic/REQUIREMENTS.md
 
+    Args:
+        requirements_path: Path to the requirements document
+        project_root: The project root directory
+        factory: AgentFactory for creating agents (metrics accumulated automatically)
+
     Returns (success, message, requirements_dest_path).
     """
-    # Validate first
-    is_valid, message = await validate_requirements(requirements_path, project_root)
+    # Validate first (uses shared factory, metrics accumulated automatically)
+    is_valid, message = await validate_requirements(requirements_path, factory)
     if not is_valid:
         return False, message, None
 

@@ -207,6 +207,7 @@ class TaskStarted(Message):
         task_id: str,
         parent_task_id: str | None,
         task_type: str,
+        name: str,
         description: str,
         index: int,
         total: int,
@@ -214,6 +215,7 @@ class TaskStarted(Message):
         self.task_id = task_id
         self.parent_task_id = parent_task_id
         self.task_type = task_type  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION, PLAN
+        self.name = name  # Short kebab-case identifier
         self.description = description
         self.index = index
         self.total = total
@@ -241,7 +243,7 @@ class TaskTreeUpdated(Message):
     def __init__(
         self,
         parent_task_id: str,
-        children_added: list[tuple[str, str, str]],  # (task_id, task_type, description)
+        children_added: list[tuple[str, str, str, str]],  # (task_id, task_type, name, description)
         children_removed: list[str] | None = None,
     ) -> None:
         self.parent_task_id = parent_task_id

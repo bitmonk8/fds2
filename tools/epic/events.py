@@ -28,6 +28,7 @@ class TaskStartedEvent(Event):
     task_id: str = ""
     parent_task_id: str | None = None
     task_type: str = ""  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION, PLAN
+    name: str = ""  # Short kebab-case identifier
     description: str = ""
     index: int = 0
     total: int = 0
@@ -47,9 +48,9 @@ class TaskTreeUpdatedEvent(Event):
     """Emitted when task tree structure changes."""
 
     parent_task_id: str = ""
-    children_added: list[tuple[str, str, str]] = field(
+    children_added: list[tuple[str, str, str, str]] = field(
         default_factory=list
-    )  # (task_id, task_type, description)
+    )  # (task_id, task_type, name, description)
     children_removed: list[str] = field(default_factory=list)
 
 

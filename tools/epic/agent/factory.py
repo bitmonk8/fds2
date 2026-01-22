@@ -66,6 +66,35 @@ class AgentFactory:
             on_metrics_updated=on_metrics_updated,
         )
 
+    @property
+    def metrics(self) -> AgentMetrics:
+        """Get the shared metrics instance."""
+        return self._default_config.metrics
+
+    def configure_for_state(
+        self,
+        metrics: AgentMetrics,
+        on_metrics_updated: "Callable[[], None] | None" = None,
+    ) -> None:
+        """Configure factory for a specific state.
+
+        Used after loading/creating state to bind the factory to state's metrics
+        and set up the persistence callback.
+
+        Args:
+            metrics: The state's AgentMetrics instance
+            on_metrics_updated: Callback invoked after each agent query (typically saves state)
+        """
+        self._default_config = AgentConfig(
+            project_root=self._default_config.project_root,
+            metrics=metrics,
+            events=self._default_config.events,
+            model=self._default_config.model,
+            permission_mode=self._default_config.permission_mode,
+            allowed_tools=self._default_config.allowed_tools,
+            on_metrics_updated=on_metrics_updated,
+        )
+
     def create_agent(
         self,
         model: str | None = None,

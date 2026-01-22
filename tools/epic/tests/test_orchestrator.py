@@ -20,17 +20,18 @@ def orchestrator_setup(
     project_root: Path, recording_emitter: RecordingEmitter, stub_factory: StubTaskFactory
 ) -> tuple[Orchestrator, RecordingEmitter, StubTaskFactory]:
     """Create orchestrator with stub factory and recording emitter."""
+    # Create mock agent factory (tests don't use real agents)
+    mock_agent_factory = MagicMock()
     orchestrator = Orchestrator(
         project_root=project_root,
         user_input_fn=lambda _: "",
         user_output_fn=lambda _: None,
+        agent_factory=mock_agent_factory,
         emitter=recording_emitter,
         task_factory=stub_factory,
     )
     # Skip environment verification for tests
     orchestrator._environment_verified = True
-    # Mock agent_factory to prevent external dependencies
-    orchestrator.agent_factory = MagicMock()
     return orchestrator, recording_emitter, stub_factory
 
 

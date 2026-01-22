@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from rich.console import Console
 from rich.markdown import Markdown
@@ -12,7 +13,6 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
 
-from .agent import AgentEvents, AgentFactory, AgentMetrics
 from .prompts import (
     CAPTURE_FINALIZE,
     CAPTURE_FOLLOWUP,
@@ -22,6 +22,9 @@ from .prompts import (
 )
 from .state import REQUIREMENTS_PATH, get_epic_dir
 
+if TYPE_CHECKING:
+    from .agent import AgentFactory
+
 
 @dataclass
 class CapturedRequirements:
@@ -30,16 +33,12 @@ class CapturedRequirements:
     problem_description: str
     requirements_doc_path: str
     doc_content: str
-    # Token metrics from capture session
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cached_tokens: int = 0
-    session_count: int = 0
 
 
 async def run_interactive_capture(
     project_root: Path,
-    initial_problem: str | None = None,
+    initial_problem: str | None,
+    factory: AgentFactory,
 ) -> CapturedRequirements | None:
     """
     Run interactive requirements capture session with Rich CLI output.
@@ -50,6 +49,7 @@ async def run_interactive_capture(
     Args:
         project_root: Project root directory
         initial_problem: Optional initial problem description from CLI
+        factory: AgentFactory for creating agents (metrics accumulated automatically)
 
     Returns:
         CapturedRequirements if successful, None if user aborted
@@ -67,19 +67,6 @@ async def run_interactive_capture(
     )
     console.print()
 
-    # Create agent factory with silent events (no receiver)
-    try:
-        metrics = AgentMetrics()
-        events = AgentEvents()  # No receiver = silent mode
-        agent_factory = AgentFactory(
-            project_root=project_root,
-            metrics=metrics,
-            events=events,
-        )
-    except Exception as e:
-        console.print(f"[red]Failed to initialize agent factory: {e}[/red]")
-        return None
-
     # Choose initial prompt
     if initial_problem:
         prompt = CAPTURE_INITIAL.format(problem_description=initial_problem)
@@ -89,8 +76,9 @@ async def run_interactive_capture(
     conversation_history: list[str] = []
 
     # Create single agent for entire conversation
+    # Metrics are accumulated in the shared AgentMetrics via the factory
     try:
-        agent = agent_factory.create_agent(model="sonnet")
+        agent = factory.create_agent(model="sonnet")
         await agent.connect()
     except Exception as e:
         console.print(f"[red]Failed to create agent: {e}[/red]")
@@ -172,17 +160,12 @@ async def run_interactive_capture(
         )
         console.print()
 
-        # Get metrics from AgentMetrics
-        metrics_summary = metrics.get_summary()
-
+        # Metrics are accumulated in the shared AgentMetrics via the factory
+        # No need to extract and return them - caller accesses factory.metrics
         return CapturedRequirements(
             problem_description=problem_description,
             requirements_doc_path=REQUIREMENTS_PATH,
             doc_content=doc_content,
-            input_tokens=metrics_summary["input_tokens"],
-            output_tokens=metrics_summary["output_tokens"],
-            cached_tokens=metrics_summary["cached_tokens"],
-            session_count=metrics_summary["session_count"],
         )
     finally:
         # Ensure agent is disconnected

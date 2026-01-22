@@ -52,6 +52,7 @@ class EventEmitter(ABC):
         task_id: str,
         parent_task_id: str | None,
         task_type: str,
+        name: str,
         description: str,
         index: int,
         total: int,
@@ -61,6 +62,7 @@ class EventEmitter(ABC):
                 task_id=task_id,
                 parent_task_id=parent_task_id,
                 task_type=task_type,
+                name=name,
                 description=description,
                 index=index,
                 total=total,
@@ -73,7 +75,7 @@ class EventEmitter(ABC):
     def task_tree_updated(
         self,
         parent_task_id: str,
-        children_added: list[tuple[str, str, str]],
+        children_added: list[tuple[str, str, str, str]],
         children_removed: list[str] | None = None,
     ) -> None:
         self.emit(
@@ -262,6 +264,7 @@ class TUIEmitter(EventEmitter):
                 event.task_id,
                 event.parent_task_id,
                 event.task_type,
+                event.name,
                 event.description,
                 event.index,
                 event.total,

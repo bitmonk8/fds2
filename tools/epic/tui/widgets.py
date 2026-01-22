@@ -395,7 +395,10 @@ class PlanPanel(Widget):
         if not task_state:
             return
 
+        # Use name for tree display, fall back to description for backward compat
+        name = task_state.get("name", "")
         description = task_state.get("desc", "")
+        display_name = name if name else description
         task_type = task_state.get("type", "")
         status = task_state.get("status", "PENDING")
         children = task_state.get("children", [])
@@ -404,8 +407,8 @@ class PlanPanel(Widget):
         type_icon = TASK_TYPE_ICONS.get(task_type, "")
         type_color = TASK_TYPE_COLORS.get(task_type, "white")
 
-        # Truncate description for tree width
-        desc_short = self._truncate_for_tree(description, parent_node)
+        # Truncate name for tree width (use name, not description)
+        desc_short = self._truncate_for_tree(display_name, parent_node)
 
         # Status icons
         status_icon = {
@@ -471,11 +474,13 @@ class PlanPanel(Widget):
         description: str,
         task_type: str,
         status: str = "PENDING",
+        name: str = "",
     ) -> None:
         """Add a task to the tree."""
         # Store in plan state
         self._plan_state["tasks"][task_id] = {
             "parent": parent_task_id,
+            "name": name if name else description,  # Fall back to description if no name
             "desc": description,
             "type": task_type,
             "status": status,
@@ -504,7 +509,7 @@ class PlanPanel(Widget):
     def add_task_children(
         self,
         parent_task_id: str,
-        children: list[tuple[str, str, str]],  # (task_id, task_type, description)
+        children: list[tuple[str, str, str, str]],  # (task_id, task_type, name, description)
     ) -> None:
         """Add children to a parent task."""
         if parent_task_id not in self._plan_state["tasks"]:
@@ -512,10 +517,11 @@ class PlanPanel(Widget):
 
         parent = self._plan_state["tasks"][parent_task_id]
 
-        for task_id, task_type, description in children:
+        for task_id, task_type, name, description in children:
             # Add child task
             self._plan_state["tasks"][task_id] = {
                 "parent": parent_task_id,
+                "name": name,
                 "desc": description,
                 "type": task_type,
                 "status": "PENDING",
@@ -563,6 +569,27 @@ class PlanPanel(Widget):
 
         # Remove this task
         del self._plan_state["tasks"][task_id]
+
+    def get_task_path(self, task_id: str) -> str:
+        """Get composite path for a task (e.g., 'root/explore-codebase')."""
+        tasks = self._plan_state.get("tasks", {})
+        if task_id not in tasks:
+            return ""
+
+        # Build path from task to root
+        path_parts = []
+        current_id = task_id
+        while current_id:
+            task = tasks.get(current_id)
+            if not task:
+                break
+            name = task.get("name", task.get("desc", ""))
+            path_parts.append(name)
+            current_id = task.get("parent")
+
+        # Reverse to get root-first order
+        path_parts.reverse()
+        return "/".join(path_parts)
 
     def enable_tail_mode(self) -> None:
         """Enable tail mode - follow current task in tree."""

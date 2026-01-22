@@ -8,8 +8,13 @@ import traceback
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from textual.app import App, ComposeResult
+
+if TYPE_CHECKING:
+    from ..agent import AgentFactory
+    from ..state import EpicState
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.widgets import Footer, Header, Tree
@@ -94,25 +99,21 @@ class EpicApp(App):
         project_root: Path,
         task_id: str,
         problem_description: str | None = None,
-        resume: bool = False,
+        is_resume: bool = False,
+        state: EpicState | None = None,
         requirements_doc_path: str | None = None,
-        initial_input_tokens: int = 0,
-        initial_output_tokens: int = 0,
-        initial_cached_tokens: int = 0,
-        initial_session_count: int = 0,
+        agent_factory: AgentFactory | None = None,
     ):
         super().__init__()
         self.project_root = project_root
         self.task_id = task_id
         self.problem_description = problem_description
-        self.resume = resume
+        self._is_resume = is_resume
+        self._state = state  # EpicState singleton from main()
         self.requirements_doc_path = requirements_doc_path
         self.started_at = datetime.now()
-        # Initial token counts from interactive capture
-        self._initial_input_tokens = initial_input_tokens
-        self._initial_output_tokens = initial_output_tokens
-        self._initial_cached_tokens = initial_cached_tokens
-        self._initial_session_count = initial_session_count
+        # Shared agent factory (singleton from main())
+        self._agent_factory = agent_factory
         # Track orchestrator task
         self._orchestrator_task: asyncio.Task | None = None
         # Screenshot counter for chronological numbering
@@ -193,10 +194,20 @@ class EpicApp(App):
         from ..logging_emitter import LoggingEmitter
         from ..orchestrator import Orchestrator
 
+        if self._agent_factory is None:
+            raise RuntimeError(
+                "EpicApp requires agent_factory to be provided. "
+                "Singletons must be created in main()."
+            )
+
         # Create composite emitter: both TUI and log file receive all events
         tui_emitter = TUIEmitter(self)
         log_emitter = LoggingEmitter()
         emitter = CompositeEmitter([tui_emitter, log_emitter])
+
+        # Update the factory's agent events to forward to the TUI
+        # This connects agent-level events (stream_text, etc.) to the TUI
+        self._agent_factory._default_config.events.set_receiver(emitter)
 
         def user_input(prompt: str) -> str:
             """User input callback (unused - requirements captured pre-TUI)."""
@@ -209,20 +220,22 @@ class EpicApp(App):
             self.project_root,
             user_input,
             user_output,
+            agent_factory=self._agent_factory,
             emitter=emitter,
         )
 
         try:
-            if self.resume:
-                await orchestrator.resume()
+            if self._state is None:
+                raise RuntimeError(
+                    "EpicApp requires state to be provided. Singletons must be created in main()."
+                )
+            if self._is_resume:
+                await orchestrator.resume(self._state)
             else:
                 await orchestrator.run(
+                    self._state,
                     self.problem_description or "",
                     requirements_doc_path=self.requirements_doc_path,
-                    initial_input_tokens=self._initial_input_tokens,
-                    initial_output_tokens=self._initial_output_tokens,
-                    initial_cached_tokens=self._initial_cached_tokens,
-                    initial_session_count=self._initial_session_count,
                 )
             # OrchestratorComplete is now emitted by orchestrator via emitter
         except Exception as e:
@@ -256,13 +269,15 @@ class EpicApp(App):
             event.description,
             event.task_type,
             "RUNNING",
+            name=event.name,
         )
         # Track current node for tail mode
         tree.set_current_node(event.task_id)
 
-        # Update overview panel
+        # Update overview panel with composite task path
         summary = self.query_one("#summary", OverviewPanel)
-        summary.current_task = event.description
+        task_path = tree.get_task_path(event.task_id)
+        summary.current_task = task_path if task_path else event.name
         summary.current_task_type = event.task_type
 
         worklog = self.query_one("#worklog", LogPanel)

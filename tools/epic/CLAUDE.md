@@ -52,3 +52,24 @@ Mypy is configured with moderate strictness. Key rules:
 - Implicit `Optional` is disallowed (`no_implicit_optional`)
 
 When adding new code, prefer explicit type annotations. Use runtime checks for None values rather than silencing type errors.
+
+## Singleton-like Types (MANDATORY)
+
+The following types MUST only be instantiated in `epic.py:main()`:
+- `AgentMetrics` - accumulates token usage across the entire session
+- `AgentEvents` - forwards agent events to the TUI/logging
+- `AgentFactory` - creates agents with shared metrics and events
+- `EpicState` - the task tree and session state
+
+**The only exception is test code**, which may create its own instances for isolation.
+
+This is a mandatory architectural constraint, not a recommendation. Rationale:
+- Prevents metrics from being lost when multiple instances accumulate separately
+- Ensures consistent event forwarding throughout the session
+- Avoids double-counting tokens across pre-TUI and TUI phases
+
+All other modules must receive these as parameters (dependency injection). If you need to use an agent, accept `AgentFactory` as a parameter rather than creating one.
+
+For `EpicState`:
+- Resume mode: load via `load_state()` in main()
+- New run mode: create with placeholder values in main(), orchestrator populates task tree and branch
