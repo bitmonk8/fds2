@@ -130,6 +130,9 @@ PLAN tasks are first-class tasks that manage task tree modifications with indepe
 4. Task naming quality (no enumeration, concise, no parent repetition)
 5. Progress requirement (must do more than just create another PLAN)
 6. Specification coverage (makes progress toward requirements)
+7. Leaf task atomicity (vertical slices, independently deployable)
+8. Commit scope (single logical change, no scaffolding)
+9. No scaffolding anti-patterns (no unused code, no "part N of M")
 
 **Retry mechanism**: On verification failure, the rejected plan and rejection reason are fed back to the planner for retry. Maximum 10 attempts. Epic fails if all attempts exhausted.
 
@@ -246,13 +249,15 @@ All tasks are verified before completion:
 | Research | Haiku review: Is information relevant? Sufficient? |
 | Design | Opus review: Is approach sound? Addresses requirements? |
 | Implementation | Multi-stage verification loop (see below) |
-| Plan | Opus review: 14-point verification criteria (see PLAN Tasks section) |
+| Plan | Opus review: 17-point verification criteria (see PLAN Tasks section) |
 
 **Implementation verification loop**:
 
 ```
 1. Quick build check (fail-fast)
 2. Opus requirement verification (independent review against task criteria)
+   - Requirement satisfaction (with specific evidence)
+   - Commit quality (no dead code, vertical slice, revertible, single logical change)
 3. Full project verification: please build + please lint + please test
 4. If any step fails:
    a. Generate fix with Sonnet (attempt 1) or Opus (attempts 2+)
@@ -531,7 +536,7 @@ Completes entire subtrees before moving to siblings. Provides clear mental model
 Implementation planning requires design output. Current knowledge at startup insufficient to plan detailed implementation. PLAN task adds implementation tasks after discovery phase.
 
 **How does PLAN verification work?**
-Each PLAN output is reviewed by an independent Opus agent against 14 criteria. If rejected, the rejection reason is fed back to the planner for retry. Maximum 10 attempts before epic fails.
+Each PLAN output is reviewed by an independent Opus agent against 17 criteria including task granularity checks (vertical slices, no scaffolding). If rejected, the rejection reason is fed back to the planner for retry. Maximum 10 attempts before epic fails.
 
 **What happens to `.epic/` on completion?**
 Successful completion: Final commit removes all git-controlled `.epic/` documents. `.epic/local/` (gitignored) remains with screenshots and logs.
@@ -541,3 +546,6 @@ Not recommended. State and documents managed by orchestrator. Manual edits may c
 
 **What's the discovery sequence rule?**
 When a PLAN task creates consecutive discovery tasks (Explore, Research, Design), it must insert a PLAN task immediately after that sequence. This ensures planning happens after information is gathered.
+
+**What makes a good implementation task?**
+Each implementation task should: (1) complete a vertical slice through the stack, (2) deliver real progress (not scaffolding), (3) be independently deployable, (4) have all code immediately used. Tasks described as "Part 1 of N" or that add unused infrastructure are rejected during plan verification.

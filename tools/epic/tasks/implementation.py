@@ -230,6 +230,17 @@ TASK:
 {requirements_section}
 {docs_section}
 
+SCOPE VALIDATION (check before planning):
+Before creating a plan, verify this task meets granularity requirements:
+- [ ] Completes a vertical slice (end-to-end functionality)?
+- [ ] All code will be immediately used (no scaffolding)?
+- [ ] Could be deployed/tested independently?
+- [ ] Single logical change that's safely revertible?
+
+If this task violates granularity principles (e.g., adds unused code, is "part 1 of N",
+creates horizontal layers without vertical functionality), note this as a FINDING
+and implement only what delivers immediate value.
+
 Create a detailed implementation plan:
 1. Exact files to create/modify
 2. Specific changes in each file
@@ -359,10 +370,18 @@ IMPLEMENTATION SUMMARY:
 {implementation_summary}
 
 STRICT VERIFICATION PROCESS:
+
+A. REQUIREMENT VERIFICATION:
 1. For each requirement, provide SPECIFIC EVIDENCE it is satisfied
 2. If verification criteria exist, check outputs or read files to verify
 3. Do NOT assume work is complete - VERIFY by reading files or checking outputs
 4. If you cannot verify a requirement with evidence, it is NOT satisfied
+
+B. COMMIT QUALITY VERIFICATION:
+5. Is all new code immediately used? (no dead code, no "for future use" additions)
+6. Does this commit complete a vertical slice? (not just horizontal layers)
+7. Could this commit be safely reverted without breaking unrelated functionality?
+8. Is this a single logical change? (not multiple unrelated changes bundled)
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator will run build, lint, and test commands automatically AFTER this verification
@@ -373,12 +392,13 @@ Check each requirement:
 1. Is it fully implemented? (cite specific code from files you read)
 2. Does the implementation match the requirement exactly?
 3. Are there any edge cases not handled?
+4. Is there any unused/dead code that should be removed?
 
 RESPONSE FORMAT:
 Return a JSON object with:
-- "verdict": "VERIFIED" if all requirements are satisfied with evidence, "FAILED" otherwise
+- "verdict": "VERIFIED" if all requirements AND commit quality checks pass, "FAILED" otherwise
 - "reason": Summary of verification result
-- "details": Evidence for each requirement, or list of unsatisfied requirements
+- "details": Evidence for each requirement, plus any commit quality concerns
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 

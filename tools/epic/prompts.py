@@ -222,6 +222,45 @@ Task Types:
 
 Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes)
 
+## IMPLEMENTATION TASK GRANULARITY
+
+When creating IMPLEMENTATION tasks, each leaf task must:
+
+1. **Complete a vertical slice**: Implement end-to-end functionality through the stack, not horizontal layers.
+   - GOOD: "Add user registration endpoint" (includes route, validation, DB, response)
+   - BAD: "Add User class, UserService, UserRepository" (horizontal layer with no user capability)
+
+2. **Deliver real progress**: Add actual functionality, not just scaffolding.
+   - GOOD: "Implement password reset with email integration" (email service used immediately)
+   - BAD: "Add utility functions for future features" (unused code)
+
+3. **Be independently valuable**: Each commit should be deployable (even if feature-flagged).
+   - GOOD: "Add feature flag for new checkout flow"
+   - BAD: "WIP: Partial implementation of dashboard"
+
+4. **Avoid premature abstraction**: Don't add infrastructure that sits unused for multiple commits.
+   - GOOD: Add database schema in the same task that first queries it
+   - BAD: "Add database schema for upcoming recommendation engine" (unused for 5+ commits)
+
+ANTI-PATTERNS TO REJECT:
+- Tasks described as "Part 1 of N" or "Phase A"
+- Tasks that add code without any consumer in the same commit
+- Tasks that "prepare" or "set up" without delivering functionality
+- Tasks that separate interface definition from implementation
+
+### Decomposition Examples
+
+GOOD:
+- "Add user authentication endpoint with JWT validation" (vertical slice: API + validation + error handling)
+- "Refactor database connection pool to singleton pattern" (single focused change, all call sites updated)
+- "Fix null reference exception in payment processing" (atomic bug fix with test)
+
+BAD:
+- "Add utility functions for future features" → Add utilities when first needed
+- "Add User class, UserService, UserRepository, UserController" → "Implement user registration endpoint" (only parts needed)
+- "Refactor authentication module (part 1 of 4)" → Find atomic steps where each commit works independently
+- "Add database schema for upcoming recommendation engine" → Add schema when implementing first query
+
 ## CRITICAL RULES
 
 1. **Discovery Sequence Rule**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
@@ -303,19 +342,32 @@ Review against ALL of the following criteria:
 1. **Structural validity**: Schema correct, referenced tasks exist
 2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
 3. **Dependency checking**: No circular dependencies, proper ordering
-4. **Leaf implementation task atomicity**: Each should produce compilable, testable code
-5. **Leaf implementation task commit scope**: Each should be a single logical commit
-6. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
-7. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
-8. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
-9. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
-10. **Sibling name uniqueness**: No duplicate names among sibling tasks
-11. **Research/Explore coverage**: If exploration needed, suitable tasks exist
-12. **Progress requirement**: Plan must do more than just create another PLAN
-13. **No premature delegation**: Plan now if possible with current information
-14. **Discovery sequence coverage**: PLAN task after discovery sequences
-15. **Specification coverage**: Plan makes progress toward requirements
-16. **Soundness**: Approach is likely to succeed given goals and information
+4. **Leaf implementation task atomicity**: Each must:
+   - Produce compilable, testable code
+   - Complete a vertical slice (end-to-end functionality, not horizontal layers)
+   - Be independently deployable (even if feature-flagged)
+   - Not require subsequent tasks to become useful
+5. **Leaf implementation task commit scope**: Each must:
+   - Represent a single logical change
+   - Deliver real progress (not just scaffolding or preparation)
+   - Have all code immediately used (no dead code paths)
+   - Be safely revertible without breaking unrelated functionality
+6. **No scaffolding anti-patterns**: Reject tasks that:
+   - Add utility functions/classes with no immediate consumer
+   - Create infrastructure "for future use"
+   - Are described as "Part N of M" or "Phase X"
+   - Separate interface definition from first implementation
+7. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
+8. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
+9. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
+10. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
+11. **Sibling name uniqueness**: No duplicate names among sibling tasks
+12. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+13. **Progress requirement**: Plan must do more than just create another PLAN
+14. **No premature delegation**: Plan now if possible with current information
+15. **Discovery sequence coverage**: PLAN task after discovery sequences
+16. **Specification coverage**: Plan makes progress toward requirements
+17. **Soundness**: Approach is likely to succeed given goals and information
 
 ## RESPONSE FORMAT
 
