@@ -210,7 +210,8 @@ def cleanup_git_state(
 
     # Revert uncommitted changes
     # Use pathspec to exclude .epic/ if the source file is inside it
-    checkout_args = ["checkout", ".", "--", ":!.epic/"] if exclude_epic_dir else ["checkout", "."]
+    # Note: "--" must come before paths to avoid "." being interpreted as a ref
+    checkout_args = ["checkout", "--", ".", ":!.epic/"] if exclude_epic_dir else ["checkout", "."]
     rc, _, stderr = _run_git(checkout_args, project_root)
     if rc != 0:
         warnings.append(f"git checkout failed: {stderr}")

@@ -140,8 +140,15 @@ class EpicApp(App):
 
         summary = self.query_one("#summary", OverviewPanel)
         summary.started_at = self.started_at
+        # Don't set full problem_description here - orchestrator will emit
+        # a summarized version via state_updated(problem=...) after haiku summarization.
+        # Show truncated placeholder until then.
         if self.problem_description:
-            summary.problem = self.problem_description
+            summary.problem = (
+                self.problem_description[:57] + "..."
+                if len(self.problem_description) > 60
+                else self.problem_description
+            )
 
         self._start_orchestrator()
         # Note: Initial screenshot is delayed until first PhaseStarted event
