@@ -277,10 +277,8 @@ def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> l
     return warnings
 
 
-def copy_requirements(source_path: Path, project_root: Path) -> Path:
-    """Copy requirements document to .epic/REQUIREMENTS.md.
-
-    Skips the copy if source and destination are the same path.
+def _write_requirements(content: str, project_root: Path) -> Path:
+    """Write requirements content to .epic/REQUIREMENTS.md.
 
     Returns the destination path.
     """
@@ -288,10 +286,7 @@ def copy_requirements(source_path: Path, project_root: Path) -> Path:
     epic_dir.mkdir(parents=True, exist_ok=True)
 
     dest_path = project_root / REQUIREMENTS_PATH
-
-    # Skip copy if source and destination are the same
-    if not paths_equal(source_path, dest_path):
-        shutil.copy2(source_path, dest_path)
+    dest_path.write_text(content, encoding="utf-8")
 
     return dest_path
 
@@ -316,10 +311,11 @@ async def import_requirements(
 
     Performs:
     1. Validate the document
-    2. Revert uncommitted changes
-    3. Switch to main (if on epic branch), delete the branch
-    4. Clean .epic/ folder (preserving logs and screenshots)
-    5. Copy requirements to .epic/REQUIREMENTS.md
+    2. Read the source content (before cleanup may delete it)
+    3. Revert uncommitted changes
+    4. Switch to main (if on epic branch), delete the branch
+    5. Clean .epic/ folder (preserving logs and screenshots)
+    6. Write requirements to .epic/REQUIREMENTS.md
 
     Args:
         requirements_path: Path to the requirements document
@@ -332,6 +328,12 @@ async def import_requirements(
     is_valid, message = await validate_requirements(requirements_path, factory)
     if not is_valid:
         return False, message, None
+
+    # Read content BEFORE cleanup - the source file may be on a branch that gets deleted
+    try:
+        requirements_content = requirements_path.read_text(encoding="utf-8")
+    except Exception as e:
+        return False, f"Failed to read requirements: {e}", None
 
     all_warnings: list[str] = []
 
@@ -353,11 +355,11 @@ async def import_requirements(
     )
     all_warnings.extend(warnings)
 
-    # Copy requirements
+    # Write requirements to destination (source may no longer exist after branch switch)
     try:
-        dest_path = copy_requirements(requirements_path, project_root)
+        dest_path = _write_requirements(requirements_content, project_root)
     except Exception as e:
-        return False, f"Failed to copy requirements: {e}", None
+        return False, f"Failed to write requirements: {e}", None
 
     # Build result message
     result_msg = "Requirements imported successfully"
