@@ -84,11 +84,4 @@ VERIFICATION CRITERIA:
 1. Are the findings specific and actionable?
 2. Is there sufficient context to inform design/implementation?
 3. Are risks and constraints identified?
-4. Are patterns and conventions documented?
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "verdict": "VERIFIED" if findings are sufficient and useful, "FAILED" otherwise
-- "reason": Brief explanation of why the findings pass or fail verification
-- "details": (optional) What was covered, or what additional information is required
-"""
+4. Are patterns and conventions documented?"""

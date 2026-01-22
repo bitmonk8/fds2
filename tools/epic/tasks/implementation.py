@@ -289,11 +289,7 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator will handle all project-level verification
 
 If you discover something unexpected during implementation that affects
-the plan or design, include it in the discoveries field.
-
-Return a JSON object with:
-- "discoveries": Any unexpected findings (or null if none)
-- "implementation_summary": Summary of what was implemented"""
+the plan or design, include it in the discoveries field."""
 
         async with self.agent_factory.create_agent(
             model="sonnet",
@@ -386,12 +382,6 @@ Check each requirement:
 2. Does the implementation match the requirement exactly?
 3. Are there any edge cases not handled?
 4. Is there any unused/dead code that should be removed?
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "verdict": "VERIFIED" if all requirements AND commit quality checks pass, "FAILED" otherwise
-- "reason": Summary of verification result
-- "details": Evidence for each requirement, plus any commit quality concerns
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
@@ -498,10 +488,7 @@ IMPLEMENTATION SUMMARY:
 Generate a commit message following conventional commit format:
 - Start with type: feat, fix, refactor, docs, test, chore
 - Brief subject line (max 72 chars)
-- Optional body with more details if needed
-
-Return a JSON object with:
-- "commit_message": The complete commit message"""
+- Optional body with more details if needed"""
 
         async with self.agent_factory.create_agent(
             model="haiku",

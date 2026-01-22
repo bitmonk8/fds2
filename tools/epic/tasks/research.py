@@ -93,11 +93,4 @@ VERIFICATION CRITERIA:
 1. Are the findings relevant to the task?
 2. Is information from authoritative sources?
 3. Are version-specific details captured where needed?
-4. Are alternatives and trade-offs documented?
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "verdict": "VERIFIED" if findings are relevant and sufficient, "FAILED" otherwise
-- "reason": Brief explanation of why the findings pass or fail verification
-- "details": (optional) What was covered, or what additional information is required
-"""
+4. Are alternatives and trade-offs documented?"""

@@ -30,11 +30,6 @@ For tasks involving REMOVAL or DELETION of code/features, also ask:
 - "Why does this code/feature exist currently? What problem was it solving?"
 - "After completion, what should NOT exist in any form?"
 
-RESPONSE FORMAT:
-Return a JSON object with:
-- "message": Your question or comment for the user (null if ready to proceed)
-- "ready_to_finalize": true when you have enough information, false otherwise
-
 Start by greeting the user and briefly explaining that epic will handle build/lint/test automatically, then ask what they want to accomplish. If they ask how epic works, explain the automatic verification process."""
 
 # Used when problem description already provided via CLI argument
@@ -68,11 +63,6 @@ For tasks involving REMOVAL or DELETION of code/features, also ask:
 - "Why does this code/feature exist currently? What problem was it solving?"
 - "After completion, what should NOT exist in any form?"
 
-RESPONSE FORMAT:
-Return a JSON object with:
-- "message": Your question or comment for the user (null if ready to proceed)
-- "ready_to_finalize": true when you have enough information, false otherwise
-
 Start by asking about the WHY - what problem is being solved or what value will this provide?"""
 
 CAPTURE_FOLLOWUP = """The user responded:
@@ -82,12 +72,7 @@ CAPTURE_FOLLOWUP = """The user responded:
 Continue the conversation. Ask follow-up questions to clarify:
 - WHY (motivation/business value) - if not yet clear
 - WHAT (concrete deliverables) - if not yet clear
-- SUCCESS CRITERIA (how to verify completion) - if not yet clear
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "message": Your question or comment for the user (null if ready to proceed)
-- "ready_to_finalize": true when you have enough information, false otherwise"""
+- SUCCESS CRITERIA (how to verify completion) - if not yet clear"""
 
 # Used when user rejects the generated document and provides feedback
 CAPTURE_REFINE = """The user reviewed the requirements document you generated but it doesn't match their intentions.
@@ -96,12 +81,7 @@ USER'S FEEDBACK:
 {user_feedback}
 
 Continue the conversation to understand what needs to change. Ask clarifying questions if needed.
-The goal is to refine the requirements until the user is satisfied.
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "message": Your question or comment for the user (null if ready to proceed)
-- "ready_to_finalize": true when you have enough information, false otherwise"""
+The goal is to refine the requirements until the user is satisfied."""
 
 CAPTURE_FINALIZE = """Based on the conversation, create a requirements document.
 
@@ -124,11 +104,6 @@ IMPORTANT for Success Criteria:
 
 Also generate a filename in the format: epic_<short-slug>_requirements.md
 The slug should be 2-4 words capturing the essence of the task.
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "filename": The filename (format: epic_<slug>_requirements.md)
-- "content": The complete markdown document content (raw markdown, NOT in a code block)
 
 The document content should follow this structure:
 # <Title>
@@ -183,10 +158,7 @@ Bad examples (too generic or long):
 - "Implement new feature"
 - "Fix bug"
 - "Add the ability for users to customize their dashboard settings and preferences"
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "summary": The short headline summary (max 60 characters)"""
+"""
 
 BRANCH_NAME = """Suggest a git branch name for this task.
 
@@ -208,11 +180,7 @@ Good examples:
 
 Bad examples (too long/verbose):
 - epic/implement-new-feature-that-allows-users-to-export-data
-- epic/fix-the-bug-where-login-fails-after-timeout
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "branch": The branch name in format epic/<slug>"""
+- epic/fix-the-bug-where-login-fails-after-timeout"""
 
 
 def format_requirements(requirements: list[str]) -> str:
@@ -397,12 +365,5 @@ Review against ALL of the following criteria:
 16. **Discovery sequence coverage**: PLAN task after discovery sequences
 17. **Specification coverage**: Plan makes progress toward requirements
 18. **Soundness**: Approach is likely to succeed given goals and information
-
-## RESPONSE FORMAT
-
-Return a JSON object with:
-- "verdict": "VERIFIED" if plan passes ALL criteria, "FAILED" otherwise
-- "reason": Brief explanation of why the plan passes or fails
-- "details": (optional) Additional context, specific issues, or suggestions
 
 Be strict but reasonable. Consider whether the task is a feature or refactoring when evaluating atomicity."""

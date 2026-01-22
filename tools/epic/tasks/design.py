@@ -97,11 +97,4 @@ VERIFICATION CRITERIA:
 2. Is the rationale clear and well-reasoned?
 3. Are alternatives and trade-offs documented?
 4. Is the design concrete enough to guide implementation?
-5. Are risks identified?
-
-RESPONSE FORMAT:
-Return a JSON object with:
-- "verdict": "VERIFIED" if design addresses requirements and is actionable, "FAILED" otherwise
-- "reason": Brief explanation of why the design passes or fails verification
-- "details": (optional) What was addressed, or what needs to be fixed
-"""
+5. Are risks identified?"""
