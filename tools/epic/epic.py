@@ -3,9 +3,10 @@
 epic - Python orchestration tool for large tasks using Claude Code.
 
 Usage:
-    epic                    Start in TUI mode (prompts for problem description)
-    epic "problem desc"     Start in TUI mode with inline problem description
-    epic --resume           Resume an interrupted task in TUI mode
+    epic                         Start in TUI mode (prompts for problem description)
+    epic "problem desc"          Start in TUI mode with inline problem description
+    epic --resume                Resume an interrupted task in TUI mode
+    epic --requirements PATH     Start with pre-existing requirements document
 """
 
 from __future__ import annotations
@@ -70,8 +71,19 @@ def main() -> int:
         action="store_true",
         help="Resume an interrupted task from state file",
     )
+    parser.add_argument(
+        "--requirements",
+        type=str,
+        metavar="PATH",
+        help="Start new epic with pre-existing requirements document (skips interactive session)",
+    )
 
     args = parser.parse_args()
+
+    # Validate mutually exclusive options
+    if args.resume and args.requirements:
+        print("epic: --resume and --requirements are mutually exclusive", file=sys.stderr)
+        return 1
 
     from epic.tui import EpicApp
 
@@ -95,6 +107,32 @@ def main() -> int:
     if args.resume:
         # Resume mode: skip interactive capture, load from state
         pass
+    elif args.requirements:
+        # Import pre-existing requirements document
+        from epic.requirements_import import (
+            extract_problem_description,
+            import_requirements,
+        )
+
+        requirements_path = Path(args.requirements)
+        if not requirements_path.is_absolute():
+            requirements_path = Path.cwd() / requirements_path
+
+        print(f"epic: importing requirements from {requirements_path}")
+        success, message, dest_path = asyncio.run(
+            import_requirements(requirements_path, PROJECT_ROOT)
+        )
+
+        if not success:
+            print(f"epic: {message}", file=sys.stderr)
+            return 1
+
+        print(f"epic: {message}")
+
+        # Extract problem description from the imported document
+        content = dest_path.read_text(encoding="utf-8") if dest_path else ""
+        problem_description = extract_problem_description(content)
+        requirements_doc_path = str(dest_path) if dest_path else None
     else:
         # New task: run interactive requirements capture before TUI
         from epic.interactive import run_interactive_capture
@@ -113,6 +151,7 @@ def main() -> int:
 
     app = EpicApp(
         project_root=PROJECT_ROOT,
+        task_id=task_id,
         problem_description=problem_description,
         resume=args.resume,
         requirements_doc_path=requirements_doc_path,

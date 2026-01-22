@@ -300,8 +300,9 @@ All failures produce information:
 ### Starting a New Epic
 
 ```bash
-epic                     # Start new task (prompts for problem description)
-epic "problem desc"      # Start new task with inline problem description
+epic                          # Start new task (prompts for problem description)
+epic "problem desc"           # Start new task with inline problem description
+epic --requirements PATH      # Start with pre-existing requirements document
 ```
 
 **Pre-TUI interactive capture** (using Sonnet):
@@ -322,6 +323,30 @@ epic --resume            # Resume from .epic/state.json
 ```
 
 Resume loads state and continues from last saved position. Interrupted tasks restart from beginning.
+
+### Starting with Pre-existing Requirements
+
+```bash
+epic --requirements path/to/requirements.md
+```
+
+Start a new epic using an existing requirements document (typically saved from a previous interactive session). This skips the interactive requirements gathering phase.
+
+**Cleanup performed**:
+1. Reverts uncommitted changes in the working directory
+2. Switches to `main` branch (if on an `epic/*` branch, deletes it)
+3. Cleans `.epic/` directory (preserves `logs/` and `screenshots/`)
+4. Copies the requirements document to `.epic/REQUIREMENTS.md`
+
+**Document validation**: The requirements document must contain these sections:
+- `# Title` (any H1 heading)
+- `## Why` - motivation and business value
+- `## What` - concrete deliverables
+- `## Success Criteria` - with checkbox format (`- [ ]`)
+- `## Negative Cases` - failure conditions
+- `## Anti-Patterns` - implementations to avoid
+
+Documents produced by the interactive session always pass validation.
 
 ### TUI Features
 
@@ -510,11 +535,13 @@ State file (`state.json`) tracks:
 
 ## Troubleshooting
 
-**"Working directory has uncommitted changes"**: Commit or stash changes before starting epic.
+**"Working directory has uncommitted changes"**: Commit or stash changes before starting epic. Or use `--requirements` to automatically clean up.
 
 **"No state file found"**: Use `epic` without `--resume` to start new epic.
 
-**"State schema version mismatch"**: State file incompatible with current epic version. Start new epic.
+**"State schema version mismatch"**: State file incompatible with current epic version. Start new epic or use `--requirements` with a saved requirements document.
+
+**"Missing required sections"**: When using `--requirements`, ensure the document has all required sections (Why, What, Success Criteria, Negative Cases, Anti-Patterns).
 
 **Infinite replan loop**: Oscillation detection triggers after 3 similar consecutive replans. Indicates fundamental issue with approach.
 

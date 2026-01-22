@@ -92,6 +92,7 @@ class EpicApp(App):
     def __init__(
         self,
         project_root: Path,
+        task_id: str,
         problem_description: str | None = None,
         resume: bool = False,
         requirements_doc_path: str | None = None,
@@ -102,6 +103,7 @@ class EpicApp(App):
     ):
         super().__init__()
         self.project_root = project_root
+        self.task_id = task_id
         self.problem_description = problem_description
         self.resume = resume
         self.requirements_doc_path = requirements_doc_path
@@ -119,6 +121,8 @@ class EpicApp(App):
         self._first_content_shown: bool = False
         # Fatal error info (set when epic crashes, read after TUI exits)
         self.fatal_error: FatalError | None = None
+        # Screenshot directory name (timestamp + task_id prefix)
+        self._screenshots_dirname = f"{self.started_at.strftime('%Y%m%d_%H%M%S')}_{task_id[:8]}"
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -167,8 +171,8 @@ class EpicApp(App):
         self._orchestrator_task = asyncio.create_task(self._run_orchestrator())
 
     def _get_screenshots_dir(self) -> Path:
-        """Get the screenshots directory in the project's .epic folder."""
-        screenshots_dir = self.project_root / EPIC_DIR / "screenshots"
+        """Get the session-specific screenshots directory in .epic/screenshots/."""
+        screenshots_dir = self.project_root / EPIC_DIR / "screenshots" / self._screenshots_dirname
         screenshots_dir.mkdir(parents=True, exist_ok=True)
         return screenshots_dir
 
