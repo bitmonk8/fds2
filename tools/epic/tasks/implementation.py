@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
 from ..documents import DocumentType, write_document
 from ..git_utils import git_rollback, git_stage_and_commit, run_command
@@ -15,7 +14,7 @@ from ..schemas import (
     VerificationResult,
     get_output_format,
 )
-from ..state import EPIC_LOCAL_DIR, TaskStatus
+from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
 
@@ -83,7 +82,7 @@ class ImplementationTask(BaseTask):
 
                 # Run verification steps with fix-on-failure
                 result, updated_summary = await self._run_verification_steps(
-                    requirements, implementation_summary, attempt
+                    requirements, implementation_summary, solution_document, attempt
                 )
                 if result is not None:
                     return result  # Final failure - return error result
@@ -137,6 +136,7 @@ class ImplementationTask(BaseTask):
         self,
         requirements: str,
         implementation_summary: str,
+        solution_document: str,
         attempt: int,
     ) -> tuple[TaskExecutionResult | None, str | None]:
         """Run all verification steps with fix-on-failure handling.
@@ -156,7 +156,7 @@ class ImplementationTask(BaseTask):
         build_ok, build_error = self._quick_build()
         if not build_ok:
             return await self._handle_verification_failure(
-                "Build", build_error, implementation_summary, attempt
+                "Build", build_error, implementation_summary, solution_document, attempt
             )
 
         # Verify task requirements
@@ -169,7 +169,7 @@ class ImplementationTask(BaseTask):
                 self.task.id, "verify", int((time.time() - verify_start) * 1000), False
             )
             return await self._handle_verification_failure(
-                "Task verification", task_error, implementation_summary, attempt
+                "Task verification", task_error, implementation_summary, solution_document, attempt
             )
 
         # Verify project requirements (build/lint/test)
@@ -179,7 +179,11 @@ class ImplementationTask(BaseTask):
         )
         if not project_ok:
             return await self._handle_verification_failure(
-                "Project verification", project_error, implementation_summary, attempt
+                "Project verification",
+                project_error,
+                implementation_summary,
+                solution_document,
+                attempt,
             )
 
         # All verification passed
@@ -190,6 +194,7 @@ class ImplementationTask(BaseTask):
         step_name: str,
         error: str | None,
         implementation_summary: str,
+        solution_document: str,
         attempt: int,
     ) -> tuple[TaskExecutionResult | None, str | None]:
         """Handle a verification step failure.
@@ -210,7 +215,7 @@ class ImplementationTask(BaseTask):
             self.emitter.sub_phase_started(self.task.id, "fix")
             fix_start = time.time()
             error_details = error or f"{step_name} failed (no details)"
-            await self._fix(error_details, implementation_summary, attempt)
+            await self._fix(error_details, implementation_summary, solution_document, attempt)
             self.emitter.sub_phase_completed(
                 self.task.id, "fix", int((time.time() - fix_start) * 1000), True
             )
@@ -433,7 +438,13 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
 
         return True, None
 
-    async def _fix(self, failure_details: str, implementation_summary: str, attempt: int) -> str:
+    async def _fix(
+        self,
+        failure_details: str,
+        implementation_summary: str,
+        solution_document: str,
+        attempt: int,
+    ) -> str:
         """Fix verification failures with adaptive model escalation.
 
         Uses fresh session per fix to avoid accumulated bias from prior attempts.
@@ -442,6 +453,7 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         Args:
             failure_details: Error messages and failure information
             implementation_summary: Summary of previous implementation
+            solution_document: Original analysis/plan document for context
             attempt: Current attempt number (1-based)
 
         Returns:
@@ -454,22 +466,23 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
                 "INFO", f"Escalating to Opus for fix attempt {attempt} (complex issue detected)"
             )
 
-        # Write failure details to temp file
-        failures_file = self._write_temp_file("verification_failure.txt", failure_details)
-
         prompt = f"""Fix the verification failures.
 
-FAILURE DETAILS:
-Read the failure output from: {failures_file}
+ORIGINAL PLAN:
+{solution_document}
 
-PREVIOUS IMPLEMENTATION:
+FAILURE DETAILS:
+{failure_details}
+
+PREVIOUS IMPLEMENTATION SUMMARY:
 {implementation_summary}
 
 Fix the issues:
-1. Read the failure file to understand what went wrong
-2. Address each failure specifically
-3. Do not introduce new issues
-4. Keep changes minimal
+1. Analyze the failure details to understand what went wrong
+2. Refer to the original plan for intended design
+3. Address each failure specifically
+4. Do not introduce new issues
+5. Keep changes minimal
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator will re-run verification after you make fixes
@@ -519,18 +532,6 @@ Generate a commit message following conventional commit format:
 
         # Perform commit
         return self._perform_commit(commit.commit_message)
-
-    def _write_temp_file(self, name: str, content: str) -> Path:
-        """Write content to temp file and return path.
-
-        Uses .epic/local/temp which is gitignored, avoiding committing
-        temporary failure details to the repository.
-        """
-        temp_dir = self.project_root / EPIC_LOCAL_DIR / "temp"
-        temp_dir.mkdir(parents=True, exist_ok=True)
-        filepath = temp_dir / name
-        filepath.write_text(content, encoding="utf-8")
-        return filepath
 
     def _perform_commit(self, message: str) -> str:
         """Stage all changes and commit. Returns commit hash."""
