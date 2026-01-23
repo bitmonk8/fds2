@@ -274,7 +274,10 @@ BAD:
    - 3-80 characters
    - Cannot be Windows reserved names (con, prn, aux, nul, com1-9, lpt1-9)
    - Sibling tasks must have unique names
-   - Examples: "implement-auth", "add-user-login", "fix-memory-leak"
+   - Names must be semantic (describe WHAT, not sequence)
+   - Do not use ordinal prefixes: phase1-, step2-, part-a-, stage1-
+   - Good: "internal-member-functions", "public-handle-classes", "explore-codebase"
+   - Bad: "phase1-internal-members", "step2-handles", "part-a-exploration"
 
 ## REQUIREMENTS
 
@@ -372,12 +375,15 @@ Review against ALL of the following criteria:
 9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
 10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
 11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
-12. **Sibling name uniqueness**: No duplicate names among sibling tasks
-13. **Research/Explore coverage**: If exploration needed, suitable tasks exist
-14. **Progress requirement**: Plan must do more than just create another PLAN
-15. **No premature delegation**: Plan now if possible with current information
-16. **Discovery sequence coverage**: PLAN task after discovery sequences
-17. **Specification coverage**: Plan makes progress toward requirements
-18. **Soundness**: Approach is likely to succeed given goals and information
+12. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
+    - Bad: "phase1-internal-members", "step2-handles", "part-a-exploration"
+    - Good: "internal-member-functions", "public-handle-classes", "explore-codebase"
+13. **Sibling name uniqueness**: No duplicate names among sibling tasks
+14. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+15. **Progress requirement**: Plan must do more than just create another PLAN
+16. **No premature delegation**: Plan now if possible with current information
+17. **Discovery sequence coverage**: PLAN task after discovery sequences
+18. **Specification coverage**: Plan makes progress toward requirements
+19. **Soundness**: Approach is likely to succeed given goals and information
 
 Be strict but reasonable. Consider whether the task is a feature or refactoring when evaluating atomicity."""
