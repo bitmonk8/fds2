@@ -379,6 +379,23 @@ class PlanPanel(Widget):
         if self._tail_mode and self._current_node_key:
             self._select_and_reveal_current()
 
+    def _has_running_descendant(self, task_id: str) -> bool:
+        """Check if any descendant of the given task is RUNNING."""
+        tasks = self._plan_state.get("tasks", {})
+        task_state = tasks.get(task_id)
+        if not task_state:
+            return False
+
+        for child_id in task_state.get("children", []):
+            child_state = tasks.get(child_id)
+            if not child_state:
+                continue
+            if child_state.get("status") == "RUNNING":
+                return True
+            if self._has_running_descendant(child_id):
+                return True
+        return False
+
     def _build_task_subtree(self, parent_node: TreeNode, task_id: str) -> None:
         """Recursively build task subtree."""
         tasks = self._plan_state.get("tasks", {})
@@ -409,11 +426,13 @@ class PlanPanel(Widget):
         }.get(status, "[ ]")
 
         # Color based on status
+        # GROUP tasks with running descendants should also appear yellow
+        has_running_child = task_type == "GROUP" and self._has_running_descendant(task_id)
         if status == "COMPLETED":
             label = f"[green]{status_icon} {type_icon} {desc_short}[/green]"
         elif status == "FAILED":
             label = f"[red]{status_icon} {type_icon} {desc_short}[/red]"
-        elif status == "RUNNING":
+        elif status == "RUNNING" or has_running_child:
             label = f"[yellow]{status_icon} {type_icon} {desc_short}[/yellow]"
         else:  # PENDING
             label = f"[dim]{status_icon} {type_icon} {desc_short}[/dim]"
