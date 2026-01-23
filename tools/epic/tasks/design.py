@@ -23,6 +23,7 @@ class DesignTask(DiscoveryTask):
     task_verb = "Designing"
     document_title = "Design"
     structure_markers = ("## Approach", "# Design")
+    output_marker = "DESIGN:"  # Override default FINDINGS: marker
 
     # NO tools - pure reasoning over provided requirements and findings
     # DESIGN tasks must not read source code; that's EXPLORE's job

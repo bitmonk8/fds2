@@ -49,6 +49,7 @@ class DiscoveryTask(BaseTask):
     task_verb: str
     document_title: str = "Findings"  # Default for most discovery tasks
     structure_markers: tuple[str, ...] = ("## Summary", "# Findings")
+    output_marker: str = "FINDINGS:"  # Marker to extract structured output from
 
     # Tool permissions - subclasses override as needed
     # None = use default (all tools), [] = no tools, [...] = specific tools only
@@ -178,19 +179,23 @@ class DiscoveryTask(BaseTask):
     def _extract_document_content(self, raw_output: str) -> str:
         """Extract document content from agent output.
 
-        Default implementation returns raw output unchanged.
-        The LLM is expected to produce properly structured output
-        following the format specified in the prompt.
-
-        Subclasses may override to extract specific sections or
-        apply formatting to the agent response.
+        Filters out streaming artifacts (e.g., "Now let me...", "Let me check...")
+        by extracting only the content starting from the structured output marker
+        defined in self.output_marker.
 
         Args:
             raw_output: Raw text response from agent
 
         Returns:
-            Document content for storage
+            Document content for storage, starting after the marker
         """
+        idx = raw_output.find(self.output_marker)
+        if idx != -1:
+            # Extract content starting after the marker
+            content = raw_output[idx + len(self.output_marker) :].strip()
+            return content
+
+        # Fallback: return raw output if no marker found
         return raw_output
 
     def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
