@@ -102,13 +102,10 @@ class DesignOutput(BaseModel):
 
     approach: str = Field(description="High-level approach and strategy")
     rationale: str = Field(description="Why this approach was chosen")
-    tasks: str | None = Field(default=None, description="Implementation tasks")
     risks: str | None = Field(default=None, description="Potential risks")
 
     def format_as_document(self) -> str:
         parts = [f"## Approach\n{self.approach}", f"\n## Rationale\n{self.rationale}"]
-        if self.tasks:
-            parts.append(f"\n## Tasks\n{self.tasks}")
         if self.risks:
             parts.append(f"\n## Risks\n{self.risks}")
         return "\n".join(parts)

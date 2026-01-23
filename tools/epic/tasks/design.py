@@ -58,6 +58,23 @@ class DesignTask(DiscoveryTask):
 
         return f"""Create a design document that synthesizes findings into an actionable approach.
 
+## YOUR ROLE: DESIGNER
+
+You are the Designer. Your responsibility is to describe THE SOLUTION:
+- WHAT the solution is (architecture, components, interfaces)
+- HOW it works technically (data flows, algorithms, patterns)
+- WHY this approach over alternatives (trade-offs, rationale)
+- RISKS and mitigations
+
+NOT your responsibility (the Planner handles this):
+- Task breakdowns and work decomposition
+- Ordering and sequencing of work
+- Phase definitions or numbered steps
+- Checkboxes or action items
+
+The Planner will read your design and determine the work breakdown.
+Your job is to describe the destination, not the journey.
+
 TASK:
 {self.task.description}
 {requirements_section}
@@ -67,7 +84,7 @@ Your job is to:
 1. Consider the findings and context from exploration/research
 2. Evaluate alternative approaches
 3. Choose an approach with clear rationale
-4. Document the design with enough detail to derive implementation tasks
+4. Document the technical approach with enough detail that the solution is clear
 5. Identify risks, trade-offs, and key decisions
 
 IMPORTANT:
@@ -75,6 +92,7 @@ IMPORTANT:
 - Document trade-offs and limitations
 - The design must be concrete enough to guide implementation
 - If findings suggest the task is not feasible, state that clearly
+- Do NOT include task lists, checkboxes, phase numbering, or implementation steps
 
 Begin design now."""
 
@@ -98,4 +116,5 @@ VERIFICATION CRITERIA:
 2. Is the rationale clear and well-reasoned?
 3. Are alternatives and trade-offs documented?
 4. Is the design concrete enough to guide implementation?
-5. Are risks identified?"""
+5. Are risks identified?
+6. Design must NOT contain task lists, checkboxes, or phase/step numbering (that is the Planner's responsibility)"""
