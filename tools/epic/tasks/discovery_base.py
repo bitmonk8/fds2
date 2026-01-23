@@ -19,8 +19,14 @@ This base class extracts the common logic, requiring subclasses to define:
 from __future__ import annotations
 
 from abc import abstractmethod
+from typing import Any
 
-from ..constants import get_verification_output_format, parse_verification_result
+from ..constants import (
+    format_findings_as_document,
+    get_findings_output_format,
+    get_verification_output_format,
+    parse_verification_result,
+)
 from ..documents import read_document, write_document
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
@@ -37,9 +43,11 @@ class DiscoveryTask(BaseTask):
     - document_title: str - Title prefix for document (e.g., "Findings", "Design")
     - structure_markers: tuple[str, ...] - Markers indicating proper structure
 
-    Subclasses may override tool permissions:
+    Subclasses may override:
     - execute_allowed_tools: Tools available during execution (None = all tools)
     - verify_allowed_tools: Tools available during verification (default: no tools)
+    - _get_output_format(): JSON schema for structured output
+    - _format_structured_output(): Convert structured output to document
     """
 
     # Subclasses must override these
@@ -49,7 +57,6 @@ class DiscoveryTask(BaseTask):
     task_verb: str
     document_title: str = "Findings"  # Default for most discovery tasks
     structure_markers: tuple[str, ...] = ("## Summary", "# Findings")
-    output_marker: str = "FINDINGS:"  # Marker to extract structured output from
 
     # Tool permissions - subclasses override as needed
     # None = use default (all tools), [] = no tools, [...] = specific tools only
@@ -75,15 +82,16 @@ class DiscoveryTask(BaseTask):
             # Build prompt for execution
             prompt = self._build_execute_prompt(requirements, visible_docs)
 
-            # Execute session with tool restrictions
+            # Execute session with structured output
             async with self.agent_factory.create_agent(
                 model=self.execute_model,
+                output_format=self._get_output_format(),
                 allowed_tools=self.execute_allowed_tools,
             ) as agent:
-                result = await agent.query(prompt)
+                result = await agent.query_structured(prompt)
 
-            # Write document first (before verification)
-            output_content = self._extract_document_content(result)
+            # Format structured output into document content
+            output_content = self._format_structured_output(result)
             write_document(
                 self.project_root, self.state, self.task, self.document_type, output_content
             )
@@ -176,27 +184,30 @@ class DiscoveryTask(BaseTask):
         """
         pass
 
-    def _extract_document_content(self, raw_output: str) -> str:
-        """Extract document content from agent output.
+    def _get_output_format(self) -> dict[str, Any]:
+        """Get JSON schema for structured output.
 
-        Filters out streaming artifacts (e.g., "Now let me...", "Let me check...")
-        by extracting only the content starting from the structured output marker
-        defined in self.output_marker.
-
-        Args:
-            raw_output: Raw text response from agent
+        Default returns findings schema. Design tasks override
+        to return design schema.
 
         Returns:
-            Document content for storage, starting after the marker
+            Dict suitable for agent_factory.create_agent(output_format=...)
         """
-        idx = raw_output.find(self.output_marker)
-        if idx != -1:
-            # Extract content starting after the marker
-            content = raw_output[idx + len(self.output_marker) :].strip()
-            return content
+        return get_findings_output_format()
 
-        # Fallback: return raw output if no marker found
-        return raw_output
+    def _format_structured_output(self, result: dict[str, Any]) -> str:
+        """Format structured output into document content.
+
+        Default formats as findings document. Design tasks override
+        to format as design document.
+
+        Args:
+            result: Parsed JSON from structured output
+
+        Returns:
+            Markdown document content
+        """
+        return format_findings_as_document(result)
 
     def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
         """Format visible documents for inclusion in prompts."""

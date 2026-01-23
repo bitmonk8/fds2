@@ -56,17 +56,11 @@ IMPORTANT:
 - If you discover something that invalidates the current plan, note it clearly
 - Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
 
-After exploration, provide your findings in this format:
-
-FINDINGS:
-## Summary
-<1-2 sentence summary of key findings>
-
-## Details
-<structured findings from investigation>
-
-## Implications
-<how these findings affect the plan or implementation>
+OUTPUT FORMAT (JSON):
+Your response must be a JSON object with these fields:
+- summary: 1-2 sentence summary of key findings
+- details: structured findings from investigation
+- implications: how these findings affect the plan or implementation
 
 Begin exploration now."""
 

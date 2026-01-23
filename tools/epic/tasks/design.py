@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from ..constants import format_design_as_document, get_design_output_format
 from ..documents import DocumentType
 from .discovery_base import DiscoveryTask
 
@@ -23,12 +26,19 @@ class DesignTask(DiscoveryTask):
     task_verb = "Designing"
     document_title = "Design"
     structure_markers = ("## Approach", "# Design")
-    output_marker = "DESIGN:"  # Override default FINDINGS: marker
 
     # NO tools - pure reasoning over provided requirements and findings
     # DESIGN tasks must not read source code; that's EXPLORE's job
     execute_allowed_tools: list[str] = []
     # Verification uses no tools (inherited default)
+
+    def _get_output_format(self) -> dict[str, Any]:
+        """Get JSON schema for design structured output."""
+        return get_design_output_format()
+
+    def _format_structured_output(self, result: dict[str, Any]) -> str:
+        """Format structured design output into document content."""
+        return format_design_as_document(result)
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for design session."""
@@ -61,20 +71,12 @@ IMPORTANT:
 - The design must be concrete enough to guide implementation
 - If findings suggest the task is not feasible, state that clearly
 
-Provide your design in this format:
-
-DESIGN:
-## Approach
-<high-level approach and strategy>
-
-## Rationale
-<why this approach was chosen, alternatives considered, trade-offs>
-
-## Tasks
-<implementation tasks this design requires - if applicable>
-
-## Risks
-<potential risks or concerns>
+OUTPUT FORMAT (JSON):
+Your response must be a JSON object with these fields:
+- approach: high-level approach and strategy
+- rationale: why this approach was chosen, alternatives considered, trade-offs
+- tasks: implementation tasks this design requires (optional)
+- risks: potential risks or concerns (optional)
 
 Begin design now."""
 

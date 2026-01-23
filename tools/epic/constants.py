@@ -233,3 +233,106 @@ def get_problem_summary_output_format() -> dict[str, Any]:
 def parse_problem_summary(result: dict[str, Any]) -> str:
     """Parse structured problem summary result."""
     return result.get("summary", "")
+
+
+# Discovery output schema (for Explore and Research tasks)
+FINDINGS_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {
+            "type": "string",
+            "description": "1-2 sentence summary of key findings",
+        },
+        "details": {
+            "type": "string",
+            "description": "Structured findings from investigation or research",
+        },
+        "implications": {
+            "type": "string",
+            "description": "How these findings affect the plan or implementation",
+        },
+    },
+    "required": ["summary", "details", "implications"],
+}
+
+
+def get_findings_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured findings."""
+    return {"type": "json_schema", "schema": FINDINGS_OUTPUT_SCHEMA}
+
+
+def format_findings_as_document(result: dict[str, Any]) -> str:
+    """Format structured findings into markdown document content.
+
+    Args:
+        result: Parsed JSON from structured output
+
+    Returns:
+        Markdown document content
+    """
+    summary = result.get("summary", "")
+    details = result.get("details", "")
+    implications = result.get("implications", "")
+
+    parts = [
+        f"## Summary\n{summary}",
+        f"\n## Details\n{details}",
+        f"\n## Implications\n{implications}",
+    ]
+
+    return "\n".join(parts)
+
+
+# Design output schema (for Design tasks)
+DESIGN_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "approach": {
+            "type": "string",
+            "description": "High-level approach and strategy",
+        },
+        "rationale": {
+            "type": "string",
+            "description": "Why this approach was chosen, alternatives considered, trade-offs",
+        },
+        "tasks": {
+            "type": "string",
+            "description": "Implementation tasks this design requires (if applicable)",
+        },
+        "risks": {
+            "type": "string",
+            "description": "Potential risks or concerns",
+        },
+    },
+    "required": ["approach", "rationale"],
+}
+
+
+def get_design_output_format() -> dict[str, Any]:
+    """Get the output_format configuration for structured design."""
+    return {"type": "json_schema", "schema": DESIGN_OUTPUT_SCHEMA}
+
+
+def format_design_as_document(result: dict[str, Any]) -> str:
+    """Format structured design into markdown document content.
+
+    Args:
+        result: Parsed JSON from structured output
+
+    Returns:
+        Markdown document content
+    """
+    approach = result.get("approach", "")
+    rationale = result.get("rationale", "")
+    tasks = result.get("tasks", "")
+    risks = result.get("risks", "")
+
+    parts = [f"## Approach\n{approach}", f"\n## Rationale\n{rationale}"]
+
+    if tasks:
+        parts.append(f"\n## Tasks\n{tasks}")
+
+    if risks:
+        parts.append(f"\n## Risks\n{risks}")
+
+    return "\n".join(parts)
