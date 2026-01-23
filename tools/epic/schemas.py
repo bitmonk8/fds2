@@ -1,6 +1,6 @@
 """Pydantic models for structured LLM output.
 
-All LLM queries use these models via query_structured() with output_format.
+All LLM queries use these models via query() with output_format.
 The SDK handles JSON formatting - prompts should NOT include format instructions.
 
 Usage:
@@ -10,7 +10,7 @@ Usage:
         model="sonnet",
         output_format=get_output_format(FindingsOutput),
     ) as agent:
-        result = await agent.query_structured(prompt)
+        result = await agent.query(prompt)
 
     findings = FindingsOutput.model_validate(result)
     content = findings.format_as_document()

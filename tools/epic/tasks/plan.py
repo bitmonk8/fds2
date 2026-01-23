@@ -371,7 +371,7 @@ class PlanTask(BaseTask):
                 allowed_tools=[],
                 output_format=get_output_format(VerificationResult),
             ) as agent:
-                result = await agent.query_structured(prompt)
+                result = await agent.query(prompt)
 
             # Parse structured verification result
             verification = VerificationResult.model_validate(result)
@@ -463,7 +463,7 @@ class PlanTask(BaseTask):
             output_format=get_output_format(PlannerOutput),
             allowed_tools=[],
         ) as agent:
-            structured_output = await agent.query_structured(prompt)
+            structured_output = await agent.query(prompt)
 
         if not structured_output:
             raise PlanTaskError("Planner did not return structured output")

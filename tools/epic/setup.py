@@ -62,7 +62,7 @@ async def summarize_problem_for_display(
         model="haiku",
         output_format=get_output_format(ProblemSummary),
     ) as agent:
-        result = await agent.query_structured(prompt)
+        result = await agent.query(prompt)
 
     summary = ProblemSummary.model_validate(result)
     if summary.summary:
@@ -88,7 +88,7 @@ async def suggest_branch_name(
         model="haiku",
         output_format=get_output_format(BranchName),
     ) as agent:
-        result = await agent.query_structured(prompt)
+        result = await agent.query(prompt)
 
     branch = BranchName.model_validate(result)
     normalized = branch.get_normalized()

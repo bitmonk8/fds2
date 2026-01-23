@@ -119,7 +119,7 @@ DOCUMENT:
             output_format=get_output_format(SemanticValidationResult),
             allowed_tools=[],
         ) as agent:
-            result = await agent.query_structured(prompt)
+            result = await agent.query(prompt)
             validation = SemanticValidationResult.model_validate(result)
             return validation.valid, validation.reason
     except Exception as e:

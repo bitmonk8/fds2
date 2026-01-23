@@ -110,30 +110,7 @@ class Agent:
         await self._client.connect()
         self._connected = True
 
-    async def query(self, prompt: str) -> str:
-        """Send a query and receive response with retry logic.
-
-        Args:
-            prompt: The message to send to Claude
-
-        Returns:
-            The complete text response from Claude
-
-        Raises:
-            RuntimeError: If not connected (use async with or call connect())
-            AgentFatalError: On fatal errors (non-retryable failures)
-        """
-        if not self._connected:
-            raise RuntimeError("Agent not connected. Use async with or call connect()")
-
-        result_text, _, _ = await self._execute_with_metrics(
-            prompt,
-            operation_name="query",
-            extract_structured=False,
-        )
-        return result_text
-
-    async def query_structured(self, prompt: str) -> dict[str, Any]:
+    async def query(self, prompt: str) -> dict[str, Any]:
         """Send a query and receive structured JSON response.
 
         The agent must be created with output_format set.
@@ -158,7 +135,7 @@ class Agent:
 
         _, structured_output, _ = await self._execute_with_metrics(
             prompt,
-            operation_name="query_structured",
+            operation_name="query",
             extract_structured=True,
         )
 
@@ -175,11 +152,9 @@ class Agent:
     ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
         """Execute query with metrics recording and event emission.
 
-        Consolidates common logic between query() and query_structured().
-
         Args:
             prompt: The message to send to Claude
-            operation_name: Name for logging (e.g., "query", "query_structured")
+            operation_name: Name for logging (e.g., "query")
             extract_structured: Whether to extract structured output from response
 
         Returns:

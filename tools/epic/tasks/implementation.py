@@ -8,7 +8,9 @@ from pathlib import Path
 from ..documents import DocumentType, write_document
 from ..git_utils import git_rollback, git_stage_and_commit, run_command
 from ..schemas import (
+    AnalysisResult,
     CommitMessage,
+    FixResult,
     ImplementationResult,
     VerificationResult,
     get_output_format,
@@ -260,9 +262,14 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 
 Be precise and actionable."""
 
-        async with self.agent_factory.create_agent(model="sonnet") as agent:
+        async with self.agent_factory.create_agent(
+            model="sonnet",
+            output_format=get_output_format(AnalysisResult),
+        ) as agent:
             result = await agent.query(prompt)
-        return result
+
+        analysis = AnalysisResult.model_validate(result)
+        return analysis.format_as_document()
 
     async def _implement(self, solution_document: str) -> str:
         """Execute implementation according to plan.
@@ -293,7 +300,7 @@ the plan or design, include it in the discoveries field."""
             model="sonnet",
             output_format=get_output_format(ImplementationResult),
         ) as agent:
-            result = await agent.query_structured(prompt)
+            result = await agent.query(prompt)
 
         impl_result = ImplementationResult.model_validate(result)
 
@@ -387,7 +394,7 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
             model="opus",
             output_format=get_output_format(VerificationResult),
         ) as agent:
-            result = await agent.query_structured(prompt)
+            result = await agent.query(prompt)
 
         verification = VerificationResult.model_validate(result)
         if verification.is_success():
@@ -469,9 +476,15 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 
 After fixing, summarize what was changed."""
 
-        async with self.agent_factory.create_agent(model=model) as agent:
+        async with self.agent_factory.create_agent(
+            model=model,
+            output_format=get_output_format(FixResult),
+        ) as agent:
             result = await agent.query(prompt)
-        return result
+
+        # Validate response (return value is unused by caller)
+        FixResult.model_validate(result)
+        return ""
 
     async def _commit(self, implementation_summary: str) -> str:
         """Generate commit message and perform commit.
@@ -495,7 +508,7 @@ Generate a commit message following conventional commit format:
             model="haiku",
             output_format=get_output_format(CommitMessage),
         ) as agent:
-            result = await agent.query_structured(prompt)
+            result = await agent.query(prompt)
 
         commit = CommitMessage.model_validate(result)
         if not commit.commit_message:

@@ -214,7 +214,7 @@ async def _run_conversation_loop(
         # Show thinking indicator
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
-                result = await agent.query_structured(prompt)
+                result = await agent.query(prompt)
             except Exception as e:
                 console.print(f"[red]Agent error: {e}[/red]")
                 return None
@@ -257,7 +257,7 @@ async def _generate_document(agent, console: Console) -> tuple[str | None, str |
     console.print()
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
-            result = await agent.query_structured(CAPTURE_FINALIZE)
+            result = await agent.query(CAPTURE_FINALIZE)
         except Exception as e:
             console.print(f"[red]Agent error: {e}[/red]")
             return None, None

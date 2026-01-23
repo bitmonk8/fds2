@@ -83,7 +83,7 @@ class DiscoveryTask(BaseTask):
                 output_format=self._get_output_format(),
                 allowed_tools=self.execute_allowed_tools,
             ) as agent:
-                result = await agent.query_structured(prompt)
+                result = await agent.query(prompt)
 
             # Format structured output into document content
             output_content = self._format_structured_output(result)
@@ -142,7 +142,7 @@ class DiscoveryTask(BaseTask):
                 output_format=get_output_format(VerificationResult),
                 allowed_tools=self.verify_allowed_tools,
             ) as agent:
-                result = await agent.query_structured(verification_prompt)
+                result = await agent.query(verification_prompt)
 
             # Parse structured verification result
             verification = VerificationResult.model_validate(result)

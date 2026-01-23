@@ -25,14 +25,14 @@ class AgentFactory:
             default_model="claude-sonnet-4-5-20250929",
         )
 
-        # Create agents with config overrides
-        async with factory.create_agent() as agent:
-            # Uses default model
-            await agent.query("Hello")
+        # Create agents with output_format for structured responses
+        from epic.schemas import FindingsOutput, get_output_format
 
-        async with factory.create_agent(model="claude-opus-4-5") as agent:
-            # Uses Opus override
-            await agent.query("Complex task")
+        async with factory.create_agent(
+            output_format=get_output_format(FindingsOutput),
+        ) as agent:
+            result = await agent.query("Analyze the codebase")
+            # result is dict matching FindingsOutput schema
     """
 
     def __init__(
