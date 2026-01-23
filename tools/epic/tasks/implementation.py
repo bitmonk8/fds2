@@ -5,16 +5,14 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from ..constants import (
-    get_commit_message_output_format,
-    get_implementation_result_output_format,
-    get_verification_output_format,
-    parse_commit_message_result,
-    parse_implementation_result,
-    parse_verification_result,
-)
 from ..documents import DocumentType, write_document
 from ..git_utils import git_rollback, git_stage_and_commit, run_command
+from ..schemas import (
+    CommitMessage,
+    ImplementationResult,
+    VerificationResult,
+    get_output_format,
+)
 from ..state import EPIC_LOCAL_DIR, TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
@@ -293,19 +291,19 @@ the plan or design, include it in the discoveries field."""
 
         async with self.agent_factory.create_agent(
             model="sonnet",
-            output_format=get_implementation_result_output_format(),
+            output_format=get_output_format(ImplementationResult),
         ) as agent:
             result = await agent.query_structured(prompt)
 
-        discoveries, summary = parse_implementation_result(result)
+        impl_result = ImplementationResult.model_validate(result)
 
         # Write findings if discoveries were made
-        if discoveries:
+        if impl_result.discoveries:
             findings_content = f"""# Findings: {self.task.description}
 
 ## Discoveries During Implementation
 
-{discoveries}
+{impl_result.discoveries}
 
 ## Implications
 These discoveries were made during implementation and may require plan adjustments.
@@ -318,7 +316,7 @@ These discoveries were made during implementation and may require plan adjustmen
                 findings_content,
             )
 
-        return summary
+        return impl_result.implementation_summary
 
     def _quick_build(self) -> tuple[bool, str | None]:
         """Run quick build check. Returns (success, error_message)."""
@@ -387,11 +385,14 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
 
         async with self.agent_factory.create_agent(
             model="opus",
-            output_format=get_verification_output_format(),
+            output_format=get_output_format(VerificationResult),
         ) as agent:
             result = await agent.query_structured(prompt)
 
-        return parse_verification_result(result)
+        verification = VerificationResult.model_validate(result)
+        if verification.is_success():
+            return True, None
+        return False, verification.get_message()
 
     def _verify_project(self) -> tuple[bool, str | None]:
         """Run project verification: build, lint, test."""
@@ -492,16 +493,16 @@ Generate a commit message following conventional commit format:
 
         async with self.agent_factory.create_agent(
             model="haiku",
-            output_format=get_commit_message_output_format(),
+            output_format=get_output_format(CommitMessage),
         ) as agent:
             result = await agent.query_structured(prompt)
 
-        commit_message = parse_commit_message_result(result)
-        if not commit_message:
+        commit = CommitMessage.model_validate(result)
+        if not commit.commit_message:
             raise RuntimeError("Agent returned empty commit message")
 
         # Perform commit
-        return self._perform_commit(commit_message)
+        return self._perform_commit(commit.commit_message)
 
     def _write_temp_file(self, name: str, content: str) -> Path:
         """Write content to temp file and return path.

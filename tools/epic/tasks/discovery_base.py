@@ -21,13 +21,8 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import Any
 
-from ..constants import (
-    format_findings_as_document,
-    get_findings_output_format,
-    get_verification_output_format,
-    parse_verification_result,
-)
 from ..documents import read_document, write_document
+from ..schemas import FindingsOutput, VerificationResult, get_output_format
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
@@ -144,17 +139,17 @@ class DiscoveryTask(BaseTask):
             # Verification agents have no tools - pure reasoning over provided output
             async with self.agent_factory.create_agent(
                 model=self.verification_model,
-                output_format=get_verification_output_format(),
+                output_format=get_output_format(VerificationResult),
                 allowed_tools=self.verify_allowed_tools,
             ) as agent:
                 result = await agent.query_structured(verification_prompt)
 
             # Parse structured verification result
-            success, reason = parse_verification_result(result)
-            if success:
+            verification = VerificationResult.model_validate(result)
+            if verification.is_success():
                 return True, None
             else:
-                return False, f"Output incomplete or not useful: {reason}"
+                return False, f"Output incomplete or not useful: {verification.get_message()}"
 
         except Exception as e:
             return False, f"Verification failed: {e}"
@@ -193,7 +188,7 @@ class DiscoveryTask(BaseTask):
         Returns:
             Dict suitable for agent_factory.create_agent(output_format=...)
         """
-        return get_findings_output_format()
+        return get_output_format(FindingsOutput)
 
     def _format_structured_output(self, result: dict[str, Any]) -> str:
         """Format structured output into document content.
@@ -207,7 +202,8 @@ class DiscoveryTask(BaseTask):
         Returns:
             Markdown document content
         """
-        return format_findings_as_document(result)
+        findings = FindingsOutput.model_validate(result)
+        return findings.format_as_document()
 
     def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
         """Format visible documents for inclusion in prompts."""

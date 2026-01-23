@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .schemas import SemanticValidationResult, get_output_format
 from .state import EPIC_DIR, REQUIREMENTS_PATH
 
 if TYPE_CHECKING:
@@ -112,32 +113,15 @@ DOCUMENT:
 {content}
 ```"""
 
-    output_schema = {
-        "type": "object",
-        "properties": {
-            "valid": {
-                "type": "boolean",
-                "description": "True if the document is a valid requirements document",
-            },
-            "reason": {
-                "type": "string",
-                "description": "Brief explanation of the validation result",
-            },
-        },
-        "required": ["valid", "reason"],
-    }
-    output_format = {"type": "json_schema", "schema": output_schema}
-
     try:
         async with factory.create_agent(
             model="haiku",
-            output_format=output_format,
+            output_format=get_output_format(SemanticValidationResult),
             allowed_tools=[],
         ) as agent:
             result = await agent.query_structured(prompt)
-            is_valid = result.get("valid", True)
-            reason = result.get("reason", "Document accepted")
-            return is_valid, reason
+            validation = SemanticValidationResult.model_validate(result)
+            return validation.valid, validation.reason
     except Exception as e:
         # On agent error, fall back to structural validation only
         return True, f"Semantic validation skipped due to error: {e}"

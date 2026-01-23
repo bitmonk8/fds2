@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..constants import format_design_as_document, get_design_output_format
 from ..documents import DocumentType
+from ..schemas import DesignOutput, get_output_format
 from .discovery_base import DiscoveryTask
 
 
@@ -34,11 +34,12 @@ class DesignTask(DiscoveryTask):
 
     def _get_output_format(self) -> dict[str, Any]:
         """Get JSON schema for design structured output."""
-        return get_design_output_format()
+        return get_output_format(DesignOutput)
 
     def _format_structured_output(self, result: dict[str, Any]) -> str:
         """Format structured design output into document content."""
-        return format_design_as_document(result)
+        design = DesignOutput.model_validate(result)
+        return design.format_as_document()
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for design session."""
@@ -70,13 +71,6 @@ IMPORTANT:
 - Document trade-offs and limitations
 - The design must be concrete enough to guide implementation
 - If findings suggest the task is not feasible, state that clearly
-
-OUTPUT FORMAT (JSON):
-Your response must be a JSON object with these fields:
-- approach: high-level approach and strategy
-- rationale: why this approach was chosen, alternatives considered, trade-offs
-- tasks: implementation tasks this design requires (optional)
-- risks: potential risks or concerns (optional)
 
 Begin design now."""
 

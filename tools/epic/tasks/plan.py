@@ -34,22 +34,16 @@ from ..constants import (
     MAX_REPLAN_PER_EPIC,
     MAX_VERIFICATION_ATTEMPTS,
     OSCILLATION_WINDOW,
-    get_verification_output_format,
-    parse_verification_result,
 )
 from ..documents import (
     get_global_documents,
     integrate_all_new_findings,
 )
 from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
+from ..schemas import PlannedTask, PlannerOutput, VerificationResult, get_output_format
 from ..state import Task, TaskStatus, TaskType
 from ..validation import validate_sibling_names_unique, validate_task_name
 from .base import BaseTask, TaskExecutionResult
-
-# Maximum nesting depth for planned_children JSON schema.
-# JSON Schema doesn't support true recursion, so we unroll to this depth.
-# Actual parsing has no limit - this only constrains LLM output validation.
-PLAN_SCHEMA_MAX_DEPTH = 5
 
 
 class PlanTaskError(Exception):
@@ -113,16 +107,34 @@ def is_discovery_task_type(task_type: TaskType) -> bool:
     return task_type in (TaskType.EXPLORE, TaskType.RESEARCH, TaskType.DESIGN)
 
 
-def parse_planned_children(raw_children: list[dict[str, Any]]) -> list[TaskSpec]:
-    """Parse raw JSON children into TaskSpec objects."""
+def parse_planned_children(children: list[dict[str, Any]]) -> list[TaskSpec]:
+    """Parse raw dict planned children into TaskSpec objects.
+
+    Used for backward compatibility with tests and dict-based history.
+    """
     result: list[TaskSpec] = []
-    for child in raw_children:
+    for child in children:
         spec = TaskSpec(
             name=child["name"],
             type=child["type"],
             description=child["description"],
             verification_criteria=child.get("verification_criteria", []),
             children=parse_planned_children(child.get("children", [])),
+        )
+        result.append(spec)
+    return result
+
+
+def parse_planned_children_from_pydantic(children: list[PlannedTask]) -> list[TaskSpec]:
+    """Parse Pydantic PlannedTask objects into TaskSpec objects."""
+    result: list[TaskSpec] = []
+    for child in children:
+        spec = TaskSpec(
+            name=child.name,
+            type=child.type,
+            description=child.description,
+            verification_criteria=child.verification_criteria,
+            children=parse_planned_children_from_pydantic(child.children),
         )
         result.append(spec)
     return result
@@ -295,7 +307,8 @@ class PlanTask(BaseTask):
 
                     # Update counters
                     self.state.replan_count += 1
-                    self.task.replan_history.append(plan_output)
+                    # Store as dict for serialization compatibility
+                    self.task.replan_history.append(plan_output.model_dump())
 
                     return TaskExecutionResult(
                         success=True,
@@ -304,7 +317,8 @@ class PlanTask(BaseTask):
                     )
                 else:
                     # Store rejection for retry context (persisted for resume)
-                    self.task.last_rejected_plan = plan_output
+                    # Store as dict for serialization compatibility
+                    self.task.last_rejected_plan = plan_output.model_dump()
                     self.task.last_rejection_reason = rejection_reason
                     self.emitter.log_message(
                         "WARNING", f"Plan verification failed: {rejection_reason}"
@@ -333,7 +347,7 @@ class PlanTask(BaseTask):
                 error_message=str(e),
             )
 
-    async def verify(self, plan_output: dict[str, Any] | None = None) -> tuple[bool, str | None]:
+    async def verify(self, plan_output: PlannerOutput | None = None) -> tuple[bool, str | None]:
         """Verify plan output via independent Opus review with structured output.
 
         Args:
@@ -355,12 +369,15 @@ class PlanTask(BaseTask):
             async with self.agent_factory.create_agent(
                 model="opus",
                 allowed_tools=[],
-                output_format=get_verification_output_format(),
+                output_format=get_output_format(VerificationResult),
             ) as agent:
                 result = await agent.query_structured(prompt)
 
             # Parse structured verification result
-            return parse_verification_result(result)
+            verification = VerificationResult.model_validate(result)
+            if verification.is_success():
+                return True, None
+            return False, verification.get_message()
 
         except Exception as e:
             return False, f"Verification failed: {e}"
@@ -436,51 +453,14 @@ class PlanTask(BaseTask):
 
         return serialize_task(self.state.root_task_id)
 
-    async def _invoke_planner(self, context: dict[str, Any]) -> dict[str, Any]:
+    async def _invoke_planner(self, context: dict[str, Any]) -> PlannerOutput:
         """Invoke Claude Opus to produce desired task tree state."""
         prompt = self._build_planner_prompt(context)
 
-        # Recursive schema for task children (unrolled to PLAN_SCHEMA_MAX_DEPTH)
-        def task_schema(depth: int = 0) -> dict[str, Any]:
-            schema: dict[str, Any] = {
-                "type": "object",
-                "properties": {
-                    "name": {"type": "string"},
-                    "type": {"type": "string"},
-                    "description": {"type": "string"},
-                    "verification_criteria": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                    },
-                },
-                "required": ["name", "type", "description"],
-            }
-            if depth < PLAN_SCHEMA_MAX_DEPTH:
-                schema["properties"]["children"] = {
-                    "type": "array",
-                    "items": task_schema(depth + 1),
-                }
-            return schema
-
-        output_schema = {
-            "type": "object",
-            "properties": {
-                "assessment": {"type": "string"},
-                "scope": {"type": "string"},
-                "planned_children": {
-                    "type": "array",
-                    "items": task_schema(),
-                },
-                "rationale": {"type": "string"},
-            },
-            "required": ["assessment", "scope", "planned_children", "rationale"],
-        }
-
-        output_format = {"type": "json_schema", "schema": output_schema}
         # No tools - PLAN tasks reason over provided context only
         async with self.agent_factory.create_agent(
             model="opus",
-            output_format=output_format,
+            output_format=get_output_format(PlannerOutput),
             allowed_tools=[],
         ) as agent:
             structured_output = await agent.query_structured(prompt)
@@ -488,7 +468,7 @@ class PlanTask(BaseTask):
         if not structured_output:
             raise PlanTaskError("Planner did not return structured output")
 
-        return structured_output
+        return PlannerOutput.model_validate(structured_output)
 
     def _build_planner_prompt(self, context: dict[str, Any]) -> str:
         """Build prompt for planner agent using template from prompts.py."""
@@ -532,11 +512,11 @@ Please address the issues noted above in your new plan."""
         )
 
     def _build_verification_prompt(
-        self, plan_output: dict[str, Any], context: dict[str, Any]
+        self, plan_output: PlannerOutput, context: dict[str, Any]
     ) -> str:
         """Build prompt for plan verification using template from prompts.py."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
-        plan_str = json.dumps(plan_output, indent=2)
+        plan_str = plan_output.model_dump_json(indent=2)
 
         return PLAN_VERIFICATION.format(
             requirements=context["requirements"],
@@ -544,13 +524,12 @@ Please address the issues noted above in your new plan."""
             plan=plan_str,
         )
 
-    def _apply_plan(self, plan_output: dict[str, Any]) -> None:
+    def _apply_plan(self, plan_output: PlannerOutput) -> None:
         """Apply plan output to task tree by computing and applying diff."""
-        scope = plan_output.get("scope", self.state.root_task_id)
-        raw_children = plan_output.get("planned_children", [])
+        scope = plan_output.scope if plan_output.scope else self.state.root_task_id
 
         # Parse planned children into TaskSpec objects
-        planned_children = parse_planned_children(raw_children)
+        planned_children = parse_planned_children_from_pydantic(plan_output.planned_children)
 
         # Compute diff from current state to planned state
         diff = compute_diff(
@@ -853,8 +832,11 @@ Please address the issues noted above in your new plan."""
 
         return task_id
 
-    def _is_oscillating(self, current_output: dict[str, Any]) -> bool:
+    def _is_oscillating(self, current_output: Any) -> bool:
         """Detect oscillation in planning.
+
+        Args:
+            current_output: Plan output (dict or PlannerOutput)
 
         Requires CONSECUTIVE similar plans (not just N within a window)
         to avoid false positives on healthy retry iterations.
@@ -866,27 +848,41 @@ Please address the issues noted above in your new plan."""
         recent = self.task.replan_history[-OSCILLATION_WINDOW:]
         return all(self._outputs_similar(prev_output, current_output) for prev_output in recent)
 
-    def _outputs_similar(self, out1: dict[str, Any], out2: dict[str, Any]) -> bool:
+    def _outputs_similar(self, out1: Any, out2: Any) -> bool:
         """Check if two plan outputs are similar (oscillation indicator).
+
+        Args:
+            out1: Plan output (dict or PlannerOutput)
+            out2: Plan output (dict or PlannerOutput)
 
         Uses hash comparison of plan signatures for simplicity.
         """
         return self._plan_signature(out1) == self._plan_signature(out2)
 
-    def _plan_signature(self, output: dict[str, Any]) -> str:
+    def _plan_signature(self, output: Any) -> str:
         """Generate a comparable signature for a plan output.
 
         Returns a string hash of the plan's structure that can be
         compared for equality to detect oscillation.
         """
-        planned_children = output.get("planned_children", [])
+        # Handle both dict (from history) and PlannerOutput
+        if isinstance(output, PlannerOutput):
+            planned_children = output.planned_children
+        else:
+            planned_children = output.get("planned_children", [])
 
-        def task_sig(t: dict[str, Any]) -> str:
+        def task_sig(t: Any) -> str:
             """Generate signature for a single task."""
-            type_str = t.get("type", "")
-            desc = t.get("description", "")[:50]
-            name = t.get("name", "")
-            children = t.get("children", [])
+            if isinstance(t, PlannedTask):
+                type_str = t.type
+                desc = t.description[:50]
+                name = t.name
+                children = t.children
+            else:
+                type_str = t.get("type", "")
+                desc = t.get("description", "")[:50]
+                name = t.get("name", "")
+                children = t.get("children", [])
             child_sigs = sorted(task_sig(c) for c in children)
             return f"{name}:{type_str}:{desc}:{child_sigs}"
 

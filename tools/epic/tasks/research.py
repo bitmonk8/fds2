@@ -65,12 +65,6 @@ IMPORTANT:
 - If research reveals the task is not feasible, document why
 - Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
 
-OUTPUT FORMAT (JSON):
-Your response must be a JSON object with these fields:
-- summary: 1-2 sentence summary of key findings
-- details: structured research findings with sources
-- implications: how these findings affect the plan or implementation
-
 Begin research now."""
 
     def _build_verification_prompt(self, output: str) -> str:

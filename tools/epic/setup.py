@@ -12,13 +12,8 @@ if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
 from .agent import AgentFactory
-from .constants import (
-    get_branch_name_output_format,
-    get_problem_summary_output_format,
-    parse_branch_name_result,
-    parse_problem_summary,
-)
 from .prompts import BRANCH_NAME, PROBLEM_SUMMARY
+from .schemas import BranchName, ProblemSummary, get_output_format
 
 
 def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:
@@ -65,16 +60,16 @@ async def summarize_problem_for_display(
 
     async with agent_factory.create_agent(
         model="haiku",
-        output_format=get_problem_summary_output_format(),
+        output_format=get_output_format(ProblemSummary),
     ) as agent:
         result = await agent.query_structured(prompt)
 
-    summary = parse_problem_summary(result)
-    if summary:
+    summary = ProblemSummary.model_validate(result)
+    if summary.summary:
         # Enforce max length
-        if len(summary) > 60:
-            summary = summary[:57] + "..."
-        return summary
+        if len(summary.summary) > 60:
+            return summary.summary[:57] + "..."
+        return summary.summary
 
     # Fallback: truncate original description
     emitter.log_message("WARNING", "Problem summary failed, using truncation fallback")
@@ -91,13 +86,14 @@ async def suggest_branch_name(
 
     async with agent_factory.create_agent(
         model="haiku",
-        output_format=get_branch_name_output_format(),
+        output_format=get_output_format(BranchName),
     ) as agent:
         result = await agent.query_structured(prompt)
 
-    branch_name = parse_branch_name_result(result)
-    if branch_name:
-        return branch_name
+    branch = BranchName.model_validate(result)
+    normalized = branch.get_normalized()
+    if normalized:
+        return normalized
 
     # Fallback to simple slugification if structured response validation fails
     emitter.log_message("WARNING", "Structured response parsing failed, using fallback")

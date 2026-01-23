@@ -56,12 +56,6 @@ IMPORTANT:
 - If you discover something that invalidates the current plan, note it clearly
 - Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
 
-OUTPUT FORMAT (JSON):
-Your response must be a JSON object with these fields:
-- summary: 1-2 sentence summary of key findings
-- details: structured findings from investigation
-- implications: how these findings affect the plan or implementation
-
 Begin exploration now."""
 
     def _build_verification_prompt(self, output: str) -> str:

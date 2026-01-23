@@ -13,12 +13,6 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
 
-from .constants import (
-    get_conversation_state_output_format,
-    get_document_generation_output_format,
-    parse_conversation_state,
-    parse_document_generation,
-)
 from .prompts import (
     CAPTURE_FINALIZE,
     CAPTURE_FOLLOWUP,
@@ -26,6 +20,7 @@ from .prompts import (
     CAPTURE_INITIAL,
     CAPTURE_REFINE,
 )
+from .schemas import ConversationState, DocumentGeneration, get_output_format
 from .state import REQUIREMENTS_PATH, get_epic_dir
 
 if TYPE_CHECKING:
@@ -86,7 +81,7 @@ async def run_interactive_capture(
     try:
         conversation_agent = factory.create_agent(
             model="sonnet",
-            output_format=get_conversation_state_output_format(),
+            output_format=get_output_format(ConversationState),
         )
         await conversation_agent.connect()
     except Exception as e:
@@ -97,7 +92,7 @@ async def run_interactive_capture(
     try:
         document_agent = factory.create_agent(
             model="sonnet",
-            output_format=get_document_generation_output_format(),
+            output_format=get_output_format(DocumentGeneration),
         )
         await document_agent.connect()
     except Exception as e:
@@ -227,16 +222,16 @@ async def _run_conversation_loop(
                 console.print("\n[yellow]Aborted by user.[/yellow]")
                 return None
 
-        message, ready_to_finalize = parse_conversation_state(result)
+        state = ConversationState.model_validate(result)
 
         # Check for finalization signal
-        if ready_to_finalize:
+        if state.ready_to_finalize:
             return True
 
         # Display agent message if provided
-        if message:
-            _display_agent_message(console, message)
-            conversation_history.append(f"Agent: {message}")
+        if state.message:
+            _display_agent_message(console, state.message)
+            conversation_history.append(f"Agent: {state.message}")
 
         # Get user input
         user_response = _get_user_input(console)
@@ -267,16 +262,15 @@ async def _generate_document(agent, console: Console) -> tuple[str | None, str |
             console.print(f"[red]Agent error: {e}[/red]")
             return None, None
 
-    filename, content = parse_document_generation(result)
+    doc = DocumentGeneration.model_validate(result)
 
-    if not content:
+    if not doc.content:
         console.print("[yellow]Warning: Empty document content received.[/yellow]")
         return None, None
 
-    if not filename:
-        filename = _generate_filename("requirements")
+    filename = doc.filename if doc.filename else _generate_filename("requirements")
 
-    return content, filename
+    return doc.content, filename
 
 
 def _display_agent_message(console: Console, message: str) -> None:
