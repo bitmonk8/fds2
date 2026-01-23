@@ -151,6 +151,11 @@ class EpicApp(App):
                 else self.problem_description
             )
 
+        # Connect PlanPanel to EpicState (the authoritative source)
+        if self._state:
+            tree_panel = self.query_one("#task-tree", PlanPanel)
+            tree_panel.set_state(self._state)
+
         self._start_orchestrator()
         # Note: Initial screenshot is delayed until first PhaseStarted event
         # to ensure UI has meaningful content (fixes empty screenshots)

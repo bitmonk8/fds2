@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from rich.markup import escape
 from rich.text import Text
@@ -12,6 +13,11 @@ from textual.reactive import reactive
 from textual.widget import Widget
 from textual.widgets import RichLog, Static, Tree
 from textual.widgets.tree import TreeNode
+
+if TYPE_CHECKING:
+    from ..state import EpicState
+
+from ..state import TaskStatus
 
 
 class OverviewPanel(Static):
@@ -277,7 +283,11 @@ TASK_TYPE_ICONS = {
 
 
 class PlanPanel(Widget):
-    """Tree view of tasks with status icons and type indicators."""
+    """Tree view of tasks with status icons and type indicators.
+
+    Reads directly from EpicState - no shadow copy. On any state change,
+    call refresh() to rebuild the tree from the authoritative source.
+    """
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -287,10 +297,12 @@ class PlanPanel(Widget):
         self._programmatic_selection: bool = (
             False  # Flag to distinguish programmatic vs user selection
         )
-        # Cached plan state for full re-render
-        self._plan_state: dict = {
-            "tasks": {},  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
-        }
+        # Reference to authoritative state (set via set_state())
+        self._state: EpicState | None = None
+
+    def set_state(self, state: EpicState) -> None:
+        """Set the EpicState reference. Must be called before refresh()."""
+        self._state = state
 
     def compose(self) -> ComposeResult:
         self.border_title = "Plan"
@@ -346,8 +358,8 @@ class PlanPanel(Widget):
             return plain[: available - 3] + "..."
         return text
 
-    def _rebuild_tree(self) -> None:
-        """Rebuild entire tree from cached plan state.
+    def refresh_from_state(self) -> None:
+        """Rebuild entire tree from EpicState (the authoritative source).
 
         Called on any plan change to ensure tree stays in sync.
         Shows task hierarchy with type icons and status indicators.
@@ -358,39 +370,34 @@ class PlanPanel(Widget):
         tree.root.remove_children()
         self._task_nodes.clear()
 
-        tasks = self._plan_state.get("tasks", {})
-        if not tasks:
-            return
-
-        # Find root task (task with no parent)
-        root_task_id = None
-        for task_id, task_state in tasks.items():
-            if task_state.get("parent") is None:
-                root_task_id = task_id
-                break
-
-        if root_task_id is None:
+        if self._state is None or not self._state.tasks:
             return
 
         # Build tree recursively from root
-        self._build_task_subtree(tree.root, root_task_id)
+        self._build_task_subtree(tree.root, self._state.root_task_id)
 
         # Auto-scroll to current node if in tail mode
         if self._tail_mode and self._current_node_key:
             self._select_and_reveal_current()
 
     def _has_running_descendant(self, task_id: str) -> bool:
-        """Check if any descendant of the given task is RUNNING."""
-        tasks = self._plan_state.get("tasks", {})
-        task_state = tasks.get(task_id)
-        if not task_state:
+        """Check if any descendant of the given task is RUNNING.
+
+        Used for parent GROUP highlighting - if any child is running,
+        the GROUP parent should also appear highlighted.
+        """
+        if self._state is None:
             return False
 
-        for child_id in task_state.get("children", []):
-            child_state = tasks.get(child_id)
-            if not child_state:
+        task = self._state.tasks.get(task_id)
+        if not task:
+            return False
+
+        for child_id in task.children:
+            child = self._state.tasks.get(child_id)
+            if not child:
                 continue
-            if child_state.get("status") == "RUNNING":
+            if child.status == TaskStatus.RUNNING:
                 return True
             if self._has_running_descendant(child_id):
                 return True
@@ -398,18 +405,19 @@ class PlanPanel(Widget):
 
     def _build_task_subtree(self, parent_node: TreeNode, task_id: str) -> None:
         """Recursively build task subtree."""
-        tasks = self._plan_state.get("tasks", {})
-        task_state = tasks.get(task_id)
-        if not task_state:
+        if self._state is None:
             return
 
-        # Use name for tree display, fall back to description for backward compat
-        name = task_state.get("name", "")
-        description = task_state.get("desc", "")
-        display_name = name if name else description
-        task_type = task_state.get("type", "")
-        status = task_state.get("status", "PENDING")
-        children = task_state.get("children", [])
+        task = self._state.tasks.get(task_id)
+        if not task:
+            return
+
+        # Use name for tree display, fall back to description
+        display_name = task.name if task.name else task.description
+        task_type = task.type.value
+        status = task.status.value
+        children = task.children
+        description = task.description
 
         # Format label with type icon
         type_icon = TASK_TYPE_ICONS.get(task_type, "")
@@ -462,21 +470,20 @@ class PlanPanel(Widget):
 
     def hydrate_from_state(
         self,
-        tasks: dict[
+        _tasks: dict[
             str, dict
         ],  # task_id -> {"parent": str|None, "desc": str, "type": str, "status": str, "children": list[str]}
     ) -> None:
         """Hydrate panel state on resume from existing EpicState.
 
         Called once at the start of a resume session to restore the view
-        to match the persisted state. After hydration, normal event-driven
-        updates take over.
-        """
-        # Restore task states
-        self._plan_state["tasks"] = tasks
+        to match the persisted state. The _tasks dict is ignored - we read
+        directly from EpicState which must already be set via set_state().
 
-        # Full re-render to reflect hydrated state
-        self._rebuild_tree()
+        Args:
+            _tasks: Ignored. Kept for API compatibility during transition.
+        """
+        self.refresh_from_state()
 
     def add_task(
         self,
@@ -487,116 +494,56 @@ class PlanPanel(Widget):
         status: str = "PENDING",
         name: str = "",
     ) -> None:
-        """Add a task to the tree."""
-        # Store in plan state
-        self._plan_state["tasks"][task_id] = {
-            "parent": parent_task_id,
-            "name": name if name else description,  # Fall back to description if no name
-            "desc": description,
-            "type": task_type,
-            "status": status,
-            "children": [],
-        }
+        """Refresh tree after a task was added to EpicState.
 
-        # Add to parent's children list
-        if parent_task_id and parent_task_id in self._plan_state["tasks"]:
-            parent = self._plan_state["tasks"][parent_task_id]
-            if task_id not in parent["children"]:
-                parent["children"].append(task_id)
-
-        # Full re-render
-        self._rebuild_tree()
+        Note: The task must already exist in EpicState - this method just
+        triggers a tree refresh. Parameters are kept for API compatibility.
+        """
+        self.refresh_from_state()
 
     def update_task_status(self, task_id: str, status: str) -> None:
-        """Update a task's status."""
-        if task_id not in self._plan_state["tasks"]:
-            return
+        """Refresh tree after a task status was updated in EpicState.
 
-        self._plan_state["tasks"][task_id]["status"] = status
-
-        # Full re-render
-        self._rebuild_tree()
+        Note: The status must already be updated in EpicState - this method
+        just triggers a tree refresh. Parameters are kept for API compatibility.
+        """
+        self.refresh_from_state()
 
     def add_task_children(
         self,
         parent_task_id: str,
         children: list[tuple[str, str, str, str]],  # (task_id, task_type, name, description)
     ) -> None:
-        """Add children to a parent task."""
-        if parent_task_id not in self._plan_state["tasks"]:
-            return
+        """Refresh tree after children were added to EpicState.
 
-        parent = self._plan_state["tasks"][parent_task_id]
-
-        for task_id, task_type, name, description in children:
-            # Add child task
-            self._plan_state["tasks"][task_id] = {
-                "parent": parent_task_id,
-                "name": name,
-                "desc": description,
-                "type": task_type,
-                "status": "PENDING",
-                "children": [],
-            }
-
-            # Add to parent's children list
-            if task_id not in parent["children"]:
-                parent["children"].append(task_id)
-
-        # Full re-render
-        self._rebuild_tree()
+        Note: Children must already exist in EpicState - this method just
+        triggers a tree refresh. Parameters are kept for API compatibility.
+        """
+        self.refresh_from_state()
 
     def remove_task(self, task_id: str) -> None:
-        """Remove a task from the tree."""
-        if task_id not in self._plan_state["tasks"]:
-            return
+        """Refresh tree after a task was removed from EpicState.
 
-        task = self._plan_state["tasks"][task_id]
-        parent_id = task.get("parent")
-
-        # Remove from parent's children list
-        if parent_id and parent_id in self._plan_state["tasks"]:
-            parent = self._plan_state["tasks"][parent_id]
-            if task_id in parent["children"]:
-                parent["children"].remove(task_id)
-
-        # Remove task and all descendants
-        self._remove_task_recursive(task_id)
-
-        # Full re-render
-        self._rebuild_tree()
-
-    def _remove_task_recursive(self, task_id: str) -> None:
-        """Recursively remove task and all descendants."""
-        if task_id not in self._plan_state["tasks"]:
-            return
-
-        task = self._plan_state["tasks"][task_id]
-        children = task.get("children", [])
-
-        # Remove all children first
-        for child_id in children:
-            self._remove_task_recursive(child_id)
-
-        # Remove this task
-        del self._plan_state["tasks"][task_id]
+        Note: The task must already be removed from EpicState - this method
+        just triggers a tree refresh. Parameters are kept for API compatibility.
+        """
+        self.refresh_from_state()
 
     def get_task_path(self, task_id: str) -> str:
         """Get composite path for a task (e.g., 'root/explore-codebase')."""
-        tasks = self._plan_state.get("tasks", {})
-        if task_id not in tasks:
+        if self._state is None or task_id not in self._state.tasks:
             return ""
 
         # Build path from task to root
         path_parts = []
-        current_id = task_id
+        current_id: str | None = task_id
         while current_id:
-            task = tasks.get(current_id)
+            task = self._state.tasks.get(current_id)
             if not task:
                 break
-            name = task.get("name", task.get("desc", ""))
+            name = task.name if task.name else task.description
             path_parts.append(name)
-            current_id = task.get("parent")
+            current_id = task.parent_id
 
         # Reverse to get root-first order
         path_parts.reverse()
