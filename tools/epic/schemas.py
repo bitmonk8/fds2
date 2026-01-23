@@ -118,12 +118,37 @@ class SemanticValidationResult(BaseModel):
     reason: str = Field(description="Brief explanation of the validation result")
 
 
+class VerifyOutput(BaseModel):
+    """Output from Verify tasks."""
+
+    overall_result: Literal["PASS", "FAIL"] = Field(description="Overall verification result")
+    checks_performed: list[str] = Field(description="List of checks that were performed")
+    passed_checks: list[str] = Field(description="Checks that passed")
+    failed_checks: list[str] = Field(description="Checks that failed with details")
+    summary: str = Field(description="Summary of verification results")
+
+    def format_as_document(self) -> str:
+        sections = [
+            f"## Overall Result: {self.overall_result}",
+            f"\n{self.summary}",
+            "\n## Checks Performed",
+            "\n".join(f"- {c}" for c in self.checks_performed),
+        ]
+        if self.passed_checks:
+            sections.append("\n## Passed")
+            sections.append("\n".join(f"- {c}" for c in self.passed_checks))
+        if self.failed_checks:
+            sections.append("\n## Failed")
+            sections.append("\n".join(f"- {c}" for c in self.failed_checks))
+        return "\n".join(sections)
+
+
 class PlannedTask(BaseModel):
     """A task in the planned task tree."""
 
     name: str = Field(description="Folder-safe task identifier")
-    type: Literal["GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"] = Field(
-        description="Task type"
+    type: Literal["GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"] = (
+        Field(description="Task type")
     )
     description: str = Field(description="What the task does")
     verification_criteria: list[str] = Field(default_factory=list)

@@ -51,6 +51,8 @@ class ImplementationTask(BaseTask):
         - status: COMPLETED, FAILED
         - documents_produced: True if NEW_FINDINGS.md created
         - error_message: Error description if failed
+
+        Phases: [0] Analyzing, [1] Implementing, [2] Verifying, [3] Committing
         """
         try:
             self.emitter.activity_update(f"Implementing: {self.task.description}")
@@ -59,41 +61,61 @@ class ImplementationTask(BaseTask):
             requirements = self.get_requirements()
             visible_docs = self.get_visible_context()
 
-            # Step 1: Analysis and solution documentation
+            # Phase 0: Analysis and solution documentation
+            self._start_phase(0)
             self.emitter.sub_phase_started(self.task.id, "analyze")
             analyze_start = time.time()
             solution_document = await self._analyze(requirements, visible_docs)
             self.emitter.sub_phase_completed(
                 self.task.id, "analyze", int((time.time() - analyze_start) * 1000), True
             )
+            self._complete_phase(0, success=True)
 
-            # Step 2: Implementation loop with verification
+            # Phase 1 & 2: Implementation loop with verification
             implementation_summary = ""
+            verification_passed = False
             for attempt in range(1, self.MAX_VERIFICATION_ATTEMPTS + 1):
                 self.emitter.activity_update(f"Attempt {attempt}/{self.MAX_VERIFICATION_ATTEMPTS}")
 
-                # Implement
+                # Phase 1: Implement
+                self._start_phase(1)
                 self.emitter.sub_phase_started(self.task.id, "implement")
                 impl_start = time.time()
                 implementation_summary = await self._implement(solution_document)
                 self.emitter.sub_phase_completed(
                     self.task.id, "implement", int((time.time() - impl_start) * 1000), True
                 )
+                self._complete_phase(1, success=True)
 
+                # Phase 2: Verify
+                self._start_phase(2)
                 # Run verification steps with fix-on-failure
                 result, updated_summary = await self._run_verification_steps(
                     requirements, implementation_summary, solution_document, attempt
                 )
                 if result is not None:
+                    self._complete_phase(2, success=False)
                     return result  # Final failure - return error result
                 if updated_summary is None:
+                    self._complete_phase(2, success=False)
                     continue  # Fixed an issue, retry from implement
                 implementation_summary = updated_summary
+                self._complete_phase(2, success=True)
 
                 # All verification passed
+                verification_passed = True
                 break
 
-            # Step 3: Commit
+            if not verification_passed:
+                return TaskExecutionResult(
+                    success=False,
+                    status=TaskStatus.FAILED,
+                    documents_produced=False,
+                    error_message="Verification failed after max attempts",
+                )
+
+            # Phase 3: Commit
+            self._start_phase(3)
             self.emitter.sub_phase_started(self.task.id, "commit")
             commit_start = time.time()
             commit_hash = await self._commit(implementation_summary)
@@ -101,6 +123,7 @@ class ImplementationTask(BaseTask):
                 self.task.id, "commit", int((time.time() - commit_start) * 1000), True
             )
             self.emitter.activity_update(f"Committed: {commit_hash[:8]}")
+            self._complete_phase(3, success=True)
 
             # Check if findings were produced during implementation
             documents_produced = self._check_for_findings()

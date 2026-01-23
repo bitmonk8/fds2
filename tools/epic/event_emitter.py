@@ -29,6 +29,7 @@ from .events import (
     SubPhaseStartedEvent,
     SubprocessCompletedEvent,
     TaskCompletedEvent,
+    TaskPhaseUpdatedEvent,
     TaskStartedEvent,
     TaskTreeUpdatedEvent,
     VerifyStepCompletedEvent,
@@ -241,6 +242,20 @@ class EventEmitter(ABC):
     def structured_output(self, output_type: str, data: dict) -> None:
         self.emit(StructuredOutputEvent(output_type=output_type, data=data))
 
+    def task_phase_updated(
+        self,
+        task_id: str,
+        phases: list[dict],
+        current_phase_index: int,
+    ) -> None:
+        self.emit(
+            TaskPhaseUpdatedEvent(
+                task_id=task_id,
+                phases=phases,
+                current_phase_index=current_phase_index,
+            )
+        )
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode or testing."""
@@ -347,6 +362,10 @@ class TUIEmitter(EventEmitter):
             )
         elif isinstance(event, StructuredOutputEvent):
             msg = tui_events.StructuredOutput(event.output_type, event.data)
+        elif isinstance(event, TaskPhaseUpdatedEvent):
+            msg = tui_events.TaskPhaseUpdated(
+                event.task_id, event.phases, event.current_phase_index
+            )
 
         if msg:
             self.app.post_message(msg)

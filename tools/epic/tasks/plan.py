@@ -260,6 +260,8 @@ class PlanTask(BaseTask):
         - status: COMPLETED or FAILED
         - documents_produced: False (PLAN tasks don't produce documents)
         - error_message: Error description if failed
+
+        Phases: [0] Planning, [1] Verifying
         """
         try:
             self.emitter.activity_update(f"Planning: {self.task.description}")
@@ -288,13 +290,18 @@ class PlanTask(BaseTask):
                     f"Planning attempt {self.task.verification_attempts}/{MAX_VERIFICATION_ATTEMPTS}"
                 )
 
+                # Phase 0: Planning
+                self._start_phase(0)
                 # Invoke planner
                 plan_output = await self._invoke_planner(context)
+                self._complete_phase(0, success=True)
 
-                # Verify the plan
+                # Phase 1: Verify the plan
+                self._start_phase(1)
                 verified, rejection_reason = await self.verify(plan_output)
 
                 if verified:
+                    self._complete_phase(1, success=True)
                     # Check for oscillation before applying
                     if self._is_oscillating(plan_output):
                         raise ConvergenceError(
@@ -316,6 +323,7 @@ class PlanTask(BaseTask):
                         documents_produced=False,
                     )
                 else:
+                    self._complete_phase(1, success=False)
                     # Store rejection for retry context (persisted for resume)
                     # Store as dict for serialization compatibility
                     self.task.last_rejected_plan = plan_output.model_dump()
@@ -366,9 +374,12 @@ class PlanTask(BaseTask):
             prompt = self._build_verification_prompt(plan_output, context)
 
             # Independent Opus review with structured output (no tools - pure reasoning)
+            # Use "default" permission mode so SDK respects allowed_tools=[]
+            # "bypassPermissions" ignores allowed_tools, allowing tool use despite []
             async with self.agent_factory.create_agent(
                 model="opus",
                 allowed_tools=[],
+                permission_mode="default",
                 output_format=get_output_format(VerificationResult),
             ) as agent:
                 result = await agent.query(prompt)
@@ -458,10 +469,13 @@ class PlanTask(BaseTask):
         prompt = self._build_planner_prompt(context)
 
         # No tools - PLAN tasks reason over provided context only
+        # Use "default" permission mode so SDK respects allowed_tools=[]
+        # "bypassPermissions" ignores allowed_tools, allowing tool use despite []
         async with self.agent_factory.create_agent(
             model="opus",
             output_format=get_output_format(PlannerOutput),
             allowed_tools=[],
+            permission_mode="default",
         ) as agent:
             structured_output = await agent.query(prompt)
 

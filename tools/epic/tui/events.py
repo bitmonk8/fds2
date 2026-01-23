@@ -309,3 +309,18 @@ class StructuredOutput(Message):
         self.output_type = output_type  # "findings", "design", "analysis"
         self.data = data  # Raw structured output from agent
         super().__init__()
+
+
+class TaskPhaseUpdated(Message):
+    """Emitted when task execution phases change."""
+
+    def __init__(
+        self,
+        task_id: str,
+        phases: list[dict],  # [{"name": str, "status": str}, ...]
+        current_phase_index: int,
+    ) -> None:
+        self.task_id = task_id
+        self.phases = phases
+        self.current_phase_index = current_phase_index
+        super().__init__()

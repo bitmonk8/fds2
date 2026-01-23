@@ -58,6 +58,12 @@ class DiscoveryTask(BaseTask):
     execute_allowed_tools: list[str] | None = None
     verify_allowed_tools: list[str] | None = []  # Default: no tools for verification
 
+    # Permission modes - subclasses override as needed
+    # Use "default" when allowed_tools=[] must be respected (bypassPermissions ignores it)
+    # Use None to inherit factory default (bypassPermissions)
+    execute_permission_mode: str | None = None
+    verify_permission_mode: str | None = None  # Default: inherit from factory
+
     async def execute(self) -> TaskExecutionResult:
         """Execute discovery task.
 
@@ -66,8 +72,12 @@ class DiscoveryTask(BaseTask):
         - status: COMPLETED or FAILED
         - documents_produced: True if document was written
         - error_message: Error description if failed
+
+        Phases: [0] Exploring/Researching/Designing, [1] Verifying
         """
         try:
+            # Phase 0: Main execution (Exploring/Researching/Designing)
+            self._start_phase(0)
             self.emitter.activity_update(f"{self.task_verb}: {self.task.description}")
 
             # Get requirements and visible context
@@ -78,11 +88,16 @@ class DiscoveryTask(BaseTask):
             prompt = self._build_execute_prompt(requirements, visible_docs)
 
             # Execute session with structured output
-            async with self.agent_factory.create_agent(
-                model=self.execute_model,
-                output_format=self._get_output_format(),
-                allowed_tools=self.execute_allowed_tools,
-            ) as agent:
+            # Pass permission_mode only if explicitly set (None = use factory default)
+            create_kwargs: dict[str, Any] = {
+                "model": self.execute_model,
+                "output_format": self._get_output_format(),
+                "allowed_tools": self.execute_allowed_tools,
+            }
+            if self.execute_permission_mode is not None:
+                create_kwargs["permission_mode"] = self.execute_permission_mode
+
+            async with self.agent_factory.create_agent(**create_kwargs) as agent:
                 result = await agent.query(prompt)
 
             # Emit structured output event for logging/display
@@ -93,10 +108,13 @@ class DiscoveryTask(BaseTask):
             write_document(
                 self.project_root, self.state, self.task, self.document_type, output_content
             )
+            self._complete_phase(0, success=True)
 
-            # Verify output
+            # Phase 1: Verify output
+            self._start_phase(1)
             verify_success, verify_error = await self.verify()
             if not verify_success:
+                self._complete_phase(1, success=False)
                 # Keep partial findings for planner to react to (don't delete)
                 # The document may contain useful partial information
                 return TaskExecutionResult(
@@ -105,6 +123,7 @@ class DiscoveryTask(BaseTask):
                     documents_produced=True,  # Document exists, even if incomplete
                     error_message=verify_error,
                 )
+            self._complete_phase(1, success=True)
 
             return TaskExecutionResult(
                 success=True,
@@ -140,11 +159,16 @@ class DiscoveryTask(BaseTask):
 
             # Ask agent to review with structured output (fresh session for objective evaluation)
             # Verification agents have no tools - pure reasoning over provided output
-            async with self.agent_factory.create_agent(
-                model=self.verification_model,
-                output_format=get_output_format(VerificationResult),
-                allowed_tools=self.verify_allowed_tools,
-            ) as agent:
+            # Pass permission_mode only if explicitly set (None = use factory default)
+            verify_kwargs: dict[str, Any] = {
+                "model": self.verification_model,
+                "output_format": get_output_format(VerificationResult),
+                "allowed_tools": self.verify_allowed_tools,
+            }
+            if self.verify_permission_mode is not None:
+                verify_kwargs["permission_mode"] = self.verify_permission_mode
+
+            async with self.agent_factory.create_agent(**verify_kwargs) as agent:
                 result = await agent.query(verification_prompt)
 
             # Parse structured verification result

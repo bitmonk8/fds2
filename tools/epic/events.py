@@ -239,3 +239,16 @@ class StructuredOutputEvent(Event):
 
     output_type: str = ""  # "findings", "design", "analysis"
     data: dict = field(default_factory=dict)  # Raw structured output from agent
+
+
+@dataclass
+class TaskPhaseUpdatedEvent(Event):
+    """Emitted when task execution phases change.
+
+    Tracks internal phases of the currently executing task for TUI display.
+    Only applies to the current task - not pending/completed/failed tasks.
+    """
+
+    task_id: str = ""
+    phases: list[dict] = field(default_factory=list)  # [{"name": str, "status": str}, ...]
+    current_phase_index: int = 0

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..documents import DocumentType, read_document, write_document
+from ..prompts import TASK_ROLES
 from ..schemas import ResearchVerificationResult, get_output_format
 from .discovery_base import DiscoveryTask
 
@@ -40,7 +41,10 @@ class ResearchTask(DiscoveryTask):
         docs_section = self._format_visible_docs(visible_docs)
         requirements_section = self._format_requirements(requirements)
 
-        return f"""Conduct external research to gather information needed for this task.
+        return f"""You are executing a **RESEARCH** task.
+{TASK_ROLES}
+
+Conduct external research to gather information needed for this task.
 
 TASK:
 {self.task.description}
@@ -54,10 +58,12 @@ Your job is to:
 4. Identify potential pitfalls or gotchas
 5. Document alternatives and trade-offs
 
-AVAILABLE TOOLS:
-- mcp__perplexity-ask__perplexity_ask: AI-powered research (preferred for complex questions)
-- WebSearch: Broader web search
-- WebFetch: Fetch specific web pages
+TOOL PRIORITY:
+1. ALWAYS try Perplexity first - it is more efficient for complex questions
+2. Use WebSearch only if Perplexity fails or cannot answer the question
+3. Use WebFetch to retrieve specific pages found via search
+
+If Perplexity fails with an error, proceed with WebSearch rather than stopping.
 
 IMPORTANT:
 - Formulate specific queries (not vague "tell me about X")
@@ -65,6 +71,7 @@ IMPORTANT:
 - Stop when you have sufficient information
 - If research reveals the task is not feasible, document why
 - Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
+- Report facts and documentation only. Do NOT make implementation recommendations.
 
 Begin research now."""
 

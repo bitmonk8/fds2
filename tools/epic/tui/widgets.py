@@ -301,6 +301,10 @@ class PlanPanel(Widget):
         )
         # Reference to authoritative state (set via set_state())
         self._state: EpicState | None = None
+        # Current task phases for TUI display
+        self._current_task_phases: dict | None = (
+            None  # {"task_id", "phases", "current_phase_index"}
+        )
 
     def set_state(self, state: EpicState) -> None:
         """Set the EpicState reference. Must be called before refresh()."""
@@ -405,6 +409,38 @@ class PlanPanel(Widget):
                 return True
         return False
 
+    def _add_phase_nodes(self, parent_node: TreeNode, phases: list[dict]) -> None:
+        """Add phase nodes as children of the task node.
+
+        Args:
+            parent_node: The task node to add phases to
+            phases: List of {"name": str, "status": str} phase dicts
+        """
+        for phase in phases:
+            phase_name = phase["name"]
+            phase_status = phase["status"]
+
+            # Phase status icons
+            status_icon = {
+                "pending": "[ ]",
+                "in_progress": "[→]",
+                "completed": "[✓]",
+                "failed": "[✗]",
+            }.get(phase_status, "[ ]")
+
+            # Color based on status
+            if phase_status == "completed":
+                label = f"[green]{status_icon} {phase_name}[/green]"
+            elif phase_status == "failed":
+                label = f"[red]{status_icon} {phase_name}[/red]"
+            elif phase_status == "in_progress":
+                label = f"[yellow]{status_icon} {phase_name}[/yellow]"
+            else:  # pending
+                label = f"[dim]{status_icon} {phase_name}[/dim]"
+
+            # Add as leaf node (no data, not expandable)
+            parent_node.add_leaf(label)
+
     def _build_task_subtree(self, parent_node: TreeNode, task_id: str) -> None:
         """Recursively build task subtree."""
         if self._state is None:
@@ -460,10 +496,18 @@ class PlanPanel(Widget):
 
         self._task_nodes[task_id] = node
 
+        # If this is the current running task with phases, add phase nodes
+        if (
+            self._current_task_phases
+            and self._current_task_phases["task_id"] == task_id
+            and status == "RUNNING"
+        ):
+            self._add_phase_nodes(node, self._current_task_phases["phases"])
+            node.expand()
         # Expand node if it has children and:
         # - It's a GROUP (containers should always show children), OR
         # - It's running or completed
-        if children and (task_type == "GROUP" or status in ("RUNNING", "COMPLETED")):
+        elif children and (task_type == "GROUP" or status in ("RUNNING", "COMPLETED")):
             node.expand()
 
         # Recursively build children
@@ -583,6 +627,31 @@ class PlanPanel(Widget):
     def is_programmatic_selection(self) -> bool:
         """Check if the current selection was triggered programmatically."""
         return self._programmatic_selection
+
+    def update_task_phases(
+        self,
+        task_id: str,
+        phases: list[dict],
+        current_phase_index: int,
+    ) -> None:
+        """Update phases for the current task and refresh display.
+
+        Args:
+            task_id: The task whose phases are being updated
+            phases: List of {"name": str, "status": str} dicts
+            current_phase_index: Index of the current phase
+        """
+        self._current_task_phases = {
+            "task_id": task_id,
+            "phases": phases,
+            "current_phase_index": current_phase_index,
+        }
+        self.refresh_from_state()
+
+    def clear_task_phases(self) -> None:
+        """Clear phase tracking (called when task completes)."""
+        self._current_task_phases = None
+        self.refresh_from_state()
 
 
 class LogPanel(Widget):

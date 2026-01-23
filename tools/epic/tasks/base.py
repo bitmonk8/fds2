@@ -70,3 +70,34 @@ class BaseTask(ABC):
         if req_path.exists():
             return req_path.read_text(encoding="utf-8")
         return ""
+
+    def _start_phase(self, phase_index: int) -> None:
+        """Mark a phase as in_progress and emit event.
+
+        Args:
+            phase_index: Index of the phase to start (0-based)
+        """
+        if self.state.current_execution is None:
+            return
+        self.state.current_execution.start_phase(phase_index)
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=phase_index,
+        )
+
+    def _complete_phase(self, phase_index: int, success: bool = True) -> None:
+        """Mark a phase as completed/failed and emit event.
+
+        Args:
+            phase_index: Index of the phase to complete (0-based)
+            success: True if phase completed successfully
+        """
+        if self.state.current_execution is None:
+            return
+        self.state.current_execution.complete_phase(phase_index, success)
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=self.state.current_execution.current_phase_index,
+        )

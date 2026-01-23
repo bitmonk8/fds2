@@ -28,6 +28,7 @@ class TaskType(Enum):
     DESIGN = "DESIGN"
     IMPLEMENTATION = "IMPLEMENTATION"
     PLAN = "PLAN"
+    VERIFY = "VERIFY"  # Verify conditions, run tests/build/lint, check success criteria
 
 
 class TaskStatus(Enum):
@@ -37,6 +38,73 @@ class TaskStatus(Enum):
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+
+
+class PhaseStatus(Enum):
+    """Status of a task execution phase."""
+
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+@dataclass
+class PhaseInfo:
+    """Information about a task execution phase."""
+
+    name: str
+    status: PhaseStatus = PhaseStatus.PENDING
+
+    def to_dict(self) -> dict[str, str]:
+        return {"name": self.name, "status": self.status.value}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, str]) -> PhaseInfo:
+        return cls(name=data["name"], status=PhaseStatus(data["status"]))
+
+
+@dataclass
+class CurrentExecution:
+    """Tracks internal phases of the currently executing task.
+
+    Only applies to the current task - not pending/completed/failed tasks.
+    This is transient state (not persisted) used for TUI display.
+    """
+
+    task_id: str
+    phases: list[PhaseInfo]
+    current_phase_index: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "task_id": self.task_id,
+            "phases": [p.to_dict() for p in self.phases],
+            "current_phase_index": self.current_phase_index,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> CurrentExecution:
+        return cls(
+            task_id=data["task_id"],
+            phases=[PhaseInfo.from_dict(p) for p in data["phases"]],
+            current_phase_index=data.get("current_phase_index", 0),
+        )
+
+    def start_phase(self, index: int) -> None:
+        """Mark phase at index as in_progress."""
+        if 0 <= index < len(self.phases):
+            self.current_phase_index = index
+            self.phases[index].status = PhaseStatus.IN_PROGRESS
+
+    def complete_phase(self, index: int, success: bool = True) -> None:
+        """Mark phase at index as completed or failed."""
+        if 0 <= index < len(self.phases):
+            self.phases[index].status = PhaseStatus.COMPLETED if success else PhaseStatus.FAILED
+
+    def get_phases_for_event(self) -> list[dict[str, str]]:
+        """Get phases in format suitable for event emission."""
+        return [p.to_dict() for p in self.phases]
 
 
 @dataclass
@@ -129,6 +197,8 @@ class EpicState:
     agent_metrics: AgentMetrics = field(default_factory=AgentMetrics)
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
+    # Transient state for TUI (not persisted to disk)
+    current_execution: CurrentExecution | None = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
         return {

@@ -40,6 +40,7 @@ from .events import (
     StructuredOutput,
     SubprocessCompleted,
     TaskCompleted,
+    TaskPhaseUpdated,
     TaskStarted,
     TaskTreeUpdated,
     VerifyStepCompleted,
@@ -302,6 +303,8 @@ class EpicApp(App):
 
     def on_task_completed(self, event: TaskCompleted) -> None:
         tree = self.query_one("#task-tree", PlanPanel)
+        # Clear phases since task is complete
+        tree.clear_task_phases()
         tree.update_task_status(event.task_id, event.status)
 
         worklog = self.query_one("#worklog", LogPanel)
@@ -547,3 +550,8 @@ class EpicApp(App):
         status = "✓" if event.success else "✗"
         seconds = event.duration_ms // 1000
         worklog.add_activity(f"    {status} {event.step_name} [{seconds}s]")
+
+    def on_task_phase_updated(self, event: TaskPhaseUpdated) -> None:
+        """Handle task phase update - update plan panel to show phases."""
+        tree = self.query_one("#task-tree", PlanPanel)
+        tree.update_task_phases(event.task_id, event.phases, event.current_phase_index)

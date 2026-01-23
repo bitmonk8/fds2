@@ -17,8 +17,9 @@ from .documents import (
     has_new_findings,
 )
 from .event_emitter import EventEmitter
-from .git_utils import git_stage_and_commit
+from .git_utils import git_stage_and_commit, run_command
 from .logging_emitter import LoggingEmitter
+from .schemas import VerifyOutput, get_output_format
 from .setup import (
     SetupError,
     create_branch,
@@ -36,8 +37,16 @@ from .state import (
     cleanup_state_file,
     save_state,
 )
-from .tasks import DesignTask, ExploreTask, ImplementationTask, PlanTask, ResearchTask
+from .tasks import (
+    DesignTask,
+    ExploreTask,
+    ImplementationTask,
+    PlanTask,
+    ResearchTask,
+    VerifyTask,
+)
 from .tasks.base import BaseTask
+from .tasks.phases import create_execution_for_task
 from .validation import generate_plan_name
 
 
@@ -72,6 +81,8 @@ def default_task_factory(
         return ImplementationTask(state, task, project_root, agent_factory, emitter)
     elif task.type == TaskType.PLAN:
         return PlanTask(state, task, project_root, agent_factory, emitter)
+    elif task.type == TaskType.VERIFY:
+        return VerifyTask(state, task, project_root, agent_factory, emitter)
     else:
         raise OrchestratorError(f"Unknown task type: {task.type}")
 
@@ -392,6 +403,15 @@ class Orchestrator:
                 self.emitter.activity_update(f"Executing: {task.description}")
                 self.emitter.log_message("DEBUG", f"Starting task {task.id}: {task.description}")
 
+                # Initialize phase tracking for TUI display
+                state.current_execution = create_execution_for_task(task.id, task.type)
+                # Emit initial phase state
+                self.emitter.task_phase_updated(
+                    task_id=task.id,
+                    phases=state.current_execution.get_phases_for_event(),
+                    current_phase_index=0,
+                )
+
                 task.status = TaskStatus.RUNNING
                 save_state(state, self.project_root)
 
@@ -444,6 +464,9 @@ class Orchestrator:
                         self.emitter.activity_update("New findings detected, replanning...")
                         await self._replan(state, task)
 
+                    # Clear phase tracking
+                    state.current_execution = None
+
                     # Emit completion
                     duration_ms = int((datetime.now() - task_start).total_seconds() * 1000)
                     self.emitter.task_completed(task.id, task.status.value, duration_ms)
@@ -488,6 +511,9 @@ class Orchestrator:
                 raise OrchestratorError(
                     f"Epic completed with {len(failed_tasks)} failed task(s): {failed_descriptions}"
                 )
+
+            # Final verification against root requirements (implicit verification)
+            await self._final_verification(state)
 
             # Final cleanup commit
             await self._final_cleanup(state)
@@ -716,6 +742,114 @@ class Orchestrator:
 
         except Exception as e:
             self.emitter.log_message("WARNING", f"Failed to commit task state: {e}")
+
+    async def _final_verification(self, state: EpicState) -> None:
+        """Perform implicit verification against root task requirements at epic completion.
+
+        This runs automatically when all tasks complete. It verifies:
+        1. Project builds, lints, and tests pass
+        2. Root task requirements/success criteria are satisfied
+
+        Raises OrchestratorError if verification fails.
+        Skips project verification if please.py does not exist (e.g., in tests).
+        """
+        self.emitter.activity_update("Running final verification...")
+
+        # Skip project verification if please.py doesn't exist (test environments)
+        please_py = self.project_root / "please.py"
+        skip_project_verification = not please_py.exists()
+
+        # Timeouts for verification commands (seconds)
+        BUILD_TIMEOUT = 300  # 5 minutes
+        LINT_TIMEOUT = 300  # 5 minutes
+        TEST_TIMEOUT = 600  # 10 minutes
+
+        # Step 1: Run project verification (build/lint/test)
+        if not skip_project_verification:
+            commands = [
+                ("Build", ["python", "please.py", "build"], BUILD_TIMEOUT),
+                ("Lint", ["python", "please.py", "lint"], LINT_TIMEOUT),
+                ("Test", ["python", "please.py", "test"], TEST_TIMEOUT),
+            ]
+
+            for name, cmd, timeout in commands:
+                self.emitter.verify_step_started("final", name)
+                result = run_command(
+                    cmd,
+                    cwd=self.project_root,
+                    timeout=timeout,
+                    log_fn=self.emitter.subprocess_completed,
+                )
+                if not result.success:
+                    self.emitter.verify_step_completed("final", name, False, 0)
+                    raise OrchestratorError(
+                        f"Final verification failed: {name} failed\n{result.output[:500] if result.output else 'No output'}"
+                    )
+                self.emitter.verify_step_completed("final", name, True, 0)
+        else:
+            self.emitter.log_message("DEBUG", "Skipping project verification (please.py not found)")
+            # In test environments without please.py, skip agent verification too
+            self.emitter.activity_update("Final verification skipped (test environment)")
+            return
+
+        # Step 2: Verify root task requirements via agent
+        root_task = state.get_root_task()
+        requirements = self._read_requirements()
+
+        if requirements:
+            self.emitter.activity_update("Verifying requirements satisfaction...")
+
+            prompt = f"""Verify that the epic's root requirements have been satisfied.
+
+ROOT TASK DESCRIPTION:
+{root_task.description}
+
+REQUIREMENTS DOCUMENT:
+{requirements}
+
+INSTRUCTIONS:
+1. Review the requirements document for success criteria
+2. For each success criterion, determine if it has been met
+3. Use available tools to verify:
+   - Read files to check their contents
+   - Grep to search for patterns
+   - Bash to run commands and check outputs
+4. Be specific and provide evidence for each check
+5. A check passes ONLY if you can cite concrete evidence
+
+Return your findings as structured output with:
+- overall_result: "PASS" or "FAIL"
+- checks_performed: list of checks done
+- passed_checks: checks that passed with evidence
+- failed_checks: checks that failed with details
+- summary: brief summary of verification results"""
+
+            async with self.agent_factory.create_agent(
+                model="sonnet",
+                output_format=get_output_format(VerifyOutput),
+                allowed_tools=["Bash", "Read", "Grep"],
+            ) as agent:
+                agent_result = await agent.query(prompt)
+
+            verify_result = VerifyOutput.model_validate(agent_result)
+
+            # Emit structured output
+            self.emitter.structured_output("final_verify", verify_result.model_dump())
+
+            if verify_result.overall_result == "FAIL":
+                failed_summary = "\n".join(f"- {f}" for f in verify_result.failed_checks)
+                raise OrchestratorError(
+                    f"Final verification failed: requirements not satisfied\n{failed_summary}"
+                )
+
+        self.emitter.activity_update("Final verification passed")
+
+    def _read_requirements(self) -> str:
+        """Read requirements document content."""
+        req_path = self.project_root / REQUIREMENTS_PATH
+        if req_path.exists():
+            return req_path.read_text(encoding="utf-8")
+        return ""
 
     async def _final_cleanup(self, state: EpicState) -> None:
         """Clean up epic documents on successful completion."""

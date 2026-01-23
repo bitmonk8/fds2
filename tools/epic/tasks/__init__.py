@@ -6,6 +6,7 @@ from .explore import ExploreTask
 from .implementation import ImplementationTask
 from .plan import PlanTask
 from .research import ResearchTask
+from .verify import VerifyTask
 
 __all__ = [
     "BaseTask",
@@ -15,4 +16,5 @@ __all__ = [
     "PlanTask",
     "ResearchTask",
     "TaskExecutionResult",
+    "VerifyTask",
 ]

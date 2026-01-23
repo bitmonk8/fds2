@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..documents import DocumentType
+from ..prompts import TASK_ROLES
 from ..schemas import DesignOutput, get_output_format
 from .discovery_base import DiscoveryTask
 
@@ -32,6 +33,11 @@ class DesignTask(DiscoveryTask):
     execute_allowed_tools: list[str] = []
     # Verification uses no tools (inherited default)
 
+    # Use "default" permission mode so SDK respects allowed_tools=[]
+    # "bypassPermissions" ignores allowed_tools, allowing tool use despite []
+    execute_permission_mode: str = "default"
+    verify_permission_mode: str = "default"
+
     def _get_output_format(self) -> dict[str, Any]:
         """Get JSON schema for design structured output."""
         return get_output_format(DesignOutput)
@@ -56,7 +62,10 @@ class DesignTask(DiscoveryTask):
 
         requirements_section = self._format_requirements(requirements)
 
-        return f"""Create a design document that synthesizes findings into an actionable approach.
+        return f"""You are executing a **DESIGN** task.
+{TASK_ROLES}
+
+Create a design document that synthesizes findings into an actionable approach.
 
 ## YOUR ROLE: DESIGNER
 

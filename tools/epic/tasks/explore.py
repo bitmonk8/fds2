@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..documents import DocumentType
+from ..prompts import TASK_ROLES
 from .discovery_base import DiscoveryTask
 
 
@@ -30,7 +31,10 @@ class ExploreTask(DiscoveryTask):
         docs_section = self._format_visible_docs(visible_docs)
         requirements_section = self._format_requirements(requirements)
 
-        return f"""Explore the codebase to gather information needed for this task.
+        return f"""You are executing an **EXPLORE** task.
+{TASK_ROLES}
+
+Explore the codebase to gather information needed for this task.
 
 TASK:
 {self.task.description}
@@ -55,6 +59,7 @@ IMPORTANT:
 - Produce structured findings, not stream-of-consciousness notes
 - If you discover something that invalidates the current plan, note it clearly
 - Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
+- Report findings as OBSERVATIONS only. Do NOT make planning suggestions or recommendations.
 
 Begin exploration now."""
 

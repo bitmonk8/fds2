@@ -1,5 +1,31 @@
 """Prompt templates for epic orchestration."""
 
+# Task role definitions - shared across all task types to prevent role confusion
+TASK_ROLES = """
+## Task Types and Responsibilities
+
+**GROUP** - Organizational container only. Provides structure to the plan. Never executes.
+
+**EXPLORE** - Investigate the codebase. Find files, patterns, dependencies, and risks.
+Report findings as observations, not recommendations.
+
+**RESEARCH** - Gather external information via web search. Report facts and documentation.
+Do not make implementation recommendations.
+
+**DESIGN** - Synthesize findings into a technical approach. Describe the solution architecture,
+rationale, and trade-offs. Do not decompose into tasks or steps.
+
+**PLAN** - Decompose work into executable tasks. Define ordering, dependencies, and
+verification criteria. Only task type that creates task structure.
+
+**IMPLEMENTATION** - Execute code changes following the design. Make modifications,
+run builds, fix errors.
+
+**VERIFY** - Verify conditions and success criteria. Run tests, build, lint. Check that
+specific conditions from task description are satisfied. Report pass/fail with evidence.
+Use for intermediate checkpoints or final verification of epic goals.
+"""
+
 # Phase 0: Requirements Capture - Interactive Document Creation
 
 # Used when no problem description provided - start fresh
@@ -190,7 +216,13 @@ def format_requirements(requirements: list[str]) -> str:
 
 # PLAN Task Prompts
 
-PLAN_PLANNER = """You are the planner agent for an epic task orchestration system.
+PLAN_PLANNER = (
+    """You are executing a **PLAN** task.
+"""
+    + TASK_ROLES
+    + """
+
+You are the planner agent for an epic task orchestration system.
 
 ## YOUR ROLE: PLANNER
 
@@ -221,8 +253,39 @@ Task Types:
 - DESIGN: Synthesize findings into approach. Produces DESIGN.md.
 - IMPLEMENTATION: Code changes. May produce FINDINGS.md on discoveries.
 - PLAN: Planning task (this task type). Produces task tree structure.
+- VERIFY: Verification task. Runs build/lint/test and checks specific conditions.
+  Produces verification report. Use for intermediate checkpoints.
 
 Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes)
+
+## VERIFICATION MECHANISMS
+
+Epic has TWO verification mechanisms:
+
+1. **Implicit Final Verification**: When all tasks complete, epic automatically verifies
+   against the root task requirements. You do NOT need to create a final "verify everything"
+   task - epic handles this automatically.
+
+2. **Explicit VERIFY Tasks**: For intermediate checkpoints, use VERIFY tasks when you need
+   to confirm specific conditions are met before proceeding. Examples:
+   - After a migration phase, verify old code is removed
+   - After API changes, verify all call sites updated
+   - Before proceeding to next phase, verify current phase is working
+
+VERIFY task capabilities:
+- Runs `please build`, `please lint`, `please test`
+- Reads files to check contents against criteria
+- Uses Grep to search for patterns
+- Reports pass/fail with specific evidence
+
+When to use VERIFY:
+- Use for intermediate checkpoints within a plan
+- Use when subsequent tasks depend on verifiable conditions
+- Do NOT use for final epic verification (implicit)
+
+When NOT to use VERIFY:
+- Do NOT create "verify complete migration" as the last task - epic does this automatically
+- Do NOT use VERIFY for simple checks that IMPLEMENTATION tasks handle internally
 
 ## IMPLEMENTATION TASK GRANULARITY
 
@@ -324,7 +387,7 @@ Produce a plan describing the desired state of children under the scope task:
 3. **Planned Children**: Array of tasks that should exist as children of the scope task.
    Each task object has:
    - name: folder-safe identifier (see Task Naming rule above)
-   - type: "GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", or "PLAN"
+   - type: "GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", or "VERIFY"
    - description: what the task does
    - verification_criteria: array of strings (optional, can be empty)
    - children: nested array for GROUP tasks (optional)
@@ -339,6 +402,7 @@ Produce a plan describing the desired state of children under the scope task:
 4. **Rationale**: Why this structure is needed (2-3 sentences)
 
 Return your response as structured JSON matching the schema provided."""
+)
 
 PLAN_VERIFICATION = """Review this plan for quality and correctness.
 
