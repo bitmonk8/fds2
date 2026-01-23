@@ -368,6 +368,7 @@ Review against ALL of the following criteria:
    - Are described as "Part N of M" or "Phase X"
    - NOTE: For refactoring, adding declarations + implementations together IS acceptable
 8. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
+   - **GROUP minimum children**: GROUP tasks must have at least 2 children - a group of 1 is not a group
 9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
 10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
 11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names

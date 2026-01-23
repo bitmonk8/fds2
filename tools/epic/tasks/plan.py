@@ -619,11 +619,20 @@ Please address the issues noted above in your new plan."""
                         "Cannot add IMPLEMENTATION tasks before any DESIGN task completes."
                     )
 
+            # GROUP tasks must have at least 2 children
+            if spec.type == "GROUP" and len(spec.children) < 2:
+                raise PlanTaskError(
+                    f"GROUP task '{spec.name}' must have at least 2 children, has {len(spec.children)}"
+                )
+
             # Recursively validate nested children
             self._validate_task_spec_recursive(spec)
 
         # Validate sibling name uniqueness for new tasks
         self._validate_sibling_names_in_diff(diff)
+
+        # Validate GROUP minimum children after removals
+        self._validate_group_minimum_children_in_diff(diff)
 
         # Validate discovery sequence rule
         self._validate_discovery_sequences_in_diff(diff)
@@ -646,6 +655,12 @@ Please address the issues noted above in your new plan."""
             valid, error = validate_task_name(child.name)
             if not valid:
                 raise PlanTaskError(f"Invalid task name '{child.name}': {error}")
+
+            # GROUP tasks must have at least 2 children
+            if child.type == "GROUP" and len(child.children) < 2:
+                raise PlanTaskError(
+                    f"GROUP task '{child.name}' must have at least 2 children, has {len(child.children)}"
+                )
 
             if child.type == "IMPLEMENTATION":
                 design_completed = any(
@@ -688,6 +703,42 @@ Please address the issues noted above in your new plan."""
             valid, error = validate_sibling_names_unique(all_names)
             if not valid:
                 raise PlanTaskError(f"Sibling name conflict in parent {parent_id}: {error}")
+
+    def _validate_group_minimum_children_in_diff(self, diff: ComputedDiff) -> None:
+        """Validate GROUP tasks have at least 2 children after removals."""
+        if not diff.remove_tasks:
+            return
+
+        remove_set = set(diff.remove_tasks)
+
+        # Count new children being added per parent
+        new_children_per_parent: dict[str, int] = {}
+        for parent_id, _spec in diff.add_tasks:
+            new_children_per_parent[parent_id] = new_children_per_parent.get(parent_id, 0) + 1
+
+        # Check each removed task's parent
+        checked_parents: set[str] = set()
+        for task_id in diff.remove_tasks:
+            task = self.state.tasks.get(task_id)
+            if not task or not task.parent_id:
+                continue
+            parent_id = task.parent_id
+            if parent_id in checked_parents:
+                continue
+            checked_parents.add(parent_id)
+
+            parent = self.state.tasks.get(parent_id)
+            if not parent or parent.type != TaskType.GROUP:
+                continue
+
+            # Count remaining children after removals + additions
+            remaining = sum(1 for c in parent.children if c not in remove_set)
+            remaining += new_children_per_parent.get(parent_id, 0)
+
+            if remaining < 2:
+                raise PlanTaskError(
+                    f"GROUP task '{parent.name}' would have {remaining} children after removal, needs at least 2"
+                )
 
     def _validate_discovery_sequences_in_diff(self, diff: ComputedDiff) -> None:
         """Validate discovery sequence rule for tasks in diff."""
