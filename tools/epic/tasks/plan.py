@@ -609,7 +609,7 @@ Please address the issues noted above in your new plan."""
         - Sibling name uniqueness (for new tasks)
         - Discovery sequence rule
         """
-        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"}
+        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"}
 
         # Validate additions
         for _parent_id, spec in diff.add_tasks:
@@ -653,7 +653,7 @@ Please address the issues noted above in your new plan."""
 
     def _validate_task_spec_recursive(self, spec: TaskSpec) -> None:
         """Recursively validate a TaskSpec and its children."""
-        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN"}
+        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"}
 
         # Check sibling uniqueness once for all children at this level
         if spec.children:
