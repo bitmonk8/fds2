@@ -179,3 +179,29 @@ class FixResult(BaseModel):
     confidence: Literal["high", "medium", "low"] = Field(
         description="Confidence that fixes resolve the issues"
     )
+
+
+class ResearchVerificationResult(BaseModel):
+    """Verification result for research tasks with review notes.
+
+    Research verification can identify contradictions between findings and
+    requirements. These are NOT failures - they are valuable metadata for
+    the planner to react appropriately.
+    """
+
+    status: Literal["pass", "insufficient", "has_review_notes"] = Field(
+        description="pass=good, insufficient=failed, has_review_notes=good with caveats"
+    )
+    review_notes: list[str] = Field(
+        default_factory=list,
+        description="Contradictions, caveats, or concerns found during verification",
+    )
+    message: str | None = Field(default=None, description="Explanation for insufficient status")
+
+    def is_success(self) -> bool:
+        """Check if verification passed (pass or has_review_notes are both success)."""
+        return self.status in ("pass", "has_review_notes")
+
+    def get_message(self) -> str | None:
+        """Get error message for insufficient status."""
+        return self.message

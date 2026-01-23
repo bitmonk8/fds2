@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ..documents import DocumentType
+from ..documents import DocumentType, read_document, write_document
+from ..schemas import ResearchVerificationResult, get_output_format
 from .discovery_base import DiscoveryTask
 
 
@@ -67,12 +68,78 @@ IMPORTANT:
 
 Begin research now."""
 
+    async def verify(self) -> tuple[bool, str | None]:
+        """Verify findings, appending review notes if contradictions found.
+
+        Overrides base verify() to use ResearchVerificationResult schema,
+        which allows research to succeed while noting contradictions between
+        findings and requirements.
+
+        Returns (success, error_message).
+        """
+        try:
+            self.emitter.activity_update(f"Verifying {self.task_verb.lower()} output...")
+
+            # Read the output that was produced
+            output = read_document(self.project_root, self.state, self.task, self.document_type)
+
+            if not output:
+                return False, f"No {self.document_type} document produced"
+
+            # Build verification prompt
+            verification_prompt = self._build_verification_prompt(output)
+
+            # Ask agent to review with ResearchVerificationResult schema
+            async with self.agent_factory.create_agent(
+                model=self.verification_model,
+                output_format=get_output_format(ResearchVerificationResult),
+                allowed_tools=self.verify_allowed_tools,
+            ) as agent:
+                result = await agent.query(verification_prompt)
+
+            # Parse structured verification result
+            verification = ResearchVerificationResult.model_validate(result)
+
+            if verification.status == "insufficient":
+                return False, f"Output incomplete or not useful: {verification.get_message()}"
+
+            if verification.status == "has_review_notes" and verification.review_notes:
+                self._append_review_notes(verification.review_notes)
+
+            return True, None
+
+        except Exception as e:
+            return False, f"Verification failed: {e}"
+
+    def _append_review_notes(self, notes: list[str]) -> None:
+        """Append review notes section to findings document."""
+        output = read_document(self.project_root, self.state, self.task, self.document_type)
+        if output is None:
+            return
+
+        notes_section = "\n\n## Review Notes\n" + "\n".join(f"- {note}" for note in notes)
+        write_document(
+            self.project_root,
+            self.state,
+            self.task,
+            self.document_type,
+            output + notes_section,
+        )
+
     def _build_verification_prompt(self, output: str) -> str:
         """Build prompt for verifying findings."""
+        requirements = self.get_requirements()
+        requirements_section = (
+            f"\n\nREQUIREMENTS (findings must align with these):\n{requirements}"
+            if requirements
+            else ""
+        )
+
         return f"""Review these research findings for relevance and sufficiency.
 
 TASK:
 {self.task.description}
+{requirements_section}
 
 FINDINGS:
 {output}
@@ -81,4 +148,12 @@ VERIFICATION CRITERIA:
 1. Are the findings relevant to the task?
 2. Is information from authoritative sources?
 3. Are version-specific details captured where needed?
-4. Are alternatives and trade-offs documented?"""
+4. Are alternatives and trade-offs documented?
+5. Do any findings contradict the stated requirements?
+
+RESPONSE:
+- If findings are insufficient or irrelevant: status="insufficient", message=explanation
+- If findings contradict requirements: status="has_review_notes", review_notes=[list of contradictions]
+- If findings are good with no issues: status="pass"
+
+Contradictions are NOT failures - they are important information for the planner."""
