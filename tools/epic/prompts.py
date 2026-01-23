@@ -264,7 +264,7 @@ BAD:
 
 4. **No Enumeration**: Task descriptions must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
 
-5. **Preserve COMPLETED/FAILED Tasks**: You MUST include all COMPLETED and FAILED tasks in your output unchanged. These cannot be removed or reorganized.
+5. **Preserve Non-PENDING Tasks**: You MUST include all COMPLETED, FAILED, and RUNNING tasks in your output unchanged. These cannot be removed or reorganized. Note: The current PLAN task appears in the tree as RUNNING - you must include it.
 
 6. **Task Naming**: Each task must have a `name` field that is a valid cross-platform folder name:
    - Lowercase letters, digits, and hyphens only (a-z, 0-9, -)
@@ -347,7 +347,7 @@ Review against ALL of the following criteria:
 
 1. **Structural validity**: Schema correct, task names are valid folder names
 2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
-3. **COMPLETED/FAILED preservation**: All COMPLETED and FAILED tasks from current tree must appear in planned_children unchanged
+3. **Non-PENDING preservation**: All COMPLETED, FAILED, and RUNNING tasks from current tree must appear in planned_children unchanged
 4. **Leaf implementation task atomicity**: Each must:
    - Produce compilable, testable code
    - Leave the codebase in a working state (tests pass)
