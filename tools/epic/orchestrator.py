@@ -182,6 +182,8 @@ class Orchestrator:
             problem_description or "epic", self.agent_factory, self.emitter
         )
         create_branch(branch_name, self.project_root, self.emitter)
+        # Emit branch immediately so TUI shows it while problem summary generates
+        self.emitter.state_updated(branch=branch_name)
 
         # Generate short problem summary for TUI display
         self.emitter.activity_update("Summarizing problem...")
@@ -204,9 +206,9 @@ class Orchestrator:
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
 
-        # Hydrate TUI with initial task tree and branch
+        # Hydrate TUI with initial task tree (branch was emitted earlier)
         self._emit_hydration(state)
-        self.emitter.state_updated(branch=state.branch, problem=problem_summary)
+        self.emitter.state_updated(problem=problem_summary)
 
         save_state(state, self.project_root)
         await self._run_from_state(state)

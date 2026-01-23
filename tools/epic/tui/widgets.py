@@ -167,12 +167,14 @@ class OverviewPanel(Static):
         total_input = self.haiku_input + self.sonnet_input + self.opus_input
         total_output = self.haiku_output + self.sonnet_output + self.opus_output
         total_cached = self.haiku_cached + self.sonnet_cached + self.opus_cached
+        total_cost = self.haiku_cost + self.sonnet_cost + self.opus_cost
 
         return (
             f"[b]Sessions:[/b] {total_sessions} | "
             f"[b]In:[/b] {self._format_tokens(total_input)} | "
             f"[b]Out:[/b] {self._format_tokens(total_output)} | "
-            f"[b]Cache:[/b] {self._format_tokens(total_cached)}  "
+            f"[b]Cache:[/b] {self._format_tokens(total_cached)} | "
+            f"[b]Cost:[/b] ${total_cost:.2f}  "
             f"[dim](m: breakdown)[/dim]"
         )
 
@@ -260,7 +262,7 @@ class OverviewPanel(Static):
             metrics_section = self._render_metrics_collapsed()
 
         content = (
-            f"[b]EPIC:[/b] {branch_display} "
+            f"[b]Epic:[/b] {branch_display} "
             f"[{status_color}][{self.status}][/{status_color}]\n"
             f"[b]Problem:[/b] {problem_display}\n"
             f"[b]Task:[/b] {task_display}  "
