@@ -228,3 +228,14 @@ class OrchestratorCompletedEvent(Event):
     session_count: int = 0
     subtask_count: int = 0
     branch: str = ""
+
+
+@dataclass
+class StructuredOutputEvent(Event):
+    """Emitted when an agent produces structured output.
+
+    Carries raw data from agent response. Emitters format for their medium.
+    """
+
+    output_type: str = ""  # "findings", "design", "analysis"
+    data: dict = field(default_factory=dict)  # Raw structured output from agent

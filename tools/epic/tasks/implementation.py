@@ -268,6 +268,9 @@ Be precise and actionable."""
         ) as agent:
             result = await agent.query(prompt)
 
+        # Emit structured output event for logging/display
+        self.emitter.structured_output("analysis", result)
+
         analysis = AnalysisResult.model_validate(result)
         return analysis.format_as_document()
 

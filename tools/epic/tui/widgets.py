@@ -855,6 +855,73 @@ class LogPanel(Widget):
 
         self._maybe_auto_scroll()
 
+    def add_structured_output(self, output_type: str, data: dict) -> None:
+        """Add formatted structured output from agent response.
+
+        Formats the raw dict data using Rich markup for TUI display.
+        """
+        log = self._get_log()
+
+        # Header
+        log.write(f"\n[bold cyan]━━━ {output_type.title()} Output ━━━[/bold cyan]")
+
+        if output_type == "findings":
+            if data.get("summary"):
+                log.write(f"[bold]Summary:[/bold] {escape(data['summary'])}")
+            if data.get("details"):
+                log.write(f"\n[bold]Details:[/bold]\n{escape(data['details'])}")
+            if data.get("implications"):
+                log.write(f"\n[bold]Implications:[/bold]\n{escape(data['implications'])}")
+
+        elif output_type == "design":
+            if data.get("approach"):
+                log.write(f"[bold]Approach:[/bold]\n{escape(data['approach'])}")
+            if data.get("rationale"):
+                log.write(f"\n[bold]Rationale:[/bold]\n{escape(data['rationale'])}")
+            if data.get("tasks"):
+                log.write(f"\n[bold]Tasks:[/bold]\n{escape(data['tasks'])}")
+            if data.get("risks"):
+                log.write(f"\n[bold]Risks:[/bold]\n{escape(data['risks'])}")
+
+        elif output_type == "analysis":
+            if data.get("files_to_modify"):
+                log.write("[bold]Files to Modify:[/bold]")
+                for f in data["files_to_modify"]:
+                    log.write(f"  [cyan]•[/cyan] {escape(f)}")
+            if data.get("changes"):
+                log.write("\n[bold]Changes:[/bold]")
+                for c in data["changes"]:
+                    log.write(f"  [cyan]•[/cyan] {escape(c)}")
+            if data.get("order_of_operations"):
+                log.write("\n[bold]Order of Operations:[/bold]")
+                for i, step in enumerate(data["order_of_operations"], 1):
+                    log.write(f"  [cyan]{i}.[/cyan] {escape(step)}")
+            if data.get("edge_cases"):
+                log.write("\n[bold]Edge Cases:[/bold]")
+                for e in data["edge_cases"]:
+                    log.write(f"  [cyan]•[/cyan] {escape(e)}")
+            if data.get("requirement_mapping"):
+                log.write(
+                    f"\n[bold]Requirement Mapping:[/bold]\n{escape(data['requirement_mapping'])}"
+                )
+            if data.get("scope_findings"):
+                log.write(
+                    f"\n[bold yellow]Scope Findings:[/bold yellow]\n{escape(data['scope_findings'])}"
+                )
+
+        else:
+            # Fallback: format as key-value pairs
+            for key, value in data.items():
+                if isinstance(value, list):
+                    log.write(f"\n[bold]{key.replace('_', ' ').title()}:[/bold]")
+                    for item in value:
+                        log.write(f"  [cyan]•[/cyan] {escape(str(item))}")
+                else:
+                    log.write(f"[bold]{key.replace('_', ' ').title()}:[/bold] {escape(str(value))}")
+
+        log.write("[dim cyan]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/dim cyan]\n")
+        self._maybe_auto_scroll()
+
     def clear(self) -> None:
         """Clear the work log."""
         self._get_log().clear()

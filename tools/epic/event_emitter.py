@@ -24,6 +24,7 @@ from .events import (
     StreamClearEvent,
     StreamTextEvent,
     StreamToolUseEvent,
+    StructuredOutputEvent,
     SubPhaseCompletedEvent,
     SubPhaseStartedEvent,
     SubprocessCompletedEvent,
@@ -237,6 +238,9 @@ class EventEmitter(ABC):
             )
         )
 
+    def structured_output(self, output_type: str, data: dict) -> None:
+        self.emit(StructuredOutputEvent(output_type=output_type, data=data))
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode or testing."""
@@ -341,6 +345,8 @@ class TUIEmitter(EventEmitter):
                 subtask_count=event.subtask_count,
                 branch=event.branch,
             )
+        elif isinstance(event, StructuredOutputEvent):
+            msg = tui_events.StructuredOutput(event.output_type, event.data)
 
         if msg:
             self.app.post_message(msg)

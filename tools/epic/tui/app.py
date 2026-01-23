@@ -37,6 +37,7 @@ from .events import (
     ReplanStarted,
     StateHydrate,
     StateUpdated,
+    StructuredOutput,
     SubprocessCompleted,
     TaskCompleted,
     TaskStarted,
@@ -475,6 +476,11 @@ class EpicApp(App):
         worklog = self.query_one("#worklog", LogPanel)
         worklog.add_exception(event.exc_type, event.message, event.context)
         self.call_later(self._take_screenshot)
+
+    def on_structured_output(self, event: StructuredOutput) -> None:
+        """Handle structured output from agent."""
+        worklog = self.query_one("#worklog", LogPanel)
+        worklog.add_structured_output(event.output_type, event.data)
 
     def on_tree_node_selected(self, event: Tree.NodeSelected) -> None:
         """Handle tree node click to jump to that section in LogPanel."""

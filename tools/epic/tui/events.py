@@ -300,3 +300,12 @@ class ExceptionLogged(Message):
         self.context = context
         self.traceback = traceback
         super().__init__()
+
+
+class StructuredOutput(Message):
+    """Emitted when an agent produces structured output."""
+
+    def __init__(self, output_type: str, data: dict) -> None:
+        self.output_type = output_type  # "findings", "design", "analysis"
+        self.data = data  # Raw structured output from agent
+        super().__init__()

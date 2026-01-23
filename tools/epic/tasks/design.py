@@ -36,6 +36,10 @@ class DesignTask(DiscoveryTask):
         """Get JSON schema for design structured output."""
         return get_output_format(DesignOutput)
 
+    def _get_output_type(self) -> str:
+        """Get output type string for structured output event."""
+        return "design"
+
     def _format_structured_output(self, result: dict[str, Any]) -> str:
         """Format structured design output into document content."""
         design = DesignOutput.model_validate(result)

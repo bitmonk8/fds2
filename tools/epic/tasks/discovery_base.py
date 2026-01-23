@@ -85,7 +85,10 @@ class DiscoveryTask(BaseTask):
             ) as agent:
                 result = await agent.query(prompt)
 
-            # Format structured output into document content
+            # Emit structured output event for logging/display
+            self.emitter.structured_output(self._get_output_type(), result)
+
+            # Format structured output into document content for disk
             output_content = self._format_structured_output(result)
             write_document(
                 self.project_root, self.state, self.task, self.document_type, output_content
@@ -189,6 +192,16 @@ class DiscoveryTask(BaseTask):
             Dict suitable for agent_factory.create_agent(output_format=...)
         """
         return get_output_format(FindingsOutput)
+
+    def _get_output_type(self) -> str:
+        """Get output type string for structured output event.
+
+        Default returns "findings". Subclasses override for their type.
+
+        Returns:
+            Output type string (e.g., "findings", "design")
+        """
+        return "findings"
 
     def _format_structured_output(self, result: dict[str, Any]) -> str:
         """Format structured output into document content.

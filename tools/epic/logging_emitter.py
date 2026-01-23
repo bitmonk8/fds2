@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from .event_emitter import EventEmitter
 from .events import (
@@ -16,6 +17,7 @@ from .events import (
     ReplanCompletedEvent,
     ReplanStartedEvent,
     StateHydrateEvent,
+    StructuredOutputEvent,
     SubPhaseCompletedEvent,
     SubPhaseStartedEvent,
     SubprocessCompletedEvent,
@@ -26,6 +28,68 @@ from .events import (
     VerifyStepStartedEvent,
 )
 from .logging_setup import MarkdownFileHandler, finalize_log
+
+
+def _format_structured_output_markdown(output_type: str, data: dict[str, Any]) -> str:
+    """Format structured output as markdown for log file.
+
+    Each output type has its own formatting logic to produce readable markdown.
+    """
+    if output_type == "findings":
+        summary = data.get("summary", "")
+        details = data.get("details", "")
+        implications = data.get("implications", "")
+        return (
+            f"## Summary\n{summary}\n\n## Details\n{details}\n\n## Implications\n{implications}\n"
+        )
+
+    elif output_type == "design":
+        approach = data.get("approach", "")
+        rationale = data.get("rationale", "")
+        tasks = data.get("tasks")
+        risks = data.get("risks")
+        parts = [f"## Approach\n{approach}", f"\n## Rationale\n{rationale}"]
+        if tasks:
+            parts.append(f"\n## Tasks\n{tasks}")
+        if risks:
+            parts.append(f"\n## Risks\n{risks}")
+        return "\n".join(parts) + "\n"
+
+    elif output_type == "analysis":
+        files = data.get("files_to_modify", [])
+        changes = data.get("changes", [])
+        order = data.get("order_of_operations", [])
+        edge_cases = data.get("edge_cases", [])
+        req_mapping = data.get("requirement_mapping", "")
+        scope_findings = data.get("scope_findings")
+
+        sections = [
+            "## Files to Modify",
+            "\n".join(f"- {f}" for f in files),
+            "\n## Changes",
+            "\n".join(f"- {c}" for c in changes),
+            "\n## Order of Operations",
+            "\n".join(f"{i + 1}. {step}" for i, step in enumerate(order)),
+            "\n## Edge Cases",
+            "\n".join(f"- {e}" for e in edge_cases),
+            "\n## Requirement Mapping",
+            req_mapping,
+        ]
+        if scope_findings:
+            sections.extend(["\n## Scope Findings", scope_findings])
+        return "\n".join(sections) + "\n"
+
+    else:
+        # Fallback: format as key-value pairs
+        lines = [f"## {output_type.title()} Output"]
+        for key, value in data.items():
+            if isinstance(value, list):
+                lines.append(f"\n### {key.replace('_', ' ').title()}")
+                for item in value:
+                    lines.append(f"- {item}")
+            else:
+                lines.append(f"\n**{key.replace('_', ' ').title()}**: {value}")
+        return "\n".join(lines) + "\n"
 
 
 def _get_file_handler() -> MarkdownFileHandler | None:
@@ -161,6 +225,10 @@ class LoggingEmitter(EventEmitter):
                 subtask_count=event.subtask_count,
                 branch=event.branch,
             )
+
+        elif isinstance(event, StructuredOutputEvent):
+            formatted = _format_structured_output_markdown(event.output_type, event.data)
+            _write_to_log(f"\n#### {event.output_type.title()} Output\n\n{formatted}\n")
 
         # Events that don't need logging:
         # - StreamTextEvent, StreamToolUseEvent, StreamClearEvent (TUI only)
