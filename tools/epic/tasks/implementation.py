@@ -74,18 +74,21 @@ class ImplementationTask(BaseTask):
             # Phase 1 & 2: Implementation loop with verification
             implementation_summary = ""
             verification_passed = False
+            skip_implement = False  # Set after fix to avoid re-implementing (which would undo fix)
             for attempt in range(1, self.MAX_VERIFICATION_ATTEMPTS + 1):
                 self.emitter.activity_update(f"Attempt {attempt}/{self.MAX_VERIFICATION_ATTEMPTS}")
 
-                # Phase 1: Implement
-                self._start_phase(1)
-                self.emitter.sub_phase_started(self.task.id, "implement")
-                impl_start = time.time()
-                implementation_summary = await self._implement(solution_document)
-                self.emitter.sub_phase_completed(
-                    self.task.id, "implement", int((time.time() - impl_start) * 1000), True
-                )
-                self._complete_phase(1, success=True)
+                # Phase 1: Implement (skip if coming from a fix - fix already modified code)
+                if not skip_implement:
+                    self._start_phase(1)
+                    self.emitter.sub_phase_started(self.task.id, "implement")
+                    impl_start = time.time()
+                    implementation_summary = await self._implement(solution_document)
+                    self.emitter.sub_phase_completed(
+                        self.task.id, "implement", int((time.time() - impl_start) * 1000), True
+                    )
+                    self._complete_phase(1, success=True)
+                skip_implement = False  # Reset for next iteration
 
                 # Phase 2: Verify
                 self._start_phase(2)
@@ -98,7 +101,8 @@ class ImplementationTask(BaseTask):
                     return result  # Final failure - return error result
                 if updated_summary is None:
                     self._complete_phase(2, success=False)
-                    continue  # Fixed an issue, retry from implement
+                    skip_implement = True  # Fix was applied, skip re-implement on retry
+                    continue  # Re-verify the fix
                 implementation_summary = updated_summary
                 self._complete_phase(2, success=True)
 
