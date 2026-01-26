@@ -19,7 +19,7 @@ class AgentConfig:
     on_metrics_updated: Callable[[], None] | None = None
 
     # Additional configuration options
-    permission_mode: str = "default"
+    permission_mode: str = "bypassPermissions"
     allowed_tools: list[str] | None = None
     max_turns: int | None = None
     system_prompt: str | None = None
