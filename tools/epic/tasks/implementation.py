@@ -425,9 +425,11 @@ Check each requirement:
 
 IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
 
+        # Verification uses no tools - pure reasoning over provided context
         async with self.agent_factory.create_agent(
             model="opus",
             output_format=get_output_format(VerificationResult),
+            allowed_tools=[],
         ) as agent:
             result = await agent.query(prompt)
 
@@ -547,9 +549,11 @@ Generate a commit message following conventional commit format:
 - Brief subject line (max 72 chars)
 - Optional body with more details if needed"""
 
+        # Commit message generation uses no tools - pure text generation
         async with self.agent_factory.create_agent(
             model="haiku",
             output_format=get_output_format(CommitMessage),
+            allowed_tools=[],
         ) as agent:
             result = await agent.query(prompt)
 
