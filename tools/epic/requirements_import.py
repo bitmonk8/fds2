@@ -207,6 +207,15 @@ def cleanup_git_state(
 
     # If not on main, switch to main and delete the branch
     if current_branch and current_branch != "main":
+        # Explicitly checkout state.json before switching branches
+        # This file is tracked by git but excluded from general .epic/ cleanup
+        # when exclude_epic_dir=True (to preserve import source file)
+        state_file = project_root / ".epic" / "state.json"
+        if state_file.exists():
+            rc, _, stderr = _run_git(["checkout", "--", ".epic/state.json"], project_root)
+            if rc != 0:
+                warnings.append(f"git checkout .epic/state.json failed: {stderr}")
+
         # Switch to main
         rc, _, stderr = _run_git(["checkout", "main"], project_root)
         if rc != 0:
