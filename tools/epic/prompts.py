@@ -306,10 +306,10 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
 
-6. **Task granularity**: Each leaf IMPLEMENTATION task must be a coherent unit that:
-   - Compiles and passes tests after completion
-   - Groups related changes (e.g., all changes to one module, all call site updates)
-   - Is small enough to understand and review in isolation
+6. **Task granularity**: Prefer smaller tasks. If a task can be split, it should be.
+   - Simple atomic changes are valid: "rename function X", "move Y to new file", "add parameter to Z"
+   - Each task must compile and pass tests
+   - Smaller tasks are easier to review, debug, and revert
 
 7. **No scaffolding anti-patterns**: Do NOT create tasks that:
    - Add utility functions/classes with no immediate consumer
@@ -439,10 +439,10 @@ Review against ALL of the following criteria:
 5. **Leaf implementation task commit scope**: Each must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
-6. **Task granularity**: Each leaf IMPLEMENTATION task must be a coherent unit that:
-   - Compiles and passes tests after completion
-   - Groups related changes (e.g., all changes to one module, all call site updates)
-   - Is small enough to understand and review in isolation
+6. **Task granularity**: Prefer smaller tasks. If a task can be split, it should be.
+   - Simple atomic changes are valid: "rename function X", "move Y to new file", "add parameter to Z"
+   - Each task must compile and pass tests
+   - Smaller tasks are easier to review, debug, and revert
 7. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
