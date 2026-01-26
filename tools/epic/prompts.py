@@ -178,7 +178,7 @@ Good examples:
 - "Add dark mode toggle to settings"
 - "Fix login timeout on slow connections"
 - "Refactor database connection pooling"
-- "Convert FDS types to C++ member functions"
+- "Migrate user auth to OAuth2"
 
 Bad examples (too generic or long):
 - "Implement new feature"
@@ -287,32 +287,6 @@ When NOT to use VERIFY:
 - Do NOT create "verify complete migration" as the last task - epic does this automatically
 - Do NOT use VERIFY for simple checks that IMPLEMENTATION tasks handle internally
 
-## IMPLEMENTATION TASK GRANULARITY
-
-Rules #4-7 in CRITICAL RULES define the requirements. Here are examples to illustrate:
-
-### Feature Task Examples (vertical slices)
-
-GOOD:
-- "Add user authentication endpoint with JWT validation" (includes route, validation, DB, response)
-- "Implement password reset with email integration" (email service used immediately)
-- "Fix null reference exception in payment processing" (atomic bug fix)
-
-BAD:
-- "Add User class, UserService, UserRepository" (horizontal layer with no user capability)
-- "Add utility functions for future features" (unused code)
-
-### Refactoring Task Examples (horizontal is OK)
-
-GOOD:
-- "Convert cursor internal functions to member functions" (coherent unit)
-- "Add handle classes with method implementations" (complete layer)
-- "Update all call sites to use new API" (systematic change)
-
-BAD:
-- "Refactor authentication module (part 1 of 4)" → Name tasks by what they do, not sequence
-- Tasks that add code unused until a later task completes
-
 ## CRITICAL RULES
 
 These 19 rules are used verbatim by the plan reviewer. Violating any will cause rejection.
@@ -332,19 +306,15 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
 
-6. **Task type awareness for atomicity**:
-   - FEATURE tasks: Should complete vertical slices (end-to-end user-facing functionality)
-   - REFACTORING tasks (API changes, pattern conversions, code reorganization): Horizontal layer tasks ARE acceptable when:
-     * The task is pure internal refactoring with no feature change
-     * Tests pass after each task (validates no behavior change)
-     * Each task is a coherent unit (e.g., "convert all cursor functions" is valid)
-   - The key question: Does each task leave the codebase compilable and tests passing?
+6. **Task granularity**: Each leaf IMPLEMENTATION task must be a coherent unit that:
+   - Compiles and passes tests after completion
+   - Groups related changes (e.g., all changes to one module, all call site updates)
+   - Is small enough to understand and review in isolation
 
 7. **No scaffolding anti-patterns**: Do NOT create tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-   - NOTE: For refactoring, adding declarations + implementations together IS acceptable
 
 8. **Non-leaf task fanout**: ~7 children is ideal. If you have ~20+ children, group them.
    - **GROUP minimum children**: GROUP tasks MUST have at least 2 children. A group of 1 is not a group.
@@ -362,8 +332,8 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
     - Cannot be Windows reserved names (con, prn, aux, nul, com1-9, lpt1-9)
 
 12. **No ordinal naming**: Task names must NOT begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
-    - Bad: "phase1-internal-members", "step2-handles", "part-a-exploration"
-    - Good: "internal-member-functions", "public-handle-classes", "explore-codebase"
+    - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
+    - Good: "database-setup", "auth-endpoints", "explore-codebase"
 
 13. **Sibling name uniqueness**: No duplicate names among sibling tasks.
 
@@ -425,7 +395,17 @@ Produce a plan describing the desired state of children under the scope task:
 Return your response as structured JSON matching the schema provided."""
 )
 
-PLAN_VERIFICATION = """Review this plan for quality and correctness.
+PLAN_VERIFICATION = (
+    """Review this plan for quality and correctness.
+"""
+    + TASK_ROLES
+    + """
+
+## VERIFY TASK GUIDANCE
+
+VERIFY tasks are for intermediate checkpoints, NOT final verification (epic handles that automatically).
+Use VERIFY when subsequent tasks depend on verifiable conditions being met first.
+Do NOT create "verify complete migration" as the last task.
 
 ## REQUIREMENTS
 
@@ -459,26 +439,22 @@ Review against ALL of the following criteria:
 5. **Leaf implementation task commit scope**: Each must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
-6. **Task type awareness for atomicity**:
-   - FEATURE tasks: Should complete vertical slices (end-to-end user-facing functionality)
-   - REFACTORING tasks (API changes, pattern conversions, code reorganization): Horizontal layer tasks ARE acceptable when:
-     * The task is pure internal refactoring with no feature change
-     * Tests pass after each task (validates no behavior change)
-     * Each task is a coherent unit (e.g., "convert all cursor functions" is valid)
-   - The key question: Does each task leave the codebase compilable and tests passing?
+6. **Task granularity**: Each leaf IMPLEMENTATION task must be a coherent unit that:
+   - Compiles and passes tests after completion
+   - Groups related changes (e.g., all changes to one module, all call site updates)
+   - Is small enough to understand and review in isolation
 7. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-   - NOTE: For refactoring, adding declarations + implementations together IS acceptable
 8. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
    - **GROUP minimum children**: GROUP tasks must have at least 2 children - a group of 1 is not a group
 9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
 10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
 11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
 12. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
-    - Bad: "phase1-internal-members", "step2-handles", "part-a-exploration"
-    - Good: "internal-member-functions", "public-handle-classes", "explore-codebase"
+    - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
+    - Good: "database-setup", "auth-endpoints", "explore-codebase"
 13. **Sibling name uniqueness**: No duplicate names among sibling tasks
 14. **Research/Explore coverage**: If exploration needed, suitable tasks exist
 15. **Progress requirement**: Plan must do more than just create another PLAN
@@ -487,4 +463,5 @@ Review against ALL of the following criteria:
 18. **Specification coverage**: Plan makes progress toward requirements
 19. **Soundness**: Approach is likely to succeed given goals and information
 
-Be strict but reasonable. Consider whether the task is a feature or refactoring when evaluating atomicity."""
+Be strict but reasonable."""
+)
