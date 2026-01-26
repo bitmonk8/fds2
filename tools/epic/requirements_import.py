@@ -223,7 +223,7 @@ def cleanup_git_state(
 
 
 def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> list[str]:
-    """Clean up .epic/ directory, preserving logs and screenshots.
+    """Clean up .epic/ directory, preserving the local/ subdirectory.
 
     Args:
         project_root: The project root directory.
@@ -237,8 +237,8 @@ def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> l
     if not epic_dir.exists():
         return warnings
 
-    # List of directories to preserve
-    preserve_dirs = {"logs", "screenshots"}
+    # Preserve the local/ directory (contains logs, screenshots, etc.)
+    preserve_dirs = {"local"}
 
     # Delete everything except preserved directories and the preserve_file
     for item in epic_dir.iterdir():
@@ -298,7 +298,7 @@ async def import_requirements(
     2. Read the source content (before cleanup may delete it)
     3. Revert uncommitted changes
     4. Switch to main (if on epic branch), delete the branch
-    5. Clean .epic/ folder (preserving logs and screenshots)
+    5. Clean .epic/ folder (preserving local/ subdirectory)
     6. Write requirements to .epic/REQUIREMENTS.md
 
     Args:

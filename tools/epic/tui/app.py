@@ -186,13 +186,15 @@ class EpicApp(App):
         self._orchestrator_task = asyncio.create_task(self._run_orchestrator())
 
     def _get_screenshots_dir(self) -> Path:
-        """Get the session-specific screenshots directory in .epic/screenshots/."""
-        screenshots_dir = self.project_root / EPIC_DIR / "screenshots" / self._screenshots_dirname
+        """Get the session-specific screenshots directory in .epic/local/screenshots/."""
+        screenshots_dir = (
+            self.project_root / EPIC_DIR / "local" / "screenshots" / self._screenshots_dirname
+        )
         screenshots_dir.mkdir(parents=True, exist_ok=True)
         return screenshots_dir
 
     def _take_screenshot(self) -> None:
-        """Take a screenshot, save as SVG to .epic/screenshots/."""
+        """Take a screenshot, save as SVG to .epic/local/screenshots/."""
         try:
             self._screenshot_counter += 1
             screenshots_dir = self._get_screenshots_dir()

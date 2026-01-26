@@ -324,6 +324,23 @@ epic --resume            # Resume from .epic/state.json
 
 Resume loads state and continues from last saved position. Interrupted tasks restart from beginning.
 
+### Indexing Logs
+
+```bash
+epic --index             # Index most recent log file
+epic --index PATH        # Index specific log file
+```
+
+Generates a markdown index file (`.index.md`) alongside the log with:
+- Summary statistics (tasks, Claude calls, cost, tokens)
+- Task lifecycle table (start/complete/fail with line numbers)
+- Errors and failures (grouped by build, with error type summary)
+- Git commits
+- Claude calls by model
+- Section table of contents
+
+The index provides quick navigation to key events in verbose log files.
+
 ### Starting with Pre-existing Requirements
 
 ```bash

@@ -1,6 +1,6 @@
 """Logging setup for epic orchestrator.
 
-Writes comprehensive markdown logs to <project>/.epic/logs/<task_id>.md
+Writes comprehensive markdown logs to <project>/.epic/local/logs/<task_id>.md
 Console gets brief human-readable messages.
 """
 
@@ -19,8 +19,8 @@ _current_log_path: Path | None = None
 
 
 def get_log_dir(project_root: Path) -> Path:
-    """Get the log directory in the project's .epic folder, creating it if needed."""
-    log_dir = project_root / EPIC_DIR / "logs"
+    """Get the log directory in the project's .epic/local folder, creating it if needed."""
+    log_dir = project_root / EPIC_DIR / "local" / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     return log_dir
 

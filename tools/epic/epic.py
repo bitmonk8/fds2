@@ -7,6 +7,7 @@ Usage:
     epic "problem desc"          Start in TUI mode with inline problem description
     epic --resume                Resume an interrupted task in TUI mode
     epic --requirements PATH     Start with pre-existing requirements document
+    epic --index [PATH]          Index a log file (most recent if PATH omitted)
 """
 
 from __future__ import annotations
@@ -80,8 +81,21 @@ def main() -> int:
         metavar="PATH",
         help="Start new epic with pre-existing requirements document (skips interactive session)",
     )
+    parser.add_argument(
+        "--index",
+        nargs="?",
+        const="",  # When --index given without argument
+        metavar="PATH",
+        help="Index a log file for easier navigation (most recent if PATH omitted)",
+    )
 
     args = parser.parse_args()
+
+    # Handle --index early (standalone utility, no TUI)
+    if args.index is not None:
+        from epic.index_log import run_index
+
+        return run_index(PROJECT_ROOT, args.index if args.index else None)
 
     # Validate mutually exclusive options
     if args.resume and args.requirements:

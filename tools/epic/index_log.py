@@ -1,14 +1,20 @@
-#!/usr/bin/env python3
 """Index epic log files for easier navigation.
 
 Produces a markdown index file with line numbers for key events.
+
+Usage:
+    epic --index              # Index most recent log
+    epic --index PATH         # Index specific log file
 """
+
+from __future__ import annotations
 
 import re
 import sys
-from pathlib import Path
 from dataclasses import dataclass, field
-from typing import Optional
+from pathlib import Path
+
+from .logging_setup import get_log_dir
 
 
 @dataclass
@@ -24,11 +30,11 @@ class TaskEvent:
 class ClaudeCall:
     line: int
     time: str
-    model: Optional[str] = None
-    cost: Optional[float] = None
-    input_tokens: Optional[int] = None
-    output_tokens: Optional[int] = None
-    cached_tokens: Optional[int] = None
+    model: str | None = None
+    cost: float | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cached_tokens: int | None = None
 
 
 @dataclass
@@ -53,9 +59,9 @@ class Section:
 @dataclass
 class LogIndex:
     log_file: str
-    task_id: Optional[str] = None
-    started: Optional[str] = None
-    platform: Optional[str] = None
+    task_id: str | None = None
+    started: str | None = None
+    platform: str | None = None
 
     tasks: list[TaskEvent] = field(default_factory=list)
     claude_calls: list[ClaudeCall] = field(default_factory=list)
@@ -71,36 +77,39 @@ def parse_log(log_path: Path) -> LogIndex:
     index = LogIndex(log_file=log_path.name)
 
     # Patterns
-    task_id_pat = re.compile(r'\*\*Task ID\*\*: `([^`]+)`')
-    started_pat = re.compile(r'\*\*Started\*\*: (.+)')
-    platform_pat = re.compile(r'\*\*Platform\*\*: (.+)')
+    task_id_pat = re.compile(r"\*\*Task ID\*\*: `([^`]+)`")
+    started_pat = re.compile(r"\*\*Started\*\*: (.+)")
+    platform_pat = re.compile(r"\*\*Platform\*\*: (.+)")
 
-    task_start_pat = re.compile(r'`(\d{2}:\d{2}:\d{2}\.\d+)`.*Starting task ([a-f0-9-]+): (.+)')
-    task_complete_pat = re.compile(r'`(\d{2}:\d{2}:\d{2}\.\d+)`.*Task completed: ([a-f0-9-]+)')
-    task_failed_pat = re.compile(r'Task failed: (.+)')
+    task_start_pat = re.compile(r"`(\d{2}:\d{2}:\d{2}\.\d+)`.*Starting task ([a-f0-9-]+): (.+)")
+    task_complete_pat = re.compile(r"`(\d{2}:\d{2}:\d{2}\.\d+)`.*Task completed: ([a-f0-9-]+)")
+    task_failed_pat = re.compile(r"Task failed: (.+)")
 
-    claude_start_pat = re.compile(r'#### `(\d{2}:\d{2}:\d{2}\.\d+)` Claude invocation starting')
-    claude_done_pat = re.compile(r'`(\d{2}:\d{2}:\d{2}\.\d+)`.*Claude completed \(([^)]+)\): \$([0-9.]+), [^,]+, (\d+)in/(\d+)out/(\d+)cached')
+    claude_start_pat = re.compile(r"#### `(\d{2}:\d{2}:\d{2}\.\d+)` Claude invocation starting")
+    claude_done_pat = re.compile(
+        r"`(\d{2}:\d{2}:\d{2}\.\d+)`.*Claude completed \(([^)]+)\): "
+        r"\$([0-9.]+), [^,]+, (\d+)in/(\d+)out/(\d+)cached"
+    )
 
-    commit_pat = re.compile(r'#### Subprocess: `git commit -m (.+)`')
+    commit_pat = re.compile(r"#### Subprocess: `git commit -m (.+)`")
 
-    section_pat = re.compile(r'^(#{1,4}) (.+)')
+    section_pat = re.compile(r"^(#{1,4}) (.+)")
 
     error_patterns = [
-        re.compile(r'Task failed: (.+)'),
-        re.compile(r'\*\*Return code\*\*: ([1-9]\d*)'),
+        re.compile(r"Task failed: (.+)"),
+        re.compile(r"\*\*Return code\*\*: ([1-9]\d*)"),
         # MSVC errors: error C1234: message
-        re.compile(r'error (C\d+): (.+)'),
+        re.compile(r"error (C\d+): (.+)"),
         # GCC/Clang errors: file:line: error: message
-        re.compile(r':\d+: error: (.+)'),
+        re.compile(r":\d+: error: (.+)"),
         # Rust errors
-        re.compile(r'error\[E\d+\]: (.+)'),
+        re.compile(r"error\[E\d+\]: (.+)"),
     ]
 
-    current_claude_call: Optional[ClaudeCall] = None
+    current_claude_call: ClaudeCall | None = None
     task_descriptions: dict[str, str] = {}  # task_id -> description
 
-    with open(log_path, 'r', encoding='utf-8', errors='replace') as f:
+    with open(log_path, encoding="utf-8", errors="replace") as f:
         for line_num, line in enumerate(f, 1):
             line = line.rstrip()
 
@@ -116,26 +125,41 @@ def parse_log(log_path: Path) -> LogIndex:
             if m := task_start_pat.search(line):
                 time, task_id, desc = m.groups()
                 task_descriptions[task_id] = desc
-                index.tasks.append(TaskEvent(
-                    line=line_num, time=time, event='START',
-                    task_id=task_id[:8], description=desc[:80]
-                ))
+                index.tasks.append(
+                    TaskEvent(
+                        line=line_num,
+                        time=time,
+                        event="START",
+                        task_id=task_id[:8],
+                        description=desc[:80],
+                    )
+                )
             elif m := task_complete_pat.search(line):
                 time, task_id = m.groups()
-                desc = task_descriptions.get(task_id, '???')
-                index.tasks.append(TaskEvent(
-                    line=line_num, time=time, event='COMPLETED',
-                    task_id=task_id[:8], description=desc[:80]
-                ))
+                desc = task_descriptions.get(task_id, "???")
+                index.tasks.append(
+                    TaskEvent(
+                        line=line_num,
+                        time=time,
+                        event="COMPLETED",
+                        task_id=task_id[:8],
+                        description=desc[:80],
+                    )
+                )
             elif m := task_failed_pat.search(line):
                 index.errors.append(Error(line=line_num, description=m.group(1)[:100]))
                 # Find matching task
                 for task in reversed(index.tasks):
-                    if task.event == 'START':
-                        index.tasks.append(TaskEvent(
-                            line=line_num, time=task.time, event='FAILED',
-                            task_id=task.task_id, description=task.description
-                        ))
+                    if task.event == "START":
+                        index.tasks.append(
+                            TaskEvent(
+                                line=line_num,
+                                time=task.time,
+                                event="FAILED",
+                                task_id=task.task_id,
+                                description=task.description,
+                            )
+                        )
                         break
 
             # Claude calls
@@ -159,19 +183,25 @@ def parse_log(log_path: Path) -> LogIndex:
             if m := section_pat.match(line):
                 level = len(m.group(1))
                 if level == 2:
-                    index.sections.append(Section(line=line_num, level=level, title=m.group(2)[:60]))
+                    index.sections.append(
+                        Section(line=line_num, level=level, title=m.group(2)[:60])
+                    )
 
             # Errors (non-zero return codes, compiler errors)
-            if '**Return code**:' in line:
+            if "**Return code**:" in line:
                 if m := error_patterns[1].search(line):
-                    index.errors.append(Error(line=line_num, description=f"Non-zero return code: {m.group(1)}"))
-            elif 'error C' in line:  # MSVC
+                    index.errors.append(
+                        Error(line=line_num, description=f"Non-zero return code: {m.group(1)}")
+                    )
+            elif "error C" in line:  # MSVC
                 if m := error_patterns[2].search(line):
-                    index.errors.append(Error(line=line_num, description=f"{m.group(1)}: {m.group(2)[:80]}"))
-            elif ': error:' in line:  # GCC/Clang
+                    index.errors.append(
+                        Error(line=line_num, description=f"{m.group(1)}: {m.group(2)[:80]}")
+                    )
+            elif ": error:" in line:  # GCC/Clang
                 if m := error_patterns[3].search(line):
                     index.errors.append(Error(line=line_num, description=m.group(1)[:100]))
-            elif 'error[E' in line:  # Rust
+            elif "error[E" in line:  # Rust
                 if m := error_patterns[4].search(line):
                     index.errors.append(Error(line=line_num, description=m.group(1)[:100]))
 
@@ -189,9 +219,9 @@ def format_index(index: LogIndex) -> str:
     lines.append("")
 
     # Summary
-    completed = sum(1 for t in index.tasks if t.event == 'COMPLETED')
-    failed = sum(1 for t in index.tasks if t.event == 'FAILED')
-    started = sum(1 for t in index.tasks if t.event == 'START')
+    completed = sum(1 for t in index.tasks if t.event == "COMPLETED")
+    failed = sum(1 for t in index.tasks if t.event == "FAILED")
+    started = sum(1 for t in index.tasks if t.event == "START")
     total_cost = sum(c.cost or 0 for c in index.claude_calls)
     total_input = sum(c.input_tokens or 0 for c in index.claude_calls)
     total_output = sum(c.output_tokens or 0 for c in index.claude_calls)
@@ -204,7 +234,10 @@ def format_index(index: LogIndex) -> str:
         lines.append(f"- **Started**: {index.started}")
     lines.append(f"- **Total lines**: {index.total_lines:,}")
     lines.append(f"- **Tasks**: {started} started, {completed} completed, {failed} failed")
-    lines.append(f"- **Claude calls**: {len(index.claude_calls)} (${total_cost:.2f} total, {total_input:,} in / {total_output:,} out)")
+    lines.append(
+        f"- **Claude calls**: {len(index.claude_calls)} "
+        f"(${total_cost:.2f} total, {total_input:,} in / {total_output:,} out)"
+    )
     lines.append(f"- **Commits**: {len(index.commits)}")
     lines.append(f"- **Errors**: {len(index.errors)}")
     lines.append("")
@@ -216,8 +249,10 @@ def format_index(index: LogIndex) -> str:
         lines.append("| Line | Time | Event | ID | Description |")
         lines.append("|-----:|------|-------|-------|-------------|")
         for t in index.tasks:
-            event_icon = {'START': '>', 'COMPLETED': '+', 'FAILED': 'X'}.get(t.event, '?')
-            lines.append(f"| {t.line} | {t.time[:8]} | {event_icon} {t.event} | {t.task_id} | {t.description} |")
+            event_icon = {"START": ">", "COMPLETED": "+", "FAILED": "X"}.get(t.event, "?")
+            lines.append(
+                f"| {t.line} | {t.time[:8]} | {event_icon} {t.event} | {t.task_id} | {t.description} |"
+            )
         lines.append("")
 
     # Errors - summarized view
@@ -226,9 +261,19 @@ def format_index(index: LogIndex) -> str:
         lines.append("")
 
         # Separate build failures (non-zero return code) from other errors
-        build_failures = [e for e in index.errors if e.description.startswith('Non-zero return code')]
-        task_failures = [e for e in index.errors if 'Verification failed' in e.description or 'Task failed' in e.description]
-        compiler_errors = [e for e in index.errors if e.description not in [b.description for b in build_failures + task_failures]]
+        build_failures = [
+            e for e in index.errors if e.description.startswith("Non-zero return code")
+        ]
+        task_failures = [
+            e
+            for e in index.errors
+            if "Verification failed" in e.description or "Task failed" in e.description
+        ]
+        compiler_errors = [
+            e
+            for e in index.errors
+            if e.description not in [b.description for b in build_failures + task_failures]
+        ]
 
         # Task failures (always show)
         if task_failures:
@@ -242,21 +287,27 @@ def format_index(index: LogIndex) -> str:
         if build_failures:
             lines.append("### Build Failures")
             lines.append("")
-            lines.append(f"**{len(build_failures)} build failure(s)** with {len(compiler_errors)} compiler errors")
+            lines.append(
+                f"**{len(build_failures)} build failure(s)** with {len(compiler_errors)} compiler errors"
+            )
             lines.append("")
 
             # Group errors by build failure (errors between consecutive build failures)
             prev_line = 0
-            for i, bf in enumerate(build_failures):
+            for bf in build_failures:
                 # Find compiler errors between prev_line and this build failure
                 errors_in_build = [e for e in compiler_errors if prev_line < e.line <= bf.line]
                 if errors_in_build:
                     # Show first 5 unique error types
                     unique_errors = []
-                    seen = set()
+                    seen: set[str] = set()
                     for e in errors_in_build:
                         # Extract error code (e.g., C2819) for dedup
-                        key = e.description.split(':')[0] if ':' in e.description else e.description[:20]
+                        key = (
+                            e.description.split(":")[0]
+                            if ":" in e.description
+                            else e.description[:20]
+                        )
                         if key not in seen:
                             seen.add(key)
                             unique_errors.append(e)
@@ -282,7 +333,7 @@ def format_index(index: LogIndex) -> str:
             error_counts: dict[str, int] = {}
             for e in compiler_errors:
                 # Extract error code
-                code = e.description.split(':')[0] if ':' in e.description else 'other'
+                code = e.description.split(":")[0] if ":" in e.description else "other"
                 error_counts[code] = error_counts.get(code, 0) + 1
 
             for code, count in sorted(error_counts.items(), key=lambda x: -x[1])[:15]:
@@ -297,28 +348,31 @@ def format_index(index: LogIndex) -> str:
         lines.append("")
         lines.append("| Line | Message |")
         lines.append("|-----:|---------|")
-        for c in index.commits:
-            lines.append(f"| {c.line} | {c.message} |")
+        for commit in index.commits:
+            lines.append(f"| {commit.line} | {commit.message} |")
         lines.append("")
 
     # Claude calls summary by model
     if index.claude_calls:
         lines.append("## Claude Calls by Model")
         lines.append("")
-        model_stats: dict[str, dict] = {}
-        for c in index.claude_calls:
-            model = c.model or 'unknown'
+        model_stats: dict[str, dict[str, int | float]] = {}
+        for call in index.claude_calls:
+            model = call.model or "unknown"
             if model not in model_stats:
-                model_stats[model] = {'count': 0, 'cost': 0.0, 'input': 0, 'output': 0}
-            model_stats[model]['count'] += 1
-            model_stats[model]['cost'] += c.cost or 0
-            model_stats[model]['input'] += c.input_tokens or 0
-            model_stats[model]['output'] += c.output_tokens or 0
+                model_stats[model] = {"count": 0, "cost": 0.0, "input": 0, "output": 0}
+            model_stats[model]["count"] += 1
+            model_stats[model]["cost"] += call.cost or 0
+            model_stats[model]["input"] += call.input_tokens or 0
+            model_stats[model]["output"] += call.output_tokens or 0
 
         lines.append("| Model | Calls | Cost | Input | Output |")
         lines.append("|-------|------:|-----:|------:|-------:|")
         for model, stats in sorted(model_stats.items()):
-            lines.append(f"| {model} | {stats['count']} | ${stats['cost']:.2f} | {stats['input']:,} | {stats['output']:,} |")
+            lines.append(
+                f"| {model} | {stats['count']} | ${stats['cost']:.2f} | "
+                f"{stats['input']:,} | {stats['output']:,} |"
+            )
         lines.append("")
 
     # Sections (table of contents)
@@ -333,34 +387,45 @@ def format_index(index: LogIndex) -> str:
     return "\n".join(lines)
 
 
-def main():
-    if len(sys.argv) < 2:
+def run_index(project_root: Path, log_path_arg: str | None) -> int:
+    """Run the log indexer.
+
+    Args:
+        project_root: Project root directory
+        log_path_arg: Optional path to specific log file (None = most recent)
+
+    Returns:
+        Exit code (0 = success, 1 = error)
+    """
+    if log_path_arg:
+        log_path = Path(log_path_arg)
+        if not log_path.is_absolute():
+            log_path = Path.cwd() / log_path
+    else:
         # Find most recent log
-        log_dir = Path(__file__).parent / "logs"
+        log_dir = get_log_dir(project_root)
         logs = sorted(log_dir.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)
+        # Filter out index files
+        logs = [log for log in logs if not log.name.endswith(".index.md")]
         if not logs:
-            print("No log files found", file=sys.stderr)
-            sys.exit(1)
+            print("epic: no log files found", file=sys.stderr)
+            return 1
         log_path = logs[0]
         print(f"Indexing most recent log: {log_path.name}", file=sys.stderr)
-    else:
-        log_path = Path(sys.argv[1])
 
     if not log_path.exists():
-        print(f"Log file not found: {log_path}", file=sys.stderr)
-        sys.exit(1)
+        print(f"epic: log file not found: {log_path}", file=sys.stderr)
+        return 1
 
     index = parse_log(log_path)
     output = format_index(index)
 
     # Write index file
-    index_path = log_path.with_suffix('.index.md')
-    index_path.write_text(output, encoding='utf-8')
+    index_path = log_path.with_suffix(".index.md")
+    index_path.write_text(output, encoding="utf-8")
     print(f"Index written to: {index_path}", file=sys.stderr)
 
     # Also print to stdout
     print(output)
 
-
-if __name__ == '__main__':
-    main()
+    return 0
