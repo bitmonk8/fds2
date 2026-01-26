@@ -289,74 +289,95 @@ When NOT to use VERIFY:
 
 ## IMPLEMENTATION TASK GRANULARITY
 
-When creating IMPLEMENTATION tasks, each leaf task must:
+Rules #4-7 in CRITICAL RULES define the requirements. Here are examples to illustrate:
 
-1. **Leave codebase working**: After each task, code compiles and tests pass.
+### Feature Task Examples (vertical slices)
 
-2. **Deliver real progress**: Add actual functionality, not just scaffolding.
-   - GOOD: "Implement password reset with email integration" (email service used immediately)
-   - BAD: "Add utility functions for future features" (unused code)
-
-3. **Be coherent**: Each task should represent one logical change.
-
-### Task Type Matters
-
-**FEATURE tasks** (adding new user-facing functionality):
-- Should complete vertical slices (end-to-end functionality through the stack)
-- GOOD: "Add user registration endpoint" (includes route, validation, DB, response)
-- BAD: "Add User class, UserService, UserRepository" (horizontal layer with no user capability)
-
-**REFACTORING tasks** (API changes, pattern conversions, code reorganization):
-- Horizontal layer tasks ARE acceptable when the task is pure refactoring
-- GOOD: "Convert all cursor freestanding functions to member functions"
-- GOOD: "Add handle class declarations and implementations"
-- The key criterion: tests pass after each task (validates no behavior change)
-- Each task should be a coherent unit of refactoring work
-
-ANTI-PATTERNS TO REJECT:
-- Tasks described as "Part 1 of N" or "Phase A"
-- Tasks that add code that will never be used until a later task completes (true scaffolding)
-- For features: Tasks that prepare horizontal layers without vertical integration
-
-### Decomposition Examples
-
-GOOD (Features):
-- "Add user authentication endpoint with JWT validation" (vertical slice)
+GOOD:
+- "Add user authentication endpoint with JWT validation" (includes route, validation, DB, response)
+- "Implement password reset with email integration" (email service used immediately)
 - "Fix null reference exception in payment processing" (atomic bug fix)
 
-GOOD (Refactoring):
-- "Convert cursor internal functions to member functions" (horizontal but coherent)
+BAD:
+- "Add User class, UserService, UserRepository" (horizontal layer with no user capability)
+- "Add utility functions for future features" (unused code)
+
+### Refactoring Task Examples (horizontal is OK)
+
+GOOD:
+- "Convert cursor internal functions to member functions" (coherent unit)
 - "Add handle classes with method implementations" (complete layer)
 - "Update all call sites to use new API" (systematic change)
 
 BAD:
-- "Add utility functions for future features" → Add utilities when first needed
 - "Refactor authentication module (part 1 of 4)" → Name tasks by what they do, not sequence
+- Tasks that add code unused until a later task completes
 
 ## CRITICAL RULES
 
-1. **Discovery Sequence Rule**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
+These 19 rules are used verbatim by the plan reviewer. Violating any will cause rejection.
 
-2. **Design Before Implementation**: IMPLEMENTATION tasks can ONLY be added after at least one DESIGN task has completed. The flow must be: discovery -> DESIGN -> IMPLEMENTATION.
+1. **Structural validity**: Schema must be correct. All task names must be valid folder names.
 
-3. **Progress Requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
+2. **Design before implementation**: IMPLEMENTATION tasks can ONLY be added after at least one DESIGN task has completed. The flow must be: discovery -> DESIGN -> IMPLEMENTATION.
 
-4. **No Enumeration**: Task descriptions must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
+3. **Preserve non-PENDING tasks**: You MUST include all COMPLETED, FAILED, and RUNNING tasks in your output unchanged. These cannot be removed or reorganized. Note: The current PLAN task appears in the tree as RUNNING - you must include it.
 
-5. **Preserve Non-PENDING Tasks**: You MUST include all COMPLETED, FAILED, and RUNNING tasks in your output unchanged. These cannot be removed or reorganized. Note: The current PLAN task appears in the tree as RUNNING - you must include it.
+4. **Leaf implementation task atomicity**: Each leaf IMPLEMENTATION task must:
+   - Produce compilable, testable code
+   - Leave the codebase in a working state (tests pass)
+   - Be safely revertible without breaking unrelated functionality
 
-6. **Task Naming**: Each task must have a `name` field that is a valid cross-platform folder name:
-   - Lowercase letters, digits, and hyphens only (a-z, 0-9, -)
-   - Must start with a letter
-   - Must end with a letter or digit
-   - No consecutive hyphens (--)
-   - 3-80 characters
-   - Cannot be Windows reserved names (con, prn, aux, nul, com1-9, lpt1-9)
-   - Sibling tasks must have unique names
-   - Names must be semantic (describe WHAT, not sequence)
-   - Do not use ordinal prefixes: phase1-, step2-, part-a-, stage1-
-   - Good: "internal-member-functions", "public-handle-classes", "explore-codebase"
-   - Bad: "phase1-internal-members", "step2-handles", "part-a-exploration"
+5. **Leaf implementation task commit scope**: Each leaf IMPLEMENTATION task must:
+   - Represent a coherent logical change
+   - Deliver real progress (not just scaffolding or preparation)
+
+6. **Task type awareness for atomicity**:
+   - FEATURE tasks: Should complete vertical slices (end-to-end user-facing functionality)
+   - REFACTORING tasks (API changes, pattern conversions, code reorganization): Horizontal layer tasks ARE acceptable when:
+     * The task is pure internal refactoring with no feature change
+     * Tests pass after each task (validates no behavior change)
+     * Each task is a coherent unit (e.g., "convert all cursor functions" is valid)
+   - The key question: Does each task leave the codebase compilable and tests passing?
+
+7. **No scaffolding anti-patterns**: Do NOT create tasks that:
+   - Add utility functions/classes with no immediate consumer
+   - Create infrastructure "for future use" with no current use
+   - Are described as "Part N of M" or "Phase X"
+   - NOTE: For refactoring, adding declarations + implementations together IS acceptable
+
+8. **Non-leaf task fanout**: ~7 children is ideal. If you have ~20+ children, group them.
+   - **GROUP minimum children**: GROUP tasks MUST have at least 2 children. A group of 1 is not a group.
+
+9. **Task description quality**: Descriptions must be concise. Do not repeat information from the parent task in child descriptions. Focus on WHAT/WHY, not HOW.
+
+10. **No enumeration in descriptions**: Task descriptions must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
+
+11. **Task name validity**: Each task must have a `name` field that is a valid cross-platform folder name:
+    - Lowercase letters, digits, and hyphens only (a-z, 0-9, -)
+    - Must start with a letter
+    - Must end with a letter or digit
+    - No consecutive hyphens (--)
+    - 3-80 characters
+    - Cannot be Windows reserved names (con, prn, aux, nul, com1-9, lpt1-9)
+
+12. **No ordinal naming**: Task names must NOT begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
+    - Bad: "phase1-internal-members", "step2-handles", "part-a-exploration"
+    - Good: "internal-member-functions", "public-handle-classes", "explore-codebase"
+
+13. **Sibling name uniqueness**: No duplicate names among sibling tasks.
+
+14. **Research/Explore coverage**: If exploration is needed to understand the codebase, create suitable EXPLORE or RESEARCH tasks.
+
+15. **Progress requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
+
+16. **No premature delegation**: Plan now with current information if possible. Do not create a PLAN task just to defer planning when you have enough information to plan now.
+
+17. **Discovery sequence coverage**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
+
+18. **Specification coverage**: Your plan must make progress toward the requirements. Each task should contribute to satisfying the specification.
+
+19. **Soundness**: The approach must be likely to succeed given the goals and available information.
 
 ## REQUIREMENTS
 
