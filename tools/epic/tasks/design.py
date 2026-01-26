@@ -28,15 +28,10 @@ class DesignTask(DiscoveryTask):
     document_title = "Design"
     structure_markers = ("## Approach", "# Design")
 
-    # NO tools - pure reasoning over provided requirements and findings
-    # DESIGN tasks must not read source code; that's EXPLORE's job
-    execute_allowed_tools: list[str] = []
-    # Verification uses no tools (inherited default)
-
-    # Use "default" permission mode so SDK respects allowed_tools=[]
-    # "bypassPermissions" ignores allowed_tools, allowing tool use despite []
-    execute_permission_mode: str = "default"
-    verify_permission_mode: str = "default"
+    @property
+    def allowed_tools(self) -> list[str]:
+        """No tools - pure reasoning over provided requirements and findings."""
+        return []
 
     def _get_output_format(self) -> dict[str, Any]:
         """Get JSON schema for design structured output."""

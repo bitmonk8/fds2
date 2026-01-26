@@ -26,15 +26,14 @@ class ResearchTask(DiscoveryTask):
     document_title = "Findings"
     structure_markers = ("## Summary", "# Findings")
 
-    # Web research tools only - no codebase access
-    # Perplexity for AI-powered research, WebSearch for broader search, WebFetch for fetching pages
-    # Note: Preceding discovery task output is injected into the prompt via get_visible_context()
-    execute_allowed_tools = [
-        "mcp__perplexity-ask__perplexity_ask",
-        "WebSearch",
-        "WebFetch",
-    ]
-    # Verification uses no tools (inherited default)
+    @property
+    def allowed_tools(self) -> list[str]:
+        """Web research tools only - no codebase access."""
+        return [
+            "mcp__perplexity-ask__perplexity_ask",
+            "WebSearch",
+            "WebFetch",
+        ]
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for research session."""
@@ -97,10 +96,11 @@ Begin research now."""
             verification_prompt = self._build_verification_prompt(output)
 
             # Ask agent to review with ResearchVerificationResult schema
+            # Verification uses no tools - pure reasoning over provided output
             async with self.agent_factory.create_agent(
                 model=self.verification_model,
                 output_format=get_output_format(ResearchVerificationResult),
-                allowed_tools=self.verify_allowed_tools,
+                allowed_tools=[],
             ) as agent:
                 result = await agent.query(verification_prompt)
 

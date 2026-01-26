@@ -9,11 +9,11 @@ Discovery tasks share a common execution pattern:
 
 This base class extracts the common logic, requiring subclasses to define:
 - execute_model: Which model to use for execution
-- verify_model: Which model to use for verification
+- verification_model: Which model to use for verification
 - document_type: Which document type to produce
+- allowed_tools: Which tools the execution agent can use
 - _build_execute_prompt(): How to build the execution prompt
 - _build_verification_prompt(): How to build the verification prompt
-- _format_output(): How to format raw output into document
 """
 
 from __future__ import annotations
@@ -35,12 +35,11 @@ class DiscoveryTask(BaseTask):
     - verification_model: str - Model shorthand for verification
     - document_type: str - DocumentType constant (NEW_FINDINGS or NEW_DESIGN)
     - task_verb: str - Verb for activity messages (e.g., "Exploring", "Researching")
-    - document_title: str - Title prefix for document (e.g., "Findings", "Design")
-    - structure_markers: tuple[str, ...] - Markers indicating proper structure
+    - allowed_tools: list[str] - Tools available during execution (abstract property)
 
     Subclasses may override:
-    - execute_allowed_tools: Tools available during execution (None = all tools)
-    - verify_allowed_tools: Tools available during verification (default: no tools)
+    - document_title: str - Title prefix for document (default: "Findings")
+    - structure_markers: tuple[str, ...] - Markers indicating proper structure
     - _get_output_format(): JSON schema for structured output
     - _format_structured_output(): Convert structured output to document
     """
@@ -53,16 +52,15 @@ class DiscoveryTask(BaseTask):
     document_title: str = "Findings"  # Default for most discovery tasks
     structure_markers: tuple[str, ...] = ("## Summary", "# Findings")
 
-    # Tool permissions - subclasses override as needed
-    # None = use default (all tools), [] = no tools, [...] = specific tools only
-    execute_allowed_tools: list[str] | None = None
-    verify_allowed_tools: list[str] | None = []  # Default: no tools for verification
+    @property
+    @abstractmethod
+    def allowed_tools(self) -> list[str]:
+        """Tools available during execution. Subclasses must override.
 
-    # Permission modes - subclasses override as needed
-    # Use "default" when allowed_tools=[] must be respected (bypassPermissions ignores it)
-    # Use None to inherit factory default (bypassPermissions)
-    execute_permission_mode: str | None = None
-    verify_permission_mode: str | None = None  # Default: inherit from factory
+        Returns:
+            List of tool names. Use [] for no tools.
+        """
+        pass
 
     async def execute(self) -> TaskExecutionResult:
         """Execute discovery task.
@@ -88,16 +86,11 @@ class DiscoveryTask(BaseTask):
             prompt = self._build_execute_prompt(requirements, visible_docs)
 
             # Execute session with structured output
-            # Pass permission_mode only if explicitly set (None = use factory default)
-            create_kwargs: dict[str, Any] = {
-                "model": self.execute_model,
-                "output_format": self._get_output_format(),
-                "allowed_tools": self.execute_allowed_tools,
-            }
-            if self.execute_permission_mode is not None:
-                create_kwargs["permission_mode"] = self.execute_permission_mode
-
-            async with self.agent_factory.create_agent(**create_kwargs) as agent:
+            async with self.agent_factory.create_agent(
+                model=self.execute_model,
+                output_format=self._get_output_format(),
+                allowed_tools=self.allowed_tools,
+            ) as agent:
                 result = await agent.query(prompt)
 
             # Emit structured output event for logging/display
@@ -143,6 +136,8 @@ class DiscoveryTask(BaseTask):
     async def verify(self) -> tuple[bool, str | None]:
         """Verify output is useful and complete using structured output.
 
+        Verification uses no tools - pure reasoning over the produced document.
+
         Returns (success, error_message).
         """
         try:
@@ -157,18 +152,12 @@ class DiscoveryTask(BaseTask):
             # Build verification prompt
             verification_prompt = self._build_verification_prompt(output)
 
-            # Ask agent to review with structured output (fresh session for objective evaluation)
-            # Verification agents have no tools - pure reasoning over provided output
-            # Pass permission_mode only if explicitly set (None = use factory default)
-            verify_kwargs: dict[str, Any] = {
-                "model": self.verification_model,
-                "output_format": get_output_format(VerificationResult),
-                "allowed_tools": self.verify_allowed_tools,
-            }
-            if self.verify_permission_mode is not None:
-                verify_kwargs["permission_mode"] = self.verify_permission_mode
-
-            async with self.agent_factory.create_agent(**verify_kwargs) as agent:
+            # Fresh session for objective evaluation - no tools, just reasoning
+            async with self.agent_factory.create_agent(
+                model=self.verification_model,
+                output_format=get_output_format(VerificationResult),
+                allowed_tools=[],
+            ) as agent:
                 result = await agent.query(verification_prompt)
 
             # Parse structured verification result

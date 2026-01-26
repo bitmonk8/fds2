@@ -22,9 +22,10 @@ class ExploreTask(DiscoveryTask):
     document_title = "Findings"
     structure_markers = ("## Summary", "# Findings")
 
-    # Read-only tools for codebase exploration - no editing allowed
-    execute_allowed_tools = ["Read", "Glob", "Grep", "LSP", "Task"]
-    # Verification uses no tools (inherited default)
+    @property
+    def allowed_tools(self) -> list[str]:
+        """Read-only tools for codebase exploration - no editing allowed."""
+        return ["Read", "Glob", "Grep", "LSP", "Task"]
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for exploration session."""

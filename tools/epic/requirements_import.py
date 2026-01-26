@@ -222,6 +222,39 @@ def cleanup_git_state(
     return deleted_branch, warnings
 
 
+def _delete_with_retry(path: Path, is_dir: bool, max_retries: int = 3) -> str | None:
+    """Delete a file or directory with retries for locked files (Windows).
+
+    Args:
+        path: Path to delete.
+        is_dir: True if path is a directory.
+        max_retries: Number of retry attempts.
+
+    Returns:
+        Error message string if deletion failed after all retries, None on success.
+    """
+    import time
+
+    last_error = None
+    for attempt in range(max_retries):
+        try:
+            if is_dir:
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            return None  # Success
+        except PermissionError as e:
+            # WinError 32: file in use - retry after short delay
+            last_error = e
+            if attempt < max_retries - 1:
+                time.sleep(0.1 * (attempt + 1))  # 100ms, 200ms, 300ms
+        except Exception as e:
+            # Other errors - don't retry
+            return f"Failed to delete {path}: {e}"
+
+    return f"Failed to delete {path}: {last_error}"
+
+
 def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> list[str]:
     """Clean up .epic/ directory, preserving the local/ subdirectory.
 
@@ -238,6 +271,7 @@ def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> l
         return warnings
 
     # Preserve the local/ directory (contains logs, screenshots, etc.)
+    # Also preserve legacy 'logs' directory if it exists and is locked
     preserve_dirs = {"local"}
 
     # Delete everything except preserved directories and the preserve_file
@@ -245,18 +279,16 @@ def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> l
         if item.is_dir():
             if item.name in preserve_dirs:
                 continue
-            try:
-                shutil.rmtree(item)
-            except Exception as e:
-                warnings.append(f"Failed to delete {item}: {e}")
+            error = _delete_with_retry(item, is_dir=True)
+            if error:
+                warnings.append(error)
         else:
             # Skip deletion if this is the file we need to preserve
             if preserve_file is not None and paths_equal(item, preserve_file):
                 continue
-            try:
-                item.unlink()
-            except Exception as e:
-                warnings.append(f"Failed to delete {item}: {e}")
+            error = _delete_with_retry(item, is_dir=False)
+            if error:
+                warnings.append(error)
 
     return warnings
 

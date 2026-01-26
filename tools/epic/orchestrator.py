@@ -674,8 +674,21 @@ class Orchestrator:
 
         If failed task has no findings, retry it up to MAX_TASK_RETRY times.
         Otherwise, create a PLAN task to reassess the situation.
+
+        EXCEPTION: Initial discovery tasks (explore-codebase, research-external) at root
+        level are foundational. Their failure is fatal - cannot proceed without them.
         """
         MAX_TASK_RETRY = 3
+
+        # Initial discovery tasks at root level are fatal on failure
+        # These provide foundational context - cannot plan without them
+        is_root_child = failed_task.parent_id == state.root_task_id
+        is_initial_discovery = failed_task.name in ("explore-codebase", "research-external")
+        if is_root_child and is_initial_discovery:
+            raise OrchestratorError(
+                f"Initial discovery task '{failed_task.name}' failed: {error_message}. "
+                f"Cannot proceed without foundational context from initial exploration/research."
+            )
 
         # Check if task produced any findings to inform replanning
         has_findings = has_new_findings(self.project_root, state, failed_task)

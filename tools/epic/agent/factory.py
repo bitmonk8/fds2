@@ -41,7 +41,7 @@ class AgentFactory:
         metrics: AgentMetrics,
         events: AgentEvents,
         default_model: str | None = None,
-        default_permission_mode: str = "bypassPermissions",
+        default_permission_mode: str = "default",
         default_allowed_tools: list[str] | None = None,
         on_metrics_updated: "Callable[[], None] | None" = None,
     ):

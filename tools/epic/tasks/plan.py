@@ -374,12 +374,9 @@ class PlanTask(BaseTask):
             prompt = self._build_verification_prompt(plan_output, context)
 
             # Independent Opus review with structured output (no tools - pure reasoning)
-            # Use "default" permission mode so SDK respects allowed_tools=[]
-            # "bypassPermissions" ignores allowed_tools, allowing tool use despite []
             async with self.agent_factory.create_agent(
                 model="opus",
                 allowed_tools=[],
-                permission_mode="default",
                 output_format=get_output_format(VerificationResult),
             ) as agent:
                 result = await agent.query(prompt)
@@ -469,13 +466,10 @@ class PlanTask(BaseTask):
         prompt = self._build_planner_prompt(context)
 
         # No tools - PLAN tasks reason over provided context only
-        # Use "default" permission mode so SDK respects allowed_tools=[]
-        # "bypassPermissions" ignores allowed_tools, allowing tool use despite []
         async with self.agent_factory.create_agent(
             model="opus",
             output_format=get_output_format(PlannerOutput),
             allowed_tools=[],
-            permission_mode="default",
         ) as agent:
             structured_output = await agent.query(prompt)
 
