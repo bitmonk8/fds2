@@ -207,6 +207,42 @@ These types are not exposed in the public API but are fully defined in internal 
 3. Remove freestanding function declarations from headers
 4. Update all call sites to use member syntax: `mc->sibling(1)` instead of `cursor_sibling(mc, 1)`
 
+**CRITICAL: Namespace Handling for Member Function Definitions**
+
+The internal types (`cursor`, `txn`, `db`) are defined in `namespace fds`, NOT `namespace fds::internal`:
+```cpp
+namespace fds {
+    struct cursor { ... };  // cursor is in fds::, NOT fds::internal::
+}
+```
+
+The *current* freestanding functions are declared/defined in `namespace fds::internal`:
+```cpp
+namespace fds::internal {
+    void cursor_pop(fds::cursor *mc) { ... }  // current freestanding function
+}
+```
+
+When converting to member functions, you MUST NOT define member functions inside `namespace fds::internal`:
+```cpp
+// WRONG - causes error C2888: symbol cannot be defined within namespace 'internal'
+namespace fds::internal {
+    void fds::cursor::pop() { ... }  // ERROR: cursor is not in fds::internal
+}
+
+// CORRECT - use fully qualified name outside namespace blocks
+void fds::cursor::pop() {
+    // implementation using 'this' instead of 'mc' parameter
+}
+
+// ALSO CORRECT - define inside namespace fds only
+namespace fds {
+    void cursor::pop() { ... }
+}
+```
+
+Summary: Close the `namespace fds::internal { }` block before defining member functions for `fds::cursor`, `fds::txn`, or `fds::db`.
+
 **Special Cases**:
 - Functions taking two instances of the same type (e.g., `cursor_shadow(fds::txn *src, fds::txn *dst)`) should make the first parameter implicit: `src->cursor_shadow(dst)`
 - Functions not following the naming pattern stay as freestanding functions
