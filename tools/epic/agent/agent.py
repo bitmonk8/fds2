@@ -1,6 +1,7 @@
 """Agent wrapping ClaudeSDKClient for multi-turn conversations."""
 
 import asyncio
+import json
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -133,14 +134,19 @@ class Agent:
                 "No output_format configured. Create agent with output_format parameter."
             )
 
-        _, structured_output, _ = await self._execute_with_metrics(
+        result_text, structured_output, _ = await self._execute_with_metrics(
             prompt,
             operation_name="query",
             extract_structured=True,
         )
 
         if not structured_output:
-            raise RuntimeError("Structured output not provided by SDK")
+            # Provide diagnostic context for debugging
+            preview = result_text[:500] if result_text else "(empty)"
+            raise RuntimeError(
+                f"Structured output not provided by SDK (fallback parsing also failed). "
+                f"Response preview: {preview}"
+            )
 
         return structured_output
 
@@ -312,7 +318,61 @@ class Agent:
                 ):
                     structured_output = message.structured_output
 
+        # Fallback: if SDK didn't populate structured_output but we have response text,
+        # try to parse it as JSON. This handles SDK edge cases where json_schema mode
+        # returns valid JSON but doesn't populate structured_output.
+        if extract_structured and not structured_output and full_result.strip():
+            structured_output = self._try_parse_json_fallback(full_result)
+
         return full_result, structured_output, metrics
+
+    def _try_parse_json_fallback(self, text: str) -> dict[str, Any] | None:
+        """Attempt to parse response text as JSON when SDK structured_output is None.
+
+        Args:
+            text: Response text to parse
+
+        Returns:
+            Parsed JSON dict if successful, None otherwise
+        """
+        text = text.strip()
+
+        # Try direct parse first (text is pure JSON)
+        try:
+            result = json.loads(text)
+            if isinstance(result, dict):
+                self._config.events.log_message(
+                    "WARNING",
+                    "SDK structured_output was None; used fallback JSON parsing",
+                )
+                return result
+        except json.JSONDecodeError:
+            pass
+
+        # Try extracting JSON from markdown code block (case-insensitive)
+        text_lower = text.lower()
+        if "```json" in text_lower:
+            start = text_lower.find("```json") + 7
+            end = text_lower.find("```", start)
+            if end > start:
+                try:
+                    result = json.loads(text[start:end].strip())
+                    if isinstance(result, dict):
+                        self._config.events.log_message(
+                            "WARNING",
+                            "SDK structured_output was None; extracted JSON from code block",
+                        )
+                        return result
+                except json.JSONDecodeError:
+                    pass
+
+        # Log failure for debugging
+        preview = text[:200] + "..." if len(text) > 200 else text
+        self._config.events.log_message(
+            "WARNING",
+            f"Fallback JSON parsing failed. Response preview: {preview}",
+        )
+        return None
 
     async def _retry_with_backoff(self, operation, operation_name: str) -> Any:
         """Execute operation with exponential backoff retry.
