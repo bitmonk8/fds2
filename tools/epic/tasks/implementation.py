@@ -292,7 +292,16 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - Focus on analysis and planning only
 - The orchestrator will handle all project-level verification
 
-Be precise and actionable."""
+RESPONSE FORMAT:
+Return your analysis using the StructuredOutput tool with ALL required fields:
+- files_to_modify: ["path/to/file1.cpp", "path/to/file2.h", ...]
+- changes: ["Description of change 1", "Description of change 2", ...]
+- order_of_operations: ["Step 1: ...", "Step 2: ...", ...]
+- edge_cases: ["Edge case 1", "Edge case 2", ...]
+- requirement_mapping: "How each requirement maps to implementation"
+- scope_findings: "Any granularity violations found" (optional, null if none)
+
+CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
         async with self.agent_factory.create_agent(
             model="sonnet",
@@ -329,7 +338,14 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator will handle all project-level verification
 
 If you discover something unexpected during implementation that affects
-the plan or design, include it in the discoveries field."""
+the plan or design, include it in the discoveries field.
+
+RESPONSE FORMAT:
+Return your result using the StructuredOutput tool with these fields:
+- implementation_summary: "Brief summary of changes made"
+- discoveries: "Any unexpected findings" (optional, null if none)
+
+CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
         async with self.agent_factory.create_agent(
             model="sonnet",
@@ -519,7 +535,14 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - Focus on fixing the specific issues identified
 - The orchestrator will handle re-verification
 
-After fixing, summarize what was changed."""
+RESPONSE FORMAT:
+Return your result using the StructuredOutput tool with these fields:
+- files_modified: ["path/to/file1.cpp", ...]
+- issues_addressed: ["Issue 1 fixed by...", "Issue 2 fixed by...", ...]
+- changes_made: "Summary of all changes made"
+- confidence: "high", "medium", or "low"
+
+CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
         async with self.agent_factory.create_agent(
             model=model,
