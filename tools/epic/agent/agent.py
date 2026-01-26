@@ -95,7 +95,14 @@ class Agent:
         if self._config.model is not None:
             kwargs["model"] = self._config.model
         if self._config.allowed_tools is not None:
-            kwargs["allowed_tools"] = self._config.allowed_tools
+            # SDK bug workaround: empty list doesn't pass --allowedTools flag
+            # because `if []` is False. Use extra_args to explicitly pass it.
+            # See: claude-agent-sdk subprocess_cli.py line ~201
+            if len(self._config.allowed_tools) == 0:
+                existing_extra = kwargs.get("extra_args", {})
+                kwargs["extra_args"] = {**existing_extra, "allowedTools": ""}
+            else:
+                kwargs["allowed_tools"] = self._config.allowed_tools
         if self._config.max_turns is not None:
             kwargs["max_turns"] = self._config.max_turns
 
