@@ -56,6 +56,28 @@ Each task type uses specific Claude models optimized for its purpose:
 | Implementation | Sonnet | Opus | Cost-efficient coding, rigorous verification |
 | Plan | Opus | Opus | Critical planning decisions need strongest reasoning |
 
+### Tool Access by Phase
+
+Each phase has specific tool access based on its purpose:
+
+| Task Type | Phase | Tools | Rationale |
+|-----------|-------|-------|-----------|
+| **Explore** | Execute | Read, Glob, Grep, LSP, Task | Codebase navigation |
+| **Explore** | Verify | None | Pure reasoning over findings |
+| **Research** | Execute | Perplexity, WebSearch, WebFetch | External research |
+| **Research** | Verify | None | Pure reasoning over findings |
+| **Design** | Execute | None | Synthesize from provided context |
+| **Design** | Verify | None | Pure reasoning over design |
+| **Plan** | Execute | None | Reason over documents and tree |
+| **Plan** | Verify | None | Validate plan structure |
+| **Implementation** | Analysis | All tools | Read and analyze code |
+| **Implementation** | Execute | All tools | Make code changes |
+| **Implementation** | Verify | None | Reason over requirements vs code |
+| **Implementation** | Fix | All tools | Apply fixes |
+| **Implementation** | Commit | None | Generate commit message |
+
+**Critical**: Phases marked "None" use `allowed_tools=[]` to disable all tools. This ensures Claude returns structured JSON output instead of using tools and outputting text. The `tools=[]` option passes `--tools ""` to the CLI, which differs from `--allowedTools ""` (the latter only filters, doesn't disable base tools).
+
 **Implementation task model escalation**:
 
 The implementation task uses a verify/fix loop with model escalation:
