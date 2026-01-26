@@ -17,6 +17,8 @@ from .events import (
     ReplanCompletedEvent,
     ReplanStartedEvent,
     StateHydrateEvent,
+    StreamTextEvent,
+    StreamToolUseEvent,
     StructuredOutputEvent,
     SubPhaseCompletedEvent,
     SubPhaseStartedEvent,
@@ -90,6 +92,30 @@ def _format_structured_output_markdown(output_type: str, data: dict[str, Any]) -
             else:
                 lines.append(f"\n**{key.replace('_', ' ').title()}**: {value}")
         return "\n".join(lines) + "\n"
+
+
+def _format_tool_detail(tool_name: str, tool_input: dict[str, Any]) -> str:
+    """Format tool invocation for log file."""
+    if tool_name == "Read":
+        path = tool_input.get("file_path", "?")
+        return f"Read {path}"
+    elif tool_name == "Edit":
+        path = tool_input.get("file_path", "?")
+        return f"Edit {path}"
+    elif tool_name == "Write":
+        path = tool_input.get("file_path", "?")
+        return f"Write {path}"
+    elif tool_name == "Bash":
+        cmd = tool_input.get("command", "?")
+        return f"Bash: {cmd}"
+    elif tool_name == "Glob":
+        pattern = tool_input.get("pattern", "?")
+        return f"Glob: {pattern}"
+    elif tool_name == "Grep":
+        pattern = tool_input.get("pattern", "?")
+        return f"Grep: {pattern}"
+    else:
+        return tool_name
 
 
 def _get_file_handler() -> MarkdownFileHandler | None:
@@ -230,6 +256,16 @@ class LoggingEmitter(EventEmitter):
             formatted = _format_structured_output_markdown(event.output_type, event.data)
             _write_to_log(f"\n#### {event.output_type.title()} Output\n\n{formatted}\n")
 
+        elif isinstance(event, StreamToolUseEvent):
+            # Only log on "running" status to avoid duplicate entries (running + completed)
+            if event.status == "running":
+                detail = _format_tool_detail(event.tool_name, event.tool_input)
+                _write_to_log(f"- `{ts}` Tool: {detail}\n")
+
+        elif isinstance(event, StreamTextEvent):
+            # Accumulate streamed text - written inline without timestamp
+            _write_to_log(event.text)
+
         # Events that don't need logging:
-        # - StreamTextEvent, StreamToolUseEvent, StreamClearEvent (TUI only)
+        # - StreamClearEvent (TUI-only visual state)
         # - StateUpdatedEvent (internal state)
