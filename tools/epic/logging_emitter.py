@@ -114,6 +114,16 @@ def _format_tool_detail(tool_name: str, tool_input: dict[str, Any]) -> str:
     elif tool_name == "Grep":
         pattern = tool_input.get("pattern", "?")
         return f"Grep: {pattern}"
+    elif tool_name == "StructuredOutput":
+        # Log first 200 chars of JSON input to help debug structured output issues
+        import json
+
+        try:
+            json_str = json.dumps(tool_input)
+            preview = json_str[:200] + "..." if len(json_str) > 200 else json_str
+        except Exception:
+            preview = str(tool_input)[:200]
+        return f"StructuredOutput: {preview}"
     else:
         return tool_name
 
