@@ -1342,7 +1342,7 @@
       "type": "IMPLEMENTATION",
       "name": "db-remove-freestanding",
       "description": "Remove freestanding db function declarations and forwarding implementations from env.h",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
       "children": [],
       "verification_criteria": [
@@ -1352,7 +1352,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213705",
-      "updated_at": "2026-01-27T17:07:04.213706"
+      "updated_at": "2026-01-27T23:52:09.016828"
     },
     "2f430a51-b27f-492d-89f2-b23b6be62370": {
       "id": "2f430a51-b27f-492d-89f2-b23b6be62370",
@@ -4573,5 +4573,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T23:52:08.629679"
+  "updated_at": "2026-01-27T23:52:09.016832"
 }
