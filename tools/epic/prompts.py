@@ -310,6 +310,7 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
    - Simple atomic changes are valid: "rename function X", "move Y to new file", "add parameter to Z"
    - Each task must compile and pass tests
    - Smaller tasks are easier to review, debug, and revert
+   - Do NOT batch multiple independent changes into one IMPLEMENTATION task
 
 7. **No scaffolding anti-patterns**: Do NOT create tasks that:
    - Add utility functions/classes with no immediate consumer
@@ -318,6 +319,7 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
 
 8. **Non-leaf task fanout**: ~7 children is ideal. If you have ~20+ children, group them.
    - **GROUP minimum children**: GROUP tasks MUST have at least 2 children. A group of 1 is not a group.
+   - **GROUPs preserve granularity**: Use GROUPs to organize many fine-grained tasks, NOT to justify batching multiple changes into fewer coarse tasks. 20 functions to convert = GROUP with 20 single-function tasks, not 4 tasks each converting 5 functions.
 
 9. **Task description quality**: Descriptions must be concise. Do not repeat information from the parent task in child descriptions. Focus on WHAT/WHY, not HOW.
 
@@ -439,10 +441,9 @@ Review against ALL of the following criteria:
 5. **Leaf implementation task commit scope**: Each must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
-6. **Task granularity**: Prefer smaller tasks. If a task can be split, it should be.
-   - Simple atomic changes are valid: "rename function X", "move Y to new file", "add parameter to Z"
-   - Each task must compile and pass tests
-   - Smaller tasks are easier to review, debug, and revert
+6. **Task granularity (basic check)**: Tasks should be reasonably sized.
+   - Detailed granularity analysis is done in a separate phase
+   - Here, just flag obvious issues: tasks with 10+ items listed, or "all" language
 7. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
@@ -465,3 +466,58 @@ Review against ALL of the following criteria:
 
 Be strict but reasonable."""
 )
+
+PLAN_GRANULARITY_CHECK = """Review this plan specifically for task granularity issues.
+
+You are a granularity reviewer. Your ONLY job is to check whether IMPLEMENTATION tasks
+are properly decomposed into atomic units. Other aspects of the plan (structure, naming,
+discovery sequences, etc.) have already been verified.
+
+## WHAT TO CHECK
+
+Focus exclusively on IMPLEMENTATION tasks. For each one, check:
+
+1. **Batched Changes**: Does the task description list multiple independent changes?
+   - Red flags: commas separating items, "and" joining items, numbered lists
+   - Example BAD: "Convert foo, bar, baz to member functions"
+   - Example GOOD: "Convert foo to member function"
+
+2. **Broad Scope**: Does the task touch many unrelated things?
+   - Red flags: "all", "every", "multiple", affecting many files for different reasons
+   - Example BAD: "Update all cursor functions"
+   - Example GOOD: "Convert cursor_pop to member function"
+
+3. **Splittable Work**: Could the task be split into independent pieces that each compile?
+   - If converting N functions and each could be done separately, it should be N tasks
+   - If renaming N variables where each is independent, it should be N tasks
+
+## GRANULARITY PRINCIPLE
+
+**One logical change = One task**
+
+A "logical change" is the smallest unit that:
+- Compiles and passes tests on its own
+- Makes sense as a standalone commit
+- Can be reverted without affecting unrelated work
+
+When in doubt, prefer MORE granular tasks. It's better to have 20 tiny tasks under a
+GROUP than 5 medium tasks that bundle unrelated changes.
+
+## WHEN TO PASS
+
+- All IMPLEMENTATION tasks represent single atomic changes
+- No task descriptions contain lists of independent items
+- Tasks that mention multiple things do so because they're inherently coupled
+  (e.g., "Add struct X and its constructor" is fine if you can't have one without the other)
+
+## WHEN TO FAIL
+
+- Any IMPLEMENTATION task bundles multiple independent changes
+- A task could be split and the splits would each be valid commits
+- Task descriptions use enumeration patterns (comma lists, "and", bullets)
+
+## PROPOSED PLAN
+
+{plan}
+
+Review each IMPLEMENTATION task and report any granularity issues found."""

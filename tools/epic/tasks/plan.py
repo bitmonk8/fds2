@@ -6,8 +6,9 @@ Key responsibilities:
 1. Gather global context from .epic/ (full visibility exception)
 2. Invoke Claude Opus to produce desired task tree state
 3. Verify plan via independent Opus review
-4. Compute diff and apply changes to task tree
-5. Retry with feedback on verification failure (max 10 attempts)
+4. Check task granularity via dedicated review
+5. Compute diff and apply changes to task tree
+6. Retry with feedback on verification/granularity failure (max 10 attempts)
 
 Output format:
 - Planner outputs the desired state of children under the scope task
@@ -39,8 +40,14 @@ from ..documents import (
     get_global_documents,
     integrate_all_new_findings,
 )
-from ..prompts import PLAN_PLANNER, PLAN_VERIFICATION
-from ..schemas import PlannedTask, PlannerOutput, VerificationResult, get_output_format
+from ..prompts import PLAN_GRANULARITY_CHECK, PLAN_PLANNER, PLAN_VERIFICATION
+from ..schemas import (
+    GranularityCheckResult,
+    PlannedTask,
+    PlannerOutput,
+    VerificationResult,
+    get_output_format,
+)
 from ..state import Task, TaskStatus, TaskType
 from ..validation import validate_sibling_names_unique, validate_task_name
 from .base import BaseTask, TaskExecutionResult
@@ -261,7 +268,7 @@ class PlanTask(BaseTask):
         - documents_produced: False (PLAN tasks don't produce documents)
         - error_message: Error description if failed
 
-        Phases: [0] Planning, [1] Verifying
+        Phases: [0] Planning, [1] Verifying, [2] Granularity Check
         """
         try:
             self.emitter.activity_update(f"Planning: {self.task.description}")
@@ -302,6 +309,23 @@ class PlanTask(BaseTask):
 
                 if verified:
                     self._complete_phase(1, success=True)
+
+                    # Phase 2: Granularity check
+                    self._start_phase(2)
+                    granularity_ok, granularity_reason = await self._check_granularity(plan_output)
+
+                    if not granularity_ok:
+                        self._complete_phase(2, success=False)
+                        # Store rejection for retry context
+                        self.task.last_rejected_plan = plan_output.model_dump()
+                        self.task.last_rejection_reason = granularity_reason
+                        self.emitter.log_message(
+                            "WARNING", f"Plan granularity check failed: {granularity_reason}"
+                        )
+                        continue  # Retry planning
+
+                    self._complete_phase(2, success=True)
+
                     # Check for oscillation before applying
                     if self._is_oscillating(plan_output):
                         raise ConvergenceError(
@@ -389,6 +413,42 @@ class PlanTask(BaseTask):
 
         except Exception as e:
             return False, f"Verification failed: {e}"
+
+    async def _check_granularity(self, plan_output: PlannerOutput) -> tuple[bool, str | None]:
+        """Check plan granularity via dedicated review.
+
+        This check focuses specifically on whether IMPLEMENTATION tasks
+        are properly decomposed into atomic units, not batched.
+
+        Args:
+            plan_output: The plan to check.
+
+        Returns (success, rejection_reason).
+        """
+        try:
+            self.emitter.activity_update("Checking task granularity...")
+
+            # Build granularity check prompt
+            prompt = PLAN_GRANULARITY_CHECK.format(plan=plan_output.model_dump_json(indent=2))
+
+            # Use haiku for granularity check - it's a focused review task
+            async with self.agent_factory.create_agent(
+                model="haiku",
+                allowed_tools=[],
+                output_format=get_output_format(GranularityCheckResult),
+            ) as agent:
+                result = await agent.query(prompt)
+
+            # Parse structured result
+            check_result = GranularityCheckResult.model_validate(result)
+            if check_result.is_success():
+                return True, None
+            return False, check_result.get_message()
+
+        except Exception as e:
+            # Granularity check failure should not block - log and pass
+            self.emitter.log_message("WARNING", f"Granularity check error: {e}")
+            return True, None
 
     def get_visible_context(self) -> dict[str, str]:
         """Override: PLAN tasks have global visibility across .epic/.

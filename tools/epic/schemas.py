@@ -227,3 +227,41 @@ class ResearchVerificationResult(BaseModel):
     def get_message(self) -> str | None:
         """Get error message for insufficient status."""
         return self.message
+
+
+class GranularityIssue(BaseModel):
+    """A single granularity issue found in a task."""
+
+    task_name: str = Field(description="Name of the task with the issue")
+    issue_type: Literal["batched_changes", "broad_scope", "splittable"] = Field(
+        description="Type of granularity issue"
+    )
+    description: str = Field(description="What the issue is")
+    suggestion: str = Field(description="How to fix it")
+
+
+class GranularityCheckResult(BaseModel):
+    """Result of plan granularity check.
+
+    This check focuses specifically on task decomposition quality,
+    ensuring IMPLEMENTATION tasks are atomic and not batched.
+    """
+
+    verdict: Literal["PASS", "FAIL"] = Field(
+        description="PASS if granularity is acceptable, FAIL if tasks need splitting"
+    )
+    issues: list[GranularityIssue] = Field(
+        default_factory=list, description="List of granularity issues found"
+    )
+    summary: str = Field(description="Overall assessment of plan granularity")
+
+    def is_success(self) -> bool:
+        return self.verdict == "PASS"
+
+    def get_message(self) -> str:
+        if not self.issues:
+            return self.summary
+        issue_details = "\n".join(
+            f"- {i.task_name}: {i.description} -> {i.suggestion}" for i in self.issues
+        )
+        return f"{self.summary}\n\nIssues:\n{issue_details}"
