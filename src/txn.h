@@ -203,6 +203,22 @@ struct txn {
 	// dirty_list room: array size minus dirty pages visible to this txn.
 	// Includes ancestor txns' dirty pages not hidden by other txns' dirty/spilled pages.
 	unsigned int	mt_dirty_room;
+
+	// Public API member functions
+	int commit();
+	void abort();
+	void reset();
+	int renew();
+	db *db();
+	size_t id();
+
+	// Internal member functions
+	void end(unsigned mode);
+	int renew0();
+	int commit_inner();
+	void abort_inner();
+	void cursors_close(unsigned merge);
+	void dbis_update(int keep);
 };
 
 } // namespace fds
@@ -276,7 +292,7 @@ constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	//
  *============================================================================*/
 
 /*----------------------------------------------------------------------------
- * Public Transaction Functions (declared in fds.h, defined here for linking)
+ * Public Transaction Functions (declared in fds.h, defined in txn.cpp)
  *----------------------------------------------------------------------------*/
 
 namespace fds {
@@ -284,23 +300,9 @@ namespace fds {
 // Create a transaction for use with the environment
 int txn_begin(db *env, txn *parent, unsigned int flags, txn **ret);
 
-// Commit all operations of a transaction into the database
-int txn_commit(txn *txn);
-
-// Abandon all operations of the transaction instead of saving them
-void txn_abort(txn *txn);
-
-// Reset a read-only transaction (keeps handle for reuse with txn_renew)
-void txn_reset(txn *txn);
-
-// Renew a read-only transaction that was reset
-int txn_renew(txn *txn);
-
-// Return the transaction's fds::db environment handle
-db *txn_db(txn *txn);
-
-// Return the transaction's ID (snapshot ID for read txns, unique for write txns)
-size_t txn_id(txn *txn);
+// Public API wrappers are defined in txn.cpp (not inline here) to satisfy
+// the declarations in fds.h for code that only includes fds.h.
+// These are: txn_commit, txn_abort, txn_reset, txn_renew, txn_db, txn_id
 
 } // namespace fds
 
@@ -311,23 +313,23 @@ size_t txn_id(txn *txn);
 namespace fds::internal {
 
 // End a transaction (may be called twice for readonly txns: reset, then abort)
-void txn_end(fds::txn *txn, unsigned mode);
+inline void txn_end(fds::txn *txn, unsigned mode) { txn->end(mode); }
 
 // Common code for txn_begin() and txn_renew()
-int txn_renew0(fds::txn *txn);
+inline int txn_renew0(fds::txn *txn) { return txn->renew0(); }
 
 // Internal implementation of txn_commit()
-int txn_commit_inner(fds::txn *txn);
+inline int txn_commit_inner(fds::txn *txn) { return txn ? txn->commit_inner() : EINVAL; }
 
 // Internal implementation of txn_abort()
-void txn_abort_inner(fds::txn *txn);
+inline void txn_abort_inner(fds::txn *txn) { if (txn) txn->abort_inner(); }
 
 /*----------------------------------------------------------------------------
  * Database Handle Update Functions
  *----------------------------------------------------------------------------*/
 
 // Export or close DBI handles opened in this txn
-void dbis_update(fds::txn *txn, int keep);
+inline void dbis_update(fds::txn *txn, int keep) { txn->dbis_update(keep); }
 
 /*----------------------------------------------------------------------------
  * Cursor Management Functions (for transactions)
@@ -337,7 +339,7 @@ void dbis_update(fds::txn *txn, int keep);
 int cursor_shadow(fds::txn *src, fds::txn *dst);
 
 // Close this write txn's cursors, give parent txn's cursors back to parent
-void cursors_close(fds::txn *txn, unsigned merge);
+inline void cursors_close(fds::txn *txn, unsigned merge) { txn->cursors_close(merge); }
 
 } // namespace fds::internal
 
