@@ -1886,6 +1886,76 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 	return mc->get(key, data, op);
 }
 
+// Purpose: Cursor member function wrapper for put operation
+// Public: Store key/data pair using cursor
+// Internal: Forwards to freestanding cursor_put function
+int
+cursor::put(val *key, val *data, unsigned int flags)
+{
+	return cursor_put(this, key, data, flags);
+}
+
+// Purpose: Cursor member function wrapper for delete operation
+// Public: Delete current key/data pair using cursor
+// Internal: Forwards to freestanding cursor_del function
+int
+cursor::del(unsigned int flags)
+{
+	return cursor_del(this, flags);
+}
+
+// Purpose: Cursor member function wrapper for count operation
+// Public: Count duplicates at current cursor position
+// Internal: Forwards to freestanding cursor_count function
+int
+cursor::count(size_t *countp)
+{
+	return cursor_count(this, countp);
+}
+
+// Purpose: Cursor member function wrapper for close operation
+// Public: Close this cursor and free its resources
+// Internal: Forwards to freestanding cursor_close function
+#ifdef _WIN32
+#pragma push_macro("close")
+#undef close
+#endif
+void
+cursor::close()
+{
+	cursor_close(this);
+}
+#ifdef _WIN32
+#pragma pop_macro("close")
+#endif
+
+// Purpose: Cursor member function wrapper for renew operation
+// Public: Renew cursor for use in new read-only transaction
+// Internal: Forwards to freestanding cursor_renew function
+int
+cursor::renew(txn *t)
+{
+	return cursor_renew(t, this);
+}
+
+// Purpose: Cursor member function wrapper to get transaction handle
+// Public: Returns transaction associated with this cursor
+// Internal: Forwards to freestanding cursor_txn function
+txn*
+cursor::get_txn()
+{
+	return cursor_txn(this);
+}
+
+// Purpose: Cursor member function wrapper to get database handle
+// Public: Returns database ID associated with this cursor
+// Internal: Forwards to freestanding cursor_tid function
+tid
+cursor::get_tid()
+{
+	return cursor_tid(this);
+}
+
 } // namespace fds
 
 /*============================================================================

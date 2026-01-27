@@ -190,6 +190,20 @@ struct cursor {
 	int put_inner(fds::val *key, fds::val *data, unsigned int flags);
 	int del_inner(unsigned int flags);
 	int del0();
+	int put(fds::val *key, fds::val *data, unsigned int flags);
+	int del(unsigned int flags);
+	int count(size_t *countp);
+#ifdef _WIN32
+#pragma push_macro("close")
+#undef close
+#endif
+	void close();
+#ifdef _WIN32
+#pragma pop_macro("close")
+#endif
+	int renew(fds::txn *t);
+	fds::txn* get_txn();
+	fds::tid get_tid();
 };
 
 } // namespace fds

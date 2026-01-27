@@ -35,6 +35,7 @@ lib_sources = files(
   src_dir / 'copy.cpp',
   src_dir / 'core.cpp',
   src_dir / 'midl.cpp',
+  src_dir / 'fds.cpp',
 )
 
 lib_headers = files(

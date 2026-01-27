@@ -933,6 +933,57 @@ int  del(txn *txn, tid dbi, val *key, val *data);
 //     cursor - Address where the new cursor handle will be stored
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
+
+// Purpose: Non-owning handle wrapper for cursor pointers.
+// Public:
+//   Provides member function interface for cursor operations.
+//   Does not manage cursor lifetime - use cursor_open/cursor_close for that.
+//   Can be copied freely, compared, and tested for validity.
+class cursor_handle {
+	cursor* ptr_ = nullptr;
+
+	// Private constructor - only fds::cursor can create handles
+	explicit cursor_handle(cursor* p) : ptr_(p) {}
+
+	friend struct cursor;
+
+public:
+	// Default constructor creates null handle
+	cursor_handle() = default;
+
+	// Copy constructor and assignment
+	cursor_handle(const cursor_handle&) = default;
+	cursor_handle& operator=(const cursor_handle&) = default;
+
+	// Cursor operations
+	int get(val* key, val* data, CursorOp op);
+	int put(val* key, val* data, unsigned int flags);
+	int del(unsigned int flags);
+	int count(size_t* countp);
+#ifdef _WIN32
+#pragma push_macro("close")
+#undef close
+#endif
+	void close();
+#ifdef _WIN32
+#pragma pop_macro("close")
+#endif
+	int renew(txn* t);
+	txn* get_txn();
+	tid get_tid();
+
+	// Comparison operators
+	bool operator==(const cursor_handle& other) const { return ptr_ == other.ptr_; }
+	bool operator!=(const cursor_handle& other) const { return ptr_ != other.ptr_; }
+	bool operator<(const cursor_handle& other) const { return ptr_ < other.ptr_; }
+	bool operator<=(const cursor_handle& other) const { return ptr_ <= other.ptr_; }
+	bool operator>(const cursor_handle& other) const { return ptr_ > other.ptr_; }
+	bool operator>=(const cursor_handle& other) const { return ptr_ >= other.ptr_; }
+
+	// Test for validity
+	explicit operator bool() const { return ptr_ != nullptr; }
+};
+
 int  cursor_open(txn *txn, tid dbi, cursor **cursor);
 
 // Purpose: Close a cursor handle.
