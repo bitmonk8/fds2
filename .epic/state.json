@@ -1081,7 +1081,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-env-cpp",
       "description": "Update cursor call sites in env.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
@@ -1091,7 +1091,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213454",
-      "updated_at": "2026-01-27T17:07:04.213455"
+      "updated_at": "2026-01-27T19:07:09.860674"
     },
     "53fc8660-1484-4058-9c2e-7dd6abc800af": {
       "id": "53fc8660-1484-4058-9c2e-7dd6abc800af",
@@ -2535,5 +2535,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T19:07:09.511832"
+  "updated_at": "2026-01-27T19:07:09.860678"
 }
