@@ -694,6 +694,26 @@ db_map(fds::db *env, void *addr)
 } // namespace fds::internal
 
 /*============================================================================
+ * Internal Member Function Forwarding Implementations
+ *============================================================================*/
+
+namespace fds {
+
+// Forward internal member function calls to freestanding functions
+// Note: db_pick_meta, db_read_header, db_init_meta are at global scope (declared in meta.h)
+// while db_map, db_share_locks, db_excl_lock, db_setup_locks are in fds::internal namespace
+FDS_meta* db::pick_meta() const { return db_pick_meta(this); }
+int db::map(void *addr) { return fds::internal::db_map(this, addr); }
+int db::read_header(int prev, FDS_meta *meta) { return db_read_header(this, prev, meta); }
+int db::init_meta(FDS_meta *meta) { return db_init_meta(this, meta); }
+int db::share_locks(int *excl) { return fds::internal::db_share_locks(this, excl); }
+int db::excl_lock(int *excl) { return fds::internal::db_excl_lock(this, excl); }
+int db::setup_locks(FDS_name *fname, int mode, int *excl) { return fds::internal::db_setup_locks(this, fname, mode, excl); }
+// Note: db::mname_init() is defined later, after the anonymous namespace where db_mname_init lives
+
+} // namespace fds
+
+/*============================================================================
  * Environment Configuration (PUBLIC API)
  *============================================================================*/
 
@@ -713,7 +733,7 @@ db::set_mapsize(fds::size_t size)
 	if (this->me_map) {
 		if (this->me_txn)
 			return EINVAL;
-		FDS_meta *const meta = db_pick_meta(this);
+		FDS_meta *const meta = this->pick_meta();
 		if (!size)
 			size = meta->mm_mapsize;
 		{
@@ -729,7 +749,7 @@ db::set_mapsize(fds::size_t size)
 		munmap(this->me_map, this->me_mapsize);
 		this->me_mapsize = size;
 		void *const old = (this->me_flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? this->me_map : nullptr;
-		const int rc = fds::internal::db_map(this, old);
+		const int rc = this->map(old);
 		if (rc)
 			return rc;
 #endif /* !FDS_VL32 */
@@ -1262,7 +1282,7 @@ namespace fds {
 int
 db::sync(int force)
 {
-	FDS_meta *const m = db_pick_meta(this);
+	FDS_meta *const m = this->pick_meta();
 	return fds::internal::db_sync0(this, force, m->mm_last_pg+1);
 }
 
@@ -1374,7 +1394,7 @@ int ESECT
 db_share_locks(fds::db *env, int *excl)
 {
 	int rc = 0;
-	FDS_meta *const meta = db_pick_meta(env);
+	FDS_meta *const meta = env->pick_meta();
 
 	env->me_txns->mti_txnid = meta->mm_txnid;
 
@@ -1548,6 +1568,14 @@ db_mname_init(fds::db *env)
 	pack85(env->me_txns->mti_mutexid, nm + sizeof(MUTEXNAME_PREFIX));
 }
 } // anonymous namespace
+} // namespace fds::internal
+
+// Member function forwarding for db_mname_init (must be after anonymous namespace)
+namespace fds {
+void db::mname_init() { db_mname_init(this); }
+} // namespace fds
+
+namespace fds::internal {
 
 #endif /* FDS_USE_HASH */
 
@@ -1609,7 +1637,7 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 	/* Try to get exclusive lock. If we succeed, then
 	 * nobody is using the lock region and we should initialize it.
 	 */
-	if ((rc = db_excl_lock(env, excl))) return rc;
+	if ((rc = env->excl_lock(excl))) return rc;
 
 #ifdef _WIN32
 	FDS_OFF_T size = GetFileSize(env->me_lfd, nullptr);
@@ -1669,7 +1697,7 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 		idbuf.nhigh  = stbuf.nFileIndexHigh;
 		idbuf.nlow   = stbuf.nFileIndexLow;
 		env->me_txns->mti_mutexid = hash(&idbuf, sizeof(idbuf));
-		db_mname_init(env);
+		env->mname_init();
 		env->me_rmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'r'));
 		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'w'));
@@ -1696,7 +1724,7 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 			% ((fds_hash_t)85*85*85*85*85*85*85*85*85)
 #endif
 			;
-		db_mname_init(env);
+		env->mname_init();
 		/* Clean up after a previous run, if needed:  Try to
 		 * remove both semaphores before doing anything else.
 		 */
@@ -1767,13 +1795,13 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 			return rc;
 		}
 #ifdef _WIN32
-		db_mname_init(env);
+		env->mname_init();
 		env->me_rmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'r'));
 		if (!env->me_rmutex) return ErrCode();
 		env->me_wmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'w'));
 		if (!env->me_wmutex) return ErrCode();
 #elif defined(FDS_USE_POSIX_SEM)
-		db_mname_init(env);
+		env->mname_init();
 		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), 0);
 		if (env->me_rmutex == SEM_FAILED) return ErrCode();
 		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), 0);
@@ -1895,7 +1923,7 @@ db_open2(fds::db *env, int prev)
 	}
 #endif
 
-	const int readHeaderRc = db_read_header(env, prev, &meta);
+	const int readHeaderRc = env->read_header(prev, &meta);
 	if (readHeaderRc != 0) {
 		if (readHeaderRc != ENOENT)
 			return readHeaderRc;
@@ -1933,7 +1961,7 @@ db_open2(fds::db *env, int prev)
 		 * program might end up doing that - one with a memory layout
 		 * and map address which does not suit the main program.
 		 */
-		rc = db_init_meta(env, &meta);
+		rc = env->init_meta(&meta);
 		if (rc)
 			return rc;
 		newenv = 0;
@@ -1950,14 +1978,14 @@ db_open2(fds::db *env, int prev)
 	}
 #endif
 
-	rc = db_map(env, (flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? meta.mm_address : nullptr);
+	rc = env->map((flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? meta.mm_address : nullptr);
 	if (rc)
 		return rc;
 
 	if (newenv) {
 		if (flags & static_cast<unsigned>(fds::DbFlags::FixedMap))
 			meta.mm_address = env->me_map;
-		const int initMetaRc = db_init_meta(env, &meta);
+		const int initMetaRc = env->init_meta(&meta);
 		if (initMetaRc != 0) {
 			return initMetaRc;
 		}
@@ -1976,7 +2004,7 @@ db_open2(fds::db *env, int prev)
 
 #if FDS_DEBUG
 	{
-		FDS_meta *const debugMeta = db_pick_meta(env);
+		FDS_meta *const debugMeta = env->pick_meta();
 		FDS_dbi *const db = &debugMeta->mm_dbs[MAIN_TID];
 
 		DPRINTF(("opened database version %u, pagesize %u",
@@ -2113,7 +2141,7 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 
 	/* For RDONLY, get lockfile after we know datafile exists */
 	if (!(flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::NoLock)))) {
-		rc = db_setup_locks(this, &fname, mode, &excl);
+		rc = this->setup_locks(&fname, mode, &excl);
 		if (rc)
 			return rc;
 		if ((flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) && !excl) {
@@ -2134,7 +2162,7 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 #endif
 
 	if ((flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::NoLock))) == static_cast<unsigned>(fds::DbFlags::RdOnly)) {
-		rc = db_setup_locks(this, &fname, mode, &excl);
+		rc = this->setup_locks(&fname, mode, &excl);
 		if (rc)
 			return rc;
 	}
@@ -2153,7 +2181,7 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 	}
 	DPRINTF(("opened dbenv %p", (void *) this));
 	if (excl > 0 && !(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot))) {
-		rc = db_share_locks(this, &excl);
+		rc = this->share_locks(&excl);
 		if (rc)
 			return rc;
 	}
@@ -2308,7 +2336,7 @@ db_close0_internal(fds::db *env, int excl)
 			 * only remaining user, clean up semaphores.
 			 */
 			if (excl == 0)
-				db_excl_lock(env, &excl);
+				env->excl_lock(&excl);
 			if (excl > 0) {
 				sem_unlink(MUTEXNAME(env, 'r'));
 				sem_unlink(MUTEXNAME(env, 'w'));
@@ -2320,7 +2348,7 @@ db_close0_internal(fds::db *env, int excl)
 			 * only remaining user, clean up semaphores.
 			 */
 			if (excl == 0)
-				db_excl_lock(env, &excl);
+				env->excl_lock(&excl);
 			if (excl > 0)
 				semctl(env->me_rmutex->semid, 0, IPC_RMID);
 		}
@@ -2416,7 +2444,7 @@ db::stat(fds::stat *arg)
 	if (arg == nullptr)
 		return EINVAL;
 
-	FDS_meta *const meta = db_pick_meta(this);
+	FDS_meta *const meta = this->pick_meta();
 
 	return fds::internal::table_stat0(this, &meta->mm_dbs[MAIN_TID], arg);
 }
@@ -2433,7 +2461,7 @@ db::info(fds::dbinfo *arg)
 	if (arg == nullptr)
 		return EINVAL;
 
-	FDS_meta *const meta = db_pick_meta(this);
+	FDS_meta *const meta = this->pick_meta();
 	arg->me_mapaddr = meta->mm_address;
 	arg->me_last_pgno = meta->mm_last_pg;
 	arg->me_last_txnid = meta->mm_txnid;
@@ -2647,7 +2675,7 @@ mutex_failed(fds::db *env, fds_mutexref_t mutex, int rc)
 			/* Keep mti_txnid updated, otherwise next writer can
 			 * overwrite data which latest meta page refers to.
 			 */
-			FDS_meta *const meta = db_pick_meta(env);
+			FDS_meta *const meta = env->pick_meta();
 			env->me_txns->mti_txnid = meta->mm_txnid;
 			/* env is hosed if the dead thread was ours */
 			if (env->me_txn) {

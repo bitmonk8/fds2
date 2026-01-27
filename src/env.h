@@ -29,6 +29,9 @@
  * Environment Structure
  *============================================================================*/
 
+// Forward declaration for member function parameters
+namespace fds::internal { struct FDS_name; }
+
 namespace fds {
 
 // Central coordinator for an FDS database instance, holding file handles,
@@ -117,6 +120,18 @@ struct db {
 #endif
 	void		*me_userctx;	 // User-settable context
 	fds::assert_func *me_assert_func; // Callback for assertion failures
+
+	// Internal member function declarations (used by implementation)
+	fds::internal::FDS_meta* pick_meta() const;
+	int map(void *addr);
+	int read_header(int prev, fds::internal::FDS_meta *meta);
+	int init_meta(fds::internal::FDS_meta *meta);
+	int share_locks(int *excl);
+	int excl_lock(int *excl);
+	int setup_locks(fds::internal::FDS_name *fname, int mode, int *excl);
+#ifdef FDS_USE_HASH
+	void mname_init();
+#endif
 
 	// Member function declarations (public API operations)
 	int open(const char *path, unsigned int flags, fds::mode_t mode);
