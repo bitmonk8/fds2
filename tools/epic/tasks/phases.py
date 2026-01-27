@@ -25,7 +25,16 @@ def get_phases_for_task_type(task_type: TaskType) -> list[str]:
     elif task_type == TaskType.DESIGN:
         return ["Designing", "Verifying"]
     elif task_type == TaskType.IMPLEMENTATION:
-        return ["Analyzing", "Implementing", "Verifying", "Committing"]
+        return [
+            "Analyzing",
+            "Implementing",
+            "Quick Build",
+            "Review",
+            "Build",
+            "Lint",
+            "Test",
+            "Committing",
+        ]
     elif task_type == TaskType.PLAN:
         return ["Planning", "Verifying"]
     elif task_type == TaskType.VERIFY:

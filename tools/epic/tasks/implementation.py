@@ -25,6 +25,9 @@ class ImplementationTask(BaseTask):
     fix attempts. May produce NEW_FINDINGS.md on discoveries even
     if implementation succeeds.
 
+    Fix attempts are unbounded but cycle detection prevents infinite loops:
+    if the code returns to a previously seen state, the task fails.
+
     Model Selection Strategy:
     - Analysis: Sonnet (planning)
     - Implementation: Sonnet (coding)
@@ -34,7 +37,8 @@ class ImplementationTask(BaseTask):
     - Commit: Haiku (lightweight message generation)
     """
 
-    MAX_VERIFICATION_ATTEMPTS = 3
+    # Safety limit to prevent runaway (cycle detection is primary mechanism)
+    MAX_FIX_ATTEMPTS = 100
     ESCALATION_THRESHOLD = 1
 
     # Timeouts for commands (seconds)
@@ -52,7 +56,11 @@ class ImplementationTask(BaseTask):
         - documents_produced: True if NEW_FINDINGS.md created
         - error_message: Error description if failed
 
-        Phases: [0] Analyzing, [1] Implementing, [2] Verifying, [3] Committing
+        Phases (initial):
+        [0] Analyzing, [1] Implementing, [2] Quick Build, [3] Review,
+        [4] Build, [5] Lint, [6] Test, [7] Committing
+
+        Fix Attempt phases are inserted dynamically when verification fails.
         """
         try:
             self.emitter.activity_update(f"Implementing: {self.task.description}")
@@ -60,6 +68,11 @@ class ImplementationTask(BaseTask):
             # Get requirements and visible context
             requirements = self.get_requirements()
             visible_docs = self.get_visible_context()
+
+            # Track commit phase index (shifts when we insert fix phases)
+            self._commit_phase_idx = 7
+            self._fix_count = 0
+            self._seen_states: set[str] = set()  # For cycle detection
 
             # Phase 0: Analysis and solution documentation
             self._start_phase(0)
@@ -71,12 +84,12 @@ class ImplementationTask(BaseTask):
             )
             self._complete_phase(0, success=True)
 
-            # Phase 1 & 2: Implementation loop with verification
+            # Implementation and verification loop (unbounded, with cycle detection)
             implementation_summary = ""
             verification_passed = False
             skip_implement = False  # Set after fix to avoid re-implementing (which would undo fix)
-            for attempt in range(1, self.MAX_VERIFICATION_ATTEMPTS + 1):
-                self.emitter.activity_update(f"Attempt {attempt}/{self.MAX_VERIFICATION_ATTEMPTS}")
+            for attempt in range(1, self.MAX_FIX_ATTEMPTS + 1):
+                self.emitter.activity_update(f"Attempt {attempt}")
 
                 # Phase 1: Implement (skip if coming from a fix - fix already modified code)
                 if not skip_implement:
@@ -88,23 +101,20 @@ class ImplementationTask(BaseTask):
                         self.task.id, "implement", int((time.time() - impl_start) * 1000), True
                     )
                     self._complete_phase(1, success=True)
+                    # Record initial state for cycle detection
+                    self._seen_states.add(self._get_code_state_hash())
                 skip_implement = False  # Reset for next iteration
 
-                # Phase 2: Verify
-                self._start_phase(2)
                 # Run verification steps with fix-on-failure
                 result, updated_summary = await self._run_verification_steps(
                     requirements, implementation_summary, solution_document, attempt
                 )
                 if result is not None:
-                    self._complete_phase(2, success=False)
                     return result  # Final failure - return error result
                 if updated_summary is None:
-                    self._complete_phase(2, success=False)
                     skip_implement = True  # Fix was applied, skip re-implement on retry
                     continue  # Re-verify the fix
                 implementation_summary = updated_summary
-                self._complete_phase(2, success=True)
 
                 # All verification passed
                 verification_passed = True
@@ -118,8 +128,8 @@ class ImplementationTask(BaseTask):
                     error_message="Verification failed after max attempts",
                 )
 
-            # Phase 3: Commit
-            self._start_phase(3)
+            # Commit phase (index may have shifted due to fix insertions)
+            self._start_phase(self._commit_phase_idx)
             self.emitter.sub_phase_started(self.task.id, "commit")
             commit_start = time.time()
             commit_hash = await self._commit(implementation_summary)
@@ -127,7 +137,7 @@ class ImplementationTask(BaseTask):
                 self.task.id, "commit", int((time.time() - commit_start) * 1000), True
             )
             self.emitter.activity_update(f"Committed: {commit_hash[:8]}")
-            self._complete_phase(3, success=True)
+            self._complete_phase(self._commit_phase_idx, success=True)
 
             # Check if findings were produced during implementation
             documents_produced = self._check_for_findings()
@@ -168,6 +178,13 @@ class ImplementationTask(BaseTask):
     ) -> tuple[TaskExecutionResult | None, str | None]:
         """Run all verification steps with fix-on-failure handling.
 
+        Each verification step has its own phase displayed in the TUI:
+        - Quick Build (phase 2)
+        - Review (phase 3)
+        - Build (phase 4)
+        - Lint (phase 5)
+        - Test (phase 6)
+
         Args:
             requirements: Requirements text for task verification
             implementation_summary: Summary of what was implemented
@@ -179,39 +196,65 @@ class ImplementationTask(BaseTask):
             - If fixed and should retry: (None, None)
             - If all passed: (None, implementation_summary)
         """
-        # Quick build check
+        # Phase 2: Quick Build
+        self._start_phase(2)
         build_ok, build_error = self._quick_build()
         if not build_ok:
+            self._complete_phase(2, success=False)
             return await self._handle_verification_failure(
-                "Build", build_error, implementation_summary, solution_document, attempt
+                "Quick Build", 2, build_error, implementation_summary, solution_document, attempt
             )
+        self._complete_phase(2, success=True)
 
-        # Verify task requirements
-        self.emitter.sub_phase_started(self.task.id, "verify")
-        verify_start = time.time()
-
+        # Phase 3: Review (task requirements verification)
+        self._start_phase(3)
+        self.emitter.sub_phase_started(self.task.id, "review")
+        review_start = time.time()
         task_ok, task_error = await self._verify_task(requirements, implementation_summary)
+        review_duration = int((time.time() - review_start) * 1000)
+        self.emitter.sub_phase_completed(self.task.id, "review", review_duration, task_ok)
         if not task_ok:
-            self.emitter.sub_phase_completed(
-                self.task.id, "verify", int((time.time() - verify_start) * 1000), False
-            )
+            self._complete_phase(3, success=False)
             return await self._handle_verification_failure(
-                "Task verification", task_error, implementation_summary, solution_document, attempt
+                "Review", 3, task_error, implementation_summary, solution_document, attempt
+            )
+        self._complete_phase(3, success=True)
+
+        # Phases 4, 5, 6: Build, Lint, Test
+        verify_steps = [
+            (4, "Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
+            (5, "Lint", ["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
+            (6, "Test", ["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
+        ]
+
+        for phase_idx, name, cmd, timeout in verify_steps:
+            self._start_phase(phase_idx)
+            self.emitter.verify_step_started(self.task.id, name)
+            step_start = time.time()
+
+            result = run_command(
+                cmd,
+                cwd=self.project_root,
+                timeout=timeout,
+                log_fn=self.emitter.subprocess_completed,
             )
 
-        # Verify project requirements (build/lint/test)
-        project_ok, project_error = self._verify_project()
-        self.emitter.sub_phase_completed(
-            self.task.id, "verify", int((time.time() - verify_start) * 1000), project_ok
-        )
-        if not project_ok:
-            return await self._handle_verification_failure(
-                "Project verification",
-                project_error,
-                implementation_summary,
-                solution_document,
-                attempt,
-            )
+            step_duration = int((time.time() - step_start) * 1000)
+
+            if not result.success:
+                self.emitter.verify_step_completed(self.task.id, name, False, step_duration)
+                self._complete_phase(phase_idx, success=False)
+                return await self._handle_verification_failure(
+                    name,
+                    phase_idx,
+                    f"{name} failed:\n{result.output}",
+                    implementation_summary,
+                    solution_document,
+                    attempt,
+                )
+
+            self.emitter.verify_step_completed(self.task.id, name, True, step_duration)
+            self._complete_phase(phase_idx, success=True)
 
         # All verification passed
         return None, implementation_summary
@@ -219,42 +262,103 @@ class ImplementationTask(BaseTask):
     async def _handle_verification_failure(
         self,
         step_name: str,
+        failed_phase_idx: int,
         error: str | None,
         implementation_summary: str,
         solution_document: str,
         attempt: int,
     ) -> tuple[TaskExecutionResult | None, str | None]:
-        """Handle a verification step failure.
+        """Handle a verification step failure by inserting a fix phase.
+
+        Uses cycle detection: if after a fix the code returns to a previously
+        seen state, the task fails (prevents infinite fix loops).
 
         Args:
             step_name: Name of the failing step for logging
+            failed_phase_idx: Index of the phase that failed
             error: Error message from the failing step
             implementation_summary: Current implementation summary
+            solution_document: Original analysis document
             attempt: Current attempt number
 
         Returns:
             Tuple of (result, updated_summary):
             - If can retry: (None, None) - caller should continue loop
-            - If exhausted: (TaskExecutionResult, None) - return this result
+            - If cycle detected or safety limit: (TaskExecutionResult, None)
         """
-        if attempt < self.MAX_VERIFICATION_ATTEMPTS:
-            self.emitter.log_message("WARNING", f"{step_name} failed: {error}")
-            self.emitter.sub_phase_started(self.task.id, "fix")
-            fix_start = time.time()
-            error_details = error or f"{step_name} failed (no details)"
-            await self._fix(error_details, implementation_summary, solution_document, attempt)
-            self.emitter.sub_phase_completed(
-                self.task.id, "fix", int((time.time() - fix_start) * 1000), True
-            )
-            return None, None  # Signal to retry
-        else:
+        # Safety limit check
+        if attempt >= self.MAX_FIX_ATTEMPTS:
             self._rollback()
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
                 documents_produced=False,
-                error_message=f"{step_name} failed after {attempt} attempts: {error}",
+                error_message=f"{step_name} failed: reached safety limit of {self.MAX_FIX_ATTEMPTS} attempts",
             ), None
+
+        self.emitter.log_message("WARNING", f"{step_name} failed: {error}")
+
+        # Insert "Fix Attempt N" phase after the failed phase
+        self._fix_count += 1
+        fix_phase_name = f"Fix Attempt {self._fix_count}"
+        assert self.state.current_execution is not None
+        fix_idx = self.state.current_execution.insert_phase_after(failed_phase_idx, fix_phase_name)
+        # Shift commit phase index since we inserted before it
+        self._commit_phase_idx += 1
+        self._emit_phases()
+
+        # Run the fix
+        self._start_phase(fix_idx)
+        self.emitter.sub_phase_started(self.task.id, "fix")
+        fix_start = time.time()
+        error_details = error or f"{step_name} failed (no details)"
+        await self._fix(error_details, implementation_summary, solution_document, attempt)
+        self.emitter.sub_phase_completed(
+            self.task.id, "fix", int((time.time() - fix_start) * 1000), True
+        )
+        self._complete_phase(fix_idx, success=True)
+
+        # Cycle detection: check if we've seen this code state before
+        state_hash = self._get_code_state_hash()
+        if state_hash in self._seen_states:
+            self.emitter.log_message(
+                "ERROR", "Cycle detected: code returned to a previously seen state"
+            )
+            self._rollback()
+            return TaskExecutionResult(
+                success=False,
+                status=TaskStatus.FAILED,
+                documents_produced=False,
+                error_message=f"{step_name} failed: fix cycle detected (code returned to previous state)",
+            ), None
+        self._seen_states.add(state_hash)
+
+        return None, None  # Signal to retry
+
+    def _get_code_state_hash(self) -> str:
+        """Get a hash of the current code state for cycle detection.
+
+        Uses git diff HEAD to capture all uncommitted changes.
+        """
+        import hashlib
+
+        result = run_command(
+            ["git", "diff", "HEAD"],
+            cwd=self.project_root,
+            timeout=30,
+            log_fn=None,  # Don't log this internal operation
+        )
+        # Hash the diff output (empty diff is valid - means clean state)
+        return hashlib.sha256(result.output.encode()).hexdigest()
+
+    def _emit_phases(self) -> None:
+        """Emit phase update event to refresh TUI."""
+        assert self.state.current_execution is not None
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=self.state.current_execution.current_phase_index,
+        )
 
     async def _analyze(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Analyze and document detailed solution."""
@@ -453,35 +557,6 @@ IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evide
         if verification.is_success():
             return True, None
         return False, verification.get_message()
-
-    def _verify_project(self) -> tuple[bool, str | None]:
-        """Run project verification: build, lint, test."""
-        commands = [
-            ("Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
-            ("Lint", ["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
-            ("Test", ["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
-        ]
-
-        for name, cmd, timeout in commands:
-            self.emitter.verify_step_started(self.task.id, name)
-            step_start = time.time()
-
-            result = run_command(
-                cmd,
-                cwd=self.project_root,
-                timeout=timeout,
-                log_fn=self.emitter.subprocess_completed,
-            )
-
-            step_duration = int((time.time() - step_start) * 1000)
-
-            if not result.success:
-                self.emitter.verify_step_completed(self.task.id, name, False, step_duration)
-                return False, f"{name} failed:\n{result.output}"
-
-            self.emitter.verify_step_completed(self.task.id, name, True, step_duration)
-
-        return True, None
 
     async def _fix(
         self,

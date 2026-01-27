@@ -106,6 +106,21 @@ class CurrentExecution:
         """Get phases in format suitable for event emission."""
         return [p.to_dict() for p in self.phases]
 
+    def insert_phase_after(self, after_index: int, name: str) -> int:
+        """Insert a new pending phase after the given index.
+
+        Args:
+            after_index: Index of the phase to insert after
+            name: Name of the new phase
+
+        Returns:
+            Index of the newly inserted phase
+        """
+        new_phase = PhaseInfo(name=name)
+        insert_at = after_index + 1
+        self.phases.insert(insert_at, new_phase)
+        return insert_at
+
 
 @dataclass
 class Task:
