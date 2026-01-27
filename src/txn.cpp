@@ -406,7 +406,7 @@ txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
 		if (!rc)
 			rc = fds::internal::cursor_shadow(parent, txn);
 		if (rc)
-			fds::internal::txn_end(txn, FDS_END_FAIL_BEGINCHILD);
+			txn->end(FDS_END_FAIL_BEGINCHILD);
 	} else { /* FDS_RDONLY */
 		txn->mt_dbiseqs = env->me_dbiseqs;
 renew:
