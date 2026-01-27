@@ -128,7 +128,7 @@ utilities = [
 foreach util : utilities
   executable(util,
     tools_dir / util + '.cpp',
-    cpp_args: cpp_args,
+    cpp_args: cpp_args + lib_cpp_args,
     link_with: fds_static,
     include_directories: lib_inc,
     dependencies: lib_deps,
@@ -173,6 +173,7 @@ doctest_sources = files(
 
 executable('doctest_runner',
   doctest_sources,
+  cpp_args: cpp_args,
   include_directories: doctest_inc,
   link_with: fds_static,
   dependencies: lib_deps,

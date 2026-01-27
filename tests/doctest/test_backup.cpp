@@ -16,8 +16,6 @@
 #ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
-#define open _open
-#define close _close
 #define O_RDONLY _O_RDONLY
 #define O_WRONLY _O_WRONLY
 #define O_CREAT _O_CREAT
@@ -67,10 +65,10 @@ void populate_db(fds::db *env, fds::tid dbi, int count) {
 void verify_copy(const char *copy_path, int expected_count) {
     fds::db *copy_env = nullptr;
     REQUIRE(fds::db_create(&copy_env) == 0);
-    REQUIRE(fds::db_set_mapsize(copy_env, test_utils::DEFAULT_MAP_SIZE) ==
+    REQUIRE(copy_env->set_mapsize(test_utils::DEFAULT_MAP_SIZE) ==
             0);
 
-    const int rc = fds::db_open(copy_env, copy_path, static_cast<unsigned>(fds::DbFlags::RdOnly), 0664);
+    const int rc = copy_env->open(copy_path, static_cast<unsigned>(fds::DbFlags::RdOnly), 0664);
     REQUIRE(rc == 0);
 
     fds::txn *txn = nullptr;
@@ -85,7 +83,7 @@ void verify_copy(const char *copy_path, int expected_count) {
 
     fds::txn_abort(txn);
     fds::table_close(copy_env, dbi);
-    fds::db_close(copy_env);
+    copy_env->close_env();
 }
 
 }  // namespace
@@ -101,12 +99,12 @@ TEST_CASE("fds::db_sync basic") {
     populate_db(tenv.env, tenv.dbi, 100);
 
     SUBCASE("sync with force=0") {
-        const int rc = fds::db_sync(tenv.env, 0);
+        const int rc = tenv.env->sync(0);
         CHECK(rc == 0);
     }
 
     SUBCASE("sync with force=1") {
-        const int rc = fds::db_sync(tenv.env, 1);
+        const int rc = tenv.env->sync(1);
         CHECK(rc == 0);
     }
 
@@ -124,7 +122,7 @@ TEST_CASE("fds::db_sync basic") {
             REQUIRE(fds::txn_commit(txn) == 0);
         }
 
-        const int rc = fds::db_sync(tenv.env, 1);
+        const int rc = tenv.env->sync(1);
         CHECK(rc == 0);
     }
 }
@@ -146,8 +144,8 @@ TEST_CASE("fds::db_copy basic") {
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
 
     SUBCASE("copy to directory") {
-        // fds::db_copy expects a directory path; it creates data.mdb inside
-        const int rc = fds::db_copy(tenv.env, COPY_DIR);
+        // copy expects a directory path; it creates data.mdb inside
+        const int rc = tenv.env->copy(COPY_DIR);
         CHECK(rc == 0);
 
         // Verify the copy contains correct data
@@ -185,8 +183,8 @@ TEST_CASE("fds::db_copy2 with flags") {
 
     SUBCASE("copy2 without compaction (flags=0)") {
         REQUIRE(mkdir(COPY2_DIR, 0755) == 0);
-        // fds::db_copy2 expects a directory path
-        const int rc = fds::db_copy2(tenv.env, COPY2_DIR, 0);
+        // copy2 expects a directory path
+        const int rc = tenv.env->copy2(COPY2_DIR, 0);
         CHECK(rc == 0);
 
         verify_copy(COPY2_DIR, REMAINING);
@@ -194,8 +192,8 @@ TEST_CASE("fds::db_copy2 with flags") {
 
     SUBCASE("copy2 with compaction (static_cast<unsigned>(fds::CopyFlags::Compact))") {
         REQUIRE(mkdir(COMPACT_DIR, 0755) == 0);
-        // fds::db_copy2 expects a directory path
-        const int rc = fds::db_copy2(tenv.env, COMPACT_DIR, static_cast<unsigned>(fds::CopyFlags::Compact));
+        // copy2 expects a directory path
+        const int rc = tenv.env->copy2(COMPACT_DIR, static_cast<unsigned>(fds::CopyFlags::Compact));
         CHECK(rc == 0);
 
         verify_copy(COMPACT_DIR, REMAINING);
@@ -216,8 +214,8 @@ TEST_CASE("fds::db_copy with empty database") {
 
     // Copy empty database
     REQUIRE(mkdir(COPY_DIR, 0755) == 0);
-    // fds::db_copy expects a directory path
-    const int rc = fds::db_copy(tenv.env, COPY_DIR);
+    // copy expects a directory path
+    const int rc = tenv.env->copy(COPY_DIR);
     CHECK(rc == 0);
 
     verify_copy(COPY_DIR, 0);
@@ -250,7 +248,7 @@ TEST_CASE("fds::db_sync on read-only env") {
         populate_db(tenv.env, tenv.dbi, 10);
 
         // sync should work fine
-        const int rc = fds::db_sync(tenv.env, 1);
+        const int rc = tenv.env->sync(1);
         CHECK(rc == 0);
     }
 }
@@ -266,7 +264,7 @@ TEST_CASE("fds::db_copy to invalid path") {
     REQUIRE(fds::txn_commit(txn) == 0);
 
     // Try to copy to non-existent directory - should fail
-    const int rc = fds::db_copy(tenv.env, "/nonexistent/path/data.mdb");
+    const int rc = tenv.env->copy("/nonexistent/path/data.mdb");
     CHECK(rc != 0);
 
     cleanup_copy_dirs();

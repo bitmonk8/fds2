@@ -19,6 +19,7 @@
 #include "getopt_compat.h"
 #include <csignal>
 #include "fds.h"
+#include "env.h"
 
 static volatile sig_atomic_t gotsig;
 
@@ -95,11 +96,11 @@ int main(int argc, char *argv[])
 		return EXIT_FAILURE;
 	}
 
-	fds::db_set_max_tables(env, 2);
+	env->set_max_tables(2);
 
-	rc = fds::db_open(env, envname, envflags, 0664);
+	rc = env->open(envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
@@ -131,7 +132,7 @@ txn_abort:
 	if (txn)
 		fds::txn_abort(txn);
 env_close:
-	fds::db_close(env);
+	env->close_env();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

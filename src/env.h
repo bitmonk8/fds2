@@ -129,6 +129,8 @@ struct db {
 	int share_locks(int *excl);
 	int excl_lock(int *excl);
 	int setup_locks(fds::internal::FDS_name *fname, int mode, int *excl);
+	int sync0(int force, fds::internal::pgno_t numpgs);
+	int open2(int prev);
 #ifdef FDS_USE_HASH
 	void mname_init();
 #endif
@@ -156,11 +158,6 @@ struct db {
 	void *get_userctx();
 	int set_assert(fds::assert_func *func);
 };
-
-// Forwarding functions are declared in fds.h and defined in env.cpp and copy.cpp.
-// This section previously contained inline forwarding wrappers, but they have been
-// moved to .cpp files to provide non-inline definitions for external code that
-// includes only fds.h.
 
 } // namespace fds
 
@@ -345,12 +342,6 @@ int fopen(const fds::db *env, FDS_name *fname,
 // Returns: 0 on success, non-zero on failure
 int fsize(HANDLE fd, fds::size_t *size);
 
-// Map the database file.
-// env: The environment handle
-// addr: The address to map at (or NULL)
-// Returns: 0 on success, non-zero on failure
-int db_map(fds::db *env, void *addr);
-
 #ifdef _WIN32
 // Map a result from an NTAPI call to WIN32.
 DWORD nt2win32(NTSTATUS st);
@@ -360,16 +351,8 @@ int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
 #endif
 
 /*============================================================================
- * Meta Page and Sync Function Declarations
+ * Meta Page Function Declarations
  *============================================================================*/
-
-// Synchronize data buffers to disk.
-// Lower-level function that takes an explicit page count.
-// env: The environment handle
-// force: Force a synchronous flush even if FDS_NOSYNC is set
-// numpgs: Number of pages to sync
-// Returns: 0 on success, non-zero on failure
-int db_sync0(fds::db *env, int force, pgno_t numpgs);
 
 // Write transaction meta data to commit the transaction.
 // Called by txn_commit.
@@ -378,34 +361,13 @@ int db_sync0(fds::db *env, int force, pgno_t numpgs);
 int db_write_meta(fds::txn *txn);
 
 /*============================================================================
- * Locking and Setup Function Declarations
+ * Reader Cleanup Function Declarations
  *============================================================================*/
 
 // Release a reader thread's slot in the reader lock table.
 // Called automatically when a thread exits.
 // ptr: Points to the slot in the reader lock table
 void db_reader_dest(void *ptr);
-
-// Downgrade the exclusive lock on the region back to shared.
-// env: The environment handle
-// excl: [in,out] Lock state: -1 none, 0 shared, 1 exclusive
-// Returns: 0 on success, non-zero on failure
-int db_share_locks(fds::db *env, int *excl);
-
-// Try to get exclusive lock, otherwise shared.
-// Maintains *excl = -1: no/unknown lock, 0: shared, 1: exclusive.
-// env: The environment handle
-// excl: [in,out] Lock state: -1 none, 0 shared, 1 exclusive
-// Returns: 0 on success, non-zero on failure
-int db_excl_lock(fds::db *env, int *excl);
-
-// Open and/or initialize the lock region for the environment.
-// env: The FDS environment
-// fname: Filename + scratch area from fname_init()
-// mode: The Unix permissions for the file, if we create it
-// excl: [in,out] In -1, out lock type: -1 none, 0 shared, 1 exclusive
-// Returns: 0 on success, non-zero on failure
-int db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl);
 
 /*============================================================================
  * MUTEXNAME Macro - used by locking functions and db_close
@@ -417,17 +379,6 @@ int db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl);
 		(void) ((env)->me_mutexname[sizeof(MUTEXNAME_PREFIX)-1] = (ch)), \
 		(env)->me_mutexname)
 #endif
-
-/*============================================================================
- * Environment Open/Close Function Declarations
- *============================================================================*/
-
-// Further setup required for opening an FDS environment.
-// Called by db_open() after file operations.
-// env: The environment handle
-// prev: Whether to use the previous (backup) meta page
-// Returns: 0 on success, non-zero on failure
-int db_open2(fds::db *env, int prev);
 
 } // namespace fds::internal (before Windows TLS globals)
 

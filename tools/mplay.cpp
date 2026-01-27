@@ -22,6 +22,7 @@
 #include <sys/wait.h>
 
 #include "fds.h"
+#include "env.h"
 
 #define E(expr) CHECK((rc = (expr)) == 0, #expr)
 #define RES(err, expr) ((rc = expr) == (err) || (CHECK(!rc, #expr), 0))
@@ -271,13 +272,13 @@ void child()
 			unsigned int maxdbs = 0;
 			sscanf(ptr+SOFF("fds::db_set_max_tables"), "%p, %u", &tenv, &maxdbs);
 			envpair *const ep = findenv(tenv);
-			E(fds::db_set_max_tables(ep->renv, maxdbs));
+			E(ep->renv->set_max_tables(maxdbs));
 		} else if (!strncmp(ptr, SCMP("fds::db_set_mapsize"))) {
 			void *tenv = NULL;
 			fds::size_t mapsize = 0;
 			sscanf(ptr+SOFF("fds::db_set_mapsize"), "%p, %"FDS_SCNy(u), &tenv, &mapsize);
 			envpair *const ep = findenv(tenv);
-			E(fds::db_set_mapsize(ep->renv, mapsize));
+			E(ep->renv->set_mapsize(mapsize));
 		} else if (!strncmp(ptr, SCMP("fds::db_open"))) {
 			void *tenv = NULL;
 			int len = 0;
@@ -289,9 +290,9 @@ void child()
 			*ptr++ = '\0';
 			sscanf(ptr, "%u, %o", &flags, &mode);
 			envpair *const ep = findenv(tenv);
-			E(fds::db_open(ep->renv, path, flags, mode));
+			E(ep->renv->open(path, flags, mode));
 			if (!maxkey) {
-				maxkey = fds::db_get_max_keysize(ep->renv);
+				maxkey = ep->renv->get_max_keysize();
 				kbuf = malloc(maxkey+2);
 				dbuf = malloc(maxkey+2);
 				dbufsize = maxkey;
@@ -300,7 +301,7 @@ void child()
 			void *tenv = NULL;
 			sscanf(ptr+SOFF("fds::db_close"), "%p", &tenv);
 			envpair *const ep = findenv(tenv);
-			fds::db_close(ep->renv);
+			ep->renv->close_env();
 			delenv(ep);
 			if (!nenvs)	/* if no other envs left, this process is done */
 				break;

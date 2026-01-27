@@ -638,28 +638,4 @@ db::copy(const char *path)
 	return this->copy2(path, 0);
 }
 
-/*============================================================================
- * Forwarding Wrapper Functions (PUBLIC API)
- *============================================================================*/
-
-// These non-inline forwarding functions implement the freestanding db_copy* API
-// by delegating to the corresponding member functions. They satisfy the
-// declarations in fds.h for code that doesn't include env.h.
-
-int db_copy(db *env, const char *path) {
-	return env->copy(path);
-}
-
-int db_copyfd(db *env, fds::filehandle_t fd) {
-	return env->copyfd(fd);
-}
-
-int db_copy2(db *env, const char *path, unsigned int flags) {
-	return env->copy2(path, flags);
-}
-
-int db_copyfd2(db *env, fds::filehandle_t fd, unsigned int flags) {
-	return env->copyfd2(fd, flags);
-}
-
 } // namespace fds

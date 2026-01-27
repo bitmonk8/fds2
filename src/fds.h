@@ -487,32 +487,6 @@ int  db_create(db **env);
 //   msg - The assertion message, not including newline.
 typedef void assert_func(db *env, const char *msg);
 
-// Forward declarations for db_* functions.
-// These are implemented as inline forwarding functions in env.h after the
-// complete struct definition. The declarations here ensure they're visible
-// to code that only includes fds.h.
-int  db_open(db *env, const char *path, unsigned int flags, mode_t mode);
-void db_close(db *env);
-int  db_sync(db *env, int force);
-int  db_stat(db *env, stat *stat);
-int  db_info(db *env, dbinfo *stat);
-int  db_copy(db *env, const char *path);
-int  db_copyfd(db *env, filehandle_t fd);
-int  db_copy2(db *env, const char *path, unsigned int flags);
-int  db_copyfd2(db *env, filehandle_t fd, unsigned int flags);
-int  db_set_flags(db *env, unsigned int flags, int onoff);
-int  db_get_flags(db *env, unsigned int *flags);
-int  db_get_path(db *env, const char **path);
-int  db_get_fd(db *env, filehandle_t *fd);
-int  db_set_mapsize(db *env, size_t size);
-int  db_set_max_readers(db *env, unsigned int readers);
-int  db_get_max_readers(db *env, unsigned int *readers);
-int  db_set_max_tables(db *env, tid dbs);
-int  db_get_max_keysize(db *env);
-int  db_set_userctx(db *env, void *ctx);
-void *db_get_userctx(db *env);
-int  db_set_assert(db *env, assert_func *func);
-
 // Open a database handle.
 //
 // If this function fails, db_close() must be called to discard the db handle.
@@ -611,8 +585,6 @@ int  db_set_assert(db *env, assert_func *func);
 //   ENOENT - the directory specified by the path parameter doesn't exist.
 //   EACCES - the user didn't have permission to access the database files.
 //   EAGAIN - the database was locked by another process.
-// NOTE: Inline db_* forwarding functions have been moved to env.h after the complete
-//       struct definition, where they can properly access member functions.
 
 // Purpose: Create a transaction for use with the database.
 // Public: A transaction and its cursors must only be used by a single thread,

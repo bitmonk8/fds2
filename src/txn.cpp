@@ -885,7 +885,7 @@ txn::commit_inner()
 	}
 
 	if (!F_ISSET(mt_flags, static_cast<unsigned>(TxnFlags::NoSync))) {
-		int rc = fds::internal::db_sync0(env, 0, mt_next_pgno);
+		int rc = env->sync0(0, mt_next_pgno);
 		if (rc) {
 			abort_inner();
 			return rc;

@@ -13,6 +13,7 @@
 
 #include "doctest.h"
 #include "fds.h"
+#include "env.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -125,21 +126,21 @@ struct TestEnv {
         REQUIRE(mkdir(test_dir, 0755) == 0);
 
         REQUIRE(fds::db_create(&env) == 0);
-        REQUIRE(fds::db_set_mapsize(env, map_size) == 0);
+        REQUIRE(env->set_mapsize(map_size) == 0);
         if (maxdbs > 0) {
-            REQUIRE(fds::db_set_max_tables(env, maxdbs) == 0);
+            REQUIRE(env->set_max_tables(maxdbs) == 0);
         }
         if (maxreaders > 0) {
-            REQUIRE(fds::db_set_max_readers(env, maxreaders) == 0);
+            REQUIRE(env->set_max_readers(maxreaders) == 0);
         }
-        REQUIRE(fds::db_open(env, test_dir, env_flags, 0664) == 0);
+        REQUIRE(env->open(test_dir, env_flags, 0664) == 0);
     }
 
     ~TestEnv() {
         if (dbi)
             fds::table_close(env, dbi);
         if (env)
-            fds::db_close(env);
+            env->close_env();
         remove_directory_recursive(test_dir);
     }
 

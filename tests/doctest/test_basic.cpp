@@ -1,5 +1,6 @@
 #include "doctest.h"
 #include "fds.h"
+#include "env.h"
 
 #include <cstdio>
 #include <cstring>
@@ -11,7 +12,7 @@ TEST_CASE("FDS environment creation and destruction") {
         int rc = fds::db_create(&env);
         REQUIRE(rc == 0);
         REQUIRE(env != nullptr);
-        fds::db_close(env);
+        env->close_env();
     }
 }
 

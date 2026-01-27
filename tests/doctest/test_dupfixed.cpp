@@ -157,7 +157,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
 
     // Verify page is full
     fds::stat mst;  // Output parameter
-    REQUIRE(fds::db_stat(tenv.env, &mst) == 0);
+    REQUIRE(tenv.env->stat(&mst) == 0);
 
     // Phase 2: Test split branch 1 - new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
@@ -307,7 +307,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     REQUIRE(fds::txn_commit(txn) == 0);
 
     fds::stat mst;  // Output parameter
-    REQUIRE(fds::db_stat(tenv.env, &mst) == 0);
+    REQUIRE(tenv.env->stat(&mst) == 0);
 
     // Phase 2: Read all with cursor (should have one full page of dups)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
@@ -391,7 +391,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     CHECK(deletedCount > 0);
 
     // Phase 6: Final cursor navigation
-    REQUIRE(fds::db_stat(tenv.env, &mst) == 0);
+    REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
     REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
 

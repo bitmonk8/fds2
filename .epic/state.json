@@ -1342,7 +1342,7 @@
       "type": "IMPLEMENTATION",
       "name": "db-remove-freestanding",
       "description": "Remove freestanding db function declarations and forwarding implementations from env.h",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
       "children": [],
       "verification_criteria": [
@@ -4546,32 +4546,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "8236e9c9-a3fc-4f3c-baaa-1c23e03721fd",
+  "current_task_id": "5bb48455-0382-4e8d-8f39-a08f39545095",
   "replan_count": 13,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 26,
-      "input_tokens": 176409,
-      "output_tokens": 5472,
+      "sessions": 27,
+      "input_tokens": 183751,
+      "output_tokens": 5685,
       "cached_tokens": 76735,
-      "cost_usd": 0.317849
+      "cost_usd": 0.328309
     },
     "sonnet": {
-      "sessions": 62,
-      "input_tokens": 2721825,
-      "output_tokens": 411656,
-      "cached_tokens": 59681823,
-      "cost_usd": 41.56195475000003
+      "sessions": 65,
+      "input_tokens": 2806648,
+      "output_tokens": 426251,
+      "cached_tokens": 61265496,
+      "cost_usd": 42.69512040000002
     },
     "opus": {
-      "sessions": 135,
-      "input_tokens": 3633036,
-      "output_tokens": 358460,
-      "cached_tokens": 37604927,
-      "cost_usd": 52.90024974999999
+      "sessions": 146,
+      "input_tokens": 4081514,
+      "output_tokens": 462499,
+      "cached_tokens": 54909191,
+      "cost_usd": 67.918736
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T23:04:40.267333"
+  "updated_at": "2026-01-27T23:52:08.629679"
 }

@@ -701,14 +701,12 @@ namespace fds {
 
 // Forward internal member function calls to freestanding functions
 // Note: db_pick_meta, db_read_header, db_init_meta are at global scope (declared in meta.h)
-// while db_map, db_share_locks, db_excl_lock, db_setup_locks are in fds::internal namespace
+// while db_map is in fds::internal namespace
+// Note: db::share_locks, db::excl_lock, db::setup_locks are defined later (Lock Region Management section)
 FDS_meta* db::pick_meta() const { return db_pick_meta(this); }
 int db::map(void *addr) { return fds::internal::db_map(this, addr); }
 int db::read_header(int prev, FDS_meta *meta) { return db_read_header(this, prev, meta); }
 int db::init_meta(FDS_meta *meta) { return db_init_meta(this, meta); }
-int db::share_locks(int *excl) { return fds::internal::db_share_locks(this, excl); }
-int db::excl_lock(int *excl) { return fds::internal::db_excl_lock(this, excl); }
-int db::setup_locks(FDS_name *fname, int mode, int *excl) { return fds::internal::db_setup_locks(this, fname, mode, excl); }
 // Note: db::mname_init() is defined later, after the anonymous namespace where db_mname_init lives
 
 } // namespace fds
@@ -1227,63 +1225,59 @@ db_pick_meta(const fds::db *env)
 		((env->me_flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) != 0) ];
 }
 
-namespace fds::internal {
+namespace fds {
 
 /*============================================================================
  * Environment Sync Operations
  *============================================================================*/
 
 // Purpose: Flush dirty pages to disk, syncing up to specified page count.
-// Public: Internal helper for db_sync(). Returns 0 on success, EACCES if read-only, or ErrCode().
+// Public: Internal helper for db::sync(). Returns 0 on success, EACCES if read-only, or ErrCode().
 // Internal: WRITEMAP uses msync (MS_ASYNC if FDS_MAPASYNC and !force, else MS_SYNC).
 //   Non-WRITEMAP uses fdatasync. On macOS/Windows, WRITEMAP also needs fdatasync after msync.
 int
-db_sync0(fds::db *env, int force, pgno_t numpgs)
+db::sync0(int force, fds::internal::pgno_t numpgs)
 {
 	int rc = 0;
-	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))
+	if (this->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))
 		return EACCES;
 	if (force
 #ifndef _WIN32	/* Sync is normally achieved in Windows by doing WRITE_THROUGH writes */
-		|| !(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoSync))
+		|| !(this->me_flags & static_cast<unsigned>(fds::DbFlags::NoSync))
 #endif
 		) {
-		if (env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
-			const int flags = ((env->me_flags & static_cast<unsigned>(fds::DbFlags::MapAsync)) && !force)
+		if (this->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
+			const int flags = ((this->me_flags & static_cast<unsigned>(fds::DbFlags::MapAsync)) && !force)
 				? MS_ASYNC : MS_SYNC;
-			if (FDS_MSYNC(env->me_map, env->me_psize * numpgs, flags))
+			if (FDS_MSYNC(this->me_map, this->me_psize * numpgs, flags))
 				rc = ErrCode();
 #if defined(_WIN32) || defined(__APPLE__)
-			else if (flags == MS_SYNC && FDS_FDATASYNC(env->me_fd))
+			else if (flags == MS_SYNC && FDS_FDATASYNC(this->me_fd))
 				rc = ErrCode();
 #endif
 		} else {
 #ifdef BROKEN_FDATASYNC
-			if (env->me_flags & FDS_FSYNCONLY) {
-				if (fsync(env->me_fd))
+			if (this->me_flags & FDS_FSYNCONLY) {
+				if (fsync(this->me_fd))
 					rc = ErrCode();
 			} else
 #endif
-			if (FDS_FDATASYNC(env->me_fd))
+			if (FDS_FDATASYNC(this->me_fd))
 				rc = ErrCode();
 		}
 	}
 	return rc;
 }
 
-} // namespace fds::internal
-
-namespace fds {
-
 // Purpose: Flush all committed data to disk for durability.
 // Public: API function. force=1 always syncs; force=0 syncs only if FDS_NOSYNC not set.
 //         Returns 0 on success, EACCES if read-only. Call after commits if using FDS_NOSYNC.
-// Internal: Delegates to db_sync0 with page count from current meta page.
+// Internal: Delegates to sync0 with page count from current meta page.
 int
 db::sync(int force)
 {
-	FDS_meta *const m = this->pick_meta();
-	return fds::internal::db_sync0(this, force, m->mm_last_pg+1);
+	fds::internal::FDS_meta *const m = this->pick_meta();
+	return this->sync0(force, m->mm_last_pg+1);
 }
 
 } // namespace fds
@@ -1378,7 +1372,7 @@ extern "C" PIMAGE_TLS_CALLBACK fds_tls_cbp = tls_callback;
 #endif	/* !__GNUC__ */
 #endif /* _WIN32 */
 
-namespace fds::internal {
+namespace fds {
 
 /*============================================================================
  * Lock Region Management
@@ -1391,24 +1385,24 @@ namespace fds::internal {
 //   On Unix, uses F_RDLCK to atomically replace write lock with read lock. Also publishes
 //   the current transaction ID to the shared lock region for other readers.
 int ESECT
-db_share_locks(fds::db *env, int *excl)
+db::share_locks(int *excl)
 {
 	int rc = 0;
-	FDS_meta *const meta = env->pick_meta();
+	fds::internal::FDS_meta *const meta = this->pick_meta();
 
-	env->me_txns->mti_txnid = meta->mm_txnid;
+	this->me_txns->mti_txnid = meta->mm_txnid;
 
 #ifdef _WIN32
 	{
-		OVERLAPPED ov;
+		OVERLAPPED local_ov;
 		/* First acquire a shared lock. The Unlock will
 		 * then release the existing exclusive lock.
 		 */
-		memset(&ov, 0, sizeof(ov));
-		if (!LockFileEx(env->me_lfd, 0, 0, 1, 0, &ov)) {
+		memset(&local_ov, 0, sizeof(local_ov));
+		if (!LockFileEx(this->me_lfd, 0, 0, 1, 0, &local_ov)) {
 			rc = ErrCode();
 		} else {
-			UnlockFile(env->me_lfd, 0, 0, 1, 0);
+			UnlockFile(this->me_lfd, 0, 0, 1, 0);
 			*excl = 0;
 		}
 	}
@@ -1421,7 +1415,7 @@ db_share_locks(fds::db *env, int *excl)
 		lock_info.l_whence = SEEK_SET;
 		lock_info.l_start = 0;
 		lock_info.l_len = 1;
-		while ((rc = fcntl(env->me_lfd, F_SETLK, &lock_info)) &&
+		while ((rc = fcntl(this->me_lfd, F_SETLK, &lock_info)) &&
 				(rc = ErrCode()) == EINTR) ;
 		*excl = rc ? -1 : 0;	/* error may mean we lost the lock */
 	}
@@ -1431,23 +1425,23 @@ db_share_locks(fds::db *env, int *excl)
 }
 
 // Purpose: Acquire file lock on the lock region, preferring exclusive but accepting shared.
-// Public: Called during db_setup_locks to determine if we're the first/only opener.
+// Public: Called during setup_locks to determine if we're the first/only opener.
 //         Sets *excl: -1=no/unknown lock, 0=shared (another process has it), 1=exclusive (we're first).
 //         Returns 0 on success, error code on failure.
 // Internal: Tries exclusive (F_WRLCK/LockFile) first; if EAGAIN/fails, falls back to shared
 //   (F_RDLCK/LockFileEx). Exclusive means we must initialize the lock region; shared means
 //   we validate existing region. On Unix with POSIX mutex, only tries exclusive once.
 int ESECT
-db_excl_lock(fds::db *env, int *excl)
+db::excl_lock(int *excl)
 {
 	int rc = 0;
 #ifdef _WIN32
-	if (LockFile(env->me_lfd, 0, 0, 1, 0)) {
+	if (LockFile(this->me_lfd, 0, 0, 1, 0)) {
 		*excl = 1;
 	} else {
-		OVERLAPPED ov;
-		memset(&ov, 0, sizeof(ov));
-		if (LockFileEx(env->me_lfd, 0, 0, 1, 0, &ov)) {
+		OVERLAPPED local_ov;
+		memset(&local_ov, 0, sizeof(local_ov));
+		if (LockFileEx(this->me_lfd, 0, 0, 1, 0, &local_ov)) {
 			*excl = 0;
 		} else {
 			rc = ErrCode();
@@ -1460,7 +1454,7 @@ db_excl_lock(fds::db *env, int *excl)
 	lock_info.l_whence = SEEK_SET;
 	lock_info.l_start = 0;
 	lock_info.l_len = 1;
-	while ((rc = fcntl(env->me_lfd, F_SETLK, &lock_info)) &&
+	while ((rc = fcntl(this->me_lfd, F_SETLK, &lock_info)) &&
 			(rc = ErrCode()) == EINTR) ;
 	if (!rc) {
 		*excl = 1;
@@ -1470,7 +1464,7 @@ db_excl_lock(fds::db *env, int *excl)
 # endif
 	{
 		lock_info.l_type = F_RDLCK;
-		while ((rc = fcntl(env->me_lfd, F_SETLKW, &lock_info)) &&
+		while ((rc = fcntl(this->me_lfd, F_SETLKW, &lock_info)) &&
 				(rc = ErrCode()) == EINTR) ;
 		if (rc == 0)
 			*excl = 0;
@@ -1478,6 +1472,10 @@ db_excl_lock(fds::db *env, int *excl)
 #endif
 	return rc;
 }
+
+} // namespace fds
+
+namespace fds::internal {
 
 
 /*============================================================================
@@ -1513,7 +1511,6 @@ db_excl_lock(fds::db *env, int *excl)
  * Share and Enjoy!	:-)
  */
 
-namespace {
 // Purpose: Compute a 64-bit FNV-1a hash of an arbitrary byte buffer.
 // Public: Called internally to generate unique mutex/semaphore identifiers from file identity.
 //         Takes buffer pointer and length; returns 64-bit hash value.
@@ -1536,6 +1533,7 @@ hash(const void *val, size_t len)
 	return hval;
 }
 
+namespace {
 // Purpose: Encode a 64-bit hash value as a compact printable string using base85.
 // Public: Called by db_mname_init to convert hash to mutex name suffix.
 //         Output buffer must be at least 11 chars. Produces NUL-terminated string.
@@ -1580,12 +1578,16 @@ namespace fds::internal {
 #endif /* FDS_USE_HASH */
 
 
+} // namespace fds::internal
+
+namespace fds {
+
 /*============================================================================
  * Lock Region Setup
  *============================================================================*/
 
 // Purpose: Open/create the lock file and initialize or validate the shared lock region.
-// Public: Called from db_open before opening the data file. Requires FDS_name from
+// Public: Called from db::open before opening the data file. Requires FDS_name from
 //         fname_init. Sets *excl to indicate lock type obtained (1=exclusive/new, 0=shared/existing).
 //         Returns 0 on success, fds::Error::Invalid if magic mismatch, fds::Error::VersionMismatch if format differs.
 // Internal: Complex platform-specific logic:
@@ -1599,7 +1601,7 @@ namespace fds::internal {
 //   7. If shared: validates magic/format, opens existing mutexes
 //   Reader table allows up to me_maxreaders concurrent read transactions.
 int ESECT
-db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
+db::setup_locks(fds::internal::FDS_name *fname, int mode, int *excl)
 {
 #ifdef _WIN32
 #	define FDS_ERRCODE_ROFS	ERROR_WRITE_PROTECT
@@ -1611,67 +1613,67 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 	union semun semu;
 #endif
 
-	int rc = fopen(env, fname, fds::internal::FDS_O_LOCKS, mode, &env->me_lfd);
+	int rc = fds::internal::fopen(this, fname, fds::internal::FDS_O_LOCKS, mode, &this->me_lfd);
 	if (rc) {
 		/* Omit lockfile if read-only env on read-only filesystem */
-		if (rc == FDS_ERRCODE_ROFS && (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
+		if (rc == FDS_ERRCODE_ROFS && (this->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
 			return 0;
 		}
 		return rc;
 	}
 
-	if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoTls))) {
-		rc = pthread_key_create(&env->me_txkey, db_reader_dest);
+	if (!(this->me_flags & static_cast<unsigned>(fds::DbFlags::NoTls))) {
+		rc = pthread_key_create(&this->me_txkey, fds::internal::db_reader_dest);
 		if (rc)
 			return rc;
-		env->me_flags |= FDS_ENV_TXKEY;
+		this->me_flags |= FDS_ENV_TXKEY;
 #ifdef _WIN32
 		/* Windows TLS callbacks need help finding their TLS info. */
 		if (fds_tls_nkeys >= MAX_TLS_KEYS) {
 			return static_cast<int>(fds::Error::TlsFull);
 		}
-		fds_tls_keys[fds_tls_nkeys++] = env->me_txkey;
+		fds_tls_keys[fds_tls_nkeys++] = this->me_txkey;
 #endif
 	}
 
 	/* Try to get exclusive lock. If we succeed, then
 	 * nobody is using the lock region and we should initialize it.
 	 */
-	if ((rc = env->excl_lock(excl))) return rc;
+	if ((rc = this->excl_lock(excl))) return rc;
 
 #ifdef _WIN32
-	FDS_OFF_T size = GetFileSize(env->me_lfd, nullptr);
+	FDS_OFF_T size = GetFileSize(this->me_lfd, nullptr);
 #else
-	FDS_OFF_T size = lseek(env->me_lfd, 0, SEEK_END);
+	FDS_OFF_T size = lseek(this->me_lfd, 0, SEEK_END);
 	if (size == -1) return ErrCode();
 #endif
-	FDS_OFF_T rsize = static_cast<FDS_OFF_T>((env->me_maxreaders-1) * sizeof(FDS_reader) + sizeof(FDS_txninfo));
+	FDS_OFF_T rsize = static_cast<FDS_OFF_T>((this->me_maxreaders-1) * sizeof(fds::internal::FDS_reader) + sizeof(fds::internal::FDS_txninfo));
 	if (size < rsize && *excl > 0) {
 #ifdef _WIN32
-		if (SetFilePointer(env->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
-			|| !SetEndOfFile(env->me_lfd))
+		if (SetFilePointer(this->me_lfd, (LONG)rsize, nullptr, FILE_BEGIN) != (DWORD)rsize
+			|| !SetEndOfFile(this->me_lfd))
 			return ErrCode();
 #else
-		if (ftruncate(env->me_lfd, rsize) != 0) return ErrCode();
+		if (ftruncate(this->me_lfd, rsize) != 0) return ErrCode();
 #endif
 	} else {
 		rsize = size;
-		size = rsize - static_cast<FDS_OFF_T>(sizeof(FDS_txninfo));
-		env->me_maxreaders = (unsigned)(size/sizeof(FDS_reader) + 1);
+		size = rsize - static_cast<FDS_OFF_T>(sizeof(fds::internal::FDS_txninfo));
+		this->me_maxreaders = (unsigned)(size/sizeof(fds::internal::FDS_reader) + 1);
 	}
 	{
 #ifdef _WIN32
-		HANDLE const mh = CreateFileMapping(env->me_lfd, nullptr, PAGE_READWRITE,
+		HANDLE const mh = CreateFileMapping(this->me_lfd, nullptr, PAGE_READWRITE,
 			0, 0, nullptr);
 		if (!mh) return ErrCode();
-		env->me_txns = (FDS_txninfo *)MapViewOfFileEx(mh, FILE_MAP_WRITE, 0, 0, rsize, nullptr);
+		this->me_txns = (fds::internal::FDS_txninfo *)MapViewOfFileEx(mh, FILE_MAP_WRITE, 0, 0, rsize, nullptr);
 		CloseHandle(mh);
-		if (!env->me_txns) return ErrCode();
+		if (!this->me_txns) return ErrCode();
 #else
 		void *const m = mmap(NULL, rsize, PROT_READ|PROT_WRITE, MAP_SHARED,
-			env->me_lfd, 0);
+			this->me_lfd, 0);
 		if (m == MAP_FAILED) return ErrCode();
-		env->me_txns = (FDS_txninfo *)m;
+		this->me_txns = (fds::internal::FDS_txninfo *)m;
 #endif
 	}
 	if (*excl > 0) {
@@ -1692,16 +1694,16 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 			fds_all_sa.lpSecurityDescriptor = &fds_null_sd;
 			fds_sec_inited = 1;
 		}
-		if (!GetFileInformationByHandle(env->me_lfd, &stbuf)) return ErrCode();
+		if (!GetFileInformationByHandle(this->me_lfd, &stbuf)) return ErrCode();
 		idbuf.volume = stbuf.dwVolumeSerialNumber;
 		idbuf.nhigh  = stbuf.nFileIndexHigh;
 		idbuf.nlow   = stbuf.nFileIndexLow;
-		env->me_txns->mti_mutexid = hash(&idbuf, sizeof(idbuf));
-		env->mname_init();
-		env->me_rmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'r'));
-		if (!env->me_rmutex) return ErrCode();
-		env->me_wmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(env, 'w'));
-		if (!env->me_wmutex) return ErrCode();
+		this->me_txns->mti_mutexid = fds::internal::hash(&idbuf, sizeof(idbuf));
+		this->mname_init();
+		this->me_rmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(this, 'r'));
+		if (!this->me_rmutex) return ErrCode();
+		this->me_wmutex = CreateMutexA(&fds_all_sa, FALSE, MUTEXNAME(this, 'w'));
+		if (!this->me_wmutex) return ErrCode();
 #elif defined(FDS_USE_POSIX_SEM)
 		struct stat stbuf;
 		struct {
@@ -1712,28 +1714,28 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 #if defined(__NetBSD__)
 #define	FDS_SHORT_SEMNAMES	1	/* limited to 14 chars */
 #endif
-		if (fstat(env->me_lfd, &stbuf)) return ErrCode();
+		if (fstat(this->me_lfd, &stbuf)) return ErrCode();
 		memset(&idbuf, 0, sizeof(idbuf));
 		idbuf.dev = stbuf.st_dev;
 		idbuf.ino = stbuf.st_ino;
-		env->me_txns->mti_mutexid = hash(&idbuf, sizeof(idbuf))
+		this->me_txns->mti_mutexid = fds::internal::hash(&idbuf, sizeof(idbuf))
 #ifdef FDS_SHORT_SEMNAMES
 			/* Max 9 base85-digits.  We truncate here instead of in
-			 * db_mname_init() to keep the latter portable.
+			 * mname_init() to keep the latter portable.
 			 */
-			% ((fds_hash_t)85*85*85*85*85*85*85*85*85)
+			% ((fds::internal::fds_hash_t)85*85*85*85*85*85*85*85*85)
 #endif
 			;
-		env->mname_init();
+		this->mname_init();
 		/* Clean up after a previous run, if needed:  Try to
 		 * remove both semaphores before doing anything else.
 		 */
-		sem_unlink(MUTEXNAME(env, 'r'));
-		sem_unlink(MUTEXNAME(env, 'w'));
-		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), O_CREAT|O_EXCL, mode, 1);
-		if (env->me_rmutex == SEM_FAILED) return ErrCode();
-		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), O_CREAT|O_EXCL, mode, 1);
-		if (env->me_wmutex == SEM_FAILED) return ErrCode();
+		sem_unlink(MUTEXNAME(this, 'r'));
+		sem_unlink(MUTEXNAME(this, 'w'));
+		this->me_rmutex = sem_open(MUTEXNAME(this, 'r'), O_CREAT|O_EXCL, mode, 1);
+		if (this->me_rmutex == SEM_FAILED) return ErrCode();
+		this->me_wmutex = sem_open(MUTEXNAME(this, 'w'), O_CREAT|O_EXCL, mode, 1);
+		if (this->me_wmutex == SEM_FAILED) return ErrCode();
 #elif defined(FDS_USE_SYSV_SEM)
 		const unsigned short vals[2] = {1, 1};
 		const key_t key = ftok(fname->mn_val, 'M'); /* fname is lockfile path now */
@@ -1745,16 +1747,16 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 		semu.array = vals;
 		if (semctl(semid, 0, SETALL, semu) < 0)
 			return ErrCode();
-		env->me_txns->mti_semid = semid;
-		env->me_txns->mti_rlocked = 0;
-		env->me_txns->mti_wlocked = 0;
+		this->me_txns->mti_semid = semid;
+		this->me_txns->mti_rlocked = 0;
+		this->me_txns->mti_wlocked = 0;
 #else	/* FDS_USE_POSIX_MUTEX: */
 		/* Solaris needs this before initing a robust mutex.  Otherwise
 		 * it may skip the init and return EBUSY "seems someone already
 		 * inited" or EINVAL "it was inited differently".
 		 */
-		memset(env->me_txns->mti_rmutex, 0, sizeof(*env->me_txns->mti_rmutex));
-		memset(env->me_txns->mti_wmutex, 0, sizeof(*env->me_txns->mti_wmutex));
+		memset(this->me_txns->mti_rmutex, 0, sizeof(*this->me_txns->mti_rmutex));
+		memset(this->me_txns->mti_wmutex, 0, sizeof(*this->me_txns->mti_wmutex));
 
 		pthread_mutexattr_t mattr;
 		int rc = pthread_mutexattr_init(&mattr);
@@ -1766,28 +1768,28 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 #ifdef FDS_ROBUST_SUPPORTED
 		if (!rc) rc = pthread_mutexattr_setrobust(&mattr, PTHREAD_MUTEX_ROBUST);
 #endif
-		if (!rc) rc = pthread_mutex_init(env->me_txns->mti_rmutex, &mattr);
-		if (!rc) rc = pthread_mutex_init(env->me_txns->mti_wmutex, &mattr);
+		if (!rc) rc = pthread_mutex_init(this->me_txns->mti_rmutex, &mattr);
+		if (!rc) rc = pthread_mutex_init(this->me_txns->mti_wmutex, &mattr);
 		if (rc)
 			return rc;
 #endif	/* _WIN32 || ... */
 
-		env->me_txns->mti_magic = FDS_MAGIC;
-		env->me_txns->mti_format = FDS_LOCK_FORMAT;
-		env->me_txns->mti_txnid = 0;
-		env->me_txns->mti_numreaders = 0;
+		this->me_txns->mti_magic = fds::internal::FDS_MAGIC;
+		this->me_txns->mti_format = FDS_LOCK_FORMAT;
+		this->me_txns->mti_txnid = 0;
+		this->me_txns->mti_numreaders = 0;
 
 	} else {
 #ifdef FDS_USE_SYSV_SEM
 		struct semid_ds buf;
 #endif
-		if (env->me_txns->mti_magic != FDS_MAGIC) {
+		if (this->me_txns->mti_magic != fds::internal::FDS_MAGIC) {
 			DPUTS("lock region has invalid magic");
 			return static_cast<int>(fds::Error::Invalid);
 		}
-		if (env->me_txns->mti_format != FDS_LOCK_FORMAT) {
+		if (this->me_txns->mti_format != FDS_LOCK_FORMAT) {
 			DPRINTF(("lock region has format+version 0x%x, expected 0x%x",
-				env->me_txns->mti_format, FDS_LOCK_FORMAT));
+				this->me_txns->mti_format, FDS_LOCK_FORMAT));
 			return static_cast<int>(fds::Error::VersionMismatch);
 		}
 		int rc = ErrCode();
@@ -1795,19 +1797,19 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 			return rc;
 		}
 #ifdef _WIN32
-		env->mname_init();
-		env->me_rmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'r'));
-		if (!env->me_rmutex) return ErrCode();
-		env->me_wmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(env, 'w'));
-		if (!env->me_wmutex) return ErrCode();
+		this->mname_init();
+		this->me_rmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(this, 'r'));
+		if (!this->me_rmutex) return ErrCode();
+		this->me_wmutex = OpenMutexA(SYNCHRONIZE, FALSE, MUTEXNAME(this, 'w'));
+		if (!this->me_wmutex) return ErrCode();
 #elif defined(FDS_USE_POSIX_SEM)
-		env->mname_init();
-		env->me_rmutex = sem_open(MUTEXNAME(env, 'r'), 0);
-		if (env->me_rmutex == SEM_FAILED) return ErrCode();
-		env->me_wmutex = sem_open(MUTEXNAME(env, 'w'), 0);
-		if (env->me_wmutex == SEM_FAILED) return ErrCode();
+		this->mname_init();
+		this->me_rmutex = sem_open(MUTEXNAME(this, 'r'), 0);
+		if (this->me_rmutex == SEM_FAILED) return ErrCode();
+		this->me_wmutex = sem_open(MUTEXNAME(this, 'w'), 0);
+		if (this->me_wmutex == SEM_FAILED) return ErrCode();
 #elif defined(FDS_USE_SYSV_SEM)
-		semid = env->me_txns->mti_semid;
+		semid = this->me_txns->mti_semid;
 		semu.buf = &buf;
 		/* check for read access */
 		if (semctl(semid, 0, IPC_STAT, semu) < 0)
@@ -1818,12 +1820,12 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
 #endif
 	}
 #ifdef FDS_USE_SYSV_SEM
-	env->me_rmutex->semid = semid;
-	env->me_wmutex->semid = semid;
-	env->me_rmutex->semnum = 0;
-	env->me_wmutex->semnum = 1;
-	env->me_rmutex->locked = &env->me_txns->mti_rlocked;
-	env->me_wmutex->locked = &env->me_txns->mti_wlocked;
+	this->me_rmutex->semid = semid;
+	this->me_wmutex->semid = semid;
+	this->me_rmutex->semnum = 0;
+	this->me_wmutex->semnum = 1;
+	this->me_rmutex->locked = &this->me_txns->mti_rlocked;
+	this->me_wmutex->locked = &this->me_txns->mti_wlocked;
 #endif
 
 	return 0;
@@ -1834,29 +1836,29 @@ db_setup_locks(fds::db *env, FDS_name *fname, int mode, int *excl)
  *============================================================================*/
 
 // Purpose: Complete environment initialization after lock region setup: read/init meta, map data file.
-// Public: Called from db_open after db_setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
+// Public: Called from db::open after setup_locks. prev=1 for FDS_PREVSNAPSHOT recovery mode.
 //         Returns 0 on success, or error code (ENOENT for new env if read-only, fds::Error::Problem on Windows).
 // Internal: Sequence:
 //   1. Windows: loads NTDLL functions (NtCreateSection, NtMapViewOfSection, NtClose)
 //   2. Linux ext3/4: checks kernel version for broken fdatasync, sets FDS_FSYNCONLY if needed
-//   3. Reads meta page header (db_read_header); if ENOENT, initializes new environment
+//   3. Reads meta page header (read_header); if ENOENT, initializes new environment
 //   4. Validates/sets me_mapsize: config value, meta value, or minimum for committed data
 //   5. For new env without FIXEDMAP: writes initial meta pages before mapping (crash safety)
-//   6. Memory-maps data file (db_map), sets up me_metas pointers
+//   6. Memory-maps data file (map), sets up me_metas pointers
 //   7. For new env with FIXEDMAP: writes meta after mapping to capture actual address
 //   8. Computes derived limits: me_maxfree_1pg, me_nodemax, me_maxkey, me_maxpg
 //   9. If prev mode and lock region exists: publishes meta txnid to lock region
 int ESECT
-db_open2(fds::db *env, int prev)
+db::open2(int prev)
 {
-	const unsigned int flags = env->me_flags;
+	const unsigned int flags = this->me_flags;
 	int newenv = 0;
 	int rc;
-	FDS_meta meta;
+	fds::internal::FDS_meta meta;
 
 #ifdef _WIN32
 	/* Vista+ always use QueryLimited (Windows version > 5) */
-	env->me_pidquery = FDS_PROCESS_QUERY_LIMITED_INFORMATION;
+	this->me_pidquery = FDS_PROCESS_QUERY_LIMITED_INFORMATION;
 	/* Grab functions we need from NTDLL */
 	if (!NtCreateSection) {
 		HMODULE const h = GetModuleHandleW(L"NTDLL.DLL");
@@ -1872,7 +1874,7 @@ db_open2(fds::db *env, int prev)
 		if (!NtCreateSection)
 			return static_cast<int>(fds::Error::Problem);
 	}
-	env->ovs = 0;
+	this->ovs = 0;
 #endif /* _WIN32 */
 
 #ifdef BROKEN_FDATASYNC
@@ -1886,7 +1888,7 @@ db_open2(fds::db *env, int prev)
 	 */
 	{
 		struct statfs st;
-		fstatfs(env->me_fd, &st);
+		fstatfs(this->me_fd, &st);
 		while (st.f_type == 0xEF53) {
 			struct utsname uts;
 			int i;
@@ -1917,51 +1919,51 @@ db_open2(fds::db *env, int prev)
 			} else {	/* 4.x and newer is OK */
 				break;
 			}
-			env->me_flags |= FDS_FSYNCONLY;
+			this->me_flags |= FDS_FSYNCONLY;
 			break;
 		}
 	}
 #endif
 
-	const int readHeaderRc = env->read_header(prev, &meta);
+	const int readHeaderRc = this->read_header(prev, &meta);
 	if (readHeaderRc != 0) {
 		if (readHeaderRc != ENOENT)
 			return readHeaderRc;
 		DPUTS("new fds::db");
 		newenv = 1;
-		env->me_psize = env->me_os_psize;
-		if (env->me_psize > MAX_PAGESIZE)
-			env->me_psize = MAX_PAGESIZE;
+		this->me_psize = this->me_os_psize;
+		if (this->me_psize > MAX_PAGESIZE)
+			this->me_psize = MAX_PAGESIZE;
 		memset(&meta, 0, sizeof(meta));
-		db_init_meta0(env, &meta);
-		meta.mm_mapsize = DEFAULT_MAPSIZE;
+		db_init_meta0(this, &meta);
+		meta.mm_mapsize = fds::internal::DEFAULT_MAPSIZE;
 	} else {
-		env->me_psize = meta.mm_psize;
+		this->me_psize = meta.mm_psize;
 	}
 
 	/* Was a mapsize configured? */
-	if (!env->me_mapsize) {
-		env->me_mapsize = meta.mm_mapsize;
+	if (!this->me_mapsize) {
+		this->me_mapsize = meta.mm_mapsize;
 	}
 	{
 		/* Make sure mapsize >= committed data size.  Even when using
 		 * mm_mapsize, which could be broken in old files (ITS#7789).
 		 */
 		const fds::size_t minsize = (meta.mm_last_pg + 1) * meta.mm_psize;
-		if (env->me_mapsize < minsize)
-			env->me_mapsize = minsize;
+		if (this->me_mapsize < minsize)
+			this->me_mapsize = minsize;
 	}
-	meta.mm_mapsize = env->me_mapsize;
+	meta.mm_mapsize = this->me_mapsize;
 
 	if (newenv && !(flags & static_cast<unsigned>(fds::DbFlags::FixedMap))) {
-		/* db_map() may grow the datafile.  Write the metapages
+		/* map() may grow the datafile.  Write the metapages
 		 * first, so the file will be valid if initialization fails.
 		 * Except with FIXEDMAP, since we do not yet know mm_address.
 		 * We could fill in mm_address later, but then a different
 		 * program might end up doing that - one with a memory layout
 		 * and map address which does not suit the main program.
 		 */
-		rc = env->init_meta(&meta);
+		rc = this->init_meta(&meta);
 		if (rc)
 			return rc;
 		newenv = 0;
@@ -1971,44 +1973,44 @@ db_open2(fds::db *env, int prev)
 	if (newenv) {
 		const char dummy = 0;
 		DWORD len;
-		const BOOL writeOk = WriteFile(env->me_fd, &dummy, 1, &len, nullptr);
+		const BOOL writeOk = WriteFile(this->me_fd, &dummy, 1, &len, nullptr);
 		if (!writeOk) {
 			return ErrCode();
 		}
 	}
 #endif
 
-	rc = env->map((flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? meta.mm_address : nullptr);
+	rc = this->map((flags & static_cast<unsigned>(fds::DbFlags::FixedMap)) ? meta.mm_address : nullptr);
 	if (rc)
 		return rc;
 
 	if (newenv) {
 		if (flags & static_cast<unsigned>(fds::DbFlags::FixedMap))
-			meta.mm_address = env->me_map;
-		const int initMetaRc = env->init_meta(&meta);
+			meta.mm_address = this->me_map;
+		const int initMetaRc = this->init_meta(&meta);
 		if (initMetaRc != 0) {
 			return initMetaRc;
 		}
 	}
 
-	env->me_maxfree_1pg = static_cast<int>((env->me_psize - PAGEHDRSZ) / sizeof(pgno_t) - 1);
-	env->me_nodemax = (((env->me_psize - PAGEHDRSZ) / FDS_MINKEYS) & -2)
-		- sizeof(indx_t);
+	this->me_maxfree_1pg = static_cast<int>((this->me_psize - fds::internal::PAGEHDRSZ) / sizeof(fds::internal::pgno_t) - 1);
+	this->me_nodemax = (((this->me_psize - fds::internal::PAGEHDRSZ) / fds::internal::FDS_MINKEYS) & -2)
+		- sizeof(fds::internal::indx_t);
 #if !(FDS_MAXKEYSIZE)
-	env->me_maxkey = env->me_nodemax - (NODESIZE + sizeof(FDS_dbi));
+	this->me_maxkey = this->me_nodemax - (NODESIZE + sizeof(fds::internal::FDS_dbi));
 #endif
-	env->me_maxpg = env->me_mapsize / env->me_psize;
+	this->me_maxpg = this->me_mapsize / this->me_psize;
 
-	if (prev && env->me_txns)
-		env->me_txns->mti_txnid = meta.mm_txnid;
+	if (prev && this->me_txns)
+		this->me_txns->mti_txnid = meta.mm_txnid;
 
 #if FDS_DEBUG
 	{
-		FDS_meta *const debugMeta = env->pick_meta();
-		FDS_dbi *const db = &debugMeta->mm_dbs[MAIN_TID];
+		fds::internal::FDS_meta *const debugMeta = this->pick_meta();
+		fds::internal::FDS_dbi *const db = &debugMeta->mm_dbs[fds::internal::MAIN_TID];
 
 		DPRINTF(("opened database version %u, pagesize %u",
-			debugMeta->mm_version, env->me_psize));
+			debugMeta->mm_version, this->me_psize));
 		DPRINTF(("using meta page %d",  (int) (debugMeta->mm_txnid & 1)));
 		DPRINTF(("depth: %u",           db->md_depth));
 		DPRINTF(("entries: %" Yu,        db->md_entries));
@@ -2022,7 +2024,7 @@ db_open2(fds::db *env, int prev)
 	return 0;
 }
 
-} // namespace fds::internal
+} // namespace fds
 
 #if VALID_FLAGS & PERSISTENT_FLAGS & (CHANGEABLE|CHANGELESS)
 # error "Persistent DB flags & env flags overlap, but both go in mm_flags"
@@ -2167,7 +2169,7 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 			return rc;
 	}
 
-	rc = fds::internal::db_open2(this, static_cast<int>(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)));
+	rc = this->open2(static_cast<int>(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)));
 	if (rc)
 		return rc;
 
@@ -2706,85 +2708,3 @@ mutex_failed(fds::db *env, fds_mutexref_t mutex, int rc)
 
 } // namespace fds::internal
 
-/*============================================================================
- * Forwarding Wrapper Functions (PUBLIC API)
- *============================================================================*/
-
-// These non-inline forwarding functions implement the freestanding db_* API
-// by delegating to the corresponding member functions. They satisfy the
-// declarations in fds.h for code that doesn't include env.h.
-
-namespace fds {
-
-int db_open(db *env, const char *path, unsigned int flags, fds::mode_t mode) {
-	return env->open(path, flags, mode);
-}
-
-void db_close(db *env) {
-	if (env) {
-		env->close_env();
-		free(env);
-	}
-}
-
-int db_sync(db *env, int force) {
-	return env->sync(force);
-}
-
-int db_stat(db *env, fds::stat *stat) {
-	return env->stat(stat);
-}
-
-int db_info(db *env, fds::dbinfo *stat) {
-	return env->info(stat);
-}
-
-int db_set_flags(db *env, unsigned int flags, int onoff) {
-	return env->set_flags(flags, onoff);
-}
-
-int db_get_flags(db *env, unsigned int *flags) {
-	return env->get_flags(flags);
-}
-
-int db_get_path(db *env, const char **path) {
-	return env->get_path(path);
-}
-
-int db_get_fd(db *env, fds::filehandle_t *fd) {
-	return env->get_fd(fd);
-}
-
-int db_set_mapsize(db *env, fds::size_t size) {
-	return env->set_mapsize(size);
-}
-
-int db_set_max_readers(db *env, unsigned int readers) {
-	return env->set_max_readers(readers);
-}
-
-int db_get_max_readers(db *env, unsigned int *readers) {
-	return env->get_max_readers(readers);
-}
-
-int db_set_max_tables(db *env, fds::tid dbs) {
-	return env->set_max_tables(dbs);
-}
-
-int db_get_max_keysize(db *env) {
-	return env->get_max_keysize();
-}
-
-int db_set_userctx(db *env, void *ctx) {
-	return env->set_userctx(ctx);
-}
-
-void *db_get_userctx(db *env) {
-	return env->get_userctx();
-}
-
-int db_set_assert(db *env, fds::assert_func *func) {
-	return env->set_assert(func);
-}
-
-} // namespace fds

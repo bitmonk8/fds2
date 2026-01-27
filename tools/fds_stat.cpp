@@ -16,6 +16,7 @@
 #include <cstring>
 #include "getopt_compat.h"
 #include "fds.h"
+#include "env.h"
 
 #define Z	FDS_FMT_Z
 #define Yu	FDS_PRIy(u)
@@ -111,7 +112,7 @@ int main(int argc, char *argv[])
 	}
 
 	if (alldbs || subname) {
-		fds::db_set_max_tables(env, 4);
+		env->set_max_tables(4);
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
@@ -119,17 +120,17 @@ int main(int argc, char *argv[])
 	fds::tid dbi = 0;
 	fds::stat mst;
 
-	rc = fds::db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
+	rc = env->open(envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
-		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
 	if (envinfo) {
 		fds::stat envMst;
 		fds::dbinfo mei;
-		(void)fds::db_stat(env, &envMst);
-		(void)fds::db_info(env, &mei);
+		(void)env->stat(&envMst);
+		(void)env->info(&mei);
 		printf("Environment Info\n");
 		printf("  Map address: %p\n", mei.me_mapaddr);
 		printf("  Map size: %" Yu "\n", mei.me_mapsize);
@@ -266,7 +267,7 @@ int main(int argc, char *argv[])
 txn_abort:
 	fds::txn_abort(txn);
 env_close:
-	fds::db_close(env);
+	env->close_env();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

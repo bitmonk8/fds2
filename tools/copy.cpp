@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <csignal>
 #include "fds.h"
+#include "env.h"
 
 static void
 sighandle(int /*sig*/)
@@ -65,19 +66,19 @@ int main(int argc,char * argv[])
 	fds::db *env = nullptr;
 	int rc = fds::db_create(&env);
 	if (rc == 0) {
-		rc = fds::db_open(env, argv[1], flags, 0600);
+		rc = env->open(argv[1], flags, 0600);
 	}
 	if (rc == 0) {
 		act = "copying";
 		if (argc == 2)
-			rc = fds::db_copyfd2(env, FDS_STDOUT, cpflags);
+			rc = env->copyfd2(FDS_STDOUT, cpflags);
 		else
-			rc = fds::db_copy2(env, argv[2], cpflags);
+			rc = env->copy2(argv[2], cpflags);
 	}
 	if (rc)
 		fprintf(stderr, "%s: %s failed, error %d (%s)\n",
 			progname, act, rc, fds::errstr(rc));
-	fds::db_close(env);
+	env->close_env();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

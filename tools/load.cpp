@@ -18,6 +18,7 @@
 #include <cctype>
 #include "getopt_compat.h"
 #include "fds.h"
+#include "env.h"
 
 #ifdef _WIN32
 #define compat_strdup _strdup
@@ -388,24 +389,24 @@ int main(int argc, char *argv[])
 		return EXIT_FAILURE;
 	}
 
-	fds::db_set_max_tables(env, 2);
+	env->set_max_tables(2);
 
 	if (info.me_maxreaders)
-		fds::db_set_max_readers(env, info.me_maxreaders);
+		env->set_max_readers(info.me_maxreaders);
 
 	if (info.me_mapsize)
-		fds::db_set_mapsize(env, info.me_mapsize);
+		env->set_mapsize(info.me_mapsize);
 
 	if (info.me_mapaddr)
 		envflags |= static_cast<unsigned>(fds::DbFlags::FixedMap);
 
-	rc = fds::db_open(env, envname, envflags, 0664);
+	rc = env->open(envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	kbuf.mv_size = fds::db_get_max_keysize(env) * 2 + 2;
+	kbuf.mv_size = env->get_max_keysize() * 2 + 2;
 	kbuf.mv_data = malloc(kbuf.mv_size * 2);
 	k0buf.mv_size = kbuf.mv_size;
 	k0buf.mv_data = (char *)kbuf.mv_data + kbuf.mv_size;
@@ -511,9 +512,9 @@ int main(int argc, char *argv[])
 			goto env_close;
 		}
 		if (envflags & static_cast<unsigned>(fds::DbFlags::NoSync)) {
-			rc = fds::db_sync(env, 1);
+			rc = env->sync(1);
 			if (rc) {
-				fprintf(stderr, "fds::db_sync failed, error %d %s\n", rc, fds::errstr(rc));
+				fprintf(stderr, "env->sync failed, error %d %s\n", rc, fds::errstr(rc));
 				goto env_close;
 			}
 		}
@@ -523,7 +524,7 @@ int main(int argc, char *argv[])
 txn_abort:
 	fds::txn_abort(txn);
 env_close:
-	fds::db_close(env);
+	env->close_env();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

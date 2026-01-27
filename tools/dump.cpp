@@ -19,6 +19,7 @@
 #include "getopt_compat.h"
 #include <csignal>
 #include "fds.h"
+#include "env.h"
 
 #ifdef _WIN32
 static char *compat_strerror(int errnum) {
@@ -92,7 +93,7 @@ static void text(fds::val *v)
 	putchar('\n');
 }
 
-static void byte(fds::val *v)
+static void dump_byte(fds::val *v)
 {
 	putchar(' ');
 	unsigned char *c = (unsigned char *)v->mv_data;
@@ -115,7 +116,7 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 	if (rc) return rc;
 
 	fds::dbinfo info;
-	rc = fds::db_info(fds::txn_db(txn), &info);
+	rc = fds::txn_db(txn)->info(&info);
 	if (rc) return rc;
 
 	printf("VERSION=3\n");
@@ -152,8 +153,8 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 			text(&key);
 			text(&data);
 		} else {
-			byte(&key);
-			byte(&data);
+			dump_byte(&key);
+			dump_byte(&data);
 		}
 	}
 	printf("DATA=END\n");
@@ -255,12 +256,12 @@ int main(int argc, char *argv[])
 	}
 
 	if (alldbs || subname) {
-		fds::db_set_max_tables(env, 2);
+		env->set_max_tables(2);
 	}
 
-	rc = fds::db_open(env, envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
+	rc = env->open(envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
-		fprintf(stderr, "fds::db_open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
@@ -327,7 +328,7 @@ int main(int argc, char *argv[])
 txn_abort:
 	fds::txn_abort(txn);
 env_close:
-	fds::db_close(env);
+	env->close_env();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }
