@@ -1216,17 +1216,17 @@
       "type": "IMPLEMENTATION",
       "name": "txn-callsites-btree-cpp",
       "description": "Update txn call sites in btree.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
       "children": [],
       "verification_criteria": [
         "All txn call sites in btree.cpp use member syntax",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 1,
       "created_at": "2026-01-27T17:07:04.213575",
-      "updated_at": "2026-01-27T21:03:25.459195"
+      "updated_at": "2026-01-27T21:07:33.073411"
     },
     "3d5f2109-4a8b-454e-9121-44fdee8ba3c1": {
       "id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
@@ -4244,5 +4244,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:07:32.794212"
+  "updated_at": "2026-01-27T21:07:33.073415"
 }
