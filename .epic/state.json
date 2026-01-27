@@ -1237,6 +1237,7 @@
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "1789b21f-1863-4e91-a75f-e7bfac928350",
+        "95fc9b9f-00c0-4e92-b834-8293a5b91a5a",
         "124b6b15-053c-450a-bc75-189a322e894c",
         "f7633a04-b211-4aac-9378-5c4d62dc3d92",
         "545cd468-5c9f-4244-a573-66ad70b684e6",
@@ -4401,11 +4402,152 @@
       "retry_count": 0,
       "created_at": "2026-01-27T21:09:12.075681",
       "updated_at": "2026-01-27T21:14:57.481766"
+    },
+    "95fc9b9f-00c0-4e92-b834-8293a5b91a5a": {
+      "id": "95fc9b9f-00c0-4e92-b834-8293a5b91a5a",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T21:47:16.252795",
+      "updated_at": "2026-01-27T21:49:09.219235",
+      "verification_attempts": 3,
+      "replan_history": [
+        {
+          "assessment": "The db-add-members-with-forwards task completed successfully with db_close() special handling. The currently RUNNING plan-implementation-findings task must be preserved. Need to keep the existing granular per-file call site update tasks as they maintain atomicity guarantees, followed by the freestanding removal task.",
+          "scope": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
+          "planned_children": [
+            {
+              "name": "db-add-members-with-forwards",
+              "type": "IMPLEMENTATION",
+              "description": "Add member function declarations to db struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+              "verification_criteria": [
+                "Member function declarations added to struct db in env.h",
+                "Member function definitions use fully-qualified fds::db:: syntax",
+                "Freestanding declarations remain with forwarding implementations",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "db-callsites-env-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update db call sites in env.cpp from db_operation(env, ...) to env->operation(...) syntax",
+              "verification_criteria": [
+                "All db call sites in env.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "db-callsites-txn-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update db call sites in txn.cpp from db_operation(env, ...) to env->operation(...) syntax",
+              "verification_criteria": [
+                "All db call sites in txn.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "db-callsites-cursor-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update db call sites in cursor.cpp from db_operation(env, ...) to env->operation(...) syntax",
+              "verification_criteria": [
+                "All db call sites in cursor.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "db-callsites-remaining",
+              "type": "IMPLEMENTATION",
+              "description": "Update any remaining db call sites in other source files from db_operation(env, ...) to env->operation(...) syntax",
+              "verification_criteria": [
+                "All remaining db call sites use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "db-remove-freestanding",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding db function declarations and forwarding implementations from env.h",
+              "verification_criteria": [
+                "No freestanding db_* internal function declarations in env.h",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "Preserving the COMPLETED db-add-members-with-forwards and RUNNING plan-implementation-findings tasks as required. Keeping the existing granular per-file call site tasks (env.cpp, txn.cpp, cursor.cpp, remaining) to maintain atomicity guarantees - each file can be updated independently and verified to compile. The db_close() special handling noted in findings was already addressed in the completed task."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The db-add-members-with-forwards task completed successfully. The currently RUNNING plan-implementation-findings task must be preserved. Need to add remaining call site update and freestanding removal tasks, consolidating the multiple per-file tasks into a single efficient task based on learnings from cursor/txn migrations.",
+        "scope": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
+        "planned_children": [
+          {
+            "name": "db-add-members-with-forwards",
+            "type": "IMPLEMENTATION",
+            "description": "Add member function declarations to db struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+            "verification_criteria": [
+              "Member function declarations added to struct db in env.h",
+              "Member function definitions use fully-qualified fds::db:: syntax",
+              "Freestanding declarations remain with forwarding implementations",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-implementation-findings",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "db-callsites-all-files",
+            "type": "IMPLEMENTATION",
+            "description": "Update all db call sites across source files from db_operation(env, ...) to env->operation(...) syntax. Search all .cpp files for remaining freestanding db_* calls matching the conversion pattern and convert to member syntax.",
+            "verification_criteria": [
+              "All db call sites in src/*.cpp use member syntax",
+              "No freestanding db_* calls matching conversion pattern remain except forwarding stubs in env.h",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "db-remove-freestanding",
+            "type": "IMPLEMENTATION",
+            "description": "Remove freestanding db function declarations and forwarding implementations from env.h",
+            "verification_criteria": [
+              "No freestanding db_* internal function declarations in env.h",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "Preserving the COMPLETED db-add-members-with-forwards and RUNNING plan-implementation-findings tasks as required. Based on findings from cursor and txn migrations, the multiple per-file call site tasks often had no applicable work, so consolidating into a single db-callsites-all-files task is more efficient. The db_close() special handling was already addressed in the completed task."
+      },
+      "last_rejection_reason": "The plan violates the GROUP task fanout constraint. The proposed plan has only 4 children for the db-internal-migration group, but the children include a RUNNING task (plan-implementation-findings) which must be preserved. The core issue is that the plan consolidates 5 separate per-file implementation tasks (db-callsites-env-cpp, db-callsites-txn-cpp, db-callsites-cursor-cpp, db-callsites-remaining) into a single db-callsites-all-files task. While consolidation can be efficient, this violates the principle that the solution to task organization is always adding GROUP structure, never batching multiple changes into fewer IMPLEMENTATION tasks. Additionally, the rationale claims efficiency based on \"often had no applicable work\" from prior migrations, but this is speculative for the db migration - each file should still be handled atomically to ensure compilable state after each change. The plan should either: (1) keep the existing granular per-file tasks as they maintain atomicity guarantees, or (2) if consolidation is truly justified by findings, explain specifically what the findings showed about db call site distribution. The current plan removes 4 PENDING tasks (db-callsites-env-cpp, db-callsites-txn-cpp, db-callsites-cursor-cpp, db-callsites-remaining) and replaces them with 1 (db-callsites-all-files), which reduces granularity without clear justification from actual findings data."
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "1789b21f-1863-4e91-a75f-e7bfac928350",
-  "replan_count": 12,
+  "current_task_id": "95fc9b9f-00c0-4e92-b834-8293a5b91a5a",
+  "replan_count": 13,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -4423,13 +4565,13 @@
       "cost_usd": 36.25005340000002
     },
     "opus": {
-      "sessions": 114,
-      "input_tokens": 2922731,
-      "output_tokens": 262182,
-      "cached_tokens": 25831323,
-      "cost_usd": 39.794777749999994
+      "sessions": 121,
+      "input_tokens": 3077240,
+      "output_tokens": 266307,
+      "cached_tokens": 25981886,
+      "cost_usd": 41.005712499999994
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:47:16.015226"
+  "updated_at": "2026-01-27T21:49:09.219239"
 }
