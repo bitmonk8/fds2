@@ -410,12 +410,36 @@ A "logical change" is the smallest unit that:
 When in doubt, prefer MORE granular tasks. It's better to have 20 tiny tasks under a
 GROUP than 5 medium tasks that bundle unrelated changes.
 
+## COUPLING EXEMPTIONS (always PASS)
+
+These patterns are inherently coupled and should NOT be flagged:
+
+1. **Class/struct declarations** - A class with its essential members is ONE unit:
+   - Private data members + constructors + operators = one task
+   - Example GOOD: "Add db_handle class with private pointer, constructors, and comparison operators"
+   - You cannot add a class without its constructor; you cannot add a private member without accessors
+
+2. **Declaration + implementation pairs** - When both are needed for compilation:
+   - Header declaration + cpp implementation of the same function = one task
+   - Example GOOD: "Add foo() declaration to header and implement in cpp"
+
+3. **Tightly coupled function groups** - Functions that only make sense together:
+   - Getter + setter for the same property = one task
+   - open() + close() lifecycle pair = one task (if adding both)
+   - Example GOOD: "Add get_value and set_value methods for the config property"
+
+4. **Build system + source file** - When adding a new file:
+   - Create new .cpp + add to meson.build = one task
+   - Example GOOD: "Create src/foo.cpp and add to meson.build"
+
+The key question: "Would splitting this create a commit that doesn't compile or is useless on its own?"
+If yes, keep together. If each piece is independently useful, split.
+
 ## WHEN TO PASS
 
 - All IMPLEMENTATION tasks represent single atomic changes
 - No task descriptions contain lists of independent items
-- Tasks that mention multiple things do so because they're inherently coupled
-  (e.g., "Add struct X and its constructor" is fine if you can't have one without the other)
+- Tasks that mention multiple things do so because they're inherently coupled (see exemptions above)
 
 ## WHEN TO FAIL
 
@@ -808,9 +832,9 @@ class PlanTask(BaseTask):
             # Build granularity check prompt
             prompt = PLAN_GRANULARITY_CHECK.format(plan=plan_output.model_dump_json(indent=2))
 
-            # Use haiku for granularity check - it's a focused review task
+            # Use opus for granularity check - needs reasoning about coupling
             async with self.agent_factory.create_agent(
-                model="haiku",
+                model="opus",
                 allowed_tools=[],
                 output_format=get_output_format(GranularityCheckResult),
             ) as agent:
