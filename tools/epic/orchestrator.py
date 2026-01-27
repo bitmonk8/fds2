@@ -321,7 +321,7 @@ class Orchestrator:
         research_task = Task(
             id=research_task_id,
             type=TaskType.RESEARCH,
-            name="research-external",
+            name="research",
             description="Research external documentation and best practices",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
@@ -335,7 +335,7 @@ class Orchestrator:
         design_task = Task(
             id=design_task_id,
             type=TaskType.DESIGN,
-            name="design-approach",
+            name="design",
             description="Synthesize findings into implementation approach",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,

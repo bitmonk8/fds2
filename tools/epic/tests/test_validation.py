@@ -168,9 +168,9 @@ class TestGeneratePlanName:
 
     def test_uniqueness_with_counter(self) -> None:
         """Counter appended when name already exists."""
-        existing = {"plan-task-failure"}
+        existing = {"failure-recovery-planning"}
         name = generate_plan_name("task failure", existing)
-        assert name == "plan-task-failure-2"
+        assert name == "failure-recovery-planning-2"
 
     def test_multiple_collisions(self) -> None:
         """Counter increments past existing names."""
@@ -181,9 +181,9 @@ class TestGeneratePlanName:
     def test_no_collision_with_similar_names(self) -> None:
         """Names that start similarly don't cause false collisions."""
         existing = {"plan-task", "plan-task-two"}
-        name = generate_plan_name("task failure", existing)
-        # "plan-task-failure" doesn't collide with "plan-task"
-        assert name == "plan-task-failure"
+        name = generate_plan_name("task retry", existing)
+        # "plan-task-retry" doesn't collide with "plan-task"
+        assert name == "plan-task-retry"
 
     def test_empty_existing_names(self) -> None:
         """Empty existing names set works correctly."""

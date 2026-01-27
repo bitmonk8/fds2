@@ -85,11 +85,17 @@ def validate_sibling_names_unique(
     return True, None
 
 
+# Custom name mappings for specific trigger reasons
+_PLAN_NAME_OVERRIDES = {
+    "task failure": "failure-recovery-planning",
+}
+
+
 def generate_plan_name(trigger_reason: str, existing_names: set[str]) -> str:
     """Generate a unique PLAN task name from a trigger reason.
 
     Converts the trigger reason to a valid task name format:
-    - Prefixed with "plan-"
+    - Prefixed with "plan-" (unless overridden)
     - Spaces replaced with hyphens
     - Lowercased
     - Counter appended if name already exists
@@ -101,8 +107,11 @@ def generate_plan_name(trigger_reason: str, existing_names: set[str]) -> str:
     Returns:
         A unique, valid plan name (e.g., "plan-implementation-findings")
     """
-    # Convert trigger reason to valid name format
-    base_name = "plan-" + trigger_reason.replace(" ", "-").lower()
+    # Check for custom name override
+    if trigger_reason in _PLAN_NAME_OVERRIDES:
+        base_name = _PLAN_NAME_OVERRIDES[trigger_reason]
+    else:
+        base_name = "plan-" + trigger_reason.replace(" ", "-").lower()
 
     # Ensure uniqueness by appending counter if needed
     plan_name = base_name

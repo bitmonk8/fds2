@@ -246,14 +246,9 @@ class OverviewPanel(Static):
         problem_display = self.problem
 
         # Format current task with type icon
-        task_type_icons = {
-            "EXPLORE": "🔍",
-            "RESEARCH": "📚",
-            "DESIGN": "📐",
-            "IMPLEMENTATION": "⚙️",
-        }
-        task_icon = task_type_icons.get(self.current_task_type, "")
-        task_display = f"{task_icon} {self.current_task}" if task_icon else self.current_task
+        task_icon = TASK_TYPE_ICONS.get(self.current_task_type, "")
+        task_name_display = format_task_name_for_display(self.current_task)
+        task_display = f"{task_icon} {task_name_display}" if task_icon else task_name_display
 
         # Build metrics section based on expanded state
         if self.expanded:
@@ -280,8 +275,17 @@ TASK_TYPE_ICONS = {
     "RESEARCH": "📚",
     "DESIGN": "📐",
     "IMPLEMENTATION": "⚙️",
-    "PLAN": "⟳",
+    "PLAN": "📋",
+    "VERIFY": "✅",
 }
+
+
+def format_task_name_for_display(name: str) -> str:
+    """Convert internal task name to display format.
+
+    Converts 'foo-bar' to 'Foo Bar'.
+    """
+    return name.replace("-", " ").title()
 
 
 class PlanPanel(Widget):
@@ -451,7 +455,8 @@ class PlanPanel(Widget):
             return
 
         # Use name for tree display, fall back to description
-        display_name = task.name if task.name else task.description
+        raw_name = task.name if task.name else task.description
+        display_name = format_task_name_for_display(raw_name)
         task_type = task.type.value
         status = task.status.value
         children = task.children
