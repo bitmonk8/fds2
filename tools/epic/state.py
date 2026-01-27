@@ -121,6 +121,42 @@ class CurrentExecution:
         self.phases.insert(insert_at, new_phase)
         return insert_at
 
+    def delete_phases_from(self, start_index: int) -> None:
+        """Delete all phases from start_index to end, keeping the last phase.
+
+        Used to clean up incomplete verification phases before inserting
+        a new verification cycle. The last phase (typically Committing)
+        is preserved.
+
+        Args:
+            start_index: Index to start deletion from (inclusive)
+        """
+        if start_index >= len(self.phases) - 1:
+            return  # Nothing to delete (or would delete last phase)
+
+        # Keep phases before start_index and the last phase
+        self.phases = [*self.phases[:start_index], self.phases[-1]]
+
+    def insert_phases_before_last(self, phase_names: list[str]) -> int:
+        """Insert multiple pending phases before the last phase.
+
+        Used to insert a complete verification cycle (Fix, Quick Build,
+        Review, Build, Lint, Test) before Committing.
+
+        Args:
+            phase_names: List of phase names to insert
+
+        Returns:
+            Index of the first inserted phase
+        """
+        if not phase_names:
+            return len(self.phases) - 1
+
+        insert_at = len(self.phases) - 1  # Before the last phase
+        new_phases = [PhaseInfo(name=name) for name in phase_names]
+        self.phases = [*self.phases[:insert_at], *new_phases, self.phases[-1]]
+        return insert_at
+
 
 @dataclass
 class Task:

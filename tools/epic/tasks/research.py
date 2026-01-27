@@ -64,6 +64,7 @@ class ResearchTask(DiscoveryTask):
     def allowed_tools(self) -> list[str]:
         """Web research tools only - no codebase access."""
         return [
+            "MCPSearch",  # Required to load MCP tools before use
             "mcp__perplexity-ask__perplexity_ask",
             "WebSearch",
             "WebFetch",
@@ -91,10 +92,13 @@ Your job is to:
 4. Identify potential pitfalls or gotchas
 5. Document alternatives and trade-offs
 
-TOOL PRIORITY:
-1. ALWAYS try Perplexity first - it is more efficient for complex questions
-2. Use WebSearch only if Perplexity fails or cannot answer the question
-3. Use WebFetch to retrieve specific pages found via search
+TOOL USAGE:
+1. FIRST, use MCPSearch to load the Perplexity tool:
+   - Call MCPSearch with query: "select:mcp__perplexity-ask__perplexity_ask"
+   - This loads the tool so you can use it
+2. THEN use mcp__perplexity-ask__perplexity_ask for research queries
+3. Use WebSearch as fallback if Perplexity fails or is unavailable
+4. Use WebFetch to retrieve specific pages found via search
 
 If Perplexity fails with an error, proceed with WebSearch rather than stopping.
 

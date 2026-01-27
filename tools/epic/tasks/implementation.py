@@ -133,8 +133,9 @@ class ImplementationTask(BaseTask):
             requirements = self.get_requirements()
             visible_docs = self.get_visible_context()
 
-            # Track commit phase index (shifts when we insert fix phases)
+            # Track phase indices (shift when we insert fix phases)
             self._commit_phase_idx = 7
+            self._verification_base_idx = 2  # First verification phase after Implementing
             self._fix_count = 0
             self._seen_states: set[str] = set()  # For cycle detection
 
@@ -242,12 +243,8 @@ class ImplementationTask(BaseTask):
     ) -> tuple[TaskExecutionResult | None, str | None]:
         """Run all verification steps with fix-on-failure handling.
 
-        Each verification step has its own phase displayed in the TUI:
-        - Quick Build (phase 2)
-        - Review (phase 3)
-        - Build (phase 4)
-        - Lint (phase 5)
-        - Test (phase 6)
+        Uses dynamic phase indices based on self._verification_base_idx,
+        which shifts when fix phases are inserted.
 
         Args:
             requirements: Requirements text for task verification
@@ -260,35 +257,49 @@ class ImplementationTask(BaseTask):
             - If fixed and should retry: (None, None)
             - If all passed: (None, implementation_summary)
         """
-        # Phase 2: Quick Build
-        self._start_phase(2)
+        base = self._verification_base_idx
+
+        # Phase: Quick Build (base + 0)
+        qbuild_idx = base
+        self._start_phase(qbuild_idx)
         build_ok, build_error = self._quick_build()
         if not build_ok:
-            self._complete_phase(2, success=False)
+            self._complete_phase(qbuild_idx, success=False)
             return await self._handle_verification_failure(
-                "Quick Build", 2, build_error, implementation_summary, solution_document, attempt
+                "Quick Build",
+                qbuild_idx,
+                build_error,
+                implementation_summary,
+                solution_document,
+                attempt,
             )
-        self._complete_phase(2, success=True)
+        self._complete_phase(qbuild_idx, success=True)
 
-        # Phase 3: Review (task requirements verification)
-        self._start_phase(3)
+        # Phase: Review (base + 1)
+        review_idx = base + 1
+        self._start_phase(review_idx)
         self.emitter.sub_phase_started(self.task.id, "review")
         review_start = time.time()
         task_ok, task_error = await self._verify_task(requirements, implementation_summary)
         review_duration = int((time.time() - review_start) * 1000)
         self.emitter.sub_phase_completed(self.task.id, "review", review_duration, task_ok)
         if not task_ok:
-            self._complete_phase(3, success=False)
+            self._complete_phase(review_idx, success=False)
             return await self._handle_verification_failure(
-                "Review", 3, task_error, implementation_summary, solution_document, attempt
+                "Review",
+                review_idx,
+                task_error,
+                implementation_summary,
+                solution_document,
+                attempt,
             )
-        self._complete_phase(3, success=True)
+        self._complete_phase(review_idx, success=True)
 
-        # Phases 4, 5, 6: Build, Lint, Test
+        # Phases: Build, Lint, Test (base + 2, base + 3, base + 4)
         verify_steps = [
-            (4, "Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
-            (5, "Lint", ["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
-            (6, "Test", ["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
+            (base + 2, "Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
+            (base + 3, "Lint", ["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
+            (base + 4, "Test", ["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
         ]
 
         for phase_idx, name, cmd, timeout in verify_steps:
@@ -332,7 +343,10 @@ class ImplementationTask(BaseTask):
         solution_document: str,
         attempt: int,
     ) -> tuple[TaskExecutionResult | None, str | None]:
-        """Handle a verification step failure by inserting a fix phase.
+        """Handle a verification step failure by adding a new verification cycle.
+
+        Cleans up incomplete phases and inserts a complete new cycle:
+        Fix Attempt N, Quick Build N+1, Review N+1, Build N+1, Lint N+1, Test N+1
 
         Uses cycle detection: if after a fix the code returns to a previously
         seen state, the task fails (prevents infinite fix loops).
@@ -362,16 +376,34 @@ class ImplementationTask(BaseTask):
 
         self.emitter.log_message("WARNING", f"{step_name} failed: {error}")
 
-        # Insert "Fix Attempt N" phase after the failed phase
-        self._fix_count += 1
-        fix_phase_name = f"Fix Attempt {self._fix_count}"
         assert self.state.current_execution is not None
-        fix_idx = self.state.current_execution.insert_phase_after(failed_phase_idx, fix_phase_name)
-        # Shift commit phase index since we inserted before it
-        self._commit_phase_idx += 1
+
+        # 1. Delete all incomplete phases after the failed one (keeps Committing)
+        self.state.current_execution.delete_phases_from(failed_phase_idx + 1)
+
+        # 2. Build the new verification cycle phase names
+        self._fix_count += 1
+        next_attempt = attempt + 1
+        new_phases = [
+            f"Fix Attempt {self._fix_count}",
+            f"Quick Build {next_attempt}",
+            f"Review {next_attempt}",
+            f"Build {next_attempt}",
+            f"Lint {next_attempt}",
+            f"Test {next_attempt}",
+        ]
+
+        # 3. Insert new phases before Committing
+        fix_idx = self.state.current_execution.insert_phases_before_last(new_phases)
+
+        # 4. Update phase indices for next verification cycle
+        self._verification_base_idx = fix_idx + 1  # Quick Build N+1 starts after Fix
+        self._commit_phase_idx = len(self.state.current_execution.phases) - 1
+
+        # 5. Emit updated phases to TUI
         self._emit_phases()
 
-        # Run the fix
+        # 6. Run the fix phase
         self._start_phase(fix_idx)
         self.emitter.sub_phase_started(self.task.id, "fix")
         fix_start = time.time()
@@ -382,7 +414,7 @@ class ImplementationTask(BaseTask):
         )
         self._complete_phase(fix_idx, success=True)
 
-        # Cycle detection: check if we've seen this code state before
+        # 7. Cycle detection: check if we've seen this code state before
         state_hash = self._get_code_state_hash()
         if state_hash in self._seen_states:
             self.emitter.log_message(
@@ -579,41 +611,51 @@ REQUIREMENTS:
 VERIFICATION CRITERIA:
 {verification_criteria}
 
-IMPLEMENTATION SUMMARY:
+IMPLEMENTATION SUMMARY (DO NOT TRUST - VERIFY BY READING FILES):
 {implementation_summary}
 
-STRICT VERIFICATION PROCESS:
+CRITICAL VERIFICATION RULES:
 
-A. REQUIREMENT VERIFICATION:
-1. For each requirement, provide SPECIFIC EVIDENCE it is satisfied
-2. If verification criteria exist, check outputs or read files to verify
-3. Do NOT assume work is complete - VERIFY by reading files or checking outputs
-4. If you cannot verify a requirement with evidence, it is NOT satisfied
+1. YOU MUST READ THE ACTUAL SOURCE FILES to verify changes
+2. DO NOT trust the implementation summary above - it may be inaccurate or incomplete
+3. Use the Read tool to inspect each file mentioned in the summary
+4. Use the Grep tool to search for patterns that should/shouldn't exist
+5. If you cannot read a file, the verification FAILS - do not guess or assume
 
-B. COMMIT QUALITY VERIFICATION:
-5. Is all new code immediately used? (no dead code, no "for future use" additions)
-6. Does this commit complete a vertical slice? (not just horizontal layers)
-7. Could this commit be safely reverted without breaking unrelated functionality?
-8. Is this a single logical change? (not multiple unrelated changes bundled)
+VERIFICATION PROCESS:
+
+A. FILE VERIFICATION (MANDATORY):
+For each verification criterion:
+1. Read the relevant source file(s) using the Read tool
+2. Cite specific line numbers and code snippets as evidence
+3. If a criterion says "X should exist", read the file and confirm X exists
+4. If a criterion says "no X should remain", use Grep to search and confirm zero matches
+
+B. EVIDENCE REQUIREMENTS:
+- Every VERIFIED criterion must include: file path, line number(s), and quoted code
+- Example: "Verified: cursor.h:192 contains 'int prev(fds::val *key, fds::val *data, fds::CursorOp op);'"
+- "I believe", "should work", or "the summary says" is NOT evidence
+
+C. COMMIT QUALITY (after file verification):
+- Is all new code immediately used? (no dead code)
+- Does this complete a vertical slice?
+- Is this a single logical change?
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
-- The orchestrator will run build, lint, and test commands automatically AFTER this verification
-- You should NOT run `please build`, `please lint`, `please test`, or similar commands
-- Focus ONLY on verifying the task requirements through code inspection and file reading
+- The orchestrator runs these automatically AFTER this verification
+- Focus ONLY on reading files and verifying the code changes
 
-Check each requirement:
-1. Is it fully implemented? (cite specific code from files you read)
-2. Does the implementation match the requirement exactly?
-3. Are there any edge cases not handled?
-4. Is there any unused/dead code that should be removed?
+FAILURE CONDITIONS:
+- Unable to read required files = FAIL
+- Cannot find expected code in files = FAIL
+- Found code that should have been removed = FAIL
+- No concrete file evidence for a criterion = FAIL"""
 
-IMPORTANT: "I believe" or "should work" is NOT verification. Only concrete evidence counts."""
-
-        # Verification uses no tools - pure reasoning over provided context
+        # Verification requires file reading tools for independent review
         async with self.agent_factory.create_agent(
             model="opus",
             output_format=get_output_format(VerificationResult),
-            allowed_tools=[],
+            allowed_tools=["Read", "Grep"],
         ) as agent:
             result = await agent.query(prompt)
 
