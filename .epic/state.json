@@ -1043,7 +1043,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-btree-cpp",
       "description": "Update cursor call sites in btree.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
@@ -2201,32 +2201,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "78d0c30e-39b4-43ec-bd67-cc32b3a864f2",
+  "current_task_id": "71aa02b6-97b6-4683-baa4-5bd98a2d0b63",
   "replan_count": 3,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 6,
-      "input_tokens": 40055,
-      "output_tokens": 1977,
+      "sessions": 7,
+      "input_tokens": 46724,
+      "output_tokens": 2150,
       "cached_tokens": 76735,
-      "cost_usd": 0.118223
+      "cost_usd": 0.127699
     },
     "sonnet": {
-      "sessions": 12,
-      "input_tokens": 861125,
-      "output_tokens": 136932,
-      "cached_tokens": 21269529,
-      "cost_usd": 17.7219683
+      "sessions": 14,
+      "input_tokens": 904470,
+      "output_tokens": 142543,
+      "cached_tokens": 21950754,
+      "cost_usd": 18.1918453
     },
     "opus": {
-      "sessions": 30,
-      "input_tokens": 683964,
-      "output_tokens": 96587,
-      "cached_tokens": 8449892,
-      "cost_usd": 11.215932499999997
+      "sessions": 31,
+      "input_tokens": 711622,
+      "output_tokens": 98118,
+      "cached_tokens": 8626129,
+      "cost_usd": 11.524300499999997
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T18:43:16.061188"
+  "updated_at": "2026-01-27T18:47:58.770620"
 }

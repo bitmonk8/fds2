@@ -184,7 +184,7 @@ page_merge(fds::cursor *csrc, fds::cursor *cdst)
 	{
 		const unsigned int snum = cdst->mc_snum;
 		const uint16_t depth = cdst->mc_db->md_depth;
-		cursor_pop(cdst);
+		cdst->pop();
 		const int rebalanceRc = rebalance(cdst);
 		/* Did the tree height change? */
 		unsigned int newSnum = snum;
@@ -642,7 +642,7 @@ page_split(fds::cursor *mc, fds::val *newkey, fds::val *newdata, pgno_t newpgno,
 			} else {
 				/* find right page's left sibling */
 				mc->mc_ki[ptop] = mn.mc_ki[ptop];
-				rc = cursor_sibling(mc, 0);
+				rc = mc->sibling(0);
 			}
 		}
 	} else {
