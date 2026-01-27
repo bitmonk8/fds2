@@ -1004,7 +1004,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-add-members-with-forwards",
       "description": "Add member function declarations to cursor struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
@@ -1014,10 +1014,10 @@
         "Freestanding implementations replaced with inline forwards to member functions",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 1,
       "created_at": "2026-01-27T17:07:04.213384",
-      "updated_at": "2026-01-27T17:34:45.477123"
+      "updated_at": "2026-01-27T18:26:17.492435"
     },
     "0b6a772c-a53e-4080-90c2-8e29bc651922": {
       "id": "0b6a772c-a53e-4080-90c2-8e29bc651922",
@@ -1920,5 +1920,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T18:26:17.176126"
+  "updated_at": "2026-01-27T18:26:17.492440"
 }
