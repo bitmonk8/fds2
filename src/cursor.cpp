@@ -682,42 +682,39 @@ namespace fds {
 // Public: Dispatches to appropriate handler based on op (CursorOp::First, CursorOp::Next, etc.)
 // Internal: Switch on op routes to cursor_first/next/prev/set/last; handles DUPSORT ops
 int
-cursor_get(cursor *mc, val *key, val *data, CursorOp op)
+cursor::get(val *key, val *data, CursorOp op)
 {
 	int rc;
 	int exact = 0;
 	int (*mfunc)(fds::cursor *mc, fds::val *key, fds::val *data) = nullptr;
 
-	if (mc == nullptr)
-		return EINVAL;
-
-	if (mc->mc_txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
+	if (mc_txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
 		return static_cast<int>(Error::BadTxn);
 
 	switch (op) {
 	case fds::CursorOp::GetCurrent:
-		if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
+		if (!(mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 		} else {
-			fds::internal::FDS_page *const mp = mc->mc_pg[mc->mc_top];
+			fds::internal::FDS_page *const mp = mc_pg[mc_top];
 			const int nkeys = NUMKEYS(mp);
-			if (!nkeys || mc->mc_ki[mc->mc_top] >= nkeys) {
-				mc->mc_ki[mc->mc_top] = nkeys;
+			if (!nkeys || mc_ki[mc_top] >= nkeys) {
+				mc_ki[mc_top] = nkeys;
 				rc = static_cast<int>(Error::NotFound);
 				break;
 			}
 			rc = static_cast<int>(Error::Success);
 			if (fds::internal::IS_LEAF2(mp)) {
-				key->mv_size = mc->mc_db->md_pad;
-				key->mv_data = fds::internal::LEAF2KEY(mp, mc->mc_ki[mc->mc_top], key->mv_size);
+				key->mv_size = mc_db->md_pad;
+				key->mv_data = fds::internal::LEAF2KEY(mp, mc_ki[mc_top], key->mv_size);
 			} else {
-				fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mp, mc->mc_ki[mc->mc_top]);
+				fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mp, mc_ki[mc_top]);
 				fds::internal::FDS_GET_KEY(leaf, key);
 				if (data) {
 					if (fds::internal::nodeIsDupData(leaf)) {
-						rc = cursor_get(&mc->mc_xcursor->mx_cursor, data, nullptr, CursorOp::GetCurrent);
+						rc = mc_xcursor->mx_cursor.get(data, nullptr, CursorOp::GetCurrent);
 					} else {
-						rc = fds::internal::node_read(mc, leaf, data);
+						rc = fds::internal::node_read(this, leaf, data);
 					}
 				}
 			}
@@ -729,7 +726,7 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 			rc = EINVAL;
 			break;
 		}
-		if (mc->mc_xcursor == nullptr) {
+		if (mc_xcursor == nullptr) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
@@ -740,22 +737,22 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 		if (key == nullptr) {
 			rc = EINVAL;
 		} else {
-			rc = mc->set(key, data, op,
+			rc = set(key, data, op,
 				op == fds::CursorOp::SetRange ? nullptr : &exact);
 		}
 		break;
 	case fds::CursorOp::GetMultiple:
-		if (data == nullptr || !(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
+		if (data == nullptr || !(mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
+		if (!(mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
 		rc = static_cast<int>(Error::Success);
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) ||
-			(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Eof))
+		if (!(mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) ||
+			(mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Eof))
 			break;
 		goto fetchm;
 	case fds::CursorOp::NextMultiple:
@@ -763,16 +760,16 @@ cursor_get(cursor *mc, val *key, val *data, CursorOp op)
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
+		if (!(mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
-		rc = mc->next(key, data, fds::CursorOp::NextDup);
+		rc = next(key, data, fds::CursorOp::NextDup);
 		if (rc == static_cast<int>(Error::Success)) {
-			if (mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) {
+			if (mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized) {
 				fds::cursor *mx;
 fetchm:
-				mx = &mc->mc_xcursor->mx_cursor;
+				mx = &mc_xcursor->mx_cursor;
 				data->mv_size = NUMKEYS(mx->mc_pg[mx->mc_top]) *
 					mx->mc_db->md_pad;
 				data->mv_data = fds::internal::METADATA(mx->mc_pg[mx->mc_top]);
@@ -787,16 +784,16 @@ fetchm:
 			rc = EINVAL;
 			break;
 		}
-		if (!(mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
+		if (!(mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupFixed))) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
-		if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized))
-			rc = mc->last(key, data);
+		if (!(mc_flags & fds::internal::CursorFlags::Initialized))
+			rc = last(key, data);
 		else
 			rc = static_cast<int>(Error::Success);
 		if (rc == static_cast<int>(Error::Success)) {
-			fds::cursor *const mx = &mc->mc_xcursor->mx_cursor;
+			fds::cursor *const mx = &mc_xcursor->mx_cursor;
 			if (mx->mc_flags & fds::internal::CursorFlags::Initialized) {
 				rc = mx->sibling(0);
 				if (rc == static_cast<int>(Error::Success))
@@ -809,49 +806,49 @@ fetchm:
 	case fds::CursorOp::Next:
 	case fds::CursorOp::NextDup:
 	case fds::CursorOp::NextNodup:
-		rc = mc->next(key, data, op);
+		rc = next(key, data, op);
 		break;
 	case fds::CursorOp::Prev:
 	case fds::CursorOp::PrevDup:
 	case fds::CursorOp::PrevNodup:
-		rc = mc->prev(key, data, op);
+		rc = prev(key, data, op);
 		break;
 	case fds::CursorOp::First:
-		rc = mc->first(key, data);
+		rc = first(key, data);
 		break;
 	case fds::CursorOp::FirstDup:
 		mfunc = fds::internal::cursor_first;
 	mmove:
-		if (data == nullptr || !(mc->mc_flags & fds::internal::CursorFlags::Initialized)) {
+		if (data == nullptr || !(mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
-		if (mc->mc_xcursor == nullptr) {
+		if (mc_xcursor == nullptr) {
 			rc = static_cast<int>(Error::Incompatible);
 			break;
 		}
-		if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mc->mc_pg[mc->mc_top])) {
-			mc->mc_ki[mc->mc_top] = NUMKEYS(mc->mc_pg[mc->mc_top]);
+		if (mc_ki[mc_top] >= NUMKEYS(mc_pg[mc_top])) {
+			mc_ki[mc_top] = NUMKEYS(mc_pg[mc_top]);
 			rc = static_cast<int>(Error::NotFound);
 			break;
 		}
-		mc->mc_flags &= ~fds::internal::CursorFlags::Eof;
+		mc_flags &= ~fds::internal::CursorFlags::Eof;
 		{
-			fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
+			fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mc_pg[mc_top], mc_ki[mc_top]);
 			if (!fds::internal::nodeIsDupData(leaf)) {
 				fds::internal::FDS_GET_KEY(leaf, key);
-				rc = fds::internal::node_read(mc, leaf, data);
+				rc = fds::internal::node_read(this, leaf, data);
 				break;
 			}
 		}
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized)) {
+		if (!(mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized)) {
 			rc = EINVAL;
 			break;
 		}
-		rc = mfunc(&mc->mc_xcursor->mx_cursor, data, nullptr);
+		rc = mfunc(&mc_xcursor->mx_cursor, data, nullptr);
 		break;
 	case fds::CursorOp::Last:
-		rc = mc->last(key, data);
+		rc = last(key, data);
 		break;
 	case fds::CursorOp::LastDup:
 		mfunc = fds::internal::cursor_last;
@@ -862,8 +859,8 @@ fetchm:
 		break;
 	}
 
-	if (mc->mc_flags & fds::internal::CursorFlags::Del)
-		mc->mc_flags ^= fds::internal::CursorFlags::Del;
+	if (mc_flags & fds::internal::CursorFlags::Del)
+		mc_flags ^= fds::internal::CursorFlags::Del;
 
 	return rc;
 }
@@ -1875,6 +1872,18 @@ tid
 cursor_tid(cursor *mc)
 {
 	return mc->mc_dbi;
+}
+
+// Purpose: Retrieve data using cursor operation
+// Public: Returns 0 on success, EINVAL, FDS_NOTFOUND, or other error codes
+// Internal: Wrapper function that calls cursor::get member function
+int
+cursor_get(cursor *mc, val *key, val *data, CursorOp op)
+{
+	if (mc == nullptr)
+		return EINVAL;
+
+	return mc->get(key, data, op);
 }
 
 } // namespace fds

@@ -168,7 +168,7 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 			if (oldest <= last)
 				break;
 		}
-		const int cursorRc = fds::cursor_get(&m2, &key, nullptr, op);
+		const int cursorRc = m2.get(&key, nullptr, op);
 		if (cursorRc) {
 			if (cursorRc == static_cast<int>(fds::Error::NotFound))
 				break;

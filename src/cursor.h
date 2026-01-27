@@ -185,6 +185,7 @@ struct cursor {
 	int set(fds::val *key, fds::val *data, fds::CursorOp op, int *exactp);
 	int first(fds::val *key, fds::val *data);
 	int last(fds::val *key, fds::val *data);
+	int get(fds::val *key, fds::val *data, fds::CursorOp op);
 	int touch();
 	int put_inner(fds::val *key, fds::val *data, unsigned int flags);
 	int del_inner(unsigned int flags);

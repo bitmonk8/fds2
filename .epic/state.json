@@ -2481,7 +2481,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-freelist-cpp",
       "description": "Update cursor call sites in freelist.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
-      "status": "FAILED",
+      "status": "RUNNING",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
@@ -2489,9 +2489,9 @@
         "Code compiles and tests pass"
       ],
       "documents_produced": false,
-      "retry_count": 0,
+      "retry_count": 1,
       "created_at": "2026-01-27T19:00:15.245696",
-      "updated_at": "2026-01-27T19:44:58.885638"
+      "updated_at": "2026-01-27T19:44:59.095753"
     },
     "4c0faac7-26c8-436e-9c9d-4579345544cd": {
       "id": "4c0faac7-26c8-436e-9c9d-4579345544cd",
@@ -3360,27 +3360,27 @@
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 12,
-      "input_tokens": 80267,
-      "output_tokens": 2907,
+      "sessions": 13,
+      "input_tokens": 87063,
+      "output_tokens": 3054,
       "cached_tokens": 76735,
-      "cost_usd": 0.174456
+      "cost_usd": 0.183911
     },
     "sonnet": {
-      "sessions": 27,
-      "input_tokens": 1224574,
-      "output_tokens": 188589,
-      "cached_tokens": 27917424,
-      "cost_usd": 22.011601300000002
+      "sessions": 30,
+      "input_tokens": 1306541,
+      "output_tokens": 207734,
+      "cached_tokens": 29581649,
+      "cost_usd": 23.136892300000003
     },
     "opus": {
-      "sessions": 68,
-      "input_tokens": 1526681,
-      "output_tokens": 170500,
-      "cached_tokens": 14681067,
-      "cost_usd": 21.817327000000002
+      "sessions": 70,
+      "input_tokens": 1576813,
+      "output_tokens": 175707,
+      "cached_tokens": 15185974,
+      "cost_usd": 22.5321585
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T19:44:58.885641"
+  "updated_at": "2026-01-27T19:56:13.499387"
 }
