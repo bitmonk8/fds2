@@ -117,7 +117,35 @@ struct db {
 #endif
 	void		*me_userctx;	 // User-settable context
 	fds::assert_func *me_assert_func; // Callback for assertion failures
+
+	// Member function declarations (public API operations)
+	int open(const char *path, unsigned int flags, fds::mode_t mode);
+	void close_env();
+	int sync(int force);
+	int stat(fds::stat *stat);
+	int info(fds::dbinfo *stat);
+	int copy(const char *path);
+	int copyfd(fds::filehandle_t fd);
+	int copy2(const char *path, unsigned int flags);
+	int copyfd2(fds::filehandle_t fd, unsigned int flags);
+	int set_flags(unsigned int flags, int onoff);
+	int get_flags(unsigned int *flags);
+	int get_path(const char **path);
+	int get_fd(fds::filehandle_t *fd);
+	int set_mapsize(fds::size_t size);
+	int set_max_readers(unsigned int readers);
+	int get_max_readers(unsigned int *readers);
+	int set_max_tables(fds::tid dbs);
+	int get_max_keysize();
+	int set_userctx(void *ctx);
+	void *get_userctx();
+	int set_assert(fds::assert_func *func);
 };
+
+// Forwarding functions are declared in fds.h and defined in env.cpp and copy.cpp.
+// This section previously contained inline forwarding wrappers, but they have been
+// moved to .cpp files to provide non-inline definitions for external code that
+// includes only fds.h.
 
 } // namespace fds
 

@@ -590,39 +590,39 @@ namespace fds {
 // Public: Entry point for fd-based copy; FDS_CP_COMPACT flag selects compacting vs direct copy
 // Internal: Dispatches to db_copyfd1 (compact) or db_copyfd0 (direct) based on flags
 int ESECT
-db_copyfd2(db *env, HANDLE fd, unsigned int flags)
+db::copyfd2(HANDLE fd, unsigned int flags)
 {
 	if (flags & static_cast<unsigned>(fds::CopyFlags::Compact))
-		return fds::internal::db_copyfd1(env, fd);
+		return fds::internal::db_copyfd1(this, fd);
 	else
-		return fds::internal::db_copyfd0(env, fd);
+		return fds::internal::db_copyfd0(this, fd);
 }
 
 // Purpose: Copy environment to file descriptor without compaction
-// Public: Convenience wrapper for db_copyfd2(env, fd, 0)
-// Internal: Delegates to db_copyfd2 with flags=0
+// Public: Convenience wrapper for copyfd2(fd, 0)
+// Internal: Delegates to copyfd2 with flags=0
 int ESECT
-db_copyfd(db *env, HANDLE fd)
+db::copyfd(HANDLE fd)
 {
-	return db_copyfd2(env, fd, 0);
+	return this->copyfd2(fd, 0);
 }
 
 // Purpose: Copy environment to filesystem path with optional compaction
 // Public: Primary path-based copy API; creates file at path, FDS_CP_COMPACT for compaction
-// Internal: Opens destination file (mode 0666), delegates to db_copyfd2, closes fd
+// Internal: Opens destination file (mode 0666), delegates to copyfd2, closes fd
 int ESECT
-db_copy2(db *env, const char *path, unsigned int flags)
+db::copy2(const char *path, unsigned int flags)
 {
 	FDS_name fname;
 	HANDLE newfd = INVALID_HANDLE_VALUE;
 
-	int rc = fds::internal::fname_init(path, env->me_flags | static_cast<unsigned>(fds::DbFlags::NoLock), &fname);
+	int rc = fds::internal::fname_init(path, this->me_flags | static_cast<unsigned>(fds::DbFlags::NoLock), &fname);
 	if (rc == static_cast<int>(fds::Error::Success)) {
-		rc = fds::internal::fopen(env, &fname, fds::internal::FDS_O_COPY, 0666, &newfd);
+		rc = fds::internal::fopen(this, &fname, fds::internal::FDS_O_COPY, 0666, &newfd);
 		fds_fname_destroy(fname);
 	}
 	if (rc == static_cast<int>(fds::Error::Success)) {
-		rc = db_copyfd2(env, newfd, flags);
+		rc = this->copyfd2(newfd, flags);
 		if (close(newfd) < 0 && rc == static_cast<int>(fds::Error::Success))
 			rc = ErrCode();
 	}
@@ -630,12 +630,36 @@ db_copy2(db *env, const char *path, unsigned int flags)
 }
 
 // Purpose: Copy environment to filesystem path without compaction
-// Public: Convenience wrapper for db_copy2(env, path, 0)
-// Internal: Delegates to db_copy2 with flags=0
+// Public: Convenience wrapper for copy2(path, 0)
+// Internal: Delegates to copy2 with flags=0
 int ESECT
-db_copy(db *env, const char *path)
+db::copy(const char *path)
 {
-	return db_copy2(env, path, 0);
+	return this->copy2(path, 0);
+}
+
+/*============================================================================
+ * Forwarding Wrapper Functions (PUBLIC API)
+ *============================================================================*/
+
+// These non-inline forwarding functions implement the freestanding db_copy* API
+// by delegating to the corresponding member functions. They satisfy the
+// declarations in fds.h for code that doesn't include env.h.
+
+int db_copy(db *env, const char *path) {
+	return env->copy(path);
+}
+
+int db_copyfd(db *env, fds::filehandle_t fd) {
+	return env->copyfd(fd);
+}
+
+int db_copy2(db *env, const char *path, unsigned int flags) {
+	return env->copy2(path, flags);
+}
+
+int db_copyfd2(db *env, fds::filehandle_t fd, unsigned int flags) {
+	return env->copyfd2(fd, flags);
 }
 
 } // namespace fds

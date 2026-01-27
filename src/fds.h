@@ -479,6 +479,40 @@ char *errstr(int err);
 // Returns: A non-zero error value on failure and 0 on success.
 int  db_create(db **env);
 
+// A callback function for most assert() failures, called before printing
+// the message and aborting.
+//
+// Params:
+//   env - A database handle returned by db_create()
+//   msg - The assertion message, not including newline.
+typedef void assert_func(db *env, const char *msg);
+
+// Forward declarations for db_* functions.
+// These are implemented as inline forwarding functions in env.h after the
+// complete struct definition. The declarations here ensure they're visible
+// to code that only includes fds.h.
+int  db_open(db *env, const char *path, unsigned int flags, mode_t mode);
+void db_close(db *env);
+int  db_sync(db *env, int force);
+int  db_stat(db *env, stat *stat);
+int  db_info(db *env, dbinfo *stat);
+int  db_copy(db *env, const char *path);
+int  db_copyfd(db *env, filehandle_t fd);
+int  db_copy2(db *env, const char *path, unsigned int flags);
+int  db_copyfd2(db *env, filehandle_t fd, unsigned int flags);
+int  db_set_flags(db *env, unsigned int flags, int onoff);
+int  db_get_flags(db *env, unsigned int *flags);
+int  db_get_path(db *env, const char **path);
+int  db_get_fd(db *env, filehandle_t *fd);
+int  db_set_mapsize(db *env, size_t size);
+int  db_set_max_readers(db *env, unsigned int readers);
+int  db_get_max_readers(db *env, unsigned int *readers);
+int  db_set_max_tables(db *env, tid dbs);
+int  db_get_max_keysize(db *env);
+int  db_set_userctx(db *env, void *ctx);
+void *db_get_userctx(db *env);
+int  db_set_assert(db *env, assert_func *func);
+
 // Open a database handle.
 //
 // If this function fails, db_close() must be called to discard the db handle.
@@ -577,291 +611,8 @@ int  db_create(db **env);
 //   ENOENT - the directory specified by the path parameter doesn't exist.
 //   EACCES - the user didn't have permission to access the database files.
 //   EAGAIN - the database was locked by another process.
-int  db_open(db *env, const char *path, unsigned int flags, mode_t mode);
-
-// Copy a database to the specified path.
-//
-// This function may be used to make a backup of an existing database.
-// No lockfile is created, since it gets recreated at need.
-//
-// Params:
-//   env - A database handle returned by db_create(). It must have already
-//         been opened successfully.
-//   path - The directory in which the copy will reside. This directory must
-//          already exist and be writable but must otherwise be empty.
-// Returns: A non-zero error value on failure and 0 on success.
-// Note: This call can trigger significant file size growth if run in parallel
-//       with write transactions, because it employs a read-only transaction.
-//       See long-lived transactions under caveats.
-int  db_copy(db *env, const char *path);
-
-// Copy a database to the specified file descriptor.
-//
-// This function may be used to make a backup of an existing database.
-// No lockfile is created, since it gets recreated at need.
-//
-// Params:
-//   env - A database handle returned by db_create(). It must have already
-//         been opened successfully.
-//   fd - The filedescriptor to write the copy to. It must have already been
-//        opened for Write access.
-// Returns: A non-zero error value on failure and 0 on success.
-// Note: This call can trigger significant file size growth if run in parallel
-//       with write transactions, because it employs a read-only transaction.
-//       See long-lived transactions under caveats.
-int  db_copyfd(db *env, filehandle_t fd);
-
-// Copy a database to the specified path, with options.
-//
-// This function may be used to make a backup of an existing database.
-// No lockfile is created, since it gets recreated at need.
-//
-// Params:
-//   env - A database handle returned by db_create(). It must have already
-//         been opened successfully.
-//   path - The directory in which the copy will reside. This directory must
-//          already exist and be writable but must otherwise be empty.
-//   flags - Special options for this operation. This parameter must be set to 0
-//           or by bitwise OR'ing together one or more of the following:
-//           FDS_CP_COMPACT - Perform compaction while copying: omit free pages
-//               and sequentially renumber all pages in output. This option
-//               consumes more CPU and runs more slowly than the default.
-//               Currently it fails if the database has suffered a page leak.
-// Returns: A non-zero error value on failure and 0 on success.
-// Note: This call can trigger significant file size growth if run in parallel
-//       with write transactions, because it employs a read-only transaction.
-//       See long-lived transactions under caveats.
-int  db_copy2(db *env, const char *path, unsigned int flags);
-
-// Copy a database to the specified file descriptor, with options.
-//
-// This function may be used to make a backup of an existing database.
-// No lockfile is created, since it gets recreated at need. See db_copy2()
-// for further details.
-//
-// Params:
-//   env - A database handle returned by db_create(). It must have already
-//         been opened successfully.
-//   fd - The filedescriptor to write the copy to. It must have already been
-//        opened for Write access.
-//   flags - Special options for this operation. See db_copy2() for options.
-// Returns: A non-zero error value on failure and 0 on success.
-// Note: This call can trigger significant file size growth if run in parallel
-//       with write transactions, because it employs a read-only transaction.
-//       See long-lived transactions under caveats.
-int  db_copyfd2(db *env, filehandle_t fd, unsigned int flags);
-
-// Return statistics about the database.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   stat - The address of a stat structure where the statistics will be copied (output)
-int  db_stat(db *env, stat *stat);
-
-// Return information about the database.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   stat - The address of a dbinfo structure where the information will be copied (output)
-int  db_info(db *env, dbinfo *stat);
-
-// Flush the data buffers to disk.
-//
-// Data is always written to disk when txn_commit() is called, but the
-// operating system may keep it buffered. The library always flushes the OS
-// buffers upon commit as well, unless the database was opened with FDS_NOSYNC
-// or in part FDS_NOMETASYNC. This call is not valid if the database was opened
-// with FDS_RDONLY.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   force - If non-zero, force a synchronous flush. Otherwise if the database
-//           has the FDS_NOSYNC flag set the flushes will be omitted, and with
-//           FDS_MAPASYNC they will be asynchronous.
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EACCES - the database is read-only.
-//   EINVAL - an invalid parameter was specified.
-//   EIO - an error occurred during synchronization.
-int  db_sync(db *env, int force);
-
-// Close the database and release the memory map.
-//
-// Only a single thread may call this function. All transactions, tables,
-// and cursors must already be closed before calling this function. Attempts
-// to use any such handles after calling this function will cause a SIGSEGV.
-// The database handle will be freed and must not be used again after this call.
-//
-// Params:
-//   env - A database handle returned by db_create()
-void db_close(db *env);
-
-// Set database flags.
-//
-// This may be used to set some flags in addition to those from db_open(),
-// or to unset these flags. If several threads change the flags at the same
-// time, the result is undefined.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   flags - The flags to change, bitwise OR'ed together
-//   onoff - A non-zero value sets the flags, zero clears them.
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified.
-int  db_set_flags(db *env, unsigned int flags, int onoff);
-
-// Get database flags.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   flags - The address of an integer to store the flags (output)
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified.
-int  db_get_flags(db *env, unsigned int *flags);
-
-// Return the path that was used in db_open().
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   path - Address of a string pointer to contain the path (output). This is the
-//          actual string in the database, not a copy. It should not be altered
-//          in any way.
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified.
-int  db_get_path(db *env, const char **path);
-
-// Return the filedescriptor for the given database.
-//
-// This function may be called after fork(), so the descriptor can be closed
-// before exec*(). Other file descriptors have FD_CLOEXEC.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   fd - Address of a filehandle_t to contain the descriptor (output)
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified.
-int  db_get_fd(db *env, filehandle_t *fd);
-
-// Set the size of the memory map to use for this database.
-//
-// The size should be a multiple of the OS page size. The default is 10485760
-// bytes. The size of the memory map is also the maximum size of the database.
-// The value should be chosen as large as possible, to accommodate future growth
-// of the database.
-//
-// This function should be called after db_create() and before db_open().
-// It may be called at later times if no transactions are active in this process.
-// Note that the library does not check for this condition, the caller must
-// ensure it explicitly.
-//
-// The new size takes effect immediately for the current process but will not be
-// persisted to any others until a write transaction has been committed by the
-// current process. Also, only mapsize increases are persisted into the database.
-//
-// If the mapsize is increased by another process, and data has grown beyond the
-// range of the current mapsize, txn_begin() will return FDS_MAP_RESIZED.
-// This function may be called with a size of zero to adopt the new size.
-//
-// Any attempt to set a size smaller than the space already consumed by the
-// database will be silently changed to the current size of the used space.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   size - The size in bytes
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified, or the database has an active
-//            write transaction.
-int  db_set_mapsize(db *env, size_t size);
-
-// Set the maximum number of threads/reader slots for the database.
-//
-// This defines the number of slots in the lock table that is used to track
-// readers in the database. The default is 126.
-//
-// Starting a read-only transaction normally ties a lock table slot to the
-// current thread until the database closes or the thread exits. If FDS_NOTLS
-// is in use, txn_begin() instead ties the slot to the txn object until
-// it or the db object is destroyed.
-//
-// This function may only be called after db_create() and before db_open().
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   readers - The maximum number of reader lock table slots
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified, or the database is already open.
-int  db_set_max_readers(db *env, unsigned int readers);
-
-// Get the maximum number of threads/reader slots for the database.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   readers - Address of an integer to store the number of readers (output)
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified.
-int  db_get_max_readers(db *env, unsigned int *readers);
-
-// Set the maximum number of named tables for the database.
-//
-// This function is only needed if multiple tables will be used in the database.
-// Simpler applications that use the database as a single unnamed table can
-// ignore this option.
-//
-// This function may only be called after db_create() and before db_open().
-//
-// Currently a moderate number of slots are cheap but a huge number gets
-// expensive: 7-120 words per transaction, and every table_open() does
-// a linear search of the opened slots.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   dbs - The maximum number of tables
-// Returns: A non-zero error value on failure and 0 on success. Possible errors:
-//   EINVAL - an invalid parameter was specified, or the database is already open.
-int  db_set_max_tables(db *env, tid dbs);
-
-// Get the maximum size of keys and FDS_DUPSORT data we can write.
-//
-// Depends on the compile-time constant FDS_MAXKEYSIZE. Default 511.
-// See fds::val documentation.
-//
-// Params:
-//   env - A database handle returned by db_create()
-// Returns: The maximum size of a key we can write
-int  db_get_max_keysize(db *env);
-
-// Set application information associated with the database.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   ctx - An arbitrary pointer for whatever the application needs.
-// Returns: A non-zero error value on failure and 0 on success.
-int  db_set_userctx(db *env, void *ctx);
-
-// Get the application information associated with the database.
-//
-// Params:
-//   env - A database handle returned by db_create()
-// Returns: The pointer set by db_set_userctx().
-void *db_get_userctx(db *env);
-
-// A callback function for most assert() failures, called before printing
-// the message and aborting.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   msg - The assertion message, not including newline.
-typedef void assert_func(db *env, const char *msg);
-
-// Set or reset the assert() callback of the database.
-//
-// Disabled if the library is built with NDEBUG.
-//
-// Params:
-//   env - A database handle returned by db_create()
-//   func - An assert_func function, or 0.
-// Returns: A non-zero error value on failure and 0 on success.
-// Note: This hack should become obsolete as error handling matures.
-int  db_set_assert(db *env, assert_func *func);
+// NOTE: Inline db_* forwarding functions have been moved to env.h after the complete
+//       struct definition, where they can properly access member functions.
 
 // Purpose: Create a transaction for use with the database.
 // Public: A transaction and its cursors must only be used by a single thread,

@@ -1122,7 +1122,7 @@
       "type": "GROUP",
       "name": "txn-internal-migration",
       "description": "Migrate txn internal functions to member functions",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "d2eb16d1-b5ea-48ed-acbb-3813b80badf6",
@@ -1139,7 +1139,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213500",
-      "updated_at": "2026-01-27T17:07:04.213500"
+      "updated_at": "2026-01-27T21:14:57.693779"
     },
     "d2eb16d1-b5ea-48ed-acbb-3813b80badf6": {
       "id": "d2eb16d1-b5ea-48ed-acbb-3813b80badf6",
@@ -1254,7 +1254,7 @@
       "type": "IMPLEMENTATION",
       "name": "db-add-members-with-forwards",
       "description": "Add member function declarations to db struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
       "children": [],
       "verification_criteria": [
@@ -4404,32 +4404,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "a6887580-a287-416a-9fe2-54176326bd18",
+  "current_task_id": "1789b21f-1863-4e91-a75f-e7bfac928350",
   "replan_count": 12,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 21,
-      "input_tokens": 142045,
-      "output_tokens": 4513,
+      "sessions": 22,
+      "input_tokens": 149266,
+      "output_tokens": 4773,
       "cached_tokens": 76735,
-      "cost_usd": 0.26267899999999994
+      "cost_usd": 0.27311699999999994
     },
     "sonnet": {
-      "sessions": 49,
-      "input_tokens": 1942007,
-      "output_tokens": 304532,
-      "cached_tokens": 40003402,
-      "cost_usd": 30.27951295000002
+      "sessions": 52,
+      "input_tokens": 2334598,
+      "output_tokens": 353963,
+      "cached_tokens": 50405296,
+      "cost_usd": 36.25005340000002
     },
     "opus": {
-      "sessions": 110,
-      "input_tokens": 2566193,
-      "output_tokens": 245543,
-      "cached_tokens": 22494189,
-      "cost_usd": 34.52984524999999
+      "sessions": 114,
+      "input_tokens": 2922731,
+      "output_tokens": 262182,
+      "cached_tokens": 25831323,
+      "cost_usd": 39.794777749999994
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:14:57.481770"
+  "updated_at": "2026-01-27T21:47:15.635532"
 }
