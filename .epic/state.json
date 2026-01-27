@@ -19,12 +19,15 @@
         "42e78052-c3e2-43a4-aada-188fd27ffc3a",
         "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
         "2f430a51-b27f-492d-89f2-b23b6be62370",
+        "f88c2b19-f79e-4178-a3c1-cace36bf18c7",
         "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
         "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
         "35313933-2f65-4929-ae7c-cfdf50f45a0b",
         "67842f99-06b2-46c3-b4eb-0bf713599247",
         "39041757-96d1-44ae-9729-f29f33aeb16f",
-        "bfd181c8-bd47-46c9-90dd-5f20f66cad21"
+        "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
+        "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
+        "bc02af00-0299-4592-8103-4bcdd556dbec"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1381,36 +1384,15 @@
       "status": "PENDING",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
-        "6d46e8f9-bb3c-40c8-a055-25380837dc66",
         "e4db3e4b-9c0f-4e79-bf3e-2fca87ed6090",
-        "32630f28-912b-47ee-bca5-3bc79a5bd3b1"
+        "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
+        "de27703d-57e5-421f-82b8-99c2620e6017"
       ],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213734",
       "updated_at": "2026-01-27T17:07:04.213734"
-    },
-    "6d46e8f9-bb3c-40c8-a055-25380837dc66": {
-      "id": "6d46e8f9-bb3c-40c8-a055-25380837dc66",
-      "type": "IMPLEMENTATION",
-      "name": "cursor-handle-class",
-      "description": "Create src/fds.cpp, add it to meson.build, declare cursor_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators",
-      "status": "PENDING",
-      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
-      "children": [],
-      "verification_criteria": [
-        "src/fds.cpp file created and added to meson.build",
-        "cursor_handle class declared in fds.h with private pointer member",
-        "Private constructor from raw pointer with friend declarations",
-        "Default and copy constructors declared",
-        "Explicit bool conversion and comparison operators declared",
-        "Code compiles"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213748",
-      "updated_at": "2026-01-27T17:07:04.213748"
     },
     "e4db3e4b-9c0f-4e79-bf3e-2fca87ed6090": {
       "id": "e4db3e4b-9c0f-4e79-bf3e-2fca87ed6090",
@@ -1455,9 +1437,9 @@
       "status": "PENDING",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
-        "ba148de6-2d5b-4841-9382-1cf544995139",
         "a44d7da2-9bf4-4c4b-9afe-4d1fd442df2d",
-        "5766f87b-4f9e-4f5d-9222-98ffd97de846"
+        "5766f87b-4f9e-4f5d-9222-98ffd97de846",
+        "027dc9e4-ec02-4249-a1c8-b6753adf8882"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1465,31 +1447,11 @@
       "created_at": "2026-01-27T17:07:04.213790",
       "updated_at": "2026-01-27T17:07:04.213791"
     },
-    "ba148de6-2d5b-4841-9382-1cf544995139": {
-      "id": "ba148de6-2d5b-4841-9382-1cf544995139",
-      "type": "IMPLEMENTATION",
-      "name": "txn-handle-class",
-      "description": "Declare txn_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators",
-      "status": "PENDING",
-      "parent_id": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
-      "children": [],
-      "verification_criteria": [
-        "txn_handle class declared in fds.h with private pointer member",
-        "Private constructor from raw pointer with friend declarations",
-        "Default and copy constructors declared",
-        "Explicit bool conversion and comparison operators declared",
-        "Code compiles"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213803",
-      "updated_at": "2026-01-27T17:07:04.213804"
-    },
     "a44d7da2-9bf4-4c4b-9afe-4d1fd442df2d": {
       "id": "a44d7da2-9bf4-4c4b-9afe-4d1fd442df2d",
       "type": "IMPLEMENTATION",
       "name": "txn-handle-methods",
-      "description": "Add all txn method declarations to txn_handle (commit, abort, reset, renew, db, id, table/data operations) and implement them in fds.cpp forwarding to internal txn members",
+      "description": "Add all txn method declarations to txn_handle (commit, abort, reset, renew, db, id, table_open, table_stat, table_flags, table_drop, get, put, del, cmp, dcmp) and implement them in fds.cpp forwarding to internal txn members",
       "status": "PENDING",
       "parent_id": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
       "children": [],
@@ -1501,7 +1463,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213817",
-      "updated_at": "2026-01-27T17:07:04.213818"
+      "updated_at": "2026-01-28T00:14:11.198993"
     },
     "5766f87b-4f9e-4f5d-9222-98ffd97de846": {
       "id": "5766f87b-4f9e-4f5d-9222-98ffd97de846",
@@ -1528,9 +1490,9 @@
       "status": "PENDING",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
-        "dcba1984-efb6-4c2c-9aea-81986c900171",
         "b01827de-44d8-4b8b-8130-56fc2a5a63ba",
-        "cc3df60c-88c6-4e3f-8183-cc511b005e6f"
+        "cc3df60c-88c6-4e3f-8183-cc511b005e6f",
+        "b1403d46-2308-4b1d-8217-65fda7c6f1b7"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1538,31 +1500,11 @@
       "created_at": "2026-01-27T17:07:04.213846",
       "updated_at": "2026-01-27T17:07:04.213846"
     },
-    "dcba1984-efb6-4c2c-9aea-81986c900171": {
-      "id": "dcba1984-efb6-4c2c-9aea-81986c900171",
-      "type": "IMPLEMENTATION",
-      "name": "db-handle-class",
-      "description": "Declare db_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators",
-      "status": "PENDING",
-      "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
-      "children": [],
-      "verification_criteria": [
-        "db_handle class declared in fds.h with private pointer member",
-        "Private constructor from raw pointer with friend declarations",
-        "Default and copy constructors declared",
-        "Explicit bool conversion and comparison operators declared",
-        "Code compiles"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213859",
-      "updated_at": "2026-01-27T17:07:04.213860"
-    },
     "b01827de-44d8-4b8b-8130-56fc2a5a63ba": {
       "id": "b01827de-44d8-4b8b-8130-56fc2a5a63ba",
       "type": "IMPLEMENTATION",
       "name": "db-handle-methods",
-      "description": "Add all db method declarations to db_handle (open, close, sync, copy, stat, info, setters, getters, reader operations) and implement them in fds.cpp forwarding to internal db members",
+      "description": "Add all db method declarations to db_handle (open, close, sync, copy, copyfd, copy2, copyfd2, stat, info, set_flags, get_flags, get_path, get_fd, set_mapsize, set_max_readers, get_max_readers, set_max_tables, get_max_keysize, set_userctx, get_userctx, reader_list, reader_check, table_close) and implement in fds.cpp forwarding to internal db members",
       "status": "PENDING",
       "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
       "children": [],
@@ -1574,7 +1516,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213874",
-      "updated_at": "2026-01-27T17:07:04.213875"
+      "updated_at": "2026-01-28T00:14:11.199005"
     },
     "cc3df60c-88c6-4e3f-8183-cc511b005e6f": {
       "id": "cc3df60c-88c6-4e3f-8183-cc511b005e6f",
@@ -1597,88 +1539,19 @@
       "id": "67842f99-06b2-46c3-b4eb-0bf713599247",
       "type": "GROUP",
       "name": "update-test-files",
-      "description": "Update test files to use handle-based API",
+      "description": "Update test files to use handle-based API after old API is removed",
       "status": "PENDING",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
-        "9137c82e-ceae-466e-92d9-95b6b2c0b55d",
-        "b3feb051-4860-406f-bb05-1f88b2799cce",
-        "cd94a485-959f-447c-aa0d-5806d73d514d",
-        "71a2bf12-682a-45cc-9dc7-eb692c3349c5"
+        "fc43125c-dbe3-4c44-abbd-7c94928501df",
+        "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+        "025a9ab9-165a-49c3-ae72-4336a8950af4"
       ],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213904",
-      "updated_at": "2026-01-27T17:07:04.213905"
-    },
-    "9137c82e-ceae-466e-92d9-95b6b2c0b55d": {
-      "id": "9137c82e-ceae-466e-92d9-95b6b2c0b55d",
-      "type": "IMPLEMENTATION",
-      "name": "update-test-basic",
-      "description": "Update basic operation test files to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
-      "children": [],
-      "verification_criteria": [
-        "Test files use handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213918",
-      "updated_at": "2026-01-27T17:07:04.213919"
-    },
-    "b3feb051-4860-406f-bb05-1f88b2799cce": {
-      "id": "b3feb051-4860-406f-bb05-1f88b2799cce",
-      "type": "IMPLEMENTATION",
-      "name": "update-test-cursor",
-      "description": "Update cursor-related test files to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
-      "children": [],
-      "verification_criteria": [
-        "Test files use handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213933",
-      "updated_at": "2026-01-27T17:07:04.213933"
-    },
-    "cd94a485-959f-447c-aa0d-5806d73d514d": {
-      "id": "cd94a485-959f-447c-aa0d-5806d73d514d",
-      "type": "IMPLEMENTATION",
-      "name": "update-test-txn",
-      "description": "Update transaction-related test files to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
-      "children": [],
-      "verification_criteria": [
-        "Test files use handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213946",
-      "updated_at": "2026-01-27T17:07:04.213946"
-    },
-    "71a2bf12-682a-45cc-9dc7-eb692c3349c5": {
-      "id": "71a2bf12-682a-45cc-9dc7-eb692c3349c5",
-      "type": "IMPLEMENTATION",
-      "name": "update-test-remaining",
-      "description": "Update remaining test files to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
-      "children": [],
-      "verification_criteria": [
-        "All test files use handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213959",
-      "updated_at": "2026-01-27T17:07:04.213960"
+      "updated_at": "2026-01-28T00:14:11.199014"
     },
     "39041757-96d1-44ae-9729-f29f33aeb16f": {
       "id": "39041757-96d1-44ae-9729-f29f33aeb16f",
@@ -1691,8 +1564,7 @@
         "9d26f3c5-2a85-428d-94eb-7c61acee4038",
         "425e75dc-209f-4ae3-87ca-a082e3ff7388",
         "2673cb9f-294c-4fa3-9e0b-186319d42ec7",
-        "9552718d-2530-413f-9c78-507942578b78",
-        "a8b6d8ea-5fea-45ed-8ac1-aa45df04d641"
+        "9552718d-2530-413f-9c78-507942578b78"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1704,7 +1576,7 @@
       "id": "9d26f3c5-2a85-428d-94eb-7c61acee4038",
       "type": "IMPLEMENTATION",
       "name": "update-tool-copy",
-      "description": "Update copy tool to use handle-based API",
+      "description": "Update tools/fds_copy.cpp to use handle-based API",
       "status": "PENDING",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
@@ -1715,13 +1587,13 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213986",
-      "updated_at": "2026-01-27T17:07:04.213986"
+      "updated_at": "2026-01-28T00:14:11.199023"
     },
     "425e75dc-209f-4ae3-87ca-a082e3ff7388": {
       "id": "425e75dc-209f-4ae3-87ca-a082e3ff7388",
       "type": "IMPLEMENTATION",
       "name": "update-tool-dump",
-      "description": "Update dump tool to use handle-based API",
+      "description": "Update tools/fds_dump.cpp to use handle-based API",
       "status": "PENDING",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
@@ -1732,13 +1604,13 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213998",
-      "updated_at": "2026-01-27T17:07:04.213999"
+      "updated_at": "2026-01-28T00:14:11.199033"
     },
     "2673cb9f-294c-4fa3-9e0b-186319d42ec7": {
       "id": "2673cb9f-294c-4fa3-9e0b-186319d42ec7",
       "type": "IMPLEMENTATION",
       "name": "update-tool-load",
-      "description": "Update load tool to use handle-based API",
+      "description": "Update tools/fds_load.cpp to use handle-based API",
       "status": "PENDING",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
@@ -1749,13 +1621,13 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.214011",
-      "updated_at": "2026-01-27T17:07:04.214012"
+      "updated_at": "2026-01-28T00:14:11.199042"
     },
     "9552718d-2530-413f-9c78-507942578b78": {
       "id": "9552718d-2530-413f-9c78-507942578b78",
       "type": "IMPLEMENTATION",
       "name": "update-tool-stat",
-      "description": "Update stat tool to use handle-based API",
+      "description": "Update tools/fds_stat.cpp to use handle-based API",
       "status": "PENDING",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
@@ -1766,24 +1638,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.214024",
-      "updated_at": "2026-01-27T17:07:04.214024"
-    },
-    "a8b6d8ea-5fea-45ed-8ac1-aa45df04d641": {
-      "id": "a8b6d8ea-5fea-45ed-8ac1-aa45df04d641",
-      "type": "IMPLEMENTATION",
-      "name": "update-tools-remaining",
-      "description": "Update any remaining tools to use handle-based API",
-      "status": "PENDING",
-      "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
-      "children": [],
-      "verification_criteria": [
-        "All tools use handle types and member syntax",
-        "All tools compile"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.214037",
-      "updated_at": "2026-01-27T17:07:04.214037"
+      "updated_at": "2026-01-28T00:14:11.199051"
     },
     "bfd181c8-bd47-46c9-90dd-5f20f66cad21": {
       "id": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
@@ -4543,11 +4398,1655 @@
         "rationale": "Preserving the COMPLETED db-add-members-with-forwards and RUNNING plan-implementation-findings tasks as required. Based on findings from cursor and txn migrations, the multiple per-file call site tasks often had no applicable work, so consolidating into a single db-callsites-all-files task is more efficient. The db_close() special handling was already addressed in the completed task."
       },
       "last_rejection_reason": "The plan violates the GROUP task fanout constraint. The proposed plan has only 4 children for the db-internal-migration group, but the children include a RUNNING task (plan-implementation-findings) which must be preserved. The core issue is that the plan consolidates 5 separate per-file implementation tasks (db-callsites-env-cpp, db-callsites-txn-cpp, db-callsites-cursor-cpp, db-callsites-remaining) into a single db-callsites-all-files task. While consolidation can be efficient, this violates the principle that the solution to task organization is always adding GROUP structure, never batching multiple changes into fewer IMPLEMENTATION tasks. Additionally, the rationale claims efficiency based on \"often had no applicable work\" from prior migrations, but this is speculative for the db migration - each file should still be handled atomically to ensure compilable state after each change. The plan should either: (1) keep the existing granular per-file tasks as they maintain atomicity guarantees, or (2) if consolidation is truly justified by findings, explain specifically what the findings showed about db call site distribution. The current plan removes 4 PENDING tasks (db-callsites-env-cpp, db-callsites-txn-cpp, db-callsites-cursor-cpp, db-callsites-remaining) and replaces them with 1 (db-callsites-all-files), which reduces granularity without clear justification from actual findings data."
+    },
+    "f88c2b19-f79e-4178-a3c1-cace36bf18c7": {
+      "id": "f88c2b19-f79e-4178-a3c1-cace36bf18c7",
+      "type": "PLAN",
+      "name": "failure-recovery-planning",
+      "description": "Plan (after task failure)",
+      "status": "COMPLETED",
+      "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T23:56:59.295215",
+      "updated_at": "2026-01-28T00:14:11.199629",
+      "verification_attempts": 9,
+      "replan_history": [
+        {
+          "assessment": "The verify-internal-migration task failed because 3 freestanding internal function declarations remain (cursor_chk, cursor_shadow, db_write_meta) and some member functions forward to freestanding implementations. Need to add recovery tasks, then proceed with public API handle migration with proper atomic granularity, fixing scaffolding anti-pattern and dependency ordering issues.",
+          "scope": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+          "planned_children": [
+            {
+              "name": "explore-codebase",
+              "type": "EXPLORE",
+              "description": "Explore codebase structure and identify relevant files",
+              "verification_criteria": [
+                "Relevant files identified",
+                "Existing patterns documented"
+              ],
+              "children": []
+            },
+            {
+              "name": "research",
+              "type": "RESEARCH",
+              "description": "Research external documentation and best practices",
+              "verification_criteria": [
+                "Relevant documentation gathered",
+                "Best practices identified"
+              ],
+              "children": []
+            },
+            {
+              "name": "design",
+              "type": "DESIGN",
+              "description": "Synthesize findings into implementation approach",
+              "verification_criteria": [
+                "Approach is sound",
+                "Implementation tasks are clear"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-initial",
+              "type": "PLAN",
+              "description": "Plan (after discovery)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-internal-migration",
+              "type": "GROUP",
+              "description": "Migrate cursor internal functions to member functions",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "txn-internal-migration",
+              "type": "GROUP",
+              "description": "Migrate txn internal functions to member functions",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "db-internal-migration",
+              "type": "GROUP",
+              "description": "Migrate db internal functions to member functions",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "verify-internal-migration",
+              "type": "VERIFY",
+              "description": "Verify all internal type member function migrations are complete before proceeding to public API",
+              "verification_criteria": [
+                "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+                "All internal call sites use member syntax",
+                "All tests pass",
+                "Build succeeds with no errors"
+              ],
+              "children": []
+            },
+            {
+              "name": "failure-recovery-planning",
+              "type": "PLAN",
+              "description": "Plan (after task failure)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "internal-migration-recovery",
+              "type": "GROUP",
+              "description": "Fix remaining internal migration issues identified by verification failure",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "fix-cursor-chk-member",
+                  "type": "IMPLEMENTATION",
+                  "description": "Convert cursor_chk from freestanding declaration in cursor.h to member function on cursor struct with actual implementation using this pointer",
+                  "verification_criteria": [
+                    "cursor_chk is a member function of struct cursor",
+                    "No freestanding cursor_chk declaration in cursor.h",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "fix-cursor-shadow-member",
+                  "type": "IMPLEMENTATION",
+                  "description": "Convert cursor_shadow from freestanding declaration in txn.h to member function on txn struct with actual implementation",
+                  "verification_criteria": [
+                    "cursor_shadow is a member function of struct txn",
+                    "No freestanding cursor_shadow declaration in txn.h",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "fix-db-write-meta-member",
+                  "type": "IMPLEMENTATION",
+                  "description": "Convert db_write_meta from freestanding declaration in env.h to member function on txn struct with actual implementation",
+                  "verification_criteria": [
+                    "write_meta is a member function on txn struct",
+                    "No freestanding db_write_meta declaration in env.h",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "fix-db-map-implementation",
+                  "type": "IMPLEMENTATION",
+                  "description": "Replace db::map forwarding wrapper with actual implementation using this pointer instead of forwarding to freestanding db_map function",
+                  "verification_criteria": [
+                    "db::map contains actual implementation not forward to freestanding function",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "verify-internal-complete",
+              "type": "VERIFY",
+              "description": "Verify internal migration is fully complete after recovery tasks",
+              "verification_criteria": [
+                "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+                "No member functions that forward to freestanding implementations",
+                "All tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "public-cursor-handle-api",
+              "type": "GROUP",
+              "description": "Create cursor_handle class and migrate public cursor API",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "cursor-handle-class-with-fds-cpp",
+                  "type": "IMPLEMENTATION",
+                  "description": "Create src/fds.cpp file, add it to meson.build, and declare cursor_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement constructors and operators in fds.cpp.",
+                  "verification_criteria": [
+                    "src/fds.cpp file created and added to meson.build",
+                    "cursor_handle class declared in fds.h with private pointer member",
+                    "Private constructor from raw pointer with friend declarations",
+                    "Default and copy constructors implemented in fds.cpp",
+                    "Explicit bool conversion and comparison operators implemented",
+                    "Code compiles"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "cursor-handle-methods",
+                  "type": "IMPLEMENTATION",
+                  "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
+                  "verification_criteria": [
+                    "All cursor methods declared on cursor_handle",
+                    "Method implementations in fds.cpp forward to internal cursor members",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "cursor-open-to-handle",
+                  "type": "IMPLEMENTATION",
+                  "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to construct handle from internal cursor",
+                  "verification_criteria": [
+                    "cursor_open signature takes cursor_handle& instead of cursor**",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "public-txn-handle-api",
+              "type": "GROUP",
+              "description": "Create txn_handle class and migrate public txn API",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "txn-handle-class-declaration",
+                  "type": "IMPLEMENTATION",
+                  "description": "Declare txn_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
+                  "verification_criteria": [
+                    "txn_handle class declared in fds.h with private pointer member",
+                    "Private constructor from raw pointer with friend declarations",
+                    "Constructors and operators implemented in fds.cpp",
+                    "Code compiles"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "txn-handle-methods",
+                  "type": "IMPLEMENTATION",
+                  "description": "Add all txn method declarations to txn_handle (commit, abort, reset, renew, db, id, table_open, table_stat, table_flags, table_drop, get, put, del, cmp, dcmp) and implement them in fds.cpp forwarding to internal txn members",
+                  "verification_criteria": [
+                    "All txn methods declared on txn_handle",
+                    "Method implementations in fds.cpp forward to internal txn members",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "txn-begin-to-handle",
+                  "type": "IMPLEMENTATION",
+                  "description": "Convert txn_begin to take txn_handle& output parameter, update implementation to construct handle from internal txn",
+                  "verification_criteria": [
+                    "txn_begin signature takes txn_handle& instead of txn**",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "public-db-handle-api",
+              "type": "GROUP",
+              "description": "Create db_handle class and migrate public db API",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "db-handle-class-declaration",
+                  "type": "IMPLEMENTATION",
+                  "description": "Declare db_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
+                  "verification_criteria": [
+                    "db_handle class declared in fds.h with private pointer member",
+                    "Private constructor from raw pointer with friend declarations",
+                    "Constructors and operators implemented in fds.cpp",
+                    "Code compiles"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "db-handle-methods",
+                  "type": "IMPLEMENTATION",
+                  "description": "Add all db method declarations to db_handle (open, close, sync, copy, copyfd, copy2, copyfd2, stat, info, set_flags, get_flags, get_path, get_fd, set_mapsize, set_max_readers, get_max_readers, set_max_tables, get_max_keysize, set_userctx, get_userctx, reader_list, reader_check, table_close) and implement in fds.cpp forwarding to internal db members",
+                  "verification_criteria": [
+                    "All db methods declared on db_handle",
+                    "Method implementations in fds.cpp forward to internal db members",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "db-create-to-handle",
+                  "type": "IMPLEMENTATION",
+                  "description": "Convert db_create to take db_handle& output parameter, update implementation to construct handle from internal db",
+                  "verification_criteria": [
+                    "db_create signature takes db_handle& instead of db**",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "remove-public-freestanding",
+              "type": "GROUP",
+              "description": "Remove freestanding function declarations from fds.h that were converted to handle methods",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "remove-cursor-freestanding-public",
+                  "type": "IMPLEMENTATION",
+                  "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
+                  "verification_criteria": [
+                    "No freestanding cursor_* functions except cursor_open in fds.h",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "remove-txn-freestanding-public",
+                  "type": "IMPLEMENTATION",
+                  "description": "Remove freestanding txn_* function declarations from fds.h except txn_begin",
+                  "verification_criteria": [
+                    "No freestanding txn_* functions except txn_begin in fds.h",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "remove-db-freestanding-public",
+                  "type": "IMPLEMENTATION",
+                  "description": "Remove freestanding db_* function declarations from fds.h except db_create",
+                  "verification_criteria": [
+                    "No freestanding db_* functions except db_create in fds.h",
+                    "No raw pointer usage for opaque types in public API except forward declarations and private handle members",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "update-test-files",
+              "type": "GROUP",
+              "description": "Update test files to use handle-based API after old API is removed",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "update-tests-core",
+                  "type": "GROUP",
+                  "description": "Update core operation test files",
+                  "verification_criteria": [],
+                  "children": [
+                    {
+                      "name": "update-tests-basic-ops",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/basic_ops.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-cursors",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/cursors.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-transactions",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/transactions.cpp touse handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-tables",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/tables.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-env",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/env.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "name": "update-tests-features",
+                  "type": "GROUP",
+                  "description": "Update feature-specific test files",
+                  "verification_criteria": [],
+                  "children": [
+                    {
+                      "name": "update-tests-readers",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-copy",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/copy.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-stat",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/stat.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-flags",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/flags.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-dupsort",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/dupsort.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-compare",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/compare.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "name": "update-tests-advanced",
+                  "type": "GROUP",
+                  "description": "Update advanced and edge case test files",
+                  "verification_criteria": [],
+                  "children": [
+                    {
+                      "name": "update-tests-stress",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/stress.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-threads",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/threads.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-large",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/large.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-errors",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/errors.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-edge-cases",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/edge_cases.cpp to use handle types and member function syntax",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    },
+                    {
+                      "name": "update-tests-main",
+                      "type": "IMPLEMENTATION",
+                      "description": "Update tests/doctest/main.cpp to use handle types and member function syntax if needed",
+                      "verification_criteria": [
+                        "Test file uses handle types and member syntax",
+                        "Tests compile and pass"
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "update-tools",
+              "type": "GROUP",
+              "description": "Update tool programs to use handle-based API",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "update-tool-copy",
+                  "type": "IMPLEMENTATION",
+                  "description": "Update tools/fds_copy.cpp to use handle-based API",
+                  "verification_criteria": [
+                    "Tool uses handle types and member syntax",
+                    "Tool compiles"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "update-tool-dump",
+                  "type": "IMPLEMENTATION",
+                  "description": "Update tools/fds_dump.cpp to use handle-based API",
+                  "verification_criteria": [
+                    "Tool uses handle types and member syntax",
+                    "Tool compiles"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "update-tool-load",
+                  "type": "IMPLEMENTATION",
+                  "description": "Update tools/fds_load.cpp to use handle-based API",
+                  "verification_criteria": [
+                    "Tool uses handle types and member syntax",
+                    "Tool compiles"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "update-tool-stat",
+                  "type": "IMPLEMENTATION",
+                  "description": "Update tools/fds_stat.cpp to use handle-based API",
+                  "verification_criteria": [
+                    "Tool uses handle types and member syntax",
+                    "Tool compiles"
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ],
+          "rationale": "Preserved all COMPLETED and FAILED tasks unchanged. Fixed scaffolding anti-pattern by merging create-fds-cpp-file into cursor-handle-class-with-fds-cpp. Moved verify-internal-complete to root level after internal-migration-recovery for clear relationship with the failed verification. Reordered to place remove-public-freestanding BEFORE test updates so tests are forced to use new handle API. Organized 17 test files into 3 nested GROUPs (update-tests-core with 5, update-tests-features with 6, update-tests-advanced with 6) to manage fanout while maintaining atomicity."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The verify-internal-migration task failed because 3 freestanding internal function declarations remain (cursor_chk, cursor_shadow, db_write_meta) and some member functions forward to freestanding implementations instead of containing actual implementations. Need to add recovery tasks to fix these issues with proper atomic granularity, then proceed with public API handle migration with properly split tasks.",
+        "scope": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+        "planned_children": [
+          {
+            "name": "explore-codebase",
+            "type": "EXPLORE",
+            "description": "Explore codebase structure and identify relevant files",
+            "verification_criteria": [
+              "Relevant files identified",
+              "Existing patterns documented"
+            ],
+            "children": []
+          },
+          {
+            "name": "research",
+            "type": "RESEARCH",
+            "description": "Research external documentation and best practices",
+            "verification_criteria": [
+              "Relevant documentation gathered",
+              "Best practices identified"
+            ],
+            "children": []
+          },
+          {
+            "name": "design",
+            "type": "DESIGN",
+            "description": "Synthesize findings into implementation approach",
+            "verification_criteria": [
+              "Approach is sound",
+              "Implementation tasks are clear"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-initial",
+            "type": "PLAN",
+            "description": "Plan (after discovery)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "cursor-internal-migration",
+            "type": "GROUP",
+            "description": "Migrate cursor internal functions to member functions",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "txn-internal-migration",
+            "type": "GROUP",
+            "description": "Migrate txn internal functions to member functions",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "db-internal-migration",
+            "type": "GROUP",
+            "description": "Migrate db internal functions to member functions",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "verify-internal-migration",
+            "type": "VERIFY",
+            "description": "Verify all internal type member function migrations are complete before proceeding to public API",
+            "verification_criteria": [
+              "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+              "All internal call sites use member syntax",
+              "All tests pass",
+              "Build succeeds with no errors"
+            ],
+            "children": []
+          },
+          {
+            "name": "failure-recovery-planning",
+            "type": "PLAN",
+            "description": "Plan (after task failure)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "internal-migration-recovery",
+            "type": "GROUP",
+            "description": "Fix remaining internal migration issues identified by verification failure",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "fix-cursor-chk-member",
+                "type": "IMPLEMENTATION",
+                "description": "Convert cursor_chk from freestanding declaration in cursor.h to member function on cursor struct with actual implementation using this pointer",
+                "verification_criteria": [
+                  "cursor_chk is a member function of struct cursor",
+                  "No freestanding cursor_chk declaration in cursor.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "fix-cursor-shadow-member",
+                "type": "IMPLEMENTATION",
+                "description": "Convert cursor_shadow from freestanding declaration in txn.h to member function on txn struct with actual implementation",
+                "verification_criteria": [
+                  "cursor_shadow is a member function of struct txn",
+                  "No freestanding cursor_shadow declaration in txn.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "fix-db-write-meta-member",
+                "type": "IMPLEMENTATION",
+                "description": "Convert db_write_meta from freestanding declaration in env.h to member function on txn struct with actual implementation",
+                "verification_criteria": [
+                  "write_meta is a member function on txn struct",
+                  "No freestanding db_write_meta declaration in env.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "fix-db-map-implementation",
+                "type": "IMPLEMENTATION",
+                "description": "Replace db::map forwarding wrapper with actual implementation using this pointer instead of forwarding to freestanding db_map function",
+                "verification_criteria": [
+                  "db::map contains actual implementation not forward to freestanding function",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "verify-internal-complete",
+                "type": "VERIFY",
+                "description": "Verify internal migration is fully complete after recovery tasks",
+                "verification_criteria": [
+                  "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+                  "No member functions that forward to freestanding implementations",
+                  "All tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "public-cursor-handle-api",
+            "type": "GROUP",
+            "description": "Create cursor_handle class and migrate public cursor API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "create-fds-cpp-file",
+                "type": "IMPLEMENTATION",
+                "description": "Create src/fds.cpp file and add it to meson.build",
+                "verification_criteria": [
+                  "src/fds.cpp file created",
+                  "File added to meson.build",
+                  "Code compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "cursor-handle-class-declaration",
+                "type": "IMPLEMENTATION",
+                "description": "Declare cursor_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators",
+                "verification_criteria": [
+                  "cursor_handle class declared in fds.h with private pointer member",
+                  "Private constructor from raw pointer with friend declarations",
+                  "Default and copy constructors declared",
+                  "Explicit bool conversion and comparison operators declared",
+                  "Code compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "cursor-handle-methods",
+                "type": "IMPLEMENTATION",
+                "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
+                "verification_criteria": [
+                  "All cursor methods declared on cursor_handle",
+                  "Method implementations in fds.cpp forward to internal cursor members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "cursor-open-to-handle",
+                "type": "IMPLEMENTATION",
+                "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to construct handle from internal cursor",
+                "verification_criteria": [
+                  "cursor_open signature takes cursor_handle& instead of cursor**",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "public-txn-handle-api",
+            "type": "GROUP",
+            "description": "Create txn_handle class and migrate public txn API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "txn-handle-class-declaration",
+                "type": "IMPLEMENTATION",
+                "description": "Declare txn_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators",
+                "verification_criteria": [
+                  "txn_handle class declared in fds.h with private pointer member",
+                  "Private constructor from raw pointer with friend declarations",
+                  "Default and copy constructors declared",
+                  "Explicit bool conversion and comparison operators declared",
+                  "Code compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "txn-handle-methods",
+                "type": "IMPLEMENTATION",
+                "description": "Add all txn method declarations to txn_handle (commit, abort, reset, renew, db, id, table_open, table_stat, table_flags, table_drop, get, put, del, cmp, dcmp) and implement them in fds.cpp forwarding to internal txn members",
+                "verification_criteria": [
+                  "All txn methods declared on txn_handle",
+                  "Method implementations in fds.cpp forward to internal txn members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "txn-begin-to-handle",
+                "type": "IMPLEMENTATION",
+                "description": "Convert txn_begin to take txn_handle& output parameter, update implementation to construct handle from internal txn",
+                "verification_criteria": [
+                  "txn_begin signature takes txn_handle& instead of txn**",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "public-db-handle-api",
+            "type": "GROUP",
+            "description": "Create db_handle class and migrate public db API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "db-handle-class-declaration",
+                "type": "IMPLEMENTATION",
+                "description": "Declare db_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators",
+                "verification_criteria": [
+                  "db_handle class declared in fds.h with private pointer member",
+                  "Private constructor from raw pointer with friend declarations",
+                  "Default and copy constructors declared",
+                  "Explicit bool conversion and comparison operators declared",
+                  "Code compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "db-handle-methods",
+                "type": "IMPLEMENTATION",
+                "description": "Add all db method declarations to db_handle (open, close, sync, copy, copyfd, copy2, copyfd2, stat, info, set_flags, get_flags, get_path, get_fd, set_mapsize, set_max_readers, get_max_readers, set_max_tables, get_max_keysize, set_userctx, get_userctx, reader_list, reader_check, table_close) and implement in fds.cpp forwarding to internal db members",
+                "verification_criteria": [
+                  "All db methods declared on db_handle",
+                  "Method implementations in fds.cpp forward to internal db members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "db-create-to-handle",
+                "type": "IMPLEMENTATION",
+                "description": "Convert db_create to take db_handle& output parameter, update implementation to construct handle from internal db",
+                "verification_criteria": [
+                  "db_create signature takes db_handle& instead of db**",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "update-test-files",
+            "type": "GROUP",
+            "description": "Update test files to use handle-based API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "update-tests-basic-ops",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/basic_ops.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-cursors",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/cursors.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-transactions",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/transactions.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-tables",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/tables.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-env",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/env.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-readers",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-copy",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/copy.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-stat",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/stat.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-flags",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/flags.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-dupsort",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/dupsort.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-compare",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/compare.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-stress",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/stress.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-threads",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/threads.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-large",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/large.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-errors",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/errors.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-edge-cases",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/edge_cases.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tests-main",
+                "type": "IMPLEMENTATION",
+                "description": "Update tests/doctest/main.cpp to use handle types and member function syntax",
+                "verification_criteria": [
+                  "Test file uses handle types and member syntax",
+                  "Tests compile and pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "update-tools",
+            "type": "GROUP",
+            "description": "Update tool programs to use handle-based API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "update-tool-copy",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_copy.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tool-dump",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_dump.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tool-load",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_load.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tool-stat",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_stat.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "remove-public-freestanding",
+            "type": "GROUP",
+            "description": "Remove freestanding function declarations from fds.h that were converted to handle methods",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "remove-cursor-freestanding-public",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
+                "verification_criteria": [
+                  "No freestanding cursor_* functions except cursor_open in fds.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "remove-txn-freestanding-public",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding txn_* function declarations from fds.h except txn_begin",
+                "verification_criteria": [
+                  "No freestanding txn_* functions except txn_begin in fds.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "remove-db-freestanding-public",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding db_* function declarations from fds.h except db_create",
+                "verification_criteria": [
+                  "No freestanding db_* functions except db_create in fds.h",
+                  "No raw pointer usage for opaque types in public API except forward declarations and private handle members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          }
+        ],
+        "rationale": "Preserved all COMPLETED and FAILED tasks unchanged. Split fix-db-write-meta-and-map into two atomic tasks (fix-db-write-meta-member and fix-db-map-implementation). Split handle class tasks: created separate create-fds-cpp-file, kept class declarations coupled with constructors/operators, and separated methods tasks. Split all test and tool update tasks into individual file updates for proper atomicity. This addresses all rejection feedback while maintaining proper task ordering and dependencies."
+      },
+      "last_rejection_reason": "The plan has multiple issues:\n\n1. **GROUP task fanout violation**: The `update-test-files` GROUP has 17 children, which exceeds the acceptable range (max 20 acceptable, 21+ requires nested GROUPs). While 17 is technically within limits, this is on the edge. More critically...\n\n2. **Leaf implementation task atomicity concern**: The individual test file update tasks (update-tests-basic-ops, update-tests-cursors, etc.) may not be atomic. If handle types are introduced in handle class tasks, updating one test file to use handles while others still use raw pointers could leave the codebase in an inconsistent state where some tests can't compile (if old API is removed) or the build breaks mid-migration.\n\n3. **Dependency ordering issue**: The plan has `remove-public-freestanding` tasks that remove old API declarations AFTER test updates. However, the test update tasks have verification criteria \"Tests compile and pass\" - but if the old freestanding functions still exist during test updates, tests could still use old API and pass. The sequencing needs the old API removal to happen BEFORE test updates can be verified as using the new API exclusively.\n\n4. **Task atomicity violation in handle API groups**: The `create-fds-cpp-file` task creates an empty file, which doesn't deliver real progress - it's scaffolding. This file only becomes useful when methods are added in subsequent tasks. The file creation should be combined with the first actual implementation that uses it.\n\n5. **Missing verification after recovery**: The `verify-internal-complete` task is nested inside `internal-migration-recovery` GROUP, but the original `verify-internal-migration` is at root level and marked FAILED. The plan preserves the FAILED task (correct) but the relationship between the failed verification and the recovery verification is unclear structurally.\n\n6. **Incomplete task granularity for handle methods**: The `cursor-handle-methods`, `txn-handle-methods`, and `db-handle-methods` tasks each add ALL methods in one task. Given the complexity (db-handle has 20+ methods listed), these could benefit from being split for better atomicity, though this is borderline acceptable.\n\nThe primary failure is the scaffolding anti-pattern with `create-fds-cpp-file` - creating an empty file that requires subsequent tasks to be useful. This should be merged into `cursor-handle-class-declaration` or the first task that actually needs the file."
+    },
+    "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb": {
+      "id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
+      "type": "GROUP",
+      "name": "internal-migration-recovery",
+      "description": "Fix remaining internal migration issues identified by verification failure",
+      "status": "PENDING",
+      "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+      "children": [
+        "7b695522-0ac4-4c53-9c0f-42ebbd0bee44",
+        "4cb22711-ee3c-4d44-9fb5-087cbb0282cc",
+        "e4f74579-8d7c-4b5f-af21-b02ea2440394",
+        "2a239205-17b5-4263-9ccf-d9d76b989a5d"
+      ],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199075",
+      "updated_at": "2026-01-28T00:14:11.199076"
+    },
+    "7b695522-0ac4-4c53-9c0f-42ebbd0bee44": {
+      "id": "7b695522-0ac4-4c53-9c0f-42ebbd0bee44",
+      "type": "IMPLEMENTATION",
+      "name": "fix-cursor-chk-member",
+      "description": "Convert cursor_chk from freestanding declaration in cursor.h to member function on cursor struct with actual implementation using this pointer",
+      "status": "PENDING",
+      "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
+      "children": [],
+      "verification_criteria": [
+        "cursor_chk is a member function of struct cursor",
+        "No freestanding cursor_chk declaration in cursor.h",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199092",
+      "updated_at": "2026-01-28T00:14:11.199093"
+    },
+    "4cb22711-ee3c-4d44-9fb5-087cbb0282cc": {
+      "id": "4cb22711-ee3c-4d44-9fb5-087cbb0282cc",
+      "type": "IMPLEMENTATION",
+      "name": "fix-cursor-shadow-member",
+      "description": "Convert cursor_shadow from freestanding declaration in txn.h to member function on txn struct with actual implementation",
+      "status": "PENDING",
+      "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
+      "children": [],
+      "verification_criteria": [
+        "cursor_shadow is a member function of struct txn",
+        "No freestanding cursor_shadow declaration in txn.h",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199107",
+      "updated_at": "2026-01-28T00:14:11.199107"
+    },
+    "e4f74579-8d7c-4b5f-af21-b02ea2440394": {
+      "id": "e4f74579-8d7c-4b5f-af21-b02ea2440394",
+      "type": "IMPLEMENTATION",
+      "name": "fix-db-write-meta-member",
+      "description": "Convert db_write_meta from freestanding declaration in env.h to member function on txn struct with actual implementation",
+      "status": "PENDING",
+      "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
+      "children": [],
+      "verification_criteria": [
+        "write_meta is a member function on txn struct",
+        "No freestanding db_write_meta declaration in env.h",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199120",
+      "updated_at": "2026-01-28T00:14:11.199120"
+    },
+    "2a239205-17b5-4263-9ccf-d9d76b989a5d": {
+      "id": "2a239205-17b5-4263-9ccf-d9d76b989a5d",
+      "type": "IMPLEMENTATION",
+      "name": "fix-db-map-implementation",
+      "description": "Replace db::map forwarding wrapper with actual implementation using this pointer instead of forwarding to freestanding db_map function",
+      "status": "PENDING",
+      "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
+      "children": [],
+      "verification_criteria": [
+        "db::map contains actual implementation not forward to freestanding function",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199132",
+      "updated_at": "2026-01-28T00:14:11.199133"
+    },
+    "bc02af00-0299-4592-8103-4bcdd556dbec": {
+      "id": "bc02af00-0299-4592-8103-4bcdd556dbec",
+      "type": "VERIFY",
+      "name": "verify-internal-complete",
+      "description": "Verify internal migration is fully complete after recovery tasks",
+      "status": "PENDING",
+      "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+      "children": [],
+      "verification_criteria": [
+        "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+        "No member functions that forward to freestanding implementations",
+        "All tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199147",
+      "updated_at": "2026-01-28T00:14:11.199148"
+    },
+    "de27703d-57e5-421f-82b8-99c2620e6017": {
+      "id": "de27703d-57e5-421f-82b8-99c2620e6017",
+      "type": "IMPLEMENTATION",
+      "name": "cursor-handle-class-with-fds-cpp",
+      "description": "Create src/fds.cpp file, add it to meson.build, and declare cursor_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement constructors and operators in fds.cpp.",
+      "status": "PENDING",
+      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+      "children": [],
+      "verification_criteria": [
+        "src/fds.cpp file created and added to meson.build",
+        "cursor_handle class declared in fds.h with private pointer member",
+        "Private constructor from raw pointer with friend declarations",
+        "Default and copy constructors implemented in fds.cpp",
+        "Explicit bool conversion and comparison operators implemented",
+        "Code compiles"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199161",
+      "updated_at": "2026-01-28T00:14:11.199162"
+    },
+    "027dc9e4-ec02-4249-a1c8-b6753adf8882": {
+      "id": "027dc9e4-ec02-4249-a1c8-b6753adf8882",
+      "type": "IMPLEMENTATION",
+      "name": "txn-handle-class-declaration",
+      "description": "Declare txn_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
+      "status": "PENDING",
+      "parent_id": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
+      "children": [],
+      "verification_criteria": [
+        "txn_handle class declared in fds.h with private pointer member",
+        "Private constructor from raw pointer with friend declarations",
+        "Constructors and operators implemented in fds.cpp",
+        "Code compiles"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199175",
+      "updated_at": "2026-01-28T00:14:11.199176"
+    },
+    "b1403d46-2308-4b1d-8217-65fda7c6f1b7": {
+      "id": "b1403d46-2308-4b1d-8217-65fda7c6f1b7",
+      "type": "IMPLEMENTATION",
+      "name": "db-handle-class-declaration",
+      "description": "Declare db_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
+      "status": "PENDING",
+      "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
+      "children": [],
+      "verification_criteria": [
+        "db_handle class declared in fds.h with private pointer member",
+        "Private constructor from raw pointer with friend declarations",
+        "Constructors and operators implemented in fds.cpp",
+        "Code compiles"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199189",
+      "updated_at": "2026-01-28T00:14:11.199190"
+    },
+    "fc43125c-dbe3-4c44-abbd-7c94928501df": {
+      "id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
+      "type": "GROUP",
+      "name": "update-tests-core",
+      "description": "Update core operation test files",
+      "status": "PENDING",
+      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
+      "children": [
+        "5d445f1b-91de-4e55-a9d6-5216561ead6a",
+        "bdb60e83-7fac-48b2-aeb2-de1b44206ea6",
+        "4f7ad437-af69-42bc-b59d-927da05139a4",
+        "f241e410-c481-4e35-972a-a75bd364c93b",
+        "582e78a6-0f95-475e-9817-3cbbd08337a5"
+      ],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199210",
+      "updated_at": "2026-01-28T00:14:11.199210"
+    },
+    "5d445f1b-91de-4e55-a9d6-5216561ead6a": {
+      "id": "5d445f1b-91de-4e55-a9d6-5216561ead6a",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-basic-ops",
+      "description": "Update tests/doctest/basic_ops.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199223",
+      "updated_at": "2026-01-28T00:14:11.199224"
+    },
+    "bdb60e83-7fac-48b2-aeb2-de1b44206ea6": {
+      "id": "bdb60e83-7fac-48b2-aeb2-de1b44206ea6",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-cursors",
+      "description": "Update tests/doctest/cursors.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199237",
+      "updated_at": "2026-01-28T00:14:11.199238"
+    },
+    "4f7ad437-af69-42bc-b59d-927da05139a4": {
+      "id": "4f7ad437-af69-42bc-b59d-927da05139a4",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-transactions",
+      "description": "Update tests/doctest/transactions.cpp touse handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199250",
+      "updated_at": "2026-01-28T00:14:11.199251"
+    },
+    "f241e410-c481-4e35-972a-a75bd364c93b": {
+      "id": "f241e410-c481-4e35-972a-a75bd364c93b",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-tables",
+      "description": "Update tests/doctest/tables.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199263",
+      "updated_at": "2026-01-28T00:14:11.199263"
+    },
+    "582e78a6-0f95-475e-9817-3cbbd08337a5": {
+      "id": "582e78a6-0f95-475e-9817-3cbbd08337a5",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-env",
+      "description": "Update tests/doctest/env.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199274",
+      "updated_at": "2026-01-28T00:14:11.199275"
+    },
+    "7366b8ea-7acc-478d-ad6f-f4226cafd8f6": {
+      "id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "type": "GROUP",
+      "name": "update-tests-features",
+      "description": "Update feature-specific test files",
+      "status": "PENDING",
+      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
+      "children": [
+        "3affba1a-03cc-4b94-bccf-595a564a0448",
+        "7eaf086d-315e-4e19-8f44-abd373516463",
+        "d668d03f-a0e8-4d0d-b8f8-0f888848fcd1",
+        "2bc1166b-78e2-4995-a820-b2b39e208b13",
+        "864dd47e-a34e-471d-bec6-13f057e167f3",
+        "fbec99d9-36e8-4c34-8c73-d0901f6f7d61"
+      ],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199287",
+      "updated_at": "2026-01-28T00:14:11.199288"
+    },
+    "3affba1a-03cc-4b94-bccf-595a564a0448": {
+      "id": "3affba1a-03cc-4b94-bccf-595a564a0448",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-readers",
+      "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199299",
+      "updated_at": "2026-01-28T00:14:11.199300"
+    },
+    "7eaf086d-315e-4e19-8f44-abd373516463": {
+      "id": "7eaf086d-315e-4e19-8f44-abd373516463",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-copy",
+      "description": "Update tests/doctest/copy.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199311",
+      "updated_at": "2026-01-28T00:14:11.199312"
+    },
+    "d668d03f-a0e8-4d0d-b8f8-0f888848fcd1": {
+      "id": "d668d03f-a0e8-4d0d-b8f8-0f888848fcd1",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-stat",
+      "description": "Update tests/doctest/stat.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199324",
+      "updated_at": "2026-01-28T00:14:11.199324"
+    },
+    "2bc1166b-78e2-4995-a820-b2b39e208b13": {
+      "id": "2bc1166b-78e2-4995-a820-b2b39e208b13",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-flags",
+      "description": "Update tests/doctest/flags.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199335",
+      "updated_at": "2026-01-28T00:14:11.199336"
+    },
+    "864dd47e-a34e-471d-bec6-13f057e167f3": {
+      "id": "864dd47e-a34e-471d-bec6-13f057e167f3",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-dupsort",
+      "description": "Update tests/doctest/dupsort.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199355",
+      "updated_at": "2026-01-28T00:14:11.199356"
+    },
+    "fbec99d9-36e8-4c34-8c73-d0901f6f7d61": {
+      "id": "fbec99d9-36e8-4c34-8c73-d0901f6f7d61",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-compare",
+      "description": "Update tests/doctest/compare.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199368",
+      "updated_at": "2026-01-28T00:14:11.199369"
+    },
+    "025a9ab9-165a-49c3-ae72-4336a8950af4": {
+      "id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "type": "GROUP",
+      "name": "update-tests-advanced",
+      "description": "Update advanced and edge case test files",
+      "status": "PENDING",
+      "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
+      "children": [
+        "137f03a5-afbd-459b-bb36-3d06e4465f94",
+        "d377bfd5-d1c5-4b71-be97-d7418026a623",
+        "3147b483-05da-41ce-bf1a-f11631a6d9ea",
+        "44cfdbfb-b385-443c-931b-30add2a0b42a",
+        "9f7b9fcb-00b9-4b8e-86fc-5dc0eb8b9c6d",
+        "7de3ae93-dad9-4683-8707-42c20dd59cf7"
+      ],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199381",
+      "updated_at": "2026-01-28T00:14:11.199382"
+    },
+    "137f03a5-afbd-459b-bb36-3d06e4465f94": {
+      "id": "137f03a5-afbd-459b-bb36-3d06e4465f94",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-stress",
+      "description": "Update tests/doctest/stress.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199394",
+      "updated_at": "2026-01-28T00:14:11.199395"
+    },
+    "d377bfd5-d1c5-4b71-be97-d7418026a623": {
+      "id": "d377bfd5-d1c5-4b71-be97-d7418026a623",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-threads",
+      "description": "Update tests/doctest/threads.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199406",
+      "updated_at": "2026-01-28T00:14:11.199407"
+    },
+    "3147b483-05da-41ce-bf1a-f11631a6d9ea": {
+      "id": "3147b483-05da-41ce-bf1a-f11631a6d9ea",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-large",
+      "description": "Update tests/doctest/large.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199419",
+      "updated_at": "2026-01-28T00:14:11.199419"
+    },
+    "44cfdbfb-b385-443c-931b-30add2a0b42a": {
+      "id": "44cfdbfb-b385-443c-931b-30add2a0b42a",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-errors",
+      "description": "Update tests/doctest/errors.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199431",
+      "updated_at": "2026-01-28T00:14:11.199431"
+    },
+    "9f7b9fcb-00b9-4b8e-86fc-5dc0eb8b9c6d": {
+      "id": "9f7b9fcb-00b9-4b8e-86fc-5dc0eb8b9c6d",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-edge-cases",
+      "description": "Update tests/doctest/edge_cases.cpp to use handle types and member function syntax",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199443",
+      "updated_at": "2026-01-28T00:14:11.199443"
+    },
+    "7de3ae93-dad9-4683-8707-42c20dd59cf7": {
+      "id": "7de3ae93-dad9-4683-8707-42c20dd59cf7",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-main",
+      "description": "Update tests/doctest/main.cpp to use handle types and member function syntax if needed",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Test file uses handle types and member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T00:14:11.199454",
+      "updated_at": "2026-01-28T00:14:11.199455"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "2f430a51-b27f-492d-89f2-b23b6be62370",
-  "replan_count": 13,
+  "current_task_id": "f88c2b19-f79e-4178-a3c1-cace36bf18c7",
+  "replan_count": 14,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -4565,13 +6064,13 @@
       "cost_usd": 43.246259350000024
     },
     "opus": {
-      "sessions": 146,
-      "input_tokens": 4081514,
-      "output_tokens": 462499,
-      "cached_tokens": 54909191,
-      "cost_usd": 67.918736
+      "sessions": 168,
+      "input_tokens": 4744730,
+      "output_tokens": 539047,
+      "cached_tokens": 55507307,
+      "cost_usd": 74.486692
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T23:56:59.044475"
+  "updated_at": "2026-01-28T00:14:11.199631"
 }
