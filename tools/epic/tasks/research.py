@@ -53,7 +53,7 @@ class ResearchTask(DiscoveryTask):
 
     PHASES: ClassVar[list[str]] = ["Researching", "Verifying"]
 
-    execute_model = "haiku"
+    execute_model = "sonnet"
     verification_model = "haiku"
     document_type = DocumentType.NEW_FINDINGS
     task_verb = "Researching"
@@ -64,11 +64,20 @@ class ResearchTask(DiscoveryTask):
     def allowed_tools(self) -> list[str]:
         """Web research tools only - no codebase access."""
         return [
-            "MCPSearch",  # Required to load MCP tools before use
             "mcp__perplexity-ask__perplexity_ask",
             "WebSearch",
             "WebFetch",
         ]
+
+    @property
+    def mcp_servers(self) -> dict[str, dict] | None:
+        """Configure Perplexity MCP server for research queries."""
+        return {
+            "perplexity-ask": {
+                "command": "npx",
+                "args": ["-y", "@perplexity-ai/mcp-server"],
+            }
+        }
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for research session."""
@@ -86,19 +95,13 @@ TASK:
 {docs_section}
 
 Your job is to:
-1. Use Perplexity MCP, WebSearch, or WebFetch to research relevant information
-2. Focus on authoritative sources and best practices
-3. Gather version-specific information where relevant
-4. Identify potential pitfalls or gotchas
-5. Document alternatives and trade-offs
-
-TOOL USAGE:
-1. FIRST, use MCPSearch to load the Perplexity tool:
-   - Call MCPSearch with query: "select:mcp__perplexity-ask__perplexity_ask"
-   - This loads the tool so you can use it
-2. THEN use mcp__perplexity-ask__perplexity_ask for research queries
-3. Use WebSearch as fallback if Perplexity fails or is unavailable
-4. Use WebFetch to retrieve specific pages found via search
+1. Use mcp__perplexity-ask__perplexity_ask for research queries (preferred)
+2. Use WebSearch as fallback if Perplexity fails or is unavailable
+3. Use WebFetch to retrieve specific pages found via search
+4. Focus on authoritative sources and best practices
+5. Gather version-specific information where relevant
+6. Identify potential pitfalls or gotchas
+7. Document alternatives and trade-offs
 
 If Perplexity fails with an error, proceed with WebSearch rather than stopping.
 

@@ -17,11 +17,11 @@ class TestDiscoveryTaskModels:
         assert ExploreTask.execute_model == "sonnet"
         assert ExploreTask.verification_model == "sonnet"
 
-    def test_research_task_uses_haiku(self) -> None:
-        """RESEARCH tasks use Haiku for lightweight external lookups."""
+    def test_research_task_uses_sonnet(self) -> None:
+        """RESEARCH tasks use Sonnet for quality external research, Haiku for verification."""
         from epic.tasks.research import ResearchTask
 
-        assert ResearchTask.execute_model == "haiku"
+        assert ResearchTask.execute_model == "sonnet"
         assert ResearchTask.verification_model == "haiku"
 
     def test_design_task_uses_opus(self) -> None:

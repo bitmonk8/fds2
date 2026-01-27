@@ -72,6 +72,18 @@ class DiscoveryTask(BaseTask):
         """
         pass
 
+    @property
+    def mcp_servers(self) -> dict[str, dict] | None:
+        """MCP server configurations for execution.
+
+        Subclasses can override to provide MCP server configs.
+        Default returns None (no MCP servers).
+
+        Returns:
+            Dict of server configs or None.
+        """
+        return None
+
     async def execute(self) -> TaskExecutionResult:
         """Execute discovery task with optional verify/refine loop.
 
@@ -106,6 +118,7 @@ class DiscoveryTask(BaseTask):
                 model=self.execute_model,
                 output_format=self._get_output_format(),
                 allowed_tools=self.allowed_tools,
+                mcp_servers=self.mcp_servers,
             ) as agent:
                 result = await agent.query(prompt)
 

@@ -100,6 +100,7 @@ class AgentFactory:
         model: str | None = None,
         permission_mode: str | None = None,
         allowed_tools: list[str] | None = None,
+        mcp_servers: dict[str, dict] | None = None,
         max_turns: int | None = None,
         system_prompt: str | None = None,
         output_format: dict | None = None,
@@ -111,6 +112,7 @@ class AgentFactory:
                    or full model ID.
             permission_mode: Override permission mode
             allowed_tools: Override allowed tools
+            mcp_servers: MCP server configurations (e.g., {"server-name": {"command": "...", "args": [...]}})
             max_turns: Override max turns
             system_prompt: Override system prompt
             output_format: Structured output format (e.g., {"type": "json_schema", "schema": {...}})
@@ -128,6 +130,8 @@ class AgentFactory:
             overrides["permission_mode"] = permission_mode
         if allowed_tools is not None:
             overrides["allowed_tools"] = allowed_tools
+        if mcp_servers is not None:
+            overrides["mcp_servers"] = mcp_servers
         if max_turns is not None:
             overrides["max_turns"] = max_turns
         if system_prompt is not None:

@@ -104,6 +104,8 @@ class Agent:
                 kwargs["allowed_tools"] = self._config.allowed_tools
         if self._config.max_turns is not None:
             kwargs["max_turns"] = self._config.max_turns
+        if self._config.mcp_servers is not None:
+            kwargs["mcp_servers"] = self._config.mcp_servers
 
         options = ClaudeAgentOptions(**kwargs)
 
