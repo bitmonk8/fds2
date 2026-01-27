@@ -994,10 +994,12 @@
         "e0cd132c-65af-4898-8974-3fce95d9b4a4",
         "d73c1e9a-8d22-48bc-8288-a5a2dbb30af5",
         "53fc8660-1484-4058-9c2e-7dd6abc800af",
+        "e1f0a1b0-3d54-4c99-a4ca-09e06d8f3464",
         "f5810700-27c4-41bf-9669-7a726da7b202",
         "f85f6af1-a789-4a23-8c16-f9891bb62dc8",
         "40b4f994-3cd5-45c7-b14f-404238d93e51",
-        "4c0faac7-26c8-436e-9c9d-4579345544cd"
+        "4c0faac7-26c8-436e-9c9d-4579345544cd",
+        "9266b4a3-07cc-4844-9a1d-4b0faed9677c"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -2505,11 +2507,344 @@
       "retry_count": 0,
       "created_at": "2026-01-27T19:00:15.245712",
       "updated_at": "2026-01-27T19:00:15.245712"
+    },
+    "e1f0a1b0-3d54-4c99-a4ca-09e06d8f3464": {
+      "id": "e1f0a1b0-3d54-4c99-a4ca-09e06d8f3464",
+      "type": "PLAN",
+      "name": "plan-implementation-findings-4",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T19:23:02.176395",
+      "updated_at": "2026-01-27T19:25:37.398823",
+      "verification_attempts": 3,
+      "replan_history": [
+        {
+          "assessment": "The cursor internal migration has completed member function conversion and removed freestanding declarations. The build is broken because call sites in node.cpp, page.cpp, freelist.cpp, dbi.cpp, and copy.cpp still use the old freestanding syntax. The existing PENDING tasks cover node.cpp, page.cpp, freelist.cpp, and dbi.cpp, but copy.cpp was discovered as a new file needing migration.",
+          "scope": "248cbcac-7702-423c-accc-8ef59a84471f",
+          "planned_children": [
+            {
+              "name": "cursor-add-members-with-forwards",
+              "type": "IMPLEMENTATION",
+              "description": "Add member function declarations to cursor struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+              "verification_criteria": [
+                "Member function declarations added to struct cursor in cursor.h",
+                "Member function definitions use fully-qualified fds::cursor:: syntax outside fds::internal blocks",
+                "Freestanding declarations remain in cursor.h",
+                "Freestanding implementations replaced with inline forwards to member functions",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-cursor-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in cursor.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in cursor.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-btree-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in btree.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in btree.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-txn-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in txn.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in txn.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-3",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-env-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in env.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in env.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-remove-freestanding",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding cursor function declarations and their forwarding implementations from cursor.h",
+              "verification_criteria": [
+                "No freestanding cursor_* internal function declarations in cursor.h",
+                "No forwarding stub implementations remain",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-4",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-node-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in node.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in node.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-page-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in page.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in page.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-freelist-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in freelist.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in freelist.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-dbi-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in dbi.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in dbi.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-copy-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in copy.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in copy.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "All COMPLETED tasks and the RUNNING plan-implementation-findings-4 task are preserved exactly as they appear in the current tree. The existing PENDING tasks (cursor-callsites-node-cpp, cursor-callsites-page-cpp, cursor-callsites-freelist-cpp, cursor-callsites-dbi-cpp) are retained unchanged. The new cursor-callsites-copy-cpp task is added to address the discovered call sites in copy.cpp that were not covered by the original plan."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The cursor internal migration is in a broken build state because freestanding declarations were removed before all call sites were migrated. The remaining call sites in node.cpp, page.cpp, freelist.cpp, dbi.cpp, and copy.cpp need to be updated to member syntax to restore compilation.",
+        "scope": "248cbcac-7702-423c-accc-8ef59a84471f",
+        "planned_children": [
+          {
+            "name": "cursor-add-members-with-forwards",
+            "type": "IMPLEMENTATION",
+            "description": "Add member function declarations to cursor struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+            "verification_criteria": [
+              "Member function declarations added to struct cursor in cursor.h",
+              "Member function definitions use fully-qualified fds::cursor:: syntax outside fds::internal blocks",
+              "Freestanding declarations remain in cursor.h",
+              "Freestanding implementations replaced with inline forwards to member functions",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-after-member-conversion",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-cursor-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in cursor.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in cursor.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-after-cursor-cpp-migration",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-btree-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in btree.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in btree.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-txn-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in txn.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in txn.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-after-txn-cpp-migration",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-env-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in env.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in env.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-remove-freestanding",
+            "type": "IMPLEMENTATION",
+            "description": "Remove freestanding cursor function declarations and their forwarding implementations from cursor.h",
+            "verification_criteria": [
+              "No freestanding cursor_* internal function declarations in cursor.h",
+              "No forwarding stub implementations remain",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-after-freestanding-removal",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-node-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in node.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in node.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-page-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in page.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in page.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-freelist-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in freelist.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in freelist.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-dbi-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in dbi.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in dbi.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-callsites-copy-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Update cursor call sites in copy.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+            "verification_criteria": [
+              "All cursor call sites in copy.cpp use member syntax",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "The COMPLETED tasks are preserved unchanged as required. The PLAN tasks are renamed to describe their context (after-member-conversion, after-cursor-cpp-migration, etc.) instead of using numeric suffixes. The new cursor-callsites-copy-cpp task addresses the missing call site migration discovered in the findings. The RUNNING plantask is renamed to plan-after-freestanding-removal to match its position after cursor-remove-freestanding."
+      },
+      "last_rejection_reason": "The proposed plan violates the non-PENDING preservation requirement. It omits COMPLETED tasks (plan-implementation-findings, plan-implementation-findings-2, plan-implementation-findings-3) and the RUNNING task (plan-implementation-findings-4) without preserving their exact names. Additionally, it re-proposes tasks that are already COMPLETED (cursor-add-members-with-forwards, cursor-callsites-cursor-cpp, cursor-callsites-btree-cpp, cursor-callsites-txn-cpp, cursor-callsites-env-cpp, cursor-remove-freestanding). The plan also has a logical ordering error: it places cursor-remove-freestanding before the remaining callsite migrations (node.cpp, page.cpp, freelist.cpp, dbi.cpp, copy.cpp), which would perpetuate the broken build state. The correct approach is to preserve all COMPLETED/RUNNING tasks unchanged, keep the existing PENDING callsite tasks, and simply add the newly discovered cursor-callsites-copy-cpp task.\nViolations:\n1. COMPLETED tasks omitted: plan-implementation-findings, plan-implementation-findings-2, plan-implementation-findings-3\n2. RUNNING task omitted: plan-implementation-findings-4\n3. Tasks re-proposed despite being COMPLETED: cursor-add-members-with-forwards, cursor-callsites-cursor-cpp, cursor-callsites-btree-cpp, cursor-callsites-txn-cpp, cursor-callsites-env-cpp, cursor-remove-freestanding\n4. Ordering error: cursor-remove-freestanding placed before remaining callsite migrations would keep build broken\n\nThe plan should only add cursor-callsites-copy-cpp to the existing structure while preserving all non-PENDING tasks exactly."
+    },
+    "9266b4a3-07cc-4844-9a1d-4b0faed9677c": {
+      "id": "9266b4a3-07cc-4844-9a1d-4b0faed9677c",
+      "type": "IMPLEMENTATION",
+      "name": "cursor-callsites-copy-cpp",
+      "description": "Update cursor call sites in copy.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+      "status": "PENDING",
+      "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
+      "children": [],
+      "verification_criteria": [
+        "All cursor call sites in copy.cpp use member syntax",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T19:25:37.398737",
+      "updated_at": "2026-01-27T19:25:37.398740"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "53fc8660-1484-4058-9c2e-7dd6abc800af",
-  "replan_count": 4,
+  "current_task_id": "e1f0a1b0-3d54-4c99-a4ca-09e06d8f3464",
+  "replan_count": 5,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -2527,13 +2862,13 @@
       "cost_usd": 20.582395950000006
     },
     "opus": {
-      "sessions": 51,
-      "input_tokens": 1121082,
-      "output_tokens": 140049,
-      "cached_tokens": 12428881,
-      "cost_usd": 17.237368749999995
+      "sessions": 58,
+      "input_tokens": 1274992,
+      "output_tokens": 149124,
+      "cached_tokens": 12574531,
+      "cost_usd": 18.566065249999994
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T19:23:01.958822"
+  "updated_at": "2026-01-27T19:25:37.398825"
 }
