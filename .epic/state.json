@@ -1233,7 +1233,7 @@
       "type": "GROUP",
       "name": "db-internal-migration",
       "description": "Migrate db internal functions to member functions",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "1789b21f-1863-4e91-a75f-e7bfac928350",
@@ -1248,7 +1248,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213619",
-      "updated_at": "2026-01-27T17:07:04.213620"
+      "updated_at": "2026-01-27T23:52:09.233890"
     },
     "1789b21f-1863-4e91-a75f-e7bfac928350": {
       "id": "1789b21f-1863-4e91-a75f-e7bfac928350",
@@ -1359,7 +1359,7 @@
       "type": "VERIFY",
       "name": "verify-internal-migration",
       "description": "Verify all internal type member function migrations are complete before proceeding to public API",
-      "status": "PENDING",
+      "status": "FAILED",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [],
       "verification_criteria": [
@@ -1368,10 +1368,10 @@
         "All tests pass",
         "Build succeeds with no errors"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213720",
-      "updated_at": "2026-01-27T17:07:04.213720"
+      "updated_at": "2026-01-27T23:56:59.044472"
     },
     "897d5a3d-dd88-4e7a-8901-77a7942e2cb8": {
       "id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
@@ -4546,7 +4546,7 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "5bb48455-0382-4e8d-8f39-a08f39545095",
+  "current_task_id": "2f430a51-b27f-492d-89f2-b23b6be62370",
   "replan_count": 13,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
@@ -4558,11 +4558,11 @@
       "cost_usd": 0.328309
     },
     "sonnet": {
-      "sessions": 65,
-      "input_tokens": 2806648,
-      "output_tokens": 426251,
-      "cached_tokens": 61265496,
-      "cost_usd": 42.69512040000002
+      "sessions": 66,
+      "input_tokens": 2840737,
+      "output_tokens": 432811,
+      "cached_tokens": 62200325,
+      "cost_usd": 43.246259350000024
     },
     "opus": {
       "sessions": 146,
@@ -4573,5 +4573,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T23:52:09.016832"
+  "updated_at": "2026-01-27T23:56:59.044475"
 }
