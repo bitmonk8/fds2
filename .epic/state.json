@@ -1216,7 +1216,7 @@
       "type": "IMPLEMENTATION",
       "name": "txn-callsites-btree-cpp",
       "description": "Update txn call sites in btree.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
-      "status": "FAILED",
+      "status": "RUNNING",
       "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
       "children": [],
       "verification_criteria": [
@@ -1224,9 +1224,9 @@
         "Code compiles and tests pass"
       ],
       "documents_produced": false,
-      "retry_count": 0,
+      "retry_count": 1,
       "created_at": "2026-01-27T17:07:04.213575",
-      "updated_at": "2026-01-27T21:03:25.200396"
+      "updated_at": "2026-01-27T21:03:25.459195"
     },
     "3d5f2109-4a8b-454e-9121-44fdee8ba3c1": {
       "id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
@@ -4222,27 +4222,27 @@
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 19,
-      "input_tokens": 128627,
-      "output_tokens": 4204,
+      "sessions": 20,
+      "input_tokens": 135296,
+      "output_tokens": 4282,
       "cached_tokens": 76735,
-      "cost_usd": 0.24594099999999997
+      "cost_usd": 0.25299999999999995
     },
     "sonnet": {
-      "sessions": 45,
-      "input_tokens": 1834883,
-      "output_tokens": 291117,
-      "cached_tokens": 38560386,
-      "cost_usd": 29.205522900000016
+      "sessions": 47,
+      "input_tokens": 1890860,
+      "output_tokens": 294910,
+      "cached_tokens": 39061480,
+      "cost_usd": 29.640716100000017
     },
     "opus": {
-      "sessions": 103,
-      "input_tokens": 2402433,
-      "output_tokens": 236812,
-      "cached_tokens": 21799509,
-      "cost_usd": 32.86870475
+      "sessions": 104,
+      "input_tokens": 2432886,
+      "output_tokens": 239047,
+      "cached_tokens": 22134102,
+      "cost_usd": 33.291405499999996
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:03:25.200400"
+  "updated_at": "2026-01-27T21:07:32.794212"
 }
