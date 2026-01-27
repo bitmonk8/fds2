@@ -986,6 +986,7 @@
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "4f63e142-14ad-40f5-94e9-77d0252ec126",
+        "f9859b98-1f0e-4c9b-a22b-6a9a20166474",
         "0b6a772c-a53e-4080-90c2-8e29bc651922",
         "71aa02b6-97b6-4683-baa4-5bd98a2d0b63",
         "82f52414-6c3b-4f35-b706-1b3dec79cb5e",
@@ -1890,11 +1891,116 @@
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.214088",
       "updated_at": "2026-01-27T17:07:04.214089"
+    },
+    "f9859b98-1f0e-4c9b-a22b-6a9a20166474": {
+      "id": "f9859b98-1f0e-4c9b-a22b-6a9a20166474",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T18:26:17.757441",
+      "updated_at": "2026-01-27T18:27:17.248675",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The cursor member function implementation is complete with inline forwarding functions already added. The remaining cursor migration tasks need to update call sites across multiple source files and then remove the forwarding stubs once all call sites use member syntax.",
+          "scope": "248cbcac-7702-423c-accc-8ef59a84471f",
+          "planned_children": [
+            {
+              "name": "cursor-add-members-with-forwards",
+              "type": "IMPLEMENTATION",
+              "description": "Add member function declarations to cursor struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+              "verification_criteria": [
+                "Member function declarations added to struct cursor in cursor.h",
+                "Member function definitions use fully-qualified fds::cursor:: syntax outside fds::internal blocks",
+                "Freestanding declarations remain in cursor.h",
+                "Freestanding implementations replaced with inline forwards to member functions",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-cursor-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in cursor.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in cursor.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-btree-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in btree.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in btree.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-txn-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in txn.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in txn.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-env-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in env.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in env.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-remaining",
+              "type": "IMPLEMENTATION",
+              "description": "Update any remaining cursor call sites in other source files (node.cpp, page.cpp, etc.) from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All remaining cursor call sites use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-remove-freestanding",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding cursor function declarations and their forwarding implementations from cursor.h",
+              "verification_criteria": [
+                "No freestanding cursor_* internal function declarations in cursor.h",
+                "No forwarding stub implementations remain",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The cursor member function implementation is complete with forwarding stubs in place. The existing plan structure is sound: update call sites file-by-file to use member syntax, then remove the forwarding stubs. No structural changes needed since the implementation findings confirmed the approach works and the linter helpfully added the inline forwards."
+        }
+      ]
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "4f63e142-14ad-40f5-94e9-77d0252ec126",
-  "replan_count": 1,
+  "current_task_id": "f9859b98-1f0e-4c9b-a22b-6a9a20166474",
+  "replan_count": 2,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -1912,13 +2018,13 @@
       "cost_usd": 15.883954900000003
     },
     "opus": {
-      "sessions": 21,
-      "input_tokens": 468732,
-      "output_tokens": 79291,
-      "cached_tokens": 6522239,
-      "cost_usd": 8.388684999999999
+      "sessions": 24,
+      "input_tokens": 518335,
+      "output_tokens": 81689,
+      "cached_tokens": 6586351,
+      "cost_usd": 8.8196195
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T18:26:17.492440"
+  "updated_at": "2026-01-27T18:27:17.248678"
 }
