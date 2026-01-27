@@ -1060,17 +1060,17 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-txn-cpp",
       "description": "Update cursor call sites in txn.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
         "All cursor call sites in txn.cpp use member syntax",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 1,
       "created_at": "2026-01-27T17:07:04.213438",
-      "updated_at": "2026-01-27T18:50:56.675877"
+      "updated_at": "2026-01-27T18:57:03.318798"
     },
     "d73c1e9a-8d22-48bc-8288-a5a2dbb30af5": {
       "id": "d73c1e9a-8d22-48bc-8288-a5a2dbb30af5",
@@ -2228,5 +2228,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T18:57:03.044505"
+  "updated_at": "2026-01-27T18:57:03.318801"
 }
