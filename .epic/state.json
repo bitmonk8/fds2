@@ -1198,17 +1198,17 @@
       "type": "IMPLEMENTATION",
       "name": "txn-callsites-env-cpp",
       "description": "Update txn call sites in env.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
       "children": [],
       "verification_criteria": [
         "All txn call sites in env.cpp use member syntax",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213560",
-      "updated_at": "2026-01-27T17:07:04.213561"
+      "updated_at": "2026-01-27T21:00:35.474657"
     },
     "ef038694-ffd4-4492-9bbb-18bc07ec8857": {
       "id": "ef038694-ffd4-4492-9bbb-18bc07ec8857",
@@ -4139,5 +4139,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:00:35.112303"
+  "updated_at": "2026-01-27T21:00:35.474661"
 }
