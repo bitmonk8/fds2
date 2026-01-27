@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..documents import DocumentType
+from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
 from ..schemas import get_output_format
 from .discovery_base import DiscoveryTask
@@ -142,3 +142,87 @@ VERIFICATION CRITERIA:
 4. Is the design concrete enough to guide implementation?
 5. Are risks identified?
 6. Design must NOT contain task lists, checkboxes, or phase/step numbering (that is the Planner's responsibility)"""
+
+    def _supports_refinement(self) -> bool:
+        """DesignTask supports refinement."""
+        return True
+
+    async def _refine(
+        self,
+        verification_feedback: str | None,
+        requirements: str,
+        visible_docs: dict[str, str],
+    ) -> None:
+        """Refine design based on verification feedback.
+
+        Re-runs design synthesis with specific guidance about what was missing
+        or unclear, then updates the design document.
+        """
+        self.emitter.activity_update(f"Refining design (attempt {self._refine_count})")
+
+        # Read current design
+        current_design = read_document(self.project_root, self.state, self.task, self.document_type)
+        if current_design is None:
+            current_design = "(no previous design)"
+
+        # Design always uses opus (no escalation needed)
+        docs_section = ""
+        if visible_docs:
+            docs_section = "\n\nVISIBLE FINDINGS AND DESIGNS (from ancestor tasks):\n"
+            for doc_name, doc_content in visible_docs.items():
+                docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
+
+        requirements_section = self._format_requirements(requirements)
+
+        prompt = f"""You are refining a **DESIGN** task that did not pass verification.
+{TASK_ROLES}
+
+## YOUR ROLE: DESIGNER
+
+You are the Designer. Your responsibility is to describe THE SOLUTION:
+- WHAT the solution is (architecture, components, interfaces)
+- HOW it works technically (data flows, algorithms, patterns)
+- WHY this approach over alternatives (trade-offs, rationale)
+- RISKS and mitigations
+
+NOT your responsibility (the Planner handles this):
+- Task breakdowns and work decomposition
+- Ordering and sequencing of work
+- Phase definitions or numbered steps
+- Checkboxes or action items
+
+TASK:
+{self.task.description}
+{requirements_section}
+{docs_section}
+
+PREVIOUS DESIGN:
+{current_design}
+
+VERIFICATION FEEDBACK (what was missing or insufficient):
+{verification_feedback or "(no specific feedback)"}
+
+Your job is to:
+1. Address the specific issues raised in the verification feedback
+2. Preserve what was already good in the previous design
+3. Produce an updated design that resolves the verification issues
+
+IMPORTANT:
+- Focus on addressing the verification feedback
+- Keep the good parts of the previous design
+- The design must be concrete enough to guide implementation
+- Do NOT include task lists, checkboxes, or phase/step numbering
+
+Begin refined design now."""
+
+        async with self.agent_factory.create_agent(
+            model="opus",  # Design always uses opus
+            output_format=self._get_output_format(),
+            allowed_tools=[],  # No tools for design
+        ) as agent:
+            result = await agent.query(prompt)
+
+        # Emit and write updated design
+        self.emitter.structured_output(self._get_output_type(), result)
+        output_content = self._format_structured_output(result)
+        write_document(self.project_root, self.state, self.task, self.document_type, output_content)

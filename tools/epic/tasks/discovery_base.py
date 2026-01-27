@@ -5,7 +5,8 @@ Discovery tasks share a common execution pattern:
 2. Execute query via agent
 3. Write output document (NEW_FINDINGS.md or NEW_DESIGN.md)
 4. Verify output via separate agent session
-5. Return result
+5. If verification fails and _refine() is implemented, refine and re-verify
+6. Return result
 
 This base class extracts the common logic, requiring subclasses to define:
 - execute_model: Which model to use for execution
@@ -14,10 +15,14 @@ This base class extracts the common logic, requiring subclasses to define:
 - allowed_tools: Which tools the execution agent can use
 - _build_execute_prompt(): How to build the execution prompt
 - _build_verification_prompt(): How to build the verification prompt
+
+Optionally, subclasses can override:
+- _refine(): Implement refinement logic to enable verify/refine loop
 """
 
 from __future__ import annotations
 
+import hashlib
 from abc import abstractmethod
 from typing import Any
 
@@ -42,6 +47,7 @@ class DiscoveryTask(BaseTask):
     - structure_markers: tuple[str, ...] - Markers indicating proper structure
     - _get_output_format(): JSON schema for structured output
     - _format_structured_output(): Convert structured output to document
+    - _refine(): Enable verify/refine loop by implementing refinement logic
     """
 
     # Subclasses must override these
@@ -51,6 +57,10 @@ class DiscoveryTask(BaseTask):
     task_verb: str
     document_title: str = "Findings"  # Default for most discovery tasks
     structure_markers: tuple[str, ...] = ("## Summary", "# Findings")
+
+    # Refinement loop configuration
+    MAX_REFINE_ATTEMPTS = 10  # Safety limit
+    ESCALATION_THRESHOLD = 1  # Use stronger model after first failure
 
     @property
     @abstractmethod
@@ -63,7 +73,7 @@ class DiscoveryTask(BaseTask):
         pass
 
     async def execute(self) -> TaskExecutionResult:
-        """Execute discovery task.
+        """Execute discovery task with optional verify/refine loop.
 
         Returns TaskExecutionResult with:
         - success: True if task completed successfully
@@ -71,9 +81,15 @@ class DiscoveryTask(BaseTask):
         - documents_produced: True if document was written
         - error_message: Error description if failed
 
-        Phases: [0] Exploring/Researching/Designing, [1] Verifying
+        Phases (initial): [0] Exploring/Researching/Designing, [1] Verifying
+        Dynamic phases (on failure): Refine N, Re-verify N
         """
         try:
+            # Initialize refinement state
+            self._refine_count = 0
+            self._seen_states: set[str] = set()
+            self._next_phase_idx = 2  # After initial verify phase
+
             # Phase 0: Main execution (Exploring/Researching/Designing)
             self._start_phase(0)
             self.emitter.activity_update(f"{self.task_verb}: {self.task.description}")
@@ -103,26 +119,35 @@ class DiscoveryTask(BaseTask):
             )
             self._complete_phase(0, success=True)
 
+            # Record initial document state for cycle detection
+            self._seen_states.add(self._get_document_hash())
+
             # Phase 1: Verify output
             self._start_phase(1)
             verify_success, verify_error = await self.verify()
-            if not verify_success:
-                self._complete_phase(1, success=False)
-                # Keep partial findings for planner to react to (don't delete)
-                # The document may contain useful partial information
+
+            if verify_success:
+                self._complete_phase(1, success=True)
+                return TaskExecutionResult(
+                    success=True,
+                    status=TaskStatus.COMPLETED,
+                    documents_produced=True,
+                )
+
+            # Verification failed - check if refinement is supported
+            self._complete_phase(1, success=False)
+
+            if not self._supports_refinement():
+                # No refinement - return failure (preserves existing behavior)
                 return TaskExecutionResult(
                     success=False,
                     status=TaskStatus.FAILED,
-                    documents_produced=True,  # Document exists, even if incomplete
+                    documents_produced=True,
                     error_message=verify_error,
                 )
-            self._complete_phase(1, success=True)
 
-            return TaskExecutionResult(
-                success=True,
-                status=TaskStatus.COMPLETED,
-                documents_produced=True,
-            )
+            # Enter refinement loop
+            return await self._run_refinement_loop(verify_error, requirements, visible_docs)
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"{self.task_verb} failed: {e}")
@@ -132,6 +157,85 @@ class DiscoveryTask(BaseTask):
                 documents_produced=False,
                 error_message=str(e),
             )
+
+    async def _run_refinement_loop(
+        self,
+        initial_error: str | None,
+        requirements: str,
+        visible_docs: dict[str, str],
+    ) -> TaskExecutionResult:
+        """Run verify/refine loop until success, cycle detected, or max attempts.
+
+        Args:
+            initial_error: Error from initial verification failure
+            requirements: Requirements document content
+            visible_docs: Visible context from ancestor tasks
+
+        Returns:
+            TaskExecutionResult indicating success or failure
+        """
+        verify_error = initial_error
+
+        for attempt in range(1, self.MAX_REFINE_ATTEMPTS + 1):
+            self.emitter.activity_update(f"Refine attempt {attempt}")
+
+            # Insert and run "Refine N" phase
+            self._refine_count += 1
+            refine_phase_name = f"Refine {self._refine_count}"
+            assert self.state.current_execution is not None
+            refine_idx = self.state.current_execution.insert_phase_after(
+                self._next_phase_idx - 1, refine_phase_name
+            )
+            self._next_phase_idx = refine_idx + 1
+            self._emit_phases()
+
+            self._start_phase(refine_idx)
+            await self._refine(verify_error, requirements, visible_docs)
+            self._complete_phase(refine_idx, success=True)
+
+            # Cycle detection: check if document returned to a previous state
+            doc_hash = self._get_document_hash()
+            if doc_hash in self._seen_states:
+                self.emitter.log_message(
+                    "ERROR", "Cycle detected: document returned to a previously seen state"
+                )
+                return TaskExecutionResult(
+                    success=False,
+                    status=TaskStatus.FAILED,
+                    documents_produced=True,
+                    error_message="Refinement cycle detected (document returned to previous state)",
+                )
+            self._seen_states.add(doc_hash)
+
+            # Insert and run "Re-verify N" phase
+            reverify_phase_name = f"Re-verify {self._refine_count}"
+            reverify_idx = self.state.current_execution.insert_phase_after(
+                self._next_phase_idx - 1, reverify_phase_name
+            )
+            self._next_phase_idx = reverify_idx + 1
+            self._emit_phases()
+
+            self._start_phase(reverify_idx)
+            verify_success, verify_error = await self.verify()
+
+            if verify_success:
+                self._complete_phase(reverify_idx, success=True)
+                return TaskExecutionResult(
+                    success=True,
+                    status=TaskStatus.COMPLETED,
+                    documents_produced=True,
+                )
+
+            self._complete_phase(reverify_idx, success=False)
+            # Loop continues with new verify_error
+
+        # Max attempts reached
+        return TaskExecutionResult(
+            success=False,
+            status=TaskStatus.FAILED,
+            documents_produced=True,
+            error_message=f"Verification failed after {self.MAX_REFINE_ATTEMPTS} refinement attempts",
+        )
 
     async def verify(self) -> tuple[bool, str | None]:
         """Verify output is useful and complete using structured output.
@@ -169,6 +273,49 @@ class DiscoveryTask(BaseTask):
 
         except Exception as e:
             return False, f"Verification failed: {e}"
+
+    def _supports_refinement(self) -> bool:
+        """Check if this task supports refinement.
+
+        Subclasses that implement _refine() should override this to return True.
+        Default is False to preserve existing behavior for tasks that don't
+        implement refinement (e.g., ResearchTask).
+        """
+        return False
+
+    async def _refine(
+        self,
+        verification_feedback: str | None,
+        requirements: str,
+        visible_docs: dict[str, str],
+    ) -> None:
+        """Refine the document based on verification feedback.
+
+        Subclasses that support refinement must override this method AND
+        _supports_refinement() to return True.
+
+        Args:
+            verification_feedback: Error message from verification
+            requirements: Requirements document content
+            visible_docs: Visible context from ancestor tasks
+        """
+        raise NotImplementedError("Subclass must implement _refine() to enable refinement")
+
+    def _emit_phases(self) -> None:
+        """Emit phase update event to refresh TUI."""
+        assert self.state.current_execution is not None
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=self.state.current_execution.current_phase_index,
+        )
+
+    def _get_document_hash(self) -> str:
+        """Get a hash of the current document content for cycle detection."""
+        content = read_document(self.project_root, self.state, self.task, self.document_type)
+        if content is None:
+            content = ""
+        return hashlib.sha256(content.encode()).hexdigest()
 
     @abstractmethod
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:

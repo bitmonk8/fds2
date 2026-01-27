@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, ClassVar
 
 from ..documents import DocumentType, write_document
@@ -9,6 +10,22 @@ from ..git_utils import run_command
 from ..schemas import VerifyOutput, get_output_format
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
+
+# Patterns that indicate transient failures (timeouts, network issues, flaky tests)
+TRANSIENT_FAILURE_PATTERNS = [
+    r"timed?\s*out",
+    r"timeout",
+    r"connection\s*(refused|reset|error)",
+    r"network\s*(error|unreachable)",
+    r"ETIMEDOUT",
+    r"ECONNREFUSED",
+    r"ECONNRESET",
+    r"socket\s*hang\s*up",
+    r"flaky",
+    r"intermittent",
+    r"retry",
+    r"temporarily\s*unavailable",
+]
 
 
 class VerifyTask(BaseTask):
@@ -24,6 +41,9 @@ class VerifyTask(BaseTask):
     VERIFY tasks are standalone verification points that can be placed
     anywhere in the plan by the planner.
 
+    Transient failures (timeouts, network errors) trigger automatic retry
+    up to MAX_TRANSIENT_RETRIES times.
+
     Tools needed:
     - Bash (for running tests, build, lint)
     - Read (for checking file contents against criteria)
@@ -37,69 +57,46 @@ class VerifyTask(BaseTask):
     LINT_TIMEOUT = 300  # 5 minutes
     TEST_TIMEOUT = 600  # 10 minutes
 
+    # Transient retry configuration
+    MAX_TRANSIENT_RETRIES = 2
+
     async def execute(self) -> TaskExecutionResult:
-        """Execute verification task.
+        """Execute verification task with transient retry support.
 
         Returns TaskExecutionResult with:
         - success: True if all verifications passed
         - status: COMPLETED or FAILED
         - documents_produced: True (always writes verification report)
         - error_message: Error description if failed
+
+        Phases (initial): [0] Verifying
+        Dynamic phases (on transient failure): Retry N
         """
         try:
-            self.emitter.activity_update(f"Verifying: {self.task.description}")
+            # Initialize retry state
+            self._retry_count = 0
+            self._next_phase_idx = 1  # After initial verify phase
 
             # Get requirements and visible context
             requirements = self.get_requirements()
             visible_docs = self.get_visible_context()
 
-            # Step 1: Run project verification (build/lint/test)
-            project_results = self._run_project_verification()
+            # Initial verification (Phase 0)
+            self._start_phase(0)
+            result, failed_checks = await self._run_verification(requirements, visible_docs)
 
-            # Step 2: Verify task-specific criteria via agent
-            criteria_results = await self._verify_criteria(requirements, visible_docs)
+            if result.success:
+                self._complete_phase(0, success=True)
+                return result
 
-            # Combine results
-            all_checks = project_results["checks"] + criteria_results["checks"]
-            all_passed = project_results["passed"] + criteria_results["passed"]
-            all_failed = project_results["failed"] + criteria_results["failed"]
+            # Check if failure is transient and can be retried
+            self._complete_phase(0, success=False)
 
-            overall_pass = len(all_failed) == 0
+            if not self._is_transient_failure(failed_checks):
+                return result
 
-            # Create verification output
-            verify_output = VerifyOutput(
-                overall_result="PASS" if overall_pass else "FAIL",
-                checks_performed=all_checks,
-                passed_checks=all_passed,
-                failed_checks=all_failed,
-                summary=self._generate_summary(overall_pass, all_passed, all_failed),
-            )
-
-            # Write verification document
-            write_document(
-                self.project_root,
-                self.state,
-                self.task,
-                DocumentType.NEW_FINDINGS,
-                f"# Verification Report\n\n{verify_output.format_as_document()}",
-            )
-
-            # Emit structured output
-            self.emitter.structured_output("verify", verify_output.model_dump())
-
-            if overall_pass:
-                return TaskExecutionResult(
-                    success=True,
-                    status=TaskStatus.COMPLETED,
-                    documents_produced=True,
-                )
-            else:
-                return TaskExecutionResult(
-                    success=False,
-                    status=TaskStatus.FAILED,
-                    documents_produced=True,
-                    error_message=f"Verification failed: {len(all_failed)} check(s) failed",
-                )
+            # Enter transient retry loop
+            return await self._run_transient_retry_loop(requirements, visible_docs, failed_checks)
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"Verification failed: {e}")
@@ -109,6 +106,142 @@ class VerifyTask(BaseTask):
                 documents_produced=False,
                 error_message=str(e),
             )
+
+    async def _run_verification(
+        self, requirements: str, visible_docs: dict[str, str]
+    ) -> tuple[TaskExecutionResult, list[str]]:
+        """Run a single verification pass.
+
+        Returns (TaskExecutionResult, list of failed checks for retry analysis).
+        """
+        self.emitter.activity_update(f"Verifying: {self.task.description}")
+
+        # Step 1: Run project verification (build/lint/test)
+        project_results = self._run_project_verification()
+
+        # Step 2: Verify task-specific criteria via agent
+        criteria_results = await self._verify_criteria(requirements, visible_docs)
+
+        # Combine results
+        all_checks = project_results["checks"] + criteria_results["checks"]
+        all_passed = project_results["passed"] + criteria_results["passed"]
+        all_failed = project_results["failed"] + criteria_results["failed"]
+
+        overall_pass = len(all_failed) == 0
+
+        # Create verification output
+        verify_output = VerifyOutput(
+            overall_result="PASS" if overall_pass else "FAIL",
+            checks_performed=all_checks,
+            passed_checks=all_passed,
+            failed_checks=all_failed,
+            summary=self._generate_summary(overall_pass, all_passed, all_failed),
+        )
+
+        # Write verification document
+        write_document(
+            self.project_root,
+            self.state,
+            self.task,
+            DocumentType.NEW_FINDINGS,
+            f"# Verification Report\n\n{verify_output.format_as_document()}",
+        )
+
+        # Emit structured output
+        self.emitter.structured_output("verify", verify_output.model_dump())
+
+        if overall_pass:
+            return TaskExecutionResult(
+                success=True,
+                status=TaskStatus.COMPLETED,
+                documents_produced=True,
+            ), all_failed
+        else:
+            return TaskExecutionResult(
+                success=False,
+                status=TaskStatus.FAILED,
+                documents_produced=True,
+                error_message=f"Verification failed: {len(all_failed)} check(s) failed",
+            ), all_failed
+
+    async def _run_transient_retry_loop(
+        self,
+        requirements: str,
+        visible_docs: dict[str, str],
+        failed_checks: list[str],
+    ) -> TaskExecutionResult:
+        """Run transient retry loop for flaky/timeout failures.
+
+        Args:
+            requirements: Requirements document content
+            visible_docs: Visible context from ancestor tasks
+            failed_checks: List of failed checks from previous attempt
+
+        Returns:
+            TaskExecutionResult indicating success or failure
+        """
+        last_result: TaskExecutionResult | None = None
+
+        for attempt in range(1, self.MAX_TRANSIENT_RETRIES + 1):
+            self.emitter.activity_update(f"Retry attempt {attempt} (transient failure)")
+
+            # Insert and run "Retry N" phase
+            self._retry_count += 1
+            retry_phase_name = f"Retry {self._retry_count}"
+            assert self.state.current_execution is not None
+            retry_idx = self.state.current_execution.insert_phase_after(
+                self._next_phase_idx - 1, retry_phase_name
+            )
+            self._next_phase_idx = retry_idx + 1
+            self._emit_phases()
+
+            self._start_phase(retry_idx)
+            result, failed_checks = await self._run_verification(requirements, visible_docs)
+            last_result = result
+
+            if result.success:
+                self._complete_phase(retry_idx, success=True)
+                return result
+
+            self._complete_phase(retry_idx, success=False)
+
+            # Check if still transient - if not, stop retrying
+            if not self._is_transient_failure(failed_checks):
+                self.emitter.log_message(
+                    "INFO", "Failure no longer appears transient, stopping retries"
+                )
+                return result
+
+        # Max retries exhausted
+        assert last_result is not None
+        return last_result
+
+    def _is_transient_failure(self, failed_checks: list[str]) -> bool:
+        """Check if failures appear to be transient (timeout, network, flaky).
+
+        Args:
+            failed_checks: List of failed check descriptions
+
+        Returns:
+            True if failures match transient patterns
+        """
+        if not failed_checks:
+            return False
+
+        combined_output = " ".join(failed_checks).lower()
+        for pattern in TRANSIENT_FAILURE_PATTERNS:
+            if re.search(pattern, combined_output, re.IGNORECASE):
+                return True
+        return False
+
+    def _emit_phases(self) -> None:
+        """Emit phase update event to refresh TUI."""
+        assert self.state.current_execution is not None
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=self.state.current_execution.current_phase_index,
+        )
 
     async def verify(self) -> tuple[bool, str | None]:
         """Verify task output.

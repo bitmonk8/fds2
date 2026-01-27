@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from ..documents import DocumentType
+from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
 from .discovery_base import DiscoveryTask
 
@@ -83,3 +83,77 @@ VERIFICATION CRITERIA:
 2. Is there sufficient context to inform design/implementation?
 3. Are risks and constraints identified?
 4. Are patterns and conventions documented?"""
+
+    def _supports_refinement(self) -> bool:
+        """ExploreTask supports refinement."""
+        return True
+
+    async def _refine(
+        self,
+        verification_feedback: str | None,
+        requirements: str,
+        visible_docs: dict[str, str],
+    ) -> None:
+        """Refine exploration based on verification feedback.
+
+        Re-runs exploration with specific guidance about what was missing
+        or incomplete, then updates the findings document.
+        """
+        self.emitter.activity_update(f"Refining exploration (attempt {self._refine_count})")
+
+        # Read current findings
+        current_findings = read_document(
+            self.project_root, self.state, self.task, self.document_type
+        )
+        if current_findings is None:
+            current_findings = "(no previous findings)"
+
+        # Model escalation: sonnet for first attempt, opus after
+        model = "opus" if self._refine_count > self.ESCALATION_THRESHOLD else "sonnet"
+
+        docs_section = self._format_visible_docs(visible_docs)
+        requirements_section = self._format_requirements(requirements)
+
+        prompt = f"""You are refining an **EXPLORE** task that did not pass verification.
+{TASK_ROLES}
+
+TASK:
+{self.task.description}
+{requirements_section}
+{docs_section}
+
+PREVIOUS FINDINGS:
+{current_findings}
+
+VERIFICATION FEEDBACK (what was missing or insufficient):
+{verification_feedback or "(no specific feedback)"}
+
+Your job is to:
+1. Address the specific issues raised in the verification feedback
+2. Explore additional areas of the codebase as needed
+3. Produce updated findings that resolve the verification issues
+
+AVAILABLE TOOLS:
+- Read, Glob, Grep: File reading and searching
+- LSP: Language server for code navigation
+- Task: Delegate sub-explorations
+
+IMPORTANT:
+- Focus on addressing the verification feedback
+- Build on existing findings rather than starting from scratch
+- Stop when the issues have been addressed
+- Report findings as OBSERVATIONS only. Do NOT make planning suggestions.
+
+Begin refined exploration now."""
+
+        async with self.agent_factory.create_agent(
+            model=model,
+            output_format=self._get_output_format(),
+            allowed_tools=self.allowed_tools,
+        ) as agent:
+            result = await agent.query(prompt)
+
+        # Emit and write updated findings
+        self.emitter.structured_output(self._get_output_type(), result)
+        output_content = self._format_structured_output(result)
+        write_document(self.project_root, self.state, self.task, self.document_type, output_content)
