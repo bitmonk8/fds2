@@ -61,17 +61,17 @@
       "type": "DESIGN",
       "name": "design",
       "description": "Synthesize findings into implementation approach",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [],
       "verification_criteria": [
         "Approach is sound",
         "Implementation tasks are clear"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T16:45:42.367763",
-      "updated_at": "2026-01-27T16:45:42.367764"
+      "updated_at": "2026-01-27T16:55:26.113315"
     },
     "76713a0c-6f74-483e-b590-0145dbcf20e3": {
       "id": "76713a0c-6f74-483e-b590-0145dbcf20e3",
@@ -89,7 +89,7 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "54528d3c-6d08-4259-aba0-2fa5f4994e72",
+  "current_task_id": "820ab036-542a-4e80-909e-11c879426585",
   "replan_count": 0,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
@@ -108,13 +108,13 @@
       "cost_usd": 1.1838756
     },
     "opus": {
-      "sessions": 0,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "cached_tokens": 0,
-      "cost_usd": 0.0
+      "sessions": 2,
+      "input_tokens": 24246,
+      "output_tokens": 5648,
+      "cached_tokens": 24004,
+      "cost_usd": 0.32629125
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T16:53:24.801579"
+  "updated_at": "2026-01-27T16:55:26.113318"
 }
