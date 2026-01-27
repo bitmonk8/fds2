@@ -266,7 +266,7 @@ void audit(fds::txn *txn)
 			txn->mt_dbs[i].md_overflow_pages;
 		if (txn->mt_dbs[i].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 			rc = page_search(&mc, nullptr, FDS_PS_FIRST);
-			for (; rc == 0; rc = cursor_sibling(&mc, 1)) {
+			for (; rc == 0; rc = mc.sibling(1)) {
 				FDS_page *const mp = mc.mc_pg[mc.mc_top];
 				for (unsigned int j = 0; j < NUMKEYS(mp); j++) {
 					FDS_node *const leaf = NODEPTR(mp, j);
