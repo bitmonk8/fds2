@@ -2499,7 +2499,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-dbi-cpp",
       "description": "Update cursor call sites in dbi.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
@@ -3726,32 +3726,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "db7c0008-8878-4a8e-91d7-88ab07faa4ea",
+  "current_task_id": "4c0faac7-26c8-436e-9c9d-4579345544cd",
   "replan_count": 8,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 13,
-      "input_tokens": 87063,
-      "output_tokens": 3054,
+      "sessions": 14,
+      "input_tokens": 93933,
+      "output_tokens": 3255,
       "cached_tokens": 76735,
-      "cost_usd": 0.183911
+      "cost_usd": 0.193099
     },
     "sonnet": {
-      "sessions": 30,
-      "input_tokens": 1306541,
-      "output_tokens": 207734,
-      "cached_tokens": 29581649,
-      "cost_usd": 23.136892300000003
+      "sessions": 32,
+      "input_tokens": 1354040,
+      "output_tokens": 211635,
+      "cached_tokens": 29899364,
+      "cost_usd": 23.485929550000005
     },
     "opus": {
-      "sessions": 75,
-      "input_tokens": 1685013,
-      "output_tokens": 181506,
-      "cached_tokens": 15288990,
-      "cost_usd": 23.4577165
+      "sessions": 76,
+      "input_tokens": 1702803,
+      "output_tokens": 183935,
+      "cached_tokens": 15478907,
+      "cost_usd": 23.73389925
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T19:58:13.641516"
+  "updated_at": "2026-01-27T20:01:50.882197"
 }
