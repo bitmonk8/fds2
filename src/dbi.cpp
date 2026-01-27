@@ -143,7 +143,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 	fds::internal::cursor_init(&mc, txn, MAIN_TID, nullptr);
 	fds::val data;
 	int exact = 0;
-	int rc = fds::internal::cursor_set(&mc, &key, &data, fds::CursorOp::Set, &exact);
+	int rc = mc.set(&key, &data, fds::CursorOp::Set, &exact);
 	if (rc == static_cast<int>(fds::Error::Success)) {
 		/* make sure this is actually a DB */
 		FDS_node *const node = NODEPTR(mc.mc_pg[mc.mc_top], mc.mc_ki[mc.mc_top]);
@@ -170,7 +170,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		data.mv_size = sizeof(FDS_dbi);
 		data.mv_data = &dummy;
 		WITH_CURSOR_TRACKING(mc,
-			rc = fds::internal::cursor_put_inner(&mc, &key, &data, fromNodeFlags(NodeFlags::SubData)));
+			rc = mc.put_inner(&key, &data, fromNodeFlags(NodeFlags::SubData)));
 		dbflag |= static_cast<unsigned char>(DbStateFlags::Dirty);
 	}
 
@@ -335,7 +335,7 @@ table_drop0(fds::cursor *mc, int subs)
 		 */
 		if ((mc->mc_flags & CursorFlags::Sub) ||
 			(!subs && !mc->mc_db->md_overflow_pages))
-			cursor_pop(mc);
+			mc->pop();
 
 		fds::internal::cursor_copy(mc, &mx);
 #ifdef FDS_VL32
@@ -407,7 +407,7 @@ table_drop0(fds::cursor *mc, int subs)
 				break;
 			if (!do_pop) {
 				mc->mc_ki[mc->mc_top] = i;
-				rc = cursor_sibling(mc, 1);
+				rc = mc->sibling(1);
 				if (rc) {
 					if (rc != static_cast<int>(fds::Error::NotFound)) {
 						txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
@@ -421,7 +421,7 @@ table_drop0(fds::cursor *mc, int subs)
 				}
 			}
 			if (do_pop) {
-				cursor_pop(mc);
+				mc->pop();
 				mc->mc_ki[0] = 0;
 				for (unsigned int level = 1; level < mc->mc_snum; level++) {
 					mc->mc_ki[level] = 0;
@@ -534,7 +534,7 @@ del0(fds::txn *txn, fds::tid dbi,
 	}
 
 	int exact = 0;
-	const int searchRc = cursor_set(&mc, key, xdata, op, &exact);
+	const int searchRc = mc.set(key, xdata, op, &exact);
 	if (searchRc == 0) {
 		/* let page_split know about this cursor if needed:
 		 * delete will trigger a rebalance; if it needs to move
@@ -546,7 +546,7 @@ del0(fds::txn *txn, fds::tid dbi,
 		 */
 		mc.mc_next = txn->mt_cursors[dbi];
 		txn->mt_cursors[dbi] = &mc;
-		const int delRc = cursor_del_inner(&mc, flags);
+		const int delRc = mc.del_inner(flags);
 		txn->mt_cursors[dbi] = mc.mc_next;
 		return delRc;
 	}

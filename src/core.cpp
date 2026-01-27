@@ -582,7 +582,7 @@ get(txn *txn, tid dbi, val *key, val *data)
 	FDS_xcursor mx;
 	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	int exact = 0;
-	const int rc = fds::internal::cursor_set(&mc, key, data, CursorOp::Set, &exact);
+	const int rc = mc.set(key, data, CursorOp::Set, &exact);
 	/* unref all the pages when FDS_VL32 - caller must copy the data
 	 * before doing anything else
 	 */
@@ -791,7 +791,7 @@ put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
 	fds::internal::cursor_init(&mc, txn, dbi, &mx);
 	mc.mc_next = txn->mt_cursors[dbi];
 	txn->mt_cursors[dbi] = &mc;
-	const int rc = fds::internal::cursor_put_inner(&mc, key, data, flags);
+	const int rc = mc.put_inner(key, data, flags);
 	txn->mt_cursors[dbi] = mc.mc_next;
 	return rc;
 }

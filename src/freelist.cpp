@@ -350,13 +350,13 @@ freelist_save(fds::txn *txn)
 		 * deleted, delete them and any we reserved for me_pghead.
 		 */
 		while (pglast < env->me_pglast) {
-			rc = cursor_first(&mc, &key, nullptr);
+			rc = mc.first(&key, nullptr);
 			if (rc)
 				return rc;
 			pglast = head_id = *(txnid_t *)key.mv_data;
 			total_room = head_room = 0;
 			fds_tassert(txn, pglast <= env->me_pglast);
-			rc = cursor_del_inner(&mc, 0);
+			rc = mc.del_inner(0);
 			if (rc)
 				return rc;
 		}
@@ -376,7 +376,7 @@ freelist_save(fds::txn *txn)
 			do {
 				freecnt = free_pgs[0];
 				data.mv_size = idl_sizeof(free_pgs);
-				rc = cursor_put_inner(&mc, &key, &data, static_cast<unsigned>(fds::WriteFlags::Reserve));
+				rc = mc.put_inner(&key, &data, static_cast<unsigned>(fds::WriteFlags::Reserve));
 				if (rc)
 					return rc;
 				/* Retry if mt_free_pgs[] grew during the Put() */
@@ -425,7 +425,7 @@ freelist_save(fds::txn *txn)
 		key.mv_size = sizeof(head_id);
 		key.mv_data = &head_id;
 		data.mv_size = (head_room + 1) * sizeof(pgno_t);
-		rc = cursor_put_inner(&mc, &key, &data, static_cast<unsigned>(fds::WriteFlags::Reserve));
+		rc = mc.put_inner(&key, &data, static_cast<unsigned>(fds::WriteFlags::Reserve));
 		if (rc)
 			return rc;
 		/* IDL is initially empty, zero out at least the length */
@@ -465,8 +465,8 @@ freelist_save(fds::txn *txn)
 		fds::val key, data;
 
 		mop += mop_len;
-		rc = cursor_first(&mc, &key, &data);
-		for (; !rc; rc = cursor_next(&mc, &key, &data, fds::CursorOp::Next)) {
+		rc = mc.first(&key, &data);
+		for (; !rc; rc = mc.next(&key, &data, fds::CursorOp::Next)) {
 			txnid_t id = *(txnid_t *)key.mv_data;
 			ssize_t	len = (ssize_t)(data.mv_size / sizeof(FDS_ID)) - 1;
 			FDS_ID save;
@@ -480,7 +480,7 @@ freelist_save(fds::txn *txn)
 			data.mv_data = mop -= len;
 			save = mop[0];
 			mop[0] = len;
-			rc = cursor_put_inner(&mc, &key, &data, static_cast<unsigned>(fds::WriteFlags::Current));
+			rc = mc.put_inner(&key, &data, static_cast<unsigned>(fds::WriteFlags::Current));
 			mop[0] = save;
 			if (rc || !(mop_len -= len))
 				break;

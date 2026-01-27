@@ -237,50 +237,14 @@ namespace fds::internal {
 // cursor_init is declared in page.h
 // cursor_unref is declared in page.h
 
-// Inline forwarding functions for member functions (for backward compatibility)
-// These forward to the corresponding member functions
-inline void cursor_pop(fds::cursor *mc) {
-	mc->pop();
-}
-
-inline int cursor_sibling(fds::cursor *mc, int move_right) {
-	return mc->sibling(move_right);
-}
-
-inline int cursor_next(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
-	return mc->next(key, data, op);
-}
-
-inline int cursor_prev(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
-	return mc->prev(key, data, op);
-}
-
-inline int cursor_set(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op, int *exactp) {
-	return mc->set(key, data, op, exactp);
-}
-
+// cursor_first and cursor_last need to remain as freestanding functions
+// because they are used as function pointers in cursor.cpp (CursorOp::FirstDup/LastDup)
 inline int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data) {
 	return mc->first(key, data);
 }
 
 inline int cursor_last(fds::cursor *mc, fds::val *key, fds::val *data) {
 	return mc->last(key, data);
-}
-
-inline int cursor_touch(fds::cursor *mc) {
-	return mc->touch();
-}
-
-inline int cursor_put_inner(fds::cursor *mc, fds::val *key, fds::val *data, unsigned int flags) {
-	return mc->put_inner(key, data, flags);
-}
-
-inline int cursor_del_inner(fds::cursor *mc, unsigned int flags) {
-	return mc->del_inner(flags);
-}
-
-inline int cursor_del0(fds::cursor *mc) {
-	return mc->del0();
 }
 
 #if FDS_DEBUG

@@ -1098,7 +1098,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-remove-freestanding",
       "description": "Remove freestanding cursor function declarations and their forwarding implementations from cursor.h",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
@@ -2508,32 +2508,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "d73c1e9a-8d22-48bc-8288-a5a2dbb30af5",
+  "current_task_id": "53fc8660-1484-4058-9c2e-7dd6abc800af",
   "replan_count": 4,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 9,
-      "input_tokens": 60195,
-      "output_tokens": 2453,
+      "sessions": 10,
+      "input_tokens": 67095,
+      "output_tokens": 2715,
       "cached_tokens": 76735,
-      "cost_usd": 0.146544
+      "cost_usd": 0.15665300000000001
     },
     "sonnet": {
-      "sessions": 19,
-      "input_tokens": 1037983,
-      "output_tokens": 160612,
-      "cached_tokens": 24833162,
-      "cost_usd": 19.882702700000007
+      "sessions": 22,
+      "input_tokens": 1096902,
+      "output_tokens": 171624,
+      "cached_tokens": 25781847,
+      "cost_usd": 20.582395950000006
     },
     "opus": {
-      "sessions": 43,
-      "input_tokens": 987381,
-      "output_tokens": 117947,
-      "cached_tokens": 10351254,
-      "cost_usd": 14.734637499999998
+      "sessions": 51,
+      "input_tokens": 1121082,
+      "output_tokens": 140049,
+      "cached_tokens": 12428881,
+      "cost_usd": 17.237368749999995
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T19:07:09.860678"
+  "updated_at": "2026-01-27T19:23:01.629587"
 }

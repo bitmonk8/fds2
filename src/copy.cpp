@@ -323,7 +323,7 @@ again:
 			/* Update parent if there is one */
 			FDS_node *const parentNode = NODEPTR(mc.mc_pg[mc.mc_top-1], mc.mc_ki[mc.mc_top-1]);
 			SETPGNO(parentNode, mo->mp_pgno);
-			cursor_pop(&mc);
+			mc.pop();
 		} else {
 			/* Otherwise we're done */
 			*pg = mo->mp_pgno;
