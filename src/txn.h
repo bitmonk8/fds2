@@ -312,25 +312,6 @@ int txn_begin(db *env, txn *parent, unsigned int flags, txn **ret);
 
 namespace fds::internal {
 
-// End a transaction (may be called twice for readonly txns: reset, then abort)
-inline void txn_end(fds::txn *txn, unsigned mode) { txn->end(mode); }
-
-// Common code for txn_begin() and txn_renew()
-inline int txn_renew0(fds::txn *txn) { return txn->renew0(); }
-
-// Internal implementation of txn_commit()
-inline int txn_commit_inner(fds::txn *txn) { return txn ? txn->commit_inner() : EINVAL; }
-
-// Internal implementation of txn_abort()
-inline void txn_abort_inner(fds::txn *txn) { if (txn) txn->abort_inner(); }
-
-/*----------------------------------------------------------------------------
- * Database Handle Update Functions
- *----------------------------------------------------------------------------*/
-
-// Export or close DBI handles opened in this txn
-inline void dbis_update(fds::txn *txn, int keep) { txn->dbis_update(keep); }
-
 /*----------------------------------------------------------------------------
  * Cursor Management Functions (for transactions)
  *----------------------------------------------------------------------------*/
@@ -338,10 +319,4 @@ inline void dbis_update(fds::txn *txn, int keep) { txn->dbis_update(keep); }
 // Back up parent txn's cursors, then grab the originals for tracking
 int cursor_shadow(fds::txn *src, fds::txn *dst);
 
-// Close this write txn's cursors, give parent txn's cursors back to parent
-inline void cursors_close(fds::txn *txn, unsigned merge) { txn->cursors_close(merge); }
-
 } // namespace fds::internal
-
-// Note: Internal transaction functions remain in fds::internal namespace
-// Use fds::internal::txn_end, fds::internal::txn_renew0, etc.

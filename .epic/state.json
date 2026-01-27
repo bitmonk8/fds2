@@ -4389,7 +4389,7 @@
       "type": "IMPLEMENTATION",
       "name": "txn-remove-freestanding",
       "description": "Remove freestanding txn function declarations and their forwarding implementations from txn.h",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
       "children": [],
       "verification_criteria": [
@@ -4404,32 +4404,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "718737cd-f5db-4a61-9f77-4422de4e4939",
+  "current_task_id": "a6887580-a287-416a-9fe2-54176326bd18",
   "replan_count": 12,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 20,
-      "input_tokens": 135296,
-      "output_tokens": 4282,
+      "sessions": 21,
+      "input_tokens": 142045,
+      "output_tokens": 4513,
       "cached_tokens": 76735,
-      "cost_usd": 0.25299999999999995
+      "cost_usd": 0.26267899999999994
     },
     "sonnet": {
-      "sessions": 47,
-      "input_tokens": 1890860,
-      "output_tokens": 294910,
-      "cached_tokens": 39061480,
-      "cost_usd": 29.640716100000017
+      "sessions": 49,
+      "input_tokens": 1942007,
+      "output_tokens": 304532,
+      "cached_tokens": 40003402,
+      "cost_usd": 30.27951295000002
     },
     "opus": {
-      "sessions": 109,
-      "input_tokens": 2539926,
-      "output_tokens": 243567,
-      "cached_tokens": 22236894,
-      "cost_usd": 34.17706649999999
+      "sessions": 110,
+      "input_tokens": 2566193,
+      "output_tokens": 245543,
+      "cached_tokens": 22494189,
+      "cost_usd": 34.52984524999999
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:09:12.075770"
+  "updated_at": "2026-01-27T21:14:57.190205"
 }

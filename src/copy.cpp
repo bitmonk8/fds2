@@ -405,7 +405,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
 	}
-	auto txn_guard = make_scope_exit([txn]{ txn_abort_inner(txn); });
+	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 	my.mc_txn = txn;
 
 	FDS_page* mp = (FDS_page *)my.mc_wbuf[0];
@@ -492,18 +492,18 @@ db_copyfd0(fds::db *env, HANDLE fd)
 		return rc;
 
 	// RAII guard - abort transaction on any exit path
-	auto txn_guard = make_scope_exit([txn]{ txn_abort_inner(txn); });
+	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 
 	if (env->me_txns) {
 		/* We must start the actual read txn after blocking writers */
-		txn_end(txn, FDS_END_RESET_TMP);
+		txn->end(FDS_END_RESET_TMP);
 
 		/* Temporarily block writers until we snapshot the meta pages */
 		fds_mutexref_t wmutex = env->me_wmutex;
 		if (LOCK_MUTEX(rc, env, wmutex))
 			return rc;
 
-		rc = txn_renew0(txn);
+		rc = txn->renew0();
 		if (rc) {
 			UNLOCK_MUTEX(wmutex);
 			return rc;
