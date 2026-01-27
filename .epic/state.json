@@ -1399,7 +1399,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-handle-methods",
       "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
       "children": [],
       "verification_criteria": [
@@ -1410,7 +1410,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213761",
-      "updated_at": "2026-01-27T17:07:04.213762"
+      "updated_at": "2026-01-28T00:32:17.090891"
     },
     "32630f28-912b-47ee-bca5-3bc79a5bd3b1": {
       "id": "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
@@ -6072,5 +6072,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T00:32:16.782537"
+  "updated_at": "2026-01-28T00:32:17.090894"
 }
