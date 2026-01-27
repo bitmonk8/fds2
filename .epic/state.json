@@ -1325,7 +1325,7 @@
       "type": "IMPLEMENTATION",
       "name": "db-callsites-remaining",
       "description": "Update any remaining db call sites in other source files from db_operation(env, ...) to env->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
       "children": [],
       "verification_criteria": [
@@ -1335,7 +1335,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213691",
-      "updated_at": "2026-01-27T17:07:04.213692"
+      "updated_at": "2026-01-27T23:04:40.267330"
     },
     "5bb48455-0382-4e8d-8f39-a08f39545095": {
       "id": "5bb48455-0382-4e8d-8f39-a08f39545095",
@@ -4573,5 +4573,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T23:04:39.937523"
+  "updated_at": "2026-01-27T23:04:40.267333"
 }
