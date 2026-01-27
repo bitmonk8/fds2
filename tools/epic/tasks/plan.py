@@ -213,20 +213,35 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
 
-6. **Task granularity**: Prefer smaller tasks. If a task can be split, it should be.
-   - Simple atomic changes are valid: "rename function X", "move Y to new file", "add parameter to Z"
-   - Each task must compile and pass tests
-   - Smaller tasks are easier to review, debug, and revert
-   - Do NOT batch multiple independent changes into one IMPLEMENTATION task
+6. **IMPLEMENTATION task granularity**: Split IMPLEMENTATION tasks as much as possible.
+
+   The test: Can this task be broken into multiple tasks where each compiles, tests, and lints?
+   If yes → split it. If no → it's atomic.
+
+   COUPLING EXEMPTIONS (do NOT split these):
+   - Class/struct + essential members (constructors, operators) = one task
+   - Header declaration + cpp implementation of same function = one task
+   - Getter + setter for same property = one task
+   - New source file + build system entry = one task
+
+   The test for exemptions: Would splitting create a task that doesn't compile/test/lint?
 
 7. **No scaffolding anti-patterns**: Do NOT create tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
 
-8. **Non-leaf task fanout**: ~7 children is ideal. If you have ~20+ children, group them.
-   - **GROUP minimum children**: GROUP tasks MUST have at least 2 children. A group of 1 is not a group.
-   - **GROUPs preserve granularity**: Use GROUPs to organize many fine-grained tasks, NOT to justify batching multiple changes into fewer coarse tasks. 20 functions to convert = GROUP with 20 single-function tasks, not 4 tasks each converting 5 functions.
+8. **GROUP task fanout**:
+   - 0-1 children: INVALID (empty groups not allowed; single-child is not a group)
+   - 2-3 children: acceptable
+   - 4-10 children: ideal
+   - 11-20 children: acceptable
+   - 21+ children: INVALID - must add nested GROUPs to organize
+
+   CRITICAL: The solution to excessive fanout is ALWAYS to add GROUP structure,
+   NEVER to batch multiple changes into fewer IMPLEMENTATION tasks.
+
+   Example: 50 removal tasks → organize into 5 GROUPs of ~10, not 5 batched tasks.
 
 9. **Task description quality**: Descriptions must be concise. Do not repeat information from the parent task in child descriptions. Focus on WHAT/WHY, not HOW.
 
@@ -342,116 +357,87 @@ Review against ALL of the following criteria:
 2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
 3. **Non-PENDING preservation**: All COMPLETED, FAILED, and RUNNING tasks from current tree must appear in planned_children unchanged
 4. **Leaf implementation task atomicity**: Each must:
-   - Produce compilable, testable code
-   - Leave the codebase in a working state (tests pass)
-   - Be safely revertible without breaking unrelated functionality
+   - Leave the codebase in a compilable state
+   - Leave all tests passing
+   - Not depend on subsequent tasks to restore a working state
 5. **Leaf implementation task commit scope**: Each must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
-6. **Task granularity (basic check)**: Tasks should be reasonably sized.
-   - Detailed granularity analysis is done in a separate phase
-   - Here, just flag obvious issues: tasks with 10+ items listed, or "all" language
-7. **No scaffolding anti-patterns**: Reject tasks that:
+6. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-8. **Non-leaf task fanout**: ~7 children is good, flag if ~20+ that could be grouped
-   - **GROUP minimum children**: GROUP tasks must have at least 2 children - a group of 1 is not a group
-9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
-10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
-11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
-12. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
+7. **GROUP task fanout**:
+   - 0-1 children: REJECT (empty groups invalid; single-child is not a group)
+   - 2-3 children: acceptable
+   - 4-10 children: ideal
+   - 11-20 children: acceptable
+   - 21+ children: REJECT - must add nested GROUPs to organize children
+   The solution to excessive fanout is ALWAYS to add GROUP structure,
+   NEVER to batch multiple changes into fewer IMPLEMENTATION tasks.
+8. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
+9. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
+10. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
+11. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
     - Good: "database-setup", "auth-endpoints", "explore-codebase"
-13. **Sibling name uniqueness**: No duplicate names among sibling tasks
-14. **Research/Explore coverage**: If exploration needed, suitable tasks exist
-15. **Progress requirement**: Plan must do more than just create another PLAN
-16. **No premature delegation**: Plan now if possible with current information
-17. **Discovery sequence coverage**: PLAN task after discovery sequences
-18. **Specification coverage**: Plan makes progress toward requirements
-19. **Soundness**: Approach is likely to succeed given goals and information
-
-Be strict but reasonable."""
+12. **Sibling name uniqueness**: No duplicate names among sibling tasks
+13. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+14. **Progress requirement**: Plan must do more than just create another PLAN
+15. **No premature delegation**: Plan now if possible with current information
+16. **Discovery sequence coverage**: PLAN task after discovery sequences
+17. **Specification coverage**: Plan makes progress toward requirements
+18. **Soundness**: Approach is likely to succeed given goals and information"""
 )
 
 PLAN_GRANULARITY_CHECK = """Review this plan specifically for task granularity issues.
 
 You are a granularity reviewer. Your ONLY job is to check whether IMPLEMENTATION tasks
-are properly decomposed into atomic units. Other aspects of the plan (structure, naming,
-discovery sequences, etc.) have already been verified.
+can be broken down further.
 
-## WHAT TO CHECK
+## THE CORE QUESTION
 
-Focus exclusively on IMPLEMENTATION tasks. For each one, check:
+For each IMPLEMENTATION task, ask:
 
-1. **Batched Changes**: Does the task description list multiple independent changes?
-   - Red flags: commas separating items, "and" joining items, numbered lists
-   - Example BAD: "Convert foo, bar, baz to member functions"
-   - Example GOOD: "Convert foo to member function"
+> Can this task be broken down into multiple IMPLEMENTATION tasks where each
+> will still compile, test, and lint correctly?
 
-2. **Broad Scope**: Does the task touch many unrelated things?
-   - Red flags: "all", "every", "multiple", affecting many files for different reasons
-   - Example BAD: "Update all cursor functions"
-   - Example GOOD: "Convert cursor_pop to member function"
-
-3. **Splittable Work**: Could the task be split into independent pieces that each compile?
-   - If converting N functions and each could be done separately, it should be N tasks
-   - If renaming N variables where each is independent, it should be N tasks
-
-## GRANULARITY PRINCIPLE
-
-**One logical change = One task**
-
-A "logical change" is the smallest unit that:
-- Compiles and passes tests on its own
-- Makes sense as a standalone commit
-- Can be reverted without affecting unrelated work
-
-When in doubt, prefer MORE granular tasks. It's better to have 20 tiny tasks under a
-GROUP than 5 medium tasks that bundle unrelated changes.
+If YES → the task should be split (FAIL)
+If NO → the task is atomic (PASS)
 
 ## COUPLING EXEMPTIONS (always PASS)
 
-These patterns are inherently coupled and should NOT be flagged:
+These patterns are inherently coupled and cannot be split:
 
 1. **Class/struct declarations** - A class with its essential members is ONE unit:
    - Private data members + constructors + operators = one task
-   - Example GOOD: "Add db_handle class with private pointer, constructors, and comparison operators"
-   - You cannot add a class without its constructor; you cannot add a private member without accessors
+   - You cannot add a class without its constructor
 
 2. **Declaration + implementation pairs** - When both are needed for compilation:
    - Header declaration + cpp implementation of the same function = one task
-   - Example GOOD: "Add foo() declaration to header and implement in cpp"
 
 3. **Tightly coupled function groups** - Functions that only make sense together:
    - Getter + setter for the same property = one task
    - open() + close() lifecycle pair = one task (if adding both)
-   - Example GOOD: "Add get_value and set_value methods for the config property"
 
 4. **Build system + source file** - When adding a new file:
    - Create new .cpp + add to meson.build = one task
-   - Example GOOD: "Create src/foo.cpp and add to meson.build"
 
-The key question: "Would splitting this create a commit that doesn't compile or is useless on its own?"
-If yes, keep together. If each piece is independently useful, split.
+The test: "Would splitting this create a task that doesn't compile, test, or lint?"
+If yes → keep together. If each piece compiles/tests/lints independently → split.
 
-## WHEN TO PASS
+## WHAT TO IGNORE
 
-- All IMPLEMENTATION tasks represent single atomic changes
-- No task descriptions contain lists of independent items
-- Tasks that mention multiple things do so because they're inherently coupled (see exemptions above)
-
-## WHEN TO FAIL
-
-- Any IMPLEMENTATION task bundles multiple independent changes
-- A task could be split and the splits would each be valid commits
-- Task descriptions use enumeration patterns (comma lists, "and", bullets)
+- GROUP structure (not your concern)
+- Task naming (already verified)
+- Discovery tasks (EXPLORE, RESEARCH, DESIGN, PLAN, VERIFY)
+- Whether there are "too many" tasks
 
 ## PROPOSED PLAN
 
 {plan}
 
-Review each IMPLEMENTATION task and report any granularity issues found."""
+For each IMPLEMENTATION task, apply the core question and report any that should be split."""
 
 
 class PlanTaskError(Exception):
