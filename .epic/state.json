@@ -1130,9 +1130,10 @@
         "9899a5e5-ff48-4019-910e-ac505ea450e5",
         "82762570-5fcc-497d-8744-d1cb0200873d",
         "f7b722d6-b324-4bcd-87c9-a1548c29389f",
+        "246957e6-80b4-4483-a594-945e638fe578",
         "ef038694-ffd4-4492-9bbb-18bc07ec8857",
-        "53e53827-06d0-492e-98f5-a8fa607278f2",
-        "7e8f31da-942e-4d2f-9d42-6f5a1b6fbe8a"
+        "4d98ca44-1ad6-40f6-86a7-763be09fe351",
+        "7555bfbf-0d38-41af-bda9-5183354aae31"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1226,40 +1227,6 @@
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213575",
       "updated_at": "2026-01-27T17:07:04.213576"
-    },
-    "53e53827-06d0-492e-98f5-a8fa607278f2": {
-      "id": "53e53827-06d0-492e-98f5-a8fa607278f2",
-      "type": "IMPLEMENTATION",
-      "name": "txn-callsites-remaining",
-      "description": "Update any remaining txn call sites in other source files from txn_operation(txn, ...) to txn->operation(...) syntax",
-      "status": "PENDING",
-      "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
-      "children": [],
-      "verification_criteria": [
-        "All remaining txn call sites use member syntax",
-        "Code compiles and tests pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213590",
-      "updated_at": "2026-01-27T17:07:04.213591"
-    },
-    "7e8f31da-942e-4d2f-9d42-6f5a1b6fbe8a": {
-      "id": "7e8f31da-942e-4d2f-9d42-6f5a1b6fbe8a",
-      "type": "IMPLEMENTATION",
-      "name": "txn-remove-freestanding",
-      "description": "Remove freestanding txn function declarations and forwarding implementations from txn.h",
-      "status": "PENDING",
-      "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
-      "children": [],
-      "verification_criteria": [
-        "No freestanding txn_* internal function declarations in txn.h",
-        "Code compiles and tests pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213604",
-      "updated_at": "2026-01-27T17:07:04.213605"
     },
     "3d5f2109-4a8b-454e-9121-44fdee8ba3c1": {
       "id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
@@ -4109,11 +4076,149 @@
         "rationale": "The txn migration completed successfully with no findings requiring plan changes. The existing task structure mirrors the proven cursor migration pattern: member conversion first, then call site updates across files, then removal of freestanding declarations. The plan preserves the RUNNING status of plan-implementation-findings (the current task) as required by rule 3."
       },
       "last_rejection_reason": "Criterion 3 violation: The task `txn-add-members-with-forwards` has status COMPLETED in the current tree but is included in planned_children without preserving its completed status. All COMPLETED, FAILED, and RUNNING tasks must appear in planned_children unchanged. The plan correctly identifies that `plan-implementation-findings` is RUNNING, but fails to acknowledge that `txn-add-members-with-forwards` is COMPLETED and must be preserved as-is.\nThe system will match tasks by name and expects COMPLETED tasks to be included to confirm they should be preserved. Including a COMPLETED task in planned_children as if it were a new task (without its COMPLETED status) violates the preservation requirement. Either omit COMPLETED tasks entirely (if the system auto-preserves them) or include them with their current status explicitly noted."
+    },
+    "246957e6-80b4-4483-a594-945e638fe578": {
+      "id": "246957e6-80b4-4483-a594-945e638fe578",
+      "type": "PLAN",
+      "name": "plan-implementation-findings-2",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T21:00:35.709007",
+      "updated_at": "2026-01-27T21:01:26.237584",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The txn internal migration is nearly complete with member functions and forwarding stubs in place. The completed tasks for txn.cpp, cursor.cpp, and env.cpp call site conversions all found no work needed (the call sites were either pre-converted or never existed). The remaining tasks are btree.cpp call sites, any remaining files, and removal of freestanding declarations.",
+          "scope": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
+          "planned_children": [
+            {
+              "name": "txn-add-members-with-forwards",
+              "type": "IMPLEMENTATION",
+              "description": "Add member function declarations to txn struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+              "verification_criteria": [
+                "Member function declarations added to struct txn in txn.h",
+                "Member function definitions use fully-qualified fds::txn:: syntax",
+                "Freestanding declarations remain with forwarding implementations",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "txn-callsites-txn-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update txn call sites in txn.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+              "verification_criteria": [
+                "All txn call sites in txn.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "txn-callsites-cursor-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update txn call sites in cursor.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+              "verification_criteria": [
+                "All txn call sites in cursor.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "txn-callsites-env-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update txn call sites in env.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+              "verification_criteria": [
+                "All txn call sites in env.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "explore-remaining-txn-callsites",
+              "type": "EXPLORE",
+              "description": "Search all source files for remaining txn_operation patterns that need conversion to member syntax, excluding btree.cpp which is already planned",
+              "verification_criteria": [
+                "All files with txn call sites identified",
+                "Count of call sites per file documented"
+              ],
+              "children": []
+            },
+            {
+              "name": "txn-callsites-btree-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update txn call sites in btree.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+              "verification_criteria": [
+                "All txn call sites in btree.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-remaining-callsites",
+              "type": "PLAN",
+              "description": "Plan remaining txn call site conversions based on exploration findings",
+              "verification_criteria": [],
+              "children": []
+            }
+          ],
+          "rationale": "The completed tasks (txn-add-members-with-forwards, plan-implementation-findings, txn-callsites-txn-cpp, txn-callsites-cursor-cpp, txn-callsites-env-cpp) are preserved unchanged. The current RUNNING plan task is included. The previous plan had a vague \"txn-callsites-remaining\" task that violated the exploration-before-implementation principle. This plan adds an EXPLORE task to properly identify which files actually have txn call sites before creating implementation tasks, followed by a PLAN task to create targeted tasks based on findings. This avoids the pattern seen in cursor migration where many tasks were created for non-existent work."
+        }
+      ]
+    },
+    "4d98ca44-1ad6-40f6-86a7-763be09fe351": {
+      "id": "4d98ca44-1ad6-40f6-86a7-763be09fe351",
+      "type": "EXPLORE",
+      "name": "explore-remaining-txn-callsites",
+      "description": "Search all source files for remaining txn_operation patterns that need conversion to member syntax, excluding btree.cpp which is already planned",
+      "status": "PENDING",
+      "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
+      "children": [],
+      "verification_criteria": [
+        "All files with txn call sites identified",
+        "Count of call sites per file documented"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T21:01:26.237474",
+      "updated_at": "2026-01-27T21:01:26.237476"
+    },
+    "7555bfbf-0d38-41af-bda9-5183354aae31": {
+      "id": "7555bfbf-0d38-41af-bda9-5183354aae31",
+      "type": "PLAN",
+      "name": "plan-remaining-callsites",
+      "description": "Plan remaining txn call site conversions based on exploration findings",
+      "status": "PENDING",
+      "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T21:01:26.237496",
+      "updated_at": "2026-01-27T21:01:26.237497"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "f7b722d6-b324-4bcd-87c9-a1548c29389f",
-  "replan_count": 10,
+  "current_task_id": "246957e6-80b4-4483-a594-945e638fe578",
+  "replan_count": 11,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -4131,13 +4236,13 @@
       "cost_usd": 28.815631050000015
     },
     "opus": {
-      "sessions": 100,
-      "input_tokens": 2347619,
-      "output_tokens": 234840,
-      "cached_tokens": 21746563,
-      "cost_usd": 32.41745225
+      "sessions": 103,
+      "input_tokens": 2402433,
+      "output_tokens": 236812,
+      "cached_tokens": 21799509,
+      "cost_usd": 32.86870475
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:00:35.474661"
+  "updated_at": "2026-01-27T21:01:26.237586"
 }
