@@ -2499,17 +2499,17 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-dbi-cpp",
       "description": "Update cursor call sites in dbi.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
         "All cursor call sites in dbi.cpp use member syntax",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T19:00:15.245712",
-      "updated_at": "2026-01-27T19:41:20.650784"
+      "updated_at": "2026-01-27T20:01:51.158735"
     },
     "e1f0a1b0-3d54-4c99-a4ca-09e06d8f3464": {
       "id": "e1f0a1b0-3d54-4c99-a4ca-09e06d8f3464",
@@ -3753,5 +3753,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T20:01:50.882197"
+  "updated_at": "2026-01-27T20:01:51.158739"
 }
