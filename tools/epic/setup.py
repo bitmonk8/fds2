@@ -8,12 +8,79 @@ import traceback
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from pydantic import BaseModel, Field
+
 if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
 from .agent import AgentFactory
-from .prompts import BRANCH_NAME, PROBLEM_SUMMARY
-from .schemas import BranchName, ProblemSummary, get_output_format
+from .schemas import get_output_format
+
+# --- Schemas (single-use, co-located) ---
+
+
+class BranchName(BaseModel):
+    """Suggested branch name for an epic."""
+
+    branch: str = Field(description="Branch name in format epic/<slug>")
+
+    def get_normalized(self) -> str | None:
+        return self.branch.lower() if self.branch.startswith("epic/") else None
+
+
+class ProblemSummary(BaseModel):
+    """Short headline summary for TUI display."""
+
+    summary: str = Field(description="Short headline summary (max 60 chars)")
+
+
+# --- Prompts (single-use, co-located) ---
+
+PROBLEM_SUMMARY = """Create a short headline summary of this problem for display in a status panel.
+
+PROBLEM DESCRIPTION:
+{problem_description}
+
+Requirements:
+1. Maximum 60 characters
+2. Capture the essence of the task in a few words
+3. Use sentence case (capitalize first word only)
+4. No trailing punctuation
+5. Be specific, not generic
+
+Good examples:
+- "Add dark mode toggle to settings"
+- "Fix login timeout on slow connections"
+- "Refactor database connection pooling"
+- "Migrate user auth to OAuth2"
+
+Bad examples (too generic or long):
+- "Implement new feature"
+- "Fix bug"
+- "Add the ability for users to customize their dashboard settings and preferences"
+"""
+
+BRANCH_NAME = """Suggest a git branch name for this task.
+
+PROBLEM DESCRIPTION:
+{problem_description}
+
+Requirements for the branch name:
+1. Format: epic/<short-slug>
+2. The slug should be 2-5 words, hyphen-separated
+3. Capture the essence of the task, not every detail
+4. Use lowercase letters, numbers, and hyphens only
+5. Maximum 30 characters for the slug portion
+
+Good examples:
+- epic/add-dark-mode
+- epic/fix-login-timeout
+- epic/refactor-db-layer
+- epic/update-api-auth
+
+Bad examples (too long/verbose):
+- epic/implement-new-feature-that-allows-users-to-export-data
+- epic/fix-the-bug-where-login-fails-after-timeout"""
 
 
 def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:

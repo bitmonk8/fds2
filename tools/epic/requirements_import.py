@@ -13,8 +13,20 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .schemas import SemanticValidationResult, get_output_format
+from pydantic import BaseModel, Field
+
+from .schemas import get_output_format
 from .state import EPIC_DIR, REQUIREMENTS_PATH
+
+# --- Schemas (single-use, co-located) ---
+
+
+class SemanticValidationResult(BaseModel):
+    """Result of requirements document semantic validation."""
+
+    valid: bool = Field(description="True if valid requirements document")
+    reason: str = Field(description="Brief explanation of the validation result")
+
 
 if TYPE_CHECKING:
     from .agent.factory import AgentFactory

@@ -9,9 +9,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
-from epic.constants import OSCILLATION_WINDOW
 from epic.state import Task, TaskStatus, TaskType
-from epic.tasks.plan import PlanTask
+from epic.tasks.plan import OSCILLATION_WINDOW, PlanTask
 
 from .conftest import make_state, make_task
 

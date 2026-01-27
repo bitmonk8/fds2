@@ -352,7 +352,7 @@ class TestConvergenceLimits:
 
     def test_convergence_constants_exist(self) -> None:
         """Convergence limit constants are defined with expected values."""
-        from epic.constants import (
+        from epic.tasks.plan import (
             MAX_REPLAN_PER_EPIC,
             MAX_VERIFICATION_ATTEMPTS,
             OSCILLATION_WINDOW,

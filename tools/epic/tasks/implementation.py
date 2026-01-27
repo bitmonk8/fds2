@@ -3,19 +3,72 @@
 from __future__ import annotations
 
 import time
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from ..documents import DocumentType, write_document
 from ..git_utils import git_rollback, git_stage_and_commit, run_command
 from ..schemas import (
-    AnalysisResult,
-    CommitMessage,
-    FixResult,
-    ImplementationResult,
     VerificationResult,
     get_output_format,
 )
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
+
+# --- Schemas (single-use, co-located) ---
+
+
+class ImplementationResult(BaseModel):
+    """Result of implementation execution."""
+
+    implementation_summary: str = Field(description="Summary of what was implemented")
+    discoveries: str | None = Field(default=None, description="Unexpected findings")
+
+
+class CommitMessage(BaseModel):
+    """Generated git commit message."""
+
+    commit_message: str = Field(description="Git commit message in conventional format")
+
+
+class AnalysisResult(BaseModel):
+    """Result of implementation analysis phase."""
+
+    files_to_modify: list[str] = Field(description="Exact file paths to create/modify")
+    changes: list[str] = Field(description="Specific changes for each file")
+    order_of_operations: list[str] = Field(description="Ordered implementation steps")
+    edge_cases: list[str] = Field(description="Edge cases to handle")
+    requirement_mapping: str = Field(description="How each requirement is satisfied")
+    scope_findings: str | None = Field(default=None, description="Granularity violations found")
+
+    def format_as_document(self) -> str:
+        sections = [
+            "## Files to Modify",
+            "\n".join(f"- {f}" for f in self.files_to_modify),
+            "\n## Changes",
+            "\n".join(f"- {c}" for c in self.changes),
+            "\n## Order of Operations",
+            "\n".join(f"{i + 1}. {step}" for i, step in enumerate(self.order_of_operations)),
+            "\n## Edge Cases",
+            "\n".join(f"- {e}" for e in self.edge_cases),
+            "\n## Requirement Mapping",
+            self.requirement_mapping,
+        ]
+        if self.scope_findings:
+            sections.extend(["\n## Scope Findings", self.scope_findings])
+        return "\n".join(sections)
+
+
+class FixResult(BaseModel):
+    """Result of fix operation."""
+
+    files_modified: list[str] = Field(description="Files that were changed")
+    issues_addressed: list[str] = Field(description="Which verification failures were fixed")
+    changes_made: list[str] = Field(description="Summary of each change")
+    confidence: Literal["high", "medium", "low"] = Field(
+        description="Confidence that fixes resolve the issues"
+    )
 
 
 class ImplementationTask(BaseTask):
