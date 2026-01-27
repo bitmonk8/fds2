@@ -2445,17 +2445,17 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-callsites-node-cpp",
       "description": "Update cursor call sites in node.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
       "children": [],
       "verification_criteria": [
         "All cursor call sites in node.cpp use member syntax",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T19:00:15.245655",
-      "updated_at": "2026-01-27T19:00:15.245657"
+      "updated_at": "2026-01-27T19:31:37.978699"
     },
     "f85f6af1-a789-4a23-8c16-f9891bb62dc8": {
       "id": "f85f6af1-a789-4a23-8c16-f9891bb62dc8",
@@ -2870,5 +2870,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T19:31:37.700851"
+  "updated_at": "2026-01-27T19:31:37.978703"
 }
