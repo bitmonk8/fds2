@@ -2167,7 +2167,7 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 			return rc;
 	}
 
-	rc = db_open2(this, static_cast<int>(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)));
+	rc = fds::internal::db_open2(this, static_cast<int>(flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)));
 	if (rc)
 		return rc;
 
