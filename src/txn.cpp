@@ -143,7 +143,7 @@ txn::renew0()
 
 	if ((flags &= static_cast<unsigned>(TxnFlags::RdOnly)) != 0) {
 		if (!ti) {
-			meta = db_pick_meta(env);
+			meta = env->pick_meta();
 			mt_txnid = meta->mm_txnid;
 			mt_u.reader = nullptr;
 		} else {
@@ -206,7 +206,7 @@ txn::renew0()
 				r->mr_txnid = ti->mti_txnid;
 			while(r->mr_txnid != ti->mti_txnid);
 			if (!r->mr_txnid && (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
-				meta = db_pick_meta(env);
+				meta = env->pick_meta();
 				r->mr_txnid = meta->mm_txnid;
 			} else {
 				meta = env->me_metas[r->mr_txnid & 1];
@@ -224,7 +224,7 @@ txn::renew0()
 			mt_txnid = ti->mti_txnid;
 			meta = env->me_metas[mt_txnid & 1];
 		} else {
-			meta = db_pick_meta(env);
+			meta = env->pick_meta();
 			mt_txnid = meta->mm_txnid;
 		}
 		mt_txnid++;
@@ -904,7 +904,7 @@ txn::commit_inner()
 	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) {
 		if (!(env->me_flags & static_cast<unsigned>(fds::DbFlags::NoLock))) {
 			int excl;
-			int rc = db_share_locks(env, &excl);
+			int rc = env->share_locks(&excl);
 			if (rc) {
 				abort_inner();
 				return rc;
