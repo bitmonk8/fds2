@@ -1254,7 +1254,7 @@
       "type": "IMPLEMENTATION",
       "name": "db-add-members-with-forwards",
       "description": "Add member function declarations to db struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
       "children": [],
       "verification_criteria": [
@@ -1263,10 +1263,10 @@
         "Freestanding declarations remain with forwarding implementations",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213635",
-      "updated_at": "2026-01-27T17:07:04.213635"
+      "updated_at": "2026-01-27T21:47:16.015222"
     },
     "124b6b15-053c-450a-bc75-189a322e894c": {
       "id": "124b6b15-053c-450a-bc75-189a322e894c",
@@ -4431,5 +4431,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T21:47:15.635532"
+  "updated_at": "2026-01-27T21:47:16.015226"
 }
