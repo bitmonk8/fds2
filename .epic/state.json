@@ -1002,6 +1002,7 @@
         "40b4f994-3cd5-45c7-b14f-404238d93e51",
         "db7c0008-8878-4a8e-91d7-88ab07faa4ea",
         "4c0faac7-26c8-436e-9c9d-4579345544cd",
+        "590d91d1-87c9-4573-b71d-0a65de6399f7",
         "9266b4a3-07cc-4844-9a1d-4b0faed9677c"
       ],
       "verification_criteria": [],
@@ -3723,11 +3724,205 @@
         "rationale": "The cursor migration is nearly complete with only dbi.cpp and copy.cpp call site updates remaining. Previous tasks revealed several files (txn.cpp, node.cpp, page.cpp, freelist.cpp) had no actual work matching the conversion pattern, which were scope violations. Adding a VERIFY task at the end ensures the cursor migration is fully complete before the epic proceeds to txn-internal-migration, providing an intermediate checkpoint as recommended for phase transitions."
       },
       "last_rejection_reason": "The plan adds `verify-cursor-migration-complete` as the last task in the cursor-internal-migration GROUP, which violates the VERIFY task guidance: \"Do NOT create 'verify complete migration' as the last task.\" This is also redundant because the root-level task `verify-internal-migration` (id: 2f430a51-b27f-492d-89f2-b23b6be62370) already exists and will verify that all internal function migrations (including cursor) are complete before proceeding to the public API phase. The existing VERIFY task already checks \"No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h\" which covers the cursor verification. Remove the proposed `verify-cursor-migration-complete` task - the existing root-level verification provides the necessary checkpoint.\nThe plan should simply include the existing COMPLETED/RUNNING tasks plus the two remaining PENDING tasks (cursor-callsites-dbi-cpp and cursor-callsites-copy-cpp) without adding a redundant VERIFY task."
+    },
+    "590d91d1-87c9-4573-b71d-0a65de6399f7": {
+      "id": "590d91d1-87c9-4573-b71d-0a65de6399f7",
+      "type": "PLAN",
+      "name": "plan-implementation-findings-8",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "248cbcac-7702-423c-accc-8ef59a84471f",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-27T20:01:51.402825",
+      "updated_at": "2026-01-27T20:02:50.546885",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The cursor-internal-migration group is nearly complete. The dbi.cpp task just completed successfully (despite finding no actual work needed), and only one remaining task (cursor-callsites-copy-cpp) is pending. Since copy.cpp has only 1 call site per the findings, this should be the final cursor call site migration task before the cursor migration is complete.",
+          "scope": "248cbcac-7702-423c-accc-8ef59a84471f",
+          "planned_children": [
+            {
+              "name": "cursor-add-members-with-forwards",
+              "type": "IMPLEMENTATION",
+              "description": "Add member function declarations to cursor struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+              "verification_criteria": [
+                "Member function declarations added to struct cursor in cursor.h",
+                "Member function definitions use fully-qualified fds::cursor:: syntax outside fds::internal blocks",
+                "Freestanding declarations remain in cursor.h",
+                "Freestanding implementations replaced with inline forwards to member functions",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-cursor-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in cursor.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in cursor.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-btree-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in btree.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in btree.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-txn-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in txn.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in txn.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-3",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-env-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in env.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in env.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-remove-freestanding",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding cursor function declarations and their forwarding implementations from cursor.h",
+              "verification_criteria": [
+                "No freestanding cursor_* internal function declarations in cursor.h",
+                "No forwarding stub implementations remain",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-4",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-node-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in node.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in node.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-5",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-page-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in page.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+              "verification_criteria": [
+                "All cursor call sites in page.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-6",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-freelist-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in freelist.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
+              "verification_criteria": [
+                "All cursor call sites in freelist.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-7",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-dbi-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in dbi.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
+              "verification_criteria": [
+                "All cursor call sites in dbi.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-8",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "cursor-callsites-copy-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Update cursor call sites in copy.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 1 call site exists that needs conversion.",
+              "verification_criteria": [
+                "All cursor call sites in copy.cpp use member syntax",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The cursor-internal-migration group has progressed through most tasks with all prior tasks completed. The current PLAN task (plan-implementation-findings-8) is running and the only remaining PENDING task is cursor-callsites-copy-cpp. The plan preserves all completed tasks unchanged and keeps the single remaining implementation task. No additional tasks are needed since the cursor migration is nearly complete - after copy.cpp is handled, the cursor internal migration will be finished."
+        }
+      ]
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "4c0faac7-26c8-436e-9c9d-4579345544cd",
-  "replan_count": 8,
+  "current_task_id": "590d91d1-87c9-4573-b71d-0a65de6399f7",
+  "replan_count": 9,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -3745,13 +3940,13 @@
       "cost_usd": 23.485929550000005
     },
     "opus": {
-      "sessions": 76,
-      "input_tokens": 1702803,
-      "output_tokens": 183935,
-      "cached_tokens": 15478907,
-      "cost_usd": 23.73389925
+      "sessions": 79,
+      "input_tokens": 1759236,
+      "output_tokens": 186998,
+      "cached_tokens": 15532594,
+      "cost_usd": 24.220358000000004
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T20:01:51.158739"
+  "updated_at": "2026-01-27T20:02:50.546889"
 }
