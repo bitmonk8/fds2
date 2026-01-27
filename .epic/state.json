@@ -1291,7 +1291,7 @@
       "type": "IMPLEMENTATION",
       "name": "db-callsites-txn-cpp",
       "description": "Update db call sites in txn.cpp from db_operation(env, ...) to env->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "3d5f2109-4a8b-454e-9121-44fdee8ba3c1",
       "children": [],
       "verification_criteria": [
@@ -1301,7 +1301,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213663",
-      "updated_at": "2026-01-27T17:07:04.213664"
+      "updated_at": "2026-01-27T22:44:50.150386"
     },
     "545cd468-5c9f-4244-a573-66ad70b684e6": {
       "id": "545cd468-5c9f-4244-a573-66ad70b684e6",
@@ -4573,5 +4573,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T22:44:49.855067"
+  "updated_at": "2026-01-27T22:44:50.150389"
 }
