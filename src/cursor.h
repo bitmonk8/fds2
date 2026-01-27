@@ -176,6 +176,19 @@ struct cursor {
 #ifdef FDS_VL32
 	fds::internal::FDS_page	*mc_ovpg;  // a referenced overflow page
 #endif
+
+	// Member functions for cursor operations
+	void pop();
+	int sibling(int move_right);
+	int next(fds::val *key, fds::val *data, fds::CursorOp op);
+	int prev(fds::val *key, fds::val *data, fds::CursorOp op);
+	int set(fds::val *key, fds::val *data, fds::CursorOp op, int *exactp);
+	int first(fds::val *key, fds::val *data);
+	int last(fds::val *key, fds::val *data);
+	int touch();
+	int put_inner(fds::val *key, fds::val *data, unsigned int flags);
+	int del_inner(unsigned int flags);
+	int del0();
 };
 
 } // namespace fds
@@ -220,85 +233,55 @@ struct cursor {
 
 namespace fds::internal {
 
-// Pop a page from the cursor's stack.
-// mc: cursor to pop from
-void cursor_pop(fds::cursor *mc);
-
 // cursor_push is declared in page.h
 // cursor_init is declared in page.h
 // cursor_unref is declared in page.h
 
-// Move to a sibling node.
-// mc: cursor to move
-// move_right: if non-zero, move to right sibling; otherwise left
-// Returns 0 on success, non-zero on failure.
-int cursor_sibling(fds::cursor *mc, int move_right);
+// Inline forwarding functions for member functions (for backward compatibility)
+// These forward to the corresponding member functions
+inline void cursor_pop(fds::cursor *mc) {
+	mc->pop();
+}
 
-// Move to next item in the database.
-// mc: cursor to move
-// key: [out] the next key
-// data: [out] the next data
-// op: cursor operation type
-// Returns 0 on success, non-zero on failure.
-int cursor_next(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
+inline int cursor_sibling(fds::cursor *mc, int move_right) {
+	return mc->sibling(move_right);
+}
 
-// Move to previous item in the database.
-// mc: cursor to move
-// key: [out] the previous key
-// data: [out] the previous data
-// op: cursor operation type
-// Returns 0 on success, non-zero on failure.
-int cursor_prev(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op);
+inline int cursor_next(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
+	return mc->next(key, data, op);
+}
 
-// Set cursor to a specified key.
-// mc: cursor to position
-// key: [in,out] the key to search for
-// data: [in,out] the data for the key
-// op: cursor operation type
-// exactp: [out] if non-NULL, set to 1 if exact match, 0 otherwise
-// Returns 0 on success, non-zero on failure.
-int cursor_set(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op,
-		int *exactp);
+inline int cursor_prev(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op) {
+	return mc->prev(key, data, op);
+}
 
-// Move cursor to first item in the database.
-// mc: cursor to move
-// key: [out] the first key
-// data: [out] the first data
-// Returns 0 on success, non-zero on failure.
-int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data);
+inline int cursor_set(fds::cursor *mc, fds::val *key, fds::val *data, fds::CursorOp op, int *exactp) {
+	return mc->set(key, data, op, exactp);
+}
 
-// Move cursor to last item in the database.
-// mc: cursor to move
-// key: [out] the last key
-// data: [out] the last data
-// Returns 0 on success, non-zero on failure.
-int cursor_last(fds::cursor *mc, fds::val *key, fds::val *data);
+inline int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data) {
+	return mc->first(key, data);
+}
 
-// Internal implementation of cursor put.
-// mc: cursor to use
-// key: the key to store
-// data: the data to store
-// flags: put operation flags
-// Returns 0 on success, non-zero on failure.
-int cursor_put_inner(fds::cursor *mc, fds::val *key, fds::val *data, unsigned int flags);
+inline int cursor_last(fds::cursor *mc, fds::val *key, fds::val *data) {
+	return mc->last(key, data);
+}
 
-// Internal implementation of cursor delete.
-// mc: cursor to use
-// flags: delete operation flags
-// Returns 0 on success, non-zero on failure.
-int cursor_del_inner(fds::cursor *mc, unsigned int flags);
+inline int cursor_touch(fds::cursor *mc) {
+	return mc->touch();
+}
 
-// Delete a key/data pair with cursor positioned at that pair.
-// Handles actual node deletion after all checks are done.
-// mc: cursor positioned at the item to delete
-// Returns 0 on success, non-zero on failure.
-int cursor_del0(fds::cursor *mc);
+inline int cursor_put_inner(fds::cursor *mc, fds::val *key, fds::val *data, unsigned int flags) {
+	return mc->put_inner(key, data, flags);
+}
 
-// Touch all the pages in the cursor stack.
-// Makes all pages in the cursor's stack writable (copies from parent txn if needed).
-// mc: cursor whose pages to touch
-// Returns 0 on success, non-zero on failure.
-int cursor_touch(fds::cursor *mc);
+inline int cursor_del_inner(fds::cursor *mc, unsigned int flags) {
+	return mc->del_inner(flags);
+}
+
+inline int cursor_del0(fds::cursor *mc) {
+	return mc->del0();
+}
 
 #if FDS_DEBUG
 // Check cursor consistency.
