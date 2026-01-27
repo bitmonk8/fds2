@@ -210,6 +210,27 @@ def parse_log(log_path: Path) -> LogIndex:
     return index
 
 
+def format_summary(index: LogIndex) -> str:
+    """Format just the summary section as plain text for CLI output."""
+    completed = sum(1 for t in index.tasks if t.event == "COMPLETED")
+    failed = sum(1 for t in index.tasks if t.event == "FAILED")
+    started = sum(1 for t in index.tasks if t.event == "START")
+    total_cost = sum(c.cost or 0 for c in index.claude_calls)
+    total_input = sum(c.input_tokens or 0 for c in index.claude_calls)
+    total_output = sum(c.output_tokens or 0 for c in index.claude_calls)
+
+    lines = []
+    lines.append(f"Log: {index.log_file}")
+    lines.append(f"  Lines: {index.total_lines:,}")
+    lines.append(f"  Tasks: {started} started, {completed} completed, {failed} failed")
+    lines.append(
+        f"  Claude: {len(index.claude_calls)} calls, "
+        f"${total_cost:.2f}, {total_input:,}in/{total_output:,}out"
+    )
+    lines.append(f"  Commits: {len(index.commits)}, Errors: {len(index.errors)}")
+    return "\n".join(lines)
+
+
 def format_index(index: LogIndex) -> str:
     """Format the index as markdown."""
     lines = []
@@ -429,3 +450,28 @@ def run_index(project_root: Path, log_path_arg: str | None) -> int:
     print(output)
 
     return 0
+
+
+def index_and_summarize(log_path: Path) -> str | None:
+    """Index a log file and return a summary string for CLI output.
+
+    Args:
+        log_path: Path to the log file to index
+
+    Returns:
+        Summary string, or None if indexing failed
+    """
+    if not log_path.exists():
+        return None
+
+    try:
+        index = parse_log(log_path)
+        output = format_index(index)
+
+        # Write index file
+        index_path = log_path.with_suffix(".index.md")
+        index_path.write_text(output, encoding="utf-8")
+
+        return format_summary(index)
+    except Exception:
+        return None

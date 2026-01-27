@@ -29,7 +29,7 @@ if __name__ == "__main__":
 from epic.agent.events import AgentEvents
 from epic.agent.factory import AgentFactory
 from epic.agent.metrics import AgentMetrics
-from epic.logging_setup import setup_logging
+from epic.logging_setup import get_current_log_path, setup_logging
 from epic.state import CURRENT_SCHEMA_VERSION, REQUIREMENTS_PATH, EpicState, load_state
 
 
@@ -202,6 +202,15 @@ def main() -> int:
         agent_factory=factory,
     )
     app.run()
+
+    # Index the log and print summary
+    log_path = get_current_log_path()
+    if log_path:
+        from epic.index_log import index_and_summarize
+
+        summary = index_and_summarize(log_path)
+        if summary:
+            print(f"\n{summary}")
 
     # Check for fatal error after TUI exits
     if app.fatal_error:
