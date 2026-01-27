@@ -1164,7 +1164,7 @@
       "type": "IMPLEMENTATION",
       "name": "txn-callsites-txn-cpp",
       "description": "Update txn call sites in txn.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
       "children": [],
       "verification_criteria": [
@@ -1174,7 +1174,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213528",
-      "updated_at": "2026-01-27T17:07:04.213528"
+      "updated_at": "2026-01-27T20:47:48.134451"
     },
     "82762570-5fcc-497d-8744-d1cb0200873d": {
       "id": "82762570-5fcc-497d-8744-d1cb0200873d",
@@ -4139,5 +4139,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T20:47:47.848213"
+  "updated_at": "2026-01-27T20:47:48.134455"
 }
