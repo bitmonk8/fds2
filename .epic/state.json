@@ -1144,7 +1144,7 @@
       "type": "IMPLEMENTATION",
       "name": "txn-add-members-with-forwards",
       "description": "Add member function declarations to txn struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "42e78052-c3e2-43a4-aada-188fd27ffc3a",
       "children": [],
       "verification_criteria": [
@@ -1153,10 +1153,10 @@
         "Freestanding declarations remain with forwarding implementations",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213513",
-      "updated_at": "2026-01-27T17:07:04.213514"
+      "updated_at": "2026-01-27T20:38:47.032466"
     },
     "9899a5e5-ff48-4019-910e-ac505ea450e5": {
       "id": "9899a5e5-ff48-4019-910e-ac505ea450e5",
@@ -3948,5 +3948,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-27T20:38:46.728503"
+  "updated_at": "2026-01-27T20:38:47.032469"
 }
