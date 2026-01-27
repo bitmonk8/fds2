@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from ..documents import DocumentType, write_document
 from ..git_utils import run_command
@@ -29,6 +29,8 @@ class VerifyTask(BaseTask):
     - Read (for checking file contents against criteria)
     - Grep (for pattern matching verification)
     """
+
+    PHASES: ClassVar[list[str]] = ["Verifying"]
 
     # Timeouts for verification commands (seconds)
     BUILD_TIMEOUT = 300  # 5 minutes

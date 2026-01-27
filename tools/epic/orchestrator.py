@@ -49,6 +49,16 @@ from .tasks.base import BaseTask
 from .tasks.phases import create_execution_for_task
 from .validation import generate_plan_name
 
+# Mapping from TaskType to task class for phase lookup
+TASK_TYPE_TO_CLASS: dict[TaskType, type[BaseTask]] = {
+    TaskType.EXPLORE: ExploreTask,
+    TaskType.RESEARCH: ResearchTask,
+    TaskType.DESIGN: DesignTask,
+    TaskType.IMPLEMENTATION: ImplementationTask,
+    TaskType.PLAN: PlanTask,
+    TaskType.VERIFY: VerifyTask,
+}
+
 
 class TaskFactory(Protocol):
     """Protocol for task creation - enables stub injection for testing."""
@@ -404,7 +414,10 @@ class Orchestrator:
                 self.emitter.log_message("DEBUG", f"Starting task {task.id}: {task.description}")
 
                 # Initialize phase tracking for TUI display
-                state.current_execution = create_execution_for_task(task.id, task.type)
+                # Get phases from task class (phases are co-located with task logic)
+                task_class = TASK_TYPE_TO_CLASS.get(task.type)
+                phases = task_class.PHASES if task_class else ["Executing"]
+                state.current_execution = create_execution_for_task(task.id, phases)
                 # Emit initial phase state
                 self.emitter.task_phase_updated(
                     task_id=task.id,

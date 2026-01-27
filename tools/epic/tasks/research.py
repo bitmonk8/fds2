@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -50,6 +50,8 @@ class ResearchTask(DiscoveryTask):
 
     Can also read preceding discovery task output for context.
     """
+
+    PHASES: ClassVar[list[str]] = ["Researching", "Verifying"]
 
     execute_model = "haiku"
     verification_model = "haiku"

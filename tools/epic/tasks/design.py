@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
@@ -38,6 +38,8 @@ class DesignTask(DiscoveryTask):
     DESIGN tasks have NO tools - they reason purely over the provided
     context (requirements + findings from EXPLORE/RESEARCH tasks).
     """
+
+    PHASES: ClassVar[list[str]] = ["Designing", "Verifying"]
 
     execute_model = "opus"
     verification_model = "opus"

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from ..documents import DocumentType
 from ..prompts import TASK_ROLES
 from .discovery_base import DiscoveryTask
@@ -14,6 +16,8 @@ class ExploreTask(DiscoveryTask):
     patterns, and constraints. Produces NEW_FINDINGS.md with
     structured findings.
     """
+
+    PHASES: ClassVar[list[str]] = ["Exploring", "Verifying"]
 
     execute_model = "sonnet"
     verification_model = "sonnet"

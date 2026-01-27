@@ -29,7 +29,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -659,6 +659,8 @@ class PlanTask(BaseTask):
     Retry context (verification_attempts, replan_history, last_rejected_plan,
     last_rejection_reason) is persisted in the Task object for resume support.
     """
+
+    PHASES: ClassVar[list[str]] = ["Planning", "Verifying", "Granularity Check"]
 
     async def execute(self) -> TaskExecutionResult:
         """Execute planning with verification loop.

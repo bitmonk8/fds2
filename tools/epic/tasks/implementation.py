@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
@@ -89,6 +89,17 @@ class ImplementationTask(BaseTask):
     - Verification: Opus (independent review)
     - Commit: Haiku (lightweight message generation)
     """
+
+    PHASES: ClassVar[list[str]] = [
+        "Analyzing",
+        "Implementing",
+        "Quick Build",
+        "Review",
+        "Build",
+        "Lint",
+        "Test",
+        "Committing",
+    ]
 
     # Safety limit to prevent runaway (cycle detection is primary mechanism)
     MAX_FIX_ATTEMPTS = 100

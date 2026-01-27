@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from ..agent import AgentFactory
 from ..event_emitter import EventEmitter
@@ -23,6 +24,9 @@ class TaskExecutionResult:
 
 class BaseTask(ABC):
     """Base class for all task types."""
+
+    # Subclasses must define their execution phases for TUI display
+    PHASES: ClassVar[list[str]] = ["Executing"]
 
     def __init__(
         self,
