@@ -21,7 +21,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "id6", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::stat mst{};
     REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &mst) == 0);
@@ -106,7 +106,7 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     const long expected[] = {1, 2, 3, 10, 20};
     int idx = 0;

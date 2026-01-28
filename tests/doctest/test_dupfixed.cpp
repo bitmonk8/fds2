@@ -97,7 +97,7 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     // Read with CursorOp::NextMultiple
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     size_t totalRetrieved = 0;
     int cursorRc = 0;
@@ -241,7 +241,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     // Verify remaining entries with cursor navigation
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int forwardCount = 0;
     int forwardRc = 0;
@@ -310,7 +310,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     // Phase 2: Read all with cursor (should have one full page of dups)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int readCount = 0;
     int readRc = 0;
@@ -349,7 +349,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     // Phase 4: CursorOp::NextMultiple test
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     size_t multipleCount = 0;
     int multipleRc = 0;
@@ -391,7 +391,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Phase 6: Final cursor navigation
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Forward (CursorOp::Next)
     int finalForwardCount = 0;

@@ -91,7 +91,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int entry_count = 0;
     while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
@@ -131,7 +131,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Go to last
     key = {};
@@ -177,7 +177,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     key = {};
     data = {};
@@ -269,7 +269,7 @@ TEST_CASE("Cursor deletion") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int deleted = 0;
     for (int i = 0; i < 50; i++) {
@@ -320,7 +320,7 @@ TEST_CASE("Cursor restart within transaction") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Delete first 50
     for (int i = 0; i < 50; i++) {
@@ -377,7 +377,7 @@ TEST_CASE("Cursor restart outside transaction") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     for (int i = 0; i < 50; i++) {
         rc = cursor.get(&key, &data, fds::CursorOp::Next);
@@ -392,7 +392,7 @@ TEST_CASE("Cursor restart outside transaction") {
 
     // New transaction - restart cursor outside original transaction
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int restart_count = 0;
     fds::CursorOp op = fds::CursorOp::First;
@@ -463,7 +463,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int read_count = 0;
     while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
@@ -498,7 +498,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Forward
     while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
@@ -529,7 +529,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 5: Cursor deletion
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cur2) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cur2) == 0);
 
     for (int i = 0; i < 50; i++) {
         rc = cur2.get(&key, &data, fds::CursorOp::Next);
@@ -556,7 +556,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 7: Restart cursor outside txn
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     restart_count = 0;
     op = fds::CursorOp::First;

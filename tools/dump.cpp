@@ -290,7 +290,7 @@ int main(int argc, char *argv[])
 
 		rc = txn.cursor_open(dbi, cursor);
 		if (rc) {
-			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
+			fprintf(stderr, "txn.cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		while ((rc = cursor.get(&key, nullptr, fds::CursorOp::NextNodup)) == 0) {

@@ -1780,20 +1780,6 @@ cursor_open_raw(txn *txn, tid dbi, cursor **ret)
 
 namespace fds {
 
-// Purpose: Allocate and initialize cursor for database access (public handle-based API)
-// Public: Returns 0 on success with ret set, EINVAL, ENOMEM, or fds::Error::BadTxn
-// Internal: Calls cursor_open_raw and wraps result in cursor_handle
-int
-cursor_open(txn *txn, tid dbi, cursor_handle& ret)
-{
-	cursor *mc = nullptr;
-	int rc = fds::internal::cursor_open_raw(txn, dbi, &mc);
-	if (rc == 0) {
-		ret = cursor_handle(mc);
-	}
-	return rc;
-}
-
 // Purpose: Cursor member function wrapper for put operation
 // Public: Store key/data pair using cursor
 // Internal: Forwards to internal cursor_put implementation

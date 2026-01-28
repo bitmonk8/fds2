@@ -127,7 +127,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val key{};
     fds::val data{};
@@ -166,7 +166,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Start from end (CursorOp::Last) and navigate backwards
     fds::val key{};
@@ -374,7 +374,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int read_count = 0;
     int rc = 0;
@@ -410,7 +410,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Forward (CursorOp::Next)
     fds::val navKey{};

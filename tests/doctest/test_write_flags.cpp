@@ -79,7 +79,7 @@ TEST_SUITE("FDS Write Flags") {
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         fds::cursor_handle cursor;
-        rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
+        rc = txn.cursor_open(te.dbi, cursor);
         REQUIRE(rc == 0);
 
         const char* key_str = "cursor_reserve";
@@ -194,7 +194,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         fds::cursor_handle cursor;
-        rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
+        rc = txn.cursor_open(te.dbi, cursor);
         REQUIRE(rc == 0);
 
         fds::val k = {strlen(key), const_cast<char*>(key)};
@@ -314,7 +314,7 @@ TEST_SUITE("FDS Write Flags") {
         val[1].mv_size = NUM_ITEMS;
 
         fds::cursor_handle cursor;
-        rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
+        rc = txn.cursor_open(te.dbi, cursor);
         REQUIRE(rc == 0);
 
         rc = cursor.put(&key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
@@ -328,7 +328,7 @@ TEST_SUITE("FDS Write Flags") {
         rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn);
         REQUIRE(rc == 0);
 
-        rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
+        rc = txn.cursor_open(te.dbi, cursor);
         REQUIRE(rc == 0);
 
         fds::val out_key = {strlen(key_str), const_cast<char*>(key_str)};
@@ -392,7 +392,7 @@ TEST_SUITE("FDS Write Flags") {
         val[1].mv_size = 2;
 
         fds::cursor_handle cursor;
-        rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
+        rc = txn.cursor_open(te.dbi, cursor);
         REQUIRE(rc == 0);
 
         // WriteFlags::Multiple on non-DupFixed database should fail
@@ -434,7 +434,7 @@ TEST_SUITE("FDS Write Flags") {
             val[1].mv_size = 10;
 
             fds::cursor_handle cursor;
-            rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
+            rc = txn.cursor_open(te.dbi, cursor);
             REQUIRE(rc == 0);
 
             rc = cursor.put(&key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));

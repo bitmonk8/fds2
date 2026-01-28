@@ -28,7 +28,7 @@ TEST_CASE("fds_cursor_txn returns the cursor's transaction") {
     tenv.open_dbi(txn, nullptr, 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::txn *const returned_txn = cursor.get_txn();
     CHECK(returned_txn == txn.internal_ptr());
@@ -45,7 +45,7 @@ TEST_CASE("fds_cursor_tid returns the cursor's database handle") {
     tenv.open_dbi(txn, nullptr, 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     const fds::tid returned_dbi = cursor.get_tid();
     CHECK(returned_dbi == tenv.dbi);
@@ -85,7 +85,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
     tenv.open_dbi(txn1, nullptr, 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn1.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn1.cursor_open(tenv.dbi, cursor) == 0);
 
     // Read data with first transaction
     fds::val key{}, data{};
@@ -141,7 +141,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
 
     // Position cursor on key2 and delete
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val key, data;
     const char *k = "key2";
@@ -198,7 +198,7 @@ TEST_CASE("fds_cursor_del with static_cast<unsigned>(fds::WriteFlags::NoDupData)
 
     // Position cursor and delete all duplicates with static_cast<unsigned>(fds::WriteFlags::NoDupData)
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val key, data;
     key.mv_size = strlen(k);
@@ -240,7 +240,7 @@ TEST_CASE("fds_cursor_del without positioning fails") {
 
     // Open cursor but don't position it
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Delete should fail - cursor not positioned
     const int rc = cursor.del(0);
@@ -276,7 +276,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
 
     // Count duplicates
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val key, data;
     key.mv_size = strlen(k);
@@ -311,7 +311,7 @@ TEST_CASE("fds_cursor_count returns fds::Error::Incompatible for non-dupsort DB"
     REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
     REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
 
     fds::size_t count = 0;
@@ -341,7 +341,7 @@ TEST_CASE("fds_cursor_count fails without positioning") {
 
     // Open cursor without positioning
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::size_t count = 0;
     const int rc = cursor.count(&count);
@@ -376,7 +376,7 @@ TEST_CASE("CursorOp::Set positions cursor on exact key match") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Find exact key
     fds::val key{}, data{};
@@ -410,7 +410,7 @@ TEST_CASE("CursorOp::Set returns NOTFOUND for non-existent key") {
     REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Try to find non-existent key
     const char *missing = "nonexistent";
@@ -448,7 +448,7 @@ TEST_CASE("CursorOp::SetKey positions and returns key") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Use CursorOp::SetKey - key is input and output
     fds::val key{}, data{};
@@ -492,7 +492,7 @@ TEST_CASE("CursorOp::SetRange positions on first key >= search key") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Search for "bbb" - should find "ccc"
     fds::val key{}, data{};
@@ -530,7 +530,7 @@ TEST_CASE("CursorOp::SetRange finds exact match") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Search for exact key
     fds::val key{}, data{};
@@ -568,7 +568,7 @@ TEST_CASE("CursorOp::SetRange returns NOTFOUND when no key >= search key") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Search for key larger than all existing
     fds::val key, data;
@@ -607,7 +607,7 @@ TEST_CASE("CursorOp::GetCurrent returns current cursor position") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Position cursor
     fds::val key{}, data{};
@@ -656,7 +656,7 @@ TEST_CASE("CursorOp::GetCurrent fails without positioning") {
 
     // Open cursor without positioning
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val key2, data2;
     const int rc = cursor.get(&key2, &data2, fds::CursorOp::GetCurrent);
@@ -689,7 +689,7 @@ TEST_CASE("CursorOp::GetCurrent after delete positions to next record") {
     }
 
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Position on first record and delete it
     fds::val key{}, data{};

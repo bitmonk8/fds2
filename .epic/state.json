@@ -1545,7 +1545,7 @@
       "type": "GROUP",
       "name": "update-tools",
       "description": "Update tool programs to use handle-based API",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "9d26f3c5-2a85-428d-94eb-7c61acee4038",
@@ -1557,7 +1557,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213972",
-      "updated_at": "2026-01-27T17:07:04.213973"
+      "updated_at": "2026-01-28T07:11:57.293262"
     },
     "9d26f3c5-2a85-428d-94eb-7c61acee4038": {
       "id": "9d26f3c5-2a85-428d-94eb-7c61acee4038",
@@ -1650,7 +1650,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-cursor-freestanding-public",
       "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
       "children": [],
       "verification_criteria": [
@@ -6993,32 +6993,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "9552718d-2530-413f-9c78-507942578b78",
+  "current_task_id": "2f168bd5-9c5a-47a9-b258-0e26613e894c",
   "replan_count": 23,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 53,
-      "input_tokens": 365071,
-      "output_tokens": 10619,
+      "sessions": 54,
+      "input_tokens": 372126,
+      "output_tokens": 10791,
       "cached_tokens": 76735,
-      "cost_usd": 0.593037
+      "cost_usd": 0.6028260000000001
     },
     "sonnet": {
-      "sessions": 136,
-      "input_tokens": 5544301,
-      "output_tokens": 803832,
-      "cached_tokens": 111894064,
-      "cost_usd": 76.41259755000003
+      "sessions": 139,
+      "input_tokens": 5685639,
+      "output_tokens": 828168,
+      "cached_tokens": 116258130,
+      "cost_usd": 78.68127885000003
     },
     "opus": {
-      "sessions": 374,
-      "input_tokens": 9013455,
-      "output_tokens": 975396,
-      "cached_tokens": 127314603,
-      "cost_usd": 159.40127875000016
+      "sessions": 375,
+      "input_tokens": 9078948,
+      "output_tokens": 978890,
+      "cached_tokens": 127934885,
+      "cost_usd": 160.19217000000015
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:11:57.019717"
+  "updated_at": "2026-01-28T07:25:39.576584"
 }

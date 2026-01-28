@@ -160,7 +160,12 @@ int txn_handle::dcmp(tid dbi, const val *a, const val *b) {
 
 int txn_handle::cursor_open(tid dbi, cursor_handle& cursor) {
 	if (!ptr_) return EINVAL;
-	return fds::cursor_open(ptr_, dbi, cursor);
+	fds::cursor *mc = nullptr;
+	int rc = fds::internal::cursor_open_raw(ptr_, dbi, &mc);
+	if (rc == 0) {
+		cursor = cursor_handle(mc);
+	}
+	return rc;
 }
 
 // db_handle member function implementations

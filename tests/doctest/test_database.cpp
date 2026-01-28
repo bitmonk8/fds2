@@ -278,7 +278,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
 
     // Iterate - should be in reverse order (ccc, bbb, aaa)
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
@@ -339,7 +339,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
 
     // Keys should be sorted case-insensitively: Apple, BANANA, cherry
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
@@ -390,7 +390,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         REQUIRE(fds::set_compare(txn.internal_ptr(), dbi, reverse_compare) == 0);
 
         fds::cursor_handle cursor;
-        REQUIRE(fds::cursor_open(txn.internal_ptr(), dbi, cursor) == 0);
+        REQUIRE(txn.cursor_open(dbi, cursor) == 0);
 
         fds::val key{}, data{};
         REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
@@ -441,7 +441,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
 
     // Iterate duplicates - should be reverse order (ccc, bbb, aaa)
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
     fds::val iterData{};
@@ -500,7 +500,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
 
     // Read back - should be sorted numerically
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
     fds::val iterData{};
@@ -572,7 +572,7 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
 
     // Iterate - keys in reverse order (key2, key1), values in normal order
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};

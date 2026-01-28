@@ -1033,7 +1033,7 @@ class cursor_handle {
 	explicit cursor_handle(cursor* p) : ptr_(p) {}
 
 	friend struct cursor;
-	friend int cursor_open(txn *txn, tid dbi, cursor_handle& cursor);
+	friend int txn_handle::cursor_open(tid dbi, cursor_handle& cursor);
 
 public:
 	// Default constructor creates null handle
@@ -1071,8 +1071,6 @@ public:
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
 };
-
-int  cursor_open(txn *txn, tid dbi, cursor_handle& cursor);
 
 // Purpose: Non-owning handle wrapper for db pointers.
 // Public:

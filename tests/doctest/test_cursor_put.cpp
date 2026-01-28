@@ -21,7 +21,7 @@ TEST_CASE("Cursor put with static_cast<unsigned>(fds::WriteFlags::NoDupData)") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     char kbuf[] = "testkey";
     fds::val key = {strlen(kbuf) + 1, kbuf};
@@ -50,7 +50,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     char kbuf[] = "key";
     fds::val key = {strlen(kbuf) + 1, kbuf};
@@ -88,7 +88,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     char kval[sizeof(int)];
     char sval[32];
@@ -134,7 +134,7 @@ TEST_CASE("Deletion of specific duplicates") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     char kbuf[] = "key";
     fds::val key = {strlen(kbuf) + 1, kbuf};
@@ -163,7 +163,7 @@ TEST_CASE("Deletion of specific duplicates") {
 
     // Verify data2 is gone but data1 and data3 remain
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::val data{};
     const int rc1 = cursor.get(&key, &data, fds::CursorOp::First);
@@ -188,7 +188,7 @@ TEST_CASE("Cursor navigation after deletion") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "cursor_put_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Insert entries with multiple keys
     for (int k = 0; k < 3; k++) {
@@ -218,7 +218,7 @@ TEST_CASE("Cursor navigation after deletion") {
 
     // Navigate forward (CursorOp::Next) and backward (CursorOp::Prev)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Forward iteration
     fds::val key{};
@@ -265,7 +265,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     // Phase 1: Insert with cursor.put() and static_cast<unsigned>(fds::WriteFlags::NoDupData)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "id2", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     char sval[32];
     char kval[sizeof(int)];
@@ -296,7 +296,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     int read_count = 0;
     int rc = 0;
@@ -337,7 +337,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
-    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
+    REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     // Forward (CursorOp::Next)
     fds::val navKey{};
