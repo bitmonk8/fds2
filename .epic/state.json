@@ -498,7 +498,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-assert-func-to-handle",
       "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -507,10 +507,10 @@
         "Assert callback invocations construct db_handle from internal pointer",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-28T22:50:46.806510",
-      "updated_at": "2026-01-29T00:10:44.760487"
+      "updated_at": "2026-01-29T00:16:33.362286"
     },
     "93ad0184-bdc6-4430-9791-4200e04ea97d": {
       "id": "93ad0184-bdc6-4430-9791-4200e04ea97d",
@@ -1097,5 +1097,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:16:33.025835"
+  "updated_at": "2026-01-29T00:16:33.362291"
 }
