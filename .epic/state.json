@@ -5555,7 +5555,7 @@
       "type": "IMPLEMENTATION",
       "name": "fix-cursor-shadow-member",
       "description": "Convert cursor_shadow from freestanding declaration in txn.h to member function on txn struct with actual implementation",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
       "children": [],
       "verification_criteria": [
@@ -7095,32 +7095,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "7b695522-0ac4-4c53-9c0f-42ebbd0bee44",
+  "current_task_id": "4cb22711-ee3c-4d44-9fb5-087cbb0282cc",
   "replan_count": 24,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 57,
-      "input_tokens": 392699,
-      "output_tokens": 11289,
+      "sessions": 58,
+      "input_tokens": 399801,
+      "output_tokens": 11464,
       "cached_tokens": 76735,
-      "cost_usd": 0.6294390000000001
+      "cost_usd": 0.6374160000000001
     },
     "sonnet": {
-      "sessions": 146,
-      "input_tokens": 5933380,
-      "output_tokens": 861741,
-      "cached_tokens": 120165754,
-      "cost_usd": 81.36459980000001
+      "sessions": 148,
+      "input_tokens": 6024652,
+      "output_tokens": 873305,
+      "cached_tokens": 121339347,
+      "cost_usd": 82.25483695000001
     },
     "opus": {
-      "sessions": 384,
-      "input_tokens": 9371137,
-      "output_tokens": 995365,
-      "cached_tokens": 130547797,
-      "cost_usd": 163.81713400000012
+      "sessions": 385,
+      "input_tokens": 9400002,
+      "output_tokens": 996943,
+      "cached_tokens": 130709357,
+      "cost_usd": 164.12693975000013
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:52:11.902280"
+  "updated_at": "2026-01-28T07:57:53.276223"
 }

@@ -228,6 +228,7 @@ struct txn {
 	void abort_inner();
 	void cursors_close(unsigned merge);
 	void dbis_update(int keep);
+	int cursor_shadow(fds::txn *dst);
 };
 
 } // namespace fds
@@ -328,12 +329,5 @@ namespace fds::internal {
 // Internal txn_begin for use within FDS library when only db* is available
 // This is for internal use only - creates a temporary db_handle wrapper
 int txn_begin_internal(fds::db *env, fds::txn *parent, unsigned int flags, fds::txn_handle& ret);
-
-/*----------------------------------------------------------------------------
- * Cursor Management Functions (for transactions)
- *----------------------------------------------------------------------------*/
-
-// Back up parent txn's cursors, then grab the originals for tracking
-int cursor_shadow(fds::txn *src, fds::txn *dst);
 
 } // namespace fds::internal

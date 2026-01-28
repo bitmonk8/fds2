@@ -32,6 +32,10 @@ using namespace fds::internal;
 
 namespace fds::internal {
 
+} // namespace fds::internal
+
+namespace fds {
+
 /*============================================================================
  * Cursor Management Functions (for transactions)
  *============================================================================*/
@@ -42,10 +46,10 @@ namespace fds::internal {
 //           are redirected to point to child txn's DB state. Shadows preserve parent state
 //           for rollback if child aborts.
 int
-cursor_shadow(fds::txn *src, fds::txn *dst)
+txn::cursor_shadow(fds::txn *dst)
 {
-	for (unsigned i = src->mt_numdbs; i-- > 0; ) {
-		fds::cursor *mc = src->mt_cursors[i];
+	for (unsigned i = mt_numdbs; i-- > 0; ) {
+		fds::cursor *mc = mt_cursors[i];
 		if (mc != nullptr) {
 			size_t size = sizeof(fds::cursor);
 			if (mc->mc_xcursor)
@@ -77,9 +81,6 @@ cursor_shadow(fds::txn *src, fds::txn *dst)
 	return static_cast<int>(fds::Error::Success);
 }
 
-} // namespace fds::internal
-
-namespace fds {
 
 // Purpose: Close transaction's cursors and restore parent's cursors if nested
 // Public: merge=1 on commit (preserve cursor positions), merge=0 on abort (restore originals)
@@ -405,7 +406,7 @@ txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& re
 				rc = ENOMEM;
 		}
 		if (!rc)
-			rc = fds::internal::cursor_shadow(parent, txn);
+			rc = parent->cursor_shadow(txn);
 		if (rc)
 			txn->end(FDS_END_FAIL_BEGINCHILD);
 	} else { /* FDS_RDONLY */
