@@ -1,6 +1,5 @@
 #include "doctest.h"
 #include "fds.h"
-#include "env.h"
 
 #include <cstdio>
 #include <cstring>
