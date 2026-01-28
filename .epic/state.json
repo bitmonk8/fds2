@@ -455,7 +455,7 @@
       "type": "IMPLEMENTATION",
       "name": "migrate-txn-type-to-internal",
       "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -465,10 +465,10 @@
         "All .cpp files compile with fds::internal::txn references",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-28T22:50:46.806469",
-      "updated_at": "2026-01-28T22:50:46.806470"
+      "updated_at": "2026-01-28T23:54:28.598945"
     },
     "720a81d1-7990-4697-89e7-972ce85c23e4": {
       "id": "720a81d1-7990-4697-89e7-972ce85c23e4",
@@ -593,5 +593,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-28T23:54:28.316459"
+  "updated_at": "2026-01-28T23:54:28.598949"
 }
