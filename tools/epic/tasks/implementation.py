@@ -522,6 +522,7 @@ efficient and robust. Evaluate the task against these criteria:
    - Need to maintain state across files (e.g., track what was changed)
    - Changes involve multiple related transformations
    - Example: Script to update all call sites with proper argument reordering
+   - IMPORTANT: Scripts must be created in .epic/local/ (gitignored), NEVER in project root
 
 3. **Manual editing** - Prefer when:
    - Few files with unique, non-repetitive changes
@@ -598,9 +599,11 @@ Follow the recommended approach:
   - Shell tools are PREFERRED for bulk text replacements - they are faster and more reliable
 
 **If script**: Write and execute a Python script via Bash tool.
-  - Create the script in a temp location or use python -c for short scripts
+  - IMPORTANT: Create scripts in .epic/local/ directory (e.g., .epic/local/convert.py)
+  - NEVER create scripts in the project root or src/ directories
   - Script should handle all files in one run
   - Print summary of changes made
+  - Scripts in .epic/local/ are gitignored and won't be accidentally committed
 
 **If hybrid**: Use tools for bulk changes, then manual edits for exceptions.
   - Run automated changes first
@@ -616,6 +619,13 @@ Execute the implementation:
 3. Follow existing code conventions
 4. Keep changes minimal and focused
 5. Do not add unnecessary features or refactoring
+
+CLEANUP REQUIREMENTS (CRITICAL):
+- Do NOT leave temporary scripts, helper files, or conversion tools in the repository
+- If you create helper scripts, put them in .epic/local/ (gitignored)
+- Do NOT add debug print statements, TODO comments, or temporary code markers
+- Do NOT leave commented-out code blocks
+- The commit should contain ONLY the changes necessary to satisfy the task requirements
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The epic orchestrator runs build, lint, and test automatically after your work completes
@@ -726,6 +736,22 @@ C. COMMIT QUALITY (after file verification):
 - Is all new code immediately used? (no dead code)
 - Does this complete a vertical slice?
 - Is this a single logical change?
+
+D. UNNECESSARY ARTIFACTS CHECK (MANDATORY - FAIL if any found):
+Run: git status --porcelain
+Check for files that should NOT be committed:
+- Helper scripts (.py, .sh, .bat) in project root or src/ that are tools for the task itself
+- Conversion scripts, migration scripts, or automation helpers
+- Any file in the repo root that wasn't there before and isn't part of the deliverable
+- Temporary files, backup files (*~, *.bak, *.orig, *.tmp)
+
+Check source files for temporary code artifacts:
+- Debug print/log statements added for development
+- TODO/FIXME/HACK/XXX comments added during this task
+- Commented-out code blocks
+- Hardcoded test values or debug flags
+
+If ANY unnecessary artifacts are found, the verification FAILS with a clear list of what must be removed.
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator runs these automatically AFTER this verification

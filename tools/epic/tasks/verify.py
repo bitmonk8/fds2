@@ -308,6 +308,9 @@ class VerifyTask(BaseTask):
             else "(verify conditions from task description)"
         )
 
+        # Get branch cleanliness report (mechanical work done by epic)
+        branch_report = self._get_branch_cleanliness_report()
+
         prompt = f"""Verify the following conditions are satisfied.
 
 TASK DESCRIPTION:
@@ -333,6 +336,26 @@ INSTRUCTIONS:
 For each criterion, determine:
 - What specific evidence proves it is satisfied or not
 - If you cannot verify a criterion, it FAILS
+
+BRANCH CLEANLINESS CHECK (MANDATORY):
+The following report shows all files changed in this branch. Review it for artifacts that should not be committed.
+
+{branch_report}
+
+ANALYZE THE ABOVE REPORT:
+1. Are there any scripts in non-standard locations that look like helper/conversion tools?
+   - Scripts in project root or src/ are suspicious unless they're part of the deliverable
+   - Names like "convert_*.py", "migrate_*.py", "fix_*.py" suggest temporary tools
+2. Are there any temporary or backup files?
+3. Use Grep to check for debugging artifacts added in this branch:
+   - TODO, FIXME, HACK, XXX comments
+   - Debug print/log statements
+   - Commented-out code blocks
+
+If ANY unnecessary plumbing, helper scripts, or debugging artifacts are found:
+- FAIL the verification
+- List each artifact that must be removed
+- Be specific: file path and what makes it unnecessary
 
 Return your findings as structured output."""
 
@@ -373,3 +396,101 @@ Return your findings as structured output."""
         for doc_name, doc_content in visible_docs.items():
             docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
         return docs_section
+
+    def _get_branch_cleanliness_report(self) -> str:
+        """Run git diff commands to collect branch cleanliness data.
+
+        Returns formatted report of all files changed in the branch,
+        with special attention to script files and potential artifacts.
+        """
+        sections = []
+
+        # Find merge base with main (handles both direct and rebased branches)
+        merge_base_result = run_command(
+            ["git", "merge-base", "main", "HEAD"],
+            cwd=self.project_root,
+            timeout=30,
+            log_fn=None,
+        )
+
+        if not merge_base_result.success:
+            # Fallback: try to use main directly
+            base_ref = "main"
+        else:
+            base_ref = merge_base_result.output.strip()
+
+        # 1. Get list of all files changed in branch
+        diff_stat_result = run_command(
+            ["git", "diff", "--stat", f"{base_ref}...HEAD"],
+            cwd=self.project_root,
+            timeout=60,
+            log_fn=None,
+        )
+        sections.append("## Files Changed in Branch")
+        sections.append("```")
+        sections.append(diff_stat_result.output.strip() if diff_stat_result.success else "(failed)")
+        sections.append("```")
+
+        # 2. Get list of all files (names only) for easier parsing
+        diff_names_result = run_command(
+            ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
+            cwd=self.project_root,
+            timeout=60,
+            log_fn=None,
+        )
+        all_files = (
+            diff_names_result.output.strip().split("\n")
+            if diff_names_result.success and diff_names_result.output.strip()
+            else []
+        )
+
+        # 3. Identify script files in unusual locations
+        script_extensions = (".py", ".sh", ".bat", ".ps1")
+        allowed_script_dirs = ("tools/", "scripts/", "tests/", ".epic/")
+        suspicious_scripts = [
+            f
+            for f in all_files
+            if f.endswith(script_extensions)
+            and not any(f.startswith(d) for d in allowed_script_dirs)
+        ]
+
+        sections.append("\n## Script Files Outside Standard Directories")
+        if suspicious_scripts:
+            sections.append("**WARNING: The following scripts are in non-standard locations:**")
+            for script in suspicious_scripts:
+                sections.append(f"- {script}")
+        else:
+            sections.append("(none found)")
+
+        # 4. Check for temporary/backup files
+        temp_patterns = (".tmp", ".bak", ".orig", "~", ".swp")
+        temp_files = [f for f in all_files if any(f.endswith(p) for p in temp_patterns)]
+
+        sections.append("\n## Temporary/Backup Files")
+        if temp_files:
+            sections.append("**WARNING: The following temp files should not be committed:**")
+            for f in temp_files:
+                sections.append(f"- {f}")
+        else:
+            sections.append("(none found)")
+
+        # 5. Get diff of any scripts added (limited to first 200 lines per file)
+        if suspicious_scripts:
+            sections.append("\n## Content of Suspicious Scripts")
+            for script in suspicious_scripts[:5]:  # Limit to first 5
+                script_diff = run_command(
+                    ["git", "diff", f"{base_ref}...HEAD", "--", script],
+                    cwd=self.project_root,
+                    timeout=30,
+                    log_fn=None,
+                )
+                if script_diff.success:
+                    lines = script_diff.output.split("\n")[:200]
+                    sections.append(f"\n### {script}")
+                    sections.append("```diff")
+                    sections.append("\n".join(lines))
+                    if len(script_diff.output.split("\n")) > 200:
+                        sections.append("... (truncated)")
+                    sections.append("```")
+
+        return "\n".join(sections)
