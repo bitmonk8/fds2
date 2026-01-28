@@ -273,22 +273,17 @@ These 21 rules are used verbatim by the plan reviewer. Violating any will cause 
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
 
-9. **GROUP task fanout** (COMPLETED tasks excluded from count):
-   Fanout is counted as: PENDING + RUNNING + new tasks only. COMPLETED tasks don't count.
-   - 0-1 active children: INVALID (empty groups not allowed; single-child is not a group)
-   - 2-3 active children: acceptable
-   - 4-10 active children: ideal
-   - 11-20 active children: acceptable
-   - 21+ active children: INVALID - must add nested GROUPs to organize
+9. **GROUP task rules**:
+   GROUPs organize multiple tasks. A GROUP with 0-1 children is ALWAYS invalid.
 
-   RECOVERY EXCEPTION: When adding tasks after a verification failure at root level:
-   - Adding 1-3 new tasks directly is acceptable regardless of total child count
-   - Adding 4+ new tasks should use a GROUP to organize them
+   Fanout limits (count PENDING + RUNNING + new only, exclude COMPLETED/FAILED):
+   - 2-20 children: acceptable
+   - 21+ children: must add nested GROUPs to organize
 
-   CRITICAL: The solution to excessive fanout is ALWAYS to add GROUP structure,
-   NEVER to batch multiple changes into fewer IMPLEMENTATION tasks.
+   **Adding tasks after failure**: Add 1-2 fix tasks directly. Do NOT wrap them in a GROUP.
+   Only use a GROUP when adding 3+ related tasks that benefit from organization.
 
-   Example: 50 removal tasks → organize into 5 GROUPs of ~10, not 5 batched tasks.
+   For excessive fanout: add GROUP structure, never batch changes into fewer tasks.
 
 10. **Task description quality**: Descriptions must be concise. Do not repeat information from the parent task in child descriptions. Focus on WHAT/WHY, not HOW.
 
@@ -425,15 +420,15 @@ Review against ALL of the following criteria:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-8. **GROUP task fanout** (count only PENDING + RUNNING + new tasks, exclude COMPLETED):
-   - 0-1 active children: REJECT (empty groups invalid; single-child is not a group)
-   - 2-3 active children: acceptable
-   - 4-10 active children: ideal
-   - 11-20 active children: acceptable
-   - 21+ active children: REJECT - must add nested GROUPs to organize children
-   RECOVERY EXCEPTION: Adding 1-3 new tasks at root after verification failure is acceptable.
-   The solution to excessive fanout is ALWAYS to add GROUP structure,
-   NEVER to batch multiple changes into fewer IMPLEMENTATION tasks.
+8. **GROUP task rules**:
+   GROUPs organize multiple tasks. A GROUP with 0-1 children is ALWAYS invalid - REJECT.
+
+   Fanout limits (count PENDING + RUNNING + new only, exclude COMPLETED/FAILED):
+   - 2-20 children: acceptable
+   - 21+ children: REJECT - must add nested GROUPs
+
+   **Adding tasks after failure**: Add 1-2 fix tasks directly. Do NOT wrap in a GROUP.
+   For excessive fanout: add GROUP structure, never batch changes into fewer tasks.
 9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
 10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
 11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
@@ -763,23 +758,37 @@ class PlanTask(BaseTask):
     def _insert_retry_phases(self) -> tuple[int, int, int]:
         """Insert new planning/verifying/granularity phases for a retry attempt.
 
+        Deletes any incomplete phases from the current position forward before
+        inserting new retry phases. This ensures stale phases (like a pending
+        "Granularity Check") don't accumulate.
+
         Returns:
             Tuple of (planning_idx, verifying_idx, granularity_idx) for the new phases.
         """
         assert self.state.current_execution is not None
-        attempt = self.task.verification_attempts + 1
+
+        # Delete any incomplete phases from current position forward
+        # This removes stale pending phases before inserting new cycle
+        current_idx = self.state.current_execution.current_phase_index
+        self.state.current_execution.delete_phases_from(current_idx + 1)
+
+        # Count existing retry cycles to determine next number
+        # Initial phases are "Planning", "Verifying", "Granularity Check"
+        # Retry phases are "Planning N", "Verifying N", "Granularity Check N"
+        self._retry_count = getattr(self, "_retry_count", 0) + 1
+        retry_num = self._retry_count + 1  # +1 because initial attempt is 1
 
         # Insert phases at the end of current phase list
         last_idx = len(self.state.current_execution.phases) - 1
 
         planning_idx = self.state.current_execution.insert_phase_after(
-            last_idx, f"Planning {attempt}"
+            last_idx, f"Planning {retry_num}"
         )
         verifying_idx = self.state.current_execution.insert_phase_after(
-            planning_idx, f"Verifying {attempt}"
+            planning_idx, f"Verifying {retry_num}"
         )
         granularity_idx = self.state.current_execution.insert_phase_after(
-            verifying_idx, f"Granularity Check {attempt}"
+            verifying_idx, f"Granularity Check {retry_num}"
         )
 
         self._emit_phases()
