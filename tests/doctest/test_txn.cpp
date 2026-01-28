@@ -22,7 +22,7 @@ TEST_CASE("fds::txn_db returns the transaction's environment") {
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
-    fds::db *const txn_env = fds::txn_db(txn.internal_ptr());
+    fds::db *const txn_env = txn.get_db();
     CHECK(txn_env == tenv.env.get());
 
     txn.abort();
@@ -34,7 +34,7 @@ TEST_CASE("fds::txn_db works for read-only transactions") {
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
-    fds::db *const txn_env = fds::txn_db(txn.internal_ptr());
+    fds::db *const txn_env = txn.get_db();
     CHECK(txn_env == tenv.env.get());
 
     txn.abort();
@@ -47,7 +47,7 @@ TEST_CASE("fds::txn_id returns unique transaction IDs") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn1) == 0);
     tenv.open_dbi(txn1.internal_ptr());
 
-    const fds::size_t id1 = fds::txn_id(txn1.internal_ptr());
+    const fds::size_t id1 = txn1.get_id();
     CHECK(id1 > 0);
 
     char kbuf[] = "key1";
@@ -55,13 +55,13 @@ TEST_CASE("fds::txn_id returns unique transaction IDs") {
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(fds::put(txn1.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn1.put(tenv.dbi, &key, &data, 0) == 0);
     REQUIRE(txn1.commit() == 0);
 
     fds::txn_handle txn2;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn2) == 0);
 
-    const fds::size_t id2 = fds::txn_id(txn2.internal_ptr());
+    const fds::size_t id2 = txn2.get_id();
     CHECK(id2 > id1);
 
     txn2.abort();
@@ -73,8 +73,8 @@ TEST_CASE("fds::txn_id is consistent within a transaction") {
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
-    const fds::size_t id_first = fds::txn_id(txn.internal_ptr());
-    const fds::size_t id_second = fds::txn_id(txn.internal_ptr());
+    const fds::size_t id_first = txn.get_id();
+    const fds::size_t id_second = txn.get_id();
 
     CHECK(id_first == id_second);
 
@@ -93,21 +93,21 @@ TEST_CASE("fds::txn_reset and fds::txn_renew for read-only transactions") {
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(fds::put(write_txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(write_txn.put(tenv.dbi, &key, &data, 0) == 0);
     REQUIRE(write_txn.commit() == 0);
 
     fds::txn_handle read_txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), read_txn) == 0);
 
     fds::val retrieved{};
-    REQUIRE(fds::get(read_txn.internal_ptr(), tenv.dbi, &key, &retrieved) == 0);
+    REQUIRE(read_txn.get(tenv.dbi, &key, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
     read_txn.reset();
 
     REQUIRE(read_txn.renew() == 0);
 
-    REQUIRE(fds::get(read_txn.internal_ptr(), tenv.dbi, &key, &retrieved) == 0);
+    REQUIRE(read_txn.get(tenv.dbi, &key, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
     read_txn.abort();
@@ -125,14 +125,14 @@ TEST_CASE("fds::txn_renew sees updates made after reset") {
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf1), dbuf1};
 
-    REQUIRE(fds::put(write_txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(write_txn.put(tenv.dbi, &key, &data, 0) == 0);
     REQUIRE(write_txn.commit() == 0);
 
     fds::txn_handle read_txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), read_txn) == 0);
 
     fds::val retrieved{};
-    REQUIRE(fds::get(read_txn.internal_ptr(), tenv.dbi, &key, &retrieved) == 0);
+    REQUIRE(read_txn.get(tenv.dbi, &key, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
     read_txn.reset();
@@ -140,12 +140,12 @@ TEST_CASE("fds::txn_renew sees updates made after reset") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, write_txn) == 0);
     char dbuf2[] = "value2_updated";
     fds::val updatedData = {sizeof(dbuf2), dbuf2};
-    REQUIRE(fds::put(write_txn.internal_ptr(), tenv.dbi, &key, &updatedData, 0) == 0);
+    REQUIRE(write_txn.put(tenv.dbi, &key, &updatedData, 0) == 0);
     REQUIRE(write_txn.commit() == 0);
 
     REQUIRE(read_txn.renew() == 0);
 
-    REQUIRE(fds::get(read_txn.internal_ptr(), tenv.dbi, &key, &retrieved) == 0);
+    REQUIRE(read_txn.get(tenv.dbi, &key, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf2, sizeof(dbuf2)) == 0);
 
     read_txn.abort();
@@ -170,11 +170,11 @@ TEST_CASE("nested transaction shares ID with parent") {
 
     fds::txn_handle parent;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, parent) == 0);
-    const fds::size_t parent_id = fds::txn_id(parent.internal_ptr());
+    const fds::size_t parent_id = parent.get_id();
 
     fds::txn_handle child;
     REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
-    const fds::size_t child_id = fds::txn_id(child.internal_ptr());
+    const fds::size_t child_id = child.get_id();
 
     CHECK(child_id == parent_id);
 
@@ -191,8 +191,8 @@ TEST_CASE("nested transaction fds::txn_db returns same environment") {
     fds::txn_handle child;
     REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
 
-    CHECK(fds::txn_db(child.internal_ptr()) == tenv.env.get());
-    CHECK(fds::txn_db(parent.internal_ptr()) == tenv.env.get());
+    CHECK(child.get_db() == tenv.env.get());
+    CHECK(parent.get_db() == tenv.env.get());
 
     child.abort();
     parent.abort();
@@ -213,11 +213,11 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(fds::put(child.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(child.put(tenv.dbi, &key, &data, 0) == 0);
     REQUIRE(child.commit() == 0);
 
     fds::val retrieved{};
-    REQUIRE(fds::get(parent.internal_ptr(), tenv.dbi, &key, &retrieved) == 0);
+    REQUIRE(parent.get(tenv.dbi, &key, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf, sizeof(dbuf)) == 0);
 
     parent.abort();
@@ -235,7 +235,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
     fds::val key1 = {sizeof(kbuf1), kbuf1};
     fds::val data1 = {sizeof(dbuf1), dbuf1};
 
-    REQUIRE(fds::put(parent.internal_ptr(), tenv.dbi, &key1, &data1, 0) == 0);
+    REQUIRE(parent.put(tenv.dbi, &key1, &data1, 0) == 0);
 
     fds::txn_handle child;
     REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
@@ -245,14 +245,14 @@ TEST_CASE("nested transaction abort does not affect parent") {
     fds::val key2 = {sizeof(kbuf2), kbuf2};
     fds::val data2 = {sizeof(dbuf2), dbuf2};
 
-    REQUIRE(fds::put(child.internal_ptr(), tenv.dbi, &key2, &data2, 0) == 0);
+    REQUIRE(child.put(tenv.dbi, &key2, &data2, 0) == 0);
     child.abort();
 
     fds::val retrieved{};
-    REQUIRE(fds::get(parent.internal_ptr(), tenv.dbi, &key1, &retrieved) == 0);
+    REQUIRE(parent.get(tenv.dbi, &key1, &retrieved) == 0);
     CHECK(std::memcmp(retrieved.mv_data, dbuf1, sizeof(dbuf1)) == 0);
 
-    CHECK(fds::get(parent.internal_ptr(), tenv.dbi, &key2, &retrieved) == static_cast<int>(fds::Error::NotFound));
+    CHECK(parent.get(tenv.dbi, &key2, &retrieved) == static_cast<int>(fds::Error::NotFound));
 
     parent.abort();
 }
@@ -271,13 +271,13 @@ TEST_CASE("multiple nested transaction levels share same ID") {
     fds::txn_handle t2;
     REQUIRE(fds::txn_begin(tenv.env, t1.internal_ptr(), 0, t2) == 0);
 
-    CHECK(fds::txn_db(t0.internal_ptr()) == tenv.env.get());
-    CHECK(fds::txn_db(t1.internal_ptr()) == tenv.env.get());
-    CHECK(fds::txn_db(t2.internal_ptr()) == tenv.env.get());
+    CHECK(t0.get_db() == tenv.env.get());
+    CHECK(t1.get_db() == tenv.env.get());
+    CHECK(t2.get_db() == tenv.env.get());
 
-    const fds::size_t id0 = fds::txn_id(t0.internal_ptr());
-    const fds::size_t id1 = fds::txn_id(t1.internal_ptr());
-    const fds::size_t id2 = fds::txn_id(t2.internal_ptr());
+    const fds::size_t id0 = t0.get_id();
+    const fds::size_t id1 = t1.get_id();
+    const fds::size_t id2 = t2.get_id();
 
     CHECK(id0 == id1);
     CHECK(id1 == id2);
