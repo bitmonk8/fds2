@@ -322,13 +322,13 @@ void child()
 			void *ttxn = NULL;
 			sscanf(ptr+SOFF("fds::txn_commit"), "%p", &ttxn);
 			txnpair *const tp = findtxn(ttxn);
-			E(fds::txn_commit(tp->rtxn));
+			E(tp->rtxn->commit());
 			deltxn(tp);
 		} else if (!strncmp(ptr, SCMP("fds::txn_abort"))) {
 			void *ttxn = NULL;
 			sscanf(ptr+SOFF("fds::txn_abort"), "%p", &ttxn);
 			txnpair *const tp = findtxn(ttxn);
-			fds::txn_abort(tp->rtxn);
+			tp->rtxn->abort();
 			deltxn(tp);
 		} else if (!strncmp(ptr, SCMP("fds::table_open"))) {
 			void *ttxn = NULL;
@@ -391,7 +391,7 @@ void child()
 				data.mv_data = dbuf;
 				ptr += data.mv_size * 2 + 2;
 			} else {
-				sprintf(dbuf, "%09ld", (long)fds::txn_id(lasttxn->rtxn));
+				sprintf(dbuf, "%09ld", (long)lasttxn->rtxn->id());
 			}
 			sscanf(ptr+1, "%u", &flags);
 			E(cp->rcrs->put(&key, &data, flags));
@@ -423,7 +423,7 @@ void child()
 				inhex(ptr+1, dbuf);
 				ptr += data.mv_size * 2 + 2;
 			} else {
-				sprintf(dbuf, "%09ld", (long)fds::txn_id(tp->rtxn));
+				sprintf(dbuf, "%09ld", (long)tp->rtxn->id());
 			}
 			data.mv_data = dbuf;
 			sscanf(ptr+1, "%u", &flags);
@@ -448,7 +448,7 @@ void child()
 			if (*ptr == '[') {
 				inhex(ptr+1, dbuf);
 			} else {
-				sprintf(dbuf, "%09ld", (long)fds::txn_id(tp->rtxn));
+				sprintf(dbuf, "%09ld", (long)tp->rtxn->id());
 			}
 			data.mv_data = dbuf;
 			RES(static_cast<int>(fds::Error::NotFound),fds::del(tp->rtxn, tdbi, &key, &data));

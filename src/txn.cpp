@@ -946,41 +946,4 @@ txn::commit()
 	return commit_inner();
 }
 
-/*============================================================================
- * PUBLIC API Wrapper Functions (for fds.h declarations)
- *============================================================================*/
-
-// These wrapper functions satisfy the declarations in fds.h for code that
-// only includes fds.h (not txn.h). They forward to the member functions.
-
-db *txn_db(txn *t)
-{
-	return t ? t->db() : nullptr;
-}
-
-size_t txn_id(txn *t)
-{
-	return t ? t->id() : 0;
-}
-
-int txn_commit(txn *t)
-{
-	return t ? t->commit() : EINVAL;
-}
-
-void txn_abort(txn *t)
-{
-	if (t) t->abort();
-}
-
-void txn_reset(txn *t)
-{
-	if (t) t->reset();
-}
-
-int txn_renew(txn *t)
-{
-	return t ? t->renew() : EINVAL;
-}
-
 } // namespace fds
