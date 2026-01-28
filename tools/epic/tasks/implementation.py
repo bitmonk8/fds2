@@ -32,6 +32,19 @@ class CommitMessage(BaseModel):
     commit_message: str = Field(description="Git commit message in conventional format")
 
 
+class ApproachStrategy(BaseModel):
+    """Strategy for implementing changes efficiently."""
+
+    strategy_type: Literal["manual", "shell_tools", "script", "hybrid"] = Field(
+        description="manual=editor, shell_tools=sed/awk/grep, script=python, hybrid=combination"
+    )
+    rationale: str = Field(description="Why this approach is best for this task")
+    tool_suggestions: list[str] = Field(
+        default_factory=list,
+        description="Specific commands or script patterns to use (if not manual)",
+    )
+
+
 class AnalysisResult(BaseModel):
     """Result of implementation analysis phase."""
 
@@ -41,6 +54,9 @@ class AnalysisResult(BaseModel):
     edge_cases: list[str] = Field(description="Edge cases to handle")
     requirement_mapping: str = Field(description="How each requirement is satisfied")
     scope_findings: str | None = Field(default=None, description="Granularity violations found")
+    approach_strategy: ApproachStrategy | None = Field(
+        default=None, description="Recommended implementation approach"
+    )
 
     def format_as_document(self) -> str:
         sections = [
@@ -55,6 +71,17 @@ class AnalysisResult(BaseModel):
             "\n## Requirement Mapping",
             self.requirement_mapping,
         ]
+        if self.approach_strategy:
+            sections.extend(
+                [
+                    "\n## Implementation Approach",
+                    f"**Strategy**: {self.approach_strategy.strategy_type}",
+                    f"**Rationale**: {self.approach_strategy.rationale}",
+                ]
+            )
+            if self.approach_strategy.tool_suggestions:
+                sections.append("**Tool Suggestions**:")
+                sections.extend(f"- `{t}`" for t in self.approach_strategy.tool_suggestions)
         if self.scope_findings:
             sections.extend(["\n## Scope Findings", self.scope_findings])
         return "\n".join(sections)
@@ -479,12 +506,43 @@ If this task violates granularity principles (e.g., adds unused code, is "part 1
 creates horizontal layers without vertical functionality), note this as a FINDING
 and implement only what delivers immediate value.
 
+IMPLEMENTATION STRATEGY ANALYSIS:
+Before planning manual edits, consider whether shell tools or scripts would be more
+efficient and robust. Evaluate the task against these criteria:
+
+1. **Shell tools (sed, awk, grep)** - Prefer when:
+   - Simple text replacements across multiple files (rename function, update import)
+   - Pattern-based changes that are consistent (e.g., `old_name` → `new_name`)
+   - Changes that can be expressed as regex substitutions
+   - Example: `sed -i 's/old_func/new_func/g' src/*.cpp`
+
+2. **Python script** - Prefer when:
+   - Changes require parsing/understanding code structure (AST-aware changes)
+   - Complex conditional logic (e.g., "rename X only when used as Y")
+   - Need to maintain state across files (e.g., track what was changed)
+   - Changes involve multiple related transformations
+   - Example: Script to update all call sites with proper argument reordering
+
+3. **Manual editing** - Prefer when:
+   - Few files with unique, non-repetitive changes
+   - Changes require human judgment per-instance
+   - New code being written (not transformed)
+
+4. **Hybrid** - Prefer when:
+   - Bulk mechanical changes (use tools) + targeted manual adjustments
+   - Example: sed for 90% of renames, manual fix for edge cases
+
+CRITICAL: For tasks involving 5+ similar changes, you MUST justify why manual editing
+is better than automated tools. "It's faster" is not valid - tools are faster AND
+more reliable for repetitive changes.
+
 Create a detailed implementation plan:
 1. Exact files to create/modify
 2. Specific changes in each file
 3. Order of operations
 4. Edge cases to handle
 5. How each requirement will be satisfied
+6. Implementation approach (manual, shell_tools, script, or hybrid)
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The epic orchestrator runs build, lint, and test automatically after your work completes
@@ -500,6 +558,11 @@ Return your analysis using the StructuredOutput tool with ALL required fields:
 - edge_cases: ["Edge case 1", "Edge case 2", ...]
 - requirement_mapping: "How each requirement maps to implementation"
 - scope_findings: "Any granularity violations found" (optional, null if none)
+- approach_strategy: {{
+    "strategy_type": "manual" | "shell_tools" | "script" | "hybrid",
+    "rationale": "Why this approach is best",
+    "tool_suggestions": ["specific command or script pattern", ...] (if not manual)
+  }}
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
@@ -525,11 +588,34 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 IMPLEMENTATION PLAN:
 {solution_document}
 
+IMPLEMENTATION APPROACH:
+The plan specifies an implementation approach (manual, shell_tools, script, or hybrid).
+Follow the recommended approach:
+
+**If shell_tools**: Use the suggested commands (sed, awk, etc.) via Bash tool.
+  - Run commands exactly as suggested, or adapt for the actual file paths
+  - Verify changes with grep or diff after running
+  - Shell tools are PREFERRED for bulk text replacements - they are faster and more reliable
+
+**If script**: Write and execute a Python script via Bash tool.
+  - Create the script in a temp location or use python -c for short scripts
+  - Script should handle all files in one run
+  - Print summary of changes made
+
+**If hybrid**: Use tools for bulk changes, then manual edits for exceptions.
+  - Run automated changes first
+  - Document what was automated vs manual
+
+**If manual**: Use Edit tool for each file change.
+  - Only use manual editing when the plan explicitly recommends it
+  - Or when tool-based approaches have failed
+
 Execute the implementation:
-1. Make all necessary code changes
-2. Follow existing code conventions
-3. Keep changes minimal and focused
-4. Do not add unnecessary features or refactoring
+1. Follow the recommended approach from the plan
+2. Make all necessary code changes
+3. Follow existing code conventions
+4. Keep changes minimal and focused
+5. Do not add unnecessary features or refactoring
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The epic orchestrator runs build, lint, and test automatically after your work completes
