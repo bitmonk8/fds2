@@ -5537,7 +5537,7 @@
       "type": "IMPLEMENTATION",
       "name": "fix-cursor-chk-member",
       "description": "Convert cursor_chk from freestanding declaration in cursor.h to member function on cursor struct with actual implementation using this pointer",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
       "children": [],
       "verification_criteria": [
@@ -5548,7 +5548,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199092",
-      "updated_at": "2026-01-28T00:14:11.199093"
+      "updated_at": "2026-01-28T07:52:11.902276"
     },
     "4cb22711-ee3c-4d44-9fb5-087cbb0282cc": {
       "id": "4cb22711-ee3c-4d44-9fb5-087cbb0282cc",
@@ -7122,5 +7122,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:52:11.526117"
+  "updated_at": "2026-01-28T07:52:11.902280"
 }
