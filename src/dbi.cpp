@@ -206,7 +206,7 @@ int txn::table_open(const char *name, unsigned int flags, tid *dbi)
 // Internal: Frees name string, clears dbx entry, increments sequence to invalidate cached handles
 void table_close(db_handle& env_handle, tid dbi)
 {
-	db *env = env_handle.get();
+	db *env = env_handle.ptr_;
 	fds::internal::table_close_internal(env, dbi);
 }
 

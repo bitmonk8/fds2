@@ -1016,6 +1016,10 @@ class db_handle {
 
 	friend struct db;
 	friend int db_create(db_handle& env);
+	friend int reader_list(db_handle& env, msg_func *func, void *ctx);
+	friend int reader_check(db_handle& env, int *dead);
+	friend int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& ret);
+	friend void table_close(db_handle& env, tid dbi);
 
 public:
 	// Default constructor creates null handle
@@ -1062,9 +1066,9 @@ public:
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
 
-	// Access to internal pointer (for internal FDS use only)
-	db* operator->() const { return ptr_; }
-	[[nodiscard]] db* get() const { return ptr_; }
+	// Internal use only: Get raw db pointer for internal code that needs direct access
+	// This should only be used by fds internal implementation, never by user code
+	[[nodiscard]] db* internal_ptr() const { return ptr_; }
 };
 
 // Purpose: Compare two data items according to a particular table's key ordering.

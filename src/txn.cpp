@@ -317,7 +317,7 @@ txn::renew()
 int
 txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& ret)
 {
-	db *env = env_handle.get();
+	db *env = env_handle.ptr_;
 	fds::txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 

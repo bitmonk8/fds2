@@ -9184,7 +9184,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-db-handle-raw-pointer-access",
       "description": "Remove public get() method at fds.h:1067 and public operator->() at fds.h:1066 from db_handle class to satisfy requirement that handle classes have no public raw pointer access methods",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [],
       "verification_criteria": [
@@ -9200,32 +9200,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "9dca7b91-4c75-4ab4-a64a-8ac814925501",
+  "current_task_id": "85143d49-e37e-4b9c-a49b-e5b2a68a94c0",
   "replan_count": 25,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 64,
-      "input_tokens": 436911,
-      "output_tokens": 12415,
+      "sessions": 65,
+      "input_tokens": 444040,
+      "output_tokens": 12615,
       "cached_tokens": 202279,
-      "cost_usd": 0.7134561500000002
+      "cost_usd": 0.7215851500000002
     },
     "sonnet": {
-      "sessions": 156,
-      "input_tokens": 6278505,
-      "output_tokens": 919090,
-      "cached_tokens": 127910455,
-      "cost_usd": 86.28387435
+      "sessions": 159,
+      "input_tokens": 6353478,
+      "output_tokens": 936347,
+      "cached_tokens": 130219582,
+      "cost_usd": 87.56983220000001
     },
     "opus": {
-      "sessions": 415,
-      "input_tokens": 10509995,
-      "output_tokens": 1110863,
-      "cached_tokens": 132215916,
-      "cost_usd": 175.0555545000002
+      "sessions": 417,
+      "input_tokens": 10613357,
+      "output_tokens": 1122175,
+      "cached_tokens": 133733459,
+      "cost_usd": 176.7645147500002
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T16:02:47.112635"
+  "updated_at": "2026-01-28T16:17:40.659762"
 }

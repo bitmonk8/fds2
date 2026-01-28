@@ -58,7 +58,7 @@ TEST_CASE("Basic put with static_cast<unsigned>(fds::WriteFlags::NoOverwrite)") 
 
     // Verify stat
     fds::stat mst;
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
     CHECK(mst.ms_entries == static_cast<size_t>(count - duplicates));
 
     free(values);
@@ -238,7 +238,7 @@ TEST_CASE("Deletion with fds_del") {
 
     // Verify count
     fds::stat mst;
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
     CHECK(mst.ms_entries == 50);
 }
 
@@ -289,7 +289,7 @@ TEST_CASE("Cursor deletion") {
 
     // Verify remaining
     fds::stat mst;
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
     CHECK(mst.ms_entries == 50);
 }
 
@@ -459,7 +459,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     REQUIRE(txn.commit() == 0);
 
     fds::stat mst;
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
@@ -496,7 +496,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     (void)deletedCount;  // Tracked for original mtest.c behavior compatibility
 
     // Phase 4: Cursor navigation after deletion
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 

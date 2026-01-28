@@ -2484,7 +2484,7 @@ namespace fds {
 int ESECT
 reader_list(db_handle& env_handle, fds::msg_func *func, void *ctx)
 {
-	db *env = env_handle.get();
+	db *env = env_handle.ptr_;
 	if (!env || !func)
 		return -1;
 	if (!env->me_txns) {
@@ -2577,7 +2577,7 @@ namespace fds {
 int ESECT
 reader_check(db_handle& env_handle, int *dead)
 {
-	db *env = env_handle.get();
+	db *env = env_handle.ptr_;
 	if (!env)
 		return EINVAL;
 	if (dead)

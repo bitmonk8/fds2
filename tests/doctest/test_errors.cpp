@@ -73,7 +73,7 @@ TEST_SUITE("FDS Error Conditions") {
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Get max key size for this environment
-        const int maxkeysize = te.env->get_max_keysize();
+        const int maxkeysize = te.env.get_max_keysize();
         REQUIRE(maxkeysize > 0);
 
         // Create key that exceeds max size
@@ -99,7 +99,7 @@ TEST_SUITE("FDS Error Conditions") {
         // DUPSORT databases have stricter size limits on data values
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
-        const int maxkeysize = te.env->get_max_keysize();
+        const int maxkeysize = te.env.get_max_keysize();
 
         // In DUPSORT mode, data values are limited similar to keys
         std::vector<char> oversized_data(static_cast<size_t>(maxkeysize) + 1, 'd');

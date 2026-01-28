@@ -323,7 +323,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     REQUIRE(txn.commit() == 0);
 
     fds::stat mst;
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
@@ -371,7 +371,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     CHECK(deleteCount > 0);
 
     // Phase 4: Cursor navigation after deletion
-    REQUIRE(tenv.env->stat(&mst) == 0);
+    REQUIRE(tenv.env.stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::cursor_handle navCursor;
     REQUIRE(txn.cursor_open(tenv.dbi, navCursor) == 0);
