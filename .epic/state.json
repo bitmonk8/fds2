@@ -5770,7 +5770,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-readers",
       "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
       "children": [],
       "verification_criteria": [
@@ -5780,7 +5780,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199299",
-      "updated_at": "2026-01-28T00:14:11.199300"
+      "updated_at": "2026-01-28T04:24:07.178126"
     },
     "7eaf086d-315e-4e19-8f44-abd373516463": {
       "id": "7eaf086d-315e-4e19-8f44-abd373516463",
@@ -6470,5 +6470,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T04:24:06.888762"
+  "updated_at": "2026-01-28T04:24:07.178129"
 }
