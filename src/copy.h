@@ -88,30 +88,3 @@ int ESECT db_cthr_toggle(copy *my, int adjust);
 int ESECT db_cwalk(copy *my, pgno_t *pg, int flags);
 
 } // namespace fds::internal
-
-/*============================================================================
- * Public Copy Function Declarations
- *
- * These functions are also declared in fds.h as part of the public API.
- * They are redeclared here for internal use within the library.
- *============================================================================*/
-
-namespace fds {
-
-// Copy an FDS environment to the specified path.
-// See fds.h for full documentation.
-int db_copy(db *env, const char *path);
-
-// Copy an FDS environment to the specified path, with options.
-// See fds.h for full documentation.
-int db_copy2(db *env, const char *path, unsigned int flags);
-
-// Copy an FDS environment to the specified file descriptor.
-// See fds.h for full documentation.
-int db_copyfd(db *env, HANDLE fd);
-
-// Copy an FDS environment to the specified file descriptor, with options.
-// See fds.h for full documentation.
-int db_copyfd2(db *env, HANDLE fd, unsigned int flags);
-
-} // namespace fds

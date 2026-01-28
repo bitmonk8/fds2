@@ -1685,7 +1685,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-db-freestanding-public",
       "description": "Remove freestanding db_* function declarations from fds.h except db_create",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
       "children": [],
       "verification_criteria": [
@@ -7095,32 +7095,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "7cd44540-2c04-405a-a5eb-4aa7738e28e6",
+  "current_task_id": "d60a6a5f-b05b-4be5-8b0b-7b66aa53e19a",
   "replan_count": 24,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 55,
-      "input_tokens": 379027,
-      "output_tokens": 10989,
+      "sessions": 56,
+      "input_tokens": 385769,
+      "output_tokens": 11122,
       "cached_tokens": 76735,
-      "cost_usd": 0.61221
+      "cost_usd": 0.6196170000000001
     },
     "sonnet": {
-      "sessions": 141,
-      "input_tokens": 5768119,
-      "output_tokens": 838899,
-      "cached_tokens": 117367364,
-      "cost_usd": 79.49796580000003
+      "sessions": 143,
+      "input_tokens": 5846324,
+      "output_tokens": 848882,
+      "cached_tokens": 118595525,
+      "cost_usd": 80.33164835000002
     },
     "opus": {
-      "sessions": 381,
-      "input_tokens": 9275776,
-      "output_tokens": 985418,
-      "cached_tokens": 129025744,
-      "cost_usd": 162.18138750000014
+      "sessions": 382,
+      "input_tokens": 9324433,
+      "output_tokens": 992328,
+      "cached_tokens": 130208449,
+      "cost_usd": 163.26043600000014
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:34:56.484470"
+  "updated_at": "2026-01-28T07:43:38.554262"
 }
