@@ -1496,8 +1496,7 @@
       "children": [
         "b01827de-44d8-4b8b-8130-56fc2a5a63ba",
         "23f6313b-dffc-4991-b3f9-71323c59423b",
-        "cc3df60c-88c6-4e3f-8183-cc511b005e6f",
-        "b1403d46-2308-4b1d-8217-65fda7c6f1b7"
+        "34c3d05b-95f0-4817-b58e-bc123b68dbdb"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1522,23 +1521,6 @@
       "retry_count": 1,
       "created_at": "2026-01-27T17:07:04.213874",
       "updated_at": "2026-01-28T02:59:21.290804"
-    },
-    "cc3df60c-88c6-4e3f-8183-cc511b005e6f": {
-      "id": "cc3df60c-88c6-4e3f-8183-cc511b005e6f",
-      "type": "IMPLEMENTATION",
-      "name": "db-create-to-handle",
-      "description": "Convert db_create to take db_handle& output parameter, update implementation to construct handle from internal db",
-      "status": "PENDING",
-      "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
-      "children": [],
-      "verification_criteria": [
-        "db_create signature takes db_handle& instead of db**",
-        "Code compiles and tests pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-27T17:07:04.213890",
-      "updated_at": "2026-01-27T17:07:04.213891"
     },
     "67842f99-06b2-46c3-b4eb-0bf713599247": {
       "id": "67842f99-06b2-46c3-b4eb-0bf713599247",
@@ -5657,25 +5639,6 @@
       "created_at": "2026-01-28T00:14:11.199175",
       "updated_at": "2026-01-28T02:39:57.811185"
     },
-    "b1403d46-2308-4b1d-8217-65fda7c6f1b7": {
-      "id": "b1403d46-2308-4b1d-8217-65fda7c6f1b7",
-      "type": "IMPLEMENTATION",
-      "name": "db-handle-class-declaration",
-      "description": "Declare db_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
-      "status": "PENDING",
-      "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
-      "children": [],
-      "verification_criteria": [
-        "db_handle class declared in fds.h with private pointer member",
-        "Private constructor from raw pointer with friend declarations",
-        "Constructors and operators implemented in fds.cpp",
-        "Code compiles"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199189",
-      "updated_at": "2026-01-28T00:14:11.199190"
-    },
     "fc43125c-dbe3-4c44-abbd-7c94928501df": {
       "id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
       "type": "GROUP",
@@ -6363,20 +6326,125 @@
       "type": "PLAN",
       "name": "plan-implementation-findings",
       "description": "Plan (after implementation findings)",
-      "status": "FAILED",
+      "status": "COMPLETED",
       "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
       "children": [],
       "verification_criteria": [],
       "documents_produced": false,
-      "retry_count": 0,
+      "retry_count": 1,
       "created_at": "2026-01-28T02:59:21.506794",
-      "updated_at": "2026-01-28T03:00:34.706972",
-      "verification_attempts": 1
+      "updated_at": "2026-01-28T03:03:46.634229",
+      "verification_attempts": 5,
+      "replan_history": [
+        {
+          "assessment": "The db_handle methods task is COMPLETED and the plan-implementation-findings task is RUNNING. The remaining work is to convert db_create to use db_handle& output parameter AND update all call sites in a single atomic task to maintain compilability.",
+          "scope": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
+          "planned_children": [
+            {
+              "name": "db-handle-methods",
+              "type": "IMPLEMENTATION",
+              "description": "Add all db method declarations to db_handle (open, close, sync, copy, copyfd, copy2, copyfd2, stat, info, set_flags, get_flags, get_path, get_fd, set_mapsize, set_max_readers, get_max_readers, set_max_tables, get_max_keysize, set_userctx, get_userctx, reader_list, reader_check, table_close) and implement in fds.cpp forwarding to internal db members",
+              "verification_criteria": [
+                "All db methods declared on db_handle",
+                "Method implementations in fds.cpp forward to internal db members",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "db-create-signature-migration",
+              "type": "IMPLEMENTATION",
+              "description": "Convert db_create to take db_handle& output parameter and update all call sites to use new signature",
+              "verification_criteria": [
+                "db_create signature takes db_handle& instead of db**",
+                "All db_create call sites updated to use db_handle",
+                "No db** output parameters remain for db_create calls",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "Preserving the COMPLETED db-handle-methods task and RUNNING plan-implementation-findings task unchanged. Combining db-create-to-handle and update-db-create-callsites into a single atomic db-create-signature-migration task that changes the signature AND updates all call sites together, ensuring the codebase remains compilable throughout. The db-handle-class-declaration task is dropped because the class was already fully declared in the COMPLETED db-handle-methods task."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The db_handle methods task is COMPLETED and the plan-implementation-findings task is RUNNING. The remaining work is to convert db_create to use db_handle& output parameter and update all call sites. The db-handle-class-declaration task is being dropped because the class was already fully declared as part of the COMPLETED db-handle-methods task (findings confirm 24 methods were implemented). The removal of freestanding functions belongs to the existing remove-public-freestanding GROUP later in the tree.",
+        "scope": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
+        "planned_children": [
+          {
+            "name": "db-handle-methods",
+            "type": "IMPLEMENTATION",
+            "description": "Add all db method declarations to db_handle (open, close, sync, copy, copyfd, copy2, copyfd2, stat, info, set_flags, get_flags, get_path, get_fd, set_mapsize, set_max_readers, get_max_readers, set_max_tables, get_max_keysize, set_userctx, get_userctx, reader_list, reader_check, table_close) and implement in fds.cpp forwarding to internal db members",
+            "verification_criteria": [
+              "All db methods declared on db_handle",
+              "Method implementations in fds.cpp forward to internal db members",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-implementation-findings",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "db-create-to-handle",
+            "type": "IMPLEMENTATION",
+            "description": "Convert db_create to take db_handle& output parameter, update implementation to construct handle from internal db",
+            "verification_criteria": [
+              "db_create signature takes db_handle& instead of db**",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "update-db-create-callsites",
+            "type": "IMPLEMENTATION",
+            "description": "Update all db_create call sites to use new db_handle& signature instead of db** output parameter",
+            "verification_criteria": [
+              "All db_create call sites updated to use db_handle",
+              "No db** output parameters remain for db_create calls",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "Preserving the COMPLETED db-handle-methods task and RUNNING plan-implementation-findings task unchanged. Adding db-create-to-handle and update-db-create-callsites to complete the db_handle public API migration following the established pattern from cursor_handle and txn_handle. The db-handle-class-declaration task is dropped because findings confirm the class was already fully declared in the db-handle-methods implementation. The removal of freestanding db_* functions is handled by the existing remove-db-freestanding-public task in the remove-public-freestanding GROUP later in the task tree."
+      },
+      "last_rejection_reason": "Atomicity violation: The proposed plan separates `db-create-to-handle` (signature change) from `update-db-create-callsites` (call site updates). When `db_create` signature changes from `db**` to `db_handle&`, the codebase will not compile until all call sites are updated. This violates the requirement that each IMPLEMENTATION task must \"Leave the codebase in a compilable state\" and \"Not depend on subsequent tasks to restore a working state.\"\n\nFix: Either (1) combine `db-create-to-handle` and `update-db-create-callsites` into a single task named `db-create-signature-migration` that changes the signature AND updates all call sites together, or (2) expand `db-create-to-handle` to include updating all call sites in its scope and verification criteria, removing the separate call site task."
+    },
+    "34c3d05b-95f0-4817-b58e-bc123b68dbdb": {
+      "id": "34c3d05b-95f0-4817-b58e-bc123b68dbdb",
+      "type": "IMPLEMENTATION",
+      "name": "db-create-signature-migration",
+      "description": "Convert db_create to take db_handle& output parameter and update all call sites to use new signature",
+      "status": "PENDING",
+      "parent_id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
+      "children": [],
+      "verification_criteria": [
+        "db_create signature takes db_handle& instead of db**",
+        "All db_create call sites updated to use db_handle",
+        "No db** output parameters remain for db_create calls",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T03:03:46.634138",
+      "updated_at": "2026-01-28T03:03:46.634140"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
   "current_task_id": "23f6313b-dffc-4991-b3f9-71323c59423b",
-  "replan_count": 17,
+  "replan_count": 18,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6394,13 +6462,13 @@
       "cost_usd": 57.356866100000026
     },
     "opus": {
-      "sessions": 204,
-      "input_tokens": 6421497,
-      "output_tokens": 697912,
-      "cached_tokens": 85190082,
-      "cost_usd": 113.10237250000003
+      "sessions": 214,
+      "input_tokens": 6675560,
+      "output_tokens": 706532,
+      "cached_tokens": 85435663,
+      "cost_usd": 115.18733675000001
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T03:00:34.706975"
+  "updated_at": "2026-01-28T03:03:46.634230"
 }
