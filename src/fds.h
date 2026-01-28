@@ -171,6 +171,13 @@ struct cursor;
 // Handle class forward declarations
 class txn_handle;
 class cursor_handle;
+class db_handle;
+
+// A callback function type used to print a message from the library.
+//   msg - The string to be printed
+//   ctx - An arbitrary context pointer for the callback
+//   Returns: < 0 on failure, >= 0 on success
+typedef int (msg_func)(const char *msg, void *ctx);
 
 // Unix permissions for creating files, or dummy definition for Windows
 #ifdef _MSC_VER
@@ -1052,6 +1059,66 @@ public:
 
 int  cursor_open(txn *txn, tid dbi, cursor_handle& cursor);
 
+// Purpose: Non-owning handle wrapper for db pointers.
+// Public:
+//   Provides member function interface for database operations.
+//   Does not manage database lifetime - use db_create/close for that.
+//   Can be copied freely, compared, and tested for validity.
+class db_handle {
+	db* ptr_ = nullptr;
+
+	// Private constructor - only fds::db can create handles
+	explicit db_handle(db* p) : ptr_(p) {}
+
+	friend struct db;
+	friend int db_create(db **env);
+
+public:
+	// Default constructor creates null handle
+	db_handle() = default;
+
+	// Copy constructor and assignment
+	db_handle(const db_handle&) = default;
+	db_handle& operator=(const db_handle&) = default;
+
+	// Database operations
+	int open(const char *path, unsigned int flags, mode_t mode);
+	void close();
+	int sync(int force);
+	int copy(const char *path);
+	int copyfd(filehandle_t fd);
+	int copy2(const char *path, unsigned int flags);
+	int copyfd2(filehandle_t fd, unsigned int flags);
+	int stat(fds::stat *stat);
+	int info(dbinfo *stat);
+	int set_flags(unsigned int flags, int onoff);
+	int get_flags(unsigned int *flags);
+	int get_path(const char **path);
+	int get_fd(filehandle_t *fd);
+	int set_mapsize(size_t size);
+	int set_max_readers(unsigned int readers);
+	int get_max_readers(unsigned int *readers);
+	int set_max_tables(tid dbs);
+	int get_max_keysize();
+	int set_userctx(void *ctx);
+	void *get_userctx();
+	int set_assert(assert_func *func);
+	int reader_list(msg_func *func, void *ctx);
+	int reader_check(int *dead);
+	void table_close(tid dbi);
+
+	// Comparison operators
+	bool operator==(const db_handle& other) const { return ptr_ == other.ptr_; }
+	bool operator!=(const db_handle& other) const { return ptr_ != other.ptr_; }
+	bool operator<(const db_handle& other) const { return ptr_ < other.ptr_; }
+	bool operator<=(const db_handle& other) const { return ptr_ <= other.ptr_; }
+	bool operator>(const db_handle& other) const { return ptr_ > other.ptr_; }
+	bool operator>=(const db_handle& other) const { return ptr_ >= other.ptr_; }
+
+	// Test for validity
+	explicit operator bool() const { return ptr_ != nullptr; }
+};
+
 // Purpose: Compare two data items according to a particular table's key ordering.
 // Public:
 //   Returns a comparison as if the two data items were keys in the specified table.
@@ -1076,12 +1143,6 @@ int  cmp(txn *txn, tid dbi, const val *a, const val *b);
 //     b   - The second item to compare
 //   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
 int  dcmp(txn *txn, tid dbi, const val *a, const val *b);
-
-// A callback function type used to print a message from the library.
-//   msg - The string to be printed
-//   ctx - An arbitrary context pointer for the callback
-//   Returns: < 0 on failure, >= 0 on success
-typedef int (msg_func)(const char *msg, void *ctx);
 
 // Purpose: Dump the entries in the reader lock table.
 // Public:

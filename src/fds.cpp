@@ -23,6 +23,7 @@
 #include "cursor.h"
 #include "txn.h"
 #include "env.h"
+#include "dbi.h"
 
 namespace fds {
 
@@ -155,6 +156,138 @@ int txn_handle::cmp(tid dbi, const val *a, const val *b) {
 int txn_handle::dcmp(tid dbi, const val *a, const val *b) {
 	if (!ptr_) return EINVAL;
 	return ptr_->dcmp(dbi, a, b);
+}
+
+// db_handle member function implementations
+
+int db_handle::open(const char *path, unsigned int flags, mode_t mode) {
+	if (!ptr_) return EINVAL;
+	return ptr_->open(path, flags, mode);
+}
+
+#ifdef _WIN32
+#pragma push_macro("close")
+#undef close
+#endif
+void db_handle::close() {
+	if (ptr_) {
+		ptr_->close_env();
+		ptr_ = nullptr;
+	}
+}
+#ifdef _WIN32
+#pragma pop_macro("close")
+#endif
+
+int db_handle::sync(int force) {
+	if (!ptr_) return EINVAL;
+	return ptr_->sync(force);
+}
+
+int db_handle::copy(const char *path) {
+	if (!ptr_) return EINVAL;
+	return ptr_->copy(path);
+}
+
+int db_handle::copyfd(filehandle_t fd) {
+	if (!ptr_) return EINVAL;
+	return ptr_->copyfd(fd);
+}
+
+int db_handle::copy2(const char *path, unsigned int flags) {
+	if (!ptr_) return EINVAL;
+	return ptr_->copy2(path, flags);
+}
+
+int db_handle::copyfd2(filehandle_t fd, unsigned int flags) {
+	if (!ptr_) return EINVAL;
+	return ptr_->copyfd2(fd, flags);
+}
+
+int db_handle::stat(fds::stat *stat) {
+	if (!ptr_) return EINVAL;
+	return ptr_->stat(stat);
+}
+
+int db_handle::info(dbinfo *stat) {
+	if (!ptr_) return EINVAL;
+	return ptr_->info(stat);
+}
+
+int db_handle::set_flags(unsigned int flags, int onoff) {
+	if (!ptr_) return EINVAL;
+	return ptr_->set_flags(flags, onoff);
+}
+
+int db_handle::get_flags(unsigned int *flags) {
+	if (!ptr_) return EINVAL;
+	return ptr_->get_flags(flags);
+}
+
+int db_handle::get_path(const char **path) {
+	if (!ptr_) return EINVAL;
+	return ptr_->get_path(path);
+}
+
+int db_handle::get_fd(filehandle_t *fd) {
+	if (!ptr_) return EINVAL;
+	return ptr_->get_fd(fd);
+}
+
+int db_handle::set_mapsize(size_t size) {
+	if (!ptr_) return EINVAL;
+	return ptr_->set_mapsize(size);
+}
+
+int db_handle::set_max_readers(unsigned int readers) {
+	if (!ptr_) return EINVAL;
+	return ptr_->set_max_readers(readers);
+}
+
+int db_handle::get_max_readers(unsigned int *readers) {
+	if (!ptr_) return EINVAL;
+	return ptr_->get_max_readers(readers);
+}
+
+int db_handle::set_max_tables(tid dbs) {
+	if (!ptr_) return EINVAL;
+	return ptr_->set_max_tables(dbs);
+}
+
+int db_handle::get_max_keysize() {
+	if (!ptr_) return 0;
+	return ptr_->get_max_keysize();
+}
+
+int db_handle::set_userctx(void *ctx) {
+	if (!ptr_) return EINVAL;
+	return ptr_->set_userctx(ctx);
+}
+
+void *db_handle::get_userctx() {
+	if (!ptr_) return nullptr;
+	return ptr_->get_userctx();
+}
+
+int db_handle::set_assert(assert_func *func) {
+	if (!ptr_) return EINVAL;
+	return ptr_->set_assert(func);
+}
+
+int db_handle::reader_list(msg_func *func, void *ctx) {
+	if (!ptr_) return EINVAL;
+	return fds::reader_list(ptr_, func, ctx);
+}
+
+int db_handle::reader_check(int *dead) {
+	if (!ptr_) return EINVAL;
+	return fds::reader_check(ptr_, dead);
+}
+
+void db_handle::table_close(tid dbi) {
+	if (ptr_) {
+		fds::table_close(ptr_, dbi);
+	}
 }
 
 // Transaction operation wrappers - forward to txn member functions
