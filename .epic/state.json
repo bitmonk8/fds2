@@ -5759,7 +5759,9 @@
         "2bc1166b-78e2-4995-a820-b2b39e208b13",
         "3a41c47a-120f-464c-acec-c7f15e2ee387",
         "efe3a63a-6c8f-4e24-a610-6fd58d3baa0e",
-        "1c696026-1c3e-4036-a03c-091d8ed5c0b7"
+        "1c696026-1c3e-4036-a03c-091d8ed5c0b7",
+        "7f639e0d-ac8d-4a07-b8bb-859ebf2e0ebd",
+        "de7ac57f-1e2e-45dd-b26b-88908bd7e4fa"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -6765,19 +6767,158 @@
       "type": "PLAN",
       "name": "plan-verified-test-updates",
       "description": "Plan test file updates based on exploration findings",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
       "children": [],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T04:45:49.754361",
-      "updated_at": "2026-01-28T04:45:49.754361"
+      "updated_at": "2026-01-28T04:48:23.070689",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The exploration found that tests/doctest/dupsort.cpp and tests/doctest/compare.cpp don't exist - the actual files are test_dupsort.cpp and test_comparison.cpp, both requiring migration from freestanding function calls with .internal_ptr() to member function syntax. The update-tests-features group needs to complete with implementation tasks for these correctly-named files.",
+          "scope": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+          "planned_children": [
+            {
+              "name": "update-tests-readers",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
+              "verification_criteria": [
+                "Test file uses handle types and member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "update-tests-copy",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/copy.cpp to use handle types and member function syntax",
+              "verification_criteria": [
+                "Test file uses handle types and member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "update-tests-stat",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/stat.cpp to use handle types and member function syntax",
+              "verification_criteria": [
+                "Test file uses handle types and member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-tests-flags",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/flags.cpp to use handle types and member function syntax",
+              "verification_criteria": [
+                "Test file uses handle types and member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "explore-actual-test-files",
+              "type": "EXPLORE",
+              "description": "Verify which test files in tests/doctest/ actually exist before creating more implementation tasks for dupsort.cpp and compare.cpp",
+              "verification_criteria": [
+                "List of actual test files in tests/doctest/ documented",
+                "Files requiring migration identified"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-verified-test-updates",
+              "type": "PLAN",
+              "description": "Plan test file updates based on exploration findings",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-test-dupsort",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/test_dupsort.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
+              "verification_criteria": [
+                "No .internal_ptr() calls remain in test_dupsort.cpp",
+                "All freestanding function calls converted to member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "update-test-comparison",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/test_comparison.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
+              "verification_criteria": [
+                "No .internal_ptr() calls remain in test_comparison.cpp",
+                "All freestanding function calls converted to member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The exploration confirmed test_dupsort.cpp and test_comparison.cpp exist and need migration (31 and 38 .internal_ptr() calls respectively). These tasks use the correct file names discovered during exploration. The completed tasks are preserved unchanged, and two new implementation tasks target the actual files that require conversion from the intermediate pattern (handle types with freestanding function calls) to pure member function syntax."
+        }
+      ]
+    },
+    "7f639e0d-ac8d-4a07-b8bb-859ebf2e0ebd": {
+      "id": "7f639e0d-ac8d-4a07-b8bb-859ebf2e0ebd",
+      "type": "IMPLEMENTATION",
+      "name": "update-test-dupsort",
+      "description": "Update tests/doctest/test_dupsort.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "No .internal_ptr() calls remain in test_dupsort.cpp",
+        "All freestanding function calls converted to member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T04:48:23.070570",
+      "updated_at": "2026-01-28T04:48:23.070572"
+    },
+    "de7ac57f-1e2e-45dd-b26b-88908bd7e4fa": {
+      "id": "de7ac57f-1e2e-45dd-b26b-88908bd7e4fa",
+      "type": "IMPLEMENTATION",
+      "name": "update-test-comparison",
+      "description": "Update tests/doctest/test_comparison.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
+      "status": "PENDING",
+      "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
+      "children": [],
+      "verification_criteria": [
+        "No .internal_ptr() calls remain in test_comparison.cpp",
+        "All freestanding function calls converted to member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T04:48:23.070599",
+      "updated_at": "2026-01-28T04:48:23.070600"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "efe3a63a-6c8f-4e24-a610-6fd58d3baa0e",
-  "replan_count": 20,
+  "current_task_id": "1c696026-1c3e-4036-a03c-091d8ed5c0b7",
+  "replan_count": 21,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6795,13 +6936,13 @@
       "cost_usd": 69.51189070000002
     },
     "opus": {
-      "sessions": 244,
-      "input_tokens": 7555098,
-      "output_tokens": 784952,
-      "cached_tokens": 97941703,
-      "cost_usd": 129.56344650000003
+      "sessions": 247,
+      "input_tokens": 7622256,
+      "output_tokens": 787456,
+      "cached_tokens": 98006483,
+      "cost_usd": 130.10855100000003
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T04:47:27.689295"
+  "updated_at": "2026-01-28T04:48:23.070691"
 }
