@@ -1388,6 +1388,7 @@
         "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
         "0a55816f-0fd6-4153-be08-6185f5a94a1a",
         "35374484-fad9-4662-80d7-3270464c3226",
+        "02149552-e144-4b5f-8233-5a8f37414932",
         "d94b31ca-2ba4-4218-9ce4-563114bc62c1"
       ],
       "verification_criteria": [],
@@ -1418,7 +1419,7 @@
       "id": "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
       "type": "IMPLEMENTATION",
       "name": "cursor-open-to-handle",
-      "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to construct handle from internal cursor",
+      "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to constructhandle from internal cursor",
       "status": "COMPLETED",
       "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
       "children": [],
@@ -1429,7 +1430,7 @@
       "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213776",
-      "updated_at": "2026-01-28T01:11:28.048998"
+      "updated_at": "2026-01-28T01:23:35.405697"
     },
     "464ef3bd-d3c8-4a59-83d2-9d23e3729743": {
       "id": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
@@ -6135,11 +6136,159 @@
       "retry_count": 0,
       "created_at": "2026-01-28T01:12:34.765908",
       "updated_at": "2026-01-28T01:12:34.765909"
+    },
+    "02149552-e144-4b5f-8233-5a8f37414932": {
+      "id": "02149552-e144-4b5f-8233-5a8f37414932",
+      "type": "PLAN",
+      "name": "plan-implementation-findings-2",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T01:20:31.561985",
+      "updated_at": "2026-01-28T01:23:35.405772",
+      "verification_attempts": 3,
+      "replan_history": [
+        {
+          "assessment": "The cursor_open call site migration is complete (task 35374484 was already done by commit 0470186). The cursor-handle-methods task is COMPLETED and must be preserved unchanged. The remaining work is the remove-cursor-raw-pointer-public-api task which will complete the cursor handle migration by removing old freestanding cursor_* declarations from fds.h.",
+          "scope": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+          "planned_children": [
+            {
+              "name": "cursor-handle-methods",
+              "type": "IMPLEMENTATION",
+              "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
+              "verification_criteria": [
+                "All cursor methods declared on cursor_handle",
+                "Method implementations in fds.cpp forward to internal cursor members",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-open-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to constructhandle from internal cursor",
+              "verification_criteria": [
+                "cursor_open signature takes cursor_handle& instead of cursor**",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-cursor-open-callsites",
+              "type": "IMPLEMENTATION",
+              "description": "Update all cursor_open call sites to use new cursor_handle& signature instead of cursor** output parameter",
+              "verification_criteria": [
+                "All cursor_open call sites updated to use cursor_handle",
+                "No cursor** output parameters remain for cursor_open calls",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "remove-cursor-raw-pointer-public-api",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
+              "verification_criteria": [
+                "No cursor* parameters in public API declarations in fds.h",
+                "Only cursor_open remains as freestanding function",
+                "All cursor operations are methods on cursor_handle",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "All five preceding tasks (cursor-handle-methods, cursor-open-to-handle, plan-implementation-findings, update-cursor-open-callsites, plan-implementation-findings-2) are already COMPLETED or RUNNING and must be preserved unchanged per rule 3. The rejection feedback about splitting cursor-handle-methods into 8 tasks is not applicable because that task is already COMPLETED - we cannot modify completed tasks. The only remaining PENDING task is remove-cursor-raw-pointer-public-api which is appropriately atomic."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The cursor_open call site migration is complete (task 35374484 was already done by commit 0470186). The remaining work is to remove the old cursor raw pointer public API from fds.h. Previous plan was rejected because cursor-handle-methods bundled 8 independent methods that should be split.",
+        "scope": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+        "planned_children": [
+          {
+            "name": "cursor-handle-methods",
+            "type": "IMPLEMENTATION",
+            "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
+            "verification_criteria": [
+              "All cursor methods declared on cursor_handle",
+              "Method implementations in fds.cpp forward to internal cursor members",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "cursor-open-to-handle",
+            "type": "IMPLEMENTATION",
+            "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to construct handle from internal cursor",
+            "verification_criteria": [
+              "cursor_open signature takes cursor_handle& instead of cursor**",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-implementation-findings",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "update-cursor-open-callsites",
+            "type": "IMPLEMENTATION",
+            "description": "Update all cursor_open call sites to use new cursor_handle& signature instead of cursor** output parameter",
+            "verification_criteria": [
+              "All cursor_open call sites updated to use cursor_handle",
+              "No cursor** output parameters remain for cursor_open calls",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-implementation-findings-2",
+            "type": "PLAN",
+            "description": "Plan (after implementation findings)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "remove-cursor-raw-pointer-public-api",
+            "type": "IMPLEMENTATION",
+            "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
+            "verification_criteria": [
+              "No cursor* parameters in public API declarations in fds.h",
+              "Only cursor_open remains as freestanding function",
+              "All cursor operations are methods on cursor_handle",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "The first four tasks are COMPLETED and must be preserved unchanged. The current running PLAN task (plan-implementation-findings-2) must be preserved. The remaining work is the remove-cursor-raw-pointer-public-api task which will complete the cursor handle migration by removing old freestanding cursor_* declarations from fds.h."
+      },
+      "last_rejection_reason": "The plan has one significant granularity issue: 'cursor-handle-methods' bundles 8 independent method additions (get, put, del, count, close, renew, txn, tid) into a single task. Each method is a declaration+implementation pair that can be added independently while maintaining compilation/test/lint. The other IMPLEMENTATION tasks are appropriately atomic.\n\nIssues:\n- cursor-handle-methods: This task bundles 8 independent cursor methods (get, put, del, count, close, renew, txn, tid) into a single task. Each method consists of a header declaration + cpp implementation that can be added independently. Adding cursor_get() does not depend on cursor_put() being present - each compiles/tests/lints on its own. -> Split into individual method tasks: 'cursor-handle-get-method', 'cursor-handle-put-method', 'cursor-handle-del-method', 'cursor-handle-count-method', 'cursor-handle-close-method', 'cursor-handle-renew-method', 'cursor-handle-txn-method', 'cursor-handle-tid-method'. Each task adds one method declaration to cursor_handle and its implementation in fds.cpp."
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "35374484-fad9-4662-80d7-3270464c3226",
-  "replan_count": 15,
+  "current_task_id": "02149552-e144-4b5f-8233-5a8f37414932",
+  "replan_count": 16,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6157,13 +6306,13 @@
       "cost_usd": 48.84279310000003
     },
     "opus": {
-      "sessions": 176,
-      "input_tokens": 5313453,
-      "output_tokens": 640640,
-      "cached_tokens": 74366137,
-      "cost_usd": 91.9667805
+      "sessions": 185,
+      "input_tokens": 5507752,
+      "output_tokens": 647857,
+      "cached_tokens": 74558139,
+      "cost_usd": 93.546877
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T01:20:31.341566"
+  "updated_at": "2026-01-28T01:23:35.405774"
 }
