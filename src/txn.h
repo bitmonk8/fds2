@@ -229,6 +229,7 @@ struct txn {
 	void cursors_close(unsigned merge);
 	void dbis_update(int keep);
 	int cursor_shadow(fds::txn *dst);
+	int write_meta();
 };
 
 } // namespace fds

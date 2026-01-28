@@ -1071,21 +1071,19 @@ db_init_meta(fds::db *env, FDS_meta *meta)
 	return rc;
 }
 
-namespace fds::internal {
-
 // Purpose: Persist transaction commit by writing updated meta page to disk.
 // Internal: Called internally at end of txn_commit(). Returns 0 on success, sets FDS_FATAL_ERROR on failure.
 // Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 int
-db_write_meta(fds::txn* txn)
+fds::txn::write_meta()
 {
-	const int toggle = static_cast<int>(txn->mt_txnid & 1);
+	const int toggle = static_cast<int>(mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
-		toggle, txn->mt_dbs[MAIN_TID].md_root));
+		toggle, mt_dbs[MAIN_TID].md_root));
 
-	fds::db* const env = txn->mt_env;
-	const unsigned flags = txn->mt_flags | env->me_flags;
+	fds::db* const env = mt_env;
+	const unsigned flags = mt_flags | env->me_flags;
 	FDS_meta* const mp = env->me_metas[toggle];
 	fds::size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
 	/* Persist any increases of mapsize config */
@@ -1101,7 +1099,7 @@ db_write_meta(fds::txn* txn)
 		 * how stale their view of these values is.
 		 */
 		if (env->me_txns)
-			env->me_txns->mti_txnid = txn->mt_txnid;
+			env->me_txns->mti_txnid = mt_txnid;
 		return 0;
 	};
 
@@ -1113,15 +1111,15 @@ db_write_meta(fds::txn* txn)
 #ifndef _WIN32 /* We don't want to ever use MSYNC/FlushViewOfFile in Windows */
 	if (flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		mp->mm_mapsize = mapsize;
-		mp->mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
-		mp->mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
-		mp->mm_last_pg = txn->mt_next_pgno - 1;
+		mp->mm_dbs[FREE_TID] = mt_dbs[FREE_TID];
+		mp->mm_dbs[MAIN_TID] = mt_dbs[MAIN_TID];
+		mp->mm_last_pg = mt_next_pgno - 1;
 #if (__GNUC__ * 100 + __GNUC_MINOR__ >= 404) && /* TODO: portability */	\
 	!(defined(__i386__) || defined(__x86_64__))
 		/* LY: issue a memory barrier, if not x86. ITS#7969 */
 		__sync_synchronize();
 #endif
-		mp->mm_txnid = txn->mt_txnid;
+		mp->mm_txnid = mt_txnid;
 		if (!(flags & (static_cast<unsigned>(fds::DbFlags::NoMetaSync) | static_cast<unsigned>(fds::DbFlags::NoSync)))) {
 			unsigned meta_size = env->me_psize;
 			int sync_flags = (env->me_flags & static_cast<unsigned>(fds::DbFlags::MapAsync)) ? MS_ASYNC : MS_SYNC;
@@ -1145,10 +1143,10 @@ db_write_meta(fds::txn* txn)
 
 	FDS_meta meta;
 	meta.mm_mapsize = mapsize;
-	meta.mm_dbs[FREE_TID] = txn->mt_dbs[FREE_TID];
-	meta.mm_dbs[MAIN_TID] = txn->mt_dbs[MAIN_TID];
-	meta.mm_last_pg = txn->mt_next_pgno - 1;
-	meta.mm_txnid = txn->mt_txnid;
+	meta.mm_dbs[FREE_TID] = mt_dbs[FREE_TID];
+	meta.mm_dbs[MAIN_TID] = mt_dbs[MAIN_TID];
+	meta.mm_last_pg = mt_next_pgno - 1;
+	meta.mm_txnid = mt_txnid;
 
 	FDS_OFF_T off = offsetof(FDS_meta, mm_mapsize);
 	char* ptr = (char*)&meta + off;
@@ -1210,8 +1208,6 @@ db_write_meta(fds::txn* txn)
 
 	return success_exit();
 }
-
-} // namespace fds::internal (db_write_meta)
 
 // Purpose: Select the active meta page (newest transaction) for read operations.
 // Public: Called at transaction start to get current database snapshot.

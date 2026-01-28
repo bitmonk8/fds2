@@ -354,16 +354,6 @@ int utf8_to_utf16(const char *src, FDS_name *dst, int xtra);
 #endif
 
 /*============================================================================
- * Meta Page Function Declarations
- *============================================================================*/
-
-// Write transaction meta data to commit the transaction.
-// Called by txn_commit.
-// txn: The transaction handle
-// Returns: 0 on success, non-zero on failure
-int db_write_meta(fds::txn *txn);
-
-/*============================================================================
  * Reader Cleanup Function Declarations
  *============================================================================*/
 

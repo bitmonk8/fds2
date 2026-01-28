@@ -908,7 +908,7 @@ txn::commit_inner()
 	}
 
 	{
-		int rc = db_write_meta(this);
+		int rc = write_meta();
 		if (rc) {
 			abort_inner();
 			return rc;
