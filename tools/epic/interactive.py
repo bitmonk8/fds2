@@ -117,7 +117,12 @@ USER'S FEEDBACK:
 Continue the conversation to understand what needs to change. Ask clarifying questions if needed.
 The goal is to refine the requirements until the user is satisfied."""
 
-CAPTURE_FINALIZE = """Based on the conversation, create a requirements document.
+CAPTURE_FINALIZE = """Based on the following conversation, create a requirements document.
+
+CONVERSATION TRANSCRIPT:
+{conversation_transcript}
+
+---
 
 Create a markdown document with this structure:
 1. A descriptive title based on the task
@@ -260,7 +265,9 @@ async def run_interactive_capture(
             return None
 
         # Finalization: generate document
-        doc_content, filename = await _generate_document(document_agent, console)
+        doc_content, filename = await _generate_document(
+            document_agent, console, conversation_history
+        )
         if doc_content is None or filename is None:
             return None
 
@@ -295,7 +302,9 @@ async def run_interactive_capture(
                 return None
 
             # Regenerate document
-            new_doc_content, new_filename = await _generate_document(document_agent, console)
+            new_doc_content, new_filename = await _generate_document(
+                document_agent, console, conversation_history
+            )
             if new_doc_content:
                 doc_content = new_doc_content
                 if new_filename:
@@ -407,20 +416,25 @@ async def _run_conversation_loop(
         )
 
 
-async def _generate_document(agent, console: Console) -> tuple[str | None, str | None]:
+async def _generate_document(
+    agent, console: Console, conversation_history: list[str]
+) -> tuple[str | None, str | None]:
     """Generate requirements document from conversation.
 
     Args:
         agent: Connected agent instance with document generation output format
         console: Rich console for output
+        conversation_history: List of conversation entries (e.g., "Agent: ...", "User: ...")
 
     Returns:
         Tuple of (doc_content, filename), both may be None on failure
     """
     console.print()
+    conversation_transcript = "\n".join(conversation_history)
+    prompt = CAPTURE_FINALIZE.format(conversation_transcript=conversation_transcript)
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
-            result = await agent.query(CAPTURE_FINALIZE)
+            result = await agent.query(prompt)
         except Exception as e:
             console.print(f"[red]Agent error: {e}[/red]")
             return None, None
