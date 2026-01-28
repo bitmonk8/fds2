@@ -518,7 +518,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-public-documentation",
       "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -529,7 +529,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:50:46.806526",
-      "updated_at": "2026-01-29T00:17:31.460261"
+      "updated_at": "2026-01-29T00:26:02.253150"
     },
     "4834aa65-e895-4643-ab0f-89f06d125a3b": {
       "id": "4834aa65-e895-4643-ab0f-89f06d125a3b",
@@ -1282,5 +1282,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:26:01.946455"
+  "updated_at": "2026-01-29T00:26:02.253153"
 }
