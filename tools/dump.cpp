@@ -21,6 +21,12 @@
 #include "fds.h"
 #include "env.h"
 
+// On Windows, platform.h defines close(fd) as a macro for CloseHandle.
+// This conflicts with cursor_handle::close() calls. Undef it.
+#ifdef close
+#undef close
+#endif
+
 #ifdef _WIN32
 static char *compat_strerror(int errnum) {
 	static char buf[256];
@@ -139,12 +145,12 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 	printf("db_pagesize=%d\n", ms.ms_psize);
 	printf("HEADER=END\n");
 
-	fds::cursor *mc = nullptr;
-	rc = fds::cursor_open(txn, dbi, &mc);
+	fds::cursor_handle mc;
+	rc = fds::cursor_open(txn, dbi, mc);
 	if (rc) return rc;
 
 	fds::val key, data;
-	while ((rc = fds::cursor_get(mc, &key, &data, fds::CursorOp::Next) == 0)) {
+	while ((rc = mc.get(&key, &data, fds::CursorOp::Next) == 0)) {
 		if (gotsig) {
 			rc = EINTR;
 			break;
@@ -278,16 +284,16 @@ int main(int argc, char *argv[])
 	}
 
 	if (alldbs) {
-		fds::cursor *cursor = nullptr;
+		fds::cursor_handle cursor;
 		fds::val key;
 		int count = 0;
 
-		rc = fds::cursor_open(txn, dbi, &cursor);
+		rc = fds::cursor_open(txn, dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		while ((rc = fds::cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
+		while ((rc = cursor.get(&key, nullptr, fds::CursorOp::NextNodup)) == 0) {
 			char *str;
 			fds::tid db2;
 			if (memchr(key.mv_data, '\0', key.mv_size))
@@ -311,7 +317,7 @@ int main(int argc, char *argv[])
 			free(str);
 			if (rc) continue;
 		}
-		fds::cursor_close(cursor);
+		cursor.close();
 		if (!count) {
 			fprintf(stderr, "%s: %s does not contain multiple databases\n", prog, envname);
 			rc = static_cast<int>(fds::Error::NotFound);

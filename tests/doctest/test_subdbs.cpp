@@ -126,20 +126,20 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val key{};
     fds::val data{};
     int entry_count = 0;
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         entry_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 100);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -165,24 +165,24 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     // Start from end (CursorOp::Last) and navigate backwards
     fds::val key{};
     fds::val data{};
-    const int lastRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Last);
+    const int lastRc = cursor.get(&key, &data, fds::CursorOp::Last);
     REQUIRE(lastRc == 0);
 
     int entry_count = 1;  // Count the LAST entry
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Prev)) == 0) {
         entry_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 50);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -333,7 +333,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
     TestEnv tenv(test_utils::DEFAULT_MAX_DBS, static_cast<unsigned>(fds::DbFlags::FixedMap),
                  test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
-    fds::cursor *cursor = nullptr;
+    fds::cursor_handle cursor;
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -375,17 +375,17 @@ TEST_CASE("Full mtest2.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int read_count = 0;
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     // Phase 3: Random deletion
@@ -412,28 +412,28 @@ TEST_CASE("Full mtest2.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     // Forward (CursorOp::Next)
     fds::val navKey{};
     fds::val navData{};
     int forward_count = 0;
-    while ((rc = fds::cursor_get(cursor, &navKey, &navData, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&navKey, &navData, fds::CursorOp::Next)) == 0) {
         forward_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     // Backward (CursorOp::Prev) - start from last entry
-    const int lastRc = fds::cursor_get(cursor, &navKey, &navData, fds::CursorOp::Last);
+    const int lastRc = cursor.get(&navKey, &navData, fds::CursorOp::Last);
     REQUIRE(lastRc == 0);
     int backward_count = 1;  // Count the LAST entry
-    while ((rc = fds::cursor_get(cursor, &navKey, &navData, fds::CursorOp::Prev)) == 0) {
+    while ((rc = cursor.get(&navKey, &navData, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(forward_count == backward_count);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     free(values);

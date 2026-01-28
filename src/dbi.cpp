@@ -459,7 +459,7 @@ int table_drop(txn *txn, tid dbi, int del)
 		return static_cast<int>(fds::Error::BadDbi);
 
 	fds::cursor *mc = nullptr;
-	int rc = cursor_open(txn, dbi, &mc);
+	int rc = fds::internal::cursor_open_raw(txn, dbi, &mc);
 	if (rc)
 		return rc;
 

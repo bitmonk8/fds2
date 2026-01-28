@@ -379,7 +379,7 @@ int main(int argc, char *argv[])
 	char *const envname = argv[optind];
 	fds::db *env = nullptr;
 	fds::txn *txn = nullptr;
-	fds::cursor *mc = nullptr;
+	fds::cursor_handle mc;
 	fds::tid dbi = 0;
 	fds::val prevk;
 
@@ -440,7 +440,7 @@ int main(int argc, char *argv[])
 				fds::set_dupsort(txn, dbi, greater);
 		}
 
-		rc = fds::cursor_open(txn, dbi, &mc);
+		rc = fds::cursor_open(txn, dbi, mc);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -470,7 +470,7 @@ int main(int argc, char *argv[])
 			} else {
 				appflag = 0;
 			}
-			rc = fds::cursor_put(mc, &key, &data, putflags|appflag);
+			rc = mc.put(&key, &data, putflags|appflag);
 			if (rc == static_cast<int>(fds::Error::KeyExist) && putflags)
 				continue;
 			if (rc) {
@@ -490,14 +490,14 @@ int main(int argc, char *argv[])
 					fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 					goto env_close;
 				}
-				rc = fds::cursor_open(txn, dbi, &mc);
+				rc = fds::cursor_open(txn, dbi, mc);
 				if (rc) {
 					fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 					goto txn_abort;
 				}
 				if (append) {
 					fds::val k, d;
-					fds::cursor_get(mc, &k, &d, fds::CursorOp::Last);
+					mc.get(&k, &d, fds::CursorOp::Last);
 					memcpy(prevk.mv_data, k.mv_data, k.mv_size);
 					prevk.mv_size = k.mv_size;
 				}

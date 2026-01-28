@@ -193,8 +193,8 @@ TEST_SUITE("FDS Error Conditions") {
         const int readBeginRc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn);
         REQUIRE(readBeginRc == 0);
 
-        fds::cursor* cursor = nullptr;
-        const int cursorOpenRc = fds::cursor_open(read_txn, te.dbi, &cursor);
+        fds::cursor_handle cursor;
+        const int cursorOpenRc = fds::cursor_open(read_txn, te.dbi, cursor);
         REQUIRE(cursorOpenRc == 0);
 
         // Reset the transaction
@@ -202,10 +202,10 @@ TEST_SUITE("FDS Error Conditions") {
 
         // Cursor operations on reset transaction should fail
         fds::val out_key{}, out_val{};
-        const int cursorGetRc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::First);
+        const int cursorGetRc = cursor.get(&out_key, &out_val, fds::CursorOp::First);
         CHECK(cursorGetRc == static_cast<int>(fds::Error::BadTxn));
 
-        fds::cursor_close(cursor);
+        cursor.close();
         fds::txn_abort(read_txn);
     }
 

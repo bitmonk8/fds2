@@ -16,6 +16,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <BaseTsd.h>
+// Undefine Windows 'close' macro which conflicts with cursor_handle::close()
+#ifdef close
+#undef close
+#endif
 typedef SSIZE_T ssize_t;
 
 static char *optarg = nullptr;

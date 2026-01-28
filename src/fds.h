@@ -946,6 +946,7 @@ class cursor_handle {
 	explicit cursor_handle(cursor* p) : ptr_(p) {}
 
 	friend struct cursor;
+	friend int cursor_open(txn *txn, tid dbi, cursor_handle& cursor);
 
 public:
 	// Default constructor creates null handle
@@ -984,7 +985,7 @@ public:
 	explicit operator bool() const { return ptr_ != nullptr; }
 };
 
-int  cursor_open(txn *txn, tid dbi, cursor **cursor);
+int  cursor_open(txn *txn, tid dbi, cursor_handle& cursor);
 
 // Purpose: Close a cursor handle.
 // Public:
@@ -1297,5 +1298,16 @@ constexpr CopyFlags& operator^=(CopyFlags& a, CopyFlags b) noexcept {
 }
 
 } // namespace fds
+
+// On Windows, <io.h> defines 'close' as a macro (mapping to _close).
+// This conflicts with cursor_handle::close() calls in user code.
+// We undef it here so user code that includes fds.h can call cursor.close().
+// Note: This must be at the END of fds.h, after all internal headers that
+// might include <io.h> have been processed.
+#ifdef _WIN32
+#ifdef close
+#undef close
+#endif
+#endif
 
 #endif /* _FDS_H_ */

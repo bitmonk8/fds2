@@ -115,20 +115,20 @@ TEST_CASE("Sorted duplicate ordering") {
 
     // Verify they come out in sorted order
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     const char *expected[] = {"apple", "banana", "mango", "zebra"};
     int idx = 0;
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         CHECK(strcmp(static_cast<char *>(data.mv_data), expected[idx]) == 0);
         idx++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(idx == 4);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -171,21 +171,21 @@ TEST_CASE("Deletion with key+data specification") {
 
     // Verify data2 is gone but data1 and data3 remain
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
-    int rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::First);
+    int rc = cursor.get(&key, &data, fds::CursorOp::First);
     REQUIRE(rc == 0);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data1") == 0);
 
-    rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+    rc = cursor.get(&key, &data, fds::CursorOp::Next);
     REQUIRE(rc == 0);
     CHECK(strcmp(static_cast<char *>(data.mv_data), "data3") == 0);
 
-    rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+    rc = cursor.get(&key, &data, fds::CursorOp::Next);
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -252,28 +252,28 @@ TEST_CASE("Cursor navigation in DUPSORT database") {
 
     // Navigate with CursorOp::Next (iterates all key+data pairs)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int total_count = 0;
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         total_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(total_count == 12);  // 3 keys * 4 data values
 
     // Navigate backward with CursorOp::Prev
-    rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Last);
+    rc = cursor.get(&key, &data, fds::CursorOp::Last);
     REQUIRE(rc == 0);
     int backward_count = 1;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(backward_count == 12);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -327,18 +327,18 @@ TEST_CASE("Full mtest3.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int read_count = 0;
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     // Phase 3: Random deletion with key+data specification
@@ -374,13 +374,13 @@ TEST_CASE("Full mtest3.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *navCursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &navCursor) == 0);
+    fds::cursor_handle navCursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, navCursor) == 0);
 
     // Forward (CursorOp::Next)
     int forward_count = 0;
     int navRc = 0;
-    while ((navRc = fds::cursor_get(navCursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((navRc = navCursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         forward_count++;
     }
     CHECK(navRc == static_cast<int>(fds::Error::NotFound));
@@ -388,7 +388,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
 
     // Backward (CursorOp::Prev)
     int backward_count = 0;
-    while ((navRc = fds::cursor_get(navCursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((navRc = navCursor.get(&key, &data, fds::CursorOp::Prev)) == 0) {
         backward_count++;
     }
     CHECK(navRc == static_cast<int>(fds::Error::NotFound));
@@ -396,7 +396,7 @@ TEST_CASE("Full mtest3.c workflow replication") {
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
-    fds::cursor_close(navCursor);
+    navCursor.close();
     fds::txn_abort(txn);
 
     free(values);

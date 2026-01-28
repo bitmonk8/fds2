@@ -18,6 +18,12 @@
 #include "fds.h"
 #include "env.h"
 
+// On Windows, platform.h defines close(fd) as a macro for CloseHandle.
+// This conflicts with cursor_handle::close() calls. Undef it.
+#ifdef close
+#undef close
+#endif
+
 #define Z	FDS_FMT_Z
 #define Yu	FDS_PRIy(u)
 
@@ -167,8 +173,8 @@ int main(int argc, char *argv[])
 		fds::size_t pages = 0;
 
 		printf("Freelist Status\n");
-		fds::cursor *cursor = nullptr;
-		rc = fds::cursor_open(txn, dbi, &cursor);
+		fds::cursor_handle cursor;
+		rc = fds::cursor_open(txn, dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -179,7 +185,7 @@ int main(int argc, char *argv[])
 			goto txn_abort;
 		}
 		prstat(&mst);
-		while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+		while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
 			fds::size_t *iptr = static_cast<fds::size_t *>(data.mv_data);
 			pages += *iptr;
 			if (freinfo > 1) {
@@ -211,7 +217,7 @@ int main(int argc, char *argv[])
 				}
 			}
 		}
-		fds::cursor_close(cursor);
+		cursor.close();
 		printf("  Free pages: %" Yu "\n", pages);
 	}
 
@@ -231,13 +237,13 @@ int main(int argc, char *argv[])
 
 	if (alldbs) {
 		fds::val key;
-		fds::cursor *cursor = nullptr;
-		rc = fds::cursor_open(txn, dbi, &cursor);
+		fds::cursor_handle cursor;
+		rc = fds::cursor_open(txn, dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		while ((rc = fds::cursor_get(cursor, &key, nullptr, fds::CursorOp::NextNodup)) == 0) {
+		while ((rc = cursor.get(&key, nullptr, fds::CursorOp::NextNodup)) == 0) {
 			if (memchr(key.mv_data, '\0', key.mv_size))
 				continue;
 			char *const str = static_cast<char *>(malloc(key.mv_size+1));
@@ -257,7 +263,7 @@ int main(int argc, char *argv[])
 			prstat(&mst);
 			fds::table_close(env, subDb);
 		}
-		fds::cursor_close(cursor);
+		cursor.close();
 	}
 
 	if (rc == static_cast<int>(fds::Error::NotFound))

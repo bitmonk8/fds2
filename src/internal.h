@@ -30,6 +30,10 @@
 #ifdef _WIN32
 #include <malloc.h>
 #include <windows.h>
+// Undefine Windows 'close' macro which conflicts with cursor_handle::close()
+#ifdef close
+#undef close
+#endif
 #include <cwchar>				/* get wcscpy() */
 // Platform wrapper for string duplication - maps to _strdup on Windows
 #define fds_strdup _strdup

@@ -1733,35 +1733,38 @@ cursor_init(fds::cursor *mc, fds::txn *txn, fds::tid dbi, FDS_xcursor *mx)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
-// Purpose: Allocate and initialize cursor for database access
-// Public: Returns 0 on success with *ret set, EINVAL, ENOMEM, or fds::Error::BadTxn
+// Purpose: Internal helper to allocate and initialize cursor (raw pointer version)
 // Internal: Allocates cursor+xcursor together; links into txn->mt_cursors for write txns
+// Returns: 0 on success with *ret set, EINVAL, ENOMEM, or fds::Error::BadTxn
 int
-cursor_open(txn *txn, tid dbi, cursor **ret)
+cursor_open_raw(txn *txn, tid dbi, cursor **ret)
 {
 	cursor *mc;
 	size_t size = sizeof(cursor);
 
-	if (!ret || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
+	if (!ret)
 		return EINVAL;
 
-	if (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
-		return static_cast<int>(Error::BadTxn);
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
+		return EINVAL;
 
-	if (dbi == fds::internal::FREE_TID && !fds::internal::F_ISSET(txn->mt_flags, static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)))
+	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+		return static_cast<int>(fds::Error::BadTxn);
+
+	if (dbi == FREE_TID && !F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 		return EINVAL;
 
 	if (txn->mt_dbs[dbi].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort))
-		size += sizeof(fds::internal::FDS_xcursor);
+		size += sizeof(FDS_xcursor);
 
 	if ((mc = (cursor *)malloc(size)) != nullptr) {
-		fds::internal::cursor_init(mc, txn, dbi, (fds::internal::FDS_xcursor *)(mc + 1));
+		cursor_init(mc, txn, dbi, (FDS_xcursor *)(mc + 1));
 		if (txn->mt_cursors) {
 			mc->mc_next = txn->mt_cursors[dbi];
 			txn->mt_cursors[dbi] = mc;
-			mc->mc_flags |= fds::internal::CursorFlags::Untrack;
+			mc->mc_flags |= CursorFlags::Untrack;
 		}
 	} else {
 		return ENOMEM;
@@ -1770,7 +1773,25 @@ cursor_open(txn *txn, tid dbi, cursor **ret)
 	FDS_TRACE(("%p, %u = %p", txn, dbi, mc));
 	*ret = mc;
 
-	return static_cast<int>(Error::Success);
+	return static_cast<int>(fds::Error::Success);
+}
+
+} // namespace fds::internal
+
+namespace fds {
+
+// Purpose: Allocate and initialize cursor for database access (public handle-based API)
+// Public: Returns 0 on success with ret set, EINVAL, ENOMEM, or fds::Error::BadTxn
+// Internal: Calls cursor_open_raw and wraps result in cursor_handle
+int
+cursor_open(txn *txn, tid dbi, cursor_handle& ret)
+{
+	cursor *mc = nullptr;
+	int rc = fds::internal::cursor_open_raw(txn, dbi, &mc);
+	if (rc == 0) {
+		ret = cursor_handle(mc);
+	}
+	return rc;
 }
 
 // Purpose: Reuse existing cursor with new read-only transaction

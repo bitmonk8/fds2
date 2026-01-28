@@ -269,15 +269,15 @@ TEST_CASE("fds_cmp matches actual database ordering") {
     // Read in order and verify fds_cmp agrees
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val prev_key = {0, nullptr};
     fds::val key{};
     fds::val val{};
     int count = 0;
 
-    while (fds::cursor_get(cursor, &key, &val, count == 0 ? fds::CursorOp::First : fds::CursorOp::Next)
+    while (cursor.get(&key, &val, count == 0 ? fds::CursorOp::First : fds::CursorOp::Next)
            == 0) {
         if (prev_key.mv_size > 0) {
             // Previous key should be less than current
@@ -289,7 +289,7 @@ TEST_CASE("fds_cmp matches actual database ordering") {
 
     CHECK(count == 5);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -313,15 +313,15 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
     // Read duplicates in order and verify fds_dcmp agrees
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val prev_val = {0, nullptr};
     fds::val k = key;
     fds::val val{};
     int count = 0;
 
-    const int rc = fds::cursor_get(cursor, &k, &val, fds::CursorOp::Set);
+    const int rc = cursor.get(&k, &val, fds::CursorOp::Set);
     REQUIRE(rc == 0);
 
     do {
@@ -331,10 +331,10 @@ TEST_CASE("fds_dcmp matches actual duplicate ordering") {
         }
         prev_val = val;
         count++;
-    } while (fds::cursor_get(cursor, &k, &val, fds::CursorOp::NextDup) == 0);
+    } while (cursor.get(&k, &val, fds::CursorOp::NextDup) == 0);
 
     CHECK(count == 5);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }

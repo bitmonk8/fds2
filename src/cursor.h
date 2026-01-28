@@ -252,6 +252,10 @@ namespace fds::internal {
 // cursor_init is declared in page.h
 // cursor_unref is declared in page.h
 
+// Internal raw-pointer version of cursor_open for library-internal use
+// Used by internal code that needs direct cursor pointer access
+int cursor_open_raw(fds::txn *txn, fds::tid dbi, fds::cursor **cursor);
+
 // cursor_first and cursor_last need to remain as freestanding functions
 // because they are used as function pointers in cursor.cpp (CursorOp::FirstDup/LastDup)
 inline int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data) {

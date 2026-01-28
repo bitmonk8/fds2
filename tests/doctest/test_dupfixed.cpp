@@ -96,12 +96,12 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
 
     // Read with CursorOp::NextMultiple
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     size_t totalRetrieved = 0;
     int cursorRc = 0;
-    while ((cursorRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::NextMultiple)) ==
+    while ((cursorRc = cursor.get(&key, &data, fds::CursorOp::NextMultiple)) ==
            0) {
         // data.mv_size is total size of all values returned
         // Each value is sizeof(dbuf) = 8 bytes
@@ -111,7 +111,7 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     CHECK(cursorRc == static_cast<int>(fds::Error::NotFound));
     CHECK(totalRetrieved == 20);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -241,12 +241,12 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     // Verify remaining entries with cursor navigation
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int forwardCount = 0;
     int forwardRc = 0;
-    while ((forwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((forwardRc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         forwardCount++;
     }
     CHECK(forwardRc == static_cast<int>(fds::Error::NotFound));
@@ -255,7 +255,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     // Navigate backward from end
     int backwardCount = 0;
     int backwardRc = 0;
-    while ((backwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((backwardRc = cursor.get(&key, &data, fds::CursorOp::Prev)) == 0) {
         backwardCount++;
     }
     CHECK(backwardRc == static_cast<int>(fds::Error::NotFound));
@@ -263,7 +263,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     free(values);
@@ -273,7 +273,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Replicate exact sequence from mtest4.c for compatibility verification
     TestEnv tenv;
     fds::txn *txn = nullptr;
-    fds::cursor *cursor = nullptr;
+    fds::cursor_handle cursor;
 
     constexpr int count = 510;
     int *const values = static_cast<int *>(malloc(count * sizeof(int)));
@@ -311,17 +311,17 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     // Phase 2: Read all with cursor (should have one full page of dups)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int readCount = 0;
     int readRc = 0;
-    while ((readRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((readRc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         readCount++;
     }
     CHECK(readRc == static_cast<int>(fds::Error::NotFound));
     CHECK(readCount == count - duplicateCount);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     // Phase 3: Test all 3 branches of split code
@@ -350,11 +350,11 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     // Phase 4: CursorOp::NextMultiple test
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     size_t multipleCount = 0;
     int multipleRc = 0;
-    while ((multipleRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::NextMultiple)) ==
+    while ((multipleRc = cursor.get(&key, &data, fds::CursorOp::NextMultiple)) ==
            0) {
         // data.mv_size contains total size of all values returned
         multipleCount += data.mv_size / sizeof(sval);
@@ -362,7 +362,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     CHECK(multipleRc == static_cast<int>(fds::Error::NotFound));
     CHECK(multipleCount > 0);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     // Phase 5: Random deletion
@@ -393,12 +393,12 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Phase 6: Final cursor navigation
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     // Forward (CursorOp::Next)
     int finalForwardCount = 0;
     int finalForwardRc = 0;
-    while ((finalForwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((finalForwardRc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         finalForwardCount++;
     }
     CHECK(finalForwardRc == static_cast<int>(fds::Error::NotFound));
@@ -407,7 +407,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Backward (CursorOp::Prev)
     int finalBackwardCount = 0;
     int finalBackwardRc = 0;
-    while ((finalBackwardRc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((finalBackwardRc = cursor.get(&key, &data, fds::CursorOp::Prev)) == 0) {
         finalBackwardCount++;
     }
     CHECK(finalBackwardRc == static_cast<int>(fds::Error::NotFound));
@@ -415,7 +415,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Note: forward/backward counts may differ by 1 due to cursor positioning
     // after NOTFOUND
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     free(values);

@@ -78,8 +78,8 @@ TEST_SUITE("FDS Write Flags") {
 
         te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
-        fds::cursor* cursor = nullptr;
-        rc = fds::cursor_open(txn, te.dbi, &cursor);
+        fds::cursor_handle cursor;
+        rc = fds::cursor_open(txn, te.dbi, cursor);
         REQUIRE(rc == 0);
 
         const char* key_str = "cursor_reserve";
@@ -88,14 +88,14 @@ TEST_SUITE("FDS Write Flags") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {data_size, nullptr};
 
-        rc = fds::cursor_put(cursor, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = cursor.put(&key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         REQUIRE(val.mv_data != nullptr);
 
         // Fill reserved space
         memset(val.mv_data, 'C', data_size);
 
-        fds::cursor_close(cursor);
+        cursor.close();
         rc = fds::txn_commit(txn);
         CHECK(rc == 0);
     }
@@ -193,21 +193,21 @@ TEST_SUITE("FDS Write Flags") {
         rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
-        fds::cursor* cursor = nullptr;
-        rc = fds::cursor_open(txn, te.dbi, &cursor);
+        fds::cursor_handle cursor;
+        rc = fds::cursor_open(txn, te.dbi, cursor);
         REQUIRE(rc == 0);
 
         fds::val k = {strlen(key), const_cast<char*>(key)};
         fds::val v{};
-        rc = fds::cursor_get(cursor, &k, &v, fds::CursorOp::Set);
+        rc = cursor.get(&k, &v, fds::CursorOp::Set);
         REQUIRE(rc == 0);
 
         size_t count = 0;
-        const int countRc = fds::cursor_count(cursor, &count);
+        const int countRc = cursor.count(&count);
         CHECK(countRc == 0);
         CHECK(count == 4);
 
-        fds::cursor_close(cursor);
+        cursor.close();
         fds::txn_abort(txn);
     }
 
@@ -313,14 +313,14 @@ TEST_SUITE("FDS Write Flags") {
         val[0].mv_data = data_array;
         val[1].mv_size = NUM_ITEMS;
 
-        fds::cursor* cursor = nullptr;
-        rc = fds::cursor_open(txn, te.dbi, &cursor);
+        fds::cursor_handle cursor;
+        rc = fds::cursor_open(txn, te.dbi, cursor);
         REQUIRE(rc == 0);
 
-        rc = fds::cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
+        rc = cursor.put(&key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
         CHECK(rc == 0);
 
-        fds::cursor_close(cursor);
+        cursor.close();
         rc = fds::txn_commit(txn);
         REQUIRE(rc == 0);
 
@@ -328,21 +328,21 @@ TEST_SUITE("FDS Write Flags") {
         rc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
         REQUIRE(rc == 0);
 
-        rc = fds::cursor_open(txn, te.dbi, &cursor);
+        rc = fds::cursor_open(txn, te.dbi, cursor);
         REQUIRE(rc == 0);
 
         fds::val out_key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val out_val{};
-        rc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::Set);
+        rc = cursor.get(&out_key, &out_val, fds::CursorOp::Set);
         REQUIRE(rc == 0);
 
         size_t count = 0;
-        const int countRc = fds::cursor_count(cursor, &count);
+        const int countRc = cursor.count(&count);
         CHECK(countRc == 0);
         CHECK(count == NUM_ITEMS);
 
         // Verify each item
-        rc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::FirstDup);
+        rc = cursor.get(&out_key, &out_val, fds::CursorOp::FirstDup);
         REQUIRE(rc == 0);
 
         for (size_t i = 0; i < NUM_ITEMS; i++) {
@@ -361,12 +361,12 @@ TEST_SUITE("FDS Write Flags") {
             CHECK(match);
 
             if (i < NUM_ITEMS - 1) {
-                rc = fds::cursor_get(cursor, &out_key, &out_val, fds::CursorOp::NextDup);
+                rc = cursor.get(&out_key, &out_val, fds::CursorOp::NextDup);
                 REQUIRE(rc == 0);
             }
         }
 
-        fds::cursor_close(cursor);
+        cursor.close();
         fds::txn_abort(txn);
     }
 
@@ -391,15 +391,15 @@ TEST_SUITE("FDS Write Flags") {
         val[0].mv_data = data_array;
         val[1].mv_size = 2;
 
-        fds::cursor* cursor = nullptr;
-        rc = fds::cursor_open(txn, te.dbi, &cursor);
+        fds::cursor_handle cursor;
+        rc = fds::cursor_open(txn, te.dbi, cursor);
         REQUIRE(rc == 0);
 
         // WriteFlags::Multiple on non-DupFixed database should fail
-        rc = fds::cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
+        rc = cursor.put(&key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
         CHECK(rc == static_cast<int>(fds::Error::Incompatible));
 
-        fds::cursor_close(cursor);
+        cursor.close();
         fds::txn_abort(txn);
     }
 
@@ -433,14 +433,14 @@ TEST_SUITE("FDS Write Flags") {
             val[0].mv_data = items;
             val[1].mv_size = 10;
 
-            fds::cursor* cursor = nullptr;
-            rc = fds::cursor_open(txn, te.dbi, &cursor);
+            fds::cursor_handle cursor;
+            rc = fds::cursor_open(txn, te.dbi, cursor);
             REQUIRE(rc == 0);
 
-            rc = fds::cursor_put(cursor, &key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
+            rc = cursor.put(&key, val, static_cast<unsigned>(fds::WriteFlags::Multiple));
             CHECK(rc == 0);
 
-            fds::cursor_close(cursor);
+            cursor.close();
         }
 
         rc = fds::txn_commit(txn);

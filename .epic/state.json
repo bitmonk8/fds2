@@ -1417,7 +1417,7 @@
       "type": "IMPLEMENTATION",
       "name": "cursor-open-to-handle",
       "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to construct handle from internal cursor",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
       "children": [],
       "verification_criteria": [
@@ -6045,32 +6045,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "e4db3e4b-9c0f-4e79-bf3e-2fca87ed6090",
+  "current_task_id": "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
   "replan_count": 14,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 28,
-      "input_tokens": 190766,
-      "output_tokens": 5893,
+      "sessions": 29,
+      "input_tokens": 198142,
+      "output_tokens": 6054,
       "cached_tokens": 76735,
-      "cost_usd": 0.34486500000000003
+      "cost_usd": 0.353046
     },
     "sonnet": {
-      "sessions": 69,
-      "input_tokens": 3173306,
-      "output_tokens": 456420,
-      "cached_tokens": 66493908,
-      "cost_usd": 46.83217125000002
+      "sessions": 72,
+      "input_tokens": 3300762,
+      "output_tokens": 471331,
+      "cached_tokens": 68591931,
+      "cost_usd": 48.19300415000003
     },
     "opus": {
-      "sessions": 170,
-      "input_tokens": 4844200,
-      "output_tokens": 544886,
-      "cached_tokens": 56401478,
-      "cost_usd": 75.71088325000001
+      "sessions": 172,
+      "input_tokens": 5216846,
+      "output_tokens": 633822,
+      "cached_tokens": 73720320,
+      "cost_usd": 90.83120125
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T00:32:17.090894"
+  "updated_at": "2026-01-28T01:11:27.732397"
 }

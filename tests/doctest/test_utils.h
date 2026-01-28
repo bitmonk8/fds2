@@ -22,6 +22,10 @@
 #ifdef _WIN32
 #include <direct.h>
 #include <windows.h>
+// Undefine Windows 'close' macro which conflicts with cursor_handle::close()
+#ifdef close
+#undef close
+#endif
 #define rmdir _rmdir
 #define mkdir(path, mode) _mkdir(path)
 #else

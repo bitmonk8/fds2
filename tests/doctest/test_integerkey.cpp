@@ -17,11 +17,11 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     TestEnv tenv;
     fds::txn *txn = nullptr;
-    fds::cursor *cursor = nullptr;
+    fds::cursor_handle cursor;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
     tenv.open_dbi(txn, "id6", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::stat mst{};
     REQUIRE(fds::table_stat(txn, tenv.dbi, &mst) == 0);
@@ -39,7 +39,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds::cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int rc = cursor.put(&key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -48,7 +48,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 4;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds::cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int rc = cursor.put(&key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
@@ -57,18 +57,18 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
         kval = i * 5 + 1;
         snprintf(sval, mst.ms_psize / 4, "%08lx", kval);
         data = sdata;
-        const int rc = fds::cursor_put(cursor, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int rc = cursor.put(&key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::KeyExist)));
     }
 
     // Verify all entries via cursor iteration
-    REQUIRE(fds::cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
+    REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
 
     int count = 1;
     long prev_key = *static_cast<long *>(key.mv_data);
 
     int rc = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         const long curr_key = *static_cast<long *>(key.mv_data);
         CHECK(curr_key > prev_key);  // Keys must be in ascending order
         prev_key = curr_key;
@@ -77,7 +77,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(count == 36);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     REQUIRE(fds::txn_commit(txn) == 0);
 
     free(sval);
@@ -105,22 +105,22 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     }
 
     // Verify sort order is numeric: 1, 2, 3, 10, 20
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     const long expected[] = {1, 2, 3, 10, 20};
     int idx = 0;
 
-    int rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::First);
+    int rc = cursor.get(&key, &data, fds::CursorOp::First);
     while (rc == 0) {
         REQUIRE(idx < 5);
         const long got = *static_cast<long *>(key.mv_data);
         CHECK(got == expected[idx]);
         idx++;
-        rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+        rc = cursor.get(&key, &data, fds::CursorOp::Next);
     }
     CHECK(idx == 5);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }

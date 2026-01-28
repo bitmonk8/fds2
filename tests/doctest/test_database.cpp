@@ -277,16 +277,16 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     }
 
     // Iterate - should be in reverse order (ccc, bbb, aaa)
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
     std::vector<std::string> result;
-    int rc = fds::cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::First);
+    int rc = cursor.get(&iterKey, &iterData, fds::CursorOp::First);
     while (rc == 0) {
         result.emplace_back(static_cast<char *>(iterKey.mv_data), iterKey.mv_size);
-        rc = fds::cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::Next);
+        rc = cursor.get(&iterKey, &iterData, fds::CursorOp::Next);
     }
 
     REQUIRE(result.size() == 3);
@@ -294,7 +294,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     CHECK(result[1] == "bbb");
     CHECK(result[2] == "aaa");
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -338,16 +338,16 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     }
 
     // Keys should be sorted case-insensitively: Apple, BANANA, cherry
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
     std::vector<std::string> result;
-    int rc = fds::cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::First);
+    int rc = cursor.get(&iterKey, &iterData, fds::CursorOp::First);
     while (rc == 0) {
         result.emplace_back(static_cast<char *>(iterKey.mv_data), iterKey.mv_size);
-        rc = fds::cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::Next);
+        rc = cursor.get(&iterKey, &iterData, fds::CursorOp::Next);
     }
 
     REQUIRE(result.size() == 3);
@@ -355,7 +355,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     CHECK(result[1] == "BANANA");
     CHECK(result[2] == "cherry");
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -389,15 +389,15 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         // Must set compare before accessing
         REQUIRE(fds::set_compare(txn, dbi, reverse_compare) == 0);
 
-        fds::cursor *cursor = nullptr;
-        REQUIRE(fds::cursor_open(txn, dbi, &cursor) == 0);
+        fds::cursor_handle cursor;
+        REQUIRE(fds::cursor_open(txn, dbi, cursor) == 0);
 
         fds::val key{}, data{};
-        REQUIRE(fds::cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
+        REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
         CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) ==
               "ccc");
 
-        fds::cursor_close(cursor);
+        cursor.close();
         fds::txn_abort(txn);
     }
 }
@@ -440,19 +440,19 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     }
 
     // Iterate duplicates - should be reverse order (ccc, bbb, aaa)
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
     fds::val iterData{};
 
     std::vector<std::string> result;
-    int rc = fds::cursor_get(cursor, &searchKey, &iterData, fds::CursorOp::Set);
+    int rc = cursor.get(&searchKey, &iterData, fds::CursorOp::Set);
     REQUIRE(rc == 0);
 
     do {
         result.emplace_back(static_cast<char *>(iterData.mv_data), iterData.mv_size);
-        rc = fds::cursor_get(cursor, &searchKey, &iterData, fds::CursorOp::NextDup);
+        rc = cursor.get(&searchKey, &iterData, fds::CursorOp::NextDup);
     } while (rc == 0);
 
     REQUIRE(result.size() == 3);
@@ -460,7 +460,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     CHECK(result[1] == "bbb");
     CHECK(result[2] == "aaa");
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -499,21 +499,21 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     }
 
     // Read back - should be sorted numerically
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
     fds::val iterData{};
 
     std::vector<int> result;
-    int rc = fds::cursor_get(cursor, &searchKey, &iterData, fds::CursorOp::Set);
+    int rc = cursor.get(&searchKey, &iterData, fds::CursorOp::Set);
     REQUIRE(rc == 0);
 
     do {
         int val{};
         memcpy(&val, iterData.mv_data, sizeof(int));
         result.push_back(val);
-        rc = fds::cursor_get(cursor, &searchKey, &iterData, fds::CursorOp::NextDup);
+        rc = cursor.get(&searchKey, &iterData, fds::CursorOp::NextDup);
     } while (rc == 0);
 
     REQUIRE(result.size() == 5);
@@ -523,7 +523,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     CHECK(result[3] == 55);
     CHECK(result[4] == 100);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -571,18 +571,18 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     }
 
     // Iterate - keys in reverse order (key2, key1), values in normal order
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
     std::vector<std::pair<std::string, std::string>> result;
-    int rc = fds::cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::First);
+    int rc = cursor.get(&iterKey, &iterData, fds::CursorOp::First);
     while (rc == 0) {
         result.emplace_back(
             std::string(static_cast<char *>(iterKey.mv_data), iterKey.mv_size),
             std::string(static_cast<char *>(iterData.mv_data), iterData.mv_size));
-        rc = fds::cursor_get(cursor, &iterKey, &iterData, fds::CursorOp::Next);
+        rc = cursor.get(&iterKey, &iterData, fds::CursorOp::Next);
     }
 
     REQUIRE(result.size() == 4);
@@ -597,6 +597,6 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     CHECK(result[2].second == "val_a");
     CHECK(result[3].second == "val_b");
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }

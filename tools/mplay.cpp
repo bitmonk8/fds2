@@ -23,6 +23,7 @@
 
 #include "fds.h"
 #include "env.h"
+#include "cursor.h"
 
 #define E(expr) CHECK((rc = (expr)) == 0, #expr)
 #define RES(err, expr) ((rc = expr) == (err) || (CHECK(!rc, #expr), 0))
@@ -354,7 +355,7 @@ void child()
 			unsigned int tdbi = 0;
 			sscanf(ptr+SOFF("fds::cursor_open"), "%p, %u = %p", &ttxn, &tdbi, &tcrs);
 			txnpair *const tp = findtxn(ttxn);
-			E(fds::cursor_open(tp->rtxn, tdbi, &rcrs));
+			E(fds::internal::cursor_open_raw(tp->rtxn, tdbi, &rcrs));
 			addcrs(tp, tcrs, rcrs);
 		} else if (!strncmp(ptr, SCMP("fds::cursor_close"))) {
 			void *tcrs = NULL;
@@ -390,13 +391,13 @@ void child()
 				sprintf(dbuf, "%09ld", (long)fds::txn_id(lasttxn->rtxn));
 			}
 			sscanf(ptr+1, "%u", &flags);
-			E(fds::cursor_put(cp->rcrs, &key, &data, flags));
+			E(cp->rcrs->put(&key, &data, flags));
 		} else if (!strncmp(ptr, SCMP("fds::cursor_del"))) {
 			void *tcrs = NULL;
 			unsigned int flags = 0;
 			sscanf(ptr+SOFF("fds::cursor_del"), "%p, %u", &tcrs, &flags);
 			crspair *const cp = findcrs(tcrs);
-			E(fds::cursor_del(cp->rcrs, flags));
+			E(cp->rcrs->del(flags));
 		} else if (!strncmp(ptr, SCMP("fds::put"))) {
 			void *ttxn = NULL;
 			unsigned int tdbi = 0;

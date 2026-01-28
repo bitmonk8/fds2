@@ -90,17 +90,17 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
     // Read with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int entry_count = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         entry_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 100);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -130,24 +130,24 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
     // Navigate backwards
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     // Go to last
     key = {};
     data = {};
-    REQUIRE(fds::cursor_get(cursor, &key, &data, fds::CursorOp::Last) == 0);
+    REQUIRE(cursor.get(&key, &data, fds::CursorOp::Last) == 0);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key049", 6) == 0);
 
     // Walk backwards
     int entry_count = 1;  // Already at last
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Prev)) == 0) {
         entry_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(entry_count == 50);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -176,15 +176,15 @@ TEST_CASE("Cursor CursorOp::First navigation") {
     // Use CursorOp::First
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     key = {};
     data = {};
-    REQUIRE(fds::cursor_get(cursor, &key, &data, fds::CursorOp::First) == 0);
+    REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
     CHECK(strncmp(static_cast<char *>(key.mv_data), "key000", 6) == 0);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -268,12 +268,12 @@ TEST_CASE("Cursor deletion") {
     // Delete first 50 using cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int deleted = 0;
     for (int i = 0; i < 50; i++) {
-        rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+        rc = cursor.get(&key, &data, fds::CursorOp::Next);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -284,7 +284,7 @@ TEST_CASE("Cursor deletion") {
     }
     CHECK(deleted == 50);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     REQUIRE(fds::txn_commit(txn) == 0);
 
     // Verify remaining
@@ -319,12 +319,12 @@ TEST_CASE("Cursor restart within transaction") {
     // Delete first 50, then restart cursor within same txn
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     // Delete first 50
     for (int i = 0; i < 50; i++) {
-        rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+        rc = cursor.get(&key, &data, fds::CursorOp::Next);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -335,7 +335,7 @@ TEST_CASE("Cursor restart within transaction") {
     int restart_count = 0;
     fds::CursorOp op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
-        rc = fds::cursor_get(cursor, &key, &data, op);
+        rc = cursor.get(&key, &data, op);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -346,7 +346,7 @@ TEST_CASE("Cursor restart within transaction") {
     CHECK(restart_count <= 50);
     CHECK(restart_count > 0);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     REQUIRE(fds::txn_commit(txn) == 0);
 }
 
@@ -376,28 +376,28 @@ TEST_CASE("Cursor restart outside transaction") {
     // Delete some entries in first transaction
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
 
-    fds::cursor *cursor = nullptr;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    fds::cursor_handle cursor;
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     for (int i = 0; i < 50; i++) {
-        rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next);
+        rc = cursor.get(&key, &data, fds::CursorOp::Next);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
         REQUIRE(fds::del(txn, tenv.dbi, &key, nullptr) == 0);
     }
 
-    fds::cursor_close(cursor);
+    cursor.close();
     REQUIRE(fds::txn_commit(txn) == 0);
 
     // New transaction - restart cursor outside original transaction
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int restart_count = 0;
     fds::CursorOp op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
-        rc = fds::cursor_get(cursor, &key, &data, op);
+        rc = cursor.get(&key, &data, op);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -409,7 +409,7 @@ TEST_CASE("Cursor restart outside transaction") {
     CHECK(restart_count <= 50);
     CHECK(restart_count > 0);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 }
 
@@ -417,8 +417,8 @@ TEST_CASE("Full mtest.c workflow replication") {
     // Replicate exact sequence from mtest.c for compatibility verification
     TestEnv tenv(0, static_cast<unsigned>(fds::DbFlags::FixedMap), test_utils::DEFAULT_MAP_SIZE, 1);
     fds::txn *txn = nullptr;
-    fds::cursor *cursor = nullptr;
-    fds::cursor *cur2 = nullptr;
+    fds::cursor_handle cursor;
+    fds::cursor_handle cur2;
     fds::CursorOp op;
     int rc;
 
@@ -463,16 +463,16 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 2: Read all with cursor
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     int read_count = 0;
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
         read_count++;
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
     CHECK(read_count == count - duplicateCount);
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     // Phase 3: Random deletion
@@ -499,41 +499,41 @@ TEST_CASE("Full mtest.c workflow replication") {
     // Phase 4: Cursor navigation after deletion
     REQUIRE(tenv.env->stat(&mst) == 0);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     // Forward
-    while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Next)) == 0) {
+    while ((rc = cursor.get(&key, &data, fds::CursorOp::Next)) == 0) {
     }
     CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
     // Last
-    rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Last);
+    rc = cursor.get(&key, &data, fds::CursorOp::Last);
     // May be fds::Error::NotFound if all entries deleted
     CHECK((rc == 0 || rc == static_cast<int>(fds::Error::NotFound)));
 
     if (rc == 0) {
         // Backward from last
-        while ((rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev)) ==
+        while ((rc = cursor.get(&key, &data, fds::CursorOp::Prev)) ==
                0) {
         }
         CHECK(rc == static_cast<int>(fds::Error::NotFound));
 
         // Last/prev sequence
-        REQUIRE(fds::cursor_get(cursor, &key, &data, fds::CursorOp::Last) == 0);
-        rc = fds::cursor_get(cursor, &key, &data, fds::CursorOp::Prev);
+        REQUIRE(cursor.get(&key, &data, fds::CursorOp::Last) == 0);
+        rc = cursor.get(&key, &data, fds::CursorOp::Prev);
         // May succeed or NOTFOUND depending on entry count
         CHECK((rc == 0 || rc == static_cast<int>(fds::Error::NotFound)));
     }
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     // Phase 5: Cursor deletion
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cur2) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cur2) == 0);
 
     for (int i = 0; i < 50; i++) {
-        rc = fds::cursor_get(cur2, &key, &data, fds::CursorOp::Next);
+        rc = cur2.get(&key, &data, fds::CursorOp::Next);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -544,7 +544,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     int restart_count = 0;
     op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
-        rc = fds::cursor_get(cur2, &key, &data, op);
+        rc = cur2.get(&key, &data, op);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -552,17 +552,17 @@ TEST_CASE("Full mtest.c workflow replication") {
         op = fds::CursorOp::Next;
     }
 
-    fds::cursor_close(cur2);
+    cur2.close();
     REQUIRE(fds::txn_commit(txn) == 0);
 
     // Phase 7: Restart cursor outside txn
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, &cursor) == 0);
+    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
 
     restart_count = 0;
     op = fds::CursorOp::First;
     for (int i = 0; i <= 32; i++) {
-        rc = fds::cursor_get(cursor, &key, &data, op);
+        rc = cursor.get(&key, &data, op);
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
@@ -571,7 +571,7 @@ TEST_CASE("Full mtest.c workflow replication") {
     }
     (void)restart_count;
 
-    fds::cursor_close(cursor);
+    cursor.close();
     fds::txn_abort(txn);
 
     free(values);
