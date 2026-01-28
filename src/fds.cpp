@@ -63,12 +63,12 @@ void cursor_handle::close() {
 #pragma pop_macro("close")
 #endif
 
-int cursor_handle::renew(txn* t) {
+int cursor_handle::renew(internal::txn* t) {
 	if (!ptr_) return EINVAL;
 	return ptr_->renew(t);
 }
 
-txn* cursor_handle::get_txn() {
+internal::txn* cursor_handle::get_txn() {
 	if (!ptr_) return nullptr;
 	return ptr_->get_txn();
 }
@@ -103,7 +103,7 @@ int txn_handle::renew() {
 	return ptr_->renew();
 }
 
-db* txn_handle::get_db() {
+internal::db* txn_handle::get_db() {
 	if (!ptr_) return nullptr;
 	return ptr_->db();
 }
@@ -160,7 +160,7 @@ int txn_handle::dcmp(tid dbi, const val *a, const val *b) {
 
 int txn_handle::cursor_open(tid dbi, cursor_handle& cursor) {
 	if (!ptr_) return EINVAL;
-	fds::cursor *mc = nullptr;
+	fds::internal::cursor *mc = nullptr;
 	int rc = fds::internal::cursor_open_raw(ptr_, dbi, &mc);
 	if (rc == 0) {
 		cursor = cursor_handle(mc);
@@ -302,39 +302,39 @@ void db_handle::table_close(tid dbi) {
 
 // Transaction operation wrappers - forward to txn member functions
 
-int table_open(txn *t, const char *name, unsigned int flags, tid *dbi) {
+int table_open(internal::txn *t, const char *name, unsigned int flags, tid *dbi) {
 	return t ? t->table_open(name, flags, dbi) : EINVAL;
 }
 
-int table_stat(txn *t, tid dbi, stat *stat) {
+int table_stat(internal::txn *t, tid dbi, stat *stat) {
 	return t ? t->table_stat(dbi, stat) : EINVAL;
 }
 
-int table_flags(txn *t, tid dbi, unsigned int *flags) {
+int table_flags(internal::txn *t, tid dbi, unsigned int *flags) {
 	return t ? t->table_flags(dbi, flags) : EINVAL;
 }
 
-int table_drop(txn *t, tid dbi, int del) {
+int table_drop(internal::txn *t, tid dbi, int del) {
 	return t ? t->table_drop(dbi, del) : EINVAL;
 }
 
-int get(txn *t, tid dbi, val *key, val *data) {
+int get(internal::txn *t, tid dbi, val *key, val *data) {
 	return t ? t->get(dbi, key, data) : EINVAL;
 }
 
-int put(txn *t, tid dbi, val *key, val *data, unsigned int flags) {
+int put(internal::txn *t, tid dbi, val *key, val *data, unsigned int flags) {
 	return t ? t->put(dbi, key, data, flags) : EINVAL;
 }
 
-int del(txn *t, tid dbi, val *key, val *data) {
+int del(internal::txn *t, tid dbi, val *key, val *data) {
 	return t ? t->del(dbi, key, data) : EINVAL;
 }
 
-int cmp(txn *t, tid dbi, const val *a, const val *b) {
+int cmp(internal::txn *t, tid dbi, const val *a, const val *b) {
 	return t ? t->cmp(dbi, a, b) : EINVAL;
 }
 
-int dcmp(txn *t, tid dbi, const val *a, const val *b) {
+int dcmp(internal::txn *t, tid dbi, const val *a, const val *b) {
 	return t ? t->dcmp(dbi, a, b) : EINVAL;
 }
 

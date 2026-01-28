@@ -83,7 +83,7 @@
 //   transactions. Each transaction belongs to one thread. FDS_NOTLS changes
 //   this for read-only transactions.
 //
-// - Use an fds::db* in the process which opened it, not after fork().
+// - Use a db_handle in the process which opened it, not after fork().
 //
 // - Do not have an FDS database open twice in the same process at the same
 //   time. Not even from a plain open() call - close()ing it breaks fcntl()
@@ -163,16 +163,18 @@
 
 namespace fds {
 
-// Primary forward declarations - these are the canonical types
-// Actual struct definitions are in env.h, txn.h, and cursor.h
-struct db;
-struct txn;
-struct cursor;
-
 // Handle class forward declarations
 class txn_handle;
 class cursor_handle;
 class db_handle;
+
+// Forward declarations for internal namespace (opaque implementation types)
+namespace internal {
+	struct db;
+	struct txn;
+	struct cursor;
+	void assert_fail(db*, const char*, const char*, const char*, int);
+}
 
 // A callback function type used to print a message from the library.
 //   msg - The string to be printed
@@ -264,23 +266,26 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 #define	FDS_VERSION_STRING	\
 	FDS_VERFOO(FDS_VERSION_MAJOR,FDS_VERSION_MINOR,FDS_VERSION_PATCH,FDS_VERSION_DATE)
 
-// Opaque structure for a database.
+// Database handle type (db_handle).
 //
 // A database supports multiple tables, all residing in the same
-// shared-memory map.
-// Note: fds::db is forward-declared above. The actual struct definition is in env.h.
+// shared-memory map. Use db_handle for all database operations.
+// Note: The underlying implementation (fds::internal::db) is not exposed in the public API.
 
-// Opaque structure for a transaction handle.
+// Transaction handle type (txn_handle).
 //
 // All database operations require a transaction handle. Transactions may be
-// read-only or read-write.
-// Note: fds::txn is forward-declared above. The actual struct definition is in txn.h.
+// read-only or read-write. Use txn_handle for all transaction operations.
+// Note: The underlying implementation (fds::internal::txn) is not exposed in the public API.
 
 // A handle for an individual table in the database.
 typedef unsigned int	tid;
 
-// Opaque structure for navigating through a database
-// Note: fds::cursor is forward-declared above. The actual struct definition is in cursor.h.
+// Cursor handle type (cursor_handle).
+//
+// Cursors are used for navigating through a database.
+// Use cursor_handle for all cursor operations.
+// Note: The underlying implementation (fds::internal::cursor) is not exposed in the public API.
 
 // Generic structure used for passing keys and data in and out of the database.
 //
@@ -479,11 +484,11 @@ char *errstr(int err);
 
 // Create a database handle.
 //
-// This function allocates memory for a fds::db structure. To release
-// the allocated memory and discard the handle, call fds::db_close().
-// Before the handle may be used, it must be opened using fds::db_open().
+// This function allocates memory for a database structure. To release
+// the allocated memory and discard the handle, call db_handle::close().
+// Before the handle may be used, it must be opened using db_handle::open().
 // Various other options may also need to be set before opening the handle,
-// e.g. fds::db_set_mapsize(), fds::db_set_max_readers(), fds::db_set_max_tables(),
+// e.g. db_handle::set_mapsize(), db_handle::set_max_readers(), db_handle::set_max_tables(),
 // depending on usage requirements.
 //
 // Params:
@@ -497,7 +502,7 @@ int  db_create(db_handle& env);
 // Params:
 //   env - A database handle returned by db_create()
 //   msg - The assertion message, not including newline.
-typedef void assert_func(db *env, const char *msg);
+typedef void assert_func(db_handle env, const char *msg);
 
 // Open a database handle.
 //
@@ -623,7 +628,7 @@ typedef void assert_func(db *env, const char *msg);
 //   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
 //                      See db_set_max_readers().
 //   ENOMEM - out of memory.
-int  txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& txn);
+int  txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& txn);
 
 // Purpose: Returns the transaction's database handle.
 // Public: Returns the db associated with this transaction.
@@ -664,7 +669,7 @@ int  txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& txn)
 //   Returns: 0 on success, non-zero on failure
 //     FDS_NOTFOUND - The specified table doesn't exist and FDS_CREATE was not specified
 //     FDS_DBS_FULL - Too many tables have been opened (see db_set_max_tables())
-int  table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
+int  table_open(internal::txn *txn, const char *name, unsigned int flags, tid *dbi);
 
 // Purpose: Retrieve statistics for a table.
 // Public:
@@ -674,7 +679,7 @@ int  table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 //     stat - Address of a fds::stat structure where the statistics will be copied
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
-int  table_stat(txn *txn, tid dbi, stat *stat);
+int  table_stat(internal::txn *txn, tid dbi, stat *stat);
 
 // Purpose: Retrieve the flags for a table handle.
 // Public:
@@ -683,7 +688,7 @@ int  table_stat(txn *txn, tid dbi, stat *stat);
 //     dbi   - A table handle returned by table_open()
 //     flags - Address where the flags will be returned
 //   Returns: 0 on success, non-zero on failure
-int table_flags(txn *txn, tid dbi, unsigned int *flags);
+int table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
 
 // Purpose: Close a table handle. Normally unnecessary. Use with care.
 // Public:
@@ -710,7 +715,7 @@ void table_close(db_handle& env, tid dbi);
 //     dbi - A table handle returned by table_open()
 //     del - 0 to empty the table, 1 to delete it from the database and close the handle
 //   Returns: 0 on success, non-zero on failure
-int  table_drop(txn *txn, tid dbi, int del);
+int  table_drop(internal::txn *txn, tid dbi, int del);
 
 // Purpose: Set a custom key comparison function for a table.
 // Public:
@@ -730,7 +735,7 @@ int  table_drop(txn *txn, tid dbi, int del);
 //     cmp - A fds::cmp_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
-int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
+int  set_compare(internal::txn *txn, tid dbi, cmp_func *cmp);
 
 // Purpose: Set a custom data comparison function for a FDS_DUPSORT table.
 // Public:
@@ -751,7 +756,7 @@ int  set_compare(txn *txn, tid dbi, cmp_func *cmp);
 //     cmp - A fds::cmp_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
-int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
+int  set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
 
 // Purpose: Set a relocation function for a FDS_FIXEDMAP table.
 // Public:
@@ -770,7 +775,7 @@ int  set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
 //     rel - A fds::rel_func function
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
-int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
+int  set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
 
 // Purpose: Set a context pointer for a FDS_FIXEDMAP table's relocation function.
 // Public:
@@ -783,9 +788,9 @@ int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 //           parameter whenever the callback is invoked.
 //   Returns: 0 on success, non-zero on failure
 //     EINVAL - An invalid parameter was specified
-int  set_relctx(txn *txn, tid dbi, void *ctx);
+int  set_relctx(internal::txn *txn, tid dbi, void *ctx);
 
-// Forward declaration for internal namespace copy functions
+// Copy function declarations in internal namespace
 namespace internal {
 	int db_copyfd1(db *env, int fd);
 	int db_copyfd0(db *env, int fd);
@@ -797,30 +802,30 @@ namespace internal {
 //   Does not manage transaction lifetime - use txn_begin/txn_commit/txn_abort for that.
 //   Can be copied freely, compared, and tested for validity.
 class txn_handle {
-	txn* ptr_ = nullptr;
+	internal::txn* ptr_ = nullptr;
 
-	// Private constructor - only fds::txn can create handles
-	explicit txn_handle(txn* p) : ptr_(p) {}
+	// Private constructor - only fds::internal::txn can create handles
+	explicit txn_handle(internal::txn* p) : ptr_(p) {}
 
-	friend struct txn;
+	friend struct internal::txn;
 	friend class cursor_handle;
-	friend int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& txn);
+	friend int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& txn);
 	friend int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn);
 
 	// Friend declarations for freestanding functions that need raw txn* access
-	friend int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
-	friend int table_stat(txn *txn, tid dbi, stat *stat);
-	friend int table_flags(txn *txn, tid dbi, unsigned int *flags);
-	friend int table_drop(txn *txn, tid dbi, int del);
-	friend int set_compare(txn *txn, tid dbi, cmp_func *cmp);
-	friend int set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
-	friend int set_relfunc(txn *txn, tid dbi, rel_func *rel);
-	friend int set_relctx(txn *txn, tid dbi, void *ctx);
-	friend int get(txn *txn, tid dbi, val *key, val *data);
-	friend int put(txn *txn, tid dbi, val *key, val *data, unsigned int flags);
-	friend int del(txn *txn, tid dbi, val *key, val *data);
-	friend int cmp(txn *txn, tid dbi, const val *a, const val *b);
-	friend int dcmp(txn *txn, tid dbi, const val *a, const val *b);
+	friend int table_open(internal::txn *txn, const char *name, unsigned int flags, tid *dbi);
+	friend int table_stat(internal::txn *txn, tid dbi, stat *stat);
+	friend int table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
+	friend int table_drop(internal::txn *txn, tid dbi, int del);
+	friend int set_compare(internal::txn *txn, tid dbi, cmp_func *cmp);
+	friend int set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
+	friend int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
+	friend int set_relctx(internal::txn *txn, tid dbi, void *ctx);
+	friend int get(internal::txn *txn, tid dbi, val *key, val *data);
+	friend int put(internal::txn *txn, tid dbi, val *key, val *data, unsigned int flags);
+	friend int del(internal::txn *txn, tid dbi, val *key, val *data);
+	friend int cmp(internal::txn *txn, tid dbi, const val *a, const val *b);
+	friend int dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 
 	// Friend declarations for convenience overload functions that need ptr_ access
 	friend int set_compare(txn_handle& txn, tid dbi, cmp_func *cmp);
@@ -839,7 +844,7 @@ class txn_handle {
 
 private:
 	// Private accessor for friend functions - replaces public internal_ptr()
-	[[nodiscard]] txn* internal_ptr_() const { return ptr_; }
+	[[nodiscard]] internal::txn* internal_ptr_() const { return ptr_; }
 
 public:
 	// Default constructor creates null handle
@@ -854,7 +859,7 @@ public:
 	void abort();
 	void reset();
 	int renew();
-	db* get_db();
+	internal::db* get_db();
 	size_t get_id();
 
 	// Table operations
@@ -884,8 +889,8 @@ public:
 	bool operator>=(const txn_handle& other) const { return ptr_ >= other.ptr_; }
 
 	// Comparison with raw pointer (useful for testing/diagnostics)
-	bool operator==(const txn* other) const { return ptr_ == other; }
-	bool operator!=(const txn* other) const { return ptr_ != other; }
+	bool operator==(const internal::txn* other) const { return ptr_ == other; }
+	bool operator!=(const internal::txn* other) const { return ptr_ != other; }
 
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
@@ -894,12 +899,12 @@ public:
 // Convenience overload for txn_begin that accepts txn_handle* for parent parameter
 // Defined here after txn_handle class is complete so ptr_ is accessible via friendship
 inline int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn) {
-	return txn_begin(env, parent ? parent->ptr_ : static_cast<fds::txn*>(nullptr), flags, txn);
+	return txn_begin(env, parent ? parent->ptr_ : static_cast<internal::txn*>(nullptr), flags, txn);
 }
 
 // Overload for nullptr to resolve ambiguity between txn* and txn_handle* overloads
 inline int txn_begin(db_handle& env, std::nullptr_t, unsigned int flags, txn_handle& txn) {
-	return txn_begin(env, static_cast<fds::txn*>(nullptr), flags, txn);
+	return txn_begin(env, static_cast<internal::txn*>(nullptr), flags, txn);
 }
 
 // Convenience overloads that accept txn_handle& instead of txn*
@@ -958,7 +963,7 @@ inline int table_drop(txn_handle& txn, tid dbi, int del) {
 //   Returns: 0 on success, non-zero on failure
 //     FDS_NOTFOUND - The key was not in the table
 //     EINVAL       - An invalid parameter was specified
-int  get(txn *txn, tid dbi, val *key, val *data);
+int  get(internal::txn *txn, tid dbi, val *key, val *data);
 
 // Purpose: Store items into a table.
 // Public:
@@ -985,7 +990,7 @@ int  get(txn *txn, tid dbi, val *key, val *data);
 //     FDS_TXN_FULL - The transaction has too many dirty pages
 //     EACCES       - Attempt to write in a read-only transaction
 //     EINVAL       - An invalid parameter was specified
-int  put(txn *txn, tid dbi, val *key, val *data,
+int  put(internal::txn *txn, tid dbi, val *key, val *data,
 			    unsigned int flags);
 
 // Purpose: Delete items from a table.
@@ -1005,7 +1010,7 @@ int  put(txn *txn, tid dbi, val *key, val *data,
 //   Returns: 0 on success, non-zero on failure
 //     EACCES - Attempt to write in a read-only transaction
 //     EINVAL - An invalid parameter was specified
-int  del(txn *txn, tid dbi, val *key, val *data);
+int  del(internal::txn *txn, tid dbi, val *key, val *data);
 
 // Purpose: Create a cursor handle for navigating table data.
 // Public:
@@ -1034,12 +1039,12 @@ int  del(txn *txn, tid dbi, val *key, val *data);
 //   Does not manage cursor lifetime - use cursor_open/cursor_close for that.
 //   Can be copied freely, compared, and tested for validity.
 class cursor_handle {
-	cursor* ptr_ = nullptr;
+	internal::cursor* ptr_ = nullptr;
 
-	// Private constructor - only fds::cursor can create handles
-	explicit cursor_handle(cursor* p) : ptr_(p) {}
+	// Private constructor - only fds::internal::cursor can create handles
+	explicit cursor_handle(internal::cursor* p) : ptr_(p) {}
 
-	friend struct cursor;
+	friend struct internal::cursor;
 	friend int txn_handle::cursor_open(tid dbi, cursor_handle& cursor);
 
 public:
@@ -1063,10 +1068,10 @@ public:
 #ifdef _WIN32
 #pragma pop_macro("close")
 #endif
-	int renew(txn* t);
+	int renew(internal::txn* t);
 	// Convenience overload that accepts txn_handle&
 	int renew(txn_handle& t) { return renew(t.ptr_); }
-	txn* get_txn();
+	internal::txn* get_txn();
 	tid get_tid();
 
 	// Comparison operators
@@ -1087,21 +1092,22 @@ public:
 //   Does not manage database lifetime - use db_create/close for that.
 //   Can be copied freely, compared, and tested for validity.
 class db_handle {
-	db* ptr_ = nullptr;
+	internal::db* ptr_ = nullptr;
 
-	// Private constructor - only fds::db can create handles
-	explicit db_handle(db* p) : ptr_(p) {}
+	// Private constructor - only fds::internal::db can create handles
+	explicit db_handle(internal::db* p) : ptr_(p) {}
 
-	friend struct db;
+	friend struct internal::db;
 	friend int db_create(db_handle& env);
 	friend int reader_list(db_handle& env, msg_func *func, void *ctx);
 	friend int reader_check(db_handle& env, int *dead);
-	friend int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& ret);
+	friend int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& ret);
 	friend void table_close(db_handle& env, tid dbi);
+	friend void internal::assert_fail(internal::db*, const char*, const char*, const char*, int);
 
 private:
 	// Private accessor for friend functions - replaces public internal_ptr()
-	[[nodiscard]] db* internal_ptr_() const { return ptr_; }
+	[[nodiscard]] internal::db* internal_ptr_() const { return ptr_; }
 
 public:
 	// Default constructor creates null handle
@@ -1142,8 +1148,8 @@ public:
 	bool operator!=(const db_handle& other) const { return ptr_ != other.ptr_; }
 
 	// Comparison with raw pointer (useful for testing/diagnostics)
-	bool operator==(const db* other) const { return ptr_ == other; }
-	bool operator!=(const db* other) const { return ptr_ != other; }
+	bool operator==(const internal::db* other) const { return ptr_ == other; }
+	bool operator!=(const internal::db* other) const { return ptr_ != other; }
 	bool operator<(const db_handle& other) const { return ptr_ < other.ptr_; }
 	bool operator<=(const db_handle& other) const { return ptr_ <= other.ptr_; }
 	bool operator>(const db_handle& other) const { return ptr_ > other.ptr_; }
@@ -1163,7 +1169,7 @@ public:
 //     a   - The first item to compare
 //     b   - The second item to compare
 //   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
-int  cmp(txn *txn, tid dbi, const val *a, const val *b);
+int  cmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 
 // Purpose: Compare two data items according to a particular table's data ordering.
 // Public:
@@ -1176,7 +1182,7 @@ int  cmp(txn *txn, tid dbi, const val *a, const val *b);
 //     a   - The first item to compare
 //     b   - The second item to compare
 //   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
-int  dcmp(txn *txn, tid dbi, const val *a, const val *b);
+int  dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 
 // Convenience overloads for txn_handle - defined here after txn* versions are declared
 inline int get(txn_handle& txn, tid dbi, val *key, val *data) {
@@ -1234,7 +1240,7 @@ enum class DbFlags : unsigned int {
 	NoMetaSync   = 0x40000,    // don't fsync metapage after commit
 	WriteMap     = 0x80000,    // use writable mmap
 	MapAsync     = 0x100000,   // use asynchronous msync when WriteMap is used
-	NoTls        = 0x200000,   // tie reader locktable slots to fds::txn objects instead of threads
+	NoTls        = 0x200000,   // tie reader locktable slots to txn_handle objects instead of threads
 	NoLock       = 0x400000,   // don't do any locking, caller must manage their own locks
 	NoRdAhead    = 0x800000,   // don't do readahead (no effect on Windows)
 	NoMemInit    = 0x1000000,  // don't initialize malloc'd memory before writing to datafile

@@ -41,8 +41,8 @@ namespace fds::internal {
 
 // State needed for a double-buffering compacting copy.
 struct copy {
-	fds::db *mc_env;
-	fds::txn *mc_txn;
+	fds::internal::db *mc_env;
+	fds::internal::txn *mc_txn;
 	pthread_mutex_t mc_mutex;
 	pthread_cond_t mc_cond;  // Condition variable for mc_new
 	char *mc_wbuf[2];
@@ -66,13 +66,13 @@ struct copy {
 // env: The environment handle.
 // fd: The file descriptor to copy to.
 // Returns 0 on success, non-zero on failure.
-int ESECT db_copyfd1(fds::db *env, HANDLE fd);
+int ESECT db_copyfd1(fds::internal::db *env, HANDLE fd);
 
 // Copy environment as-is (no compaction).
 // env: The environment handle.
 // fd: The file descriptor to copy to.
 // Returns 0 on success, non-zero on failure.
-int ESECT db_copyfd0(fds::db *env, HANDLE fd);
+int ESECT db_copyfd0(fds::internal::db *env, HANDLE fd);
 
 // Give buffer and/or FDS_EOF to writer thread, await unused buffer.
 // my: control structure.

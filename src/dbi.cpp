@@ -18,9 +18,9 @@
 
 #include "dbi.h"
 #include "scope_exit.h"
-#include "env.h"        /* For fds::db, table_stat0 */
-#include "txn.h"        /* For fds::txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
-#include "cursor.h"     /* For fds::cursor, cursor functions */
+#include "env.h"        /* For fds::internal::db, table_stat0 */
+#include "txn.h"        /* For fds::internal::txn, TXN_DBI_EXIST, TXN_DBI_CHANGED */
+#include "cursor.h"     /* For fds::internal::cursor, cursor functions */
 #include "xcursor.h"    /* For FDS_xcursor, xcursor_init1 */
 #include "page.h"       /* For FDS_page, page_search, page_get */
 #include "node.h"       /* For FDS_node, NODEPTR, NodeFlags, etc. */
@@ -35,7 +35,7 @@ using namespace fds::internal;
 #if FDS_DEBUG
 // Format a data item for debug output.
 // Declared in env.cpp.
-char *dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf);
+char *dval(fds::internal::txn *txn, fds::tid dbi, fds::val *data, char *buf);
 #endif
 
 /*============================================================================
@@ -57,7 +57,7 @@ namespace fds::internal {
 // Public: Called automatically by table_open; user can override with set_compare/set_dupsort
 // Internal: Maps REVERSEKEY->cmp_memnr, INTEGERKEY->cmp_cint, default->cmp_memn
 void
-default_cmp(fds::txn *txn, fds::tid dbi)
+default_cmp(fds::internal::txn *txn, fds::tid dbi)
 {
 	const uint16_t f = txn->mt_dbs[dbi].md_flags;
 
@@ -78,7 +78,7 @@ default_cmp(fds::txn *txn, fds::tid dbi)
  * Database Open/Close Operations
  *============================================================================*/
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Open named database within environment, creating if requested
 // Public: Returns fds::Error::Success with *dbi set, or fds::Error::DbsFull, fds::Error::Incompatible, fds::Error::NotFound
@@ -139,7 +139,7 @@ int txn::table_open(const char *name, unsigned int flags, tid *dbi)
 	fds::val key;
 	key.mv_size = len;
 	key.mv_data = (void *)name;
-	fds::cursor mc;
+	fds::internal::cursor mc;
 	fds::internal::cursor_init(&mc, this, MAIN_TID, nullptr);
 	fds::val data;
 	int exact = 0;
@@ -201,6 +201,10 @@ int txn::table_open(const char *name, unsigned int flags, tid *dbi)
 	return rc;
 }
 
+} // namespace fds::internal
+
+namespace fds {
+
 // Purpose: Close database handle, invalidating it across all transactions
 // Public: Only for named DBs (dbi >= CORE_DBS); safe to call multiple times
 // Internal: Frees name string, clears dbx entry, increments sequence to invalidate cached handles
@@ -215,7 +219,7 @@ void table_close(db_handle& env_handle, tid dbi)
 namespace fds::internal {
 
 // Internal table_close for use within FDS library when only db* is available
-void table_close_internal(fds::db *env, fds::tid dbi)
+void table_close_internal(fds::internal::db *env, fds::tid dbi)
 {
 	if (dbi < CORE_DBS || dbi >= env->me_maxdbs)
 		return;
@@ -233,7 +237,7 @@ void table_close_internal(fds::db *env, fds::tid dbi)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
 // Public: Returns fds::Error::Success with *flags set, or EINVAL if DBI invalid
@@ -264,7 +268,7 @@ txn::table_stat(tid dbi, stat *arg)
 		return static_cast<int>(fds::Error::BadTxn);
 
 	if (mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
-		fds::cursor mc;
+		fds::internal::cursor mc;
 		fds::internal::FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
 		cursor_init(&mc, this, dbi, &mx);
@@ -272,16 +276,20 @@ txn::table_stat(tid dbi, stat *arg)
 	return fds::internal::table_stat0(mt_env, &mt_dbs[dbi], arg);
 }
 
+} // namespace fds::internal
+
 /*============================================================================
  * Comparison Function Setters
  *============================================================================*/
 
+namespace fds {
+
 // Purpose: Set custom key comparison function for database
 // Public: Returns fds::Error::Success or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
-int set_compare(txn *txn, tid dbi, cmp_func *cmp)
+int set_compare(internal::txn *txn, tid dbi, cmp_func *cmp)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_cmp = cmp;
@@ -291,9 +299,9 @@ int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
 // Public: Returns fds::Error::Success or EINVAL; only effective for databases with TableFlags::DupSort
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
-int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
+int set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_dcmp = cmp;
@@ -303,9 +311,9 @@ int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 // Purpose: Set relocation callback for fixed-address database items
 // Public: Returns fds::Error::Success or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
-int set_relfunc(txn *txn, tid dbi, rel_func *rel)
+int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_rel = rel;
@@ -315,9 +323,9 @@ int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 // Purpose: Set context pointer passed to relocation callback
 // Public: Returns fds::Error::Success or EINVAL; used with set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
-int set_relctx(txn *txn, tid dbi, void *ctx)
+int set_relctx(internal::txn *txn, tid dbi, void *ctx)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_relctx = ctx;
@@ -336,12 +344,12 @@ namespace fds::internal {
 // Public: Returns fds::Error::Success or error; used internally by table_drop
 // Internal: Handles overflow pages, recursively processes sub-DBs, skips leaves when possible
 int
-table_drop0(fds::cursor *mc, int subs)
+table_drop0(fds::internal::cursor *mc, int subs)
 {
 	int rc = page_search(mc, nullptr, FDS_PS_FIRST);
 	if (rc == static_cast<int>(fds::Error::Success)) {
-		fds::txn *const txn = mc->mc_txn;
-		fds::cursor mx;
+		fds::internal::txn *const txn = mc->mc_txn;
+		fds::internal::cursor mx;
 
 		/* DUPSORT sub-DBs have no ovpages/DBs. Omit scanning leaves.
 		 * This also avoids any P_LEAF2 pages, which have no nodes.
@@ -457,7 +465,7 @@ table_drop0(fds::cursor *mc, int subs)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns fds::Error::Success or error
@@ -473,7 +481,7 @@ int txn::table_drop(tid dbi, int del)
 	if (TXN_DBI_CHANGED(this, dbi))
 		return static_cast<int>(fds::Error::BadDbi);
 
-	fds::cursor *mc = nullptr;
+	fds::internal::cursor *mc = nullptr;
 	int rc = fds::internal::cursor_open_raw(this, dbi, &mc);
 	if (rc)
 		return rc;
@@ -488,7 +496,7 @@ int txn::table_drop(tid dbi, int del)
 	FDS_TRACE(("%u, %d", dbi, del));
 	rc = table_drop0(mc, mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort));
 	/* Invalidate the dropped DB's cursors */
-	for (fds::cursor *m2 = mt_cursors[dbi]; m2; m2 = m2->mc_next)
+	for (fds::internal::cursor *m2 = mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	if (rc)
 		return rc;
@@ -517,7 +525,7 @@ int txn::table_drop(tid dbi, int del)
 	return rc;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 /*============================================================================
  * Internal Delete Operation
@@ -529,14 +537,14 @@ namespace fds::internal {
 // Public: Returns fds::Error::Success, fds::Error::NotFound, or error; used by del and table_drop
 // Internal: Creates temporary cursor, searches for item, links cursor for rebalance tracking
 int
-del0(fds::txn *txn, fds::tid dbi,
+del0(fds::internal::txn *txn, fds::tid dbi,
 	fds::val *key, fds::val *data, unsigned flags)
 {
 	DKBUF;
 	DPRINTF(("====> delete db %u key [%s]", dbi, DKEY(key)));
 
 	FDS_xcursor mx;
-	fds::cursor mc;
+	fds::internal::cursor mc;
 	cursor_init(&mc, txn, dbi, &mx);
 
 	fds::val rdata;  /* Must be at function scope - xdata may point to it */

@@ -1,11 +1,11 @@
 // cursor.h - FDS Cursor Structures and Operations
 //
-// This header contains the fds::cursor struct definition, CursorFlags
+// This header contains the fds::internal::cursor struct definition, CursorFlags
 // enum class with bitwise operators, cursor macros (MC_OVPG, MC_SET_OVPG,
 // FDS_CURSOR_UNREF, WITH_CURSOR_TRACKING), and declarations for cursor-related functions.
 //
 // IMPORTANT: xcursor.h must be included AFTER this header because
-// fds::internal::FDS_xcursor contains fds::cursor as a full member (not a pointer).
+// fds::internal::FDS_xcursor contains fds::internal::cursor as a full member (not a pointer).
 // This header only forward-declares FDS_xcursor.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include "txn.h"       /* For fds::txn, FDS_dbx, TxnFlags, CURSOR_STACK */
+#include "txn.h"       /* For fds::internal::txn, FDS_dbx, TxnFlags, CURSOR_STACK */
 
 /*============================================================================
  * Forward Declarations
@@ -130,7 +130,7 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
 
 // Perform `act` while tracking temporary cursor `mn`
 #define WITH_CURSOR_TRACKING(mn, act) do { \
-	fds::cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
+	fds::internal::cursor dummy, *tracked, **tp = &(mn).mc_txn->mt_cursors[(mn).mc_dbi]; \
 	if ((mn).mc_flags & fds::internal::CursorFlags::Sub) { \
 		dummy.mc_flags = static_cast<unsigned>(fds::internal::CursorFlags::Initialized); \
 		dummy.mc_xcursor = (fds::internal::FDS_xcursor *)&(mn);	\
@@ -148,7 +148,7 @@ constexpr unsigned& operator^=(unsigned& a, CursorFlags b) noexcept {
  * Cursor Structure
  *============================================================================*/
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Primary data structure for B-tree navigation, holding path from root to current position
 // Public: Created via cursor_open(); use mc_txn, mc_dbi for context; mc_flags for state
@@ -160,10 +160,10 @@ namespace fds {
 // when data moves. Exception: An xcursor's pointer to a Subp page can be stale.
 // (A node with NodeFlags::DupData but no NodeFlags::SubData contains a subpage).
 struct cursor {
-	fds::cursor	*mc_next;      // Next cursor on this DB in this txn
-	fds::cursor	*mc_backup;    // Backup of the original cursor if this cursor is a shadow
+	fds::internal::cursor	*mc_next;      // Next cursor on this DB in this txn
+	fds::internal::cursor	*mc_backup;    // Backup of the original cursor if this cursor is a shadow
 	struct fds::internal::FDS_xcursor	*mc_xcursor;  // Context used for databases with DUPSORT, otherwise NULL
-	fds::txn	*mc_txn;       // The transaction that owns this cursor
+	fds::internal::txn	*mc_txn;       // The transaction that owns this cursor
 	fds::tid		mc_dbi;        // The database handle this cursor operates on
 	fds::internal::FDS_dbi		*mc_db;   // The database record for this cursor
 	FDS_dbx		*mc_dbx;       // The database auxiliary record for this cursor
@@ -201,15 +201,15 @@ struct cursor {
 #ifdef _WIN32
 #pragma pop_macro("close")
 #endif
-	int renew(fds::txn *t);
-	fds::txn* get_txn();
+	int renew(fds::internal::txn *t);
+	fds::internal::txn* get_txn();
 	fds::tid get_tid();
 #if FDS_DEBUG
 	void chk();
 #endif
 };
 
-} // namespace fds
+} // namespace fds::internal
 
 /*============================================================================
  * Overflow Page Macros
@@ -257,15 +257,15 @@ namespace fds::internal {
 
 // Internal raw-pointer version of cursor_open for library-internal use
 // Used by internal code that needs direct cursor pointer access
-int cursor_open_raw(fds::txn *txn, fds::tid dbi, fds::cursor **cursor);
+int cursor_open_raw(fds::internal::txn *txn, fds::tid dbi, fds::internal::cursor **cursor);
 
 // cursor_first and cursor_last need to remain as freestanding functions
 // because they are used as function pointers in cursor.cpp (CursorOp::FirstDup/LastDup)
-inline int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data) {
+inline int cursor_first(fds::internal::cursor *mc, fds::val *key, fds::val *data) {
 	return mc->first(key, data);
 }
 
-inline int cursor_last(fds::cursor *mc, fds::val *key, fds::val *data) {
+inline int cursor_last(fds::internal::cursor *mc, fds::val *key, fds::val *data) {
 	return mc->last(key, data);
 }
 

@@ -30,7 +30,7 @@ TEST_CASE("fds_cursor_txn returns the cursor's transaction") {
     fds::cursor_handle cursor;
     REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
-    fds::txn *const returned_txn = cursor.get_txn();
+    fds::internal::txn *const returned_txn = cursor.get_txn();
     CHECK(txn == returned_txn);
 
     cursor.close();

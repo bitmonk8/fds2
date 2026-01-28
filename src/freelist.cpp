@@ -32,7 +32,7 @@ namespace fds::internal {
 // Public: Returns oldest txnid still in use. Pages freed before this can be reused.
 // Internal: Iterates mti_readers[], checking mr_pid != 0 for active readers.
 txnid_t
-find_oldest(fds::txn *txn)
+find_oldest(fds::internal::txn *txn)
 {
 	txnid_t oldest = txn->mt_txnid - 1;
 	if (txn->mt_env->me_txns) {
@@ -53,7 +53,7 @@ find_oldest(fds::txn *txn)
 // Internal: Priority: loose pages > me_pghead > freeDB scan > mt_next_pgno extension.
 //   Maintains me_pglast cursor. fds::Error::TxnFull if dirty_room exhausted. fds::Error::MapFull if file at limit.
 int
-page_alloc(fds::cursor* mc, int num, FDS_page** mp)
+page_alloc(fds::internal::cursor* mc, int num, FDS_page** mp)
 {
 #ifdef FDS_PARANOID	/* Seems like we can ignore this now */
 	/* Get at most <Max_retries> more freeDB records once me_pghead
@@ -67,8 +67,8 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 	enum { Paranoid = 0, Max_retries = INT_MAX /*infinite*/ };
 #endif
 
-	fds::txn* const txn = mc->mc_txn;
-	fds::db* const env = txn->mt_env;
+	fds::internal::txn* const txn = mc->mc_txn;
+	fds::internal::db* const env = txn->mt_env;
 
 	/* RAII guard: set TXN_ERROR flag on any early return (released on success) */
 	auto error_guard = make_scope_exit([txn]{
@@ -107,7 +107,7 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 	txnid_t oldest = 0;
 	bool found_old = false;
 	txnid_t last = env->me_pglast;
-	fds::cursor m2;
+	fds::internal::cursor m2;
 
 	for (fds::CursorOp op = fds::CursorOp::First;; op = fds::CursorOp::Next) {
 		fds::val key, data;
@@ -268,14 +268,14 @@ page_alloc(fds::cursor* mc, int num, FDS_page** mp)
 // Internal: Iterates until stable (writing may require page allocation which changes freelist).
 //   Handles loose pages, mt_free_pgs, and me_pghead. Deletes consumed freeDB records.
 int
-freelist_save(fds::txn *txn)
+freelist_save(fds::internal::txn *txn)
 {
 	/* env->me_pghead[] can grow and shrink during this call.
 	 * env->me_pglast and txn->mt_free_pgs[] can only grow.
 	 * Page numbers cannot disappear from txn->mt_free_pgs[].
 	 */
-	fds::cursor mc;
-	fds::db *const env = txn->mt_env;
+	fds::internal::cursor mc;
+	fds::internal::db *const env = txn->mt_env;
 	int rc;
 	const int maxfree_1pg = env->me_maxfree_1pg;
 	int more = 1;
@@ -494,12 +494,12 @@ freelist_save(fds::txn *txn)
 // Internal: If dirty/spilled in current txn: return to me_pghead for immediate reuse.
 //   Otherwise: add range to mt_free_pgs for commit-time persistence to freeDB.
 int
-ovpage_free(fds::cursor *mc, FDS_page *mp)
+ovpage_free(fds::internal::cursor *mc, FDS_page *mp)
 {
-	fds::txn *const txn = mc->mc_txn;
+	fds::internal::txn *const txn = mc->mc_txn;
 	const pgno_t pg = mp->mp_pgno;
 	const unsigned ovpages = mp->mp_pages;
-	fds::db *const env = txn->mt_env;
+	fds::internal::db *const env = txn->mt_env;
 	const FDS_IDL sl = txn->mt_spill_pgs;
 	const FDS_ID pn = pg << 1;
 

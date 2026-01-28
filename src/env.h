@@ -1,6 +1,6 @@
 // env.h - FDS Environment Structure Definition
 //
-// This header contains the fds::db struct definition which represents
+// This header contains the fds::internal::db struct definition which represents
 // the database environment. It is used by multiple modules that need
 // access to environment properties like page size, node max, flags, etc.
 /*
@@ -20,7 +20,7 @@
 #include "internal.h"
 #include "lock.h"      /* For FDS_txninfo, fds_mutex_t */
 #include "meta.h"      /* For FDS_meta, FDS_pgstate */
-#include "txn.h"       /* For fds::txn, FDS_dbx */
+#include "txn.h"       /* For fds::internal::txn, FDS_dbx */
 #include "page.h"      /* For FDS_page */
 
 #include <atomic>
@@ -32,10 +32,10 @@
 // Forward declaration for member function parameters
 namespace fds::internal { struct FDS_name; }
 
-namespace fds {
+namespace fds::internal {
 
 // Central coordinator for an FDS database instance, holding file handles,
-// memory maps, configuration, and shared state. One fds::db per open database
+// memory maps, configuration, and shared state. One fds::internal::db per open database
 // directory; shared across threads but not processes.
 struct db {
 	HANDLE		me_fd;		// The main data file
@@ -69,8 +69,8 @@ struct db {
 	fds::internal::FDS_txninfo	*me_txns;		// The memory map of the lock file or NULL
 	fds::internal::FDS_meta	*me_metas[fds::internal::NUM_METAS];	// Pointers to the two meta pages
 	void		*me_pbuf;		// Scratch area for DUPSORT put()
-	fds::txn	*me_txn;		// Current write transaction
-	fds::txn	*me_txn0;		// Prealloc'd write transaction
+	fds::internal::txn	*me_txn;		// Current write transaction
+	fds::internal::txn	*me_txn0;		// Prealloc'd write transaction
 	fds::size_t	me_mapsize;		// Size of the data memory map
 	FDS_OFF_T	me_size;		// Current file size
 	fds::internal::pgno_t		me_maxpg;		// me_mapsize / me_psize
@@ -162,7 +162,7 @@ struct db {
 	int set_assert(fds::assert_func *func);
 };
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -231,7 +231,7 @@ namespace fds::internal {
 //   op: The operation (Pidset or Pidcheck).
 //   pid: The process ID to set/check.
 // Returns: 0 on success/process dead, non-zero on error/process alive.
-int reader_pid(fds::db *env, enum Pidlock_op op, FDS_PID_T pid);
+int reader_pid(fds::internal::db *env, enum Pidlock_op op, FDS_PID_T pid);
 
 /*============================================================================
  * Environment Flags
@@ -335,7 +335,7 @@ int fname_init(const char *path, unsigned envflags, FDS_name *fname);
 // mode: The Unix permissions for the file, if we create it
 // res: [out] Resulting file handle
 // Returns: 0 on success, non-zero on failure
-int fopen(const fds::db *env, FDS_name *fname,
+int fopen(const fds::internal::db *env, FDS_name *fname,
 	enum fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res);
 
@@ -405,7 +405,7 @@ namespace fds::internal {
 // db: The FDS_dbi record containing the stats to return
 // arg: [out] Address of a fds::stat structure to receive the stats
 // Returns: 0, this function always succeeds
-int table_stat0(fds::db *env, FDS_dbi *db, fds::stat *arg);
+int table_stat0(fds::internal::db *env, FDS_dbi *db, fds::stat *arg);
 
 /*============================================================================
  * Reader Management Function Declarations
@@ -422,9 +422,9 @@ int pid_insert(FDS_PID_T *ids, FDS_PID_T pid);
 // rlocked: Whether caller already holds the reader mutex
 // dead: [out] Number of stale readers cleared
 // Returns: 0 on success, non-zero on failure
-int reader_check0(fds::db *env, int rlocked, int *dead);
+int reader_check0(fds::internal::db *env, int rlocked, int *dead);
 
 } // namespace fds::internal
 
-// Note: fds::db is defined above
+// Note: fds::internal::db is defined above
 

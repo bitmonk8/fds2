@@ -67,7 +67,7 @@ int cmp_memnr(const fds::val *a, const fds::val *b);
  * Assertion Macros
  *
  * These macros expand to calls to assert_fail() which is defined in
- * env.cpp (because it needs access to the full fds::db struct).
+ * env.cpp (because it needs access to the full fds::internal::db struct).
  *============================================================================*/
 
 // assert(3) variant in cursor context
@@ -90,8 +90,8 @@ namespace fds::internal {
 // line: Line number where assertion failed.
 //
 // This function is defined in env.cpp because it requires access to
-// the full fds::db struct definition (for me_assert_func callback).
-void assert_fail(fds::db *env, const char *expr_txt,
+// the full fds::internal::db struct definition (for me_assert_func callback).
+void assert_fail(fds::internal::db *env, const char *expr_txt,
 	const char *func, const char *file, int line);
 } // namespace fds::internal
 #else

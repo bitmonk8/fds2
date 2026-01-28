@@ -205,7 +205,7 @@ cmp_memnr(const fds::val *a, const fds::val *b)
  * Assertion Handling
  *
  * assert_fail() remains in env.cpp because it requires access to
- * the full fds::db struct definition (for me_assert_func callback).
+ * the full fds::internal::db struct definition (for me_assert_func callback).
  * The assert macros are defined in util.h and expand to calls to
  * assert_fail() which is declared in this header.
  *============================================================================*/

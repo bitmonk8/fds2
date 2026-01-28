@@ -1,6 +1,6 @@
 // FDS Transaction Structures and Operations
 //
-// This header contains the transaction structures (fds::txn, FDS_ntxn),
+// This header contains the transaction structures (fds::internal::txn, FDS_ntxn),
 // transaction state flags (DbStateFlags, TxnFlags), the auxiliary
 // database info structure (FDS_dbx), transaction end constants,
 // and declarations for all transaction-related functions.
@@ -26,14 +26,14 @@
  * Forward Declarations
  *============================================================================*/
 
-// fds::cursor and fds::db are the primary types (forward-declared in fds.h)
+// fds::internal::cursor and fds::internal::db are the primary types (forward-declared in fds.h)
 // The actual struct definitions are in cursor.h and env.h respectively.
 
 // Internal forward declaration for xcursor (not part of public API)
 namespace fds::internal { struct FDS_xcursor; }
 
 // Note: pgno_t, txnid_t, FDS_reader, FDS_dbi are in fds::internal namespace
-// Use fds::internal:: prefix when referencing them in fds::txn and FDS_pgstate
+// Use fds::internal:: prefix when referencing them in fds::internal::txn and FDS_pgstate
 
 /*============================================================================
  * Auxiliary Database Info Structure
@@ -112,12 +112,12 @@ enum class TxnFlags : unsigned {
 	NoMetaSync = static_cast<unsigned>(fds::DbFlags::NoMetaSync),	// don't sync meta for this txn on commit
 	NoSync     = static_cast<unsigned>(fds::DbFlags::NoSync),		// don't sync this txn on commit
 	RdOnly     = static_cast<unsigned>(fds::DbFlags::RdOnly),		// read-only transaction
-	WriteMap   = static_cast<unsigned>(fds::DbFlags::WriteMap),		// copy of fds::db flag in writers
+	WriteMap   = static_cast<unsigned>(fds::DbFlags::WriteMap),		// copy of fds::internal::db flag in writers
 	Finished   = 0x01,				// txn is finished or never began
 	Error      = 0x02,				// txn is unusable after an error
 	Dirty      = 0x04,				// must write, even if dirty list is empty
 	Spills     = 0x08,				// txn or a parent has spilled pages
-	HasChild   = 0x10,				// txn has an fds::txn.mt_child
+	HasChild   = 0x10,				// txn has an fds::internal::txn.mt_child
 	Blocked    = 0x01|0x02|0x10		// Finished|Error|HasChild - most ops illegal
 };
 
@@ -155,13 +155,13 @@ constexpr bool operator!(TxnFlags a) noexcept {
  * Transaction Structure
  *============================================================================*/
 
-namespace fds {
+namespace fds::internal {
 
 // Main transaction handle: tracks txn ID, environment, dirty/free pages, DB state arrays,
 // cursors, and nested transaction linkage. Read txns hold reader slot; write txns hold dirty list.
 struct txn {
-	fds::txn	*mt_parent;		// parent of a nested txn
-	fds::txn	*mt_child;		// nested txn under this txn (set with TxnFlags::HasChild)
+	fds::internal::txn	*mt_parent;		// parent of a nested txn
+	fds::internal::txn	*mt_child;		// nested txn under this txn (set with TxnFlags::HasChild)
 	fds::internal::pgno_t		mt_next_pgno;	// next unallocated page
 #ifdef FDS_VL32
 	fds::internal::pgno_t		mt_last_pgno;	// last written page
@@ -169,7 +169,7 @@ struct txn {
 	// Transaction ID - integers incrementing from 1. Only committed write txns increment.
 	// Aborted txn's ID may be reused by next writer.
 	fds::internal::txnid_t		mt_txnid;
-	fds::db		*mt_env;		// the DB environment
+	fds::internal::db		*mt_env;		// the DB environment
 	fds::internal::FDS_IDL		mt_free_pgs;	// pages that became unused during this txn
 	// Loose pages: unused pages that may be reused in this txn (linked via NEXT_LOOSE_PAGE)
 	fds::internal::FDS_page	*mt_loose_pgs;
@@ -184,7 +184,7 @@ struct txn {
 	FDS_dbx		*mt_dbxs;		// array of records for each DB known in env
 	fds::internal::FDS_dbi		*mt_dbs;	// array of FDS_dbi records for each known DB
 	unsigned int	*mt_dbiseqs;	// array of sequence numbers for each DB handle
-	fds::cursor	**mt_cursors;	// write txns: array of cursors for each DB
+	fds::internal::cursor	**mt_cursors;	// write txns: array of cursors for each DB
 	unsigned char	*mt_dbflags;	// array of flags for each DB
 #ifdef FDS_VL32
 	fds::internal::FDS_ID3L	mt_rpages;	// list of read-only pages (actually chunks)
@@ -228,15 +228,15 @@ struct txn {
 	void abort_inner();
 	void cursors_close(unsigned merge);
 	void dbis_update(int keep);
-	int cursor_shadow(fds::txn *dst);
+	int cursor_shadow(fds::internal::txn *dst);
 	int write_meta();
 
 	// Internal helper to extract raw pointer from txn_handle (for internal use only)
 	// txn is a friend of txn_handle, so this can access ptr_
-	static txn* get_raw_ptr(txn_handle& h) { return h.ptr_; }
+	static txn* get_raw_ptr(fds::txn_handle& h) { return h.ptr_; }
 };
 
-} // namespace fds
+} // namespace fds::internal
 
 /*============================================================================
  * Cursor Stack Constant
@@ -260,9 +260,9 @@ struct FDS_pgstate {
  * Nested Transaction Structure
  *============================================================================*/
 
-// Nested transaction wrapper: contains fds::txn plus saved parent freelist state for rollback
+// Nested transaction wrapper: contains fds::internal::txn plus saved parent freelist state for rollback
 struct FDS_ntxn {
-	fds::txn	mnt_txn;		// the transaction
+	fds::internal::txn	mnt_txn;		// the transaction
 	FDS_pgstate	mnt_pgstate;	// parent transaction's saved freestate
 };
 
@@ -285,7 +285,7 @@ enum {
 
 #define FDS_END_OPMASK	0x0F	// mask for txn_end() operation number
 #define FDS_END_UPDATE	0x10	// update env state (DBIs)
-#define FDS_END_FREE	0x20	// free txn unless it is fds::db.me_txn0
+#define FDS_END_FREE	0x20	// free txn unless it is fds::internal::db.me_txn0
 constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	// release any reader slot if NoTls
 
 /*============================================================================
@@ -313,7 +313,7 @@ constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	//
 namespace fds {
 
 // Create a transaction for use with the environment
-int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& ret);
+int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& ret);
 
 // Public API wrappers are defined in txn.cpp (not inline here) to satisfy
 // the declarations in fds.h for code that only includes fds.h.
@@ -333,6 +333,6 @@ namespace fds::internal {
 
 // Internal txn_begin for use within FDS library when only db* is available
 // This is for internal use only - creates a temporary db_handle wrapper
-int txn_begin_internal(fds::db *env, fds::txn *parent, unsigned int flags, fds::txn_handle& ret);
+int txn_begin_internal(fds::internal::db *env, fds::internal::txn *parent, unsigned int flags, fds::txn_handle& ret);
 
 } // namespace fds::internal

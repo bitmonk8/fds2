@@ -3,7 +3,7 @@
 // This file currently serves as a compilation unit for the meta module.
 // Meta-related functions (db_read_header, db_pick_meta,
 // db_init_meta0, db_init_meta) will be moved here in a future
-// phase when fds::db is extracted to its own header.
+// phase when fds::internal::db is extracted to its own header.
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -19,4 +19,4 @@
 
 #include "meta.h"
 
-/* Future: Move meta page operations here when fds::db is extracted */
+/* Future: Move meta page operations here when fds::internal::db is extracted */

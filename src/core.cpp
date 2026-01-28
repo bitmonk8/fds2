@@ -46,18 +46,18 @@
 #include "dbi.h"
 #include "scope_exit.h"
 /* Page-related definitions (PageFlags, FDS_page, etc.) now in page.h */
-/* Transaction-related definitions (fds::txn, fds::internal::ntxn, etc.) now in txn.h */
+/* Transaction-related definitions (fds::internal::txn, fds::internal::ntxn, etc.) now in txn.h */
 
 /* FDS_metabuf union now in env.h */
 
 /* fds::internal::dbx struct now in txn.h */
 /* DbStateFlags enum now in txn.h */
 /* TxnFlags enum now in txn.h */
-/* fds::txn struct now in txn.h */
+/* fds::internal::txn struct now in txn.h */
 /* CURSOR_STACK constant now in txn.h */
 /* FDS_xcursor forward declaration now in txn.h */
 
-/* CursorFlags enum, fds::cursor struct, cursor macros now in cursor.h */
+/* CursorFlags enum, fds::internal::cursor struct, cursor macros now in cursor.h */
 
 /* FDS_xcursor struct and macros now in xcursor.h */
 #include "xcursor.h"
@@ -72,7 +72,7 @@ namespace fds::internal {
 
 /* FDS_pgstate struct now in txn.h */
 
-/* fds::db struct now in env.h */
+/* fds::internal::db struct now in env.h */
 
 /* fds::internal::ntxn struct now in txn.h */
 
@@ -125,7 +125,7 @@ namespace fds::internal {
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Compare two key values using the database's configured key comparison function.
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via set_compare() or default.
@@ -150,13 +150,13 @@ txn::dcmp(tid dbi, const val *a, const val *b)
 	return dcmp(a, b);
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
 #ifdef FDS_VL32
 void
-page_unref(fds::txn *txn, FDS_page *mp)
+page_unref(fds::internal::txn *txn, FDS_page *mp)
 {
 	const FDS_ID3L tl = txn->mt_rpages;
 	if (mp->mp_flags & to_uint16(PageFlags::Subp | PageFlags::Dirty))
@@ -209,9 +209,9 @@ page_unref(fds::txn *txn, FDS_page *mp)
 
 #if 0
 void
-cursor_adjust(fds::cursor *mc, func)
+cursor_adjust(fds::internal::cursor *mc, func)
 {
-	fds::cursor *m2;
+	fds::internal::cursor *m2;
 
 	for (m2 = mc->mc_txn->mt_cursors[mc->mc_dbi]; m2; m2=m2->mc_next) {
 		if (m2->mc_pg[m2->mc_top] == mc->mc_pg[mc->mc_top]) {
@@ -286,9 +286,9 @@ public:
 //   reference to one overflow page at a time.
 namespace {
 int
-rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
+rpage_get(fds::internal::txn *txn, pgno_t pg0, FDS_page **ret)
 {
-	fds::db *const env = txn->mt_env;
+	fds::internal::db *const env = txn->mt_env;
 	FDS_ID3L const tl = txn->mt_rpages;
 	FDS_ID3L const el = env->me_rpages;
 	int retries = 1;
@@ -557,7 +557,7 @@ rpage_get(fds::txn *txn, pgno_t pg0, FDS_page **ret)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Retrieve the data associated with a key from a database.
 // Public: Returns fds::Error::Success on success, fds::Error::NotFound if key absent, EINVAL for invalid params,
@@ -578,7 +578,7 @@ txn::get(tid dbi, val *key, val *data)
 	if (mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return static_cast<int>(fds::Error::BadTxn);
 
-	fds::cursor mc;
+	fds::internal::cursor mc;
 	FDS_xcursor mx;
 	fds::internal::cursor_init(&mc, this, dbi, &mx);
 	int exact = 0;
@@ -590,7 +590,7 @@ txn::get(tid dbi, val *key, val *data)
 	return rc;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -616,9 +616,9 @@ namespace fds::internal {
 // depend only on the parent DB.
 //
 // NOTE: This function is declared in xcursor.h but implemented here
-// because it requires access to fds::cursor struct and cursor flags.
+// because it requires access to fds::internal::cursor struct and cursor flags.
 void
-xcursor_init0(fds::cursor *mc)
+xcursor_init0(fds::internal::cursor *mc)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -649,9 +649,9 @@ xcursor_init0(fds::cursor *mc)
 // Sets up the fields that depend on the data from the main cursor.
 //
 // NOTE: This function is declared in xcursor.h but implemented here
-// because it requires access to fds::cursor struct and cursor flags.
+// because it requires access to fds::internal::cursor struct and cursor flags.
 void
-xcursor_init1(fds::cursor *mc, FDS_node *node)
+xcursor_init1(fds::internal::cursor *mc, FDS_node *node)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -702,9 +702,9 @@ xcursor_init1(fds::cursor *mc, FDS_node *node)
 // xcursor had already been used.
 //
 // NOTE: This function is declared in xcursor.h but implemented here
-// because it requires access to fds::cursor struct and cursor flags.
+// because it requires access to fds::internal::cursor struct and cursor flags.
 void
-xcursor_init2(fds::cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
+xcursor_init2(fds::internal::cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 {
 	FDS_xcursor *const mx = mc->mc_xcursor;
 
@@ -731,7 +731,7 @@ xcursor_init2(fds::cursor *mc, FDS_xcursor *src_mx, int new_dupdata)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Delete a key/data pair from a database.
 // Public: Returns fds::Error::Success on success, fds::Error::NotFound if key/data not found, EINVAL for invalid params,
@@ -772,7 +772,7 @@ txn::del(tid dbi, val *key, val *data)
 int
 txn::put(tid dbi, val *key, val *data, unsigned int flags)
 {
-	fds::cursor mc;
+	fds::internal::cursor mc;
 	FDS_xcursor mx;
 	DKBUF;
 	DDBUF;
@@ -796,7 +796,7 @@ txn::put(tid dbi, val *key, val *data, unsigned int flags)
 	return rc;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 /* Copy functions (copy struct, db_copythr, db_cthr_toggle,
  * db_cwalk, db_copyfd1, db_copyfd0, db_copyfd2,

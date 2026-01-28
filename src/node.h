@@ -293,12 +293,12 @@ namespace fds::internal {
 // Purpose: Search for a key within a B-tree page using binary search
 // Public: mc is cursor for operation, key is search key, exactp (out) is 1 if exact match, 0 otherwise
 // Returns: The node containing the key, or nullptr if not found. Updates mc->mc_ki with found index.
-FDS_node *node_search(fds::cursor *mc, fds::val *key, int *exactp);
+FDS_node *node_search(fds::internal::cursor *mc, fds::val *key, int *exactp);
 
 // Purpose: Return the data associated with a given node
 // Public: mc is cursor, leaf is the node to read, data (out) is updated to point to node's data
 // Returns: 0 on success, non-zero on failure. Handles overflow pages transparently.
-int node_read(fds::cursor *mc, FDS_node *leaf, fds::val *data);
+int node_read(fds::internal::cursor *mc, FDS_node *leaf, fds::val *data);
 
 /*----------------------------------------------------------------------------
  * Node Size Calculation Functions
@@ -307,12 +307,12 @@ int node_read(fds::cursor *mc, FDS_node *leaf, fds::val *data);
 // Purpose: Calculate the size of a leaf node
 // Public: env is environment handle, key and data are for the node
 // Returns: Number of bytes needed to store the node (includes indx_t slot, even-aligned)
-size_t leaf_size(fds::db *env, fds::val *key, fds::val *data);
+size_t leaf_size(fds::internal::db *env, fds::val *key, fds::val *data);
 
 // Purpose: Calculate the size of a branch node (no data, just key + child pgno)
 // Public: env is environment handle, key is the key for the node
 // Returns: Number of bytes needed to store the node (includes indx_t slot)
-size_t branch_size(fds::db *env, fds::val *key);
+size_t branch_size(fds::internal::db *env, fds::val *key);
 
 /*----------------------------------------------------------------------------
  * Node Manipulation Functions
@@ -321,12 +321,12 @@ size_t branch_size(fds::db *env, fds::val *key);
 // Purpose: Add a node to the page pointed to by the cursor
 // Public: mc is cursor, indx is insertion index, key/data are node content, pgno for branch nodes
 // Returns: 0 on success. ENOMEM if overflow allocation fails, fds::Error::PageFull if no room (shouldn't happen)
-int node_add(fds::cursor *mc, indx_t indx,
+int node_add(fds::internal::cursor *mc, indx_t indx,
     fds::val *key, fds::val *data, pgno_t pgno, unsigned int flags);
 
 // Purpose: Delete the specified node from a page
 // Public: mc is cursor pointing to node to delete, ksize is used only for FDS_DUPFIXED databases
-void node_del(fds::cursor *mc, int ksize);
+void node_del(fds::internal::cursor *mc, int ksize);
 
 // Purpose: Compact the main page after deleting a node on a subpage
 // Public: mp is the main page, indx is the index of the subpage on the main page
@@ -335,11 +335,11 @@ void node_shrink(FDS_page *mp, indx_t indx);
 // Purpose: Move a node from source to destination cursor during B-tree rebalancing
 // Public: csrc is source cursor, cdst is destination cursor, fromleft indicates direction
 // Returns: 0 on success, non-zero on failure
-int node_move(fds::cursor *csrc, fds::cursor *cdst, int fromleft);
+int node_move(fds::internal::cursor *csrc, fds::internal::cursor *cdst, int fromleft);
 
 // Purpose: Replace the key for a branch node with a new key
 // Public: mc is cursor pointing to the node, key is the new key value
 // Returns: 0 on success, non-zero on failure. May trigger page split if key is larger.
-int update_key(fds::cursor *mc, fds::val *key);
+int update_key(fds::internal::cursor *mc, fds::val *key);
 
 } // namespace fds::internal

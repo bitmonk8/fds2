@@ -34,7 +34,7 @@ namespace fds::internal {
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 /*============================================================================
  * Cursor Management Functions (for transactions)
@@ -46,16 +46,16 @@ namespace fds {
 //           are redirected to point to child txn's DB state. Shadows preserve parent state
 //           for rollback if child aborts.
 int
-txn::cursor_shadow(fds::txn *dst)
+txn::cursor_shadow(fds::internal::txn *dst)
 {
 	for (unsigned i = mt_numdbs; i-- > 0; ) {
-		fds::cursor *mc = mt_cursors[i];
+		fds::internal::cursor *mc = mt_cursors[i];
 		if (mc != nullptr) {
-			size_t size = sizeof(fds::cursor);
+			size_t size = sizeof(fds::internal::cursor);
 			if (mc->mc_xcursor)
 				size += sizeof(FDS_xcursor);
 			while (mc) {
-				fds::cursor *const bk = (fds::cursor *)malloc(size);
+				fds::internal::cursor *const bk = (fds::internal::cursor *)malloc(size);
 				if (!bk)
 					return ENOMEM;
 				*bk = *mc;
@@ -89,12 +89,12 @@ txn::cursor_shadow(fds::txn *dst)
 void
 txn::cursors_close(unsigned merge)
 {
-	fds::cursor **const cursors = mt_cursors;
+	fds::internal::cursor **const cursors = mt_cursors;
 
 	for (unsigned i = mt_numdbs; i-- > 0; ) {
-		for (fds::cursor *mc = cursors[i]; mc; ) {
-			fds::cursor *const next = mc->mc_next;
-			fds::cursor *bk = mc->mc_backup;
+		for (fds::internal::cursor *mc = cursors[i]; mc; ) {
+			fds::internal::cursor *const next = mc->mc_next;
+			fds::internal::cursor *bk = mc->mc_backup;
 			if (bk != nullptr) {
 				if (merge) {
 					/* Commit changes to parent txn */
@@ -136,7 +136,7 @@ txn::cursors_close(unsigned merge)
 int
 txn::renew0()
 {
-	fds::db *const env = mt_env;
+	fds::internal::db *const env = mt_env;
 	FDS_txninfo *const ti = env->me_txns;
 	FDS_meta *meta = nullptr;
 	unsigned int flags = mt_flags;
@@ -296,12 +296,16 @@ txn::renew()
 
 	const int rc = renew0();
 	if (rc == static_cast<int>(fds::Error::Success)) {
-		DPRINTF(("renew txn %" Yu"%c %p on fds::db %p, root page %" Yu,
+		DPRINTF(("renew txn %" Yu"%c %p on fds::internal::db %p, root page %" Yu,
 			mt_txnid, (mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? 'r' : 'w',
 			(void *)this, (void *)mt_env, mt_dbs[MAIN_TID].md_root));
 	}
 	return rc;
 }
+
+} // namespace fds::internal
+
+namespace fds {
 
 /*============================================================================
  * Transaction Begin
@@ -315,30 +319,30 @@ txn::renew()
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& ret)
+txn_begin(db_handle& env_handle, internal::txn *parent, unsigned int flags, txn_handle& ret)
 {
-	db *env = env_handle.ptr_;
-	fds::txn *txn = nullptr;
+	internal::db *env = env_handle.ptr_;
+	internal::txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
-	flags &= static_cast<unsigned>(fds::internal::TxnFlags::BeginFlags);
-	flags |= env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap);
+	flags &= static_cast<unsigned>(internal::TxnFlags::BeginFlags);
+	flags |= env->me_flags & static_cast<unsigned>(DbFlags::WriteMap);
 
-	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly) & ~flags) /* write txn in RDONLY env */
+	if (env->me_flags & static_cast<unsigned>(DbFlags::RdOnly) & ~flags) /* write txn in RDONLY env */
 		return EACCES;
 
 	if (parent) {
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
-		if (flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::WriteMap) | static_cast<unsigned>(fds::internal::TxnFlags::Blocked))) {
-			return (parent->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(fds::Error::BadTxn);
+		if (flags & (static_cast<unsigned>(DbFlags::RdOnly) | static_cast<unsigned>(DbFlags::WriteMap) | static_cast<unsigned>(internal::TxnFlags::Blocked))) {
+			return (parent->mt_flags & static_cast<unsigned>(internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(Error::BadTxn);
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
-		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+sizeof(fds::cursor *)+1));
+		size = static_cast<int>(env->me_maxdbs * (sizeof(internal::FDS_dbi)+sizeof(internal::cursor *)+1));
 		size += tsize = sizeof(FDS_ntxn);
-	} else if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
-		size = static_cast<int>(env->me_maxdbs * (sizeof(fds::internal::FDS_dbi)+1));
-		size += tsize = sizeof(fds::txn);
+	} else if (flags & static_cast<unsigned>(DbFlags::RdOnly)) {
+		size = static_cast<int>(env->me_maxdbs * (sizeof(internal::FDS_dbi)+1));
+		size += tsize = sizeof(internal::txn);
 	} else {
 		/* Reuse preallocated write txn. However, do not touch it until
 		 * txn_renew0() succeeds, since it currently may be active.
@@ -346,13 +350,13 @@ txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& re
 		txn = env->me_txn0;
 		goto renew;
 	}
-	if ((txn = (fds::txn *)calloc(1, size)) == nullptr) {
+	if ((txn = (internal::txn *)calloc(1, size)) == nullptr) {
 		DPRINTF(("calloc: %s", strerror(errno)));
 		return ENOMEM;
 	}
 #ifdef FDS_VL32
 	if (!parent) {
-		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(FDS_ID3));
+		txn->mt_rpages = malloc(FDS_TRPAGE_SIZE * sizeof(internal::FDS_ID3));
 		if (!txn->mt_rpages) {
 			free(txn);
 			return ENOMEM;
@@ -362,17 +366,17 @@ txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& re
 	}
 #endif
 	txn->mt_dbxs = env->me_dbxs;	/* static */
-	txn->mt_dbs = (fds::internal::FDS_dbi *) ((char *)txn + tsize);
+	txn->mt_dbs = (internal::FDS_dbi *) ((char *)txn + tsize);
 	txn->mt_dbflags = (unsigned char *)txn + size - env->me_maxdbs;
 	txn->mt_flags = flags;
 	txn->mt_env = env;
 
 	if (parent) {
-		txn->mt_cursors = (fds::cursor **)(txn->mt_dbs + env->me_maxdbs);
+		txn->mt_cursors = (internal::cursor **)(txn->mt_dbs + env->me_maxdbs);
 		txn->mt_dbiseqs = parent->mt_dbiseqs;
-		txn->mt_u.dirty_list = (fds::internal::FDS_ID2L)malloc(sizeof(fds::internal::FDS_ID2)*fds::internal::FDS_IDL_UM_SIZE);
+		txn->mt_u.dirty_list = (internal::FDS_ID2L)malloc(sizeof(internal::FDS_ID2)*internal::FDS_IDL_UM_SIZE);
 		if (!txn->mt_u.dirty_list ||
-			!(txn->mt_free_pgs = fds::internal::midl_alloc(fds::internal::FDS_IDL_UM_MAX)))
+			!(txn->mt_free_pgs = internal::midl_alloc(internal::FDS_IDL_UM_MAX)))
 		{
 			free(txn->mt_u.dirty_list);
 			free(txn);
@@ -383,23 +387,23 @@ txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& re
 		txn->mt_u.dirty_list[0].mid = 0;
 		txn->mt_spill_pgs = nullptr;
 		txn->mt_next_pgno = parent->mt_next_pgno;
-		parent->mt_flags |= static_cast<unsigned>(fds::internal::TxnFlags::HasChild);
+		parent->mt_flags |= static_cast<unsigned>(internal::TxnFlags::HasChild);
 		parent->mt_child = txn;
 		txn->mt_parent = parent;
 		txn->mt_numdbs = parent->mt_numdbs;
 #ifdef FDS_VL32
 		txn->mt_rpages = parent->mt_rpages;
 #endif
-		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(fds::internal::FDS_dbi));
+		memcpy(txn->mt_dbs, parent->mt_dbs, txn->mt_numdbs * sizeof(internal::FDS_dbi));
 		/* Copy parent's mt_dbflags, but clear DB_NEW */
 		for (unsigned int dbIdx = 0; dbIdx < txn->mt_numdbs; dbIdx++)
-			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~static_cast<unsigned char>(fds::internal::DbStateFlags::New);
+			txn->mt_dbflags[dbIdx] = parent->mt_dbflags[dbIdx] & ~static_cast<unsigned char>(internal::DbStateFlags::New);
 		rc = 0;
 		FDS_ntxn *const ntxn = (FDS_ntxn *)txn;
 		ntxn->mnt_pgstate = env->me_pgstate; /* save parent me_pghead & co */
 		if (env->me_pghead) {
-			const int pgheadSize = (int)fds::internal::idl_sizeof(env->me_pghead);
-			env->me_pghead = fds::internal::midl_alloc((int)env->me_pghead[0]);
+			const int pgheadSize = (int)internal::idl_sizeof(env->me_pghead);
+			env->me_pghead = internal::midl_alloc((int)env->me_pghead[0]);
 			if (env->me_pghead)
 				memcpy(env->me_pghead, ntxn->mnt_pgstate.mf_pghead, pgheadSize);
 			else
@@ -423,8 +427,8 @@ renew:
 	} else {
 		txn->mt_flags |= flags;	/* could not change txn=me_txn0 earlier */
 		ret = txn_handle(txn);
-		DPRINTF(("begin txn %" Yu"%c %p on fds::db %p, root page %" Yu,
-			txn->mt_txnid, (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? 'r' : 'w',
+		DPRINTF(("begin txn %" Yu"%c %p on internal::db %p, root page %" Yu,
+			txn->mt_txnid, (flags & static_cast<unsigned>(DbFlags::RdOnly)) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	FDS_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
@@ -432,18 +436,22 @@ renew:
 	return rc;
 }
 
-namespace internal {
+} // namespace fds
+
+namespace fds::internal {
 
 // Purpose: Internal txn_begin for use within FDS library when only db* is available
 // Internal: Creates a temporary db_handle wrapper and calls the public txn_begin
-int txn_begin_internal(db *env, txn *parent, unsigned int flags, txn_handle& ret)
+int txn_begin_internal(fds::internal::db *env, fds::internal::txn *parent, unsigned int flags, fds::txn_handle& ret)
 {
 	if (!env) return EINVAL;
-	db_handle env_handle = env->get_handle();
-	return txn_begin(env_handle, parent, flags, ret);
+	fds::db_handle env_handle = env->get_handle();
+	return fds::txn_begin(env_handle, parent, flags, ret);
 }
 
-} // namespace internal
+} // namespace fds::internal
+
+namespace fds::internal {
 
 /*============================================================================
  * Transaction Info
@@ -481,7 +489,7 @@ void
 txn::dbis_update(int keep)
 {
 	const fds::tid n = mt_numdbs;
-	fds::db *const env = mt_env;
+	fds::internal::db *const env = mt_env;
 	unsigned char *const tdbflags = mt_dbflags;
 
 	for (int i = static_cast<int>(n); --i >= CORE_DBS;) {
@@ -517,7 +525,7 @@ txn::dbis_update(int keep)
 void
 txn::end(unsigned mode)
 {
-	fds::db	*const env = mt_env;
+	fds::internal::db	*const env = mt_env;
 #if FDS_DEBUG
 	static const char *const names[] = FDS_END_NAMES;
 #endif
@@ -525,7 +533,7 @@ txn::end(unsigned mode)
 	/* Export or close DBI handles opened in this txn */
 	dbis_update(static_cast<int>(mode & FDS_END_UPDATE));
 
-	DPRINTF(("%s txn %" Yu"%c %p on fds::db %p, root page %" Yu,
+	DPRINTF(("%s txn %" Yu"%c %p on fds::internal::db %p, root page %" Yu,
 		names[mode & FDS_END_OPMASK],
 		mt_txnid, (mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? 'r' : 'w',
 		(void *) this, (void *)env, mt_dbs[MAIN_TID].md_root));
@@ -684,7 +692,7 @@ txn::commit_inner()
 		}
 	}
 
-	fds::db* env = mt_env;
+	fds::internal::db* env = mt_env;
 
 	if (F_ISSET(mt_flags, static_cast<unsigned>(TxnFlags::RdOnly))) {
 		end(end_mode);
@@ -700,7 +708,7 @@ txn::commit_inner()
 	}
 
 	if (mt_parent) {
-		fds::txn *const parent = mt_parent;
+		fds::internal::txn *const parent = mt_parent;
 		FDS_ID2L const dst = parent->mt_u.dirty_list;
 		FDS_ID2L const src = mt_u.dirty_list;
 
@@ -849,12 +857,12 @@ txn::commit_inner()
 		return static_cast<int>(fds::Error::Success);
 	}
 
-	DPRINTF(("committing txn %" Yu" %p on fds::db %p, root page %" Yu,
+	DPRINTF(("committing txn %" Yu" %p on fds::internal::db %p, root page %" Yu,
 	    mt_txnid, (void*)this, (void*)env, mt_dbs[MAIN_TID].md_root));
 
 	/* Update DB root pointers */
 	if (mt_numdbs > CORE_DBS) {
-		fds::cursor mc;
+		fds::internal::cursor mc;
 		cursor_init(&mc, this, MAIN_TID, nullptr);
 		fds::val data;
 		data.mv_size = sizeof(FDS_dbi);
@@ -947,4 +955,4 @@ txn::commit()
 	return commit_inner();
 }
 
-} // namespace fds
+} // namespace fds::internal

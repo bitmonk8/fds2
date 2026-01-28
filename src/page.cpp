@@ -45,9 +45,9 @@ namespace fds::internal {
 // Public: Returns page-sized memory. For num=1, may return cached page. num>1 for overflow.
 // Internal: Initializes memory unless FDS_NOMEMINIT. Sets TxnFlags::Error on malloc failure.
 FDS_page *
-page_malloc(fds::txn *txn, unsigned num)
+page_malloc(fds::internal::txn *txn, unsigned num)
 {
-	fds::db *const env = txn->mt_env;
+	fds::internal::db *const env = txn->mt_env;
 	FDS_page *ret = env->me_dpages;
 	size_t psize = env->me_psize;
 	size_t sz = psize;
@@ -84,7 +84,7 @@ page_malloc(fds::txn *txn, unsigned num)
 // Public: Only for single pages; overflow pages use dpage_free() instead.
 // Internal: Links page into me_dpages list via mp_next pointer.
 void
-page_free(fds::db *env, FDS_page *mp)
+page_free(fds::internal::db *env, FDS_page *mp)
 {
 	mp->mp_next = env->me_dpages;
 	VGMEMP_FREE(env, mp);
@@ -95,7 +95,7 @@ page_free(fds::db *env, FDS_page *mp)
 // Public: Called during transaction cleanup. Single pages go to cache, overflow freed directly.
 // Internal: Checks IS_OVERFLOW and mp_pages to determine handling.
 void
-dpage_free(fds::db *env, FDS_page *dp)
+dpage_free(fds::internal::db *env, FDS_page *dp)
 {
 	if (!IS_OVERFLOW(dp) || dp->mp_pages == 1) {
 		page_free(env, dp);
@@ -110,9 +110,9 @@ dpage_free(fds::db *env, FDS_page *dp)
 // Public: Called by txn_abort() and after commit. Resets dirty list to empty.
 // Internal: Iterates dirty_list, calling dpage_free() for each entry.
 void
-dlist_free(fds::txn *txn)
+dlist_free(fds::internal::txn *txn)
 {
-	fds::db *const env = txn->mt_env;
+	fds::internal::db *const env = txn->mt_env;
 	const FDS_ID2L dl = txn->mt_u.dirty_list;
 	const unsigned n = (unsigned)dl[0].mid;
 
@@ -127,11 +127,11 @@ dlist_free(fds::txn *txn)
 // Internal: If page was dirtied in this txn, add to mt_loose_pgs. Otherwise add to mt_free_pgs.
 //   Nested txns check dirty_list ownership. Returns fds::Error::Problem on cursor/page mismatch.
 int
-page_loose(fds::cursor *mc, FDS_page *mp)
+page_loose(fds::internal::cursor *mc, FDS_page *mp)
 {
 	int loose = 0;
 	const pgno_t pgno = mp->mp_pgno;
-	fds::txn *const txn = mc->mc_txn;
+	fds::internal::txn *const txn = mc->mc_txn;
 
 	if ((mp->mp_flags & to_uint16(PageFlags::Dirty)) && mc->mc_dbi != FREE_TID) {
 		if (txn->mt_parent) {
@@ -175,11 +175,11 @@ page_loose(fds::cursor *mc, FDS_page *mp)
 // Public: Pass P_DIRTY to set P_KEEP, P_DIRTY|P_KEEP to clear it. Returns 0 on success.
 // Internal: Iterates all cursors in txn, marks their current pages. When all=1, also marks dirty DB root pages.
 int
-pages_xkeep(fds::cursor *mc, unsigned pflags, int all)
+pages_xkeep(fds::internal::cursor *mc, unsigned pflags, int all)
 {
 	constexpr uint16_t Mask = to_uint16(PageFlags::Subp | PageFlags::Dirty | PageFlags::Loose | PageFlags::Keep);
-	fds::txn *const txn = mc->mc_txn;
-	fds::cursor *const m0 = mc;
+	fds::internal::txn *const txn = mc->mc_txn;
+	fds::internal::cursor *const m0 = mc;
 	int rc = static_cast<int>(fds::Error::Success);
 
 	/* Mark pages seen by cursors: First m0, then tracked cursors */
@@ -187,7 +187,7 @@ pages_xkeep(fds::cursor *mc, unsigned pflags, int all)
 	for (unsigned i = txn->mt_numdbs; !done_marking; ) {
 		if (mc->mc_flags & CursorFlags::Initialized) {
 			FDS_xcursor* mx = nullptr;
-			for (fds::cursor* m3 = mc;; m3 = &mx->mx_cursor) {
+			for (fds::internal::cursor* m3 = mc;; m3 = &mx->mx_cursor) {
 				FDS_page* mp = nullptr;
 				unsigned j = 0;
 				for (; j < m3->mc_snum; j++) {
@@ -241,9 +241,9 @@ pages_xkeep(fds::cursor *mc, unsigned pflags, int all)
 //   Skips pages in use by cursors (P_KEEP), root pages, and pages already spilled in parent txn.
 //   Marks txn with TxnFlags::Spills flag on success, TxnFlags::Error on failure.
 int
-page_spill(fds::cursor *m0, fds::val *key, fds::val *data)
+page_spill(fds::internal::cursor *m0, fds::val *key, fds::val *data)
 {
-	fds::txn *const txn = m0->mc_txn;
+	fds::internal::txn *const txn = m0->mc_txn;
 
 	if (m0->mc_flags & CursorFlags::Sub)
 		return static_cast<int>(fds::Error::Success);
@@ -311,7 +311,7 @@ page_spill(fds::cursor *m0, fds::val *key, fds::val *data)
 		 * spill list.
 		 */
 		if (txn->mt_parent) {
-			fds::txn* tx2 = nullptr;
+			fds::internal::txn* tx2 = nullptr;
 			for (tx2 = txn->mt_parent; tx2; tx2 = tx2->mt_parent) {
 				if (tx2->mt_spill_pgs) {
 					const unsigned int searchIdx = midl_search(tx2->mt_spill_pgs, pn);
@@ -345,7 +345,7 @@ page_spill(fds::cursor *m0, fds::val *key, fds::val *data)
 // Public: Called after CoW copy or new allocation. Page must not already be in list.
 // Internal: Uses sorted insert on Windows, append with writemap. Decrements dirty_room.
 void
-page_dirty(fds::txn *txn, FDS_page *mp)
+page_dirty(fds::internal::txn *txn, FDS_page *mp)
 {
 	int (*insert)(FDS_ID2L, FDS_ID2 *);
 #ifdef _WIN32	/* With Windows we always write dirty pages with WriteFile,
@@ -396,13 +396,13 @@ page_copy(FDS_page *dst, FDS_page *src, unsigned int psize)
 // Internal: Searches current and parent txn spill lists. For non-writemap mode, allocates new page
 //   and copies content. Marks page in spill list as unspilled (LSB=1) in current txn only.
 int
-page_unspill(fds::txn *txn, FDS_page *mp, FDS_page **ret)
+page_unspill(fds::internal::txn *txn, FDS_page *mp, FDS_page **ret)
 {
-	fds::db *const env = txn->mt_env;
+	fds::internal::db *const env = txn->mt_env;
 	const pgno_t pgno = mp->mp_pgno;
 	const pgno_t pn = pgno << 1;
 
-	for (const fds::txn *tx2 = txn; tx2; tx2 = tx2->mt_parent) {
+	for (const fds::internal::txn *tx2 = txn; tx2; tx2 = tx2->mt_parent) {
 		if (!tx2->mt_spill_pgs)
 			continue;
 		const unsigned x = midl_search(tx2->mt_spill_pgs, pn);
@@ -449,14 +449,14 @@ page_unspill(fds::txn *txn, FDS_page *mp, FDS_page **ret)
 // Internal: If clean: allocates new page, copies content, adds old pgno to mt_free_pgs.
 //   If already dirty in parent txn: copies to child's dirty list. Updates all cursors on page.
 int
-page_touch(fds::cursor *mc)
+page_touch(fds::internal::cursor *mc)
 {
 	FDS_page *const mp = mc->mc_pg[mc->mc_top];
-	fds::txn *const txn = mc->mc_txn;
+	fds::internal::txn *const txn = mc->mc_txn;
 	FDS_page *np = nullptr;
 	pgno_t pgno = 0;
 	int rc = 0;
-	fds::cursor *m2 = nullptr;
+	fds::internal::cursor *m2 = nullptr;
 
 	if (!(MP_FLAGS(mp) & to_uint16(PageFlags::Dirty))) {
 		if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Spills)) {
@@ -523,7 +523,7 @@ done:
 	m2 = txn->mt_cursors[mc->mc_dbi];
 	if (mc->mc_flags & CursorFlags::Sub) {
 		for (; m2; m2 = m2->mc_next) {
-			fds::cursor *const m3 = &m2->mc_xcursor->mx_cursor;
+			fds::internal::cursor *const m3 = &m2->mc_xcursor->mx_cursor;
 			if (m3->mc_snum < mc->mc_snum) continue;
 			if (m3->mc_pg[mc->mc_top] == mp)
 				m3->mc_pg[mc->mc_top] = np;
@@ -551,9 +551,9 @@ fail:
 // Params: txn - transaction being committed, keep - number of initial pages in dirty_list to keep dirty
 // Returns: 0 on success, non-zero on failure.
 int
-page_flush(fds::txn *txn, int keep)
+page_flush(fds::internal::txn *txn, int keep)
 {
-	fds::db *const env = txn->mt_env;
+	fds::internal::db *const env = txn->mt_env;
 	FDS_ID2L const dl = txn->mt_u.dirty_list;
 	const unsigned psize = env->me_psize;
 	unsigned j;
@@ -792,15 +792,15 @@ done:
 // Internal: Checks dirty_list first (parent chain for nested txns), then spill_pgs, finally me_map.
 //   lvl output indicates where found (0=mmap, >0=dirty list level). Validates pgno bounds.
 int
-page_get(fds::cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
+page_get(fds::internal::cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 {
-	fds::txn *const txn = mc->mc_txn;
+	fds::internal::txn *const txn = mc->mc_txn;
 	FDS_page *p = nullptr;
 	int level = 0;
 	bool load_from_map = false;
 
 	if (!(mc->mc_flags & (CursorFlags::OrigRdOnly | CursorFlags::WriteMap))) {
-		fds::txn *tx2 = txn;
+		fds::internal::txn *tx2 = txn;
 		level = 1;
 		bool found = false;
 		do {
@@ -861,7 +861,7 @@ page_get(fds::cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 	}
 #else
 	{
-		fds::db *const env = txn->mt_env;
+		fds::internal::db *const env = txn->mt_env;
 		p = (FDS_page *)(env->me_map + env->me_psize * pgno);
 	}
 #endif
@@ -877,7 +877,7 @@ page_get(fds::cursor *mc, pgno_t pgno, FDS_page **ret, int *lvl)
 // Internal: Sets mp_flags to flags|P_DIRTY, initializes mp_lower/mp_upper for free space tracking.
 //   For overflow pages, sets mp_pages count. Updates database page counts.
 int
-page_new(fds::cursor *mc, uint32_t flags, int num, FDS_page **mp)
+page_new(fds::internal::cursor *mc, uint32_t flags, int num, FDS_page **mp)
 {
 	FDS_page *np = nullptr;
 	const int rc = page_alloc(mc, num, &np);
@@ -907,7 +907,7 @@ page_new(fds::cursor *mc, uint32_t flags, int num, FDS_page **mp)
 // Internal: Binary searches each branch page, descends to child. Touches pages if FDS_PS_MODIFY.
 //   FDS_PS_FIRST/LAST optimize for min/max key access. Returns fds::Error::Corrupted if leaf not found.
 int
-page_search_root(fds::cursor *mc, fds::val *key, int flags)
+page_search_root(fds::internal::cursor *mc, fds::val *key, int flags)
 {
 	FDS_page	*mp = mc->mc_pg[mc->mc_top];
 	DKBUF;
@@ -996,7 +996,7 @@ ready:
 // Public: Cursor must be on a branch page. Updates cursor to point to leftmost leaf.
 // Internal: Bypasses NUMKEYS validation since callers know page is underfilled during rebalance.
 int
-page_search_lowest(fds::cursor *mc)
+page_search_lowest(fds::internal::cursor *mc)
 {
 	FDS_page	*mp = mc->mc_pg[mc->mc_top];
 	FDS_node *const node = NODEPTR(mp, 0);
@@ -1021,7 +1021,7 @@ page_search_lowest(fds::cursor *mc)
 // Internal: Validates txn, refreshes stale DB root from MAIN_TID, loads root page, then calls
 //   page_search_root() for traversal. Returns fds::Error::NotFound for empty tree, fds::Error::BadTxn if blocked.
 int
-page_search(fds::cursor *mc, fds::val *key, int flags)
+page_search(fds::internal::cursor *mc, fds::val *key, int flags)
 {
 	/* Make sure the txn is still viable, then find the root from
 	 * the txn's db table and set it as the root of the cursor's stack.
@@ -1032,7 +1032,7 @@ page_search(fds::cursor *mc, fds::val *key, int flags)
 	} else {
 		/* Make sure we're using an up-to-date root */
 		if (*mc->mc_dbflag & static_cast<unsigned char>(DbStateFlags::Stale)) {
-				fds::cursor mc2;
+				fds::internal::cursor mc2;
 				if (TXN_DBI_CHANGED(mc->mc_txn, mc->mc_dbi))
 					return static_cast<int>(fds::Error::BadDbi);
 				cursor_init(&mc2, mc->mc_txn, MAIN_TID, nullptr);

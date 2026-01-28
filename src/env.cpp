@@ -18,7 +18,7 @@
 #include "env.h"
 #include "page.h"    /* For FDS_page, FDS_node, page macros */
 #include "node.h"    /* For node macros like NODEPTR, NODEDATA, NODEDSZ */
-#include "cursor.h"  /* For fds::cursor, cursor_init, cursor_sibling */
+#include "cursor.h"  /* For fds::internal::cursor, cursor_init, cursor_sibling */
 #include "xcursor.h" /* For FDS_xcursor */
 #include "util.h"    /* For fds::errstr */
 #include "scope_exit.h" /* For fds::internal::make_scope_exit - RAII cleanup */
@@ -81,14 +81,14 @@ namespace fds::internal {
 // Internal: Called via fds_assert/fds_tassert macros when assertions are enabled (!NDEBUG).
 //           User callback me_assert_func is invoked first if set, then aborts regardless.
 void ESECT
-assert_fail(fds::db *env, const char *expr_txt,
+assert_fail(fds::internal::db *env, const char *expr_txt,
 	const char *func, const char *file, int line)
 {
 	char buf[400];
 	snprintf(buf, sizeof(buf), "%.100s:%d: Assertion '%.200s' failed in %.40s()",
 		file, line, expr_txt, func);
 	if (env->me_assert_func)
-		env->me_assert_func(env, buf);
+		env->me_assert_func(db_handle(env), buf);
 	fprintf(stderr, "%s\n", buf);
 	abort();
 }
@@ -142,7 +142,7 @@ namespace {
 // Internal: For DUPSORT databases, formats as "[hex_value]"; otherwise returns empty string.
 //           Buffer must be large enough for hex-encoded data plus brackets.
 char *
-dval(fds::txn *txn, fds::tid dbi, fds::val *data, char *buf)
+dval(fds::internal::txn *txn, fds::tid dbi, fds::val *data, char *buf)
 {
 	if (txn->mt_dbs[dbi].md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort)) {
 		dkey(data, buf+1);
@@ -241,9 +241,9 @@ namespace {
 // Internal: Iterates through freelist and all open DBs (including nested DUPSORT sub-DBs).
 //           Only compiled when FDS_DEBUG > 2. All named DBs must be open for accurate count.
 //           Prints mismatch to stderr if counts don't add up.
-void audit(fds::txn *txn)
+void audit(fds::internal::txn *txn)
 {
-	fds::cursor mc;
+	fds::internal::cursor mc;
 	fds::val key, data;
 	FDS_ID freecount = 0;
 	int rc;
@@ -300,7 +300,7 @@ void audit(fds::txn *txn)
 // Internal: Windows: uses OpenProcess/WaitForSingleObject. POSIX: uses fcntl byte-range lock
 //           at offset=pid in lockfile. Used by reader slot cleanup (reader_check).
 int
-reader_pid(fds::db *env, enum Pidlock_op op, FDS_PID_T pid)
+reader_pid(fds::internal::db *env, enum Pidlock_op op, FDS_PID_T pid)
 {
 #if !(FDS_PIDLOCK)		/* Currently the same as defined(_WIN32) */
 	int ret = 0;
@@ -436,7 +436,7 @@ fsize(HANDLE fd, fds::size_t *size)
 //           Sets platform-specific flags: CLOEXEC for lock/meta files, O_DIRECT/F_NOCACHE for copies,
 //           write-through for meta writes. which param selects: RDONLY, RDWR, META, COPY, LOCKS, OVERLAPPED.
 int ESECT
-fopen(const fds::db *env, FDS_name *fname,
+fopen(const fds::internal::db *env, FDS_name *fname,
 	enum fds::internal::fds_fopen_type which, fds::mode_t mode,
 	HANDLE *res)
 {
@@ -575,7 +575,7 @@ db_create(db_handle& env)
  * Internal Member Function Forwarding Implementations
  *============================================================================*/
 
-namespace fds {
+namespace fds::internal {
 
 // Forward internal member function calls to freestanding functions
 // Note: db_pick_meta, db_read_header, db_init_meta are at global scope (declared in meta.h)
@@ -700,13 +700,13 @@ db::map(void *addr)
 	return 0;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 /*============================================================================
  * Environment Configuration (PUBLIC API)
  *============================================================================*/
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Set the memory map size (maximum database size) for the environment.
 // Public: Returns fds::Error::Success (0) or EINVAL (if active txn exists). Can be called before or after open.
@@ -891,7 +891,7 @@ db::get_max_keysize()
 	return ENV_MAXKEY(this);
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -941,7 +941,7 @@ utf8_to_utf16(const char *src, FDS_name *dst, int xtra)
 // Internal: Reads both meta pages, validates magic/version, selects newest (or oldest if prev=1).
 //   Does not require file to be mapped yet; uses pread() at fixed offsets.
 int ESECT
-db_read_header(fds::db *env, int prev, FDS_meta *meta)
+db_read_header(fds::internal::db *env, int prev, FDS_meta *meta)
 {
 	FDS_metabuf pbuf;
 	enum { Size = sizeof(pbuf) };
@@ -1000,7 +1000,7 @@ db_read_header(fds::db *env, int prev, FDS_meta *meta)
 // Public: Called when creating new database file. Sets magic, version, page size, empty roots.
 // Internal: Sets FREE_TID flags to TableFlags::IntegerKey (txnid keys). Both md_root = P_INVALID (empty).
 void ESECT
-db_init_meta0(fds::db *env, FDS_meta *meta)
+db_init_meta0(fds::internal::db *env, FDS_meta *meta)
 {
 	meta->mm_magic = FDS_MAGIC;
 	meta->mm_version = FDS_DATA_VERSION;
@@ -1018,7 +1018,7 @@ db_init_meta0(fds::db *env, FDS_meta *meta)
 // Internal: Allocates page-aligned buffer, formats both meta pages, writes with pwrite/WriteFile.
 //   Page 1 gets mm_txnid=1 so it becomes the "current" meta page.
 int ESECT
-db_init_meta(fds::db *env, FDS_meta *meta)
+db_init_meta(fds::internal::db *env, FDS_meta *meta)
 {
 #ifdef _WIN32
 	DWORD len;
@@ -1067,13 +1067,13 @@ db_init_meta(fds::db *env, FDS_meta *meta)
 // Alternates between meta pages 0/1 based on txnid parity. WRITEMAP mode updates in-place with msync;
 //   otherwise pwrite() to me_mfd (O_DSYNC fd) or me_fd. On write failure, writes old data back to invalidate cache.
 int
-fds::txn::write_meta()
+fds::internal::txn::write_meta()
 {
 	const int toggle = static_cast<int>(mt_txnid & 1);
 	DPRINTF(("writing meta page %d for root page %" Yu,
 		toggle, mt_dbs[MAIN_TID].md_root));
 
-	fds::db* const env = mt_env;
+	fds::internal::db* const env = mt_env;
 	const unsigned flags = mt_flags | env->me_flags;
 	FDS_meta* const mp = env->me_metas[toggle];
 	fds::size_t mapsize = env->me_metas[toggle ^ 1]->mm_mapsize;
@@ -1205,14 +1205,14 @@ fds::txn::write_meta()
 // Internal: Compares mm_txnid of both meta pages. FDS_PREVSNAPSHOT flag inverts selection
 //   for recovery tools that need to access the previous snapshot.
 FDS_meta *
-db_pick_meta(const fds::db *env)
+db_pick_meta(const fds::internal::db *env)
 {
 	FDS_meta *const *metas = env->me_metas;
 	return metas[ (metas[0]->mm_txnid < metas[1]->mm_txnid) ^
 		((env->me_flags & static_cast<unsigned>(fds::DbFlags::PrevSnapshot)) != 0) ];
 }
 
-namespace fds {
+namespace fds::internal {
 
 /*============================================================================
  * Environment Sync Operations
@@ -1267,7 +1267,7 @@ db::sync(int force)
 	return this->sync0(force, m->mm_last_pg+1);
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -1359,7 +1359,7 @@ extern "C" PIMAGE_TLS_CALLBACK fds_tls_cbp = tls_callback;
 #endif	/* !__GNUC__ */
 #endif /* _WIN32 */
 
-namespace fds {
+namespace fds::internal {
 
 /*============================================================================
  * Lock Region Management
@@ -1460,7 +1460,7 @@ db::excl_lock(int *excl)
 	return rc;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -1546,7 +1546,7 @@ pack85(unsigned long long l, char *out)
 //   Final character slot reserved for 'r' or 'w' suffix set by MUTEXNAME() macro.
 //   Changes here must update FDS_LOCK_FORMAT to invalidate old lock files.
 void ESECT
-db_mname_init(fds::db *env)
+db_mname_init(fds::internal::db *env)
 {
 	char *const nm = env->me_mutexname;
 	memcpy(nm, MUTEXNAME_PREFIX, sizeof(MUTEXNAME_PREFIX));
@@ -1556,9 +1556,9 @@ db_mname_init(fds::db *env)
 } // namespace fds::internal
 
 // Member function forwarding for db_mname_init (must be after anonymous namespace)
-namespace fds {
+namespace fds::internal {
 void db::mname_init() { db_mname_init(this); }
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -1567,7 +1567,7 @@ namespace fds::internal {
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 /*============================================================================
  * Lock Region Setup
@@ -1916,7 +1916,7 @@ db::open2(int prev)
 	if (readHeaderRc != 0) {
 		if (readHeaderRc != ENOENT)
 			return readHeaderRc;
-		DPUTS("new fds::db");
+		DPUTS("new fds::internal::db");
 		newenv = 1;
 		this->me_psize = this->me_os_psize;
 		if (this->me_psize > MAX_PAGESIZE)
@@ -2019,14 +2019,14 @@ db::open2(int prev)
 
 namespace {
 /* Forward declaration for db_close0_internal, used by db_open on error cleanup */
-void ESECT db_close0_internal(fds::db *env, int excl);
+void ESECT db_close0_internal(fds::internal::db *env, int excl);
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED) /* Drop unused excl arg */
 # define db_close0_internal(env, excl) db_close1_internal(env)
-void ESECT db_close1_internal(fds::db *env);
+void ESECT db_close1_internal(fds::internal::db *env);
 #endif
 } // anonymous namespace
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Open an FDS environment at the given path with specified flags and permissions.
 // Public: Primary entry point for opening a database. Call db_create() first to allocate env.
@@ -2175,18 +2175,18 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 			return rc;
 	}
 	if (!(flags & static_cast<unsigned>(fds::DbFlags::RdOnly))) {
-		const int tsize = static_cast<int>(sizeof(fds::txn));
+		const int tsize = static_cast<int>(sizeof(fds::internal::txn));
 		const int size = tsize + static_cast<int>(this->me_maxdbs *
-			(sizeof(FDS_dbi)+sizeof(fds::cursor *)+sizeof(unsigned int)+1));
+			(sizeof(FDS_dbi)+sizeof(fds::internal::cursor *)+sizeof(unsigned int)+1));
 		this->me_pbuf = calloc(1, this->me_psize);
-		fds::txn* txn = (fds::txn *)calloc(1, size);
+		fds::internal::txn* txn = (fds::internal::txn *)calloc(1, size);
 		if (!(this->me_pbuf && txn)) {
 			free(txn);  /* txn may be non-null even if pbuf failed */
 			rc = ENOMEM;
 			return rc;
 		}
 		txn->mt_dbs = (FDS_dbi *)((char *)txn + tsize);
-		txn->mt_cursors = (fds::cursor **)(txn->mt_dbs + this->me_maxdbs);
+		txn->mt_cursors = (fds::internal::cursor **)(txn->mt_dbs + this->me_maxdbs);
 		txn->mt_dbiseqs = (unsigned int *)(txn->mt_cursors + this->me_maxdbs);
 		txn->mt_dbflags = (unsigned char *)(txn->mt_dbiseqs + this->me_maxdbs);
 		txn->mt_env = this;
@@ -2209,7 +2209,7 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 	return rc;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 // Purpose: Internal cleanup of environment resources allocated by db_open().
 // Public: Not public API. Called by db_close() and on db_open() error paths.
@@ -2229,9 +2229,9 @@ db::open(const char *path, unsigned int flags, fds::mode_t mode)
 namespace {
 void ESECT
 #if defined(FDS_USE_POSIX_MUTEX) && !defined(FDS_ROBUST_SUPPORTED)
-db_close1_internal(fds::db *env)
+db_close1_internal(fds::internal::db *env)
 #else
-db_close0_internal(fds::db *env, int excl)
+db_close0_internal(fds::internal::db *env, int excl)
 #endif
 {
 	if (!(env->me_flags & FDS_ENV_ACTIVE))
@@ -2368,7 +2368,7 @@ db_close0_internal(fds::db *env, int excl)
 }
 } // anonymous namespace
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Close the environment and release all associated resources.
 // Public: Call after all transactions and cursors are closed.
@@ -2397,7 +2397,7 @@ db_handle db::get_handle()
 	return db_handle(this);
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
@@ -2411,7 +2411,7 @@ namespace fds::internal {
 // Internal: Copies page size from env, depth/pages/entries from db structure.
 //           No locking - caller responsible for consistent db snapshot.
 int ESECT
-table_stat0(fds::db *env, FDS_dbi *db, fds::stat *arg)
+table_stat0(fds::internal::db *env, FDS_dbi *db, fds::stat *arg)
 {
 	arg->ms_psize = env->me_psize;
 	arg->ms_depth = db->md_depth;
@@ -2425,7 +2425,7 @@ table_stat0(fds::db *env, FDS_dbi *db, fds::stat *arg)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Return statistics about the main database in the environment.
 // Public: Fills fds::stat with page size, B-tree depth, page counts, and entry count.
@@ -2466,7 +2466,7 @@ db::info(fds::dbinfo *arg)
 	return 0;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 /*============================================================================
  * Reader Management Functions (PUBLIC API)
@@ -2601,7 +2601,7 @@ namespace fds::internal {
 //   3. On mutex failure, calls mutex_failed() for robust mutex recovery
 //   Returns count of cleared slots in *dead if non-null.
 int ESECT
-reader_check0(fds::db *env, int rlocked, int *dead)
+reader_check0(fds::internal::db *env, int rlocked, int *dead)
 {
 	const fds_mutexref_t rmutex = rlocked ? nullptr : env->me_rmutex;
 	unsigned int rdrs = env->me_txns->mti_numreaders;
@@ -2661,7 +2661,7 @@ reader_check0(fds::db *env, int rlocked, int *dead)
 //   4. On any recovery failure, unlock mutex and return error
 //   For other errors: just log and return the error code.
 int ESECT
-mutex_failed(fds::db *env, fds_mutexref_t mutex, int rc)
+mutex_failed(fds::internal::db *env, fds_mutexref_t mutex, int rc)
 {
 	if (rc == FDS_OWNERDEAD) {
 		/* We own the mutex. Clean up after dead previous owner. */

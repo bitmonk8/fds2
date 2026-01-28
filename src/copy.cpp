@@ -26,7 +26,7 @@
 #include "scope_exit.h"
 
 // Bring internal namespace types into scope for implementation.
-// Types like copy, pgno_t, FDS_page, fds::cursor, etc. are defined in
+// Types like copy, pgno_t, FDS_page, fds::internal::cursor, etc. are defined in
 // fds::internal namespace. Public API functions (db_copy, db_copyfd, etc.)
 // are in namespace fds as part of the public interface.
 using namespace fds::internal;
@@ -188,7 +188,7 @@ struct CopyfdResources {
 int ESECT
 db_cwalk(copy *my, pgno_t *pg, int flags)
 {
-	fds::cursor mc = {};
+	fds::internal::cursor mc = {};
 
 	/* Empty DB, nothing to do */
 	if (*pg == P_INVALID)
@@ -338,7 +338,7 @@ again:
 // Internal: Spawns writer thread, traverses B-tree via db_cwalk, reassigns page numbers
 //   sequentially, verifies final page count matches expected (detects corruption/leaks)
 int ESECT
-db_copyfd1(fds::db *env, HANDLE fd)
+db_copyfd1(fds::internal::db *env, HANDLE fd)
 {
 	copy my = {};
 	my.mc_env = env;
@@ -405,7 +405,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
 	}
-	fds::txn* txn = fds::txn::get_raw_ptr(txn_h);
+	fds::internal::txn* txn = fds::internal::txn::get_raw_ptr(txn_h);
 	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 	my.mc_txn = txn;
 
@@ -431,7 +431,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 		 * to find the new last_pg, which also becomes the new root.
 		 */
 		FDS_ID freecount = 0;
-		fds::cursor mc;
+		fds::internal::cursor mc;
 		fds::val key = {};
 		fds::val data = {};
 		cursor_init(&mc, txn, FREE_TID, nullptr);
@@ -476,7 +476,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 // Internal: Acquires write mutex briefly for meta page consistency, then streams remaining pages;
 //   uses MAX_WRITE chunks to handle platform write size limits
 int ESECT
-db_copyfd0(fds::db *env, HANDLE fd)
+db_copyfd0(fds::internal::db *env, HANDLE fd)
 {
 #ifdef _WIN32
 #define DO_WRITE(rc, fd, ptr, w2, len)	(rc) = WriteFile((fd), (ptr), (w2), &(len), NULL)
@@ -492,7 +492,7 @@ db_copyfd0(fds::db *env, HANDLE fd)
 	if (rc)
 		return rc;
 
-	fds::txn* txn = fds::txn::get_raw_ptr(txn_h);
+	fds::internal::txn* txn = fds::internal::txn::get_raw_ptr(txn_h);
 	// RAII guard - abort transaction on any exit path
 	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 
@@ -586,7 +586,7 @@ db_copyfd0(fds::db *env, HANDLE fd)
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Copy environment to file descriptor with optional compaction
 // Public: Entry point for fd-based copy; FDS_CP_COMPACT flag selects compacting vs direct copy
@@ -640,4 +640,4 @@ db::copy(const char *path)
 	return this->copy2(path, 0);
 }
 
-} // namespace fds
+} // namespace fds::internal

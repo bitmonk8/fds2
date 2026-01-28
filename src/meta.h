@@ -101,19 +101,19 @@ struct FDS_meta {
  * Meta Page Functions
  *
  * Note: Function implementations remain in core.cpp for now as they require
- * access to fds::db which is not yet extracted. They will be moved to
- * meta.cpp when fds::db is extracted to env.h.
+ * access to fds::internal::db which is not yet extracted. They will be moved to
+ * meta.cpp when fds::internal::db is extracted to env.h.
  *============================================================================*/
 
 // Read the environment parameters of a DB environment from the meta pages
-int ESECT db_read_header(fds::db *env, int prev, fds::internal::FDS_meta *meta);
+int ESECT db_read_header(fds::internal::db *env, int prev, fds::internal::FDS_meta *meta);
 
 // Pick the meta page with the newest txnid (or oldest if FDS_PREVSNAPSHOT)
-fds::internal::FDS_meta *db_pick_meta(const fds::db *env);
+fds::internal::FDS_meta *db_pick_meta(const fds::internal::db *env);
 
 // Fill in most of the zeroed FDS_meta for an empty database environment
-void ESECT db_init_meta0(fds::db *env, fds::internal::FDS_meta *meta);
+void ESECT db_init_meta0(fds::internal::db *env, fds::internal::FDS_meta *meta);
 
 // Write the environment parameters of a freshly created DB environment
-int ESECT db_init_meta(fds::db *env, fds::internal::FDS_meta *meta);
+int ESECT db_init_meta(fds::internal::db *env, fds::internal::FDS_meta *meta);
 
