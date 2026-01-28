@@ -21,6 +21,7 @@
         "720a81d1-7990-4697-89e7-972ce85c23e4",
         "a0d81315-1b8c-4bb1-878e-f23c789e9e7e",
         "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
+        "97dd2700-1ceb-4fa9-8976-192b89429bfb",
         "93ad0184-bdc6-4430-9791-4200e04ea97d",
         "f86e7b1a-15dc-4427-8647-4cab0df4a762",
         "3c44c2fd-975a-4d3e-9af5-7300e3fd9179",
@@ -431,7 +432,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:38:31.313777",
-      "updated_at": "2026-01-29T00:10:44.760504"
+      "updated_at": "2026-01-29T00:17:31.460274"
     },
     "bfb9e6bb-5d09-4c51-a3de-f770e17c1476": {
       "id": "bfb9e6bb-5d09-4c51-a3de-f770e17c1476",
@@ -528,7 +529,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:50:46.806526",
-      "updated_at": "2026-01-29T00:10:44.760493"
+      "updated_at": "2026-01-29T00:17:31.460261"
     },
     "4834aa65-e895-4643-ab0f-89f06d125a3b": {
       "id": "4834aa65-e895-4643-ab0f-89f06d125a3b",
@@ -858,7 +859,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T23:56:53.833396",
-      "updated_at": "2026-01-29T00:10:44.760496"
+      "updated_at": "2026-01-29T00:17:31.460267"
     },
     "3c44c2fd-975a-4d3e-9af5-7300e3fd9179": {
       "id": "3c44c2fd-975a-4d3e-9af5-7300e3fd9179",
@@ -875,7 +876,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T23:56:53.833444",
-      "updated_at": "2026-01-29T00:10:44.760499"
+      "updated_at": "2026-01-29T00:17:31.460270"
     },
     "27da2e72-14ad-4f03-80de-a7e777609c5b": {
       "id": "27da2e72-14ad-4f03-80de-a7e777609c5b",
@@ -889,7 +890,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T23:56:53.833465",
-      "updated_at": "2026-01-29T00:10:44.760502"
+      "updated_at": "2026-01-29T00:17:31.460272"
     },
     "a0d81315-1b8c-4bb1-878e-f23c789e9e7e": {
       "id": "a0d81315-1b8c-4bb1-878e-f23c789e9e7e",
@@ -1067,11 +1068,195 @@
           "rationale": "All opaque type migrations (db, txn, cursor) are now complete. The current plan preserves all completed tasks and the running plan task. The remaining pending tasks (update-assert-func-to-handle, update-public-documentation, explore-anonymous-namespace-needs, explore-test-internal-includes, plan-encapsulation-cleanup) are kept as-is since they represent the correct next steps per the design. No modifications needed - the plan is sound and should proceed with the next pending task (update-assert-func-to-handle)."
         }
       ]
+    },
+    "97dd2700-1ceb-4fa9-8976-192b89429bfb": {
+      "id": "97dd2700-1ceb-4fa9-8976-192b89429bfb",
+      "type": "PLAN",
+      "name": "plan-implementation-findings-3",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:16:33.603635",
+      "updated_at": "2026-01-29T00:17:31.460315",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The assert_func typedef migration is already complete per the latest findings. The remaining work items are: updating public documentation to reference only handle types, exploring and implementing anonymous namespace encapsulation for .cpp files, and exploring and refactoring tests that use internal headers. The plan already has EXPLORE tasks and a follow-up PLAN task for encapsulation cleanup, plus the documentation update task.",
+          "scope": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+          "planned_children": [
+            {
+              "name": "explore-codebase",
+              "type": "EXPLORE",
+              "description": "Explore codebase structure and identify relevant files",
+              "verification_criteria": [
+                "Relevant files identified",
+                "Existing patterns documented"
+              ],
+              "children": []
+            },
+            {
+              "name": "research",
+              "type": "RESEARCH",
+              "description": "Research external documentation and best practices",
+              "verification_criteria": [
+                "Relevant documentation gathered",
+                "Best practices identified"
+              ],
+              "children": []
+            },
+            {
+              "name": "design",
+              "type": "DESIGN",
+              "description": "Synthesize findings into implementation approach",
+              "verification_criteria": [
+                "Approach is sound",
+                "Implementation tasks are clear"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-initial",
+              "type": "PLAN",
+              "description": "Plan (after discovery)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-db-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
+              "verification_criteria": [
+                "db forward declaration is in fds::internal namespace in fds.h",
+                "db struct is defined in fds::internal namespace in env.h",
+                "db_handle uses internal::db* for private member",
+                "All .cpp files compile with fds::internal::db references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "migrate-txn-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "txn forward declaration is in fds::internal namespace in fds.h",
+                "txn struct is defined in fds::internal namespace in txn.h",
+                "txn_handle uses internal::txn* for private member",
+                "All .cpp files compile with fds::internal::txn references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-cursor-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "cursor forward declaration is in fds::internal namespace in fds.h",
+                "cursor struct is defined in fds::internal namespace in cursor.h",
+                "cursor_handle uses internal::cursor* for private member",
+                "All .cpp files compile with fds::internal::cursor references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-assert-func-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
+              "verification_criteria": [
+                "assert_func typedef uses db_handle parameter",
+                "set_assert method signature uses the new typedef",
+                "Assert callback invocations construct db_handle from internal pointer",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-3",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-public-documentation",
+              "type": "IMPLEMENTATION",
+              "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
+              "verification_criteria": [
+                "No @param/@return/@brief tags reference raw opaque types",
+                "All documentation references handle types only",
+                "No internal namespace details exposed in public documentation"
+              ],
+              "children": []
+            },
+            {
+              "name": "explore-anonymous-namespace-needs",
+              "type": "EXPLORE",
+              "description": "Identify which .cpp files have file-local helper functions or variables that are not in anonymous namespaces and need encapsulation.",
+              "verification_criteria": [
+                "List of specific .cpp files needing anonymous namespace additions",
+                "For each file, identify which functions/variables need encapsulation"
+              ],
+              "children": []
+            },
+            {
+              "name": "explore-test-internal-includes",
+              "type": "EXPLORE",
+              "description": "Identify which test files include internal headers (env.h, txn.h, cursor.h, internal.h) and need refactoring to use only public API.",
+              "verification_criteria": [
+                "List of specific test files including internal headers",
+                "For each file, identify what internal access needs refactoring"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-encapsulation-cleanup",
+              "type": "PLAN",
+              "description": "Plan per-file tasks for anonymous namespace additions and test refactoring based on exploration findings.",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "final-verification",
+              "type": "VERIFY",
+              "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+              "verification_criteria": [
+                "All success criteria from REQUIREMENTS.md are satisfied",
+                "No unnecessary code changes beyond what requirements specify",
+                "All tests pass",
+                "Build succeeds",
+                "Lint passes"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The completed implementation task confirmed assert_func was already migrated. The existing plan structure is sound: documentation update is next, followed by two parallel exploration tasks for anonymous namespaces and test internal includes, then a PLAN task to create specific implementation tasks based on those findings. All completed tasks are preserved unchanged, and the final-verification task remains at the end."
+        }
+      ]
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
-  "replan_count": 3,
+  "current_task_id": "97dd2700-1ceb-4fa9-8976-192b89429bfb",
+  "replan_count": 4,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
@@ -1089,13 +1274,13 @@
       "cost_usd": 7.361246500000001
     },
     "opus": {
-      "sessions": 40,
-      "input_tokens": 873178,
-      "output_tokens": 120783,
-      "cached_tokens": 19804219,
-      "cost_usd": 18.931599250000005
+      "sessions": 43,
+      "input_tokens": 907372,
+      "output_tokens": 123612,
+      "cached_tokens": 19835845,
+      "cost_usd": 19.263451750000005
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:16:33.362291"
+  "updated_at": "2026-01-29T00:17:31.460316"
 }
