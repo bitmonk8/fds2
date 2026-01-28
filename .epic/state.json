@@ -1650,17 +1650,17 @@
       "type": "IMPLEMENTATION",
       "name": "remove-cursor-freestanding-public",
       "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
       "children": [],
       "verification_criteria": [
         "No freestanding cursor_* functions except cursor_open in fds.h",
         "Code compiles and tests pass"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.214064",
-      "updated_at": "2026-01-27T17:07:04.214064"
+      "updated_at": "2026-01-28T07:25:39.902479"
     },
     "7cd44540-2c04-405a-a5eb-4aa7738e28e6": {
       "id": "7cd44540-2c04-405a-a5eb-4aa7738e28e6",
@@ -7020,5 +7020,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:25:39.576584"
+  "updated_at": "2026-01-28T07:25:39.902483"
 }
