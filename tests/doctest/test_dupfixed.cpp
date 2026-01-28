@@ -31,7 +31,7 @@ TEST_CASE("FDS_DUPFIXED database creation") {
 
     for (int i = 0; i < 10; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn,tenv.dbi, &key, &data, 0) == 0);
     }
 
     REQUIRE(txn.commit() == 0);
@@ -39,7 +39,7 @@ TEST_CASE("FDS_DUPFIXED database creation") {
     // Verify all 10 values are stored
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::stat mst;  // Output parameter
-    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &mst) == 0);
+    REQUIRE(fds::table_stat(txn,tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 10);
     txn.abort();
 }
@@ -60,15 +60,15 @@ TEST_CASE("static_cast<unsigned>(fds::WriteFlags::NoDupData) with DUPFIXED preve
 
     // First insert should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 100);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
+    REQUIRE(fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     // Same data again should return fds::Error::KeyExist
-    const int duplicatePutRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    const int duplicatePutRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK(duplicatePutRc == static_cast<int>(fds::Error::KeyExist));
 
     // Different data should succeed
     snprintf(dbuf, sizeof(dbuf), "%07x", 200);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
+    REQUIRE(fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData)) == 0);
 
     REQUIRE(txn.commit() == 0);
 }
@@ -90,7 +90,7 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     // Insert 20 fixed-size values
     for (int i = 0; i < 20; i++) {
         snprintf(dbuf, sizeof(dbuf), "%07x", i * 5);
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn,tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -145,7 +145,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+        const int insertRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         if (insertRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
@@ -162,21 +162,21 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
     // Phase 2: Test split branch 1 - new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    const int lowerHalfSplitRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    const int lowerHalfSplitRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK((lowerHalfSplitRc == 0 || lowerHalfSplitRc == static_cast<int>(fds::Error::KeyExist)));
     txn.abort();
 
     // Phase 3: Test split branch 2 - new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    const int splitPointRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    const int splitPointRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK((splitPointRc == 0 || splitPointRc == static_cast<int>(fds::Error::KeyExist)));
     txn.abort();
 
     // Phase 4: Test split branch 3 - new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    const int upperHalfSplitRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    const int upperHalfSplitRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     CHECK((upperHalfSplitRc == 0 || upperHalfSplitRc == static_cast<int>(fds::Error::KeyExist)));
     REQUIRE(txn.commit() == 0);
 
@@ -210,7 +210,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+        const int insertRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         CHECK((insertRc == 0 || insertRc == static_cast<int>(fds::Error::KeyExist)));
     }
     REQUIRE(txn.commit() == 0);
@@ -227,7 +227,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int deleteRc = fds::del(txn.internal_ptr(), tenv.dbi, &key, &data);
+        const int deleteRc = fds::del(txn,tenv.dbi, &key, &data);
         if (deleteRc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
             txn.abort();
@@ -296,7 +296,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
     int duplicateCount = 0;
     for (int i = 0; i < count; i++) {
         snprintf(sval, sizeof(sval), "%07x", values[i]);
-        const int insertRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+        const int insertRc = fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
         if (insertRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
         } else {
@@ -332,19 +332,19 @@ TEST_CASE("Full mtest4.c workflow replication") {
     // Branch 1: new key in lower half
     snprintf(sval, sizeof(sval), "%07x", values[3] + 1);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    (void)fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    (void)fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     txn.abort();
 
     // Branch 2: new key at split point
     snprintf(sval, sizeof(sval), "%07x", values[255] + 1);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    (void)fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    (void)fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     txn.abort();
 
     // Branch 3: new key in upper half (commit this one)
     snprintf(sval, sizeof(sval), "%07x", values[500] + 1);
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    (void)fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
+    (void)fds::put(txn,tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoDupData));
     REQUIRE(txn.commit() == 0);
 
     // Phase 4: CursorOp::NextMultiple test
@@ -377,7 +377,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int deleteRc = fds::del(txn.internal_ptr(), tenv.dbi, &key, &data);
+        const int deleteRc = fds::del(txn,tenv.dbi, &key, &data);
         if (deleteRc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
             txn.abort();

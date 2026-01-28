@@ -51,7 +51,7 @@ typedef struct crspair {
 
 typedef struct txnpair {
 	void *ttxn;	/* scanned text pointer */
-	fds::txn *rtxn;
+	fds::txn_handle rtxn;
 	crspair cursors[MAXCRSS];
 	int ncursors;
 } txnpair;
@@ -138,7 +138,7 @@ static void delenv(envpair *ep)
 	lastenv = NULL;
 }
 
-static void addtxn(void *tenv, void *ttxn, fds::txn *rtxn)
+static void addtxn(void *tenv, void *ttxn, fds::txn_handle rtxn)
 {
 	envpair *const ep = findenv(tenv);
 	assert(ep->ntxns < MAXTXNS);
@@ -317,7 +317,7 @@ void child()
 			sscanf(ptr+SOFF("fds::txn_begin"), "%p, %*p, %u = %p", &tenv, &flags, &ttxn);
 			envpair *const ep = findenv(tenv);
 			E(fds::txn_begin(ep->renv, NULL, flags, rtxn_h));
-			addtxn(tenv, ttxn, rtxn_h.internal_ptr());
+			addtxn(tenv, ttxn, rtxn_h);
 		} else if (!strncmp(ptr, SCMP("fds::txn_commit"))) {
 			void *ttxn = NULL;
 			sscanf(ptr+SOFF("fds::txn_commit"), "%p", &ttxn);

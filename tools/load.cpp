@@ -435,9 +435,9 @@ int main(int argc, char *argv[])
 		}
 		prevk.mv_size = 0;
 		if (append) {
-			fds::set_compare(txn.internal_ptr(), dbi, greater);
+			fds::set_compare(txn, dbi, greater);
 			if (flags & static_cast<int>(fds::TableFlags::DupSort))
-				fds::set_dupsort(txn.internal_ptr(), dbi, greater);
+				fds::set_dupsort(txn, dbi, greater);
 		}
 
 		rc = txn.cursor_open(dbi, mc);

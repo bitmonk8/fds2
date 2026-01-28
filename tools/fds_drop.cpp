@@ -110,13 +110,13 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = fds::table_open(txn.internal_ptr(), subname, 0, &dbi);
+	rc = txn.table_open(subname, 0, &dbi);
 	if (rc) {
 		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
-	rc = fds::table_drop(txn.internal_ptr(), dbi, do_delete);
+	rc = txn.table_drop(dbi, do_delete);
 	if (rc) {
 		fprintf(stderr, "fds::table_drop failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;

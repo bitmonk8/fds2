@@ -23,7 +23,7 @@ TEST_CASE("fds::txn_db returns the transaction's environment") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
     fds::db *const txn_env = txn.get_db();
-    CHECK(txn_env == tenv.env.internal_ptr());
+    CHECK(tenv.env == txn_env);
 
     txn.abort();
 }
@@ -35,7 +35,7 @@ TEST_CASE("fds::txn_db works for read-only transactions") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::db *const txn_env = txn.get_db();
-    CHECK(txn_env == tenv.env.internal_ptr());
+    CHECK(tenv.env == txn_env);
 
     txn.abort();
 }
@@ -173,7 +173,7 @@ TEST_CASE("nested transaction shares ID with parent") {
     const fds::size_t parent_id = parent.get_id();
 
     fds::txn_handle child;
-    REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, &parent, 0, child) == 0);
     const fds::size_t child_id = child.get_id();
 
     CHECK(child_id == parent_id);
@@ -189,10 +189,10 @@ TEST_CASE("nested transaction fds::txn_db returns same environment") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, parent) == 0);
 
     fds::txn_handle child;
-    REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, &parent, 0, child) == 0);
 
-    CHECK(child.get_db() == tenv.env.internal_ptr());
-    CHECK(parent.get_db() == tenv.env.internal_ptr());
+    CHECK(tenv.env == child.get_db());
+    CHECK(tenv.env == parent.get_db());
 
     child.abort();
     parent.abort();
@@ -206,7 +206,7 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
     tenv.open_dbi(parent);
 
     fds::txn_handle child;
-    REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, &parent, 0, child) == 0);
 
     char kbuf[] = "nested_key";
     char dbuf[] = "nested_value";
@@ -238,7 +238,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
     REQUIRE(parent.put(tenv.dbi, &key1, &data1, 0) == 0);
 
     fds::txn_handle child;
-    REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, &parent, 0, child) == 0);
 
     char kbuf2[] = "child_key";
     char dbuf2[] = "child_value";
@@ -266,14 +266,14 @@ TEST_CASE("multiple nested transaction levels share same ID") {
     tenv.open_dbi(t0);
 
     fds::txn_handle t1;
-    REQUIRE(fds::txn_begin(tenv.env, t0.internal_ptr(), 0, t1) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, &t0, 0, t1) == 0);
 
     fds::txn_handle t2;
-    REQUIRE(fds::txn_begin(tenv.env, t1.internal_ptr(), 0, t2) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, &t1, 0, t2) == 0);
 
-    CHECK(t0.get_db() == tenv.env.internal_ptr());
-    CHECK(t1.get_db() == tenv.env.internal_ptr());
-    CHECK(t2.get_db() == tenv.env.internal_ptr());
+    CHECK(tenv.env == t0.get_db());
+    CHECK(tenv.env == t1.get_db());
+    CHECK(tenv.env == t2.get_db());
 
     const fds::size_t id0 = t0.get_id();
     const fds::size_t id1 = t1.get_id();

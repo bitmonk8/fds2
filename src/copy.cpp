@@ -405,7 +405,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
 	}
-	fds::txn* txn = txn_h.internal_ptr();
+	fds::txn* txn = fds::txn::get_raw_ptr(txn_h);
 	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 	my.mc_txn = txn;
 
@@ -492,7 +492,7 @@ db_copyfd0(fds::db *env, HANDLE fd)
 	if (rc)
 		return rc;
 
-	fds::txn* txn = txn_h.internal_ptr();
+	fds::txn* txn = fds::txn::get_raw_ptr(txn_h);
 	// RAII guard - abort transaction on any exit path
 	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 

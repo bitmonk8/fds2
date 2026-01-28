@@ -785,6 +785,12 @@ int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 //     EINVAL - An invalid parameter was specified
 int  set_relctx(txn *txn, tid dbi, void *ctx);
 
+// Forward declaration for internal namespace copy functions
+namespace internal {
+	int db_copyfd1(db *env, int fd);
+	int db_copyfd0(db *env, int fd);
+}
+
 // Purpose: Non-owning handle wrapper for txn pointers.
 // Public:
 //   Provides member function interface for transaction operations.
@@ -797,7 +803,43 @@ class txn_handle {
 	explicit txn_handle(txn* p) : ptr_(p) {}
 
 	friend struct txn;
+	friend class cursor_handle;
 	friend int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& txn);
+	friend int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn);
+
+	// Friend declarations for freestanding functions that need raw txn* access
+	friend int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
+	friend int table_stat(txn *txn, tid dbi, stat *stat);
+	friend int table_flags(txn *txn, tid dbi, unsigned int *flags);
+	friend int table_drop(txn *txn, tid dbi, int del);
+	friend int set_compare(txn *txn, tid dbi, cmp_func *cmp);
+	friend int set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
+	friend int set_relfunc(txn *txn, tid dbi, rel_func *rel);
+	friend int set_relctx(txn *txn, tid dbi, void *ctx);
+	friend int get(txn *txn, tid dbi, val *key, val *data);
+	friend int put(txn *txn, tid dbi, val *key, val *data, unsigned int flags);
+	friend int del(txn *txn, tid dbi, val *key, val *data);
+	friend int cmp(txn *txn, tid dbi, const val *a, const val *b);
+	friend int dcmp(txn *txn, tid dbi, const val *a, const val *b);
+
+	// Friend declarations for convenience overload functions that need ptr_ access
+	friend int set_compare(txn_handle& txn, tid dbi, cmp_func *cmp);
+	friend int set_dupsort(txn_handle& txn, tid dbi, cmp_func *cmp);
+	friend int set_relfunc(txn_handle& txn, tid dbi, rel_func *rel);
+	friend int set_relctx(txn_handle& txn, tid dbi, void *ctx);
+	friend int table_open(txn_handle& txn, const char *name, unsigned int flags, tid *dbi);
+	friend int table_stat(txn_handle& txn, tid dbi, stat *stat);
+	friend int table_flags(txn_handle& txn, tid dbi, unsigned int *flags);
+	friend int table_drop(txn_handle& txn, tid dbi, int del);
+	friend int get(txn_handle& txn, tid dbi, val *key, val *data);
+	friend int put(txn_handle& txn, tid dbi, val *key, val *data, unsigned int flags);
+	friend int del(txn_handle& txn, tid dbi, val *key, val *data);
+	friend int cmp(txn_handle& txn, tid dbi, const val *a, const val *b);
+	friend int dcmp(txn_handle& txn, tid dbi, const val *a, const val *b);
+
+private:
+	// Private accessor for friend functions - replaces public internal_ptr()
+	[[nodiscard]] txn* internal_ptr_() const { return ptr_; }
 
 public:
 	// Default constructor creates null handle
@@ -841,23 +883,57 @@ public:
 	bool operator>(const txn_handle& other) const { return ptr_ > other.ptr_; }
 	bool operator>=(const txn_handle& other) const { return ptr_ >= other.ptr_; }
 
+	// Comparison with raw pointer (useful for testing/diagnostics)
+	bool operator==(const txn* other) const { return ptr_ == other; }
+	bool operator!=(const txn* other) const { return ptr_ != other; }
+
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
-
-	// Internal use only: Get raw txn pointer for internal code that needs direct access
-	// This should only be used by fds internal implementation, never by user code
-	[[nodiscard]] txn* internal_ptr() const { return ptr_; }
 };
 
 // Convenience overload for txn_begin that accepts txn_handle* for parent parameter
-// Defined here after txn_handle class is complete so internal_ptr() is available
+// Defined here after txn_handle class is complete so ptr_ is accessible via friendship
 inline int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn) {
-	return txn_begin(env, parent ? parent->internal_ptr() : static_cast<fds::txn*>(nullptr), flags, txn);
+	return txn_begin(env, parent ? parent->ptr_ : static_cast<fds::txn*>(nullptr), flags, txn);
 }
 
 // Overload for nullptr to resolve ambiguity between txn* and txn_handle* overloads
 inline int txn_begin(db_handle& env, std::nullptr_t, unsigned int flags, txn_handle& txn) {
 	return txn_begin(env, static_cast<fds::txn*>(nullptr), flags, txn);
+}
+
+// Convenience overloads that accept txn_handle& instead of txn*
+// Defined here after txn_handle class is complete so ptr_ is accessible via friendship
+inline int set_compare(txn_handle& txn, tid dbi, cmp_func *cmp) {
+	return set_compare(txn.ptr_, dbi, cmp);
+}
+
+inline int set_dupsort(txn_handle& txn, tid dbi, cmp_func *cmp) {
+	return set_dupsort(txn.ptr_, dbi, cmp);
+}
+
+inline int set_relfunc(txn_handle& txn, tid dbi, rel_func *rel) {
+	return set_relfunc(txn.ptr_, dbi, rel);
+}
+
+inline int set_relctx(txn_handle& txn, tid dbi, void *ctx) {
+	return set_relctx(txn.ptr_, dbi, ctx);
+}
+
+inline int table_open(txn_handle& txn, const char *name, unsigned int flags, tid *dbi) {
+	return table_open(txn.ptr_, name, flags, dbi);
+}
+
+inline int table_stat(txn_handle& txn, tid dbi, stat *stat) {
+	return table_stat(txn.ptr_, dbi, stat);
+}
+
+inline int table_flags(txn_handle& txn, tid dbi, unsigned int *flags) {
+	return table_flags(txn.ptr_, dbi, flags);
+}
+
+inline int table_drop(txn_handle& txn, tid dbi, int del) {
+	return table_drop(txn.ptr_, dbi, del);
 }
 
 // Purpose: Get items from a table.
@@ -988,6 +1064,8 @@ public:
 #pragma pop_macro("close")
 #endif
 	int renew(txn* t);
+	// Convenience overload that accepts txn_handle&
+	int renew(txn_handle& t) { return renew(t.ptr_); }
 	txn* get_txn();
 	tid get_tid();
 
@@ -1020,6 +1098,10 @@ class db_handle {
 	friend int reader_check(db_handle& env, int *dead);
 	friend int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& ret);
 	friend void table_close(db_handle& env, tid dbi);
+
+private:
+	// Private accessor for friend functions - replaces public internal_ptr()
+	[[nodiscard]] db* internal_ptr_() const { return ptr_; }
 
 public:
 	// Default constructor creates null handle
@@ -1058,6 +1140,10 @@ public:
 	// Comparison operators
 	bool operator==(const db_handle& other) const { return ptr_ == other.ptr_; }
 	bool operator!=(const db_handle& other) const { return ptr_ != other.ptr_; }
+
+	// Comparison with raw pointer (useful for testing/diagnostics)
+	bool operator==(const db* other) const { return ptr_ == other; }
+	bool operator!=(const db* other) const { return ptr_ != other; }
 	bool operator<(const db_handle& other) const { return ptr_ < other.ptr_; }
 	bool operator<=(const db_handle& other) const { return ptr_ <= other.ptr_; }
 	bool operator>(const db_handle& other) const { return ptr_ > other.ptr_; }
@@ -1065,10 +1151,6 @@ public:
 
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
-
-	// Internal use only: Get raw db pointer for internal code that needs direct access
-	// This should only be used by fds internal implementation, never by user code
-	[[nodiscard]] db* internal_ptr() const { return ptr_; }
 };
 
 // Purpose: Compare two data items according to a particular table's key ordering.
@@ -1095,6 +1177,27 @@ int  cmp(txn *txn, tid dbi, const val *a, const val *b);
 //     b   - The second item to compare
 //   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
 int  dcmp(txn *txn, tid dbi, const val *a, const val *b);
+
+// Convenience overloads for txn_handle - defined here after txn* versions are declared
+inline int get(txn_handle& txn, tid dbi, val *key, val *data) {
+	return get(txn.ptr_, dbi, key, data);
+}
+
+inline int put(txn_handle& txn, tid dbi, val *key, val *data, unsigned int flags) {
+	return put(txn.ptr_, dbi, key, data, flags);
+}
+
+inline int del(txn_handle& txn, tid dbi, val *key, val *data) {
+	return del(txn.ptr_, dbi, key, data);
+}
+
+inline int cmp(txn_handle& txn, tid dbi, const val *a, const val *b) {
+	return cmp(txn.ptr_, dbi, a, b);
+}
+
+inline int dcmp(txn_handle& txn, tid dbi, const val *a, const val *b) {
+	return dcmp(txn.ptr_, dbi, a, b);
+}
 
 // Purpose: Dump the entries in the reader lock table.
 // Public:

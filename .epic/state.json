@@ -10279,7 +10279,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-handle-internal-ptr-methods",
       "description": "Remove public internal_ptr() methods from txn_handle (fds.h:849) and db_handle (fds.h:1071) that expose raw pointers, violating the requirement that handle classes have no public raw pointer access methods",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [],
       "verification_criteria": [
@@ -10296,32 +10296,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "fba5e65d-559a-43a1-a572-1672c01bd6e8",
+  "current_task_id": "b9c16c75-05c3-493b-902c-fddca13ddc3d",
   "replan_count": 26,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 65,
-      "input_tokens": 444040,
-      "output_tokens": 12615,
+      "sessions": 66,
+      "input_tokens": 452283,
+      "output_tokens": 13150,
       "cached_tokens": 202279,
-      "cost_usd": 0.7215851500000002
+      "cost_usd": 0.7435466500000002
     },
     "sonnet": {
-      "sessions": 160,
-      "input_tokens": 6391180,
-      "output_tokens": 943686,
-      "cached_tokens": 131585303,
-      "cost_usd": 88.27816050000001
+      "sessions": 163,
+      "input_tokens": 6627369,
+      "output_tokens": 980528,
+      "cached_tokens": 139085248,
+      "cost_usd": 91.99713075000001
     },
     "opus": {
-      "sessions": 420,
-      "input_tokens": 10706701,
-      "output_tokens": 1132040,
-      "cached_tokens": 133817489,
-      "cost_usd": 177.6655307500002
+      "sessions": 422,
+      "input_tokens": 10847107,
+      "output_tokens": 1147589,
+      "cached_tokens": 138282816,
+      "cost_usd": 181.27134900000019
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T16:26:21.075259"
+  "updated_at": "2026-01-28T16:50:46.568221"
 }

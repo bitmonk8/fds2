@@ -31,7 +31,7 @@ TEST_CASE("fds_cursor_txn returns the cursor's transaction") {
     REQUIRE(txn.cursor_open(tenv.dbi, cursor) == 0);
 
     fds::txn *const returned_txn = cursor.get_txn();
-    CHECK(returned_txn == txn.internal_ptr());
+    CHECK(txn == returned_txn);
 
     cursor.close();
     txn.abort();
@@ -99,10 +99,10 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
     fds::txn_handle txn2;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn2) == 0);
 
-    REQUIRE(cursor.renew(txn2.internal_ptr()) == 0);
+    REQUIRE(cursor.renew(txn2) == 0);
 
     // Verify cursor works with new transaction
-    CHECK(cursor.get_txn() == txn2.internal_ptr());
+    CHECK(txn2 == cursor.get_txn());
 
     REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
     CHECK(std::string(static_cast<char *>(key.mv_data), key.mv_size) == "key1");

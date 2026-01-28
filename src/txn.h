@@ -230,6 +230,10 @@ struct txn {
 	void dbis_update(int keep);
 	int cursor_shadow(fds::txn *dst);
 	int write_meta();
+
+	// Internal helper to extract raw pointer from txn_handle (for internal use only)
+	// txn is a friend of txn_handle, so this can access ptr_
+	static txn* get_raw_ptr(txn_handle& h) { return h.ptr_; }
 };
 
 } // namespace fds

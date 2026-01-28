@@ -265,7 +265,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     tenv.open_dbi(txn, "custom_cmp_db", static_cast<unsigned>(fds::TableFlags::Create));
 
     // Set custom comparison before any data
-    REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, reverse_compare) == 0);
+    REQUIRE(fds::set_compare(txn, tenv.dbi,reverse_compare) == 0);
 
     // Insert keys - will be stored in reverse order
     const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
@@ -324,7 +324,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "case_insensitive_db", static_cast<unsigned>(fds::TableFlags::Create));
 
-    REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, case_insensitive_compare) ==
+    REQUIRE(fds::set_compare(txn, tenv.dbi,case_insensitive_compare) ==
             0);
 
     // Insert mixed case keys
@@ -367,7 +367,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         fds::txn_handle txn;
         REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
         tenv.open_dbi(txn, "custom_db", static_cast<unsigned>(fds::TableFlags::Create));
-        REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, reverse_compare) == 0);
+        REQUIRE(fds::set_compare(txn, tenv.dbi,reverse_compare) == 0);
 
         const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
         for (const auto &k : keys) {
@@ -387,7 +387,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
         fds::tid dbi{};
         REQUIRE(txn.table_open("custom_db", 0, &dbi) == 0);
         // Must set compare before accessing
-        REQUIRE(fds::set_compare(txn.internal_ptr(), dbi, reverse_compare) == 0);
+        REQUIRE(fds::set_compare(txn, dbi,reverse_compare) == 0);
 
         fds::cursor_handle cursor;
         REQUIRE(txn.cursor_open(dbi, cursor) == 0);
@@ -427,7 +427,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "dupsort_custom_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
-    REQUIRE(fds::set_dupsort(txn.internal_ptr(), tenv.dbi, reverse_dupsort) == 0);
+    REQUIRE(fds::set_dupsort(txn, tenv.dbi,reverse_dupsort) == 0);
 
     // Insert duplicate values - will be stored in reverse order
     const char *const k = "key1";
@@ -486,7 +486,7 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     tenv.open_dbi(txn, "numeric_dup_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
-    REQUIRE(fds::set_dupsort(txn.internal_ptr(), tenv.dbi, numeric_dupsort) == 0);
+    REQUIRE(fds::set_dupsort(txn, tenv.dbi,numeric_dupsort) == 0);
 
     // Insert integers as duplicates (in random order)
     const char *const k = "numbers";
@@ -536,7 +536,7 @@ TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
 
     // set_dupsort on non-dupsort DB - may succeed but has no effect
     // LMDB doesn't error, it just ignores for non-dupsort DBs
-    const int rc = fds::set_dupsort(txn.internal_ptr(), tenv.dbi, reverse_dupsort);
+    const int rc = fds::set_dupsort(txn, tenv.dbi,reverse_dupsort);
     CHECK(rc == 0);
 
     txn.abort();
@@ -554,7 +554,7 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     tenv.open_dbi(txn, "both_custom_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Reverse key order, normal duplicate order
-    REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, reverse_compare) == 0);
+    REQUIRE(fds::set_compare(txn, tenv.dbi,reverse_compare) == 0);
     // Don't set dupsort - use default
 
     // Insert data
