@@ -150,12 +150,12 @@ int main(int argc, char *argv[])
 
 	if (rdrinfo) {
 		printf("Reader Table Status\n");
-		rc = fds::reader_list(env, (fds::msg_func *)fputs, stdout);
+		rc = env.reader_list((fds::msg_func *)fputs, stdout);
 		if (rdrinfo > 1) {
 			int dead = 0;
-			fds::reader_check(env, &dead);
+			env.reader_check(&dead);
 			printf("  %d stale readers cleared.\n", dead);
-			rc = fds::reader_list(env, (fds::msg_func *)fputs, stdout);
+			rc = env.reader_list((fds::msg_func *)fputs, stdout);
 		}
 		if (!(subname || alldbs || freinfo))
 			goto env_close;
@@ -174,14 +174,14 @@ int main(int argc, char *argv[])
 
 		printf("Freelist Status\n");
 		fds::cursor_handle cursor;
-		rc = fds::cursor_open(txn.internal_ptr(), dbi, cursor);
+		rc = txn.cursor_open(dbi, cursor);
 		if (rc) {
-			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
+			fprintf(stderr, "txn.cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		rc = fds::table_stat(txn.internal_ptr(), dbi, &mst);
+		rc = txn.table_stat(dbi, &mst);
 		if (rc) {
-			fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
+			fprintf(stderr, "txn.table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		prstat(&mst);
@@ -221,15 +221,15 @@ int main(int argc, char *argv[])
 		printf("  Free pages: %" Yu "\n", pages);
 	}
 
-	rc = fds::table_open(txn.internal_ptr(), subname, 0, &dbi);
+	rc = txn.table_open(subname, 0, &dbi);
 	if (rc) {
-		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "txn.table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
-	rc = fds::table_stat(txn.internal_ptr(), dbi, &mst);
+	rc = txn.table_stat(dbi, &mst);
 	if (rc) {
-		fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "txn.table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 	printf("Status of %s\n", subname ? subname : "Main DB");
@@ -238,9 +238,9 @@ int main(int argc, char *argv[])
 	if (alldbs) {
 		fds::val key;
 		fds::cursor_handle cursor;
-		rc = fds::cursor_open(txn.internal_ptr(), dbi, cursor);
+		rc = txn.cursor_open(dbi, cursor);
 		if (rc) {
-			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
+			fprintf(stderr, "txn.cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		while ((rc = cursor.get(&key, nullptr, fds::CursorOp::NextNodup)) == 0) {
@@ -250,18 +250,18 @@ int main(int argc, char *argv[])
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			fds::tid subDb = 0;
-			rc = fds::table_open(txn.internal_ptr(), str, 0, &subDb);
+			rc = txn.table_open(str, 0, &subDb);
 			if (rc == 0)
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
-			rc = fds::table_stat(txn.internal_ptr(), subDb, &mst);
+			rc = txn.table_stat(subDb, &mst);
 			if (rc) {
-				fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
+				fprintf(stderr, "txn.table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 				goto txn_abort;
 			}
 			prstat(&mst);
-			fds::table_close(env, subDb);
+			env.table_close(subDb);
 		}
 		cursor.close();
 	}
@@ -269,7 +269,7 @@ int main(int argc, char *argv[])
 	if (rc == static_cast<int>(fds::Error::NotFound))
 		rc = 0;
 
-	fds::table_close(env, dbi);
+	env.table_close(dbi);
 txn_abort:
 	txn.abort();
 env_close:
