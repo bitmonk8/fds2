@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -226,37 +227,31 @@ async def run_interactive_capture(
 
     conversation_history: list[str] = []
 
-    # Create conversation agent with structured output for conversation state
-    # Metrics are accumulated in the shared AgentMetrics via the factory
-    try:
-        conversation_agent = factory.create_agent(
-            model="sonnet",
-            output_format=get_output_format(ConversationState),
-        )
-        await conversation_agent.connect()
-    except Exception as e:
-        console.print(f"[red]Failed to create conversation agent: {e}[/red]")
-        return None
-
-    # Create document agent with structured output for document generation
-    try:
-        document_agent = factory.create_agent(
-            model="sonnet",
-            output_format=get_output_format(DocumentGeneration),
-        )
-        await document_agent.connect()
-    except Exception as e:
-        console.print(f"[red]Failed to create document agent: {e}[/red]")
+    # Use AsyncExitStack for proper resource management
+    # Context managers handle disconnect automatically (including CancelledError)
+    async with AsyncExitStack() as stack:
+        # Create and connect conversation agent
         try:
-            await conversation_agent.disconnect()
-        except Exception as disconnect_err:
-            conversation_agent.config.events.log_message(
-                "WARNING",
-                f"Exception during agent disconnect: {type(disconnect_err).__name__}: {disconnect_err}",
+            conversation_agent = factory.create_agent(
+                model="sonnet",
+                output_format=get_output_format(ConversationState),
             )
-        return None
+            await stack.enter_async_context(conversation_agent)
+        except Exception as e:
+            console.print(f"[red]Failed to create conversation agent: {e}[/red]")
+            return None
 
-    try:
+        # Create and connect document agent
+        try:
+            document_agent = factory.create_agent(
+                model="sonnet",
+                output_format=get_output_format(DocumentGeneration),
+            )
+            await stack.enter_async_context(document_agent)
+        except Exception as e:
+            console.print(f"[red]Failed to create document agent: {e}[/red]")
+            return None
+
         # Main conversation loop
         result = await _run_conversation_loop(
             conversation_agent, prompt, console, conversation_history
@@ -345,22 +340,6 @@ async def run_interactive_capture(
             requirements_doc_path=REQUIREMENTS_PATH,
             doc_content=doc_content,
         )
-    finally:
-        # Ensure agents are disconnected (log errors during cleanup)
-        try:
-            await conversation_agent.disconnect()
-        except Exception as e:
-            conversation_agent.config.events.log_message(
-                "WARNING",
-                f"Exception during agent disconnect: {type(e).__name__}: {e}",
-            )
-        try:
-            await document_agent.disconnect()
-        except Exception as e:
-            document_agent.config.events.log_message(
-                "WARNING",
-                f"Exception during agent disconnect: {type(e).__name__}: {e}",
-            )
 
 
 async def _run_conversation_loop(

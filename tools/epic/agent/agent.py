@@ -69,7 +69,8 @@ class Agent:
         """Exit async context - disconnect from Claude."""
         try:
             await self.disconnect()
-        except Exception as e:
+        except BaseException as e:
+            # Use BaseException to catch CancelledError (inherits from BaseException, not Exception)
             self._config.events.log_message(
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
