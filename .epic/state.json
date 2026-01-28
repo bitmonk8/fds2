@@ -6978,7 +6978,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-test-errors",
       "description": "Update tests/doctest/test_errors.cpp to convert freestanding function calls (txn_begin, put, cursor_open) to member function syntax on handles",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
       "children": [],
       "verification_criteria": [
@@ -6989,7 +6989,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T06:31:51.340815",
-      "updated_at": "2026-01-28T06:31:51.340817"
+      "updated_at": "2026-01-28T06:45:58.918110"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
@@ -7020,5 +7020,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T06:45:58.550899"
+  "updated_at": "2026-01-28T06:45:58.918113"
 }
