@@ -428,9 +428,9 @@ int main(int argc, char *argv[])
 			goto env_close;
 		}
 
-		rc = fds::table_open(txn.internal_ptr(), subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
+		rc = txn.table_open(subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
 		if (rc) {
-			fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
+			fprintf(stderr, "txn.table_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		prevk.mv_size = 0;
@@ -440,9 +440,9 @@ int main(int argc, char *argv[])
 				fds::set_dupsort(txn.internal_ptr(), dbi, greater);
 		}
 
-		rc = fds::cursor_open(txn.internal_ptr(), dbi, mc);
+		rc = txn.cursor_open(dbi, mc);
 		if (rc) {
-			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
+			fprintf(stderr, "txn.cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 
@@ -490,9 +490,9 @@ int main(int argc, char *argv[])
 					fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 					goto env_close;
 				}
-				rc = fds::cursor_open(txn.internal_ptr(), dbi, mc);
+				rc = txn.cursor_open(dbi, mc);
 				if (rc) {
-					fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
+					fprintf(stderr, "txn.cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 					goto txn_abort;
 				}
 				if (append) {
@@ -518,7 +518,7 @@ int main(int argc, char *argv[])
 				goto env_close;
 			}
 		}
-		fds::table_close(env, dbi);
+		env.table_close(dbi);
 	}
 
 txn_abort:
