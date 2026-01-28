@@ -1581,7 +1581,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tool-dump",
       "description": "Update tools/fds_dump.cpp to use handle-based API",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
       "verification_criteria": [
@@ -6993,32 +6993,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "9d26f3c5-2a85-428d-94eb-7c61acee4038",
+  "current_task_id": "425e75dc-209f-4ae3-87ca-a082e3ff7388",
   "replan_count": 23,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 50,
-      "input_tokens": 344743,
-      "output_tokens": 10206,
+      "sessions": 51,
+      "input_tokens": 351516,
+      "output_tokens": 10360,
       "cached_tokens": 76735,
-      "cost_usd": 0.566961
+      "cost_usd": 0.576435
     },
     "sonnet": {
-      "sessions": 130,
-      "input_tokens": 5323326,
-      "output_tokens": 772956,
-      "cached_tokens": 108715663,
-      "cost_usd": 74.10920400000002
+      "sessions": 132,
+      "input_tokens": 5394502,
+      "output_tokens": 788852,
+      "cached_tokens": 110210533,
+      "cost_usd": 75.08522175000003
     },
     "opus": {
-      "sessions": 371,
-      "input_tokens": 8913323,
-      "output_tokens": 963649,
-      "cached_tokens": 126178783,
-      "cost_usd": 157.88676350000014
+      "sessions": 372,
+      "input_tokens": 8951526,
+      "output_tokens": 966778,
+      "cached_tokens": 126447561,
+      "cost_usd": 158.34703225000015
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T06:50:30.507211"
+  "updated_at": "2026-01-28T06:58:49.323670"
 }

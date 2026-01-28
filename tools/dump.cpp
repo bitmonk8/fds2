@@ -111,18 +111,18 @@ static void dump_byte(fds::val *v)
 }
 
 /* Dump in BDB-compatible format */
-static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
+static int dumpit(fds::txn_handle& txn, fds::tid dbi, char *name)
 {
 	unsigned int flags = 0;
-	int rc = fds::table_flags(txn, dbi, &flags);
+	int rc = txn.table_flags(dbi, &flags);
 	if (rc) return rc;
 
 	fds::stat ms;
-	rc = fds::table_stat(txn, dbi, &ms);
+	rc = txn.table_stat(dbi, &ms);
 	if (rc) return rc;
 
 	fds::dbinfo info;
-	rc = fds::txn_db(txn)->info(&info);
+	rc = txn.get_db()->info(&info);
 	if (rc) return rc;
 
 	printf("VERSION=3\n");
@@ -146,7 +146,7 @@ static int dumpit(fds::txn *txn, fds::tid dbi, char *name)
 	printf("HEADER=END\n");
 
 	fds::cursor_handle mc;
-	rc = fds::cursor_open(txn, dbi, mc);
+	rc = txn.cursor_open(dbi, mc);
 	if (rc) return rc;
 
 	fds::val key, data;
@@ -277,7 +277,7 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = fds::table_open(txn.internal_ptr(), subname, 0, &dbi);
+	rc = txn.table_open(subname, 0, &dbi);
 	if (rc) {
 		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
@@ -288,7 +288,7 @@ int main(int argc, char *argv[])
 		fds::val key;
 		int count = 0;
 
-		rc = fds::cursor_open(txn.internal_ptr(), dbi, cursor);
+		rc = txn.cursor_open(dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -302,17 +302,17 @@ int main(int argc, char *argv[])
 			str = (char *)malloc(key.mv_size+1);
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			rc = fds::table_open(txn.internal_ptr(), str, 0, &db2);
+			rc = txn.table_open(str, 0, &db2);
 			if (rc == 0) {
 				if (list) {
 					printf("%s\n", str);
 					list++;
 				} else {
-					rc = dumpit(txn.internal_ptr(), db2, str);
+					rc = dumpit(txn, db2, str);
 					if (rc)
 						break;
 				}
-				fds::table_close(env, db2);
+				env.table_close(db2);
 			}
 			free(str);
 			if (rc) continue;
@@ -325,12 +325,12 @@ int main(int argc, char *argv[])
 			rc = 0;
 		}
 	} else {
-		rc = dumpit(txn.internal_ptr(), dbi, subname);
+		rc = dumpit(txn, dbi, subname);
 	}
 	if (rc && rc != static_cast<int>(fds::Error::NotFound))
 		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds::errstr(rc));
 
-	fds::table_close(env, dbi);
+	env.table_close(dbi);
 txn_abort:
 	txn.abort();
 env_close:
