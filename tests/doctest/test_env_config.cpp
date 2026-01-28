@@ -50,7 +50,7 @@ TEST_CASE("fds::db_info tracks transaction ID after writes") {
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     REQUIRE(txn.commit() == 0);
 
     fds::dbinfo info_after{};
