@@ -1437,18 +1437,19 @@
       "type": "GROUP",
       "name": "public-txn-handle-api",
       "description": "Create txn_handle class and migrate public txn API",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "a44d7da2-9bf4-4c4b-9afe-4d1fd442df2d",
         "5766f87b-4f9e-4f5d-9222-98ffd97de846",
-        "027dc9e4-ec02-4249-a1c8-b6753adf8882"
+        "027dc9e4-ec02-4249-a1c8-b6753adf8882",
+        "d023765b-8f76-4142-b4b6-eeac1682d585"
       ],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213790",
-      "updated_at": "2026-01-27T17:07:04.213791"
+      "updated_at": "2026-01-28T02:39:58.027928"
     },
     "a44d7da2-9bf4-4c4b-9afe-4d1fd442df2d": {
       "id": "a44d7da2-9bf4-4c4b-9afe-4d1fd442df2d",
@@ -6284,11 +6285,82 @@
         "rationale": "The first four tasks are COMPLETED and must be preserved unchanged. The current running PLAN task (plan-implementation-findings-2) must be preserved. The remaining work is the remove-cursor-raw-pointer-public-api task which will complete the cursor handle migration by removing old freestanding cursor_* declarations from fds.h."
       },
       "last_rejection_reason": "The plan has one significant granularity issue: 'cursor-handle-methods' bundles 8 independent method additions (get, put, del, count, close, renew, txn, tid) into a single task. Each method is a declaration+implementation pair that can be added independently while maintaining compilation/test/lint. The other IMPLEMENTATION tasks are appropriately atomic.\n\nIssues:\n- cursor-handle-methods: This task bundles 8 independent cursor methods (get, put, del, count, close, renew, txn, tid) into a single task. Each method consists of a header declaration + cpp implementation that can be added independently. Adding cursor_get() does not depend on cursor_put() being present - each compiles/tests/lints on its own. -> Split into individual method tasks: 'cursor-handle-get-method', 'cursor-handle-put-method', 'cursor-handle-del-method', 'cursor-handle-count-method', 'cursor-handle-close-method', 'cursor-handle-renew-method', 'cursor-handle-txn-method', 'cursor-handle-tid-method'. Each task adds one method declaration to cursor_handle and its implementation in fds.cpp."
+    },
+    "d023765b-8f76-4142-b4b6-eeac1682d585": {
+      "id": "d023765b-8f76-4142-b4b6-eeac1682d585",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T02:39:58.033211",
+      "updated_at": "2026-01-28T02:44:27.214964",
+      "verification_attempts": 3,
+      "replan_history": [
+        {
+          "assessment": "The public-txn-handle-api group has three COMPLETED implementation tasks and one RUNNING plan task. All required txn_handle work was completed in prior commits (22e25f1, 9a83768, 4ba206e). The RUNNING plan task must be preserved along with all COMPLETED tasks.",
+          "scope": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
+          "planned_children": [
+            {
+              "name": "txn-handle-methods",
+              "type": "IMPLEMENTATION",
+              "description": "Add all txn method declarations to txn_handle (commit, abort, reset, renew, db, id, table_open, table_stat, table_flags, table_drop, get, put, del, cmp, dcmp) and implement them in fds.cpp forwarding to internal txn members",
+              "verification_criteria": [
+                "All txn methods declared on txn_handle",
+                "Method implementations in fds.cpp forward to internal txn members",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "txn-begin-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Convert txn_begin to take txn_handle& output parameter, update implementation to construct handle from internal txn",
+              "verification_criteria": [
+                "txn_begin signature takes txn_handle& instead of txn**",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "txn-handle-class-declaration",
+              "type": "IMPLEMENTATION",
+              "description": "Declare txn_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
+              "verification_criteria": [
+                "txn_handle class declared in fds.h with private pointer member",
+                "Private constructor from raw pointer with friend declarations",
+                "Constructors and operators implemented in fds.cpp",
+                "Code compiles"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            }
+          ],
+          "rationale": "All four existing tasks in public-txn-handle-api must be preserved per rule 3. The three COMPLETED implementation tasks (txn-handle-methods, txn-begin-to-handle, txn-handle-class-declaration) represent work completed in prior commits. The RUNNING plan task (plan-implementation-findings) is the current task and must be included. No new tasks are needed since all txn_handle work is complete."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The public-txn-handle-api group has three COMPLETED implementation tasks and one RUNNING plan task. Since all txn_handle work was completed in prior commits and the current PLAN task is running, no new tasks need to be added - the planned_children should be empty as COMPLETED and RUNNING tasks are automatically preserved.",
+        "scope": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
+        "planned_children": [],
+        "rationale": "All four existing tasks in public-txn-handle-api are either COMPLETED (txn-handle-methods, txn-begin-to-handle, txn-handle-class-declaration) or RUNNING (plan-implementation-findings). Per the planning rules, COMPLETED and RUNNING tasks are automatically preserved and should not be re-listed in planned_children. Since no new work needs to be added to this group, planned_children is empty."
+      },
+      "last_rejection_reason": "Plan violates criterion 3 (Non-PENDING preservation). The planned_children array is empty but the current tree contains 3 COMPLETED tasks (txn-handle-methods, txn-begin-to-handle, txn-handle-class-declaration) and 1 RUNNING task (plan-implementation-findings). The verification criteria explicitly state: \"All COMPLETED, FAILED, and RUNNING tasks from current tree must appear in planned_children unchanged\" and the system description notes \"(error if omitted)\" for COMPLETED/FAILED tasks. These 4 tasks must be listed in planned_children even if they require no changes.\nTo fix: The planned_children array must include all 4 existing tasks with their current status preserved:\n1. txn-handle-methods (COMPLETED)\n2. txn-begin-to-handle (COMPLETED)\n3. txn-handle-class-declaration (COMPLETED)\n4. plan-implementation-findings (RUNNING)"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "027dc9e4-ec02-4249-a1c8-b6753adf8882",
-  "replan_count": 16,
+  "current_task_id": "d023765b-8f76-4142-b4b6-eeac1682d585",
+  "replan_count": 17,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6306,13 +6378,13 @@
       "cost_usd": 54.70794155000002
     },
     "opus": {
-      "sessions": 193,
-      "input_tokens": 6123647,
-      "output_tokens": 686927,
-      "cached_tokens": 84623863,
-      "cost_usd": 110.50499250000001
+      "sessions": 200,
+      "input_tokens": 6306731,
+      "output_tokens": 691825,
+      "cached_tokens": 84802064,
+      "cost_usd": 111.92278400000002
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T02:39:57.811188"
+  "updated_at": "2026-01-28T02:44:27.214967"
 }
