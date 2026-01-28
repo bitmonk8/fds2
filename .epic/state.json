@@ -5846,11 +5846,9 @@
       "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
       "children": [
         "137f03a5-afbd-459b-bb36-3d06e4465f94",
-        "d377bfd5-d1c5-4b71-be97-d7418026a623",
-        "3147b483-05da-41ce-bf1a-f11631a6d9ea",
-        "44cfdbfb-b385-443c-931b-30add2a0b42a",
-        "9f7b9fcb-00b9-4b8e-86fc-5dc0eb8b9c6d",
-        "7de3ae93-dad9-4683-8707-42c20dd59cf7"
+        "f2b9c177-8acf-4235-a5ef-b182cb91920a",
+        "f66e28b9-7945-4717-9d67-837c92fd35d8",
+        "e42566a7-e844-45c6-815d-be06878ef9e4"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -5874,91 +5872,6 @@
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199394",
       "updated_at": "2026-01-28T06:28:19.607725"
-    },
-    "d377bfd5-d1c5-4b71-be97-d7418026a623": {
-      "id": "d377bfd5-d1c5-4b71-be97-d7418026a623",
-      "type": "IMPLEMENTATION",
-      "name": "update-tests-threads",
-      "description": "Update tests/doctest/threads.cpp to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
-      "children": [],
-      "verification_criteria": [
-        "Test file uses handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199406",
-      "updated_at": "2026-01-28T00:14:11.199407"
-    },
-    "3147b483-05da-41ce-bf1a-f11631a6d9ea": {
-      "id": "3147b483-05da-41ce-bf1a-f11631a6d9ea",
-      "type": "IMPLEMENTATION",
-      "name": "update-tests-large",
-      "description": "Update tests/doctest/large.cpp to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
-      "children": [],
-      "verification_criteria": [
-        "Test file uses handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199419",
-      "updated_at": "2026-01-28T00:14:11.199419"
-    },
-    "44cfdbfb-b385-443c-931b-30add2a0b42a": {
-      "id": "44cfdbfb-b385-443c-931b-30add2a0b42a",
-      "type": "IMPLEMENTATION",
-      "name": "update-tests-errors",
-      "description": "Update tests/doctest/errors.cpp to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
-      "children": [],
-      "verification_criteria": [
-        "Test file uses handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199431",
-      "updated_at": "2026-01-28T00:14:11.199431"
-    },
-    "9f7b9fcb-00b9-4b8e-86fc-5dc0eb8b9c6d": {
-      "id": "9f7b9fcb-00b9-4b8e-86fc-5dc0eb8b9c6d",
-      "type": "IMPLEMENTATION",
-      "name": "update-tests-edge-cases",
-      "description": "Update tests/doctest/edge_cases.cpp to use handle types and member function syntax",
-      "status": "PENDING",
-      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
-      "children": [],
-      "verification_criteria": [
-        "Test file uses handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199443",
-      "updated_at": "2026-01-28T00:14:11.199443"
-    },
-    "7de3ae93-dad9-4683-8707-42c20dd59cf7": {
-      "id": "7de3ae93-dad9-4683-8707-42c20dd59cf7",
-      "type": "IMPLEMENTATION",
-      "name": "update-tests-main",
-      "description": "Update tests/doctest/main.cpp to use handle types and member function syntax if needed",
-      "status": "PENDING",
-      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
-      "children": [],
-      "verification_criteria": [
-        "Test file uses handle types and member syntax",
-        "Tests compile and pass"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199454",
-      "updated_at": "2026-01-28T00:14:11.199455"
     },
     "0a55816f-0fd6-4153-be08-6185f5a94a1a": {
       "id": "0a55816f-0fd6-4153-be08-6185f5a94a1a",
@@ -6914,11 +6827,100 @@
       "retry_count": 0,
       "created_at": "2026-01-28T04:48:23.070599",
       "updated_at": "2026-01-28T05:47:05.350736"
+    },
+    "f2b9c177-8acf-4235-a5ef-b182cb91920a": {
+      "id": "f2b9c177-8acf-4235-a5ef-b182cb91920a",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T06:28:19.834331",
+      "updated_at": "2026-01-28T06:29:18.238444",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The update-tests-stress task completed successfully with the finding that tests/doctest/stress.cpp does not exist in the repository. The remaining pending tasks (update-tests-threads, update-tests-large, update-tests-errors, update-tests-edge-cases, update-tests-main) reference files that likely don't exist either, following the pattern discovered in previous exploration where test files are named with \"test_\" prefix. Need to verify which files actually exist and update tasks accordingly.",
+          "scope": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+          "planned_children": [
+            {
+              "name": "update-tests-stress",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/stress.cpp to use handle types and member function syntax",
+              "verification_criteria": [
+                "Test file uses handle types and member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "explore-remaining-test-files",
+              "type": "EXPLORE",
+              "description": "Verify which test files from the pending list (threads.cpp, large.cpp, errors.cpp, edge_cases.cpp, main.cpp) actually exist in tests/doctest/ and identify their actual names if using test_ prefix convention",
+              "verification_criteria": [
+                "Actual test file names documented",
+                "Files requiring migration identified with line counts of .internal_ptr() and freestanding function usage"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-verified-remaining-tests",
+              "type": "PLAN",
+              "description": "Plan test file updates based on exploration findings for remaining advanced test files",
+              "verification_criteria": [],
+              "children": []
+            }
+          ],
+          "rationale": "The stress.cpp task completed finding the file doesn't exist, consistent with the pattern where epic tasks reference incorrect file names. Rather than blindly executing tasks for potentially non-existent files (threads.cpp, large.cpp, errors.cpp, edge_cases.cpp, main.cpp), we should explore what files actually exist first. This avoids wasting execution cycles on phantom tasks and ensures the plan targets real migration work."
+        }
+      ]
+    },
+    "f66e28b9-7945-4717-9d67-837c92fd35d8": {
+      "id": "f66e28b9-7945-4717-9d67-837c92fd35d8",
+      "type": "EXPLORE",
+      "name": "explore-remaining-test-files",
+      "description": "Verify which test files from the pending list (threads.cpp, large.cpp, errors.cpp, edge_cases.cpp, main.cpp) actually exist in tests/doctest/ and identify their actual names if using test_ prefix convention",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "Actual test file names documented",
+        "Files requiring migration identified with line counts of .internal_ptr() and freestanding function usage"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T06:29:18.238328",
+      "updated_at": "2026-01-28T06:29:18.238332"
+    },
+    "e42566a7-e844-45c6-815d-be06878ef9e4": {
+      "id": "e42566a7-e844-45c6-815d-be06878ef9e4",
+      "type": "PLAN",
+      "name": "plan-verified-remaining-tests",
+      "description": "Plan test file updates based on exploration findings for remaining advanced test files",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T06:29:18.238351",
+      "updated_at": "2026-01-28T06:29:18.238351"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "137f03a5-afbd-459b-bb36-3d06e4465f94",
-  "replan_count": 21,
+  "current_task_id": "f2b9c177-8acf-4235-a5ef-b182cb91920a",
+  "replan_count": 22,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6936,13 +6938,13 @@
       "cost_usd": 72.53306900000003
     },
     "opus": {
-      "sessions": 359,
-      "input_tokens": 8518806,
-      "output_tokens": 945141,
-      "cached_tokens": 122889624,
-      "cost_usd": 153.1831160000001
+      "sessions": 362,
+      "input_tokens": 8585725,
+      "output_tokens": 947042,
+      "cached_tokens": 122954646,
+      "cost_usd": 153.7129187500001
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T06:28:19.607728"
+  "updated_at": "2026-01-28T06:29:18.238446"
 }
