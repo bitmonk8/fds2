@@ -122,7 +122,7 @@ static int dumpit(fds::txn_handle& txn, fds::tid dbi, char *name)
 	if (rc) return rc;
 
 	fds::dbinfo info;
-	rc = txn.get_db()->info(&info);
+	rc = txn.get_db().info(&info);
 	if (rc) return rc;
 
 	printf("VERSION=3\n");

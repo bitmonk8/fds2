@@ -103,9 +103,9 @@ int txn_handle::renew() {
 	return ptr_->renew();
 }
 
-internal::db* txn_handle::get_db() {
-	if (!ptr_) return nullptr;
-	return ptr_->db();
+db_handle txn_handle::get_db() {
+	if (!ptr_) return db_handle(nullptr);
+	return db_handle(ptr_->db());
 }
 
 size_t txn_handle::get_id() {

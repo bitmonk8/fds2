@@ -858,7 +858,7 @@ public:
 	void abort();
 	void reset();
 	int renew();
-	internal::db* get_db();
+	db_handle get_db();
 	size_t get_id();
 
 	// Table operations
@@ -1097,6 +1097,7 @@ class db_handle {
 	explicit db_handle(internal::db* p) : ptr_(p) {}
 
 	friend struct internal::db;
+	friend class txn_handle;
 	friend int db_create(db_handle& env);
 	friend int reader_list(db_handle& env, msg_func *func, void *ctx);
 	friend int reader_check(db_handle& env, int *dead);

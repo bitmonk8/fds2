@@ -22,7 +22,7 @@ TEST_CASE("fds::txn_db returns the transaction's environment") {
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
-    fds::internal::db *const txn_env = txn.get_db();
+    fds::db_handle txn_env = txn.get_db();
     CHECK(tenv.env == txn_env);
 
     txn.abort();
@@ -34,7 +34,7 @@ TEST_CASE("fds::txn_db works for read-only transactions") {
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
-    fds::internal::db *const txn_env = txn.get_db();
+    fds::db_handle txn_env = txn.get_db();
     CHECK(tenv.env == txn_env);
 
     txn.abort();
