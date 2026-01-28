@@ -5681,7 +5681,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-cursors",
       "description": "Update tests/doctest/cursors.cpp to use handle types and member function syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
       "children": [],
       "verification_criteria": [
@@ -5691,7 +5691,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199237",
-      "updated_at": "2026-01-28T00:14:11.199238"
+      "updated_at": "2026-01-28T03:53:30.266840"
     },
     "4f7ad437-af69-42bc-b59d-927da05139a4": {
       "id": "4f7ad437-af69-42bc-b59d-927da05139a4",
@@ -6470,5 +6470,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T03:53:29.940487"
+  "updated_at": "2026-01-28T03:53:30.266844"
 }
