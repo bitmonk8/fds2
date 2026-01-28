@@ -194,9 +194,49 @@ When to use VERIFY:
 IMPORTANT: Never create your own final verification task - the system provides one.
 Only add intermediate VERIFY tasks for phase checkpoints.
 
+## DISCOVERY-FIRST PLANNING
+
+When planning after task failures or new findings, you MUST assess whether adequate
+discovery has been completed before adding IMPLEMENTATION tasks.
+
+### When Discovery Tasks Are REQUIRED
+
+Add EXPLORE/RESEARCH/DESIGN tasks when ANY of these conditions are true:
+
+1. **Root cause unclear**: A task failed but the exact reason or fix is uncertain
+2. **New findings revealed complexity**: IMPLEMENTATION produced findings suggesting
+   the original design was incomplete or incorrect
+3. **Code patterns unexplored**: Proposed fix involves code/patterns not covered by
+   existing EXPLORE findings
+4. **External dependencies unknown**: Fix requires third-party library/API knowledge
+   not covered by existing RESEARCH findings
+5. **Design invalidated**: New information contradicts assumptions in existing DESIGN
+
+### Recovery Planning Pattern
+
+After a task failure with findings:
+
+1. **Analyze findings**: What do they tell us? Is the path forward clear?
+2. **If path is clear**: Create focused IMPLEMENTATION task(s) to address the issue
+3. **If path is unclear**: Create discovery sequence first:
+   - EXPLORE if codebase investigation needed
+   - RESEARCH if external information needed
+   - DESIGN if approach needs rethinking
+   - PLAN after discovery sequence (rule 18)
+
+### Anti-pattern: Guessing Fixes
+
+DO NOT create IMPLEMENTATION tasks based on speculation. Signals you're guessing:
+- Assuming what code looks like without EXPLORE findings covering it
+- Guessing API behavior without RESEARCH findings documenting it
+- Proposing architectural changes without DESIGN rationale
+- Using phrases like "should work", "probably needs", "might require"
+
+If uncertain, add discovery tasks first. Discovery is cheap; failed implementations are expensive.
+
 ## CRITICAL RULES
 
-These 20 rules are used verbatim by the plan reviewer. Violating any will cause rejection.
+These 21 rules are used verbatim by the plan reviewer. Violating any will cause rejection.
 
 1. **Structural validity**: Schema must be correct. All task names must be valid folder names.
 
@@ -268,7 +308,13 @@ These 20 rules are used verbatim by the plan reviewer. Violating any will cause 
 
 14. **Sibling name uniqueness**: No duplicate names among sibling tasks.
 
-15. **Research/Explore coverage**: If exploration is needed to understand the codebase, create suitable EXPLORE or RESEARCH tasks.
+15. **Discovery foundation**: IMPLEMENTATION tasks must have adequate discovery foundation:
+    - After task failure: If root cause is uncertain or ambiguous, add EXPLORE first
+    - After new findings: If findings reveal unexpected complexity, add discovery tasks
+    - For fixes: The exact code locations and patterns should be known from findings
+    - For external APIs: Behavior should be documented in RESEARCH findings
+    EXCEPTION: Simple, self-contained fixes where problem AND solution are explicit
+    (e.g., "missing import X" → add import, "typo on line 42" → fix typo)
 
 16. **Progress requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
 
@@ -395,12 +441,20 @@ Review against ALL of the following criteria:
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
     - Good: "database-setup", "auth-endpoints", "explore-codebase"
 13. **Sibling name uniqueness**: No duplicate names among sibling tasks
-14. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+14. **Discovery foundation**: IMPLEMENTATION tasks after failures/findings must have adequate foundation:
+    - If trigger task FAILED and root cause is ambiguous → REJECT without EXPLORE/RESEARCH first
+    - If NEW_FINDINGS reveals complexity not in original DESIGN → REJECT without discovery tasks
+    - If IMPLEMENTATION references code/patterns not in existing findings → REJECT
+    EXCEPTION: Explicit, self-contained fixes (e.g., "missing semicolon", "add import X")
 15. **Progress requirement**: Plan must do more than just create another PLAN
 16. **No premature delegation**: Plan now if possible with current information
 17. **Discovery sequence coverage**: PLAN task after discovery sequences
 18. **Specification coverage**: Plan makes progress toward requirements
-19. **Soundness**: Approach is likely to succeed given goals and information"""
+19. **Soundness**: Approach is likely to succeed given goals and information
+20. **No speculative implementations**: Reject IMPLEMENTATION tasks that:
+    - Use speculative language ("should work", "probably needs", "might require")
+    - Reference code patterns not documented in visible findings
+    - Propose fixes for problems not clearly diagnosed in findings"""
 )
 
 PLAN_GRANULARITY_CHECK = """Review this plan specifically for task granularity issues.
