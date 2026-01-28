@@ -455,7 +455,7 @@
       "type": "IMPLEMENTATION",
       "name": "migrate-txn-type-to-internal",
       "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -566,32 +566,32 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "bfb9e6bb-5d09-4c51-a3de-f770e17c1476",
+  "current_task_id": "b0541e1f-6a72-439b-b0f5-bc18e717adc1",
   "replan_count": 1,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 5,
-      "input_tokens": 29904,
-      "output_tokens": 1877,
+      "sessions": 6,
+      "input_tokens": 36819,
+      "output_tokens": 2071,
       "cached_tokens": 94566,
-      "cost_usd": 0.0979116
+      "cost_usd": 0.1073696
     },
     "sonnet": {
-      "sessions": 6,
-      "input_tokens": 300071,
-      "output_tokens": 41378,
-      "cached_tokens": 5952701,
-      "cost_usd": 3.5850413000000008
+      "sessions": 9,
+      "input_tokens": 405784,
+      "output_tokens": 57030,
+      "cached_tokens": 7340449,
+      "cost_usd": 4.675748950000001
     },
     "opus": {
-      "sessions": 27,
-      "input_tokens": 656494,
-      "output_tokens": 95351,
-      "cached_tokens": 17391774,
-      "cost_usd": 15.46746075
+      "sessions": 29,
+      "input_tokens": 715499,
+      "output_tokens": 105052,
+      "cached_tokens": 19035999,
+      "cost_usd": 16.92592875
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-28T23:39:56.257342"
+  "updated_at": "2026-01-28T23:54:28.316459"
 }
