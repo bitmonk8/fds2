@@ -62,17 +62,17 @@
       "type": "DESIGN",
       "name": "design",
       "description": "Synthesize findings into implementation approach",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
         "Approach is sound",
         "Implementation tasks are clear"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-28T22:38:31.313769",
-      "updated_at": "2026-01-28T22:38:31.313770"
+      "updated_at": "2026-01-28T22:46:07.391981"
     },
     "140d57de-8ff5-47c7-be64-3765c2d5269e": {
       "id": "140d57de-8ff5-47c7-be64-3765c2d5269e",
@@ -110,7 +110,7 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "66f80e95-2fa5-4e0d-a3cf-ed291313b0c6",
+  "current_task_id": "9120da72-bcf6-4248-b387-98dc0b3bb05a",
   "replan_count": 0,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
@@ -129,13 +129,13 @@
       "cost_usd": 0.7353113499999999
     },
     "opus": {
-      "sessions": 0,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "cached_tokens": 0,
-      "cost_usd": 0.0
+      "sessions": 4,
+      "input_tokens": 35743,
+      "output_tokens": 7280,
+      "cached_tokens": 38172,
+      "cost_usd": 0.46014725
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-28T22:43:21.886148"
+  "updated_at": "2026-01-28T22:46:07.391984"
 }
