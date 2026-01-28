@@ -28,7 +28,9 @@
         "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
         "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
         "bc02af00-0299-4592-8103-4bcdd556dbec",
-        "17410cee-7ed6-422c-8241-3ecacbbd3c25"
+        "17410cee-7ed6-422c-8241-3ecacbbd3c25",
+        "ebac31f0-6a46-4885-aa16-61b893c028e8",
+        "7e785e91-1cbb-4304-bbe3-e6cccde465e0"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -7113,10 +7115,1030 @@
       "retry_count": 0,
       "created_at": "2026-01-28T11:10:53.561120",
       "updated_at": "2026-01-28T11:18:43.429905"
+    },
+    "ebac31f0-6a46-4885-aa16-61b893c028e8": {
+      "id": "ebac31f0-6a46-4885-aa16-61b893c028e8",
+      "type": "PLAN",
+      "name": "failure-recovery-planning-2",
+      "description": "Plan (after task failure)",
+      "status": "FAILED",
+      "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T11:18:43.670646",
+      "updated_at": "2026-01-28T11:24:32.480541",
+      "verification_attempts": 3,
+      "last_rejected_plan": {
+        "assessment": "Final verification failed because db_handle has public operator->() and get() methods that violate the requirement for no public raw pointer access. A single implementation task is needed to remove these methods and update any call sites that depend on them.",
+        "scope": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+        "planned_children": [
+          {
+            "name": "explore-codebase",
+            "type": "EXPLORE",
+            "description": "Explore codebase structure and identify relevant files",
+            "verification_criteria": [
+              "Relevant files identified",
+              "Existing patterns documented"
+            ],
+            "children": []
+          },
+          {
+            "name": "research",
+            "type": "RESEARCH",
+            "description": "Research external documentation and best practices",
+            "verification_criteria": [
+              "Relevant documentation gathered",
+              "Best practices identified"
+            ],
+            "children": []
+          },
+          {
+            "name": "design",
+            "type": "DESIGN",
+            "description": "Synthesize findings into implementation approach",
+            "verification_criteria": [
+              "Approach is sound",
+              "Implementation tasks are clear"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-initial",
+            "type": "PLAN",
+            "description": "Plan (after discovery)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "cursor-internal-migration",
+            "type": "GROUP",
+            "description": "Migrate cursor internal functions to member functions",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "cursor-add-members-with-forwards",
+                "type": "IMPLEMENTATION",
+                "description": "Add member function declarations to cursor struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+                "verification_criteria": [
+                  "Member function declarations added to struct cursor in cursor.h",
+                  "Member function definitions use fully-qualified fds::cursor:: syntax outside fds::internal blocks",
+                  "Freestanding declarations remain in cursor.h",
+                  "Freestanding implementations replaced with inline forwards to member functions",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-cursor-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in cursor.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+                "verification_criteria": [
+                  "All cursor call sites in cursor.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-2",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-btree-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in btree.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+                "verification_criteria": [
+                  "All cursor call sites in btree.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-txn-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in txn.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+                "verification_criteria": [
+                  "All cursor call sites in txn.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-3",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-env-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in env.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+                "verification_criteria": [
+                  "All cursor call sites in env.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "cursor-remove-freestanding",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding cursor function declarations and their forwarding implementations from cursor.h",
+                "verification_criteria": [
+                  "No freestanding cursor_* internal function declarations in cursor.h",
+                  "No forwarding stub implementations remain",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-4",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-node-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in node.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+                "verification_criteria": [
+                  "All cursor call sites in node.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-5",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-page-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in page.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax",
+                "verification_criteria": [
+                  "All cursor call sites in page.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-6",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-freelist-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in freelist.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
+                "verification_criteria": [
+                  "All cursor call sites in freelist.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-7",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-dbi-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in dbi.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 7 call sites exist that need conversion.",
+                "verification_criteria": [
+                  "All cursor call sites in dbi.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-8",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "cursor-callsites-copy-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update cursor call sites in copy.cpp from cursor_operation(mc, ...) to mc->operation(...) syntax. Per findings, 1 call site exists that needs conversion.",
+                "verification_criteria": [
+                  "All cursor call sites in copy.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "txn-internal-migration",
+            "type": "GROUP",
+            "description": "Migrate txn internal functions to member functions",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "txn-add-members-with-forwards",
+                "type": "IMPLEMENTATION",
+                "description": "Add member function declarations to txn struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+                "verification_criteria": [
+                  "Member function declarations added to struct txn in txn.h",
+                  "Member function definitions use fully-qualified fds::txn:: syntax",
+                  "Freestanding declarations remain with forwarding implementations",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "txn-callsites-txn-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update txn call sites in txn.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+                "verification_criteria": [
+                  "All txn call sites in txn.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "txn-callsites-cursor-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update txn call sites in cursor.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+                "verification_criteria": [
+                  "All txn call sites in cursor.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "txn-callsites-env-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update txn call sites in env.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+                "verification_criteria": [
+                  "All txn call sites in env.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-2",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "txn-callsites-btree-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update txn call sites in btree.cpp from txn_operation(txn, ...) to txn->operation(...) syntax",
+                "verification_criteria": [
+                  "All txn call sites in btree.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-3",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "txn-remove-freestanding",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding txn function declarations and their forwarding implementations from txn.h",
+                "verification_criteria": [
+                  "No freestanding txn_* internal function declarations in txn.h",
+                  "No forwarding stub implementations remain",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "db-internal-migration",
+            "type": "GROUP",
+            "description": "Migrate db internal functions to member functions",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "db-add-members-with-forwards",
+                "type": "IMPLEMENTATION",
+                "description": "Add member function declarations to db struct and convert implementations to member definitions. Keep freestanding declarations but change their implementations to inline forwards that call the new member functions.",
+                "verification_criteria": [
+                  "Member function declarations added to struct db in env.h",
+                  "Member function definitions use fully-qualified fds::db:: syntax",
+                  "Freestanding declarations remain with forwarding implementations",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "db-callsites-env-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update db call sites in env.cpp from db_operation(env, ...) to env->operation(...) syntax",
+                "verification_criteria": [
+                  "All db call sites in env.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "db-callsites-txn-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update db call sites in txn.cpp from db_operation(env, ...) to env->operation(...) syntax",
+                "verification_criteria": [
+                  "All db call sites in txn.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "db-callsites-cursor-cpp",
+                "type": "IMPLEMENTATION",
+                "description": "Update db call sites in cursor.cpp from db_operation(env, ...) to env->operation(...) syntax",
+                "verification_criteria": [
+                  "All db call sites in cursor.cpp use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "db-callsites-remaining",
+                "type": "IMPLEMENTATION",
+                "description": "Update any remaining db call sites in other source files from db_operation(env, ...) to env->operation(...) syntax",
+                "verification_criteria": [
+                  "All remaining db call sites use member syntax",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "db-remove-freestanding",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding db function declarations and forwarding implementations from env.h",
+                "verification_criteria": [
+                  "No freestanding db_* internal function declarations in env.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "verify-internal-migration",
+            "type": "VERIFY",
+            "description": "Verify all internal type member function migrations are complete before proceeding to public API",
+            "verification_criteria": [
+              "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+              "All internal call sites use member syntax",
+              "All tests pass",
+              "Build succeeds with no errors"
+            ],
+            "children": []
+          },
+          {
+            "name": "failure-recovery-planning",
+            "type": "PLAN",
+            "description": "Plan (after task failure)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "public-cursor-handle-api",
+            "type": "GROUP",
+            "description": "Create cursor_handle class and migrate public cursor API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "cursor-handle-methods",
+                "type": "IMPLEMENTATION",
+                "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
+                "verification_criteria": [
+                  "All cursor methods declared on cursor_handle",
+                  "Method implementations in fds.cpp forward to internal cursor members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "cursor-open-to-handle",
+                "type": "IMPLEMENTATION",
+                "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to constructhandle from internal cursor",
+                "verification_criteria": [
+                  "cursor_open signature takes cursor_handle& instead of cursor**",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "update-cursor-open-callsites",
+                "type": "IMPLEMENTATION",
+                "description": "Update all cursor_open call sites to use new cursor_handle& signature instead of cursor** output parameter",
+                "verification_criteria": [
+                  "All cursor_open call sites updated to use cursor_handle",
+                  "No cursor** output parameters remain for cursor_open calls",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings-2",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "remove-cursor-raw-pointer-public-api",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
+                "verification_criteria": [
+                  "No cursor* parameters in public API declarations in fds.h",
+                  "Only cursor_open remains as freestanding function",
+                  "All cursor operations are methods on cursor_handle",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "public-txn-handle-api",
+            "type": "GROUP",
+            "description": "Create txn_handle class and migrate public txn API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "txn-handle-methods",
+                "type": "IMPLEMENTATION",
+                "description": "Add all txn method declarations to txn_handle (commit, abort, reset, renew, db, id, table_open, table_stat, table_flags, table_drop, get, put, del, cmp, dcmp) and implement them in fds.cpp forwarding to internal txn members",
+                "verification_criteria": [
+                  "All txn methods declared on txn_handle",
+                  "Method implementations in fds.cpp forward to internal txn members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "txn-begin-to-handle",
+                "type": "IMPLEMENTATION",
+                "description": "Convert txn_begin to take txn_handle& output parameter, update implementation to construct handle from internal txn",
+                "verification_criteria": [
+                  "txn_begin signature takes txn_handle& instead of txn**",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "txn-handle-class-declaration",
+                "type": "IMPLEMENTATION",
+                "description": "Declare txn_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement in fds.cpp.",
+                "verification_criteria": [
+                  "txn_handle class declared in fds.h with private pointer member",
+                  "Private constructor from raw pointer with friend declarations",
+                  "Constructors and operators implemented in fds.cpp",
+                  "Code compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "public-db-handle-api",
+            "type": "GROUP",
+            "description": "Create db_handle class and migrate public db API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "db-handle-methods",
+                "type": "IMPLEMENTATION",
+                "description": "Add all db method declarations to db_handle (open, close, sync, copy, copyfd, copy2, copyfd2, stat, info, set_flags, get_flags, get_path, get_fd, set_mapsize, set_max_readers, get_max_readers, set_max_tables, get_max_keysize, set_userctx, get_userctx, reader_list, reader_check, table_close) and implement in fds.cpp forwarding to internal db members",
+                "verification_criteria": [
+                  "All db methods declared on db_handle",
+                  "Method implementations in fds.cpp forward to internal db members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "db-create-signature-migration",
+                "type": "IMPLEMENTATION",
+                "description": "Convert db_create to take db_handle& output parameter and update all call sites to use new signature",
+                "verification_criteria": [
+                  "db_create signature takes db_handle& instead of db**",
+                  "All db_create call sites updated to use db_handle",
+                  "No db** output parameters remain for db_create calls",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "update-test-files",
+            "type": "GROUP",
+            "description": "Update test files to use handle-based API after old API is removed",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "update-tests-core",
+                "type": "GROUP",
+                "description": "Update core operation test files",
+                "verification_criteria": [],
+                "children": [
+                  {
+                    "name": "update-tests-basic-ops",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/basic_ops.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-cursors",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/cursors.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-transactions",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/transactions.cpp touse handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-tables",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/tables.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-env",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/env.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "name": "update-tests-features",
+                "type": "GROUP",
+                "description": "Update feature-specific test files",
+                "verification_criteria": [],
+                "children": [
+                  {
+                    "name": "update-tests-readers",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-copy",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/copy.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-stat",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/stat.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "plan-implementation-findings",
+                    "type": "PLAN",
+                    "description": "Plan (after implementation findings)",
+                    "verification_criteria": [],
+                    "children": []
+                  },
+                  {
+                    "name": "update-tests-flags",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/flags.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "plan-implementation-findings-2",
+                    "type": "PLAN",
+                    "description": "Plan (after implementation findings)",
+                    "verification_criteria": [],
+                    "children": []
+                  },
+                  {
+                    "name": "explore-actual-test-files",
+                    "type": "EXPLORE",
+                    "description": "Verify which test files in tests/doctest/ actually exist before creating more implementation tasks for dupsort.cpp and compare.cpp",
+                    "verification_criteria": [
+                      "List of actual test files in tests/doctest/ documented",
+                      "Files requiring migration identified"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "plan-verified-test-updates",
+                    "type": "PLAN",
+                    "description": "Plan test file updates based on exploration findings",
+                    "verification_criteria": [],
+                    "children": []
+                  },
+                  {
+                    "name": "update-test-dupsort",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/test_dupsort.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
+                    "verification_criteria": [
+                      "No .internal_ptr() calls remain in test_dupsort.cpp",
+                      "All freestanding function calls converted to member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "update-test-comparison",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/test_comparison.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
+                    "verification_criteria": [
+                      "No .internal_ptr() calls remain in test_comparison.cpp",
+                      "All freestanding function calls converted to member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "name": "update-tests-advanced",
+                "type": "GROUP",
+                "description": "Update advanced and edge case test files",
+                "verification_criteria": [],
+                "children": [
+                  {
+                    "name": "update-tests-stress",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/stress.cpp to use handle types and member function syntax",
+                    "verification_criteria": [
+                      "Test file uses handle types and member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "plan-implementation-findings",
+                    "type": "PLAN",
+                    "description": "Plan (after implementation findings)",
+                    "verification_criteria": [],
+                    "children": []
+                  },
+                  {
+                    "name": "explore-remaining-test-files",
+                    "type": "EXPLORE",
+                    "description": "Verify which test files from the pending list (threads.cpp, large.cpp, errors.cpp, edge_cases.cpp, main.cpp) actually exist in tests/doctest/ and identify their actual names if using test_ prefix convention",
+                    "verification_criteria": [
+                      "Actual test file names documented",
+                      "Files requiring migration identified with line counts of .internal_ptr() and freestanding function usage"
+                    ],
+                    "children": []
+                  },
+                  {
+                    "name": "plan-verified-remaining-tests",
+                    "type": "PLAN",
+                    "description": "Plan test file updates based on exploration findings for remaining advanced test files",
+                    "verification_criteria": [],
+                    "children": []
+                  },
+                  {
+                    "name": "update-test-errors",
+                    "type": "IMPLEMENTATION",
+                    "description": "Update tests/doctest/test_errors.cpp to convert freestanding function calls (txn_begin, put, cursor_open) to member function syntax on handles",
+                    "verification_criteria": [
+                      "No .internal_ptr() calls remain in test_errors.cpp",
+                      "All freestanding function calls converted to member syntax",
+                      "Tests compile and pass"
+                    ],
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "update-tools",
+            "type": "GROUP",
+            "description": "Update tool programs to use handle-based API",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "update-tool-copy",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_copy.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tool-dump",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_dump.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tool-load",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_load.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              },
+              {
+                "name": "update-tool-stat",
+                "type": "IMPLEMENTATION",
+                "description": "Update tools/fds_stat.cpp to use handle-based API",
+                "verification_criteria": [
+                  "Tool uses handle types and member syntax",
+                  "Tool compiles"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "remove-public-freestanding",
+            "type": "GROUP",
+            "description": "Remove freestanding function declarations from fds.h that were converted to handle methods",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "remove-cursor-freestanding-public",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
+                "verification_criteria": [
+                  "No freestanding cursor_* functions except cursor_open in fds.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-implementation-findings",
+                "type": "PLAN",
+                "description": "Plan (after implementation findings)",
+                "verification_criteria": [],
+                "children": []
+              },
+              {
+                "name": "remove-txn-freestanding-public",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding txn_* function declarations from fds.h except txn_begin",
+                "verification_criteria": [
+                  "No freestanding txn_* functions except txn_begin in fds.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "remove-db-freestanding-public",
+                "type": "IMPLEMENTATION",
+                "description": "Remove freestanding db_* function declarations from fds.h except db_create",
+                "verification_criteria": [
+                  "No freestanding db_* functions except db_create in fds.h",
+                  "No raw pointer usage for opaque types in public API except forward declarations and private handle members",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "internal-migration-recovery",
+            "type": "GROUP",
+            "description": "Fix remaining internal migration issues identified by verification failure",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "fix-cursor-chk-member",
+                "type": "IMPLEMENTATION",
+                "description": "Convert cursor_chk from freestanding declaration in cursor.h to member function on cursor struct with actual implementation using this pointer",
+                "verification_criteria": [
+                  "cursor_chk is a member function of struct cursor",
+                  "No freestanding cursor_chk declaration in cursor.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "fix-cursor-shadow-member",
+                "type": "IMPLEMENTATION",
+                "description": "Convert cursor_shadow from freestanding declaration in txn.h to member function on txn struct with actual implementation",
+                "verification_criteria": [
+                  "cursor_shadow is a member function of struct txn",
+                  "No freestanding cursor_shadow declaration in txn.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "fix-db-write-meta-member",
+                "type": "IMPLEMENTATION",
+                "description": "Convert db_write_meta from freestanding declaration in env.h to member function on txn struct with actual implementation",
+                "verification_criteria": [
+                  "write_meta is a member function on txn struct",
+                  "No freestanding db_write_meta declaration in env.h",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              },
+              {
+                "name": "fix-db-map-implementation",
+                "type": "IMPLEMENTATION",
+                "description": "Replace db::map forwarding wrapper with actual implementation using this pointer instead of forwarding to freestanding db_map function",
+                "verification_criteria": [
+                  "db::map contains actual implementation not forward to freestanding function",
+                  "Code compiles and tests pass"
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "verify-internal-complete",
+            "type": "VERIFY",
+            "description": "Verify internal migration is fully complete after recovery tasks",
+            "verification_criteria": [
+              "No freestanding internal function declarations matching type_operation pattern in cursor.h, txn.h, or env.h",
+              "No member functions that forward to freestanding implementations",
+              "All tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "final-verification",
+            "type": "VERIFY",
+            "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+            "verification_criteria": [
+              "All success criteria from REQUIREMENTS.md are satisfied",
+              "No unnecessary code changes beyond what requirements specify",
+              "All tests pass",
+              "Build succeeds",
+              "Lint passes"
+            ],
+            "children": []
+          },
+          {
+            "name": "failure-recovery-planning-2",
+            "type": "PLAN",
+            "description": "Plan (after task failure)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "remove-db-handle-raw-pointer-access",
+            "type": "IMPLEMENTATION",
+            "description": "Remove public operator->() and get() methods from db_handle class in fds.h, and update any call sites that depend on these methods to use handle member functions instead",
+            "verification_criteria": [
+              "db_handle has no public operator->() method",
+              "db_handle has no public get() method",
+              "No raw pointer access methods on any handle class",
+              "All call sites updated to use handle member functions",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "final-verification-2",
+            "type": "VERIFY",
+            "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+            "verification_criteria": [
+              "All success criteria from REQUIREMENTS.md are satisfied",
+              "No unnecessary code changes beyond what requirements specify",
+              "All tests pass",
+              "Build succeeds",
+              "Lint passes"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "The final verification found a single issue: db_handle exposes public operator->() and get() methods that violate the requirement for no public raw pointer access. A targeted implementation task will remove these methods and update any dependent call sites. All other verification criteria passed, so only this specific fix is needed before re-running final verification. The plan preserves all existing COMPLETED and FAILED tasks with their fullchildren structure intact."
+      },
+      "last_rejection_reason": "Found 4 IMPLEMENTATION tasks that batch multiple independent operations into single tasks. Three \"handle-methods\" tasks each add 8-20+ independent method declarations/implementations that could be split by method or logical groupings. One \"db-callsites-remaining\" task has vague scope that should specify which files.\n\nIssues:\n- cursor-handle-methods: Adds 8 independent cursor methods (get, put, del, count, close, renew, txn, tid) in a single task. Each method declaration + implementation is independently compilable and testable. -> Split into 2-3 tasks by logical grouping: (1) data access methods (get, put, del), (2) cursor management methods (close, renew, count), (3) accessor methods (txn, tid)\n- txn-handle-methods: Adds 15+ independent txn methods (commit, abort, reset, renew, db, id, table_open, table_stat, table_flags, table_drop, get, put, del, cmp, dcmp) in a single task. Each is independently compilable. -> Split into 3-4 tasks by logical grouping: (1) lifecycle methods (commit, abort, reset, renew), (2) table operations (table_open, table_stat, table_flags, table_drop), (3) data operations (get, put, del), (4) utility methods (db, id, cmp, dcmp)\n- db-handle-methods: Adds 20+ independent db methods (open, close, sync, copy, stat, info, set_flags, get_flags, etc.) in a single task. Each method can be added independently. -> Split into 4-5 tasks by logical grouping: (1) lifecycle methods (open, close), (2) copy operations (copy, copyfd, copy2, copyfd2), (3) configuration methods (set_*/get_* methods), (4) info/stat methods, (5) reader/table methods\n- db-callsites-remaining: Task has vague scope 'remaining files' without specifying which files need updates. Other callsite tasks are properly scoped to specific files. -> Either enumerate the specific files this task will update, or split into per-file tasks matching the pattern used for cursor and txn callsite migrations"
+    },
+    "7e785e91-1cbb-4304-bbe3-e6cccde465e0": {
+      "id": "7e785e91-1cbb-4304-bbe3-e6cccde465e0",
+      "type": "VERIFY",
+      "name": "final-verification-2",
+      "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+      "status": "PENDING",
+      "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
+      "children": [],
+      "verification_criteria": [
+        "All success criteria from REQUIREMENTS.md are satisfied",
+        "No unnecessary code changes beyond what requirements specify",
+        "All tests pass",
+        "Build succeeds",
+        "Lint passes"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T11:18:43.670680",
+      "updated_at": "2026-01-28T11:18:43.670681"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "17410cee-7ed6-422c-8241-3ecacbbd3c25",
+  "current_task_id": "ebac31f0-6a46-4885-aa16-61b893c028e8",
   "replan_count": 24,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
@@ -7135,13 +8157,13 @@
       "cost_usd": 85.50470415000001
     },
     "opus": {
-      "sessions": 387,
-      "input_tokens": 9478613,
-      "output_tokens": 1001370,
-      "cached_tokens": 131272264,
-      "cost_usd": 165.12623625000015
+      "sessions": 395,
+      "input_tokens": 9751066,
+      "output_tokens": 1025035,
+      "cached_tokens": 131523452,
+      "cost_usd": 167.63085950000016
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T11:18:43.429910"
+  "updated_at": "2026-01-28T11:24:32.480547"
 }
