@@ -83,11 +83,11 @@ namespace fds {
 // Purpose: Open named database within environment, creating if requested
 // Public: Returns fds::Error::Success with *dbi set, or fds::Error::DbsFull, fds::Error::Incompatible, fds::Error::NotFound
 // Internal: Searches MAIN_TID for DB record; allocates slot in txn arrays; sets default comparators
-int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
+int txn::table_open(const char *name, unsigned int flags, tid *dbi)
 {
 	if (flags & ~VALID_FLAGS)
 		return EINVAL;
-	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return static_cast<int>(fds::Error::BadTxn);
 
 	/* main DB? */
@@ -96,42 +96,42 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		if (flags & PERSISTENT_FLAGS) {
 			const uint16_t f2 = flags & PERSISTENT_FLAGS;
 			/* make sure flag changes get committed */
-			if ((txn->mt_dbs[MAIN_TID].md_flags | f2) != txn->mt_dbs[MAIN_TID].md_flags) {
-				txn->mt_dbs[MAIN_TID].md_flags |= f2;
-				txn->mt_flags |= static_cast<unsigned>(TxnFlags::Dirty);
+			if ((mt_dbs[MAIN_TID].md_flags | f2) != mt_dbs[MAIN_TID].md_flags) {
+				mt_dbs[MAIN_TID].md_flags |= f2;
+				mt_flags |= static_cast<unsigned>(TxnFlags::Dirty);
 			}
 		}
-		default_cmp(txn, MAIN_TID);
-		FDS_TRACE(("%p, (null), %u = %u", txn, flags, MAIN_TID));
+		default_cmp(this, MAIN_TID);
+		FDS_TRACE(("%p, (null), %u = %u", this, flags, MAIN_TID));
 		return static_cast<int>(fds::Error::Success);
 	}
 
-	if (txn->mt_dbxs[MAIN_TID].md_cmp == nullptr) {
-		default_cmp(txn, MAIN_TID);
+	if (mt_dbxs[MAIN_TID].md_cmp == nullptr) {
+		default_cmp(this, MAIN_TID);
 	}
 
 	/* Is the DB already open? */
 	const size_t len = strlen(name);
 	unsigned int unused = 0;
-	for (fds::tid i = CORE_DBS; i < txn->mt_numdbs; i++) {
-		if (!txn->mt_dbxs[i].md_name.mv_size) {
+	for (fds::tid i = CORE_DBS; i < mt_numdbs; i++) {
+		if (!mt_dbxs[i].md_name.mv_size) {
 			/* Remember this free slot */
 			if (!unused) unused = i;
 			continue;
 		}
-		if (len == txn->mt_dbxs[i].md_name.mv_size &&
-			!strncmp(name, (const char *)txn->mt_dbxs[i].md_name.mv_data, len)) {
+		if (len == mt_dbxs[i].md_name.mv_size &&
+			!strncmp(name, (const char *)mt_dbxs[i].md_name.mv_data, len)) {
 			*dbi = i;
 			return static_cast<int>(fds::Error::Success);
 		}
 	}
 
 	/* If no free slot and max hit, fail */
-	if (!unused && txn->mt_numdbs >= txn->mt_env->me_maxdbs)
+	if (!unused && mt_numdbs >= mt_env->me_maxdbs)
 		return static_cast<int>(fds::Error::DbsFull);
 
 	/* Cannot mix named databases with some mainDB flags */
-	if (txn->mt_dbs[MAIN_TID].md_flags & (static_cast<uint16_t>(fds::TableFlags::DupSort)|static_cast<uint16_t>(fds::TableFlags::IntegerKey)))
+	if (mt_dbs[MAIN_TID].md_flags & (static_cast<uint16_t>(fds::TableFlags::DupSort)|static_cast<uint16_t>(fds::TableFlags::IntegerKey)))
 		return (flags & static_cast<unsigned>(fds::TableFlags::Create)) ? static_cast<int>(fds::Error::Incompatible) : static_cast<int>(fds::Error::NotFound);
 
 	/* Find the DB info */
@@ -140,7 +140,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 	key.mv_size = len;
 	key.mv_data = (void *)name;
 	fds::cursor mc;
-	fds::internal::cursor_init(&mc, txn, MAIN_TID, nullptr);
+	fds::internal::cursor_init(&mc, this, MAIN_TID, nullptr);
 	fds::val data;
 	int exact = 0;
 	int rc = mc.set(&key, &data, fds::CursorOp::Set, &exact);
@@ -152,7 +152,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 	} else {
 		if (rc != static_cast<int>(fds::Error::NotFound) || !(flags & static_cast<unsigned>(fds::TableFlags::Create)))
 			return rc;
-		if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
+		if (F_ISSET(mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 			return EACCES;
 	}
 
@@ -178,24 +178,24 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi)
 		free(namedup);
 	} else {
 		/* Got info, register DBI in this txn */
-		const unsigned int slot = unused ? unused : txn->mt_numdbs;
-		txn->mt_dbxs[slot].md_name.mv_data = namedup;
-		txn->mt_dbxs[slot].md_name.mv_size = len;
-		txn->mt_dbxs[slot].md_rel = nullptr;
-		txn->mt_dbflags[slot] = dbflag;
+		const unsigned int slot = unused ? unused : mt_numdbs;
+		mt_dbxs[slot].md_name.mv_data = namedup;
+		mt_dbxs[slot].md_name.mv_size = len;
+		mt_dbxs[slot].md_rel = nullptr;
+		mt_dbflags[slot] = dbflag;
 		/* txn-> and env-> are the same in read txns, use
 		 * tmp variable to avoid undefined assignment
 		 */
-		const unsigned int seq = ++txn->mt_env->me_dbiseqs[slot];
-		txn->mt_dbiseqs[slot] = seq;
+		const unsigned int seq = ++mt_env->me_dbiseqs[slot];
+		mt_dbiseqs[slot] = seq;
 
-		memcpy(&txn->mt_dbs[slot], data.mv_data, sizeof(FDS_dbi));
+		memcpy(&mt_dbs[slot], data.mv_data, sizeof(FDS_dbi));
 		*dbi = slot;
-		default_cmp(txn, slot);
+		default_cmp(this, slot);
 		if (!unused) {
-			txn->mt_numdbs++;
+			mt_numdbs++;
 		}
-		FDS_TRACE(("%p, %s, %u = %u", txn, name, flags, slot));
+		FDS_TRACE(("%p, %s, %u = %u", this, name, flags, slot));
 	}
 
 	return rc;
@@ -223,12 +223,12 @@ void table_close(db *env, tid dbi)
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
 // Public: Returns fds::Error::Success with *flags set, or EINVAL if DBI invalid
 // Internal: Masks with PERSISTENT_FLAGS to exclude internal-only flags
-int table_flags(txn *txn, tid dbi, unsigned int *flags)
+int txn::table_flags(tid dbi, unsigned int *flags)
 {
 	/* We could return the flags for the FREE_TID too but what's the point? */
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(this, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
-	*flags = txn->mt_dbs[dbi].md_flags & PERSISTENT_FLAGS;
+	*flags = mt_dbs[dbi].md_flags & PERSISTENT_FLAGS;
 	return static_cast<int>(fds::Error::Success);
 }
 
@@ -240,21 +240,21 @@ int table_flags(txn *txn, tid dbi, unsigned int *flags)
 // Public: Returns fds::Error::Success with arg populated, or EINVAL/fds::Error::BadTxn
 // Internal: Handles stale DBs by re-reading root via cursor; delegates to table_stat0
 int ESECT
-table_stat(txn *txn, tid dbi, stat *arg)
+txn::table_stat(tid dbi, stat *arg)
 {
-	if (!arg || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
+	if (!arg || !TXN_DBI_EXIST(this, dbi, static_cast<unsigned char>(DbStateFlags::Valid)))
 		return EINVAL;
 
-	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return static_cast<int>(fds::Error::BadTxn);
 
-	if (txn->mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
+	if (mt_dbflags[dbi] & static_cast<unsigned char>(DbStateFlags::Stale)) {
 		fds::cursor mc;
 		fds::internal::FDS_xcursor mx;
 		/* Stale, must read the DB's root. cursor_init does it for us. */
-		cursor_init(&mc, txn, dbi, &mx);
+		cursor_init(&mc, this, dbi, &mx);
 	}
-	return fds::internal::table_stat0(txn->mt_env, &txn->mt_dbs[dbi], arg);
+	return fds::internal::table_stat0(mt_env, &mt_dbs[dbi], arg);
 }
 
 /*============================================================================
@@ -447,19 +447,19 @@ namespace fds {
 // Purpose: Empty database contents, optionally deleting the database itself
 // Public: del=0 empties DB; del=1 empties and removes from environment; returns fds::Error::Success or error
 // Internal: Opens cursor, calls table_drop0, invalidates cursors; if del=1, removes record from MAIN_TID
-int table_drop(txn *txn, tid dbi, int del)
+int txn::table_drop(tid dbi, int del)
 {
-	if ((unsigned)del > 1 || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if ((unsigned)del > 1 || !TXN_DBI_EXIST(this, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (F_ISSET(txn->mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
+	if (F_ISSET(mt_flags, static_cast<unsigned>(TxnFlags::RdOnly)))
 		return EACCES;
 
-	if (TXN_DBI_CHANGED(txn, dbi))
+	if (TXN_DBI_CHANGED(this, dbi))
 		return static_cast<int>(fds::Error::BadDbi);
 
 	fds::cursor *mc = nullptr;
-	int rc = fds::internal::cursor_open_raw(txn, dbi, &mc);
+	int rc = fds::internal::cursor_open_raw(this, dbi, &mc);
 	if (rc)
 		return rc;
 
@@ -473,31 +473,31 @@ int table_drop(txn *txn, tid dbi, int del)
 	FDS_TRACE(("%u, %d", dbi, del));
 	rc = table_drop0(mc, mc->mc_db->md_flags & static_cast<uint16_t>(fds::TableFlags::DupSort));
 	/* Invalidate the dropped DB's cursors */
-	for (fds::cursor *m2 = txn->mt_cursors[dbi]; m2; m2 = m2->mc_next)
+	for (fds::cursor *m2 = mt_cursors[dbi]; m2; m2 = m2->mc_next)
 		m2->mc_flags &= ~(CursorFlags::Initialized | CursorFlags::Eof);
 	if (rc)
 		return rc;
 
 	/* Can't delete the main DB */
 	if (del && dbi >= CORE_DBS) {
-		rc = del0(txn, MAIN_TID, &mc->mc_dbx->md_name, nullptr, fromNodeFlags(NodeFlags::SubData));
+		rc = del0(this, MAIN_TID, &mc->mc_dbx->md_name, nullptr, fromNodeFlags(NodeFlags::SubData));
 		if (!rc) {
-			txn->mt_dbflags[dbi] = static_cast<unsigned char>(DbStateFlags::Stale);
-			table_close(txn->mt_env, dbi);
+			mt_dbflags[dbi] = static_cast<unsigned char>(DbStateFlags::Stale);
+			table_close(mt_env, dbi);
 		} else {
-			txn->mt_flags |= static_cast<unsigned>(TxnFlags::Error);
+			mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		}
 	} else {
 		/* reset the DB record, mark it dirty */
-		txn->mt_dbflags[dbi] |= static_cast<unsigned char>(DbStateFlags::Dirty);
-		txn->mt_dbs[dbi].md_depth = 0;
-		txn->mt_dbs[dbi].md_branch_pages = 0;
-		txn->mt_dbs[dbi].md_leaf_pages = 0;
-		txn->mt_dbs[dbi].md_overflow_pages = 0;
-		txn->mt_dbs[dbi].md_entries = 0;
-		txn->mt_dbs[dbi].md_root = P_INVALID;
+		mt_dbflags[dbi] |= static_cast<unsigned char>(DbStateFlags::Dirty);
+		mt_dbs[dbi].md_depth = 0;
+		mt_dbs[dbi].md_branch_pages = 0;
+		mt_dbs[dbi].md_leaf_pages = 0;
+		mt_dbs[dbi].md_overflow_pages = 0;
+		mt_dbs[dbi].md_entries = 0;
+		mt_dbs[dbi].md_root = P_INVALID;
 
-		txn->mt_flags |= static_cast<unsigned>(TxnFlags::Dirty);
+		mt_flags |= static_cast<unsigned>(TxnFlags::Dirty);
 	}
 	return rc;
 }

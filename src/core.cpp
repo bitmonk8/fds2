@@ -131,9 +131,9 @@ namespace fds {
 // Public: Returns <0 if a<b, 0 if a==b, >0 if a>b. Uses custom comparator set via set_compare() or default.
 // Internal: Direct delegation to md_cmp stored in mt_dbxs. No validation - caller must ensure valid dbi.
 int
-cmp(txn *txn, tid dbi, const val *a, const val *b)
+txn::cmp(tid dbi, const val *a, const val *b)
 {
-	return txn->mt_dbxs[dbi].md_cmp(a, b);
+	return mt_dbxs[dbi].md_cmp(a, b);
 }
 
 // Purpose: Compare two data values using the database's configured data comparison function.
@@ -142,9 +142,9 @@ cmp(txn *txn, tid dbi, const val *a, const val *b)
 // Internal: Special handling for TableFlags::IntegerDup: switches to cmp_clong when data size equals fds::size_t
 //   to handle platform-specific integer sizes correctly. NEED_CMP_CLONG macro determines when switch needed.
 int
-dcmp(txn *txn, tid dbi, const val *a, const val *b)
+txn::dcmp(tid dbi, const val *a, const val *b)
 {
-	cmp_func *dcmp = txn->mt_dbxs[dbi].md_dcmp;
+	cmp_func *dcmp = mt_dbxs[dbi].md_dcmp;
 	if (NEED_CMP_CLONG(dcmp, a->mv_size))
 		dcmp = cmp_clong;
 	return dcmp(a, b);
@@ -566,21 +566,21 @@ namespace fds {
 // Internal: Uses temporary cursor with cursor_set(CursorOp::Set). Cursor is stack-allocated with xcursor
 //   for dupsort support. FDS_CURSOR_UNREF releases page references for FDS_VL32 mode.
 int
-get(txn *txn, tid dbi, val *key, val *data)
+txn::get(tid dbi, val *key, val *data)
 {
 	DKBUF;
 
 	DPRINTF(("===> get db %u key [%s]", dbi, DKEY(key)));
 
-	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!key || !data || !TXN_DBI_EXIST(this, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (txn->mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
+	if (mt_flags & static_cast<unsigned>(TxnFlags::Blocked))
 		return static_cast<int>(fds::Error::BadTxn);
 
 	fds::cursor mc;
 	FDS_xcursor mx;
-	fds::internal::cursor_init(&mc, txn, dbi, &mx);
+	fds::internal::cursor_init(&mc, this, dbi, &mx);
 	int exact = 0;
 	const int rc = mc.set(key, data, CursorOp::Set, &exact);
 	/* unref all the pages when FDS_VL32 - caller must copy the data
@@ -740,25 +740,25 @@ namespace fds {
 // Internal: Validates params and txn state, then delegates to del0. For non-DUPSORT, forces data=nullptr
 //   to ensure data param is ignored regardless of what caller passed.
 int
-del(txn *txn, tid dbi, val *key, val *data)
+txn::del(tid dbi, val *key, val *data)
 {
 	DKBUF;
 	DDBUF;
-	if (!key || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!key || !TXN_DBI_EXIST(this, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
-	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
-		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
+	if (mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
+		return (mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
 
-	if (!F_ISSET(txn->mt_dbs[dbi].md_flags, static_cast<uint16_t>(fds::TableFlags::DupSort))) {
+	if (!F_ISSET(mt_dbs[dbi].md_flags, static_cast<uint16_t>(fds::TableFlags::DupSort))) {
 		/* must ignore any data */
 		data = nullptr;
 	}
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s",
-		txn, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
-		data ? dval(txn, dbi, data, dbuf):""));
-	return del0(txn, dbi, key, data, 0);
+		this, dbi, key ? key->mv_size:0, DKEY(key), data ? data->mv_size:0,
+		data ? dval(this, dbi, data, dbuf):""));
+	return del0(this, dbi, key, data, 0);
 }
 
 // Purpose: Store a key/data pair in a database.
@@ -770,29 +770,29 @@ del(txn *txn, tid dbi, val *key, val *data)
 // Internal: Creates temporary cursor, links it into txn->mt_cursors list for proper page tracking,
 //   delegates to cursor_put_inner, then unlinks cursor. Stack-allocated cursor with xcursor for dupsort.
 int
-put(txn *txn, tid dbi, val *key, val *data, unsigned int flags)
+txn::put(tid dbi, val *key, val *data, unsigned int flags)
 {
 	fds::cursor mc;
 	FDS_xcursor mx;
 	DKBUF;
 	DDBUF;
 
-	if (!key || !data || !TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
+	if (!key || !data || !TXN_DBI_EXIST(this, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	if (flags & ~static_cast<unsigned>(fds::WriteFlags::NoOverwrite | fds::WriteFlags::NoDupData | fds::WriteFlags::Reserve | fds::WriteFlags::Append | fds::WriteFlags::AppendDup))
 		return EINVAL;
 
-	if (txn->mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
-		return (txn->mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
+	if (mt_flags & (static_cast<unsigned>(TxnFlags::RdOnly)|static_cast<unsigned>(TxnFlags::Blocked)))
+		return (mt_flags & static_cast<unsigned>(TxnFlags::RdOnly)) ? EACCES : static_cast<int>(fds::Error::BadTxn);
 
 	FDS_TRACE(("%p, %u, %" Z "u[%s], %" Z "u%s, %u",
-		txn, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, dval(txn, dbi, data, dbuf), flags));
-	fds::internal::cursor_init(&mc, txn, dbi, &mx);
-	mc.mc_next = txn->mt_cursors[dbi];
-	txn->mt_cursors[dbi] = &mc;
+		this, dbi, key ? key->mv_size:0, DKEY(key), data->mv_size, dval(this, dbi, data, dbuf), flags));
+	fds::internal::cursor_init(&mc, this, dbi, &mx);
+	mc.mc_next = mt_cursors[dbi];
+	mt_cursors[dbi] = &mc;
 	const int rc = mc.put_inner(key, data, flags);
-	txn->mt_cursors[dbi] = mc.mc_next;
+	mt_cursors[dbi] = mc.mc_next;
 	return rc;
 }
 

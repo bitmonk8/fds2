@@ -211,6 +211,15 @@ struct txn {
 	int renew();
 	db *db();
 	size_t id();
+	int table_open(const char *name, unsigned int flags, tid *dbi);
+	int table_stat(tid dbi, stat *stat);
+	int table_flags(tid dbi, unsigned int *flags);
+	int table_drop(tid dbi, int del);
+	int get(tid dbi, val *key, val *data);
+	int put(tid dbi, val *key, val *data, unsigned int flags);
+	int del(tid dbi, val *key, val *data);
+	int cmp(tid dbi, const val *a, const val *b);
+	int dcmp(tid dbi, const val *a, const val *b);
 
 	// Internal member functions
 	void end(unsigned mode);

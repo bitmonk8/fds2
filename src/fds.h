@@ -842,6 +842,63 @@ int  set_relfunc(txn *txn, tid dbi, rel_func *rel);
 //     EINVAL - An invalid parameter was specified
 int  set_relctx(txn *txn, tid dbi, void *ctx);
 
+// Purpose: Non-owning handle wrapper for txn pointers.
+// Public:
+//   Provides member function interface for transaction operations.
+//   Does not manage transaction lifetime - use txn_begin/txn_commit/txn_abort for that.
+//   Can be copied freely, compared, and tested for validity.
+class txn_handle {
+	txn* ptr_ = nullptr;
+
+	// Private constructor - only fds::txn can create handles
+	explicit txn_handle(txn* p) : ptr_(p) {}
+
+	friend struct txn;
+	friend int txn_begin(db *env, txn *parent, unsigned int flags, txn **txn);
+
+public:
+	// Default constructor creates null handle
+	txn_handle() = default;
+
+	// Copy constructor and assignment
+	txn_handle(const txn_handle&) = default;
+	txn_handle& operator=(const txn_handle&) = default;
+
+	// Transaction operations
+	int commit();
+	void abort();
+	void reset();
+	int renew();
+	db* get_db();
+	size_t get_id();
+
+	// Table operations
+	int table_open(const char *name, unsigned int flags, tid *dbi);
+	int table_stat(tid dbi, stat *stat);
+	int table_flags(tid dbi, unsigned int *flags);
+	int table_drop(tid dbi, int del);
+
+	// Data operations
+	int get(tid dbi, val *key, val *data);
+	int put(tid dbi, val *key, val *data, unsigned int flags);
+	int del(tid dbi, val *key, val *data);
+
+	// Comparison operations
+	int cmp(tid dbi, const val *a, const val *b);
+	int dcmp(tid dbi, const val *a, const val *b);
+
+	// Comparison operators
+	bool operator==(const txn_handle& other) const { return ptr_ == other.ptr_; }
+	bool operator!=(const txn_handle& other) const { return ptr_ != other.ptr_; }
+	bool operator<(const txn_handle& other) const { return ptr_ < other.ptr_; }
+	bool operator<=(const txn_handle& other) const { return ptr_ <= other.ptr_; }
+	bool operator>(const txn_handle& other) const { return ptr_ > other.ptr_; }
+	bool operator>=(const txn_handle& other) const { return ptr_ >= other.ptr_; }
+
+	// Test for validity
+	explicit operator bool() const { return ptr_ != nullptr; }
+};
+
 // Purpose: Get items from a table.
 // Public:
 //   This function retrieves key/data pairs from the table. The address and length
