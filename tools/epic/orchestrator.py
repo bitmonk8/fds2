@@ -795,6 +795,8 @@ class Orchestrator:
                 )
                 # Mark task as PENDING to retry on next loop iteration
                 failed_task.status = TaskStatus.PENDING
+                # Reset verification_attempts for PLAN tasks so retry gets fresh attempts
+                failed_task.verification_attempts = 0
                 failed_task.update_timestamp()
                 save_state(state, self.project_root)
                 return
