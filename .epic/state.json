@@ -5555,7 +5555,7 @@
       "type": "IMPLEMENTATION",
       "name": "fix-cursor-shadow-member",
       "description": "Convert cursor_shadow from freestanding declaration in txn.h to member function on txn struct with actual implementation",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
       "children": [],
       "verification_criteria": [
@@ -5566,7 +5566,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199107",
-      "updated_at": "2026-01-28T00:14:11.199107"
+      "updated_at": "2026-01-28T07:57:53.658014"
     },
     "e4f74579-8d7c-4b5f-af21-b02ea2440394": {
       "id": "e4f74579-8d7c-4b5f-af21-b02ea2440394",
@@ -7122,5 +7122,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:57:53.276223"
+  "updated_at": "2026-01-28T07:57:53.658018"
 }
