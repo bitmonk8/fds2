@@ -26,6 +26,8 @@
         "f86e7b1a-15dc-4427-8647-4cab0df4a762",
         "3c44c2fd-975a-4d3e-9af5-7300e3fd9179",
         "27da2e72-14ad-4f03-80de-a7e777609c5b",
+        "facc14d4-2ddd-4fed-aabe-b2f0a812a57d",
+        "66de359f-6b28-4c5f-a814-65f693efc599",
         "442a6aa5-ba14-467b-bb92-9b7925a41391"
       ],
       "verification_criteria": [],
@@ -432,7 +434,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:38:31.313777",
-      "updated_at": "2026-01-29T00:17:31.460274"
+      "updated_at": "2026-01-29T00:35:54.755197"
     },
     "bfb9e6bb-5d09-4c51-a3de-f770e17c1476": {
       "id": "bfb9e6bb-5d09-4c51-a3de-f770e17c1476",
@@ -883,14 +885,248 @@
       "type": "PLAN",
       "name": "plan-encapsulation-cleanup",
       "description": "Plan per-file tasks for anonymous namespace additions and test refactoring based on exploration findings.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T23:56:53.833465",
-      "updated_at": "2026-01-29T00:17:31.460272"
+      "updated_at": "2026-01-29T00:35:54.755260",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The exploration tasks are complete and reveal that: (1) all .cpp files already have proper anonymous namespace encapsulation - no changes needed, and (2) test files have two issues: unnecessary env.h includes in test_basic.cpp and test_utils.h that can be removed, plus usage of public API methods (get_db(), get_txn()) that return internal types. The plan needs implementation tasks to remove the unnecessary includes and a design decision on whether to change the public API getter return types from internal pointers to handle types.",
+          "scope": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+          "planned_children": [
+            {
+              "name": "explore-codebase",
+              "type": "EXPLORE",
+              "description": "Explore codebase structure and identify relevant files",
+              "verification_criteria": [
+                "Relevant files identified",
+                "Existing patterns documented"
+              ],
+              "children": []
+            },
+            {
+              "name": "research",
+              "type": "RESEARCH",
+              "description": "Research external documentation and best practices",
+              "verification_criteria": [
+                "Relevant documentation gathered",
+                "Best practices identified"
+              ],
+              "children": []
+            },
+            {
+              "name": "design",
+              "type": "DESIGN",
+              "description": "Synthesize findings into implementation approach",
+              "verification_criteria": [
+                "Approach is sound",
+                "Implementation tasks are clear"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-initial",
+              "type": "PLAN",
+              "description": "Plan (after discovery)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-db-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
+              "verification_criteria": [
+                "db forward declaration is in fds::internal namespace in fds.h",
+                "db struct is defined in fds::internal namespace in env.h",
+                "db_handle uses internal::db* for private member",
+                "All .cpp files compile with fds::internal::db references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "migrate-txn-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "txn forward declaration is in fds::internal namespace in fds.h",
+                "txn struct is defined in fds::internal namespace in txn.h",
+                "txn_handle uses internal::txn* for private member",
+                "All .cpp files compile with fds::internal::txn references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-cursor-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "cursor forward declaration is in fds::internal namespace in fds.h",
+                "cursor struct is defined in fds::internal namespace in cursor.h",
+                "cursor_handle uses internal::cursor* for private member",
+                "All .cpp files compile with fds::internal::cursor references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-assert-func-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
+              "verification_criteria": [
+                "assert_func typedef uses db_handle parameter",
+                "set_assert method signature uses the new typedef",
+                "Assert callback invocations construct db_handle from internal pointer",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-3",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-public-documentation",
+              "type": "IMPLEMENTATION",
+              "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
+              "verification_criteria": [
+                "No @param/@return/@brief tags reference raw opaque types",
+                "All documentation references handle types only",
+                "No internal namespace details exposed in public documentation"
+              ],
+              "children": []
+            },
+            {
+              "name": "explore-anonymous-namespace-needs",
+              "type": "EXPLORE",
+              "description": "Identify which .cpp files have file-local helper functions or variables that are not in anonymous namespaces and need encapsulation.",
+              "verification_criteria": [
+                "List of specific .cpp files needing anonymous namespace additions",
+                "For each file, identify which functions/variables need encapsulation"
+              ],
+              "children": []
+            },
+            {
+              "name": "explore-test-internal-includes",
+              "type": "EXPLORE",
+              "description": "Identify which test files include internal headers (env.h, txn.h, cursor.h, internal.h) and need refactoring to use only public API.",
+              "verification_criteria": [
+                "List of specific test files including internal headers",
+                "For each file, identify what internal access needs refactoring"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-encapsulation-cleanup",
+              "type": "PLAN",
+              "description": "Plan per-file tasks for anonymous namespace additions and test refactoring based on exploration findings.",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "remove-unnecessary-env-includes",
+              "type": "IMPLEMENTATION",
+              "description": "Remove unnecessary #include \"env.h\" from test_basic.cpp and test_utils.h which do not use any definitions from env.h.",
+              "verification_criteria": [
+                "test_basic.cpp no longer includes env.h",
+                "test_utils.h no longer includes env.h",
+                "Tests compile and pass without the includes"
+              ],
+              "children": []
+            },
+            {
+              "name": "change-getters-to-return-handles",
+              "type": "GROUP",
+              "description": "Update public API getter methods to return handle types instead of internal pointers, eliminating the need for tests to reference fds::internal types.",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "change-get-db-return-type",
+                  "type": "IMPLEMENTATION",
+                  "description": "Change txn_handle::get_db() to return db_handle instead of internal::db*. Update the implementation to construct and return a db_handle wrapping the internal pointer.",
+                  "verification_criteria": [
+                    "get_db() returns db_handle type",
+                    "Implementation constructs db_handle from internal pointer",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "change-get-txn-return-type",
+                  "type": "IMPLEMENTATION",
+                  "description": "Change cursor_handle::get_txn() to return txn_handle instead of internal::txn*. Update the implementation to construct and return a txn_handle wrapping the internal pointer.",
+                  "verification_criteria": [
+                    "get_txn() returns txn_handle type",
+                    "Implementation constructs txn_handle from internal pointer",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "update-tests-for-handle-returns",
+                  "type": "IMPLEMENTATION",
+                  "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
+                  "verification_criteria": [
+                    "test_txn.cpp has no fds::internal:: type usage",
+                    "test_cursor_ops.cpp has no fds::internal:: type usage",
+                    "Tests compile using only public API types",
+                    "All tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "remove-internal-comparison-operators",
+                  "type": "IMPLEMENTATION",
+                  "description": "Remove the operator==(const internal::db*) and operator==(const internal::txn*) comparison operators from db_handle and txn_handle since they are no longer needed after getter return types changed to handles.",
+                  "verification_criteria": [
+                    "No comparison operators accepting internal pointers in db_handle",
+                    "No comparison operators accepting internal pointers in txn_handle",
+                    "Code compiles and all tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "final-verification",
+              "type": "VERIFY",
+              "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+              "verification_criteria": [
+                "All success criteria from REQUIREMENTS.md are satisfied",
+                "No unnecessary code changes beyond what requirements specify",
+                "All tests pass",
+                "Build succeeds",
+                "Lint passes"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The exploration findings reveal two distinct work items: (1) anonymous namespace work is already complete - no changes needed, and (2) test files need refactoring. For tests, there are two sub-issues: removing unnecessary env.h includes (trivial fix) and addressing getter methods that return internal types. Rather than moving tests into the library or leaving internal type exposure in the public API, the cleanest solution is to change the getter return types from internal pointers to handle types, which aligns with the API encapsulation goals. This also allows removing the internal-pointer comparison operators that were explicitly marked \"for testing/diagnostics\"."
+        }
+      ]
     },
     "a0d81315-1b8c-4bb1-878e-f23c789e9e7e": {
       "id": "a0d81315-1b8c-4bb1-878e-f23c789e9e7e",
@@ -1252,11 +1488,121 @@
           "rationale": "The completed implementation task confirmed assert_func was already migrated. The existing plan structure is sound: documentation update is next, followed by two parallel exploration tasks for anonymous namespaces and test internal includes, then a PLAN task to create specific implementation tasks based on those findings. All completed tasks are preserved unchanged, and the final-verification task remains at the end."
         }
       ]
+    },
+    "facc14d4-2ddd-4fed-aabe-b2f0a812a57d": {
+      "id": "facc14d4-2ddd-4fed-aabe-b2f0a812a57d",
+      "type": "IMPLEMENTATION",
+      "name": "remove-unnecessary-env-includes",
+      "description": "Remove unnecessary #include \"env.h\" from test_basic.cpp and test_utils.h which do not use any definitions from env.h.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "test_basic.cpp no longer includes env.h",
+        "test_utils.h no longer includes env.h",
+        "Tests compile and pass without the includes"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:35:54.755065",
+      "updated_at": "2026-01-29T00:35:54.755067"
+    },
+    "66de359f-6b28-4c5f-a814-65f693efc599": {
+      "id": "66de359f-6b28-4c5f-a814-65f693efc599",
+      "type": "GROUP",
+      "name": "change-getters-to-return-handles",
+      "description": "Update public API getter methods to return handle types instead of internal pointers, eliminating the need for tests to reference fds::internal types.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [
+        "ebfd9243-2ddc-4a24-981c-c9bb734ee04d",
+        "459a94f7-d50f-4fe9-983d-05705f9c6647",
+        "b0bbfce4-63ac-4304-9727-4be4e1bf0239",
+        "4f10bbd5-d692-430e-ba6c-4bc7013a7a46"
+      ],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:35:54.755115",
+      "updated_at": "2026-01-29T00:35:54.755116"
+    },
+    "ebfd9243-2ddc-4a24-981c-c9bb734ee04d": {
+      "id": "ebfd9243-2ddc-4a24-981c-c9bb734ee04d",
+      "type": "IMPLEMENTATION",
+      "name": "change-get-db-return-type",
+      "description": "Change txn_handle::get_db() to return db_handle instead of internal::db*. Update the implementation to construct and return a db_handle wrapping the internal pointer.",
+      "status": "PENDING",
+      "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
+      "children": [],
+      "verification_criteria": [
+        "get_db() returns db_handle type",
+        "Implementation constructs db_handle from internal pointer",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:35:54.755136",
+      "updated_at": "2026-01-29T00:35:54.755137"
+    },
+    "459a94f7-d50f-4fe9-983d-05705f9c6647": {
+      "id": "459a94f7-d50f-4fe9-983d-05705f9c6647",
+      "type": "IMPLEMENTATION",
+      "name": "change-get-txn-return-type",
+      "description": "Change cursor_handle::get_txn() to return txn_handle instead of internal::txn*. Update the implementation to construct and return a txn_handle wrapping the internal pointer.",
+      "status": "PENDING",
+      "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
+      "children": [],
+      "verification_criteria": [
+        "get_txn() returns txn_handle type",
+        "Implementation constructs txn_handle from internal pointer",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:35:54.755154",
+      "updated_at": "2026-01-29T00:35:54.755154"
+    },
+    "b0bbfce4-63ac-4304-9727-4be4e1bf0239": {
+      "id": "b0bbfce4-63ac-4304-9727-4be4e1bf0239",
+      "type": "IMPLEMENTATION",
+      "name": "update-tests-for-handle-returns",
+      "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
+      "status": "PENDING",
+      "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
+      "children": [],
+      "verification_criteria": [
+        "test_txn.cpp has no fds::internal:: type usage",
+        "test_cursor_ops.cpp has no fds::internal:: type usage",
+        "Tests compile using only public API types",
+        "All tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:35:54.755169",
+      "updated_at": "2026-01-29T00:35:54.755169"
+    },
+    "4f10bbd5-d692-430e-ba6c-4bc7013a7a46": {
+      "id": "4f10bbd5-d692-430e-ba6c-4bc7013a7a46",
+      "type": "IMPLEMENTATION",
+      "name": "remove-internal-comparison-operators",
+      "description": "Remove the operator==(const internal::db*) and operator==(const internal::txn*) comparison operators from db_handle and txn_handle since they are no longer needed after getter return types changed to handles.",
+      "status": "PENDING",
+      "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
+      "children": [],
+      "verification_criteria": [
+        "No comparison operators accepting internal pointers in db_handle",
+        "No comparison operators accepting internal pointers in txn_handle",
+        "Code compiles and all tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T00:35:54.755183",
+      "updated_at": "2026-01-29T00:35:54.755183"
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "3c44c2fd-975a-4d3e-9af5-7300e3fd9179",
-  "replan_count": 4,
+  "current_task_id": "27da2e72-14ad-4f03-80de-a7e777609c5b",
+  "replan_count": 5,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
@@ -1274,13 +1620,13 @@
       "cost_usd": 9.9509614
     },
     "opus": {
-      "sessions": 44,
-      "input_tokens": 941479,
-      "output_tokens": 128692,
-      "cached_tokens": 20562911,
-      "cost_usd": 19.977478250000004
+      "sessions": 47,
+      "input_tokens": 982302,
+      "output_tokens": 132833,
+      "cached_tokens": 20599819,
+      "cost_usd": 20.387375000000006
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:34:21.260076"
+  "updated_at": "2026-01-29T00:35:54.755261"
 }
