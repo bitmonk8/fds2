@@ -498,7 +498,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-assert-func-to-handle",
       "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -1070,32 +1070,32 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "a0d81315-1b8c-4bb1-878e-f23c789e9e7e",
+  "current_task_id": "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
   "replan_count": 3,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 7,
-      "input_tokens": 43950,
-      "output_tokens": 2243,
+      "sessions": 8,
+      "input_tokens": 51052,
+      "output_tokens": 2468,
       "cached_tokens": 94566,
-      "cost_usd": 0.11723059999999999
+      "cost_usd": 0.1271916
     },
     "sonnet": {
-      "sessions": 13,
-      "input_tokens": 637826,
-      "output_tokens": 80050,
-      "cached_tokens": 9642118,
-      "cost_usd": 6.692741650000001
+      "sessions": 15,
+      "input_tokens": 699960,
+      "output_tokens": 89037,
+      "cached_tokens": 10322935,
+      "cost_usd": 7.361246500000001
     },
     "opus": {
-      "sessions": 39,
-      "input_tokens": 836672,
-      "output_tokens": 117950,
-      "cached_tokens": 19453248,
-      "cost_usd": 18.412131500000005
+      "sessions": 40,
+      "input_tokens": 873178,
+      "output_tokens": 120783,
+      "cached_tokens": 19804219,
+      "cost_usd": 18.931599250000005
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:10:44.760547"
+  "updated_at": "2026-01-29T00:16:33.025835"
 }
