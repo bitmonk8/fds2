@@ -1386,7 +1386,9 @@
       "children": [
         "e4db3e4b-9c0f-4e79-bf3e-2fca87ed6090",
         "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
-        "de27703d-57e5-421f-82b8-99c2620e6017"
+        "0a55816f-0fd6-4153-be08-6185f5a94a1a",
+        "35374484-fad9-4662-80d7-3270464c3226",
+        "d94b31ca-2ba4-4218-9ce4-563114bc62c1"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -5633,27 +5635,6 @@
       "created_at": "2026-01-28T00:14:11.199147",
       "updated_at": "2026-01-28T00:14:11.199148"
     },
-    "de27703d-57e5-421f-82b8-99c2620e6017": {
-      "id": "de27703d-57e5-421f-82b8-99c2620e6017",
-      "type": "IMPLEMENTATION",
-      "name": "cursor-handle-class-with-fds-cpp",
-      "description": "Create src/fds.cpp file, add it to meson.build, and declare cursor_handle class in fds.h with private raw pointer, private constructor with friend declarations, default/copy constructors, explicit bool, comparison operators. Implement constructors and operators in fds.cpp.",
-      "status": "PENDING",
-      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
-      "children": [],
-      "verification_criteria": [
-        "src/fds.cpp file created and added to meson.build",
-        "cursor_handle class declared in fds.h with private pointer member",
-        "Private constructor from raw pointer with friend declarations",
-        "Default and copy constructors implemented in fds.cpp",
-        "Explicit bool conversion and comparison operators implemented",
-        "Code compiles"
-      ],
-      "documents_produced": false,
-      "retry_count": 0,
-      "created_at": "2026-01-28T00:14:11.199161",
-      "updated_at": "2026-01-28T00:14:11.199162"
-    },
     "027dc9e4-ec02-4249-a1c8-b6753adf8882": {
       "id": "027dc9e4-ec02-4249-a1c8-b6753adf8882",
       "type": "IMPLEMENTATION",
@@ -6042,11 +6023,123 @@
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199454",
       "updated_at": "2026-01-28T00:14:11.199455"
+    },
+    "0a55816f-0fd6-4153-be08-6185f5a94a1a": {
+      "id": "0a55816f-0fd6-4153-be08-6185f5a94a1a",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T01:11:28.268737",
+      "updated_at": "2026-01-28T01:12:34.765996",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The cursor_open conversion to cursor_handle& output parameter is complete. The remaining work in public-cursor-handle-api is the cursor-handle-class-with-fds-cpp task which is redundant since fds.cpp and cursor_handle already exist from cursor-handle-methods. The plan needs to remove this redundant task and add appropriate next steps for completing cursor handle migration.",
+          "scope": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+          "planned_children": [
+            {
+              "name": "cursor-handle-methods",
+              "type": "IMPLEMENTATION",
+              "description": "Add all cursor method declarations to cursor_handle (get, put, del, count, close, renew, txn, tid) and implement them in fds.cpp forwarding to internal cursor members",
+              "verification_criteria": [
+                "All cursor methods declared on cursor_handle",
+                "Method implementations in fds.cpp forward to internal cursor members",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "cursor-open-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Convert cursor_open to take cursor_handle& output parameter, update implementation to construct handle from internal cursor",
+              "verification_criteria": [
+                "cursor_open signature takes cursor_handle& instead of cursor**",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-cursor-open-callsites",
+              "type": "IMPLEMENTATION",
+              "description": "Update all cursor_open call sites to use new cursor_handle& signature instead of cursor** output parameter",
+              "verification_criteria": [
+                "All cursor_open call sites updated to use cursor_handle",
+                "No cursor** output parameters remain for cursor_open calls",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "remove-cursor-raw-pointer-public-api",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
+              "verification_criteria": [
+                "No cursor* parameters in public API declarations in fds.h",
+                "Only cursor_open remains as freestanding function",
+                "All cursor operations are methods on cursor_handle",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The cursor-handle-class-with-fds-cpp task is redundant since cursor_handle and fds.cpp were already created by cursor-handle-methods. The cursor_open conversion is complete but call sites still need updating to use the new cursor_handle& signature. After call sites are updated, the old freestanding cursor_* functions can be removed from the public API, completing the cursor handle migration."
+        }
+      ]
+    },
+    "35374484-fad9-4662-80d7-3270464c3226": {
+      "id": "35374484-fad9-4662-80d7-3270464c3226",
+      "type": "IMPLEMENTATION",
+      "name": "update-cursor-open-callsites",
+      "description": "Update all cursor_open call sites to use new cursor_handle& signature instead of cursor** output parameter",
+      "status": "PENDING",
+      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+      "children": [],
+      "verification_criteria": [
+        "All cursor_open call sites updated to use cursor_handle",
+        "No cursor** output parameters remain for cursor_open calls",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T01:12:34.765885",
+      "updated_at": "2026-01-28T01:12:34.765888"
+    },
+    "d94b31ca-2ba4-4218-9ce4-563114bc62c1": {
+      "id": "d94b31ca-2ba4-4218-9ce4-563114bc62c1",
+      "type": "IMPLEMENTATION",
+      "name": "remove-cursor-raw-pointer-public-api",
+      "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
+      "status": "PENDING",
+      "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
+      "children": [],
+      "verification_criteria": [
+        "No cursor* parameters in public API declarations in fds.h",
+        "Only cursor_open remains as freestanding function",
+        "All cursor operations are methods on cursor_handle",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T01:12:34.765908",
+      "updated_at": "2026-01-28T01:12:34.765909"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "32630f28-912b-47ee-bca5-3bc79a5bd3b1",
-  "replan_count": 14,
+  "current_task_id": "0a55816f-0fd6-4153-be08-6185f5a94a1a",
+  "replan_count": 15,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6064,13 +6157,13 @@
       "cost_usd": 48.19300415000003
     },
     "opus": {
-      "sessions": 172,
-      "input_tokens": 5216846,
-      "output_tokens": 633822,
-      "cached_tokens": 73720320,
-      "cost_usd": 90.83120125
+      "sessions": 175,
+      "input_tokens": 5280133,
+      "output_tokens": 636205,
+      "cached_tokens": 73781265,
+      "cost_usd": 91.3476775
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T01:11:28.049001"
+  "updated_at": "2026-01-28T01:12:34.765998"
 }
