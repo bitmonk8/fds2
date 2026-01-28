@@ -12,7 +12,7 @@
 // - cursor_init, cursor_open, cursor_renew
 // - cursor_count, cursor_close
 // - cursor_txn, cursor_tid
-// - cursor_unref, cursor_chk
+// - cursor_unref, cursor::chk
 /*
  * Copyright 2011-2021 Howard Chu, Symas Corp.
  * All rights reserved.
@@ -1911,29 +1911,29 @@ cursor::get_tid()
  *============================================================================*/
 
 #if FDS_DEBUG
-namespace fds::internal {
+namespace fds {
 // Purpose: Debug function to verify cursor stack integrity
 // Internal: Checks page chain consistency and xcursor alignment; prints errors to stdout
 void
-cursor_chk(fds::cursor *mc)
+cursor::chk()
 {
-	if (!mc->mc_snum || !(mc->mc_flags & CursorFlags::Initialized)) return;
+	if (!mc_snum || !(mc_flags & fds::internal::CursorFlags::Initialized)) return;
 	unsigned int i;
-	for (i = 0; i < mc->mc_top; i++) {
-		FDS_page *const mp = mc->mc_pg[i];
-		FDS_node *const node = NODEPTR(mp, mc->mc_ki[i]);
-		if (NODEPGNO(node) != mc->mc_pg[i+1]->mp_pgno)
+	for (i = 0; i < mc_top; i++) {
+		fds::internal::FDS_page *const mp = mc_pg[i];
+		fds::internal::FDS_node *const node = fds::internal::NODEPTR(mp, mc_ki[i]);
+		if (fds::internal::NODEPGNO(node) != mc_pg[i+1]->mp_pgno)
 			printf("oops!\n");
 	}
-	if (mc->mc_ki[i] >= NUMKEYS(mc->mc_pg[i]))
+	if (mc_ki[i] >= fds::internal::NUMKEYS(mc_pg[i]))
 		printf("ack!\n");
-	if (XCURSOR_INITED(mc)) {
-		FDS_node *const node = NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-		if (((node->mn_flags & fromNodeFlags(NodeFlags::DupData | NodeFlags::SubData)) == fromNodeFlags(NodeFlags::DupData)) &&
-			mc->mc_xcursor->mx_cursor.mc_pg[0] != NODEDATA(node)) {
+	if (fds::internal::XCURSOR_INITED(this)) {
+		fds::internal::FDS_node *const node = fds::internal::NODEPTR(mc_pg[mc_top], mc_ki[mc_top]);
+		if (((node->mn_flags & fds::internal::fromNodeFlags(fds::internal::NodeFlags::DupData | fds::internal::NodeFlags::SubData)) == fds::internal::fromNodeFlags(fds::internal::NodeFlags::DupData)) &&
+			mc_xcursor->mx_cursor.mc_pg[0] != fds::internal::NODEDATA(node)) {
 			printf("blah!\n");
 		}
 	}
 }
-} // namespace fds::internal
+} // namespace fds
 #endif /* FDS_DEBUG */

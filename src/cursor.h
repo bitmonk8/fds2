@@ -204,6 +204,9 @@ struct cursor {
 	int renew(fds::txn *t);
 	fds::txn* get_txn();
 	fds::tid get_tid();
+#if FDS_DEBUG
+	void chk();
+#endif
 };
 
 } // namespace fds
@@ -265,12 +268,5 @@ inline int cursor_first(fds::cursor *mc, fds::val *key, fds::val *data) {
 inline int cursor_last(fds::cursor *mc, fds::val *key, fds::val *data) {
 	return mc->last(key, data);
 }
-
-#if FDS_DEBUG
-// Check cursor consistency.
-// Debug function to verify cursor stack integrity.
-// mc: cursor to check
-void cursor_chk(fds::cursor *mc);
-#endif
 
 } // namespace fds::internal
