@@ -55,7 +55,7 @@ void populate_db(fds::db_handle& env, fds::tid dbi, int count) {
 
         fds::val key = {strlen(key_buf), key_buf};
         fds::val val = {strlen(val_buf), val_buf};
-        REQUIRE(fds::put(txn.internal_ptr(), dbi, &key, &val, 0) == 0);
+        REQUIRE(txn.put(dbi, &key, &val, 0) == 0);
     }
 
     REQUIRE(txn.commit() == 0);
@@ -75,14 +75,14 @@ void verify_copy(const char *copy_path, int expected_count) {
     REQUIRE(fds::txn_begin(copy_env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::tid dbi{};
-    REQUIRE(fds::table_open(txn.internal_ptr(), nullptr, 0, &dbi) == 0);
+    REQUIRE(txn.table_open(nullptr, 0, &dbi) == 0);
 
     fds::stat stat{};
-    REQUIRE(fds::table_stat(txn.internal_ptr(), dbi, &stat) == 0);
+    REQUIRE(txn.table_stat(dbi, &stat) == 0);
     CHECK(stat.ms_entries == static_cast<size_t>(expected_count));
 
     txn.abort();
-    fds::table_close(copy_env, dbi);
+    copy_env.table_close(dbi);
     copy_env.close();
 }
 
@@ -118,7 +118,7 @@ TEST_CASE("fds::db_sync basic") {
 
             fds::val key = {strlen(key_buf), key_buf};
             fds::val val = {strlen(val_buf), val_buf};
-            REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &val, 0) == 0);
+            REQUIRE(txn.put(tenv.dbi, &key, &val, 0) == 0);
             REQUIRE(txn.commit() == 0);
         }
 
@@ -174,7 +174,7 @@ TEST_CASE("fds::db_copy2 with flags") {
         char key_buf[32];
         snprintf(key_buf, sizeof(key_buf), "key_%05d", i);
         fds::val key = {strlen(key_buf), key_buf};
-        fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr);
+        txn.del(tenv.dbi, &key, nullptr);
     }
     REQUIRE(txn.commit() == 0);
 
