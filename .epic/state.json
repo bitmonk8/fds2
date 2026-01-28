@@ -6123,7 +6123,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-cursor-raw-pointer-public-api",
       "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
       "children": [],
       "verification_criteria": [
@@ -6287,32 +6287,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "02149552-e144-4b5f-8233-5a8f37414932",
+  "current_task_id": "d94b31ca-2ba4-4218-9ce4-563114bc62c1",
   "replan_count": 16,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 30,
-      "input_tokens": 204859,
-      "output_tokens": 6272,
+      "sessions": 31,
+      "input_tokens": 212016,
+      "output_tokens": 6504,
       "cached_tokens": 76735,
-      "cost_usd": 0.36257500000000004
+      "cost_usd": 0.38091100000000006
     },
     "sonnet": {
-      "sessions": 74,
-      "input_tokens": 3357605,
-      "output_tokens": 479665,
-      "cached_tokens": 69496540,
-      "cost_usd": 48.84279310000003
+      "sessions": 77,
+      "input_tokens": 3468386,
+      "output_tokens": 506498,
+      "cached_tokens": 72934921,
+      "cost_usd": 50.719648150000026
     },
     "opus": {
-      "sessions": 185,
-      "input_tokens": 5507752,
-      "output_tokens": 647857,
-      "cached_tokens": 74558139,
-      "cost_usd": 93.546877
+      "sessions": 186,
+      "input_tokens": 5595943,
+      "output_tokens": 653606,
+      "cached_tokens": 76317773,
+      "cost_usd": 95.1244655
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T01:23:35.405774"
+  "updated_at": "2026-01-28T01:38:58.782158"
 }

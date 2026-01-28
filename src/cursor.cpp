@@ -1794,149 +1794,66 @@ cursor_open(txn *txn, tid dbi, cursor_handle& ret)
 	return rc;
 }
 
-// Purpose: Reuse existing cursor with new read-only transaction
-// Public: Returns 0 on success or EINVAL; cursor must not be tracked (untracked read cursors only)
-// Internal: Re-initializes cursor state while keeping allocated memory
-int
-cursor_renew(txn *txn, cursor *mc)
-{
-	if (!mc || !TXN_DBI_EXIST(txn, mc->mc_dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
-		return EINVAL;
-
-	if ((mc->mc_flags & fds::internal::CursorFlags::Untrack) || txn->mt_cursors)
-		return EINVAL;
-
-	if (txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
-		return static_cast<int>(Error::BadTxn);
-
-	fds::internal::cursor_init(mc, txn, mc->mc_dbi, mc->mc_xcursor);
-	return static_cast<int>(Error::Success);
-}
-
-// Return the count of duplicate data items for the current key
-// Purpose: Get number of duplicate values for current key in DUPSORT database
-// Public: Returns 0 on success with *countp set, or fds::Error::Incompatible if not DUPSORT
-// Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
-int
-cursor_count(cursor *mc, size_t *countp)
-{
-	if (mc == nullptr || countp == nullptr)
-		return EINVAL;
-
-	if (mc->mc_xcursor == nullptr)
-		return static_cast<int>(Error::Incompatible);
-
-	if (mc->mc_txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
-		return static_cast<int>(Error::BadTxn);
-
-	if (!(mc->mc_flags & fds::internal::CursorFlags::Initialized))
-		return EINVAL;
-
-	if (!mc->mc_snum)
-		return static_cast<int>(Error::NotFound);
-
-	if (mc->mc_flags & fds::internal::CursorFlags::Eof) {
-		if (mc->mc_ki[mc->mc_top] >= NUMKEYS(mc->mc_pg[mc->mc_top]))
-			return static_cast<int>(Error::NotFound);
-		mc->mc_flags ^= fds::internal::CursorFlags::Eof;
-	}
-
-	fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(mc->mc_pg[mc->mc_top], mc->mc_ki[mc->mc_top]);
-	if (!fds::internal::nodeIsDupData(leaf)) {
-		*countp = 1;
-	} else {
-		if (!(mc->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized))
-			return EINVAL;
-
-		*countp = mc->mc_xcursor->mx_db.md_entries;
-	}
-	return static_cast<int>(Error::Success);
-}
-
-// Purpose: Close cursor and release resources
-// Public: Safe to call with NULL; cursor memory freed unless it's a backup cursor
-// Internal: Unrefs pages in VL32 mode; unlinks from txn->mt_cursors if tracked
-void
-cursor_close(cursor *mc)
-{
-	FDS_TRACE(("%p", mc));
-	if (mc) {
-		FDS_CURSOR_UNREF(mc, 0);
-	}
-	if (mc && !mc->mc_backup) {
-		/* Remove from txn, if tracked.
-		 * A read-only txn (!CursorFlags::Untrack) may have been freed already,
-		 * so do not peek inside it.  Only write txns track cursors.
-		 */
-		if ((mc->mc_flags & fds::internal::CursorFlags::Untrack) && mc->mc_txn->mt_cursors) {
-			cursor **prev = &mc->mc_txn->mt_cursors[mc->mc_dbi];
-			while (*prev && *prev != mc) prev = &(*prev)->mc_next;
-			if (*prev == mc)
-				*prev = mc->mc_next;
-		}
-		free(mc);
-	}
-}
-
-// Purpose: Get transaction handle associated with cursor
-// Public: Returns mc_txn pointer or NULL if cursor is NULL
-txn *
-cursor_txn(cursor *mc)
-{
-	if (!mc) return nullptr;
-	return mc->mc_txn;
-}
-
-// Purpose: Get database handle associated with cursor
-// Public: Returns mc_dbi index; undefined behavior if cursor is NULL
-tid
-cursor_tid(cursor *mc)
-{
-	return mc->mc_dbi;
-}
-
-// Purpose: Retrieve data using cursor operation
-// Public: Returns 0 on success, EINVAL, FDS_NOTFOUND, or other error codes
-// Internal: Wrapper function that calls cursor::get member function
-int
-cursor_get(cursor *mc, val *key, val *data, CursorOp op)
-{
-	if (mc == nullptr)
-		return EINVAL;
-
-	return mc->get(key, data, op);
-}
-
 // Purpose: Cursor member function wrapper for put operation
 // Public: Store key/data pair using cursor
-// Internal: Forwards to freestanding cursor_put function
+// Internal: Forwards to internal cursor_put implementation
 int
 cursor::put(val *key, val *data, unsigned int flags)
 {
-	return cursor_put(this, key, data, flags);
+	return fds::cursor_put(this, key, data, flags);
 }
 
 // Purpose: Cursor member function wrapper for delete operation
 // Public: Delete current key/data pair using cursor
-// Internal: Forwards to freestanding cursor_del function
+// Internal: Forwards to internal cursor_del implementation
 int
 cursor::del(unsigned int flags)
 {
-	return cursor_del(this, flags);
+	return fds::cursor_del(this, flags);
 }
 
-// Purpose: Cursor member function wrapper for count operation
+// Purpose: Cursor member function for count operation
 // Public: Count duplicates at current cursor position
-// Internal: Forwards to freestanding cursor_count function
+// Internal: Returns 1 for non-dup keys; returns mx_db.md_entries for duplicates
 int
 cursor::count(size_t *countp)
 {
-	return cursor_count(this, countp);
+	if (countp == nullptr)
+		return EINVAL;
+
+	if (this->mc_xcursor == nullptr)
+		return static_cast<int>(Error::Incompatible);
+
+	if (this->mc_txn->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
+		return static_cast<int>(Error::BadTxn);
+
+	if (!(this->mc_flags & fds::internal::CursorFlags::Initialized))
+		return EINVAL;
+
+	if (!this->mc_snum)
+		return static_cast<int>(Error::NotFound);
+
+	if (this->mc_flags & fds::internal::CursorFlags::Eof) {
+		if (this->mc_ki[this->mc_top] >= NUMKEYS(this->mc_pg[this->mc_top]))
+			return static_cast<int>(Error::NotFound);
+		this->mc_flags ^= fds::internal::CursorFlags::Eof;
+	}
+
+	fds::internal::FDS_node *const leaf = fds::internal::NODEPTR(this->mc_pg[this->mc_top], this->mc_ki[this->mc_top]);
+	if (!fds::internal::nodeIsDupData(leaf)) {
+		*countp = 1;
+	} else {
+		if (!(this->mc_xcursor->mx_cursor.mc_flags & fds::internal::CursorFlags::Initialized))
+			return EINVAL;
+
+		*countp = this->mc_xcursor->mx_db.md_entries;
+	}
+	return static_cast<int>(Error::Success);
 }
 
-// Purpose: Cursor member function wrapper for close operation
+// Purpose: Cursor member function for close operation
 // Public: Close this cursor and free its resources
-// Internal: Forwards to freestanding cursor_close function
+// Internal: Unrefs pages in VL32 mode; unlinks from txn->mt_cursors if tracked
 #ifdef _WIN32
 #pragma push_macro("close")
 #undef close
@@ -1944,37 +1861,61 @@ cursor::count(size_t *countp)
 void
 cursor::close()
 {
-	cursor_close(this);
+	FDS_TRACE(("%p", this));
+	FDS_CURSOR_UNREF(this, 0);
+	if (!this->mc_backup) {
+		/* Remove from txn, if tracked.
+		 * A read-only txn (!CursorFlags::Untrack) may have been freed already,
+		 * so do not peek inside it.  Only write txns track cursors.
+		 */
+		if ((this->mc_flags & fds::internal::CursorFlags::Untrack) && this->mc_txn->mt_cursors) {
+			cursor **prev = &this->mc_txn->mt_cursors[this->mc_dbi];
+			while (*prev && *prev != this) prev = &(*prev)->mc_next;
+			if (*prev == this)
+				*prev = this->mc_next;
+		}
+		free(this);
+	}
 }
 #ifdef _WIN32
 #pragma pop_macro("close")
 #endif
 
-// Purpose: Cursor member function wrapper for renew operation
+// Purpose: Cursor member function for renew operation
 // Public: Renew cursor for use in new read-only transaction
-// Internal: Forwards to freestanding cursor_renew function
+// Internal: Re-initializes cursor state while keeping allocated memory
 int
 cursor::renew(txn *t)
 {
-	return cursor_renew(t, this);
+	if (!TXN_DBI_EXIST(t, this->mc_dbi, static_cast<unsigned char>(fds::internal::DbStateFlags::Valid)))
+		return EINVAL;
+
+	if ((this->mc_flags & fds::internal::CursorFlags::Untrack) || t->mt_cursors)
+		return EINVAL;
+
+	if (t->mt_flags & static_cast<unsigned>(fds::internal::TxnFlags::Blocked))
+		return static_cast<int>(Error::BadTxn);
+
+	fds::internal::cursor_init(this, t, this->mc_dbi, this->mc_xcursor);
+	return static_cast<int>(Error::Success);
 }
 
-// Purpose: Cursor member function wrapper to get transaction handle
+// Purpose: Cursor member function to get transaction handle
 // Public: Returns transaction associated with this cursor
-// Internal: Forwards to freestanding cursor_txn function
+// Internal: Returns mc_txn directly
 txn*
 cursor::get_txn()
 {
-	return cursor_txn(this);
+	return this->mc_txn;
 }
 
-// Purpose: Cursor member function wrapper to get database handle
+// Purpose: Cursor member function to get database handle
 // Public: Returns database ID associated with this cursor
-// Internal: Forwards to freestanding cursor_tid function
+// Internal: Returns mc_dbi directly
 tid
 cursor::get_tid()
 {
-	return cursor_tid(this);
+	return this->mc_dbi;
 }
 
 } // namespace fds

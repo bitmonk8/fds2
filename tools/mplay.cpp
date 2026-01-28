@@ -245,7 +245,10 @@ static crspair *findcrs(void *tcrs)
 static void delcrs(void *tcrs)
 {
 	crspair *const cp = findcrs(tcrs);
-	fds::cursor_close(cp->rcrs);
+#pragma push_macro("close")
+#undef close
+	cp->rcrs->close();
+#pragma pop_macro("close")
 	for (int i = cp - lasttxn->cursors; i < lasttxn->ncursors - 1; i++)
 		lasttxn->cursors[i] = lasttxn->cursors[i+1];
 	lasttxn->ncursors--;

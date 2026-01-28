@@ -34,17 +34,17 @@ int cursor_handle::get(val* key, val* data, CursorOp op) {
 
 int cursor_handle::put(val* key, val* data, unsigned int flags) {
 	if (!ptr_) return EINVAL;
-	return cursor_put(ptr_, key, data, flags);
+	return ptr_->put(key, data, flags);
 }
 
 int cursor_handle::del(unsigned int flags) {
 	if (!ptr_) return EINVAL;
-	return cursor_del(ptr_, flags);
+	return ptr_->del(flags);
 }
 
 int cursor_handle::count(size_t* countp) {
 	if (!ptr_) return EINVAL;
-	return cursor_count(ptr_, countp);
+	return ptr_->count(countp);
 }
 
 #ifdef _WIN32
@@ -53,7 +53,7 @@ int cursor_handle::count(size_t* countp) {
 #endif
 void cursor_handle::close() {
 	if (ptr_) {
-		cursor_close(ptr_);
+		ptr_->close();
 		ptr_ = nullptr;
 	}
 }
@@ -63,17 +63,17 @@ void cursor_handle::close() {
 
 int cursor_handle::renew(txn* t) {
 	if (!ptr_) return EINVAL;
-	return cursor_renew(t, ptr_);
+	return ptr_->renew(t);
 }
 
 txn* cursor_handle::get_txn() {
 	if (!ptr_) return nullptr;
-	return cursor_txn(ptr_);
+	return ptr_->get_txn();
 }
 
 tid cursor_handle::get_tid() {
 	if (!ptr_) return 0;
-	return cursor_tid(ptr_);
+	return ptr_->get_tid();
 }
 
 } // namespace fds

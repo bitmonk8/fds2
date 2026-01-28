@@ -249,7 +249,7 @@ void audit(fds::txn *txn)
 	int rc;
 
 	cursor_init(&mc, txn, FREE_TID, nullptr);
-	while ((rc = fds::cursor_get(&mc, &key, &data, fds::CursorOp::Next)) == 0)
+	while ((rc = mc.get(&key, &data, fds::CursorOp::Next)) == 0)
 		freecount += *(FDS_ID *)data.mv_data;
 	fds_tassert(txn, rc == static_cast<int>(fds::Error::NotFound));
 

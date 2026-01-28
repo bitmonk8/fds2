@@ -464,7 +464,10 @@ int table_drop(txn *txn, tid dbi, int del)
 		return rc;
 
 	auto cursor_guard = fds::internal::make_scope_exit([&]{
-		cursor_close(mc);
+#pragma push_macro("close")
+#undef close
+		mc->close();
+#pragma pop_macro("close")
 	});
 
 	FDS_TRACE(("%u, %d", dbi, del));
