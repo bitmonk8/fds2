@@ -1581,7 +1581,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tool-dump",
       "description": "Update tools/fds_dump.cpp to use handle-based API",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
       "verification_criteria": [
@@ -1591,7 +1591,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213998",
-      "updated_at": "2026-01-28T00:14:11.199033"
+      "updated_at": "2026-01-28T06:58:49.635275"
     },
     "2673cb9f-294c-4fa3-9e0b-186319d42ec7": {
       "id": "2673cb9f-294c-4fa3-9e0b-186319d42ec7",
@@ -7020,5 +7020,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T06:58:49.323670"
+  "updated_at": "2026-01-28T06:58:49.635279"
 }
