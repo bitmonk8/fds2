@@ -435,7 +435,7 @@
       "type": "IMPLEMENTATION",
       "name": "migrate-db-type-to-internal",
       "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -448,7 +448,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:50:46.806410",
-      "updated_at": "2026-01-28T22:50:46.806412"
+      "updated_at": "2026-01-28T23:39:56.257338"
     },
     "b0541e1f-6a72-439b-b0f5-bc18e717adc1": {
       "id": "b0541e1f-6a72-439b-b0f5-bc18e717adc1",
@@ -593,5 +593,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-28T23:39:55.898452"
+  "updated_at": "2026-01-28T23:39:56.257342"
 }
