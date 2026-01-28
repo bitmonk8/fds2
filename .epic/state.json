@@ -518,7 +518,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-public-documentation",
       "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -1255,32 +1255,32 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "97dd2700-1ceb-4fa9-8976-192b89429bfb",
+  "current_task_id": "93ad0184-bdc6-4430-9791-4200e04ea97d",
   "replan_count": 4,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 8,
-      "input_tokens": 51052,
-      "output_tokens": 2468,
+      "sessions": 9,
+      "input_tokens": 57955,
+      "output_tokens": 2634,
       "cached_tokens": 94566,
-      "cost_usd": 0.1271916
+      "cost_usd": 0.1364916
     },
     "sonnet": {
-      "sessions": 15,
-      "input_tokens": 699960,
-      "output_tokens": 89037,
-      "cached_tokens": 10322935,
-      "cost_usd": 7.361246500000001
+      "sessions": 17,
+      "input_tokens": 782330,
+      "output_tokens": 96866,
+      "cached_tokens": 11593550,
+      "cost_usd": 8.1888175
     },
     "opus": {
-      "sessions": 43,
-      "input_tokens": 907372,
-      "output_tokens": 123612,
-      "cached_tokens": 19835845,
-      "cost_usd": 19.263451750000005
+      "sessions": 44,
+      "input_tokens": 941479,
+      "output_tokens": 128692,
+      "cached_tokens": 20562911,
+      "cost_usd": 19.977478250000004
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:17:31.460316"
+  "updated_at": "2026-01-29T00:26:01.946455"
 }

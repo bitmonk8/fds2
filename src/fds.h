@@ -270,13 +270,13 @@ constexpr const char* FDS_VERSION_DATE_VAL = FDS_VERSION_DATE;
 //
 // A database supports multiple tables, all residing in the same
 // shared-memory map. Use db_handle for all database operations.
-// Note: The underlying implementation (fds::internal::db) is not exposed in the public API.
+// Note: The underlying implementation is not exposed in the public API.
 
 // Transaction handle type (txn_handle).
 //
 // All database operations require a transaction handle. Transactions may be
 // read-only or read-write. Use txn_handle for all transaction operations.
-// Note: The underlying implementation (fds::internal::txn) is not exposed in the public API.
+// Note: The underlying implementation is not exposed in the public API.
 
 // A handle for an individual table in the database.
 typedef unsigned int	tid;
@@ -285,7 +285,7 @@ typedef unsigned int	tid;
 //
 // Cursors are used for navigating through a database.
 // Use cursor_handle for all cursor operations.
-// Note: The underlying implementation (fds::internal::cursor) is not exposed in the public API.
+// Note: The underlying implementation is not exposed in the public API.
 
 // Generic structure used for passing keys and data in and out of the database.
 //
@@ -608,7 +608,6 @@ typedef void assert_func(db_handle env, const char *msg);
 //   and a thread may only have a single transaction at a time (unless FDS_NOTLS
 //   is in use for read-only transactions). Cursors may not span transactions.
 //   The transaction handle may be discarded using txn_abort() or txn_commit().
-// Internal: Acquires reader lock slot for read-only txns; nested txns share parent's lock.
 //
 // Params:
 //   env - A database handle returned by db_create()
@@ -804,7 +803,7 @@ namespace internal {
 class txn_handle {
 	internal::txn* ptr_ = nullptr;
 
-	// Private constructor - only fds::internal::txn can create handles
+	// Private constructor - only internal implementation can create handles
 	explicit txn_handle(internal::txn* p) : ptr_(p) {}
 
 	friend struct internal::txn;
@@ -1041,7 +1040,7 @@ int  del(internal::txn *txn, tid dbi, val *key, val *data);
 class cursor_handle {
 	internal::cursor* ptr_ = nullptr;
 
-	// Private constructor - only fds::internal::cursor can create handles
+	// Private constructor - only internal implementation can create handles
 	explicit cursor_handle(internal::cursor* p) : ptr_(p) {}
 
 	friend struct internal::cursor;
@@ -1094,7 +1093,7 @@ public:
 class db_handle {
 	internal::db* ptr_ = nullptr;
 
-	// Private constructor - only fds::internal::db can create handles
+	// Private constructor - only internal implementation can create handles
 	explicit db_handle(internal::db* p) : ptr_(p) {}
 
 	friend struct internal::db;
