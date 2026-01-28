@@ -43,7 +43,7 @@ TEST_CASE("Basic put with static_cast<unsigned>(fds::WriteFlags::NoOverwrite)") 
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        const int putRc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        const int putRc = txn.put(tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (putRc == static_cast<int>(fds::Error::KeyExist)) {
             duplicates++;
             // Reset data after fds::Error::KeyExist (may have been modified)
@@ -83,7 +83,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -123,7 +123,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -169,7 +169,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -206,7 +206,7 @@ TEST_CASE("Deletion with fds_del") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -219,7 +219,7 @@ TEST_CASE("Deletion with fds_del") {
         key.mv_size = strlen(kbuf) + 1;
         key.mv_data = kbuf;
 
-        const int delRc = fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr);
+        const int delRc = txn.del(tenv.dbi, &key, nullptr);
         REQUIRE(delRc == 0);
         deleted++;
 
@@ -232,7 +232,7 @@ TEST_CASE("Deletion with fds_del") {
     snprintf(kbuf, sizeof(kbuf), "key%03d", 0);
     key.mv_size = strlen(kbuf) + 1;
     key.mv_data = kbuf;
-    const int verifyDelRc = fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr);
+    const int verifyDelRc = txn.del(tenv.dbi, &key, nullptr);
     CHECK(verifyDelRc == static_cast<int>(fds::Error::NotFound));
     txn.abort();
 
@@ -261,7 +261,7 @@ TEST_CASE("Cursor deletion") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -278,7 +278,7 @@ TEST_CASE("Cursor deletion") {
             break;
         REQUIRE(rc == 0);
 
-        rc = fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr);
+        rc = txn.del(tenv.dbi, &key, nullptr);
         REQUIRE(rc == 0);
         deleted++;
     }
@@ -312,7 +312,7 @@ TEST_CASE("Cursor restart within transaction") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -328,7 +328,7 @@ TEST_CASE("Cursor restart within transaction") {
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
-        REQUIRE(fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr) == 0);
+        REQUIRE(txn.del(tenv.dbi, &key, nullptr) == 0);
     }
 
     // Restart cursor from beginning within same transaction
@@ -369,7 +369,7 @@ TEST_CASE("Cursor restart outside transaction") {
         key.mv_data = kbuf;
         data.mv_size = strlen(dbuf) + 1;
         data.mv_data = dbuf;
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
     REQUIRE(txn.commit() == 0);
 
@@ -384,7 +384,7 @@ TEST_CASE("Cursor restart outside transaction") {
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
-        REQUIRE(fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr) == 0);
+        REQUIRE(txn.del(tenv.dbi, &key, nullptr) == 0);
     }
 
     cursor.close();
@@ -447,7 +447,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         data.mv_size = sizeof(sval);
         data.mv_data = sval;
 
-        rc = fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
+        rc = txn.put(tenv.dbi, &key, &data, static_cast<unsigned>(fds::WriteFlags::NoOverwrite));
         if (rc == static_cast<int>(fds::Error::KeyExist)) {
             duplicateCount++;
             data.mv_size = sizeof(sval);
@@ -484,7 +484,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
         snprintf(sval, sizeof(sval), "%03x ", values[i]);
 
-        rc = fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr);
+        rc = txn.del(tenv.dbi, &key, nullptr);
         if (rc == static_cast<int>(fds::Error::NotFound)) {
             deletedCount--;
             txn.abort();
@@ -536,7 +536,7 @@ TEST_CASE("Full mtest.c workflow replication") {
         if (rc == static_cast<int>(fds::Error::NotFound))
             break;
         REQUIRE(rc == 0);
-        REQUIRE(fds::del(txn.internal_ptr(), tenv.dbi, &key, nullptr) == 0);
+        REQUIRE(txn.del(tenv.dbi, &key, nullptr) == 0);
     }
 
     // Phase 6: Restart cursor within txn
