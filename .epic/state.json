@@ -477,7 +477,7 @@
       "type": "IMPLEMENTATION",
       "name": "migrate-cursor-type-to-internal",
       "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
-      "status": "PENDING",
+      "status": "FAILED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -490,7 +490,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:50:46.806493",
-      "updated_at": "2026-01-28T23:56:53.833371"
+      "updated_at": "2026-01-28T23:59:39.821633"
     },
     "d17e1da6-75b1-4770-adf1-e68a5d2b87e1": {
       "id": "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
@@ -892,7 +892,7 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "4834aa65-e895-4643-ab0f-89f06d125a3b",
+  "current_task_id": "720a81d1-7990-4697-89e7-972ce85c23e4",
   "replan_count": 2,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
@@ -904,11 +904,11 @@
       "cost_usd": 0.1073696
     },
     "sonnet": {
-      "sessions": 9,
-      "input_tokens": 405784,
-      "output_tokens": 57030,
-      "cached_tokens": 7340449,
-      "cost_usd": 4.675748950000001
+      "sessions": 10,
+      "input_tokens": 438369,
+      "output_tokens": 63423,
+      "cached_tokens": 7979798,
+      "cost_usd": 5.158729400000001
     },
     "opus": {
       "sessions": 35,
@@ -919,5 +919,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-28T23:56:53.833559"
+  "updated_at": "2026-01-28T23:59:39.821636"
 }
