@@ -5681,7 +5681,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-cursors",
       "description": "Update tests/doctest/cursors.cpp to use handle types and member function syntax",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
       "children": [],
       "verification_criteria": [
@@ -6443,32 +6443,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "5d445f1b-91de-4e55-a9d6-5216561ead6a",
+  "current_task_id": "bdb60e83-7fac-48b2-aeb2-de1b44206ea6",
   "replan_count": 18,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 37,
-      "input_tokens": 255562,
-      "output_tokens": 7754,
+      "sessions": 38,
+      "input_tokens": 262472,
+      "output_tokens": 7971,
       "cached_tokens": 76735,
-      "cost_usd": 0.44009200000000004
+      "cost_usd": 0.45754500000000004
     },
     "sonnet": {
-      "sessions": 94,
-      "input_tokens": 4347713,
-      "output_tokens": 631808,
-      "cached_tokens": 92946385,
-      "cost_usd": 63.16386960000003
+      "sessions": 96,
+      "input_tokens": 4441447,
+      "output_tokens": 643303,
+      "cached_tokens": 94484508,
+      "cost_usd": 64.16814175000002
     },
     "opus": {
-      "sessions": 221,
-      "input_tokens": 6950423,
-      "output_tokens": 745934,
-      "cached_tokens": 94911735,
-      "cost_usd": 123.07128875000002
+      "sessions": 222,
+      "input_tokens": 6990452,
+      "output_tokens": 750712,
+      "cached_tokens": 95357637,
+      "cost_usd": 123.67319150000002
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T03:45:29.495208"
+  "updated_at": "2026-01-28T03:53:29.940487"
 }

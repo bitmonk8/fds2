@@ -75,7 +75,7 @@ TEST_CASE("fds_cursor_renew reuses cursor in new read-only transaction") {
         data.mv_size = strlen(v);
         data.mv_data = const_cast<char *>(v);
 
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
         REQUIRE(txn.commit() == 0);
     }
 
@@ -136,7 +136,7 @@ TEST_CASE("fds_cursor_del deletes current record") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Position cursor on key2 and delete
@@ -160,18 +160,18 @@ TEST_CASE("fds_cursor_del deletes current record") {
 
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    CHECK(fds::get(txn.internal_ptr(), tenv.dbi, &key, &data) == static_cast<int>(fds::Error::NotFound));
+    CHECK(txn.get(tenv.dbi, &key, &data) == static_cast<int>(fds::Error::NotFound));
 
     // key1 and key3 should still exist
     const char *k1 = "key1";
     key.mv_size = strlen(k1);
     key.mv_data = const_cast<char *>(k1);
-    CHECK(fds::get(txn.internal_ptr(), tenv.dbi, &key, &data) == 0);
+    CHECK(txn.get(tenv.dbi, &key, &data) == 0);
 
     const char *k3 = "key3";
     key.mv_size = strlen(k3);
     key.mv_data = const_cast<char *>(k3);
-    CHECK(fds::get(txn.internal_ptr(), tenv.dbi, &key, &data) == 0);
+    CHECK(txn.get(tenv.dbi, &key, &data) == 0);
 
     txn.abort();
 }
@@ -193,7 +193,7 @@ TEST_CASE("fds_cursor_del with static_cast<unsigned>(fds::WriteFlags::NoDupData)
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
         data.mv_data = const_cast<char *>(v.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Position cursor and delete all duplicates with static_cast<unsigned>(fds::WriteFlags::NoDupData)
@@ -216,7 +216,7 @@ TEST_CASE("fds_cursor_del with static_cast<unsigned>(fds::WriteFlags::NoDupData)
 
     key.mv_size = strlen(k);
     key.mv_data = const_cast<char *>(k);
-    CHECK(fds::get(txn.internal_ptr(), tenv.dbi, &key, &data) == static_cast<int>(fds::Error::NotFound));
+    CHECK(txn.get(tenv.dbi, &key, &data) == static_cast<int>(fds::Error::NotFound));
 
     txn.abort();
 }
@@ -236,7 +236,7 @@ TEST_CASE("fds_cursor_del without positioning fails") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     // Open cursor but don't position it
     fds::cursor_handle cursor;
@@ -271,7 +271,7 @@ TEST_CASE("fds_cursor_count returns duplicate count for dupsort DB") {
         key.mv_data = const_cast<char *>(k);
         data.mv_size = v.size();
         data.mv_data = const_cast<char *>(v.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Count duplicates
@@ -308,7 +308,7 @@ TEST_CASE("fds_cursor_count returns fds::Error::Incompatible for non-dupsort DB"
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     fds::cursor_handle cursor;
     REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
@@ -337,7 +337,7 @@ TEST_CASE("fds_cursor_count fails without positioning") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     // Open cursor without positioning
     fds::cursor_handle cursor;
@@ -372,7 +372,7 @@ TEST_CASE("CursorOp::Set positions cursor on exact key match") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;
@@ -407,7 +407,7 @@ TEST_CASE("CursorOp::Set returns NOTFOUND for non-existent key") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     fds::cursor_handle cursor;
     REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
@@ -444,7 +444,7 @@ TEST_CASE("CursorOp::SetKey positions and returns key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;
@@ -488,7 +488,7 @@ TEST_CASE("CursorOp::SetRange positions on first key >= search key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;
@@ -526,7 +526,7 @@ TEST_CASE("CursorOp::SetRange finds exact match") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;
@@ -564,7 +564,7 @@ TEST_CASE("CursorOp::SetRange returns NOTFOUND when no key >= search key") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;
@@ -603,7 +603,7 @@ TEST_CASE("CursorOp::GetCurrent returns current cursor position") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;
@@ -652,7 +652,7 @@ TEST_CASE("CursorOp::GetCurrent fails without positioning") {
     key.mv_data = const_cast<char *>(k);
     data.mv_size = strlen(v);
     data.mv_data = const_cast<char *>(v);
-    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
 
     // Open cursor without positioning
     fds::cursor_handle cursor;
@@ -685,7 +685,7 @@ TEST_CASE("CursorOp::GetCurrent after delete positions to next record") {
         key.mv_data = const_cast<char *>(rec.first.c_str());
         data.mv_size = rec.second.size();
         data.mv_data = const_cast<char *>(rec.second.c_str());
-        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(txn.put(tenv.dbi, &key, &data, 0) == 0);
     }
 
     fds::cursor_handle cursor;

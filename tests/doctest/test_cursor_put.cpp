@@ -38,7 +38,7 @@ TEST_CASE("Cursor put with static_cast<unsigned>(fds::WriteFlags::NoDupData)") {
     // Verify entry exists
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::stat mst;
-    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &mst) == 0);
+    REQUIRE(txn.table_stat(tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 1);
     txn.abort();
 }
@@ -76,7 +76,7 @@ TEST_CASE("Cursor put skips duplicate key-data pairs") {
     // Verify only 2 entries exist
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::stat mst;
-    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &mst) == 0);
+    REQUIRE(txn.table_stat(tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries == 2);
     txn.abort();
 }
@@ -121,7 +121,7 @@ TEST_CASE("Cursor put with key reuse pattern") {
     // Verify entries stored (count depends on duplicates)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::stat mst;
-    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &mst) == 0);
+    REQUIRE(txn.table_stat(tenv.dbi, &mst) == 0);
     CHECK(mst.ms_entries > 0);
     CHECK(mst.ms_entries <= 32);
     txn.abort();
@@ -158,7 +158,7 @@ TEST_CASE("Deletion of specific duplicates") {
     // Delete only data2 by specifying both key and data
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     fds::val delData = {strlen(dbuf2) + 1, dbuf2};
-    REQUIRE(fds::del(txn.internal_ptr(), tenv.dbi, &key, &delData) == 0);
+    REQUIRE(txn.del(tenv.dbi, &key, &delData) == 0);
     REQUIRE(txn.commit() == 0);
 
     // Verify data2 is gone but data1 and data3 remain
@@ -213,7 +213,7 @@ TEST_CASE("Cursor navigation after deletion") {
     fds::val delKey = {strlen(delKbuf) + 1, delKbuf};
     char delDbuf[] = "data1_2";
     fds::val delData = {strlen(delDbuf) + 1, delDbuf};
-    REQUIRE(fds::del(txn.internal_ptr(), tenv.dbi, &delKey, &delData) == 0);
+    REQUIRE(txn.del(tenv.dbi, &delKey, &delData) == 0);
     REQUIRE(txn.commit() == 0);
 
     // Navigate forward (CursorOp::Next) and backward (CursorOp::Prev)
@@ -323,7 +323,7 @@ TEST_CASE("Full mtest5.c workflow replication") {
         fds::val delKey = {sizeof(int), kval};
         fds::val delData = {sizeof(sval), sval};
 
-        const int delRc = fds::del(txn.internal_ptr(), tenv.dbi, &delKey, &delData);
+        const int delRc = txn.del(tenv.dbi, &delKey, &delData);
         if (delRc == static_cast<int>(fds::Error::NotFound)) {
             deleteCount--;
             txn.abort();
