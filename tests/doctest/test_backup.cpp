@@ -44,7 +44,7 @@ void cleanup_copy_dirs() {
 }
 
 // Helper to populate database with test data
-void populate_db(fds::db *env, fds::tid dbi, int count) {
+void populate_db(fds::db_handle& env, fds::tid dbi, int count) {
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(env, nullptr, 0, txn) == 0);
 
@@ -63,12 +63,12 @@ void populate_db(fds::db *env, fds::tid dbi, int count) {
 
 // Helper to open copied environment and verify data count
 void verify_copy(const char *copy_path, int expected_count) {
-    fds::db *copy_env = nullptr;
-    REQUIRE(fds::db_create(&copy_env) == 0);
-    REQUIRE(copy_env->set_mapsize(test_utils::DEFAULT_MAP_SIZE) ==
+    fds::db_handle copy_env;
+    REQUIRE(fds::db_create(copy_env) == 0);
+    REQUIRE(copy_env.set_mapsize(test_utils::DEFAULT_MAP_SIZE) ==
             0);
 
-    const int rc = copy_env->open(copy_path, static_cast<unsigned>(fds::DbFlags::RdOnly), 0664);
+    const int rc = copy_env.open(copy_path, static_cast<unsigned>(fds::DbFlags::RdOnly), 0664);
     REQUIRE(rc == 0);
 
     fds::txn_handle txn;
@@ -83,7 +83,7 @@ void verify_copy(const char *copy_path, int expected_count) {
 
     txn.abort();
     fds::table_close(copy_env, dbi);
-    copy_env->close_env();
+    copy_env.close();
 }
 
 }  // namespace

@@ -222,7 +222,8 @@ TEST_CASE("fds::reader_check with null dead pointer") {
 
 TEST_CASE("fds::reader_check with null env") {
     int dead = 0;
-    const int rc = fds::reader_check(nullptr, &dead);
+    fds::db_handle null_env;  // Default-constructed handle has null internal pointer
+    const int rc = fds::reader_check(null_env, &dead);
     CHECK(rc == EINVAL);
 }
 

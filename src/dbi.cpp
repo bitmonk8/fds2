@@ -204,7 +204,18 @@ int txn::table_open(const char *name, unsigned int flags, tid *dbi)
 // Purpose: Close database handle, invalidating it across all transactions
 // Public: Only for named DBs (dbi >= CORE_DBS); safe to call multiple times
 // Internal: Frees name string, clears dbx entry, increments sequence to invalidate cached handles
-void table_close(db *env, tid dbi)
+void table_close(db_handle& env_handle, tid dbi)
+{
+	db *env = env_handle.get();
+	fds::internal::table_close_internal(env, dbi);
+}
+
+} // namespace fds
+
+namespace fds::internal {
+
+// Internal table_close for use within FDS library when only db* is available
+void table_close_internal(fds::db *env, fds::tid dbi)
 {
 	if (dbi < CORE_DBS || dbi >= env->me_maxdbs)
 		return;
@@ -219,6 +230,10 @@ void table_close(db *env, tid dbi)
 		free(ptr);
 	}
 }
+
+} // namespace fds::internal
+
+namespace fds {
 
 // Purpose: Retrieve persistent flags for database (DUPSORT, INTEGERKEY, etc.)
 // Public: Returns fds::Error::Success with *flags set, or EINVAL if DBI invalid
@@ -483,7 +498,7 @@ int txn::table_drop(tid dbi, int del)
 		rc = del0(this, MAIN_TID, &mc->mc_dbx->md_name, nullptr, fromNodeFlags(NodeFlags::SubData));
 		if (!rc) {
 			mt_dbflags[dbi] = static_cast<unsigned char>(DbStateFlags::Stale);
-			table_close(mt_env, dbi);
+			fds::internal::table_close_internal(mt_env, dbi);
 		} else {
 			mt_flags |= static_cast<unsigned>(TxnFlags::Error);
 		}

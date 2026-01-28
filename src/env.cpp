@@ -542,7 +542,7 @@ namespace fds {
 // Internal: Zero-initializes struct, sets me_maxreaders=DEFAULT_READERS, me_maxdbs=CORE_DBS,
 //           file handles to INVALID_HANDLE_VALUE, captures current PID and OS page size.
 int ESECT
-db_create(db **env)
+db_create(db_handle& env)
 {
 	db *e = (db *)calloc(1, sizeof(db));
 	if (!e)
@@ -563,7 +563,7 @@ db_create(db **env)
 	e->me_pid = getpid();
 	GET_PAGESIZE(e->me_os_psize);
 	VGMEMP_CREATE(e,0,0);
-	*env = e;
+	env = db_handle(e);
 	FDS_TRACE(("%p", e));
 	return 0;
 }
@@ -2405,6 +2405,11 @@ db::close_env()
 	// Note: we don't free(this) here because that will be done by the forwarding wrapper
 }
 
+db_handle db::get_handle()
+{
+	return db_handle(this);
+}
+
 } // namespace fds
 
 namespace fds::internal {
@@ -2490,8 +2495,9 @@ namespace fds {
 //           Shows "(no reader locks)" if no lock region, "(no active readers)" if all empty.
 //           txnid=-1 displayed as "-" (reader between begin/end, hasn't read meta yet).
 int ESECT
-reader_list(db *env, fds::msg_func *func, void *ctx)
+reader_list(db_handle& env_handle, fds::msg_func *func, void *ctx)
 {
+	db *env = env_handle.get();
 	if (!env || !func)
 		return -1;
 	if (!env->me_txns) {
@@ -2582,8 +2588,9 @@ namespace fds {
 // Internal: Delegates to reader_check0 with rlocked=0. Returns success immediately
 //           if no lock region (FDS_NOLOCK mode). Uses reader_pid for liveness check.
 int ESECT
-reader_check(db *env, int *dead)
+reader_check(db_handle& env_handle, int *dead)
 {
+	db *env = env_handle.get();
 	if (!env)
 		return EINVAL;
 	if (dead)

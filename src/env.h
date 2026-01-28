@@ -135,6 +135,9 @@ struct db {
 	void mname_init();
 #endif
 
+	// Get a db_handle wrapping this db pointer (for internal use)
+	fds::db_handle get_handle();
+
 	// Member function declarations (public API operations)
 	int open(const char *path, unsigned int flags, fds::mode_t mode);
 	void close_env();

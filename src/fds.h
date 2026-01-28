@@ -488,7 +488,7 @@ char *errstr(int err);
 // Params:
 //   env - The address where the new handle will be stored (output)
 // Returns: A non-zero error value on failure and 0 on success.
-int  db_create(db **env);
+int  db_create(db_handle& env);
 
 // A callback function for most assert() failures, called before printing
 // the message and aborting.
@@ -622,7 +622,7 @@ typedef void assert_func(db *env, const char *msg);
 //   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
 //                      See db_set_max_readers().
 //   ENOMEM - out of memory.
-int  txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& txn);
+int  txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& txn);
 
 // Purpose: Returns the transaction's database handle.
 // Public: Returns the db associated with this transaction.
@@ -768,7 +768,7 @@ int table_flags(txn *txn, tid dbi, unsigned int *flags);
 //   Parameters:
 //     env - A database handle returned by db_create()
 //     dbi - A table handle returned by table_open()
-void table_close(db *env, tid dbi);
+void table_close(db_handle& env, tid dbi);
 
 // Purpose: Empty or delete+close a table.
 // Public:
@@ -865,7 +865,7 @@ class txn_handle {
 	explicit txn_handle(txn* p) : ptr_(p) {}
 
 	friend struct txn;
-	friend int txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& txn);
+	friend int txn_begin(db_handle& env, txn *parent, unsigned int flags, txn_handle& txn);
 
 public:
 	// Default constructor creates null handle
@@ -1071,7 +1071,7 @@ class db_handle {
 	explicit db_handle(db* p) : ptr_(p) {}
 
 	friend struct db;
-	friend int db_create(db **env);
+	friend int db_create(db_handle& env);
 
 public:
 	// Default constructor creates null handle
@@ -1117,6 +1117,10 @@ public:
 
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
+
+	// Access to internal pointer (for internal FDS use only)
+	db* operator->() const { return ptr_; }
+	[[nodiscard]] db* get() const { return ptr_; }
 };
 
 // Purpose: Compare two data items according to a particular table's key ordering.
@@ -1151,7 +1155,7 @@ int  dcmp(txn *txn, tid dbi, const val *a, const val *b);
 //     func - A msg_func callback function
 //     ctx  - Anything the message function needs
 //   Returns: < 0 on failure, >= 0 on success
-int	reader_list(db *env, msg_func *func, void *ctx);
+int	reader_list(db_handle& env, msg_func *func, void *ctx);
 
 // Purpose: Check for stale entries in the reader lock table.
 // Public:
@@ -1159,7 +1163,7 @@ int	reader_list(db *env, msg_func *func, void *ctx);
 //     env  - A database handle returned by db_create()
 //     dead - Address where the number of stale slots cleared will be stored
 //   Returns: 0 on success, non-zero on failure
-int	reader_check(db *env, int *dead);
+int	reader_check(db_handle& env, int *dead);
 
 } // namespace fds
 

@@ -110,15 +110,15 @@ int main(int argc, char *argv[])
 		usage(prog);
 
 	const char *const envname = argv[optind];
-	fds::db *env = nullptr;
-	int rc = fds::db_create(&env);
+	fds::db_handle env;
+	int rc = fds::db_create(env);
 	if (rc) {
 		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
 	if (alldbs || subname) {
-		env->set_max_tables(4);
+		env.set_max_tables(4);
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
@@ -126,17 +126,17 @@ int main(int argc, char *argv[])
 	fds::tid dbi = 0;
 	fds::stat mst;
 
-	rc = env->open(envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
+	rc = env.open(envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
-		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env.open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
 	if (envinfo) {
 		fds::stat envMst;
 		fds::dbinfo mei;
-		(void)env->stat(&envMst);
-		(void)env->info(&mei);
+		(void)env.stat(&envMst);
+		(void)env.info(&mei);
 		printf("Environment Info\n");
 		printf("  Map address: %p\n", mei.me_mapaddr);
 		printf("  Map size: %" Yu "\n", mei.me_mapsize);
@@ -273,7 +273,7 @@ int main(int argc, char *argv[])
 txn_abort:
 	txn.abort();
 env_close:
-	env->close_env();
+	env.close();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

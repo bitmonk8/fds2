@@ -41,7 +41,7 @@ int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
 
 // Close a database handle.
 // See fds.h for full documentation.
-void table_close(db *env, tid dbi);
+void table_close(db_handle& env, tid dbi);
 
 // Retrieve the DB flags for a database handle.
 // See fds.h for full documentation.
@@ -100,6 +100,9 @@ void default_cmp(fds::txn *txn, fds::tid dbi);
 // flags: Delete operation flags.
 // Returns: 0 on success, non-zero on failure.
 int del0(fds::txn *txn, fds::tid dbi, fds::val *key, fds::val *data, unsigned flags);
+
+// Internal table_close for use within FDS library when only db* is available
+void table_close_internal(fds::db *env, fds::tid dbi);
 
 } // namespace fds::internal
 

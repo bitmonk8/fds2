@@ -314,8 +314,9 @@ txn::renew()
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& ret)
+txn_begin(db_handle& env_handle, txn *parent, unsigned int flags, txn_handle& ret)
 {
+	db *env = env_handle.get();
 	fds::txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
@@ -429,6 +430,19 @@ renew:
 
 	return rc;
 }
+
+namespace internal {
+
+// Purpose: Internal txn_begin for use within FDS library when only db* is available
+// Internal: Creates a temporary db_handle wrapper and calls the public txn_begin
+int txn_begin_internal(db *env, txn *parent, unsigned int flags, txn_handle& ret)
+{
+	if (!env) return EINVAL;
+	db_handle env_handle = env->get_handle();
+	return txn_begin(env_handle, parent, flags, ret);
+}
+
+} // namespace internal
 
 /*============================================================================
  * Transaction Info

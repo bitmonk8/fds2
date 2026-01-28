@@ -377,36 +377,36 @@ int main(int argc, char *argv[])
 		readhdr();
 
 	char *const envname = argv[optind];
-	fds::db *env = nullptr;
+	fds::db_handle env;
 	fds::txn_handle txn;
 	fds::cursor_handle mc;
 	fds::tid dbi = 0;
 	fds::val prevk;
 
-	int rc = fds::db_create(&env);
+	int rc = fds::db_create(env);
 	if (rc) {
 		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
-	env->set_max_tables(2);
+	env.set_max_tables(2);
 
 	if (info.me_maxreaders)
-		env->set_max_readers(info.me_maxreaders);
+		env.set_max_readers(info.me_maxreaders);
 
 	if (info.me_mapsize)
-		env->set_mapsize(info.me_mapsize);
+		env.set_mapsize(info.me_mapsize);
 
 	if (info.me_mapaddr)
 		envflags |= static_cast<unsigned>(fds::DbFlags::FixedMap);
 
-	rc = env->open(envname, envflags, 0664);
+	rc = env.open(envname, envflags, 0664);
 	if (rc) {
-		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env.open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	kbuf.mv_size = env->get_max_keysize() * 2 + 2;
+	kbuf.mv_size = env.get_max_keysize() * 2 + 2;
 	kbuf.mv_data = malloc(kbuf.mv_size * 2);
 	k0buf.mv_size = kbuf.mv_size;
 	k0buf.mv_data = (char *)kbuf.mv_data + kbuf.mv_size;
@@ -512,9 +512,9 @@ int main(int argc, char *argv[])
 			goto env_close;
 		}
 		if (envflags & static_cast<unsigned>(fds::DbFlags::NoSync)) {
-			rc = env->sync(1);
+			rc = env.sync(1);
 			if (rc) {
-				fprintf(stderr, "env->sync failed, error %d %s\n", rc, fds::errstr(rc));
+				fprintf(stderr, "env.sync failed, error %d %s\n", rc, fds::errstr(rc));
 				goto env_close;
 			}
 		}
@@ -524,7 +524,14 @@ int main(int argc, char *argv[])
 txn_abort:
 	txn.abort();
 env_close:
-	env->close_env();
+#ifdef _WIN32
+#pragma push_macro("close")
+#undef close
+#endif
+	env.close();
+#ifdef _WIN32
+#pragma pop_macro("close")
+#endif
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

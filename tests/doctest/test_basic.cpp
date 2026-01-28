@@ -5,14 +5,20 @@
 #include <cstdio>
 #include <cstring>
 
+// On Windows, platform.h defines close(fd) as a macro for CloseHandle.
+// This conflicts with db_handle::close() calls. Undef it.
+#ifdef close
+#undef close
+#endif
+
 TEST_CASE("FDS environment creation and destruction") {
-    fds::db *env = nullptr;
+    fds::db_handle env;
 
     SUBCASE("fds::db_create succeeds") {
-        int rc = fds::db_create(&env);
+        int rc = fds::db_create(env);
         REQUIRE(rc == 0);
-        REQUIRE(env != nullptr);
-        env->close_env();
+        REQUIRE(env);
+        env.close();
     }
 }
 

@@ -276,17 +276,17 @@ int db_handle::set_assert(assert_func *func) {
 
 int db_handle::reader_list(msg_func *func, void *ctx) {
 	if (!ptr_) return EINVAL;
-	return fds::reader_list(ptr_, func, ctx);
+	return fds::reader_list(*this, func, ctx);
 }
 
 int db_handle::reader_check(int *dead) {
 	if (!ptr_) return EINVAL;
-	return fds::reader_check(ptr_, dead);
+	return fds::reader_check(*this, dead);
 }
 
 void db_handle::table_close(tid dbi) {
 	if (ptr_) {
-		fds::table_close(ptr_, dbi);
+		fds::table_close(*this, dbi);
 	}
 }
 

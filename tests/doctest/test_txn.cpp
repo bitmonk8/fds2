@@ -23,7 +23,7 @@ TEST_CASE("fds::txn_db returns the transaction's environment") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
 
     fds::db *const txn_env = fds::txn_db(txn.internal_ptr());
-    CHECK(txn_env == tenv.env);
+    CHECK(txn_env == tenv.env.get());
 
     txn.abort();
 }
@@ -35,7 +35,7 @@ TEST_CASE("fds::txn_db works for read-only transactions") {
     REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     fds::db *const txn_env = fds::txn_db(txn.internal_ptr());
-    CHECK(txn_env == tenv.env);
+    CHECK(txn_env == tenv.env.get());
 
     txn.abort();
 }
@@ -191,8 +191,8 @@ TEST_CASE("nested transaction fds::txn_db returns same environment") {
     fds::txn_handle child;
     REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
 
-    CHECK(fds::txn_db(child.internal_ptr()) == tenv.env);
-    CHECK(fds::txn_db(parent.internal_ptr()) == tenv.env);
+    CHECK(fds::txn_db(child.internal_ptr()) == tenv.env.get());
+    CHECK(fds::txn_db(parent.internal_ptr()) == tenv.env.get());
 
     child.abort();
     parent.abort();
@@ -271,9 +271,9 @@ TEST_CASE("multiple nested transaction levels share same ID") {
     fds::txn_handle t2;
     REQUIRE(fds::txn_begin(tenv.env, t1.internal_ptr(), 0, t2) == 0);
 
-    CHECK(fds::txn_db(t0.internal_ptr()) == tenv.env);
-    CHECK(fds::txn_db(t1.internal_ptr()) == tenv.env);
-    CHECK(fds::txn_db(t2.internal_ptr()) == tenv.env);
+    CHECK(fds::txn_db(t0.internal_ptr()) == tenv.env.get());
+    CHECK(fds::txn_db(t1.internal_ptr()) == tenv.env.get());
+    CHECK(fds::txn_db(t2.internal_ptr()) == tenv.env.get());
 
     const fds::size_t id0 = fds::txn_id(t0.internal_ptr());
     const fds::size_t id1 = fds::txn_id(t1.internal_ptr());

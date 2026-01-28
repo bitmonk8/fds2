@@ -400,7 +400,7 @@ db_copyfd1(fds::db *env, HANDLE fd)
 	guard.thread_started = true;
 
 	fds::txn_handle txn_h;
-	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn_h);
+	rc = fds::internal::txn_begin_internal(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn_h);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
@@ -488,7 +488,7 @@ db_copyfd0(fds::db *env, HANDLE fd)
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
 	fds::txn_handle txn_h;
-	int rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn_h);
+	int rc = fds::internal::txn_begin_internal(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn_h);
 	if (rc)
 		return rc;
 

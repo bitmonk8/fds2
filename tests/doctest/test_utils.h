@@ -111,7 +111,7 @@ inline void remove_directory_recursive(const char *path) {
  */
 template <const char *test_dir>
 struct TestEnv {
-    fds::db *env = nullptr;
+    fds::db_handle env;
     fds::tid dbi = 0;
 
     /**
@@ -129,22 +129,22 @@ struct TestEnv {
         remove_directory_recursive(test_dir);
         REQUIRE(mkdir(test_dir, 0755) == 0);
 
-        REQUIRE(fds::db_create(&env) == 0);
-        REQUIRE(env->set_mapsize(map_size) == 0);
+        REQUIRE(fds::db_create(env) == 0);
+        REQUIRE(env.set_mapsize(map_size) == 0);
         if (maxdbs > 0) {
-            REQUIRE(env->set_max_tables(maxdbs) == 0);
+            REQUIRE(env.set_max_tables(maxdbs) == 0);
         }
         if (maxreaders > 0) {
-            REQUIRE(env->set_max_readers(maxreaders) == 0);
+            REQUIRE(env.set_max_readers(maxreaders) == 0);
         }
-        REQUIRE(env->open(test_dir, env_flags, 0664) == 0);
+        REQUIRE(env.open(test_dir, env_flags, 0664) == 0);
     }
 
     ~TestEnv() {
         if (dbi)
             fds::table_close(env, dbi);
         if (env)
-            env->close_env();
+            env.close();
         remove_directory_recursive(test_dir);
     }
 

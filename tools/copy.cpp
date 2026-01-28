@@ -63,22 +63,29 @@ int main(int argc,char * argv[])
 	signal(SIGTERM, sighandle);
 
 	const char *act = "opening environment";
-	fds::db *env = nullptr;
-	int rc = fds::db_create(&env);
+	fds::db_handle env;
+	int rc = fds::db_create(env);
 	if (rc == 0) {
-		rc = env->open(argv[1], flags, 0600);
+		rc = env.open(argv[1], flags, 0600);
 	}
 	if (rc == 0) {
 		act = "copying";
 		if (argc == 2)
-			rc = env->copyfd2(FDS_STDOUT, cpflags);
+			rc = env.copyfd2(FDS_STDOUT, cpflags);
 		else
-			rc = env->copy2(argv[2], cpflags);
+			rc = env.copy2(argv[2], cpflags);
 	}
 	if (rc)
 		fprintf(stderr, "%s: %s failed, error %d (%s)\n",
 			progname, act, rc, fds::errstr(rc));
-	env->close_env();
+#ifdef _WIN32
+#pragma push_macro("close")
+#undef close
+#endif
+	env.close();
+#ifdef _WIN32
+#pragma pop_macro("close")
+#endif
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

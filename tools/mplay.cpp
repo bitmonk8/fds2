@@ -58,7 +58,7 @@ typedef struct txnpair {
 
 typedef struct envpair {
 	void *tenv;
-	fds::db *renv;
+	fds::db_handle renv;
 	txnpair txns[MAXTXNS];
 	int ntxns;
 } envpair;
@@ -106,7 +106,7 @@ int inhex(char *in, char *out)
 	return out - start;
 }
 
-static void addenv(void *tenv, fds::db *renv)
+static void addenv(void *tenv, fds::db_handle& renv)
 {
 	assert(nenvs < MAXENVS);
 	envs[nenvs].tenv = tenv;
@@ -267,22 +267,22 @@ void child()
 
 		if (!strncmp(ptr, SCMP("fds::db_create"))) {
 			void *tenv = NULL;
-			fds::db *renv = NULL;
+			fds::db_handle renv;
 			sscanf(ptr+SOFF("fds::db_create"), "%p", &tenv);
-			E(fds::db_create(&renv));
+			E(fds::db_create(renv));
 			addenv(tenv, renv);
 		} else if (!strncmp(ptr, SCMP("fds::db_set_max_tables"))) {
 			void *tenv = NULL;
 			unsigned int maxdbs = 0;
 			sscanf(ptr+SOFF("fds::db_set_max_tables"), "%p, %u", &tenv, &maxdbs);
 			envpair *const ep = findenv(tenv);
-			E(ep->renv->set_max_tables(maxdbs));
+			E(ep->renv.set_max_tables(maxdbs));
 		} else if (!strncmp(ptr, SCMP("fds::db_set_mapsize"))) {
 			void *tenv = NULL;
 			fds::size_t mapsize = 0;
 			sscanf(ptr+SOFF("fds::db_set_mapsize"), "%p, %"FDS_SCNy(u), &tenv, &mapsize);
 			envpair *const ep = findenv(tenv);
-			E(ep->renv->set_mapsize(mapsize));
+			E(ep->renv.set_mapsize(mapsize));
 		} else if (!strncmp(ptr, SCMP("fds::db_open"))) {
 			void *tenv = NULL;
 			int len = 0;
@@ -294,9 +294,9 @@ void child()
 			*ptr++ = '\0';
 			sscanf(ptr, "%u, %o", &flags, &mode);
 			envpair *const ep = findenv(tenv);
-			E(ep->renv->open(path, flags, mode));
+			E(ep->renv.open(path, flags, mode));
 			if (!maxkey) {
-				maxkey = ep->renv->get_max_keysize();
+				maxkey = ep->renv.get_max_keysize();
 				kbuf = malloc(maxkey+2);
 				dbuf = malloc(maxkey+2);
 				dbufsize = maxkey;
@@ -305,7 +305,7 @@ void child()
 			void *tenv = NULL;
 			sscanf(ptr+SOFF("fds::db_close"), "%p", &tenv);
 			envpair *const ep = findenv(tenv);
-			ep->renv->close_env();
+			ep->renv.close();
 			delenv(ep);
 			if (!nenvs)	/* if no other envs left, this process is done */
 				break;

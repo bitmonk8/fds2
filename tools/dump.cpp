@@ -251,23 +251,23 @@ int main(int argc, char *argv[])
 	signal(SIGTERM, dumpsig);
 
 	char *const envname = argv[optind];
-	fds::db *env = nullptr;
+	fds::db_handle env;
 	fds::txn_handle txn;
 	fds::tid dbi = 0;
 
-	int rc = fds::db_create(&env);
+	int rc = fds::db_create(env);
 	if (rc) {
 		fprintf(stderr, "fds::db_create failed, error %d %s\n", rc, fds::errstr(rc));
 		return EXIT_FAILURE;
 	}
 
 	if (alldbs || subname) {
-		env->set_max_tables(2);
+		env.set_max_tables(2);
 	}
 
-	rc = env->open(envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
+	rc = env.open(envname, envflags | static_cast<int>(fds::DbFlags::RdOnly), 0664);
 	if (rc) {
-		fprintf(stderr, "env->open failed, error %d %s\n", rc, fds::errstr(rc));
+		fprintf(stderr, "env.open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
@@ -334,7 +334,7 @@ int main(int argc, char *argv[])
 txn_abort:
 	txn.abort();
 env_close:
-	env->close_env();
+	env.close();
 
 	return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }
