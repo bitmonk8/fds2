@@ -1473,7 +1473,7 @@
       "type": "IMPLEMENTATION",
       "name": "txn-begin-to-handle",
       "description": "Convert txn_begin to take txn_handle& output parameter, update implementation to construct handle from internal txn",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "464ef3bd-d3c8-4a59-83d2-9d23e3729743",
       "children": [],
       "verification_criteria": [
@@ -1483,7 +1483,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.213831",
-      "updated_at": "2026-01-27T17:07:04.213832"
+      "updated_at": "2026-01-28T02:34:56.500824"
     },
     "35313933-2f65-4929-ae7c-cfdf50f45a0b": {
       "id": "35313933-2f65-4929-ae7c-cfdf50f45a0b",
@@ -6314,5 +6314,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T02:34:56.167223"
+  "updated_at": "2026-01-28T02:34:56.500828"
 }
