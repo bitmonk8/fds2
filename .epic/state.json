@@ -5715,7 +5715,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-tables",
       "description": "Update tests/doctest/tables.cpp to use handle types and member function syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
       "children": [],
       "verification_criteria": [
@@ -5725,7 +5725,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199263",
-      "updated_at": "2026-01-28T00:14:11.199263"
+      "updated_at": "2026-01-28T04:10:13.948049"
     },
     "582e78a6-0f95-475e-9817-3cbbd08337a5": {
       "id": "582e78a6-0f95-475e-9817-3cbbd08337a5",
@@ -6470,5 +6470,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T04:10:13.658987"
+  "updated_at": "2026-01-28T04:10:13.948052"
 }
