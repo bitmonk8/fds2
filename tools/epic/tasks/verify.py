@@ -413,11 +413,7 @@ Return your findings as structured output."""
             log_fn=None,
         )
 
-        if not merge_base_result.success:
-            # Fallback: try to use main directly
-            base_ref = "main"
-        else:
-            base_ref = merge_base_result.output.strip()
+        base_ref = "main" if not merge_base_result.success else merge_base_result.output.strip()
 
         # 1. Get list of all files changed in branch
         diff_stat_result = run_command(

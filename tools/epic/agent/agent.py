@@ -67,7 +67,12 @@ class Agent:
 
     async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
         """Exit async context - disconnect from Claude."""
-        await self.disconnect()
+        try:
+            await self.disconnect()
+        except Exception as e:
+            self._config.events.log_message(
+                "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
+            )
 
     async def connect(self) -> None:
         """Connect to Claude Code.

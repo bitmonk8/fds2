@@ -242,7 +242,13 @@ async def run_interactive_capture(
         await document_agent.connect()
     except Exception as e:
         console.print(f"[red]Failed to create document agent: {e}[/red]")
-        await conversation_agent.disconnect()
+        try:
+            await conversation_agent.disconnect()
+        except Exception as disconnect_err:
+            conversation_agent.config.events.log_message(
+                "WARNING",
+                f"Exception during agent disconnect: {type(disconnect_err).__name__}: {disconnect_err}",
+            )
         return None
 
     try:
@@ -331,9 +337,21 @@ async def run_interactive_capture(
             doc_content=doc_content,
         )
     finally:
-        # Ensure agents are disconnected
-        await conversation_agent.disconnect()
-        await document_agent.disconnect()
+        # Ensure agents are disconnected (log errors during cleanup)
+        try:
+            await conversation_agent.disconnect()
+        except Exception as e:
+            conversation_agent.config.events.log_message(
+                "WARNING",
+                f"Exception during agent disconnect: {type(e).__name__}: {e}",
+            )
+        try:
+            await document_agent.disconnect()
+        except Exception as e:
+            document_agent.config.events.log_message(
+                "WARNING",
+                f"Exception during agent disconnect: {type(e).__name__}: {e}",
+            )
 
 
 async def _run_conversation_loop(
