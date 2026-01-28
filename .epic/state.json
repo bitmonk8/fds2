@@ -5848,7 +5848,8 @@
         "137f03a5-afbd-459b-bb36-3d06e4465f94",
         "f2b9c177-8acf-4235-a5ef-b182cb91920a",
         "f66e28b9-7945-4717-9d67-837c92fd35d8",
-        "e42566a7-e844-45c6-815d-be06878ef9e4"
+        "e42566a7-e844-45c6-815d-be06878ef9e4",
+        "080c76ea-2a26-4e47-936e-2a33daa09c05"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -6908,19 +6909,92 @@
       "type": "PLAN",
       "name": "plan-verified-remaining-tests",
       "description": "Plan test file updates based on exploration findings for remaining advanced test files",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
       "children": [],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T06:29:18.238351",
-      "updated_at": "2026-01-28T06:29:18.238351"
+      "updated_at": "2026-01-28T06:31:51.340923",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "The exploration found that of the 5 pending test files (threads.cpp, large.cpp, errors.cpp, edge_cases.cpp, main.cpp), only test_errors.cpp exists and requires migration, while test_main.cpp is a doctest boilerplate file needing no changes. The other 3 files (threads.cpp, large.cpp, edge_cases.cpp) never existed in the repository.",
+          "scope": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+          "planned_children": [
+            {
+              "name": "update-tests-stress",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/stress.cpp to use handle types and member function syntax",
+              "verification_criteria": [
+                "Test file uses handle types and member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "explore-remaining-test-files",
+              "type": "EXPLORE",
+              "description": "Verify which test files from the pending list (threads.cpp, large.cpp, errors.cpp, edge_cases.cpp, main.cpp) actually exist in tests/doctest/ and identify their actual names if using test_ prefix convention",
+              "verification_criteria": [
+                "Actual test file names documented",
+                "Files requiring migration identified with line counts of .internal_ptr() and freestanding function usage"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-verified-remaining-tests",
+              "type": "PLAN",
+              "description": "Plan test file updates based on exploration findings for remaining advanced test files",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-test-errors",
+              "type": "IMPLEMENTATION",
+              "description": "Update tests/doctest/test_errors.cpp to convert freestanding function calls (txn_begin, put, cursor_open) to member function syntax on handles",
+              "verification_criteria": [
+                "No .internal_ptr() calls remain in test_errors.cpp",
+                "All freestanding function calls converted to member syntax",
+                "Tests compile and pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The exploration confirmed only test_errors.cpp needs migration from the pending list. The files threads.cpp, large.cpp, and edge_cases.cpp never existed, and test_main.cpp is doctest boilerplate with no FDS API calls. Adding a single implementation task for test_errors.cpp completes the advanced test updates group."
+        }
+      ]
+    },
+    "080c76ea-2a26-4e47-936e-2a33daa09c05": {
+      "id": "080c76ea-2a26-4e47-936e-2a33daa09c05",
+      "type": "IMPLEMENTATION",
+      "name": "update-test-errors",
+      "description": "Update tests/doctest/test_errors.cpp to convert freestanding function calls (txn_begin, put, cursor_open) to member function syntax on handles",
+      "status": "PENDING",
+      "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
+      "children": [],
+      "verification_criteria": [
+        "No .internal_ptr() calls remain in test_errors.cpp",
+        "All freestanding function calls converted to member syntax",
+        "Tests compile and pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T06:31:51.340815",
+      "updated_at": "2026-01-28T06:31:51.340817"
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "f66e28b9-7945-4717-9d67-837c92fd35d8",
-  "replan_count": 22,
+  "current_task_id": "e42566a7-e844-45c6-815d-be06878ef9e4",
+  "replan_count": 23,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -6938,13 +7012,13 @@
       "cost_usd": 72.79211940000002
     },
     "opus": {
-      "sessions": 362,
-      "input_tokens": 8585725,
-      "output_tokens": 947042,
-      "cached_tokens": 122954646,
-      "cost_usd": 153.7129187500001
+      "sessions": 365,
+      "input_tokens": 8652910,
+      "output_tokens": 948952,
+      "cached_tokens": 123019948,
+      "cost_usd": 154.2420660000001
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T06:30:59.153162"
+  "updated_at": "2026-01-28T06:31:51.340925"
 }
