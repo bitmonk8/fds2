@@ -6884,7 +6884,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-test-dupsort",
       "description": "Update tests/doctest/test_dupsort.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
       "children": [],
       "verification_criteria": [
@@ -6895,7 +6895,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T04:48:23.070570",
-      "updated_at": "2026-01-28T04:48:23.070572"
+      "updated_at": "2026-01-28T05:39:14.063094"
     },
     "de7ac57f-1e2e-45dd-b26b-88908bd7e4fa": {
       "id": "de7ac57f-1e2e-45dd-b26b-88908bd7e4fa",
@@ -6944,5 +6944,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T05:39:13.718697"
+  "updated_at": "2026-01-28T05:39:14.063098"
 }
