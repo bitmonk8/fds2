@@ -313,11 +313,11 @@ void child()
 			unsigned int flags = 0;
 			void *tenv = NULL;
 			void *ttxn = NULL;
-			fds::txn *rtxn = NULL;
+			fds::txn_handle rtxn_h;
 			sscanf(ptr+SOFF("fds::txn_begin"), "%p, %*p, %u = %p", &tenv, &flags, &ttxn);
 			envpair *const ep = findenv(tenv);
-			E(fds::txn_begin(ep->renv, NULL, flags, &rtxn));
-			addtxn(tenv, ttxn, rtxn);
+			E(fds::txn_begin(ep->renv, NULL, flags, rtxn_h));
+			addtxn(tenv, ttxn, rtxn_h.internal_ptr());
 		} else if (!strncmp(ptr, SCMP("fds::txn_commit"))) {
 			void *ttxn = NULL;
 			sscanf(ptr+SOFF("fds::txn_commit"), "%p", &ttxn);

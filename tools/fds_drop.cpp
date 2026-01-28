@@ -87,7 +87,7 @@ int main(int argc, char *argv[])
 
 	char *const envname = argv[optind];
 	fds::db *env = nullptr;
-	fds::txn *txn = nullptr;
+	fds::txn_handle txn;
 	fds::tid dbi = 0;
 
 	int rc = fds::db_create(&env);
@@ -104,33 +104,33 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = fds::txn_begin(env, nullptr, 0, &txn);
+	rc = fds::txn_begin(env, nullptr, 0, txn);
 	if (rc) {
 		fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	rc = fds::table_open(txn, subname, 0, &dbi);
+	rc = fds::table_open(txn.internal_ptr(), subname, 0, &dbi);
 	if (rc) {
 		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
-	rc = fds::table_drop(txn, dbi, do_delete);
+	rc = fds::table_drop(txn.internal_ptr(), dbi, do_delete);
 	if (rc) {
 		fprintf(stderr, "fds::table_drop failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
-	rc = fds::txn_commit(txn);
+	rc = txn.commit();
 	if (rc) {
 		fprintf(stderr, "fds::txn_commit failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
-	txn = nullptr;
+	txn = fds::txn_handle();
 
 txn_abort:
 	if (txn)
-		fds::txn_abort(txn);
+		txn.abort();
 env_close:
 	env->close_env();
 

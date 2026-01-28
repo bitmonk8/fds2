@@ -21,12 +21,12 @@ TEST_SUITE("FDS Error Conditions") {
         constexpr size_t TINY_MAP_SIZE = 32768; // 32KB - minimum practical size
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync), TINY_MAP_SIZE);
 
-        fds::txn* txn = nullptr;
-        const int beginRc = fds::txn_begin(te.env, nullptr, 0, &txn);
+        fds::txn_handle txn;
+        const int beginRc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
-        const int commitRc = fds::txn_commit(txn);
+        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        const int commitRc = txn.commit();
         REQUIRE(commitRc == 0);
 
         // Write increasingly large values until we exhaust the map
@@ -34,26 +34,26 @@ TEST_SUITE("FDS Error Conditions") {
         int map_full_hit = 0;
 
         for (int i = 0; i < 100; i++) {
-            int rc = fds::txn_begin(te.env, nullptr, 0, &txn);
+            int rc = fds::txn_begin(te.env, nullptr, 0, txn);
             if (rc != 0) break;
 
             fds::val key = {sizeof(i), &i};
             fds::val val = {large_value.size(), large_value.data()};
 
-            rc = fds::put(txn, te.dbi, &key, &val, 0);
+            rc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, 0);
 
             if (rc == static_cast<int>(fds::Error::MapFull)) {
                 map_full_hit = 1;
-                fds::txn_abort(txn);
+                txn.abort();
                 break;
             }
 
             if (rc != 0) {
-                fds::txn_abort(txn);
+                txn.abort();
                 break;
             }
 
-            rc = fds::txn_commit(txn);
+            rc = txn.commit();
             if (rc == static_cast<int>(fds::Error::MapFull)) {
                 map_full_hit = 1;
                 break;
@@ -66,11 +66,11 @@ TEST_SUITE("FDS Error Conditions") {
     TEST_CASE("fds::Error::BadValsize - key too large") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
-        fds::txn* txn = nullptr;
-        const int beginRc = fds::txn_begin(te.env, nullptr, 0, &txn);
+        fds::txn_handle txn;
+        const int beginRc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Get max key size for this environment
         const int maxkeysize = te.env->get_max_keysize();
@@ -83,21 +83,21 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {oversized_key.size(), oversized_key.data()};
         fds::val val = {strlen(value), const_cast<char*>(value)};
 
-        const int putRc = fds::put(txn, te.dbi, &key, &val, 0);
+        const int putRc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, 0);
         CHECK(putRc == static_cast<int>(fds::Error::BadValsize));
 
-        fds::txn_abort(txn);
+        txn.abort();
     }
 
     TEST_CASE("fds::Error::BadValsize - data too large for DUPSORT") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
-        fds::txn* txn = nullptr;
-        const int beginRc = fds::txn_begin(te.env, nullptr, 0, &txn);
+        fds::txn_handle txn;
+        const int beginRc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(beginRc == 0);
 
         // DUPSORT databases have stricter size limits on data values
-        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         const int maxkeysize = te.env->get_max_keysize();
 
@@ -108,10 +108,10 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {oversized_data.size(), oversized_data.data()};
 
-        const int putRc = fds::put(txn, te.dbi, &key, &val, 0);
+        const int putRc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, 0);
         CHECK(putRc == static_cast<int>(fds::Error::BadValsize));
 
-        fds::txn_abort(txn);
+        txn.abort();
     }
 
     // BUG-001: Skipped - fds::txn_commit returns 0 instead of fds::Error::BadTxn
@@ -119,41 +119,41 @@ TEST_SUITE("FDS Error Conditions") {
     TEST_CASE("fds::Error::BadTxn - child transaction still open" * doctest::skip(true)) {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
-        fds::txn* parent_txn = nullptr;
-        const int beginRc = fds::txn_begin(te.env, nullptr, 0, &parent_txn);
+        fds::txn_handle parent_txn;
+        const int beginRc = fds::txn_begin(te.env, nullptr, 0, parent_txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(parent_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(parent_txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Create nested (child) transaction
-        fds::txn* child_txn = nullptr;
-        const int childBeginRc = fds::txn_begin(te.env, parent_txn, 0, &child_txn);
+        fds::txn_handle child_txn;
+        const int childBeginRc = fds::txn_begin(te.env, parent_txn.internal_ptr(), 0, child_txn);
         REQUIRE(childBeginRc == 0);
 
         // Attempting to commit parent while child is open should fail
-        const int commitRc = fds::txn_commit(parent_txn);
+        const int commitRc = parent_txn.commit();
         CHECK(commitRc == static_cast<int>(fds::Error::BadTxn));
 
         // Clean up - abort child first, then parent
-        fds::txn_abort(child_txn);
-        fds::txn_abort(parent_txn);
+        child_txn.abort();
+        parent_txn.abort();
     }
 
     TEST_CASE("fds::Error::BadTxn - write operation in read-only transaction") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         // First create database in write transaction
-        fds::txn* write_txn = nullptr;
-        const int writeBeginRc = fds::txn_begin(te.env, nullptr, 0, &write_txn);
+        fds::txn_handle write_txn;
+        const int writeBeginRc = fds::txn_begin(te.env, nullptr, 0, write_txn);
         REQUIRE(writeBeginRc == 0);
 
-        te.open_dbi(write_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
-        const int writeCommitRc = fds::txn_commit(write_txn);
+        te.open_dbi(write_txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        const int writeCommitRc = write_txn.commit();
         REQUIRE(writeCommitRc == 0);
 
         // Now open read-only transaction
-        fds::txn* read_txn = nullptr;
-        const int readBeginRc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn);
+        fds::txn_handle read_txn;
+        const int readBeginRc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), read_txn);
         REQUIRE(readBeginRc == 0);
 
         // Attempt write in read-only transaction
@@ -162,43 +162,43 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
-        const int putRc = fds::put(read_txn, te.dbi, &key, &val, 0);
+        const int putRc = fds::put(read_txn.internal_ptr(), te.dbi, &key, &val, 0);
         CHECK(putRc == EACCES); // EACCES is returned for write in read-only txn
 
-        fds::txn_abort(read_txn);
+        read_txn.abort();
     }
 
     TEST_CASE("fds::Error::BadTxn - cursor on reset transaction") {
         TestEnv te(1, static_cast<unsigned>(fds::DbFlags::NoSync));
 
         // Setup: create db and add data
-        fds::txn* setup_txn = nullptr;
-        const int setupBeginRc = fds::txn_begin(te.env, nullptr, 0, &setup_txn);
+        fds::txn_handle setup_txn;
+        const int setupBeginRc = fds::txn_begin(te.env, nullptr, 0, setup_txn);
         REQUIRE(setupBeginRc == 0);
 
-        te.open_dbi(setup_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(setup_txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         const char *const key_str = "key1";
         const char *const val_str = "value1";
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
-        const int putRc = fds::put(setup_txn, te.dbi, &key, &val, 0);
+        const int putRc = fds::put(setup_txn.internal_ptr(), te.dbi, &key, &val, 0);
         REQUIRE(putRc == 0);
-        const int setupCommitRc = fds::txn_commit(setup_txn);
+        const int setupCommitRc = setup_txn.commit();
         REQUIRE(setupCommitRc == 0);
 
         // Create read-only transaction and cursor
-        fds::txn* read_txn = nullptr;
-        const int readBeginRc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &read_txn);
+        fds::txn_handle read_txn;
+        const int readBeginRc = fds::txn_begin(te.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), read_txn);
         REQUIRE(readBeginRc == 0);
 
         fds::cursor_handle cursor;
-        const int cursorOpenRc = fds::cursor_open(read_txn, te.dbi, cursor);
+        const int cursorOpenRc = fds::cursor_open(read_txn.internal_ptr(), te.dbi, cursor);
         REQUIRE(cursorOpenRc == 0);
 
         // Reset the transaction
-        fds::txn_reset(read_txn);
+        read_txn.reset();
 
         // Cursor operations on reset transaction should fail
         fds::val out_key{}, out_val{};
@@ -206,7 +206,7 @@ TEST_SUITE("FDS Error Conditions") {
         CHECK(cursorGetRc == static_cast<int>(fds::Error::BadTxn));
 
         cursor.close();
-        fds::txn_abort(read_txn);
+        read_txn.abort();
     }
 
     TEST_CASE("Error messages are available") {

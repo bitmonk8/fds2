@@ -27,9 +27,9 @@ using TestEnv = test_utils::TestEnv<TEST_DIR>;
 TEST_CASE("fds_table_drop with del=0 empties database") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "test_db", static_cast<unsigned>(fds::TableFlags::Create));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "test_db", static_cast<unsigned>(fds::TableFlags::Create));
 
     // Insert records
     std::vector<std::pair<std::string, std::string>> records = {
@@ -38,118 +38,118 @@ TEST_CASE("fds_table_drop with del=0 empties database") {
     for (const auto &rec : records) {
         fds::val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
         fds::val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
-        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
     }
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Verify records exist
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::stat stat{};
-    REQUIRE(fds::table_stat(txn, tenv.dbi, &stat) == 0);
+    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &stat) == 0);
     CHECK(stat.ms_entries == 3);
-    fds::txn_abort(txn);
+    txn.abort();
 
     // Drop with del=0 (empty)
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::table_drop(txn, tenv.dbi, 0) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    REQUIRE(fds::table_drop(txn.internal_ptr(), tenv.dbi, 0) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Verify database is empty but still exists
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    REQUIRE(fds::table_stat(txn, tenv.dbi, &stat) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
+    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &stat) == 0);
     CHECK(stat.ms_entries == 0);
-    fds::txn_abort(txn);
+    txn.abort();
 
     // Can still insert into the database
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     const char *const newKey = "new_key";
     const char *const newValue = "new_value";
     fds::val key{strlen(newKey), const_cast<char *>(newKey)};
     fds::val data{strlen(newValue), const_cast<char *>(newValue)};
-    CHECK(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
-    fds::txn_abort(txn);
+    CHECK(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_drop with del=1 deletes database") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "test_db", static_cast<unsigned>(fds::TableFlags::Create));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "test_db", static_cast<unsigned>(fds::TableFlags::Create));
 
     // Insert records
     const char *const k = "key1";
     const char *const v = "value1";
     fds::val key{strlen(k), const_cast<char *>(k)};
     fds::val data{strlen(v), const_cast<char *>(v)};
-    REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Drop with del=1 (delete)
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::table_drop(txn, tenv.dbi, 1) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    REQUIRE(fds::table_drop(txn.internal_ptr(), tenv.dbi, 1) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Database handle is now invalid - trying to open again should create new
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
     fds::tid new_dbi{};
-    REQUIRE(fds::table_open(txn, "test_db", static_cast<unsigned>(fds::TableFlags::Create), &new_dbi) == 0);
+    REQUIRE(fds::table_open(txn.internal_ptr(), "test_db", static_cast<unsigned>(fds::TableFlags::Create), &new_dbi) == 0);
 
     // New database should be empty
     fds::stat stat{};
-    REQUIRE(fds::table_stat(txn, new_dbi, &stat) == 0);
+    REQUIRE(fds::table_stat(txn.internal_ptr(), new_dbi, &stat) == 0);
     CHECK(stat.ms_entries == 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_drop on main database empties but cannot delete") {
     TestEnv tenv;
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, 0);
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), nullptr, 0);
 
     // Insert records
     const char *const k = "key1";
     const char *const v = "value1";
     fds::val key{strlen(k), const_cast<char *>(k)};
     fds::val data{strlen(v), const_cast<char *>(v)};
-    REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Drop with del=0 (empty) - should succeed
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    REQUIRE(fds::table_drop(txn, tenv.dbi, 0) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    REQUIRE(fds::table_drop(txn.internal_ptr(), tenv.dbi, 0) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Verify empty
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
     fds::stat stat{};
-    REQUIRE(fds::table_stat(txn, tenv.dbi, &stat) == 0);
+    REQUIRE(fds::table_stat(txn.internal_ptr(), tenv.dbi, &stat) == 0);
     CHECK(stat.ms_entries == 0);
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_drop in read-only transaction fails") {
     TestEnv tenv;
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, 0);
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), nullptr, 0);
 
     const char *const k = "key1";
     const char *const v = "value1";
     fds::val key{strlen(k), const_cast<char *>(k)};
     fds::val data{strlen(v), const_cast<char *>(v)};
-    REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.commit() == 0);
 
     // Try drop in read-only transaction
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    const int rc = fds::table_drop(txn, tenv.dbi, 0);
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
+    const int rc = fds::table_drop(txn.internal_ptr(), tenv.dbi, 0);
     CHECK(rc == EACCES);
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 // =============================================================================
@@ -159,60 +159,60 @@ TEST_CASE("fds_table_drop in read-only transaction fails") {
 TEST_CASE("fds_table_flags returns flags for regular database") {
     TestEnv tenv;
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, nullptr, 0);
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), nullptr, 0);
 
     unsigned int flags{};
-    REQUIRE(fds::table_flags(txn, tenv.dbi, &flags) == 0);
+    REQUIRE(fds::table_flags(txn.internal_ptr(), tenv.dbi, &flags) == 0);
     // Main DB has no special flags by default
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::DupSort)) == 0);
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::IntegerKey)) == 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_flags returns FDS_DUPSORT flag") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "dupsort_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     unsigned int flags{};
-    REQUIRE(fds::table_flags(txn, tenv.dbi, &flags) == 0);
+    REQUIRE(fds::table_flags(txn.internal_ptr(), tenv.dbi, &flags) == 0);
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::DupSort)) != 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_flags returns FDS_INTEGERKEY flag") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "intkey_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "intkey_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
 
     unsigned int flags{};
-    REQUIRE(fds::table_flags(txn, tenv.dbi, &flags) == 0);
+    REQUIRE(fds::table_flags(txn.internal_ptr(), tenv.dbi, &flags) == 0);
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::IntegerKey)) != 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_flags returns multiple flags") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "multi_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "multi_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     unsigned int flags{};
-    REQUIRE(fds::table_flags(txn, tenv.dbi, &flags) == 0);
+    REQUIRE(fds::table_flags(txn.internal_ptr(), tenv.dbi, &flags) == 0);
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::DupSort)) != 0);
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::DupFixed)) != 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_table_flags in read-only transaction") {
@@ -220,22 +220,22 @@ TEST_CASE("fds_table_flags in read-only transaction") {
 
     // Create database first
     {
-        fds::txn *txn = nullptr;
-        REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-        tenv.open_dbi(txn, "test_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
-        REQUIRE(fds::txn_commit(txn) == 0);
+        fds::txn_handle txn;
+        REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+        tenv.open_dbi(txn.internal_ptr(), "test_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        REQUIRE(txn.commit() == 0);
     }
 
     // Query flags in read-only transaction
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
-    tenv.open_dbi(txn, "test_db", 0);
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "test_db", 0);
 
     unsigned int flags{};
-    REQUIRE(fds::table_flags(txn, tenv.dbi, &flags) == 0);
+    REQUIRE(fds::table_flags(txn.internal_ptr(), tenv.dbi, &flags) == 0);
     CHECK((flags & static_cast<unsigned>(fds::TableFlags::DupSort)) != 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 // =============================================================================
@@ -260,12 +260,12 @@ static int reverse_compare(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_compare sets custom key comparison") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "custom_cmp_db", static_cast<unsigned>(fds::TableFlags::Create));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "custom_cmp_db", static_cast<unsigned>(fds::TableFlags::Create));
 
     // Set custom comparison before any data
-    REQUIRE(fds::set_compare(txn, tenv.dbi, reverse_compare) == 0);
+    REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, reverse_compare) == 0);
 
     // Insert keys - will be stored in reverse order
     const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
@@ -273,12 +273,12 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
         fds::val key{k.size(), const_cast<char *>(k.c_str())};
         const char *const v = "val";
         fds::val data{strlen(v), const_cast<char *>(v)};
-        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Iterate - should be in reverse order (ccc, bbb, aaa)
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
+    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
@@ -295,7 +295,7 @@ TEST_CASE("fds_set_compare sets custom key comparison") {
     CHECK(result[2] == "aaa");
 
     cursor.close();
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 // Case-insensitive comparison
@@ -320,11 +320,11 @@ static int case_insensitive_compare(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_compare with case-insensitive comparison") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "case_insensitive_db", static_cast<unsigned>(fds::TableFlags::Create));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "case_insensitive_db", static_cast<unsigned>(fds::TableFlags::Create));
 
-    REQUIRE(fds::set_compare(txn, tenv.dbi, case_insensitive_compare) ==
+    REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, case_insensitive_compare) ==
             0);
 
     // Insert mixed case keys
@@ -334,12 +334,12 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     for (const auto &rec : records) {
         fds::val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
         fds::val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
-        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Keys should be sorted case-insensitively: Apple, BANANA, cherry
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
+    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
@@ -356,7 +356,7 @@ TEST_CASE("fds_set_compare with case-insensitive comparison") {
     CHECK(result[2] == "cherry");
 
     cursor.close();
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_set_compare must be set on each database open") {
@@ -364,33 +364,33 @@ TEST_CASE("fds_set_compare must be set on each database open") {
 
     // Create database with custom compare and insert data
     {
-        fds::txn *txn = nullptr;
-        REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-        tenv.open_dbi(txn, "custom_db", static_cast<unsigned>(fds::TableFlags::Create));
-        REQUIRE(fds::set_compare(txn, tenv.dbi, reverse_compare) == 0);
+        fds::txn_handle txn;
+        REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+        tenv.open_dbi(txn.internal_ptr(), "custom_db", static_cast<unsigned>(fds::TableFlags::Create));
+        REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, reverse_compare) == 0);
 
         const std::vector<std::string> keys = {"aaa", "bbb", "ccc"};
         for (const auto &k : keys) {
             fds::val key{k.size(), const_cast<char *>(k.c_str())};
             const char *const v = "val";
             fds::val data{strlen(v), const_cast<char *>(v)};
-            REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+            REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
         }
-        REQUIRE(fds::txn_commit(txn) == 0);
+        REQUIRE(txn.commit() == 0);
     }
 
     // Re-open database - must set compare again for correct ordering
     {
-        fds::txn *txn = nullptr;
-        REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) ==
+        fds::txn_handle txn;
+        REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) ==
                 0);
         fds::tid dbi{};
-        REQUIRE(fds::table_open(txn, "custom_db", 0, &dbi) == 0);
+        REQUIRE(fds::table_open(txn.internal_ptr(), "custom_db", 0, &dbi) == 0);
         // Must set compare before accessing
-        REQUIRE(fds::set_compare(txn, dbi, reverse_compare) == 0);
+        REQUIRE(fds::set_compare(txn.internal_ptr(), dbi, reverse_compare) == 0);
 
         fds::cursor_handle cursor;
-        REQUIRE(fds::cursor_open(txn, dbi, cursor) == 0);
+        REQUIRE(fds::cursor_open(txn.internal_ptr(), dbi, cursor) == 0);
 
         fds::val key{}, data{};
         REQUIRE(cursor.get(&key, &data, fds::CursorOp::First) == 0);
@@ -398,7 +398,7 @@ TEST_CASE("fds_set_compare must be set on each database open") {
               "ccc");
 
         cursor.close();
-        fds::txn_abort(txn);
+        txn.abort();
     }
 }
 
@@ -423,11 +423,11 @@ static int reverse_dupsort(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "dupsort_custom_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "dupsort_custom_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
-    REQUIRE(fds::set_dupsort(txn, tenv.dbi, reverse_dupsort) == 0);
+    REQUIRE(fds::set_dupsort(txn.internal_ptr(), tenv.dbi, reverse_dupsort) == 0);
 
     // Insert duplicate values - will be stored in reverse order
     const char *const k = "key1";
@@ -436,12 +436,12 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     for (const auto &v : values) {
         fds::val key{strlen(k), const_cast<char *>(k)};
         fds::val data{v.size(), const_cast<char *>(v.c_str())};
-        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Iterate duplicates - should be reverse order (ccc, bbb, aaa)
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
+    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
     fds::val iterData{};
@@ -461,7 +461,7 @@ TEST_CASE("fds_set_dupsort sets custom duplicate value comparison") {
     CHECK(result[2] == "aaa");
 
     cursor.close();
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 // Numeric duplicate sort (for fixed-size integer values)
@@ -482,11 +482,11 @@ static int numeric_dupsort(const fds::val *a, const fds::val *b) {
 TEST_CASE("fds_set_dupsort with numeric comparison") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "numeric_dup_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "numeric_dup_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
-    REQUIRE(fds::set_dupsort(txn, tenv.dbi, numeric_dupsort) == 0);
+    REQUIRE(fds::set_dupsort(txn.internal_ptr(), tenv.dbi, numeric_dupsort) == 0);
 
     // Insert integers as duplicates (in random order)
     const char *const k = "numbers";
@@ -495,12 +495,12 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     for (int n : nums) {
         fds::val key{strlen(k), const_cast<char *>(k)};
         fds::val data{sizeof(int), &n};
-        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Read back - should be sorted numerically
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
+    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
 
     fds::val searchKey{strlen(k), const_cast<char *>(k)};
     fds::val iterData{};
@@ -524,22 +524,22 @@ TEST_CASE("fds_set_dupsort with numeric comparison") {
     CHECK(result[4] == 100);
 
     cursor.close();
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "regular_db", static_cast<unsigned>(fds::TableFlags::Create)); // No FDS_DUPSORT
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "regular_db", static_cast<unsigned>(fds::TableFlags::Create)); // No FDS_DUPSORT
 
     // set_dupsort on non-dupsort DB - may succeed but has no effect
     // LMDB doesn't error, it just ignores for non-dupsort DBs
-    const int rc = fds::set_dupsort(txn, tenv.dbi, reverse_dupsort);
+    const int rc = fds::set_dupsort(txn.internal_ptr(), tenv.dbi, reverse_dupsort);
     CHECK(rc == 0);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }
 
 // =============================================================================
@@ -549,12 +549,12 @@ TEST_CASE("fds_set_dupsort on non-DUPSORT database returns error") {
 TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     TestEnv tenv(4, static_cast<unsigned>(fds::DbFlags::FixedMap | fds::DbFlags::NoSync));
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn, "both_custom_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr(), "both_custom_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
     // Reverse key order, normal duplicate order
-    REQUIRE(fds::set_compare(txn, tenv.dbi, reverse_compare) == 0);
+    REQUIRE(fds::set_compare(txn.internal_ptr(), tenv.dbi, reverse_compare) == 0);
     // Don't set dupsort - use default
 
     // Insert data
@@ -567,12 +567,12 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     for (const auto &rec : records) {
         fds::val key{rec.first.size(), const_cast<char *>(rec.first.c_str())};
         fds::val data{rec.second.size(), const_cast<char *>(rec.second.c_str())};
-        REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
+        REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
     }
 
     // Iterate - keys in reverse order (key2, key1), values in normal order
     fds::cursor_handle cursor;
-    REQUIRE(fds::cursor_open(txn, tenv.dbi, cursor) == 0);
+    REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
 
     fds::val iterKey{};
     fds::val iterData{};
@@ -598,5 +598,5 @@ TEST_CASE("fds_set_compare and fds_set_dupsort together") {
     CHECK(result[3].second == "val_b");
 
     cursor.close();
-    fds::txn_abort(txn);
+    txn.abort();
 }

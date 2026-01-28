@@ -378,7 +378,7 @@ int main(int argc, char *argv[])
 
 	char *const envname = argv[optind];
 	fds::db *env = nullptr;
-	fds::txn *txn = nullptr;
+	fds::txn_handle txn;
 	fds::cursor_handle mc;
 	fds::tid dbi = 0;
 	fds::val prevk;
@@ -422,25 +422,25 @@ int main(int argc, char *argv[])
 		} else if (!(mode & NOHDR))
 			readhdr();
 
-		rc = fds::txn_begin(env, nullptr, 0, &txn);
+		rc = fds::txn_begin(env, nullptr, 0, txn);
 		if (rc) {
 			fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 			goto env_close;
 		}
 
-		rc = fds::table_open(txn, subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
+		rc = fds::table_open(txn.internal_ptr(), subname, flags | static_cast<unsigned>(fds::TableFlags::Create), &dbi);
 		if (rc) {
 			fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
 		prevk.mv_size = 0;
 		if (append) {
-			fds::set_compare(txn, dbi, greater);
+			fds::set_compare(txn.internal_ptr(), dbi, greater);
 			if (flags & static_cast<int>(fds::TableFlags::DupSort))
-				fds::set_dupsort(txn, dbi, greater);
+				fds::set_dupsort(txn.internal_ptr(), dbi, greater);
 		}
 
-		rc = fds::cursor_open(txn, dbi, mc);
+		rc = fds::cursor_open(txn.internal_ptr(), dbi, mc);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -479,18 +479,18 @@ int main(int argc, char *argv[])
 			}
 			batch++;
 			if (batch == 100) {
-				rc = fds::txn_commit(txn);
+				rc = txn.commit();
 				if (rc) {
 					fprintf(stderr, "%s: line %" Yu ": fds::txn_commit: %s\n",
 						prog, lineno, fds::errstr(rc));
 					goto env_close;
 				}
-				rc = fds::txn_begin(env, nullptr, 0, &txn);
+				rc = fds::txn_begin(env, nullptr, 0, txn);
 				if (rc) {
 					fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 					goto env_close;
 				}
-				rc = fds::cursor_open(txn, dbi, mc);
+				rc = fds::cursor_open(txn.internal_ptr(), dbi, mc);
 				if (rc) {
 					fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 					goto txn_abort;
@@ -504,8 +504,8 @@ int main(int argc, char *argv[])
 				batch = 0;
 			}
 		}
-		rc = fds::txn_commit(txn);
-		txn = nullptr;
+		rc = txn.commit();
+		txn = fds::txn_handle();
 		if (rc) {
 			fprintf(stderr, "%s: line %" Yu ": fds::txn_commit: %s\n",
 				prog, lineno, fds::errstr(rc));
@@ -522,7 +522,7 @@ int main(int argc, char *argv[])
 	}
 
 txn_abort:
-	fds::txn_abort(txn);
+	txn.abort();
 env_close:
 	env->close_env();
 

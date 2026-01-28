@@ -41,17 +41,17 @@ TEST_CASE("fds::db_info tracks transaction ID after writes") {
     fds::dbinfo info_before{};
     REQUIRE(tenv.env->info(&info_before) == 0);
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, &txn) == 0);
-    tenv.open_dbi(txn);
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
+    tenv.open_dbi(txn.internal_ptr());
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_data";
     fds::val key = {sizeof(kbuf), kbuf};
     fds::val data = {sizeof(dbuf), dbuf};
 
-    REQUIRE(fds::put(txn, tenv.dbi, &key, &data, 0) == 0);
-    REQUIRE(fds::txn_commit(txn) == 0);
+    REQUIRE(fds::put(txn.internal_ptr(), tenv.dbi, &key, &data, 0) == 0);
+    REQUIRE(txn.commit() == 0);
 
     fds::dbinfo info_after{};
     REQUIRE(tenv.env->info(&info_after) == 0);
@@ -164,11 +164,11 @@ TEST_CASE("fds::db_info tracks reader count") {
     REQUIRE(tenv.env->info(&info) == 0);
     const unsigned int readers_before = info.me_numreaders;
 
-    fds::txn *txn = nullptr;
-    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn) == 0);
+    fds::txn_handle txn;
+    REQUIRE(fds::txn_begin(tenv.env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn) == 0);
 
     REQUIRE(tenv.env->info(&info) == 0);
     CHECK(info.me_numreaders >= readers_before);
 
-    fds::txn_abort(txn);
+    txn.abort();
 }

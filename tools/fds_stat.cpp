@@ -122,7 +122,7 @@ int main(int argc, char *argv[])
 	}
 
 	// Declare variables that must survive goto jumps before the first goto
-	fds::txn *txn = nullptr;
+	fds::txn_handle txn;
 	fds::tid dbi = 0;
 	fds::stat mst;
 
@@ -161,7 +161,7 @@ int main(int argc, char *argv[])
 			goto env_close;
 	}
 
-	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn);
 	if (rc) {
 		fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
@@ -174,12 +174,12 @@ int main(int argc, char *argv[])
 
 		printf("Freelist Status\n");
 		fds::cursor_handle cursor;
-		rc = fds::cursor_open(txn, dbi, cursor);
+		rc = fds::cursor_open(txn.internal_ptr(), dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
 		}
-		rc = fds::table_stat(txn, dbi, &mst);
+		rc = fds::table_stat(txn.internal_ptr(), dbi, &mst);
 		if (rc) {
 			fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -221,13 +221,13 @@ int main(int argc, char *argv[])
 		printf("  Free pages: %" Yu "\n", pages);
 	}
 
-	rc = fds::table_open(txn, subname, 0, &dbi);
+	rc = fds::table_open(txn.internal_ptr(), subname, 0, &dbi);
 	if (rc) {
 		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
 	}
 
-	rc = fds::table_stat(txn, dbi, &mst);
+	rc = fds::table_stat(txn.internal_ptr(), dbi, &mst);
 	if (rc) {
 		fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
@@ -238,7 +238,7 @@ int main(int argc, char *argv[])
 	if (alldbs) {
 		fds::val key;
 		fds::cursor_handle cursor;
-		rc = fds::cursor_open(txn, dbi, cursor);
+		rc = fds::cursor_open(txn.internal_ptr(), dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -250,12 +250,12 @@ int main(int argc, char *argv[])
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
 			fds::tid subDb = 0;
-			rc = fds::table_open(txn, str, 0, &subDb);
+			rc = fds::table_open(txn.internal_ptr(), str, 0, &subDb);
 			if (rc == 0)
 				printf("Status of %s\n", str);
 			free(str);
 			if (rc) continue;
-			rc = fds::table_stat(txn, subDb, &mst);
+			rc = fds::table_stat(txn.internal_ptr(), subDb, &mst);
 			if (rc) {
 				fprintf(stderr, "fds::table_stat failed, error %d %s\n", rc, fds::errstr(rc));
 				goto txn_abort;
@@ -271,7 +271,7 @@ int main(int argc, char *argv[])
 
 	fds::table_close(env, dbi);
 txn_abort:
-	fds::txn_abort(txn);
+	txn.abort();
 env_close:
 	env->close_env();
 

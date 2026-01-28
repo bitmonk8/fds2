@@ -399,12 +399,13 @@ db_copyfd1(fds::db *env, HANDLE fd)
 		return rc;
 	guard.thread_started = true;
 
-	fds::txn* txn = nullptr;
-	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	fds::txn_handle txn_h;
+	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn_h);
 	if (rc) {
 		my.mc_error.store(rc, std::memory_order_relaxed);
 		return rc;
 	}
+	fds::txn* txn = txn_h.internal_ptr();
 	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 	my.mc_txn = txn;
 
@@ -486,11 +487,12 @@ db_copyfd0(fds::db *env, HANDLE fd)
 	/* Do the lock/unlock of the reader mutex before starting the
 	 * write txn.  Otherwise other read txns could block writers.
 	 */
-	fds::txn* txn = nullptr;
-	int rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	fds::txn_handle txn_h;
+	int rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn_h);
 	if (rc)
 		return rc;
 
+	fds::txn* txn = txn_h.internal_ptr();
 	// RAII guard - abort transaction on any exit path
 	auto txn_guard = make_scope_exit([txn]{ txn->abort_inner(); });
 

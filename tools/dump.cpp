@@ -252,7 +252,7 @@ int main(int argc, char *argv[])
 
 	char *const envname = argv[optind];
 	fds::db *env = nullptr;
-	fds::txn *txn = nullptr;
+	fds::txn_handle txn;
 	fds::tid dbi = 0;
 
 	int rc = fds::db_create(&env);
@@ -271,13 +271,13 @@ int main(int argc, char *argv[])
 		goto env_close;
 	}
 
-	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), &txn);
+	rc = fds::txn_begin(env, nullptr, static_cast<unsigned>(fds::DbFlags::RdOnly), txn);
 	if (rc) {
 		fprintf(stderr, "fds::txn_begin failed, error %d %s\n", rc, fds::errstr(rc));
 		goto env_close;
 	}
 
-	rc = fds::table_open(txn, subname, 0, &dbi);
+	rc = fds::table_open(txn.internal_ptr(), subname, 0, &dbi);
 	if (rc) {
 		fprintf(stderr, "fds::table_open failed, error %d %s\n", rc, fds::errstr(rc));
 		goto txn_abort;
@@ -288,7 +288,7 @@ int main(int argc, char *argv[])
 		fds::val key;
 		int count = 0;
 
-		rc = fds::cursor_open(txn, dbi, cursor);
+		rc = fds::cursor_open(txn.internal_ptr(), dbi, cursor);
 		if (rc) {
 			fprintf(stderr, "fds::cursor_open failed, error %d %s\n", rc, fds::errstr(rc));
 			goto txn_abort;
@@ -302,13 +302,13 @@ int main(int argc, char *argv[])
 			str = (char *)malloc(key.mv_size+1);
 			memcpy(str, key.mv_data, key.mv_size);
 			str[key.mv_size] = '\0';
-			rc = fds::table_open(txn, str, 0, &db2);
+			rc = fds::table_open(txn.internal_ptr(), str, 0, &db2);
 			if (rc == 0) {
 				if (list) {
 					printf("%s\n", str);
 					list++;
 				} else {
-					rc = dumpit(txn, db2, str);
+					rc = dumpit(txn.internal_ptr(), db2, str);
 					if (rc)
 						break;
 				}
@@ -325,14 +325,14 @@ int main(int argc, char *argv[])
 			rc = 0;
 		}
 	} else {
-		rc = dumpit(txn, dbi, subname);
+		rc = dumpit(txn.internal_ptr(), dbi, subname);
 	}
 	if (rc && rc != static_cast<int>(fds::Error::NotFound))
 		fprintf(stderr, "%s: %s: %s\n", prog, envname, fds::errstr(rc));
 
 	fds::table_close(env, dbi);
 txn_abort:
-	fds::txn_abort(txn);
+	txn.abort();
 env_close:
 	env->close_env();
 

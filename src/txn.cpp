@@ -314,7 +314,7 @@ txn::renew()
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-txn_begin(db *env, txn *parent, unsigned int flags, txn **ret)
+txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& ret)
 {
 	fds::txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
@@ -420,7 +420,7 @@ renew:
 		}
 	} else {
 		txn->mt_flags |= flags;	/* could not change txn=me_txn0 earlier */
-		*ret = txn;
+		ret = txn_handle(txn);
 		DPRINTF(("begin txn %" Yu"%c %p on fds::db %p, root page %" Yu,
 			txn->mt_txnid, (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));

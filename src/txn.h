@@ -307,7 +307,7 @@ constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	//
 namespace fds {
 
 // Create a transaction for use with the environment
-int txn_begin(db *env, txn *parent, unsigned int flags, txn **ret);
+int txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& ret);
 
 // Public API wrappers are defined in txn.cpp (not inline here) to satisfy
 // the declarations in fds.h for code that only includes fds.h.

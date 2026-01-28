@@ -168,6 +168,10 @@ struct db;
 struct txn;
 struct cursor;
 
+// Handle class forward declarations
+class txn_handle;
+class cursor_handle;
+
 // Unix permissions for creating files, or dummy definition for Windows
 #ifdef _MSC_VER
 typedef	int	mode_t;
@@ -611,7 +615,7 @@ typedef void assert_func(db *env, const char *msg);
 //   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
 //                      See db_set_max_readers().
 //   ENOMEM - out of memory.
-int  txn_begin(db *env, txn *parent, unsigned int flags, txn **txn);
+int  txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& txn);
 
 // Purpose: Returns the transaction's database handle.
 // Public: Returns the db associated with this transaction.
@@ -854,7 +858,7 @@ class txn_handle {
 	explicit txn_handle(txn* p) : ptr_(p) {}
 
 	friend struct txn;
-	friend int txn_begin(db *env, txn *parent, unsigned int flags, txn **txn);
+	friend int txn_begin(db *env, txn *parent, unsigned int flags, txn_handle& txn);
 
 public:
 	// Default constructor creates null handle
@@ -897,6 +901,10 @@ public:
 
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
+
+	// Internal use only: Get raw txn pointer for internal code that needs direct access
+	// This should only be used by fds internal implementation, never by user code
+	[[nodiscard]] txn* internal_ptr() const { return ptr_; }
 };
 
 // Purpose: Get items from a table.
