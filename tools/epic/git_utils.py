@@ -23,6 +23,36 @@ class CommandResult:
         return f"{self.stdout}\n{self.stderr}".strip()
 
 
+def truncate_output(
+    text: str,
+    max_lines: int = 150,
+    head_lines: int = 30,
+    tail_lines: int = 100,
+) -> str:
+    """Truncate output, keeping head and tail for error context.
+
+    Compilation errors are typically at the end, but header info (command, paths)
+    is at the start. Keep both ends, drop the middle.
+
+    Args:
+        text: The text to truncate
+        max_lines: Don't truncate if fewer than this many lines
+        head_lines: Number of lines to keep from start
+        tail_lines: Number of lines to keep from end
+
+    Returns:
+        Truncated text with indicator if lines were removed
+    """
+    lines = text.splitlines()
+    if len(lines) <= max_lines:
+        return text
+
+    removed = len(lines) - head_lines - tail_lines
+    head = lines[:head_lines]
+    tail = lines[-tail_lines:]
+    return "\n".join([*head, f"\n... [{removed} lines omitted] ...\n", *tail])
+
+
 def run_command(
     cmd: list[str],
     cwd: Path,

@@ -8,7 +8,7 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, Field
 
 from ..documents import DocumentType, write_document
-from ..git_utils import git_rollback, git_stage_and_commit, run_command
+from ..git_utils import git_rollback, git_stage_and_commit, run_command, truncate_output
 from ..schemas import (
     VerificationResult,
     get_output_format,
@@ -434,7 +434,7 @@ class ImplementationTask(BaseTask):
         self._start_phase(fix_idx)
         self.emitter.sub_phase_started(self.task.id, "fix")
         fix_start = time.time()
-        error_details = error or f"{step_name} failed (no details)"
+        error_details = truncate_output(error) if error else f"{step_name} failed (no details)"
         await self._fix(error_details, implementation_summary, solution_document, attempt)
         self.emitter.sub_phase_completed(
             self.task.id, "fix", int((time.time() - fix_start) * 1000), True
