@@ -6978,7 +6978,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-test-errors",
       "description": "Update tests/doctest/test_errors.cpp to convert freestanding function calls (txn_begin, put, cursor_open) to member function syntax on handles",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "025a9ab9-165a-49c3-ae72-4336a8950af4",
       "children": [],
       "verification_criteria": [
@@ -6993,32 +6993,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "e42566a7-e844-45c6-815d-be06878ef9e4",
+  "current_task_id": "080c76ea-2a26-4e47-936e-2a33daa09c05",
   "replan_count": 23,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 48,
-      "input_tokens": 331044,
-      "output_tokens": 9797,
+      "sessions": 49,
+      "input_tokens": 337907,
+      "output_tokens": 10017,
       "cached_tokens": 76735,
-      "cost_usd": 0.545537
+      "cost_usd": 0.5575910000000001
     },
     "sonnet": {
-      "sessions": 125,
-      "input_tokens": 5211036,
-      "output_tokens": 757099,
-      "cached_tokens": 106699031,
-      "cost_usd": 72.79211940000002
+      "sessions": 128,
+      "input_tokens": 5271118,
+      "output_tokens": 768485,
+      "cached_tokens": 108030341,
+      "cost_usd": 73.62171740000002
     },
     "opus": {
-      "sessions": 365,
-      "input_tokens": 8652910,
-      "output_tokens": 948952,
-      "cached_tokens": 123019948,
-      "cost_usd": 154.2420660000001
+      "sessions": 370,
+      "input_tokens": 8882851,
+      "output_tokens": 962065,
+      "cached_tokens": 126032111,
+      "cost_usd": 157.57263225000014
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T06:31:51.340925"
+  "updated_at": "2026-01-28T06:45:58.550899"
 }

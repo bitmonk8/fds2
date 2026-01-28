@@ -159,6 +159,7 @@
 #include <sys/types.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <cstddef>
 
 namespace fds {
 
@@ -916,6 +917,17 @@ public:
 	// This should only be used by fds internal implementation, never by user code
 	[[nodiscard]] txn* internal_ptr() const { return ptr_; }
 };
+
+// Convenience overload for txn_begin that accepts txn_handle* for parent parameter
+// Defined here after txn_handle class is complete so internal_ptr() is available
+inline int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn) {
+	return txn_begin(env, parent ? parent->internal_ptr() : static_cast<fds::txn*>(nullptr), flags, txn);
+}
+
+// Overload for nullptr to resolve ambiguity between txn* and txn_handle* overloads
+inline int txn_begin(db_handle& env, std::nullptr_t, unsigned int flags, txn_handle& txn) {
+	return txn_begin(env, static_cast<fds::txn*>(nullptr), flags, txn);
+}
 
 // Purpose: Get items from a table.
 // Public:

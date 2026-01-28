@@ -40,7 +40,7 @@ TEST_SUITE("FDS Error Conditions") {
             fds::val key = {sizeof(i), &i};
             fds::val val = {large_value.size(), large_value.data()};
 
-            rc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, 0);
+            rc = txn.put(te.dbi, &key, &val, 0);
 
             if (rc == static_cast<int>(fds::Error::MapFull)) {
                 map_full_hit = 1;
@@ -83,7 +83,7 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {oversized_key.size(), oversized_key.data()};
         fds::val val = {strlen(value), const_cast<char*>(value)};
 
-        const int putRc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, 0);
+        const int putRc = txn.put(te.dbi, &key, &val, 0);
         CHECK(putRc == static_cast<int>(fds::Error::BadValsize));
 
         txn.abort();
@@ -108,7 +108,7 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {oversized_data.size(), oversized_data.data()};
 
-        const int putRc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, 0);
+        const int putRc = txn.put(te.dbi, &key, &val, 0);
         CHECK(putRc == static_cast<int>(fds::Error::BadValsize));
 
         txn.abort();
@@ -127,7 +127,7 @@ TEST_SUITE("FDS Error Conditions") {
 
         // Create nested (child) transaction
         fds::txn_handle child_txn;
-        const int childBeginRc = fds::txn_begin(te.env, parent_txn.internal_ptr(), 0, child_txn);
+        const int childBeginRc = fds::txn_begin(te.env, &parent_txn, 0, child_txn);
         REQUIRE(childBeginRc == 0);
 
         // Attempting to commit parent while child is open should fail
@@ -162,7 +162,7 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
-        const int putRc = fds::put(read_txn.internal_ptr(), te.dbi, &key, &val, 0);
+        const int putRc = read_txn.put(te.dbi, &key, &val, 0);
         CHECK(putRc == EACCES); // EACCES is returned for write in read-only txn
 
         read_txn.abort();
@@ -183,7 +183,7 @@ TEST_SUITE("FDS Error Conditions") {
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
         fds::val val = {strlen(val_str), const_cast<char*>(val_str)};
 
-        const int putRc = fds::put(setup_txn.internal_ptr(), te.dbi, &key, &val, 0);
+        const int putRc = setup_txn.put(te.dbi, &key, &val, 0);
         REQUIRE(putRc == 0);
         const int setupCommitRc = setup_txn.commit();
         REQUIRE(setupCommitRc == 0);
@@ -194,7 +194,7 @@ TEST_SUITE("FDS Error Conditions") {
         REQUIRE(readBeginRc == 0);
 
         fds::cursor_handle cursor;
-        const int cursorOpenRc = fds::cursor_open(read_txn.internal_ptr(), te.dbi, cursor);
+        const int cursorOpenRc = read_txn.cursor_open(te.dbi, cursor);
         REQUIRE(cursorOpenRc == 0);
 
         // Reset the transaction
