@@ -6123,7 +6123,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-cursor-raw-pointer-public-api",
       "description": "Remove freestanding cursor_* function declarations from fds.h that take cursor* parameters, keeping only cursor_open with cursor_handle& output",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
       "children": [],
       "verification_criteria": [
@@ -6135,7 +6135,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T01:12:34.765908",
-      "updated_at": "2026-01-28T01:12:34.765909"
+      "updated_at": "2026-01-28T01:38:59.089857"
     },
     "02149552-e144-4b5f-8233-5a8f37414932": {
       "id": "02149552-e144-4b5f-8233-5a8f37414932",
@@ -6314,5 +6314,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T01:38:58.782158"
+  "updated_at": "2026-01-28T01:38:59.089861"
 }
