@@ -5698,7 +5698,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-transactions",
       "description": "Update tests/doctest/transactions.cpp touse handle types and member function syntax",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "fc43125c-dbe3-4c44-abbd-7c94928501df",
       "children": [],
       "verification_criteria": [
@@ -5708,7 +5708,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199250",
-      "updated_at": "2026-01-28T00:14:11.199251"
+      "updated_at": "2026-01-28T04:03:03.231176"
     },
     "f241e410-c481-4e35-972a-a75bd364c93b": {
       "id": "f241e410-c481-4e35-972a-a75bd364c93b",
@@ -6470,5 +6470,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T04:03:02.882850"
+  "updated_at": "2026-01-28T04:03:03.231179"
 }
