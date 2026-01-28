@@ -34,7 +34,7 @@ TEST_SUITE("FDS Write Flags") {
         fds::val val = {data_size, nullptr}; // Data pointer is nullptr, size specifies reservation
 
         // WriteFlags::Reserve returns a pointer to the reserved space
-        rc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = txn.put(te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         REQUIRE(val.mv_data != nullptr);
         CHECK(val.mv_size == data_size);
@@ -51,7 +51,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         fds::val read_val{};
-        rc = fds::get(txn.internal_ptr(), te.dbi, &key, &read_val);
+        rc = txn.get(te.dbi, &key, &read_val);
         CHECK(rc == 0);
         CHECK(read_val.mv_size == data_size);
 
@@ -117,7 +117,7 @@ TEST_SUITE("FDS Write Flags") {
             fds::val key = {strlen(k), const_cast<char*>(k)};
             fds::val val = {strlen(value), const_cast<char*>(value)};
 
-            rc = fds::put(txn.internal_ptr(), te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Append));
+            rc = txn.put(te.dbi, &key, &val, static_cast<unsigned>(fds::WriteFlags::Append));
             CHECK(rc == 0);
         }
 
@@ -129,7 +129,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         fds::stat stat{};
-        const int statRc = fds::table_stat(txn.internal_ptr(), te.dbi, &stat);
+        const int statRc = txn.table_stat(te.dbi, &stat);
         REQUIRE(statRc == 0);
         CHECK(stat.ms_entries == 5);
 
@@ -151,7 +151,7 @@ TEST_SUITE("FDS Write Flags") {
         fds::val k1 = {strlen(key1), const_cast<char*>(key1)};
         fds::val v1 = {strlen(value), const_cast<char*>(value)};
 
-        rc = fds::put(txn.internal_ptr(), te.dbi, &k1, &v1, static_cast<unsigned>(fds::WriteFlags::Append));
+        rc = txn.put(te.dbi, &k1, &v1, static_cast<unsigned>(fds::WriteFlags::Append));
         REQUIRE(rc == 0);
 
         // Now try to append a key that sorts before the previous one
@@ -159,7 +159,7 @@ TEST_SUITE("FDS Write Flags") {
         fds::val k2 = {strlen(key2), const_cast<char*>(key2)};
         fds::val v2 = {strlen(value), const_cast<char*>(value)};
 
-        rc = fds::put(txn.internal_ptr(), te.dbi, &k2, &v2, static_cast<unsigned>(fds::WriteFlags::Append));
+        rc = txn.put(te.dbi, &k2, &v2, static_cast<unsigned>(fds::WriteFlags::Append));
         CHECK(rc == static_cast<int>(fds::Error::KeyExist)); // Returns KeyExist when append order violated
 
         txn.abort();
@@ -182,7 +182,7 @@ TEST_SUITE("FDS Write Flags") {
             fds::val k = {strlen(key), const_cast<char*>(key)};
             fds::val val = {strlen(v), const_cast<char*>(v)};
 
-            rc = fds::put(txn.internal_ptr(), te.dbi, &k, &val, static_cast<unsigned>(fds::WriteFlags::AppendDup));
+            rc = txn.put(te.dbi, &k, &val, static_cast<unsigned>(fds::WriteFlags::AppendDup));
             CHECK(rc == 0);
         }
 
@@ -227,14 +227,14 @@ TEST_SUITE("FDS Write Flags") {
         fds::val k = {strlen(key), const_cast<char*>(key)};
         fds::val v1 = {strlen(val1), const_cast<char*>(val1)};
 
-        rc = fds::put(txn.internal_ptr(), te.dbi, &k, &v1, static_cast<unsigned>(fds::WriteFlags::AppendDup));
+        rc = txn.put(te.dbi, &k, &v1, static_cast<unsigned>(fds::WriteFlags::AppendDup));
         REQUIRE(rc == 0);
 
         // Try to append a value that sorts before
         const char* val2 = "aaa"; // "aaa" < "bbb"
         fds::val v2 = {strlen(val2), const_cast<char*>(val2)};
 
-        rc = fds::put(txn.internal_ptr(), te.dbi, &k, &v2, static_cast<unsigned>(fds::WriteFlags::AppendDup));
+        rc = txn.put(te.dbi, &k, &v2, static_cast<unsigned>(fds::WriteFlags::AppendDup));
         CHECK(rc == static_cast<int>(fds::Error::KeyExist)); // Returns KeyExist when append order violated
 
         txn.abort();
@@ -262,7 +262,7 @@ TEST_SUITE("FDS Write Flags") {
             fds::val k = {strlen(e[0]), const_cast<char*>(e[0])};
             fds::val v = {strlen(e[1]), const_cast<char*>(e[1])};
 
-            rc = fds::put(txn.internal_ptr(), te.dbi, &k, &v, static_cast<unsigned>(fds::WriteFlags::Append));
+            rc = txn.put(te.dbi, &k, &v, static_cast<unsigned>(fds::WriteFlags::Append));
             CHECK(rc == 0);
         }
 
@@ -274,7 +274,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         fds::stat stat{};
-        const int statRc = fds::table_stat(txn.internal_ptr(), te.dbi, &stat);
+        const int statRc = txn.table_stat(te.dbi, &stat);
         REQUIRE(statRc == 0);
         CHECK(stat.ms_entries == 3);
 
@@ -451,7 +451,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         fds::stat stat{};
-        const int statRc = fds::table_stat(txn.internal_ptr(), te.dbi, &stat);
+        const int statRc = txn.table_stat(te.dbi, &stat);
         REQUIRE(statRc == 0);
         CHECK(stat.ms_entries == 30); // 3 keys * 10 items each
 
@@ -472,13 +472,13 @@ TEST_SUITE("FDS Write Flags") {
 
         // First write
         fds::val val1 = {10, nullptr};
-        rc = fds::put(txn.internal_ptr(), te.dbi, &key, &val1, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = txn.put(te.dbi, &key, &val1, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         memset(val1.mv_data, '1', 10);
 
         // Update with same size using Reserve
         fds::val val2 = {10, nullptr};
-        rc = fds::put(txn.internal_ptr(), te.dbi, &key, &val2, static_cast<unsigned>(fds::WriteFlags::Reserve));
+        rc = txn.put(te.dbi, &key, &val2, static_cast<unsigned>(fds::WriteFlags::Reserve));
         REQUIRE(rc == 0);
         memset(val2.mv_data, '2', 10);
 
@@ -490,7 +490,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         fds::val read_val{};
-        rc = fds::get(txn.internal_ptr(), te.dbi, &key, &read_val);
+        rc = txn.get(te.dbi, &key, &read_val);
         CHECK(rc == 0);
 
         const char* const ptr = static_cast<const char*>(read_val.mv_data);
