@@ -1070,7 +1070,7 @@ public:
 	int renew(internal::txn* t);
 	// Convenience overload that accepts txn_handle&
 	int renew(txn_handle& t) { return renew(t.ptr_); }
-	internal::txn* get_txn();
+	txn_handle get_txn();
 	tid get_tid();
 
 	// Comparison operators

@@ -68,9 +68,9 @@ int cursor_handle::renew(internal::txn* t) {
 	return ptr_->renew(t);
 }
 
-internal::txn* cursor_handle::get_txn() {
-	if (!ptr_) return nullptr;
-	return ptr_->get_txn();
+txn_handle cursor_handle::get_txn() {
+	if (!ptr_) return txn_handle();
+	return txn_handle(ptr_->get_txn());
 }
 
 tid cursor_handle::get_tid() {

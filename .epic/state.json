@@ -1549,7 +1549,7 @@
       "type": "IMPLEMENTATION",
       "name": "change-get-txn-return-type",
       "description": "Change cursor_handle::get_txn() to return txn_handle instead of internal::txn*. Update the implementation to construct and return a txn_handle wrapping the internal pointer.",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
       "children": [],
       "verification_criteria": [
@@ -1601,32 +1601,32 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "ebfd9243-2ddc-4a24-981c-c9bb734ee04d",
+  "current_task_id": "459a94f7-d50f-4fe9-983d-05705f9c6647",
   "replan_count": 5,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 11,
-      "input_tokens": 71886,
-      "output_tokens": 2957,
+      "sessions": 12,
+      "input_tokens": 78780,
+      "output_tokens": 3218,
       "cached_tokens": 94566,
-      "cost_usd": 0.1554506
+      "cost_usd": 0.1656366
     },
     "sonnet": {
-      "sessions": 25,
-      "input_tokens": 952546,
-      "output_tokens": 123783,
-      "cached_tokens": 14595594,
-      "cost_usd": 10.932311450000002
+      "sessions": 27,
+      "input_tokens": 1005681,
+      "output_tokens": 130570,
+      "cached_tokens": 15461114,
+      "cost_usd": 11.513106950000003
     },
     "opus": {
-      "sessions": 49,
-      "input_tokens": 1061959,
-      "output_tokens": 138102,
-      "cached_tokens": 21393569,
-      "cost_usd": 21.424929250000005
+      "sessions": 50,
+      "input_tokens": 1125491,
+      "output_tokens": 140515,
+      "cached_tokens": 22073487,
+      "cost_usd": 22.217212500000006
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:48:09.254489"
+  "updated_at": "2026-01-29T00:53:31.769964"
 }
