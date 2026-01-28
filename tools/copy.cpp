@@ -21,7 +21,6 @@
 #include <cstdlib>
 #include <csignal>
 #include "fds.h"
-#include "env.h"
 
 static void
 sighandle(int /*sig*/)
