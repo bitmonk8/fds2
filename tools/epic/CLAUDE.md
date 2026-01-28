@@ -2,6 +2,8 @@
 
 Python orchestration tool for large tasks using Claude Code.
 
+**See `tools/epic/README.md`** for comprehensive documentation on usage, purpose, and features.
+
 ## Checking Code Quality
 
 When modifying epic source files, run these checks before committing:
