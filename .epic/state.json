@@ -6902,7 +6902,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-test-comparison",
       "description": "Update tests/doctest/test_comparison.cpp to convert freestanding function calls with .internal_ptr() to member function syntax on handles",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
       "children": [],
       "verification_criteria": [
@@ -6917,32 +6917,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "7f639e0d-ac8d-4a07-b8bb-859ebf2e0ebd",
+  "current_task_id": "de7ac57f-1e2e-45dd-b26b-88908bd7e4fa",
   "replan_count": 21,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 46,
-      "input_tokens": 317315,
-      "output_tokens": 9460,
+      "sessions": 47,
+      "input_tokens": 324515,
+      "output_tokens": 9693,
       "cached_tokens": 76735,
-      "cost_usd": 0.5271220000000001
+      "cost_usd": 0.536989
     },
     "sonnet": {
-      "sessions": 117,
-      "input_tokens": 5087934,
-      "output_tokens": 737273,
-      "cached_tokens": 104483397,
-      "cost_usd": 71.26224845000003
+      "sessions": 120,
+      "input_tokens": 5159145,
+      "output_tokens": 750004,
+      "cached_tokens": 105764236,
+      "cost_usd": 72.13222065000002
     },
     "opus": {
-      "sessions": 266,
-      "input_tokens": 8342050,
-      "output_tokens": 886258,
-      "cached_tokens": 114803148,
-      "cost_usd": 145.68383425000002
+      "sessions": 267,
+      "input_tokens": 8363014,
+      "output_tokens": 888786,
+      "cached_tokens": 115108709,
+      "cost_usd": 146.03981925000002
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T05:39:14.063098"
+  "updated_at": "2026-01-28T05:47:05.053147"
 }
