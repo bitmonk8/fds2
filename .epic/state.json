@@ -866,17 +866,17 @@
       "type": "EXPLORE",
       "name": "explore-test-internal-includes",
       "description": "Identify which test files include internal headers (env.h, txn.h, cursor.h, internal.h) and need refactoring to use only public API.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
         "List of specific test files including internal headers",
         "For each file, identify what internal access needs refactoring"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-28T23:56:53.833444",
-      "updated_at": "2026-01-29T00:17:31.460270"
+      "updated_at": "2026-01-29T00:34:21.260073"
     },
     "27da2e72-14ad-4f03-80de-a7e777609c5b": {
       "id": "27da2e72-14ad-4f03-80de-a7e777609c5b",
@@ -1255,7 +1255,7 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "f86e7b1a-15dc-4427-8647-4cab0df4a762",
+  "current_task_id": "3c44c2fd-975a-4d3e-9af5-7300e3fd9179",
   "replan_count": 4,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
@@ -1267,11 +1267,11 @@
       "cost_usd": 0.1364916
     },
     "sonnet": {
-      "sessions": 19,
-      "input_tokens": 830635,
-      "output_tokens": 103319,
-      "cached_tokens": 12396701,
-      "cost_usd": 9.441767800000001
+      "sessions": 21,
+      "input_tokens": 877629,
+      "output_tokens": 108401,
+      "cached_tokens": 13177903,
+      "cost_usd": 9.9509614
     },
     "opus": {
       "sessions": 44,
@@ -1282,5 +1282,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:31:20.115658"
+  "updated_at": "2026-01-29T00:34:21.260076"
 }
