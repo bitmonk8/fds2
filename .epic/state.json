@@ -1636,6 +1636,7 @@
       "parent_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
       "children": [
         "2f168bd5-9c5a-47a9-b258-0e26613e894c",
+        "62594e43-988a-4f77-98d3-2c7fdca1b66e",
         "7cd44540-2c04-405a-a5eb-4aa7738e28e6",
         "d60a6a5f-b05b-4be5-8b0b-7b66aa53e19a"
       ],
@@ -6990,11 +6991,112 @@
       "retry_count": 0,
       "created_at": "2026-01-28T06:31:51.340815",
       "updated_at": "2026-01-28T06:45:58.918110"
+    },
+    "62594e43-988a-4f77-98d3-2c7fdca1b66e": {
+      "id": "62594e43-988a-4f77-98d3-2c7fdca1b66e",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T07:25:40.136737",
+      "updated_at": "2026-01-28T07:27:00.353350",
+      "verification_attempts": 2,
+      "replan_history": [
+        {
+          "assessment": "The cursor freestanding function removal from fds.h is complete. The current RUNNING plan task must be preserved, and the remaining txn_* and db_* freestanding function declarations need to be removed from fds.h.",
+          "scope": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
+          "planned_children": [
+            {
+              "name": "remove-cursor-freestanding-public",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
+              "verification_criteria": [
+                "No freestanding cursor_* functions except cursor_open in fds.h",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "remove-txn-freestanding-public",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding txn_* function declarations from fds.h except txn_begin",
+              "verification_criteria": [
+                "No freestanding txn_* functions except txn_begin in fds.h",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "remove-db-freestanding-public",
+              "type": "IMPLEMENTATION",
+              "description": "Remove freestanding db_* function declarations from fds.h except db_create",
+              "verification_criteria": [
+                "No freestanding db_* functions except db_create in fds.h",
+                "No raw pointer usage for opaque types in public API except forward declarations and private handle members",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The RUNNING plan task must be preserved per rule 3 (preserve non-PENDING tasks). The cursor removal is complete and the findings indicate no blockers - tools/mplay.cpp already uses internal functions directly. The remaining txn and db removal tasks should proceed as planned since all call sites have been migrated to handle-based member function syntax."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The cursor freestanding function removal from fds.h is complete. The next step is to remove the remaining freestanding txn_* and db_* function declarations from fds.h. The previous implementation task discovered that tools/mplay.cpp parses function names from logs but already uses internal functions directly, so no special handling is needed.",
+        "scope": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
+        "planned_children": [
+          {
+            "name": "remove-cursor-freestanding-public",
+            "type": "IMPLEMENTATION",
+            "description": "Remove freestanding cursor_* function declarations from fds.h except cursor_open",
+            "verification_criteria": [
+              "No freestanding cursor_* functions except cursor_open in fds.h",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "remove-txn-freestanding-public",
+            "type": "IMPLEMENTATION",
+            "description": "Remove freestanding txn_* function declarations from fds.h except txn_begin",
+            "verification_criteria": [
+              "No freestanding txn_* functions except txn_begin in fds.h",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "remove-db-freestanding-public",
+            "type": "IMPLEMENTATION",
+            "description": "Remove freestanding db_* function declarations from fds.h except db_create",
+            "verification_criteria": [
+              "No freestanding db_* functions except db_create in fds.h",
+              "No raw pointer usage for opaque types in public API except forward declarations and private handle members",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "The cursor removal task is complete with no blocking findings. The remaining two tasks (txn and db freestanding removal) should proceed as originally planned since all call sites have been migrated to handle-based member function syntax. The plan task between cursor and txn removal is removed as the findings do not indicate any blockers requiring replanning."
+      },
+      "last_rejection_reason": "The plan omits `plan-implementation-findings` which has status RUNNING in the current tree. Criterion 3 requires that all COMPLETED, FAILED, and RUNNING tasks must appear in planned_children unchanged. The proposed plan only includes 3 tasks and is missing the RUNNING plan task that currently exists under the scope. The plan must include this task to preserve non-PENDING state.\nCurrent tree under scope has 4 children: remove-cursor-freestanding-public (COMPLETED), plan-implementation-findings (RUNNING), remove-txn-freestanding-public (PENDING), remove-db-freestanding-public (PENDING). Proposed plan only has 3 children and omits the RUNNING task."
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "2f168bd5-9c5a-47a9-b258-0e26613e894c",
-  "replan_count": 23,
+  "current_task_id": "62594e43-988a-4f77-98d3-2c7fdca1b66e",
+  "replan_count": 24,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
@@ -7012,13 +7114,13 @@
       "cost_usd": 78.68127885000003
     },
     "opus": {
-      "sessions": 375,
-      "input_tokens": 9078948,
-      "output_tokens": 978890,
-      "cached_tokens": 127934885,
-      "cost_usd": 160.19217000000015
+      "sessions": 380,
+      "input_tokens": 9209319,
+      "output_tokens": 981757,
+      "cached_tokens": 128062433,
+      "cost_usd": 161.19280275000014
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:25:39.902483"
+  "updated_at": "2026-01-28T07:27:00.353353"
 }
