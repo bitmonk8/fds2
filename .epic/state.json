@@ -15,6 +15,13 @@
         "66f80e95-2fa5-4e0d-a3cf-ed291313b0c6",
         "9120da72-bcf6-4248-b387-98dc0b3bb05a",
         "140d57de-8ff5-47c7-be64-3765c2d5269e",
+        "bfb9e6bb-5d09-4c51-a3de-f770e17c1476",
+        "b0541e1f-6a72-439b-b0f5-bc18e717adc1",
+        "720a81d1-7990-4697-89e7-972ce85c23e4",
+        "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
+        "93ad0184-bdc6-4430-9791-4200e04ea97d",
+        "70c709ce-e3e0-4e1e-9cd5-1e0425b73c54",
+        "0cc61534-d4b8-48d3-9204-dbf4ce0c8c4e",
         "442a6aa5-ba14-467b-bb92-9b7925a41391"
       ],
       "verification_criteria": [],
@@ -79,14 +86,329 @@
       "type": "PLAN",
       "name": "plan-initial",
       "description": "Plan (after discovery)",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [],
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:38:31.313773",
-      "updated_at": "2026-01-28T22:38:31.313774"
+      "updated_at": "2026-01-28T22:50:46.806641",
+      "verification_attempts": 4,
+      "replan_history": [
+        {
+          "assessment": "Discovery phase is complete with all three opaque types (db, txn, cursor) identified. The EXPLORE findings already documented that test_basic.cpp includes internal headers (env.h), so test refactoring scope is known. Implementation tasks need to migrate types, update assert_func, fix documentation, add anonymous namespaces, and refactor tests in a single atomic task.",
+          "scope": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+          "planned_children": [
+            {
+              "name": "explore-codebase",
+              "type": "EXPLORE",
+              "description": "Explore codebase structure and identify relevant files",
+              "verification_criteria": [
+                "Relevant files identified",
+                "Existing patterns documented"
+              ],
+              "children": []
+            },
+            {
+              "name": "research",
+              "type": "RESEARCH",
+              "description": "Research external documentation and best practices",
+              "verification_criteria": [
+                "Relevant documentation gathered",
+                "Best practices identified"
+              ],
+              "children": []
+            },
+            {
+              "name": "design",
+              "type": "DESIGN",
+              "description": "Synthesize findings into implementation approach",
+              "verification_criteria": [
+                "Approach is sound",
+                "Implementation tasks are clear"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-initial",
+              "type": "PLAN",
+              "description": "Plan (after discovery)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-db-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
+              "verification_criteria": [
+                "db forward declaration is in fds::internal namespace in fds.h",
+                "db struct is defined in fds::internal namespace in env.h",
+                "db_handle uses internal::db* for private member",
+                "All .cpp files compile with fds::internal::db references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "migrate-txn-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "txn forward declaration is in fds::internal namespace in fds.h",
+                "txn struct is defined in fds::internal namespace in txn.h",
+                "txn_handle uses internal::txn* for private member",
+                "All .cpp files compile with fds::internal::txn references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "migrate-cursor-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "cursor forward declaration is in fds::internal namespace in fds.h",
+                "cursor struct is defined in fds::internal namespace in cursor.h",
+                "cursor_handle uses internal::cursor* for private member",
+                "All .cpp files compile with fds::internal::cursor references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "update-assert-func-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
+              "verification_criteria": [
+                "assert_func typedef uses db_handle parameter",
+                "set_assert method signature uses the new typedef",
+                "Assert callback invocations construct db_handle from internal pointer",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "update-public-documentation",
+              "type": "IMPLEMENTATION",
+              "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
+              "verification_criteria": [
+                "No @param/@return/@brief tags reference raw opaque types",
+                "All documentation references handle types only",
+                "No internal namespace details exposed in public documentation"
+              ],
+              "children": []
+            },
+            {
+              "name": "add-anonymous-namespaces-cpp",
+              "type": "IMPLEMENTATION",
+              "description": "Wrap file-local helper functions and variables in anonymous namespaces in .cpp files where they are not already properly encapsulated.",
+              "verification_criteria": [
+                "File-local helpers are in anonymous namespaces",
+                "No new symbols exported unnecessarily",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "refactor-tests-to-public-api",
+              "type": "IMPLEMENTATION",
+              "description": "Refactor tests that include internal headers (test_basic.cpp includes env.h per EXPLORE findings) to use only public API. Remove internal header includes from tests and update test code to use handle types and public functions instead of accessing internal structs directly.",
+              "verification_criteria": [
+                "No test files include internal headers (env.h, txn.h, cursor.h, internal.h)",
+                "All tests use only public API from fds.h",
+                "No tests use fds::internal:: symbols",
+                "Code compiles and all tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "final-verification",
+              "type": "VERIFY",
+              "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+              "verification_criteria": [
+                "All success criteria from REQUIREMENTS.md are satisfied",
+                "No unnecessary code changes beyond what requirements specify",
+                "All tests pass",
+                "Build succeeds",
+                "Lint passes"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The EXPLORE findings already documented that test_basic.cpp includes env.h, so test refactoring scope is known\u2014no additional exploration needed. Replaced the test-suite-refactoring GROUP with a single concrete IMPLEMENTATION task (refactor-tests-to-public-api) that refactors tests based on the known findings. Removed the redundant verify-encapsulation-complete task since final-verification covers all success criteria."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "Discovery phase is complete. The EXPLORE findings document that only db, txn, and cursor opaque types exist in the codebase (lines 168-170 of fds.h). The requirements mention table, transaction, index, and blob but these don't exist as opaque types in the current implementation - transaction maps to txn, and table/index/blob are not separate opaque types. The plan must atomically migrate the three existing opaque types, update assert_func, refactor documentation, add anonymous namespaces, and handle test suite refactoring.",
+        "scope": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+        "planned_children": [
+          {
+            "name": "explore-codebase",
+            "type": "EXPLORE",
+            "description": "Explore codebase structure and identify relevant files",
+            "verification_criteria": [
+              "Relevant files identified",
+              "Existing patterns documented"
+            ],
+            "children": []
+          },
+          {
+            "name": "research",
+            "type": "RESEARCH",
+            "description": "Research external documentation and best practices",
+            "verification_criteria": [
+              "Relevant documentation gathered",
+              "Best practices identified"
+            ],
+            "children": []
+          },
+          {
+            "name": "design",
+            "type": "DESIGN",
+            "description": "Synthesize findings into implementation approach",
+            "verification_criteria": [
+              "Approach is sound",
+              "Implementation tasks are clear"
+            ],
+            "children": []
+          },
+          {
+            "name": "plan-initial",
+            "type": "PLAN",
+            "description": "Plan (after discovery)",
+            "verification_criteria": [],
+            "children": []
+          },
+          {
+            "name": "migrate-db-type-to-internal",
+            "type": "IMPLEMENTATION",
+            "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
+            "verification_criteria": [
+              "db forward declaration is in fds::internal namespace in fds.h",
+              "db struct is defined in fds::internal namespace in env.h",
+              "db_handle uses internal::db* for private member",
+              "All .cpp files compile with fds::internal::db references",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "migrate-txn-type-to-internal",
+            "type": "IMPLEMENTATION",
+            "description": "Atomically migrate txn type (called 'transaction' in requirements) to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
+            "verification_criteria": [
+              "txn forward declaration is in fds::internal namespace in fds.h",
+              "txn struct is defined in fds::internal namespace in txn.h",
+              "txn_handle uses internal::txn* for private member",
+              "All .cpp files compile with fds::internal::txn references",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "migrate-cursor-type-to-internal",
+            "type": "IMPLEMENTATION",
+            "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
+            "verification_criteria": [
+              "cursor forward declaration is in fds::internal namespace in fds.h",
+              "cursor struct is defined in fds::internal namespace in cursor.h",
+              "cursor_handle uses internal::cursor* for private member",
+              "All .cpp files compile with fds::internal::cursor references",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "update-assert-func-to-handle",
+            "type": "IMPLEMENTATION",
+            "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
+            "verification_criteria": [
+              "assert_func typedef uses db_handle parameter",
+              "set_assert method signature uses the new typedef",
+              "Assert callback invocations construct db_handle from internal pointer",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "update-public-documentation",
+            "type": "IMPLEMENTATION",
+            "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
+            "verification_criteria": [
+              "No @param/@return/@brief tags reference raw opaque types",
+              "All documentation references handle types only",
+              "No internal namespace details exposed in public documentation"
+            ],
+            "children": []
+          },
+          {
+            "name": "add-anonymous-namespaces-cpp",
+            "type": "IMPLEMENTATION",
+            "description": "Wrap file-local helper functions and variables in anonymous namespaces in .cpp files where they are not already properly encapsulated.",
+            "verification_criteria": [
+              "File-local helpers are in anonymous namespaces",
+              "No new symbols exported unnecessarily",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "test-suite-refactoring",
+            "type": "GROUP",
+            "description": "Ensure tests use only public API or move internal-dependent tests into library",
+            "verification_criteria": [],
+            "children": [
+              {
+                "name": "audit-test-internal-usage",
+                "type": "EXPLORE",
+                "description": "Identify all tests that include internal headers or use fds::internal symbols directly.",
+                "verification_criteria": [
+                  "List of tests using internal headers documented",
+                  "Internal symbol usage patterns identified"
+                ],
+                "children": []
+              },
+              {
+                "name": "plan-test-refactoring",
+                "type": "PLAN",
+                "description": "Plan test refactoring based on audit findings",
+                "verification_criteria": [],
+                "children": []
+              }
+            ]
+          },
+          {
+            "name": "verify-encapsulation-complete",
+            "type": "VERIFY",
+            "description": "Intermediate verification that all namespace changes are complete and consistent before final verification.",
+            "verification_criteria": [
+              "grep -r 'namespace fds {' fds.h shows no opaque type declarations in fds namespace",
+              "All forward declarations of opaque types are in fds::internal namespace",
+              "grep 'assert_func' fds.h shows db_handle usage",
+              "No raw opaque pointers in public API signatures outside fds::internal context",
+              "Build succeeds",
+              "All tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "final-verification",
+            "type": "VERIFY",
+            "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+            "verification_criteria": [
+              "All success criteria from REQUIREMENTS.md are satisfied",
+              "No unnecessary code changes beyond what requirements specify",
+              "All tests pass",
+              "Build succeeds",
+              "Lint passes"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "The EXPLORE findings (lines 168-170 of fds.h) confirm only three opaque types exist: db, txn, and cursor. The requirements mention table/index/blob but these are not separate opaque types in the codebase - they are accessed through handles or don't exist as distinct types. The requirement's 'transaction' maps to the codebase's 'txn'. Each type migration is atomic to ensure compilability. The test-suite-refactoring GROUP contains EXPLORE followed by PLAN per rule 18. The plan-initial task is preserved as RUNNING."
+      },
+      "last_rejection_reason": "The plan violates criterion 15 (Progress requirement) and criterion 16 (No premature delegation). The `test-suite-refactoring` GROUP contains only EXPLORE and PLAN tasks with no IMPLEMENTATION tasks - it creates more planning rather than delivering work. If the discovery phase is complete (as stated in the assessment), the plan should include actual test refactoring IMPLEMENTATION tasks based on the findings. The GROUP essentially punts all test-related work to a future planning cycle.\n\nAdditionally, per the stated discovery findings (\"only db, txn, and cursor opaque types exist\"), the current EXPLORE findings should already document which tests use internal APIs. The plan should either: (1) include concrete IMPLEMENTATION tasks for test refactoring based on those findings, or (2) merge the test audit into a single IMPLEMENTATION task that audits and fixes in one atomic change if the scope is small.\n\nTo fix: Replace the `test-suite-refactoring` GROUP with either concrete IMPLEMENTATION tasks for test refactoring, or a single IMPLEMENTATION task that handles the (presumably small) test cleanup needed.\nKey violations:\n- test-suite-refactoring GROUP defers to PLAN without implementation\n- Discovery phase claimed complete but test work still needs exploration\n- verify-encapsulation-complete may be redundant (minor concern)"
     },
     "442a6aa5-ba14-467b-bb92-9b7925a41391": {
       "id": "442a6aa5-ba14-467b-bb92-9b7925a41391",
@@ -106,12 +428,146 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T22:38:31.313777",
-      "updated_at": "2026-01-28T22:38:31.313778"
+      "updated_at": "2026-01-28T22:50:46.806572"
+    },
+    "bfb9e6bb-5d09-4c51-a3de-f770e17c1476": {
+      "id": "bfb9e6bb-5d09-4c51-a3de-f770e17c1476",
+      "type": "IMPLEMENTATION",
+      "name": "migrate-db-type-to-internal",
+      "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "db forward declaration is in fds::internal namespace in fds.h",
+        "db struct is defined in fds::internal namespace in env.h",
+        "db_handle uses internal::db* for private member",
+        "All .cpp files compile with fds::internal::db references",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806410",
+      "updated_at": "2026-01-28T22:50:46.806412"
+    },
+    "b0541e1f-6a72-439b-b0f5-bc18e717adc1": {
+      "id": "b0541e1f-6a72-439b-b0f5-bc18e717adc1",
+      "type": "IMPLEMENTATION",
+      "name": "migrate-txn-type-to-internal",
+      "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "txn forward declaration is in fds::internal namespace in fds.h",
+        "txn struct is defined in fds::internal namespace in txn.h",
+        "txn_handle uses internal::txn* for private member",
+        "All .cpp files compile with fds::internal::txn references",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806469",
+      "updated_at": "2026-01-28T22:50:46.806470"
+    },
+    "720a81d1-7990-4697-89e7-972ce85c23e4": {
+      "id": "720a81d1-7990-4697-89e7-972ce85c23e4",
+      "type": "IMPLEMENTATION",
+      "name": "migrate-cursor-type-to-internal",
+      "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "cursor forward declaration is in fds::internal namespace in fds.h",
+        "cursor struct is defined in fds::internal namespace in cursor.h",
+        "cursor_handle uses internal::cursor* for private member",
+        "All .cpp files compile with fds::internal::cursor references",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806493",
+      "updated_at": "2026-01-28T22:50:46.806494"
+    },
+    "d17e1da6-75b1-4770-adf1-e68a5d2b87e1": {
+      "id": "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
+      "type": "IMPLEMENTATION",
+      "name": "update-assert-func-to-handle",
+      "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "assert_func typedef uses db_handle parameter",
+        "set_assert method signature uses the new typedef",
+        "Assert callback invocations construct db_handle from internal pointer",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806510",
+      "updated_at": "2026-01-28T22:50:46.806511"
+    },
+    "93ad0184-bdc6-4430-9791-4200e04ea97d": {
+      "id": "93ad0184-bdc6-4430-9791-4200e04ea97d",
+      "type": "IMPLEMENTATION",
+      "name": "update-public-documentation",
+      "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "No @param/@return/@brief tags reference raw opaque types",
+        "All documentation references handle types only",
+        "No internal namespace details exposed in public documentation"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806526",
+      "updated_at": "2026-01-28T22:50:46.806526"
+    },
+    "70c709ce-e3e0-4e1e-9cd5-1e0425b73c54": {
+      "id": "70c709ce-e3e0-4e1e-9cd5-1e0425b73c54",
+      "type": "IMPLEMENTATION",
+      "name": "add-anonymous-namespaces-cpp",
+      "description": "Wrap file-local helper functions and variables in anonymous namespaces in .cpp files where they are not already properly encapsulated.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "File-local helpers are in anonymous namespaces",
+        "No new symbols exported unnecessarily",
+        "Code compiles and tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806541",
+      "updated_at": "2026-01-28T22:50:46.806542"
+    },
+    "0cc61534-d4b8-48d3-9204-dbf4ce0c8c4e": {
+      "id": "0cc61534-d4b8-48d3-9204-dbf4ce0c8c4e",
+      "type": "IMPLEMENTATION",
+      "name": "refactor-tests-to-public-api",
+      "description": "Refactor tests that include internal headers (test_basic.cpp includes env.h per EXPLORE findings) to use only public API. Remove internal header includes from tests and update test code to use handle types and public functions instead of accessing internal structs directly.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "No test files include internal headers (env.h, txn.h, cursor.h, internal.h)",
+        "All tests use only public API from fds.h",
+        "No tests use fds::internal:: symbols",
+        "Code compiles and all tests pass"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:50:46.806557",
+      "updated_at": "2026-01-28T22:50:46.806558"
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "9120da72-bcf6-4248-b387-98dc0b3bb05a",
-  "replan_count": 0,
+  "current_task_id": "140d57de-8ff5-47c7-be64-3765c2d5269e",
+  "replan_count": 1,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
@@ -129,13 +585,13 @@
       "cost_usd": 0.7353113499999999
     },
     "opus": {
-      "sessions": 4,
-      "input_tokens": 35743,
-      "output_tokens": 7280,
-      "cached_tokens": 38172,
-      "cost_usd": 0.46014725
+      "sessions": 13,
+      "input_tokens": 150080,
+      "output_tokens": 21637,
+      "cached_tokens": 190717,
+      "cost_usd": 1.7038324999999999
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-28T22:46:07.391984"
+  "updated_at": "2026-01-28T22:50:46.806643"
 }
