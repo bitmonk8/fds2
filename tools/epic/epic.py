@@ -205,18 +205,21 @@ def main() -> int:
 
     # Index the log and print summary
     log_path = get_current_log_path()
+    index_path: Path | None = None
     if log_path:
         from epic.index_log import index_and_summarize
 
-        summary = index_and_summarize(log_path)
+        summary, index_path = index_and_summarize(log_path)
         if summary:
             print(f"\n{summary}")
 
     # Check for fatal error after TUI exits
     if app.fatal_error:
         print(f"\nepic: fatal error: {app.fatal_error.message}", file=sys.stderr)
-        if app.fatal_error.log_path:
-            print(f"See log for details: {app.fatal_error.log_path}", file=sys.stderr)
+        # Show index path if available (preferred), otherwise fall back to log path
+        details_path = index_path or app.fatal_error.log_path
+        if details_path:
+            print(f"See details: {details_path}", file=sys.stderr)
         return 1
 
     return 0

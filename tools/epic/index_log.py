@@ -210,8 +210,13 @@ def parse_log(log_path: Path) -> LogIndex:
     return index
 
 
-def format_summary(index: LogIndex) -> str:
-    """Format just the summary section as plain text for CLI output."""
+def format_summary(index: LogIndex, index_path: Path | None = None) -> str:
+    """Format just the summary section as plain text for CLI output.
+
+    Args:
+        index: The parsed log index
+        index_path: Path to the index file (shown instead of log file if provided)
+    """
     completed = sum(1 for t in index.tasks if t.event == "COMPLETED")
     failed = sum(1 for t in index.tasks if t.event == "FAILED")
     started = sum(1 for t in index.tasks if t.event == "START")
@@ -220,7 +225,11 @@ def format_summary(index: LogIndex) -> str:
     total_output = sum(c.output_tokens or 0 for c in index.claude_calls)
 
     lines = []
-    lines.append(f"Log: {index.log_file}")
+    # Show index path if provided, otherwise fall back to log file name
+    if index_path:
+        lines.append(f"Index: {index_path}")
+    else:
+        lines.append(f"Log: {index.log_file}")
     lines.append(f"  Lines: {index.total_lines:,}")
     lines.append(f"  Tasks: {started} started, {completed} completed, {failed} failed")
     lines.append(
@@ -231,12 +240,20 @@ def format_summary(index: LogIndex) -> str:
     return "\n".join(lines)
 
 
-def format_index(index: LogIndex) -> str:
-    """Format the index as markdown."""
+def format_index(index: LogIndex, log_path: Path | None = None) -> str:
+    """Format the index as markdown.
+
+    Args:
+        index: The parsed log index
+        log_path: Path to the original log file (included as reference if provided)
+    """
     lines = []
 
     # Header
     lines.append(f"# Index: {index.log_file}")
+    if log_path:
+        lines.append("")
+        lines.append(f"**Log file**: `{log_path}`")
     lines.append("")
 
     # Summary
@@ -452,26 +469,26 @@ def run_index(project_root: Path, log_path_arg: str | None) -> int:
     return 0
 
 
-def index_and_summarize(log_path: Path) -> str | None:
-    """Index a log file and return a summary string for CLI output.
+def index_and_summarize(log_path: Path) -> tuple[str | None, Path | None]:
+    """Index a log file and return a summary string and index path for CLI output.
 
     Args:
         log_path: Path to the log file to index
 
     Returns:
-        Summary string, or None if indexing failed
+        Tuple of (summary string, index path), or (None, None) if indexing failed
     """
     if not log_path.exists():
-        return None
+        return None, None
 
     try:
         index = parse_log(log_path)
-        output = format_index(index)
+        output = format_index(index, log_path)
 
         # Write index file
         index_path = log_path.with_suffix(".index.md")
         index_path.write_text(output, encoding="utf-8")
 
-        return format_summary(index)
+        return format_summary(index, index_path), index_path
     except Exception:
-        return None
+        return None, None

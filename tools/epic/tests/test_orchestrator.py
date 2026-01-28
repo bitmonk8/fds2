@@ -227,13 +227,14 @@ class TestFailureHandling:
         # Create NEW_FINDINGS.md so has_new_findings returns True
         create_findings_file(project_root, state, explore, "Found something before failure")
 
-        # Orchestrator will raise because there's a failed task after running all tasks
-        from epic.orchestrator import OrchestratorError
+        # Run orchestrator - it should complete without raising an error
+        # (failed tasks are normal, replan handles recovery)
+        await orchestrator._run_from_state(state)
 
-        with pytest.raises(OrchestratorError, match="failed task"):
-            await orchestrator._run_from_state(state)
+        # Verify task is marked as failed
+        assert explore.status == TaskStatus.FAILED
 
-        # Verify replan was triggered (before the error was raised)
+        # Verify replan was triggered
         replan_events = emitter.get_events_of_type(ReplanStartedEvent)
         assert len(replan_events) >= 1
         assert replan_events[0].reason == "task failure"
@@ -325,11 +326,9 @@ class TestStateTransitions:
         # Initial state
         assert task1.status == TaskStatus.PENDING
 
-        # Orchestrator will raise because there's a failed task
-        from epic.orchestrator import OrchestratorError
-
-        with pytest.raises(OrchestratorError, match="failed task"):
-            await orchestrator._run_from_state(state)
+        # Run orchestrator - it should complete without raising an error
+        # (failed tasks are normal, replan handles recovery)
+        await orchestrator._run_from_state(state)
 
         # Task should be marked as failed
         assert task1.status == TaskStatus.FAILED
