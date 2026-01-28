@@ -1,0 +1,141 @@
+{
+  "schema_version": 7,
+  "epic_run_id": "62994434-07ae-4f40-b2ed-1f9f299f9b0e",
+  "requirements_path": ".epic/REQUIREMENTS.md",
+  "tasks": {
+    "8f92df26-e8cc-43d8-b382-4e4dbf8de53c": {
+      "id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "type": "GROUP",
+      "name": "root",
+      "description": "FDS API Encapsulation and Internal Namespace Cleanup - 1. **Public Header Cleanup (fds.h)**:\n   - Move opaque types from `fds` namespace to `fds::internal` namespace\n   - Allow forward declarations of internal types in `fds::internal` namespace (used only by private parts of public types)\n   - Update `assert_func` typedef to use `db_handle` instead of raw `db` pointer\n   - Update all public documentation/comments to reference handle types, never opaque types\n   - Ensure all public functions/typedefs use handle types consistently",
+      "status": "PENDING",
+      "parent_id": null,
+      "children": [
+        "98b8567f-1b01-44f6-a942-3a3cc78de4ee",
+        "66f80e95-2fa5-4e0d-a3cf-ed291313b0c6",
+        "9120da72-bcf6-4248-b387-98dc0b3bb05a",
+        "140d57de-8ff5-47c7-be64-3765c2d5269e",
+        "442a6aa5-ba14-467b-bb92-9b7925a41391"
+      ],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:38:31.313749",
+      "updated_at": "2026-01-28T22:38:31.313752"
+    },
+    "98b8567f-1b01-44f6-a942-3a3cc78de4ee": {
+      "id": "98b8567f-1b01-44f6-a942-3a3cc78de4ee",
+      "type": "EXPLORE",
+      "name": "explore-codebase",
+      "description": "Explore codebase structure and identify relevant files",
+      "status": "COMPLETED",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "Relevant files identified",
+        "Existing patterns documented"
+      ],
+      "documents_produced": true,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:38:31.313759",
+      "updated_at": "2026-01-28T22:40:48.486098"
+    },
+    "66f80e95-2fa5-4e0d-a3cf-ed291313b0c6": {
+      "id": "66f80e95-2fa5-4e0d-a3cf-ed291313b0c6",
+      "type": "RESEARCH",
+      "name": "research",
+      "description": "Research external documentation and best practices",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "Relevant documentation gathered",
+        "Best practices identified"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:38:31.313765",
+      "updated_at": "2026-01-28T22:38:31.313765"
+    },
+    "9120da72-bcf6-4248-b387-98dc0b3bb05a": {
+      "id": "9120da72-bcf6-4248-b387-98dc0b3bb05a",
+      "type": "DESIGN",
+      "name": "design",
+      "description": "Synthesize findings into implementation approach",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "Approach is sound",
+        "Implementation tasks are clear"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:38:31.313769",
+      "updated_at": "2026-01-28T22:38:31.313770"
+    },
+    "140d57de-8ff5-47c7-be64-3765c2d5269e": {
+      "id": "140d57de-8ff5-47c7-be64-3765c2d5269e",
+      "type": "PLAN",
+      "name": "plan-initial",
+      "description": "Plan (after discovery)",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:38:31.313773",
+      "updated_at": "2026-01-28T22:38:31.313774"
+    },
+    "442a6aa5-ba14-467b-bb92-9b7925a41391": {
+      "id": "442a6aa5-ba14-467b-bb92-9b7925a41391",
+      "type": "VERIFY",
+      "name": "final-verification",
+      "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "All success criteria from REQUIREMENTS.md are satisfied",
+        "No unnecessary code changes beyond what requirements specify",
+        "All tests pass",
+        "Build succeeds",
+        "Lint passes"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-28T22:38:31.313777",
+      "updated_at": "2026-01-28T22:38:31.313778"
+    }
+  },
+  "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+  "current_task_id": "98b8567f-1b01-44f6-a942-3a3cc78de4ee",
+  "replan_count": 0,
+  "branch": "epic/fds-api-encapsulation",
+  "agent_metrics": {
+    "haiku": {
+      "sessions": 3,
+      "input_tokens": 14293,
+      "output_tokens": 760,
+      "cached_tokens": 87388,
+      "cost_usd": 0.0551533
+    },
+    "sonnet": {
+      "sessions": 2,
+      "input_tokens": 69913,
+      "output_tokens": 3617,
+      "cached_tokens": 688036,
+      "cost_usd": 0.54567705
+    },
+    "opus": {
+      "sessions": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cached_tokens": 0,
+      "cost_usd": 0.0
+    }
+  },
+  "created_at": "2026-01-28T22:38:08.956795",
+  "updated_at": "2026-01-28T22:40:48.486103"
+}
