@@ -5591,7 +5591,7 @@
       "type": "IMPLEMENTATION",
       "name": "fix-db-map-implementation",
       "description": "Replace db::map forwarding wrapper with actual implementation using this pointer instead of forwarding to freestanding db_map function",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "7fe7c4df-f3d8-4103-8b63-c92caadb6ebb",
       "children": [],
       "verification_criteria": [
@@ -7095,32 +7095,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "e4f74579-8d7c-4b5f-af21-b02ea2440394",
+  "current_task_id": "2a239205-17b5-4263-9ccf-d9d76b989a5d",
   "replan_count": 24,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 59,
-      "input_tokens": 406850,
-      "output_tokens": 11755,
+      "sessions": 60,
+      "input_tokens": 413648,
+      "output_tokens": 11898,
       "cached_tokens": 76735,
-      "cost_usd": 0.6475200000000001
+      "cost_usd": 0.6550330000000001
     },
     "sonnet": {
-      "sessions": 151,
-      "input_tokens": 6099541,
-      "output_tokens": 885215,
-      "cached_tokens": 122775119,
-      "cost_usd": 83.18138880000001
+      "sessions": 153,
+      "input_tokens": 6168674,
+      "output_tokens": 897242,
+      "cached_tokens": 123743706,
+      "cost_usd": 84.1946199
     },
     "opus": {
-      "sessions": 386,
-      "input_tokens": 9456231,
-      "output_tokens": 998679,
-      "cached_tokens": 130987230,
-      "cost_usd": 164.66879375000013
+      "sessions": 387,
+      "input_tokens": 9478613,
+      "output_tokens": 1001370,
+      "cached_tokens": 131272264,
+      "cost_usd": 165.12623625000015
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T08:05:03.361701"
+  "updated_at": "2026-01-28T08:12:06.883176"
 }

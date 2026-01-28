@@ -570,21 +570,30 @@ db_create(db_handle& env)
 
 } // namespace fds
 
-namespace fds::internal {
 
 /*============================================================================
- * Memory Mapping
+ * Internal Member Function Forwarding Implementations
  *============================================================================*/
+
+namespace fds {
+
+// Forward internal member function calls to freestanding functions
+// Note: db_pick_meta, db_read_header, db_init_meta are at global scope (declared in meta.h)
+// Note: db::share_locks, db::excl_lock, db::setup_locks are defined later (Lock Region Management section)
+FDS_meta* db::pick_meta() const { return db_pick_meta(this); }
+int db::read_header(int prev, FDS_meta *meta) { return db_read_header(this, prev, meta); }
+int db::init_meta(FDS_meta *meta) { return db_init_meta(this, meta); }
+// Note: db::mname_init() is defined later, after the anonymous namespace where db_mname_init lives
 
 // Purpose: Create memory mapping of the database file into process address space.
 // Internal: Returns fds::Error::Success (0) or error (EBUSY if addr hint not honored). Called internally by db_open.
 // Internal: Windows: uses NtCreateSection + NtMapViewOfSection with SEC_RESERVE for sparse allocation.
 //           POSIX: uses mmap with MAP_SHARED, optionally ftruncate for WRITEMAP, madvise for NORDAHEAD.
-//           Sets up env->me_map and env->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
+//           Sets up this->me_map and this->me_metas[0..1] pointers. FDS_VL32 mode maps only meta pages.
 int ESECT
-db_map(fds::db *env, void *addr)
+db::map(void *addr)
 {
-	const unsigned int flags = env->me_flags;
+	const unsigned int flags = this->me_flags;
 #ifdef _WIN32
 	int rc;
 	int access = SECTION_MAP_READ;
@@ -605,7 +614,7 @@ db_map(fds::db *env, void *addr)
 		alloctype = 0;
 	} else {
 		secprot = PAGE_READWRITE;
-		msize = env->me_mapsize;
+		msize = this->me_mapsize;
 		alloctype = MEM_RESERVE;
 	}
 
@@ -616,25 +625,25 @@ db_map(fds::db *env, void *addr)
 	LARGE_INTEGER fsize = {};
 	fsize.LowPart = msize & 0xffffffff;
 	fsize.HighPart = msize >> 16 >> 16;
-	rc = NtCreateSection(&mh, access, NULL, &fsize, secprot, SEC_RESERVE, env->me_fd);
+	rc = NtCreateSection(&mh, access, NULL, &fsize, secprot, SEC_RESERVE, this->me_fd);
 #else
-	rc = NtCreateSection(&mh, access, nullptr, nullptr, secprot, SEC_RESERVE, env->me_fd);
+	rc = NtCreateSection(&mh, access, nullptr, nullptr, secprot, SEC_RESERVE, this->me_fd);
 #endif
 	if (rc)
 		return static_cast<int>(nt2win32(rc));
 	map = addr;
 #ifdef FDS_VL32
-	msize = NUM_METAS * env->me_psize;
+	msize = NUM_METAS * this->me_psize;
 #endif
 	rc = NtMapViewOfSection(mh, GetCurrentProcess(), &map, 0, 0, nullptr, &msize, ViewUnmap, alloctype, pageprot);
 #ifdef FDS_VL32
-	env->me_fmh = mh;
+	this->me_fmh = mh;
 #else
 	NtClose(mh);
 #endif
 	if (rc)
 		return static_cast<int>(nt2win32(rc));
-	env->me_map = (char *)map;
+	this->me_map = (char *)map;
 #else
 	int mmap_flags = MAP_SHARED;
 	int prot = PROT_READ;
@@ -644,32 +653,32 @@ db_map(fds::db *env, void *addr)
 #endif
 #ifdef FDS_VL32
 	(void) flags;
-	env->me_map = (char *)mmap(addr, NUM_METAS * env->me_psize, prot, mmap_flags,
-		env->me_fd, 0);
-	if (env->me_map == MAP_FAILED) {
-		env->me_map = NULL;
+	this->me_map = (char *)mmap(addr, NUM_METAS * this->me_psize, prot, mmap_flags,
+		this->me_fd, 0);
+	if (this->me_map == MAP_FAILED) {
+		this->me_map = NULL;
 		return ErrCode();
 	}
 #else
 	if (flags & static_cast<unsigned>(fds::DbFlags::WriteMap)) {
 		prot |= PROT_WRITE;
-		if (ftruncate(env->me_fd, env->me_mapsize) < 0)
+		if (ftruncate(this->me_fd, this->me_mapsize) < 0)
 			return ErrCode();
 	}
-	env->me_map = (char *)mmap(addr, env->me_mapsize, prot, mmap_flags,
-		env->me_fd, 0);
-	if (env->me_map == MAP_FAILED) {
-		env->me_map = NULL;
+	this->me_map = (char *)mmap(addr, this->me_mapsize, prot, mmap_flags,
+		this->me_fd, 0);
+	if (this->me_map == MAP_FAILED) {
+		this->me_map = NULL;
 		return ErrCode();
 	}
 
 	if (flags & static_cast<unsigned>(fds::DbFlags::NoRdAhead)) {
 		/* Turn off readahead. It's harmful when the DB is larger than RAM. */
 #ifdef MADV_RANDOM
-		madvise(env->me_map, env->me_mapsize, MADV_RANDOM);
+		madvise(this->me_map, this->me_mapsize, MADV_RANDOM);
 #else
 #ifdef POSIX_MADV_RANDOM
-		posix_madvise(env->me_map, env->me_mapsize, POSIX_MADV_RANDOM);
+		posix_madvise(this->me_map, this->me_mapsize, POSIX_MADV_RANDOM);
 #endif /* POSIX_MADV_RANDOM */
 #endif /* MADV_RANDOM */
 	}
@@ -680,34 +689,16 @@ db_map(fds::db *env, void *addr)
 	 * The MAP_FIXED flag would prevent that, but then mmap could
 	 * instead unmap existing pages to make room for the new map.
 	 */
-	if (addr && env->me_map != addr)
+	if (addr && this->me_map != addr)
 		return EBUSY;	/* TODO: Make a new FDS_* error code? */
 #endif
 
-	FDS_page *const p = (FDS_page *)env->me_map;
-	env->me_metas[0] = (FDS_meta *)METADATA(p);
-	env->me_metas[1] = (FDS_meta *)((char *)env->me_metas[0] + env->me_psize);
+	FDS_page *const p = (FDS_page *)this->me_map;
+	this->me_metas[0] = (FDS_meta *)METADATA(p);
+	this->me_metas[1] = (FDS_meta *)((char *)this->me_metas[0] + this->me_psize);
 
 	return 0;
 }
-
-} // namespace fds::internal
-
-/*============================================================================
- * Internal Member Function Forwarding Implementations
- *============================================================================*/
-
-namespace fds {
-
-// Forward internal member function calls to freestanding functions
-// Note: db_pick_meta, db_read_header, db_init_meta are at global scope (declared in meta.h)
-// while db_map is in fds::internal namespace
-// Note: db::share_locks, db::excl_lock, db::setup_locks are defined later (Lock Region Management section)
-FDS_meta* db::pick_meta() const { return db_pick_meta(this); }
-int db::map(void *addr) { return fds::internal::db_map(this, addr); }
-int db::read_header(int prev, FDS_meta *meta) { return db_read_header(this, prev, meta); }
-int db::init_meta(FDS_meta *meta) { return db_init_meta(this, meta); }
-// Note: db::mname_init() is defined later, after the anonymous namespace where db_mname_init lives
 
 } // namespace fds
 
