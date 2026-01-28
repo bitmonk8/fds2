@@ -43,7 +43,7 @@ TEST_CASE("fds::db_info tracks transaction ID after writes") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_data";

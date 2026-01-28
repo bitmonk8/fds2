@@ -20,7 +20,7 @@ TEST_CASE("Basic put with static_cast<unsigned>(fds::WriteFlags::NoOverwrite)") 
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     srand(test_utils::FIXED_SEED);
     int count = (rand() % 384) + 64;
@@ -71,7 +71,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next)") {
 
     // Setup: insert some data
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -111,7 +111,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Last, CursorOp::Prev)") {
 
     // Setup: insert data
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -157,7 +157,7 @@ TEST_CASE("Cursor CursorOp::First navigation") {
 
     // Setup
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -194,7 +194,7 @@ TEST_CASE("Deletion with fds_del") {
 
     // Setup
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -249,7 +249,7 @@ TEST_CASE("Cursor deletion") {
 
     // Setup
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -300,7 +300,7 @@ TEST_CASE("Cursor restart within transaction") {
 
     // Setup
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -357,7 +357,7 @@ TEST_CASE("Cursor restart outside transaction") {
 
     // Setup with initial data
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char kbuf[32], dbuf[64];
@@ -433,7 +433,7 @@ TEST_CASE("Full mtest.c workflow replication") {
 
     // Phase 1: Insert with static_cast<unsigned>(fds::WriteFlags::NoOverwrite)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr());
+    tenv.open_dbi(txn);
 
     fds::val key, data;
     char sval[32] = "";

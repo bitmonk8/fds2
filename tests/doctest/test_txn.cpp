@@ -45,7 +45,7 @@ TEST_CASE("fds::txn_id returns unique transaction IDs") {
 
     fds::txn_handle txn1;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn1) == 0);
-    tenv.open_dbi(txn1.internal_ptr());
+    tenv.open_dbi(txn1);
 
     const fds::size_t id1 = txn1.get_id();
     CHECK(id1 > 0);
@@ -86,7 +86,7 @@ TEST_CASE("fds::txn_reset and fds::txn_renew for read-only transactions") {
 
     fds::txn_handle write_txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, write_txn) == 0);
-    tenv.open_dbi(write_txn.internal_ptr());
+    tenv.open_dbi(write_txn);
 
     char kbuf[] = "test_key";
     char dbuf[] = "test_value";
@@ -118,7 +118,7 @@ TEST_CASE("fds::txn_renew sees updates made after reset") {
 
     fds::txn_handle write_txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, write_txn) == 0);
-    tenv.open_dbi(write_txn.internal_ptr());
+    tenv.open_dbi(write_txn);
 
     char kbuf[] = "key1";
     char dbuf1[] = "value1";
@@ -203,7 +203,7 @@ TEST_CASE("nested transaction commit makes changes visible to parent") {
 
     fds::txn_handle parent;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, parent) == 0);
-    tenv.open_dbi(parent.internal_ptr());
+    tenv.open_dbi(parent);
 
     fds::txn_handle child;
     REQUIRE(fds::txn_begin(tenv.env, parent.internal_ptr(), 0, child) == 0);
@@ -228,7 +228,7 @@ TEST_CASE("nested transaction abort does not affect parent") {
 
     fds::txn_handle parent;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, parent) == 0);
-    tenv.open_dbi(parent.internal_ptr());
+    tenv.open_dbi(parent);
 
     char kbuf1[] = "parent_key";
     char dbuf1[] = "parent_value";
@@ -263,7 +263,7 @@ TEST_CASE("multiple nested transaction levels share same ID") {
 
     fds::txn_handle t0;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, t0) == 0);
-    tenv.open_dbi(t0.internal_ptr());
+    tenv.open_dbi(t0);
 
     fds::txn_handle t1;
     REQUIRE(fds::txn_begin(tenv.env, t0.internal_ptr(), 0, t1) == 0);

@@ -93,7 +93,7 @@ TEST_CASE("fds::db_sync basic") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     populate_db(tenv.env, tenv.dbi, 100);
@@ -134,7 +134,7 @@ TEST_CASE("fds::db_copy basic") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     constexpr int RECORD_COUNT = 50;
@@ -162,7 +162,7 @@ TEST_CASE("fds::db_copy2 with flags") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     constexpr int RECORD_COUNT = 100;
@@ -209,7 +209,7 @@ TEST_CASE("fds::db_copy with empty database") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Copy empty database
@@ -230,7 +230,7 @@ TEST_CASE("fds::db_sync on read-only env") {
 
         fds::txn_handle txn;
         REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-        tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         REQUIRE(txn.commit() == 0);
 
         populate_db(tenv.env, tenv.dbi, 10);
@@ -242,7 +242,7 @@ TEST_CASE("fds::db_sync on read-only env") {
 
         fds::txn_handle txn;
         REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-        tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         REQUIRE(txn.commit() == 0);
 
         populate_db(tenv.env, tenv.dbi, 10);
@@ -260,7 +260,7 @@ TEST_CASE("fds::db_copy to invalid path") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Try to copy to non-existent directory - should fail

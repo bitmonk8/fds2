@@ -161,9 +161,9 @@ struct TestEnv {
      * @param name   Database name (nullptr for main db)
      * @param flags  Database flags (e.g., TableFlags::Create, TableFlags::DupSort)
      */
-    void open_dbi(fds::txn *txn, const char *name = nullptr,
+    void open_dbi(fds::txn_handle& txn, const char *name = nullptr,
                   unsigned int flags = 0) {
-        REQUIRE(fds::table_open(txn, name, flags, &dbi) == 0);
+        REQUIRE(txn.table_open(name, flags, &dbi) == 0);
     }
 
     /**

@@ -25,7 +25,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         const char* key_str = "reserve_key";
         const size_t data_size = 100;
@@ -76,7 +76,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         fds::cursor_handle cursor;
         rc = fds::cursor_open(txn.internal_ptr(), te.dbi, cursor);
@@ -107,7 +107,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Insert keys in sorted order using WriteFlags::Append
         const char* keys[] = {"aaa", "bbb", "ccc", "ddd", "eee"};
@@ -143,7 +143,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // First insert a key
         const char* key1 = "bbb";
@@ -172,7 +172,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         const char* key = "dup_key";
         const char* values[] = {"aaa", "bbb", "ccc", "ddd"};
@@ -218,7 +218,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         const char* key = "dup_key";
 
@@ -249,7 +249,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         // Insert different keys in order - each with a value
         const char* entries[][2] = {
@@ -289,7 +289,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         // WriteFlags::Multiple requires TableFlags::DupFixed
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
         const char* key_str = "multi_key";
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
@@ -378,7 +378,7 @@ TEST_SUITE("FDS Write Flags") {
         REQUIRE(rc == 0);
 
         // Open without DupFixed - just DupSort
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         const char* key_str = "multi_key";
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};
@@ -410,7 +410,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
         // Batch insert for multiple keys
         // Use 8-byte items to have room for formatted strings
@@ -465,7 +465,7 @@ TEST_SUITE("FDS Write Flags") {
         int rc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(rc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         const char* key_str = "update_key";
         fds::val key = {strlen(key_str), const_cast<char*>(key_str)};

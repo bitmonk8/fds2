@@ -894,6 +894,9 @@ public:
 	int put(tid dbi, val *key, val *data, unsigned int flags);
 	int del(tid dbi, val *key, val *data);
 
+	// Cursor operations
+	int cursor_open(tid dbi, cursor_handle& cursor);
+
 	// Comparison operations
 	int cmp(tid dbi, const val *a, const val *b);
 	int dcmp(tid dbi, const val *a, const val *b);

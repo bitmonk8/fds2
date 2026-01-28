@@ -20,7 +20,7 @@ TEST_CASE("Named sub-database creation with static_cast<unsigned>(fds::TableFlag
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id1", static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     // Verify we can put data in the named database
     char kbuf[] = "testkey";
@@ -60,7 +60,7 @@ TEST_CASE("Put with static_cast<unsigned>(fds::WriteFlags::NoOverwrite) in named
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id1", static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -110,7 +110,7 @@ TEST_CASE("Cursor forward navigation (CursorOp::Next) in named sub-database") {
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id1", static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     char kbuf[32];
     char dbuf[64];
@@ -149,7 +149,7 @@ TEST_CASE("Cursor backward navigation (CursorOp::Prev) in named sub-database") {
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id1", static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     char kbuf[32];
     char dbuf[64];
@@ -192,7 +192,7 @@ TEST_CASE("Deletion in named sub-database") {
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id1", static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     srand(test_utils::FIXED_SEED);
     const int count = (rand() % 384) + 64;
@@ -345,7 +345,7 @@ TEST_CASE("Full mtest2.c workflow replication") {
 
     // Phase 1: Insert with static_cast<unsigned>(fds::WriteFlags::NoOverwrite) in named sub-database
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id1", static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, "id1", static_cast<unsigned>(fds::TableFlags::Create));
 
     char sval[32] = "";
     int duplicateCount = 0;

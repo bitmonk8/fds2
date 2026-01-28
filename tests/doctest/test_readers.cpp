@@ -77,7 +77,7 @@ TEST_CASE("fds::reader_list with active reader") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Start a read transaction (creates a reader slot)
@@ -102,7 +102,7 @@ TEST_CASE("fds::reader_list with multiple readers") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Start multiple read transactions
@@ -134,7 +134,7 @@ TEST_CASE("fds::reader_list callback can stop enumeration") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Start multiple read transactions
@@ -187,7 +187,7 @@ TEST_CASE("fds::reader_check with active readers") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Start an active read transaction
@@ -233,7 +233,7 @@ TEST_CASE("fds::reader_list after reader closes") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Start and immediately abort a read transaction
@@ -268,7 +268,7 @@ TEST_CASE("reader slot reuse after abort") {
 
     fds::txn_handle txn;
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+    tenv.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
     REQUIRE(txn.commit() == 0);
 
     // Create and abort multiple readers, then create new ones

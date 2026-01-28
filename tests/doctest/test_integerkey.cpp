@@ -20,7 +20,7 @@ TEST_CASE("FDS_INTEGERKEY with large values triggers page splits") {
     fds::cursor_handle cursor;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id6", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
+    tenv.open_dbi(txn, "id6", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
     REQUIRE(fds::cursor_open(txn.internal_ptr(), tenv.dbi, cursor) == 0);
 
     fds::stat mst{};
@@ -88,7 +88,7 @@ TEST_CASE("FDS_INTEGERKEY verifies integer sort order") {
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "intsort", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
+    tenv.open_dbi(txn, "intsort", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::IntegerKey));
 
     long kval = 0;
     fds::val key = {sizeof(long), &kval};

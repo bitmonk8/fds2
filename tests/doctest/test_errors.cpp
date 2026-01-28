@@ -25,7 +25,7 @@ TEST_SUITE("FDS Error Conditions") {
         const int beginRc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         const int commitRc = txn.commit();
         REQUIRE(commitRc == 0);
 
@@ -70,7 +70,7 @@ TEST_SUITE("FDS Error Conditions") {
         const int beginRc = fds::txn_begin(te.env, nullptr, 0, txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Get max key size for this environment
         const int maxkeysize = te.env->get_max_keysize();
@@ -97,7 +97,7 @@ TEST_SUITE("FDS Error Conditions") {
         REQUIRE(beginRc == 0);
 
         // DUPSORT databases have stricter size limits on data values
-        te.open_dbi(txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
+        te.open_dbi(txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort));
 
         const int maxkeysize = te.env->get_max_keysize();
 
@@ -123,7 +123,7 @@ TEST_SUITE("FDS Error Conditions") {
         const int beginRc = fds::txn_begin(te.env, nullptr, 0, parent_txn);
         REQUIRE(beginRc == 0);
 
-        te.open_dbi(parent_txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(parent_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         // Create nested (child) transaction
         fds::txn_handle child_txn;
@@ -147,7 +147,7 @@ TEST_SUITE("FDS Error Conditions") {
         const int writeBeginRc = fds::txn_begin(te.env, nullptr, 0, write_txn);
         REQUIRE(writeBeginRc == 0);
 
-        te.open_dbi(write_txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(write_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
         const int writeCommitRc = write_txn.commit();
         REQUIRE(writeCommitRc == 0);
 
@@ -176,7 +176,7 @@ TEST_SUITE("FDS Error Conditions") {
         const int setupBeginRc = fds::txn_begin(te.env, nullptr, 0, setup_txn);
         REQUIRE(setupBeginRc == 0);
 
-        te.open_dbi(setup_txn.internal_ptr(), nullptr, static_cast<unsigned>(fds::TableFlags::Create));
+        te.open_dbi(setup_txn, nullptr, static_cast<unsigned>(fds::TableFlags::Create));
 
         const char *const key_str = "key1";
         const char *const val_str = "value1";

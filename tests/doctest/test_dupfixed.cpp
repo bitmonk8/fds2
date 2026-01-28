@@ -19,7 +19,7 @@ TEST_CASE("FDS_DUPFIXED database creation") {
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    tenv.open_dbi(txn, "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     // Insert multiple fixed-size data values for same key
     char kbuf[4];
@@ -49,7 +49,7 @@ TEST_CASE("static_cast<unsigned>(fds::WriteFlags::NoDupData) with DUPFIXED preve
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    tenv.open_dbi(txn, "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kbuf[4];
     memcpy(kbuf, "001", 4);
@@ -78,7 +78,7 @@ TEST_CASE("CursorOp::NextMultiple returns multiple fixed-size values") {
     fds::txn_handle txn;
 
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    tenv.open_dbi(txn, "dupfixed_db", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kbuf[4];
     memcpy(kbuf, "001", 4);
@@ -133,7 +133,7 @@ TEST_CASE("B-tree split branches with DUPFIXED") {
 
     // Phase 1: Fill one page with duplicates
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    tenv.open_dbi(txn, "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kval[sizeof(int)];
     memcpy(kval, "001", 4);
@@ -199,7 +199,7 @@ TEST_CASE("Random deletion causes B-tree merges") {
 
     // Insert all values
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    tenv.open_dbi(txn, "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kval[sizeof(int)];
     memcpy(kval, "001", 4);
@@ -284,7 +284,7 @@ TEST_CASE("Full mtest4.c workflow replication") {
 
     // Phase 1: Insert with FDS_DUPSORT | FDS_DUPFIXED and static_cast<unsigned>(fds::WriteFlags::NoDupData)
     REQUIRE(fds::txn_begin(tenv.env, nullptr, 0, txn) == 0);
-    tenv.open_dbi(txn.internal_ptr(), "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
+    tenv.open_dbi(txn, "id4", static_cast<unsigned>(fds::TableFlags::Create | fds::TableFlags::DupSort | fds::TableFlags::DupFixed));
 
     char kval[sizeof(int)];
     memcpy(kval, "001", 4);
