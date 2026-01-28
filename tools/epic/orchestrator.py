@@ -17,9 +17,8 @@ from .documents import (
     has_new_findings,
 )
 from .event_emitter import EventEmitter
-from .git_utils import git_stage_and_commit, run_command
+from .git_utils import git_stage_and_commit
 from .logging_emitter import LoggingEmitter
-from .schemas import VerifyOutput, get_output_format
 from .setup import (
     SetupError,
     create_branch,
@@ -58,6 +57,19 @@ TASK_TYPE_TO_CLASS: dict[TaskType, type[BaseTask]] = {
     TaskType.PLAN: PlanTask,
     TaskType.VERIFY: VerifyTask,
 }
+
+# Verification criteria for the final verification task
+# This task verifies all requirements are satisfied and no unnecessary changes exist
+FINAL_VERIFICATION_CRITERIA = [
+    "All success criteria from REQUIREMENTS.md are satisfied",
+    "No unnecessary code changes beyond what requirements specify",
+    "All tests pass",
+    "Build succeeds",
+    "Lint passes",
+]
+
+# Name prefix for final verification tasks (used for preservation logic)
+FINAL_VERIFICATION_NAME_PREFIX = "final-verification"
 
 
 class TaskFactory(Protocol):
@@ -358,8 +370,28 @@ class Orchestrator:
             documents_produced=False,
         )
 
+        # Create final verification task (always last, must be preserved by PLAN tasks)
+        final_verify_task_id = str(uuid.uuid4())
+        final_verify_task = Task(
+            id=final_verify_task_id,
+            type=TaskType.VERIFY,
+            name="final-verification",
+            description="Final verification: confirm all requirements satisfied and no unnecessary changes",
+            status=TaskStatus.PENDING,
+            parent_id=root_task_id,
+            children=[],
+            verification_criteria=FINAL_VERIFICATION_CRITERIA,
+            documents_produced=False,
+        )
+
         # Link tasks
-        root_task.children = [explore_task_id, research_task_id, design_task_id, plan_task_id]
+        root_task.children = [
+            explore_task_id,
+            research_task_id,
+            design_task_id,
+            plan_task_id,
+            final_verify_task_id,
+        ]
 
         # Populate the state (created in main() with placeholders)
         state.tasks = {
@@ -368,6 +400,7 @@ class Orchestrator:
             research_task_id: research_task,
             design_task_id: design_task,
             plan_task_id: plan_task,
+            final_verify_task_id: final_verify_task,
         }
         state.root_task_id = root_task_id
         state.branch = branch
@@ -513,20 +546,9 @@ class Orchestrator:
                     # Continue loop to retry task or process other tasks
                     continue
 
-            # All tasks processed - check for failures
+            # All tasks processed (including final verification task)
             state.current_task_id = None
             save_state(state, self.project_root)
-
-            # Check if any tasks failed (shouldn't happen - failures trigger replan or raise)
-            failed_tasks = [t for t in state.tasks.values() if t.status == TaskStatus.FAILED]
-            if failed_tasks:
-                failed_descriptions = [t.description for t in failed_tasks[:3]]
-                raise OrchestratorError(
-                    f"Epic completed with {len(failed_tasks)} failed task(s): {failed_descriptions}"
-                )
-
-            # Final verification against root requirements (implicit verification)
-            await self._final_verification(state)
 
             # Final cleanup commit
             await self._final_cleanup(state)
@@ -639,6 +661,62 @@ class Orchestrator:
 
         return plan_task
 
+    def _create_new_final_verification_task(
+        self, state: EpicState, failed_verify_task: Task
+    ) -> Task | None:
+        """Create a new final verification task after the previous one failed.
+
+        The new task has the same verification criteria but a unique name
+        (e.g., "final-verification-2", "final-verification-3", etc.).
+
+        Args:
+            state: Current epic state
+            failed_verify_task: The final verification task that failed
+
+        Returns:
+            Created final verification task, or None if failed task has no parent
+        """
+        if not failed_verify_task.parent_id:
+            self.emitter.log_message(
+                "WARNING",
+                f"Cannot create new final verification task: {failed_verify_task.id} has no parent",
+            )
+            return None
+
+        parent = state.tasks[failed_verify_task.parent_id]
+
+        # Generate unique name (final-verification-2, final-verification-3, etc.)
+        existing_names = {state.tasks[cid].name for cid in parent.children if cid in state.tasks}
+        counter = 2
+        while f"{FINAL_VERIFICATION_NAME_PREFIX}-{counter}" in existing_names:
+            counter += 1
+        new_name = f"{FINAL_VERIFICATION_NAME_PREFIX}-{counter}"
+
+        # Create new final verification task with same criteria
+        task_id = str(uuid.uuid4())
+        new_task = Task(
+            id=task_id,
+            type=TaskType.VERIFY,
+            name=new_name,
+            description=failed_verify_task.description,  # Same description
+            status=TaskStatus.PENDING,
+            parent_id=failed_verify_task.parent_id,
+            children=[],
+            verification_criteria=FINAL_VERIFICATION_CRITERIA,  # Use constant
+            documents_produced=False,
+        )
+
+        # Add to state and parent's children at the end
+        state.tasks[task_id] = new_task
+        parent.children.append(task_id)
+
+        self.emitter.log_message(
+            "DEBUG",
+            f"Created new final verification task {task_id} ({new_name}) after {failed_verify_task.id}",
+        )
+
+        return new_task
+
     async def _replan(self, state: EpicState, completed_task: Task) -> None:
         """Trigger replanning by creating a PLAN task as sibling.
 
@@ -731,20 +809,39 @@ class Orchestrator:
         # Task failed but produced findings - create PLAN task to reassess
         self.emitter.replan_started(failed_task.id, "task failure")
         plan_task = self._create_plan_sibling(state, failed_task, "task failure")
+
+        # If the failed task was a final verification task, create a new one at the end
+        new_final_verify_task: Task | None = None
+        if failed_task.name.startswith(FINAL_VERIFICATION_NAME_PREFIX):
+            new_final_verify_task = self._create_new_final_verification_task(state, failed_task)
+            if new_final_verify_task:
+                self.emitter.activity_update(
+                    f"Created new final verification task: {new_final_verify_task.name}"
+                )
+
         if plan_task:
             self.emitter.activity_update(f"Created PLAN task: {plan_task.description}")
             save_state(state, self.project_root)
 
             # Emit tree update for TUI
             if failed_task.parent_id:
-                self.emitter.task_tree_updated(
-                    failed_task.parent_id,
-                    [(plan_task.id, plan_task.type.value, plan_task.name, plan_task.description)],
-                    [],
-                )
+                added_tasks = [
+                    (plan_task.id, plan_task.type.value, plan_task.name, plan_task.description)
+                ]
+                if new_final_verify_task:
+                    added_tasks.append(
+                        (
+                            new_final_verify_task.id,
+                            new_final_verify_task.type.value,
+                            new_final_verify_task.name,
+                            new_final_verify_task.description,
+                        )
+                    )
+                self.emitter.task_tree_updated(failed_task.parent_id, added_tasks, [])
 
             # Emit replan completed event
-            self.emitter.replan_completed(failed_task.id, True, 1)
+            tasks_added = 1 + (1 if new_final_verify_task else 0)
+            self.emitter.replan_completed(failed_task.id, True, tasks_added)
         else:
             self.emitter.replan_completed(failed_task.id, False, 0)
 
@@ -768,114 +865,6 @@ class Orchestrator:
 
         except Exception as e:
             self.emitter.log_message("WARNING", f"Failed to commit task state: {e}")
-
-    async def _final_verification(self, state: EpicState) -> None:
-        """Perform implicit verification against root task requirements at epic completion.
-
-        This runs automatically when all tasks complete. It verifies:
-        1. Project builds, lints, and tests pass
-        2. Root task requirements/success criteria are satisfied
-
-        Raises OrchestratorError if verification fails.
-        Skips project verification if please.py does not exist (e.g., in tests).
-        """
-        self.emitter.activity_update("Running final verification...")
-
-        # Skip project verification if please.py doesn't exist (test environments)
-        please_py = self.project_root / "please.py"
-        skip_project_verification = not please_py.exists()
-
-        # Timeouts for verification commands (seconds)
-        BUILD_TIMEOUT = 300  # 5 minutes
-        LINT_TIMEOUT = 300  # 5 minutes
-        TEST_TIMEOUT = 600  # 10 minutes
-
-        # Step 1: Run project verification (build/lint/test)
-        if not skip_project_verification:
-            commands = [
-                ("Build", ["python", "please.py", "build"], BUILD_TIMEOUT),
-                ("Lint", ["python", "please.py", "lint"], LINT_TIMEOUT),
-                ("Test", ["python", "please.py", "test"], TEST_TIMEOUT),
-            ]
-
-            for name, cmd, timeout in commands:
-                self.emitter.verify_step_started("final", name)
-                result = run_command(
-                    cmd,
-                    cwd=self.project_root,
-                    timeout=timeout,
-                    log_fn=self.emitter.subprocess_completed,
-                )
-                if not result.success:
-                    self.emitter.verify_step_completed("final", name, False, 0)
-                    raise OrchestratorError(
-                        f"Final verification failed: {name} failed\n{result.output[:500] if result.output else 'No output'}"
-                    )
-                self.emitter.verify_step_completed("final", name, True, 0)
-        else:
-            self.emitter.log_message("DEBUG", "Skipping project verification (please.py not found)")
-            # In test environments without please.py, skip agent verification too
-            self.emitter.activity_update("Final verification skipped (test environment)")
-            return
-
-        # Step 2: Verify root task requirements via agent
-        root_task = state.get_root_task()
-        requirements = self._read_requirements()
-
-        if requirements:
-            self.emitter.activity_update("Verifying requirements satisfaction...")
-
-            prompt = f"""Verify that the epic's root requirements have been satisfied.
-
-ROOT TASK DESCRIPTION:
-{root_task.description}
-
-REQUIREMENTS DOCUMENT:
-{requirements}
-
-INSTRUCTIONS:
-1. Review the requirements document for success criteria
-2. For each success criterion, determine if it has been met
-3. Use available tools to verify:
-   - Read files to check their contents
-   - Grep to search for patterns
-   - Bash to run commands and check outputs
-4. Be specific and provide evidence for each check
-5. A check passes ONLY if you can cite concrete evidence
-
-Return your findings as structured output with:
-- overall_result: "PASS" or "FAIL"
-- checks_performed: list of checks done
-- passed_checks: checks that passed with evidence
-- failed_checks: checks that failed with details
-- summary: brief summary of verification results"""
-
-            async with self.agent_factory.create_agent(
-                model="sonnet",
-                output_format=get_output_format(VerifyOutput),
-                allowed_tools=["Bash", "Read", "Grep"],
-            ) as agent:
-                agent_result = await agent.query(prompt)
-
-            verify_result = VerifyOutput.model_validate(agent_result)
-
-            # Emit structured output
-            self.emitter.structured_output("final_verify", verify_result.model_dump())
-
-            if verify_result.overall_result == "FAIL":
-                failed_summary = "\n".join(f"- {f}" for f in verify_result.failed_checks)
-                raise OrchestratorError(
-                    f"Final verification failed: requirements not satisfied\n{failed_summary}"
-                )
-
-        self.emitter.activity_update("Final verification passed")
-
-    def _read_requirements(self) -> str:
-        """Read requirements document content."""
-        req_path = self.project_root / REQUIREMENTS_PATH
-        if req_path.exists():
-            return req_path.read_text(encoding="utf-8")
-        return ""
 
     async def _final_cleanup(self, state: EpicState) -> None:
         """Clean up epic documents on successful completion."""

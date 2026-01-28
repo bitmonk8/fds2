@@ -167,14 +167,16 @@ Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes
 
 ## VERIFICATION MECHANISMS
 
-Epic has TWO verification mechanisms:
+Epic has TWO types of verification:
 
-1. **Implicit Final Verification**: When all tasks complete, epic automatically verifies
-   against the root task requirements. You do NOT need to create a final "verify everything"
-   task - epic handles this automatically.
+1. **Final Verification Task**: A hardcoded VERIFY task named "final-verification" (or
+   "final-verification-N" after retries) that MUST remain as the last task at root level.
+   This task verifies all REQUIREMENTS.md criteria are satisfied and no unnecessary changes
+   exist. You MUST preserve this task unchanged in your plan - treat it like COMPLETED/FAILED
+   tasks.
 
-2. **Explicit VERIFY Tasks**: For intermediate checkpoints, use VERIFY tasks when you need
-   to confirm specific conditions are met before proceeding. Examples:
+2. **Intermediate VERIFY Tasks**: For checkpoints during implementation, use VERIFY tasks when
+   you need to confirm specific conditions are met before proceeding. Examples:
    - After a migration phase, verify old code is removed
    - After API changes, verify all call sites updated
    - Before proceeding to next phase, verify current phase is working
@@ -188,15 +190,13 @@ VERIFY task capabilities:
 When to use VERIFY:
 - Use for intermediate checkpoints within a plan
 - Use when subsequent tasks depend on verifiable conditions
-- Do NOT use for final epic verification (implicit)
 
-When NOT to use VERIFY:
-- Do NOT create "verify complete migration" as the last task - epic does this automatically
-- Do NOT use VERIFY for simple checks that IMPLEMENTATION tasks handle internally
+IMPORTANT: Never create your own final verification task - the system provides one.
+Only add intermediate VERIFY tasks for phase checkpoints.
 
 ## CRITICAL RULES
 
-These 19 rules are used verbatim by the plan reviewer. Violating any will cause rejection.
+These 20 rules are used verbatim by the plan reviewer. Violating any will cause rejection.
 
 1. **Structural validity**: Schema must be correct. All task names must be valid folder names.
 
@@ -204,16 +204,18 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
 
 3. **Preserve non-PENDING tasks**: You MUST include all COMPLETED, FAILED, and RUNNING tasks in your output unchanged. These cannot be removed or reorganized. Note: The current PLAN task appears in the tree as RUNNING - you must include it.
 
-4. **Leaf implementation task atomicity**: Each leaf IMPLEMENTATION task must:
+4. **Preserve final verification task**: The task named "final-verification" (or "final-verification-N") MUST remain as the last task at root level, unchanged. Treat it like a COMPLETED/FAILED task - never modify, remove, or reorder it.
+
+5. **Leaf implementation task atomicity**: Each leaf IMPLEMENTATION task must:
    - Produce compilable, testable code
    - Leave the codebase in a working state (tests pass)
    - Be safely revertible without breaking unrelated functionality
 
-5. **Leaf implementation task commit scope**: Each leaf IMPLEMENTATION task must:
+6. **Leaf implementation task commit scope**: Each leaf IMPLEMENTATION task must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
 
-6. **IMPLEMENTATION task granularity**: Split IMPLEMENTATION tasks as much as possible.
+7. **IMPLEMENTATION task granularity**: Split IMPLEMENTATION tasks as much as possible.
 
    The test: Can this task be broken into multiple tasks where each compiles, tests, and lints?
    If yes → split it. If no → it's atomic.
@@ -226,28 +228,33 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
 
    The test for exemptions: Would splitting create a task that doesn't compile/test/lint?
 
-7. **No scaffolding anti-patterns**: Do NOT create tasks that:
+8. **No scaffolding anti-patterns**: Do NOT create tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
 
-8. **GROUP task fanout**:
-   - 0-1 children: INVALID (empty groups not allowed; single-child is not a group)
-   - 2-3 children: acceptable
-   - 4-10 children: ideal
-   - 11-20 children: acceptable
-   - 21+ children: INVALID - must add nested GROUPs to organize
+9. **GROUP task fanout** (COMPLETED tasks excluded from count):
+   Fanout is counted as: PENDING + RUNNING + new tasks only. COMPLETED tasks don't count.
+   - 0-1 active children: INVALID (empty groups not allowed; single-child is not a group)
+   - 2-3 active children: acceptable
+   - 4-10 active children: ideal
+   - 11-20 active children: acceptable
+   - 21+ active children: INVALID - must add nested GROUPs to organize
+
+   RECOVERY EXCEPTION: When adding tasks after a verification failure at root level:
+   - Adding 1-3 new tasks directly is acceptable regardless of total child count
+   - Adding 4+ new tasks should use a GROUP to organize them
 
    CRITICAL: The solution to excessive fanout is ALWAYS to add GROUP structure,
    NEVER to batch multiple changes into fewer IMPLEMENTATION tasks.
 
    Example: 50 removal tasks → organize into 5 GROUPs of ~10, not 5 batched tasks.
 
-9. **Task description quality**: Descriptions must be concise. Do not repeat information from the parent task in child descriptions. Focus on WHAT/WHY, not HOW.
+10. **Task description quality**: Descriptions must be concise. Do not repeat information from the parent task in child descriptions. Focus on WHAT/WHY, not HOW.
 
-10. **No enumeration in descriptions**: Task descriptions must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
+11. **No enumeration in descriptions**: Task descriptions must not be numbered or lettered (e.g., no "Task 1:" or "Phase A:").
 
-11. **Task name validity**: Each task must have a `name` field that is a valid cross-platform folder name:
+12. **Task name validity**: Each task must have a `name` field that is a valid cross-platform folder name:
     - Lowercase letters, digits, and hyphens only (a-z, 0-9, -)
     - Must start with a letter
     - Must end with a letter or digit
@@ -255,23 +262,23 @@ These 19 rules are used verbatim by the plan reviewer. Violating any will cause 
     - 3-80 characters
     - Cannot be Windows reserved names (con, prn, aux, nul, com1-9, lpt1-9)
 
-12. **No ordinal naming**: Task names must NOT begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
+13. **No ordinal naming**: Task names must NOT begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
     - Good: "database-setup", "auth-endpoints", "explore-codebase"
 
-13. **Sibling name uniqueness**: No duplicate names among sibling tasks.
+14. **Sibling name uniqueness**: No duplicate names among sibling tasks.
 
-14. **Research/Explore coverage**: If exploration is needed to understand the codebase, create suitable EXPLORE or RESEARCH tasks.
+15. **Research/Explore coverage**: If exploration is needed to understand the codebase, create suitable EXPLORE or RESEARCH tasks.
 
-15. **Progress requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
+16. **Progress requirement**: Your plan must constitute progress. Do not produce plans that only create another PLAN task with no other work.
 
-16. **No premature delegation**: Plan now with current information if possible. Do not create a PLAN task just to defer planning when you have enough information to plan now.
+17. **No premature delegation**: Plan now with current information if possible. Do not create a PLAN task just to defer planning when you have enough information to plan now.
 
-17. **Discovery sequence coverage**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
+18. **Discovery sequence coverage**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
 
-18. **Specification coverage**: Your plan must make progress toward the requirements. Each task should contribute to satisfying the specification.
+19. **Specification coverage**: Your plan must make progress toward the requirements. Each task should contribute to satisfying the specification.
 
-19. **Soundness**: The approach must be likely to succeed given the goals and available information.
+20. **Soundness**: The approach must be likely to succeed given the goals and available information.
 
 ## REQUIREMENTS
 
@@ -327,9 +334,12 @@ PLAN_VERIFICATION = (
 
 ## VERIFY TASK GUIDANCE
 
-VERIFY tasks are for intermediate checkpoints, NOT final verification (epic handles that automatically).
-Use VERIFY when subsequent tasks depend on verifiable conditions being met first.
-Do NOT create "verify complete migration" as the last task.
+The system provides a hardcoded "final-verification" task (or "final-verification-N" after retries)
+that must remain as the last task at root level. This task verifies all requirements are satisfied.
+Do NOT modify, remove, or reorder this task - treat it like a COMPLETED/FAILED task.
+
+Use intermediate VERIFY tasks when subsequent tasks depend on verifiable conditions being met first.
+Do NOT create your own final verification task.
 
 ## REQUIREMENTS
 
@@ -348,6 +358,7 @@ The plan describes the desired state of children under a scope task. The system 
 - Remove PENDING tasks not in the output
 - Add new tasks that weren't in the current tree
 - Preserve COMPLETED/FAILED tasks (error if omitted)
+- Preserve final-verification task unchanged as last task
 
 ## VERIFICATION CRITERIA
 
@@ -356,38 +367,40 @@ Review against ALL of the following criteria:
 1. **Structural validity**: Schema correct, task names are valid folder names
 2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
 3. **Non-PENDING preservation**: All COMPLETED, FAILED, and RUNNING tasks from current tree must appear in planned_children unchanged
-4. **Leaf implementation task atomicity**: Each must:
+4. **Final verification preservation**: Task named "final-verification" (or "final-verification-N") must remain as the last task at root level, unchanged
+5. **Leaf implementation task atomicity**: Each must:
    - Leave the codebase in a compilable state
    - Leave all tests passing
    - Not depend on subsequent tasks to restore a working state
-5. **Leaf implementation task commit scope**: Each must:
+6. **Leaf implementation task commit scope**: Each must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
-6. **No scaffolding anti-patterns**: Reject tasks that:
+7. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-7. **GROUP task fanout**:
-   - 0-1 children: REJECT (empty groups invalid; single-child is not a group)
-   - 2-3 children: acceptable
-   - 4-10 children: ideal
-   - 11-20 children: acceptable
-   - 21+ children: REJECT - must add nested GROUPs to organize children
+8. **GROUP task fanout** (count only PENDING + RUNNING + new tasks, exclude COMPLETED):
+   - 0-1 active children: REJECT (empty groups invalid; single-child is not a group)
+   - 2-3 active children: acceptable
+   - 4-10 active children: ideal
+   - 11-20 active children: acceptable
+   - 21+ active children: REJECT - must add nested GROUPs to organize children
+   RECOVERY EXCEPTION: Adding 1-3 new tasks at root after verification failure is acceptable.
    The solution to excessive fanout is ALWAYS to add GROUP structure,
    NEVER to batch multiple changes into fewer IMPLEMENTATION tasks.
-8. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
-9. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
-10. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
-11. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
+9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
+10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
+11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
+12. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
     - Good: "database-setup", "auth-endpoints", "explore-codebase"
-12. **Sibling name uniqueness**: No duplicate names among sibling tasks
-13. **Research/Explore coverage**: If exploration needed, suitable tasks exist
-14. **Progress requirement**: Plan must do more than just create another PLAN
-15. **No premature delegation**: Plan now if possible with current information
-16. **Discovery sequence coverage**: PLAN task after discovery sequences
-17. **Specification coverage**: Plan makes progress toward requirements
-18. **Soundness**: Approach is likely to succeed given goals and information"""
+13. **Sibling name uniqueness**: No duplicate names among sibling tasks
+14. **Research/Explore coverage**: If exploration needed, suitable tasks exist
+15. **Progress requirement**: Plan must do more than just create another PLAN
+16. **No premature delegation**: Plan now if possible with current information
+17. **Discovery sequence coverage**: PLAN task after discovery sequences
+18. **Specification coverage**: Plan makes progress toward requirements
+19. **Soundness**: Approach is likely to succeed given goals and information"""
 )
 
 PLAN_GRANULARITY_CHECK = """Review this plan specifically for task granularity issues.
@@ -428,10 +441,14 @@ If yes → keep together. If each piece compiles/tests/lints independently → s
 
 ## WHAT TO IGNORE
 
+- COMPLETED tasks (already executed, cannot be changed)
 - GROUP structure (not your concern)
 - Task naming (already verified)
 - Discovery tasks (EXPLORE, RESEARCH, DESIGN, PLAN, VERIFY)
 - Whether there are "too many" tasks
+
+IMPORTANT: Only review PENDING or new IMPLEMENTATION tasks. Tasks marked as COMPLETED
+have already been executed and must not be flagged for splitting.
 
 ## PROPOSED PLAN
 
@@ -499,6 +516,16 @@ def normalize_task_description(description: str, log_fn=None) -> str:
 def is_discovery_task_type(task_type: TaskType) -> bool:
     """Check if task type is a discovery type (produces info, no code changes)."""
     return task_type in (TaskType.EXPLORE, TaskType.RESEARCH, TaskType.DESIGN)
+
+
+def is_final_verification_task(name: str) -> bool:
+    """Check if a task name is a final verification task.
+
+    Final verification tasks have names like "final-verification" or "final-verification-2".
+    These tasks must be preserved unchanged and remain as the last task at root level.
+    """
+    # Match "final-verification" or "final-verification-N" where N is a number
+    return name == "final-verification" or bool(re.match(r"^final-verification-\d+$", name))
 
 
 def parse_planned_children(children: list[dict[str, Any]]) -> list[TaskSpec]:
@@ -578,6 +605,12 @@ def compute_diff(
         # Find removed tasks (in current but not in planned)
         for name, task in current_by_name.items():
             if name not in planned_names:
+                # Final verification tasks cannot be removed
+                if is_final_verification_task(name):
+                    raise PlanTaskError(
+                        f"Planner omitted final verification task '{name}' (id: {task.id}). "
+                        f"Final verification tasks must be preserved unchanged."
+                    )
                 # Only PENDING tasks can be removed
                 if task.status == TaskStatus.PENDING:
                     diff.remove_tasks.append(task.id)
@@ -596,6 +629,22 @@ def compute_diff(
             existing = current_by_name.get(spec.name)
 
             if existing:
+                # Final verification tasks cannot be modified
+                if is_final_verification_task(existing.name):
+                    # Verify it's unchanged
+                    normalized_desc = normalize_task_description(spec.description, log_fn)
+                    if (
+                        spec.type != existing.type.value
+                        or normalized_desc != existing.description
+                        or spec.verification_criteria != existing.verification_criteria
+                    ):
+                        raise PlanTaskError(
+                            f"Planner attempted to modify final verification task '{existing.name}'. "
+                            f"Final verification tasks must be preserved unchanged."
+                        )
+                    # Skip - no changes allowed
+                    continue
+
                 # Task exists - check for modifications
                 changes: dict[str, Any] = {}
 
@@ -648,6 +697,40 @@ class PlanTask(BaseTask):
 
     PHASES: ClassVar[list[str]] = ["Planning", "Verifying", "Granularity Check"]
 
+    def _emit_phases(self) -> None:
+        """Emit phase update event to refresh TUI."""
+        assert self.state.current_execution is not None
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=self.state.current_execution.current_phase_index,
+        )
+
+    def _insert_retry_phases(self) -> tuple[int, int, int]:
+        """Insert new planning/verifying/granularity phases for a retry attempt.
+
+        Returns:
+            Tuple of (planning_idx, verifying_idx, granularity_idx) for the new phases.
+        """
+        assert self.state.current_execution is not None
+        attempt = self.task.verification_attempts + 1
+
+        # Insert phases at the end of current phase list
+        last_idx = len(self.state.current_execution.phases) - 1
+
+        planning_idx = self.state.current_execution.insert_phase_after(
+            last_idx, f"Planning {attempt}"
+        )
+        verifying_idx = self.state.current_execution.insert_phase_after(
+            planning_idx, f"Verifying {attempt}"
+        )
+        granularity_idx = self.state.current_execution.insert_phase_after(
+            verifying_idx, f"Granularity Check {attempt}"
+        )
+
+        self._emit_phases()
+        return planning_idx, verifying_idx, granularity_idx
+
     async def execute(self) -> TaskExecutionResult:
         """Execute planning with verification loop.
 
@@ -657,7 +740,8 @@ class PlanTask(BaseTask):
         - documents_produced: False (PLAN tasks don't produce documents)
         - error_message: Error description if failed
 
-        Phases: [0] Planning, [1] Verifying, [2] Granularity Check
+        Phases: Initial [0] Planning, [1] Verifying, [2] Granularity Check
+        Dynamic phases added on retry: Planning N, Verifying N, Granularity Check N
         """
         try:
             self.emitter.activity_update(f"Planning: {self.task.description}")
@@ -679,6 +763,11 @@ class PlanTask(BaseTask):
             # Build context for planner
             context = self._build_context()
 
+            # Track current phase indices (start with initial phases 0, 1, 2)
+            planning_idx = 0
+            verifying_idx = 1
+            granularity_idx = 2
+
             # Planning + verification loop with retry (uses persisted context from task)
             while self.task.verification_attempts < MAX_VERIFICATION_ATTEMPTS:
                 self.task.verification_attempts += 1
@@ -686,34 +775,36 @@ class PlanTask(BaseTask):
                     f"Planning attempt {self.task.verification_attempts}/{MAX_VERIFICATION_ATTEMPTS}"
                 )
 
-                # Phase 0: Planning
-                self._start_phase(0)
+                # Phase: Planning
+                self._start_phase(planning_idx)
                 # Invoke planner
                 plan_output = await self._invoke_planner(context)
-                self._complete_phase(0, success=True)
+                self._complete_phase(planning_idx, success=True)
 
-                # Phase 1: Verify the plan
-                self._start_phase(1)
+                # Phase: Verify the plan
+                self._start_phase(verifying_idx)
                 verified, rejection_reason = await self.verify(plan_output)
 
                 if verified:
-                    self._complete_phase(1, success=True)
+                    self._complete_phase(verifying_idx, success=True)
 
-                    # Phase 2: Granularity check
-                    self._start_phase(2)
+                    # Phase: Granularity check
+                    self._start_phase(granularity_idx)
                     granularity_ok, granularity_reason = await self._check_granularity(plan_output)
 
                     if not granularity_ok:
-                        self._complete_phase(2, success=False)
+                        self._complete_phase(granularity_idx, success=False)
                         # Store rejection for retry context
                         self.task.last_rejected_plan = plan_output.model_dump()
                         self.task.last_rejection_reason = granularity_reason
                         self.emitter.log_message(
                             "WARNING", f"Plan granularity check failed: {granularity_reason}"
                         )
+                        # Insert new phases for retry (dynamic phase creation)
+                        planning_idx, verifying_idx, granularity_idx = self._insert_retry_phases()
                         continue  # Retry planning
 
-                    self._complete_phase(2, success=True)
+                    self._complete_phase(granularity_idx, success=True)
 
                     # Check for oscillation before applying
                     if self._is_oscillating(plan_output):
@@ -736,7 +827,7 @@ class PlanTask(BaseTask):
                         documents_produced=False,
                     )
                 else:
-                    self._complete_phase(1, success=False)
+                    self._complete_phase(verifying_idx, success=False)
                     # Store rejection for retry context (persisted for resume)
                     # Store as dict for serialization compatibility
                     self.task.last_rejected_plan = plan_output.model_dump()
@@ -744,6 +835,8 @@ class PlanTask(BaseTask):
                     self.emitter.log_message(
                         "WARNING", f"Plan verification failed: {rejection_reason}"
                     )
+                    # Insert new phases for retry (dynamic phase creation)
+                    planning_idx, verifying_idx, granularity_idx = self._insert_retry_phases()
 
             # Exhausted verification attempts
             raise ConvergenceError(
@@ -803,11 +896,44 @@ class PlanTask(BaseTask):
         except Exception as e:
             return False, f"Verification failed: {e}"
 
+    def _filter_non_completed_tasks(self, tasks: list[PlannedTask]) -> list[PlannedTask]:
+        """Filter planned tasks to only include non-COMPLETED tasks.
+
+        Recursively filters the task tree, keeping only tasks that are new
+        or have PENDING/RUNNING status in the current state.
+        """
+        # Build lookup of existing task statuses by name
+        existing_status: dict[str, TaskStatus] = {}
+        for task in self.state.tasks.values():
+            existing_status[task.name] = task.status
+
+        def filter_recursive(planned: list[PlannedTask]) -> list[PlannedTask]:
+            result = []
+            for task in planned:
+                status = existing_status.get(task.name)
+                # Keep task if it's new (not in state) or not COMPLETED
+                if status is None or status != TaskStatus.COMPLETED:
+                    # Recursively filter children
+                    filtered_children = filter_recursive(task.children)
+                    # Create copy with filtered children
+                    filtered_task = PlannedTask(
+                        name=task.name,
+                        type=task.type,
+                        description=task.description,
+                        verification_criteria=task.verification_criteria,
+                        children=filtered_children,
+                    )
+                    result.append(filtered_task)
+            return result
+
+        return filter_recursive(tasks)
+
     async def _check_granularity(self, plan_output: PlannerOutput) -> tuple[bool, str | None]:
         """Check plan granularity via dedicated review.
 
         This check focuses specifically on whether IMPLEMENTATION tasks
         are properly decomposed into atomic units, not batched.
+        Only checks new and PENDING tasks - COMPLETED tasks are ignored.
 
         Args:
             plan_output: The plan to check.
@@ -817,8 +943,23 @@ class PlanTask(BaseTask):
         try:
             self.emitter.activity_update("Checking task granularity...")
 
+            # Filter to only non-COMPLETED tasks for granularity check
+            filtered_tasks = self._filter_non_completed_tasks(plan_output.planned_children)
+
+            # If no non-completed tasks to check, pass immediately
+            if not filtered_tasks:
+                return True, None
+
+            # Create filtered plan output for checking
+            filtered_plan = PlannerOutput(
+                assessment=plan_output.assessment,
+                scope=plan_output.scope,
+                planned_children=filtered_tasks,
+                rationale=plan_output.rationale,
+            )
+
             # Build granularity check prompt
-            prompt = PLAN_GRANULARITY_CHECK.format(plan=plan_output.model_dump_json(indent=2))
+            prompt = PLAN_GRANULARITY_CHECK.format(plan=filtered_plan.model_dump_json(indent=2))
 
             # Use opus for granularity check - needs reasoning about coupling
             async with self.agent_factory.create_agent(
@@ -1094,6 +1235,9 @@ Please address the issues noted above in your new plan."""
         # Validate discovery sequence rule
         self._validate_discovery_sequences_in_diff(diff)
 
+        # Validate final verification task remains last at root level
+        self._validate_final_verification_position(diff)
+
     def _validate_task_spec_recursive(self, spec: TaskSpec) -> None:
         """Recursively validate a TaskSpec and its children."""
         valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"}
@@ -1260,6 +1404,52 @@ Please address the issues noted above in your new plan."""
                 raise PlanTaskError(
                     f"Discovery sequence ending at '{last_desc}' requires a PLAN task to follow"
                 )
+
+    def _validate_final_verification_position(self, diff: ComputedDiff) -> None:
+        """Validate that the final verification task remains as the last task at root level.
+
+        The final verification task (named "final-verification" or "final-verification-N")
+        must always be the last child of the root task.
+        """
+        root_task = self.state.get_root_task()
+        if not root_task:
+            return
+
+        # Get the current root children (after applying removals and additions)
+        remove_set = set(diff.remove_tasks)
+
+        # Current children minus removals
+        remaining_children = [cid for cid in root_task.children if cid not in remove_set]
+
+        # New children being added at root level
+        new_root_children = [
+            spec for parent_id, spec in diff.add_tasks if parent_id == root_task.id
+        ]
+
+        # Build final child list (preserving order: existing first, then new)
+        # Note: This is a simplification - actual order depends on how tasks are added
+        final_children_names: list[str] = []
+        for cid in remaining_children:
+            task = self.state.tasks.get(cid)
+            if task:
+                final_children_names.append(task.name)
+        for spec in new_root_children:
+            final_children_names.append(spec.name)
+
+        if not final_children_names:
+            return
+
+        # Check if the last task is a final verification task
+        last_name = final_children_names[-1]
+        if not is_final_verification_task(last_name):
+            # Find if there's a final verification task that's not last
+            for i, name in enumerate(final_children_names[:-1]):
+                if is_final_verification_task(name):
+                    raise PlanTaskError(
+                        f"Final verification task '{name}' must be the last task at root level, "
+                        f"but it's at position {i + 1} of {len(final_children_names)}. "
+                        f"Do not add tasks after the final verification task."
+                    )
 
     def _remove_task(self, task_id: str) -> None:
         """Remove task from tree."""
