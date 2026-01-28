@@ -1567,7 +1567,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-for-handle-returns",
       "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
-      "status": "PENDING",
+      "status": "FAILED",
       "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
       "children": [],
       "verification_criteria": [
@@ -1579,7 +1579,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T00:35:54.755169",
-      "updated_at": "2026-01-29T00:35:54.755169"
+      "updated_at": "2026-01-29T00:57:48.455747"
     },
     "4f10bbd5-d692-430e-ba6c-4bc7013a7a46": {
       "id": "4f10bbd5-d692-430e-ba6c-4bc7013a7a46",
@@ -1601,7 +1601,7 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "459a94f7-d50f-4fe9-983d-05705f9c6647",
+  "current_task_id": "b0bbfce4-63ac-4304-9727-4be4e1bf0239",
   "replan_count": 5,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
@@ -1613,11 +1613,11 @@
       "cost_usd": 0.1656366
     },
     "sonnet": {
-      "sessions": 27,
-      "input_tokens": 1005681,
-      "output_tokens": 130570,
-      "cached_tokens": 15461114,
-      "cost_usd": 11.513106950000003
+      "sessions": 28,
+      "input_tokens": 1045286,
+      "output_tokens": 140753,
+      "cached_tokens": 16748544,
+      "cost_usd": 12.302517700000003
     },
     "opus": {
       "sessions": 50,
@@ -1628,5 +1628,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:53:32.081236"
+  "updated_at": "2026-01-29T00:57:48.455750"
 }
