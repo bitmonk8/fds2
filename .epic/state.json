@@ -477,7 +477,7 @@
       "type": "IMPLEMENTATION",
       "name": "migrate-cursor-type-to-internal",
       "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
-      "status": "FAILED",
+      "status": "RUNNING",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -488,9 +488,9 @@
         "Code compiles and tests pass"
       ],
       "documents_produced": false,
-      "retry_count": 1,
+      "retry_count": 2,
       "created_at": "2026-01-28T22:50:46.806493",
-      "updated_at": "2026-01-29T00:02:10.389957"
+      "updated_at": "2026-01-29T00:02:10.617812"
     },
     "d17e1da6-75b1-4770-adf1-e68a5d2b87e1": {
       "id": "d17e1da6-75b1-4770-adf1-e68a5d2b87e1",
@@ -897,27 +897,27 @@
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 6,
-      "input_tokens": 36819,
-      "output_tokens": 2071,
+      "sessions": 7,
+      "input_tokens": 43950,
+      "output_tokens": 2243,
       "cached_tokens": 94566,
-      "cost_usd": 0.1073696
+      "cost_usd": 0.11723059999999999
     },
     "sonnet": {
-      "sessions": 11,
-      "input_tokens": 570256,
-      "output_tokens": 70000,
-      "cached_tokens": 8640698,
-      "cost_usd": 5.945379650000001
+      "sessions": 13,
+      "input_tokens": 637826,
+      "output_tokens": 80050,
+      "cached_tokens": 9642118,
+      "cost_usd": 6.692741650000001
     },
     "opus": {
-      "sessions": 35,
-      "input_tokens": 785712,
-      "output_tokens": 111850,
-      "cached_tokens": 19099894,
-      "cost_usd": 17.632906500000004
+      "sessions": 36,
+      "input_tokens": 802323,
+      "output_tokens": 114822,
+      "cached_tokens": 19421748,
+      "cost_usd": 18.050782250000005
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:02:10.389961"
+  "updated_at": "2026-01-29T00:09:31.762107"
 }
