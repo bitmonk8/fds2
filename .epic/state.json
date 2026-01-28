@@ -1615,7 +1615,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tool-stat",
       "description": "Update tools/fds_stat.cpp to use handle-based API",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "39041757-96d1-44ae-9729-f29f33aeb16f",
       "children": [],
       "verification_criteria": [
@@ -1625,7 +1625,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-27T17:07:04.214024",
-      "updated_at": "2026-01-28T00:14:11.199051"
+      "updated_at": "2026-01-28T07:11:57.019714"
     },
     "bfd181c8-bd47-46c9-90dd-5f20f66cad21": {
       "id": "bfd181c8-bd47-46c9-90dd-5f20f66cad21",
@@ -7020,5 +7020,5 @@
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T07:11:56.705064"
+  "updated_at": "2026-01-28T07:11:57.019717"
 }
