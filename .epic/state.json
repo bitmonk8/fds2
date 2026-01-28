@@ -6104,7 +6104,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-cursor-open-callsites",
       "description": "Update all cursor_open call sites to use new cursor_handle& signature instead of cursor** output parameter",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "897d5a3d-dd88-4e7a-8901-77a7942e2cb8",
       "children": [],
       "verification_criteria": [
@@ -6138,32 +6138,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "0a55816f-0fd6-4153-be08-6185f5a94a1a",
+  "current_task_id": "35374484-fad9-4662-80d7-3270464c3226",
   "replan_count": 15,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 29,
-      "input_tokens": 198142,
-      "output_tokens": 6054,
+      "sessions": 30,
+      "input_tokens": 204859,
+      "output_tokens": 6272,
       "cached_tokens": 76735,
-      "cost_usd": 0.353046
+      "cost_usd": 0.36257500000000004
     },
     "sonnet": {
-      "sessions": 72,
-      "input_tokens": 3300762,
-      "output_tokens": 471331,
-      "cached_tokens": 68591931,
-      "cost_usd": 48.19300415000003
+      "sessions": 74,
+      "input_tokens": 3357605,
+      "output_tokens": 479665,
+      "cached_tokens": 69496540,
+      "cost_usd": 48.84279310000003
     },
     "opus": {
-      "sessions": 175,
-      "input_tokens": 5280133,
-      "output_tokens": 636205,
-      "cached_tokens": 73781265,
-      "cost_usd": 91.3476775
+      "sessions": 176,
+      "input_tokens": 5313453,
+      "output_tokens": 640640,
+      "cached_tokens": 74366137,
+      "cost_usd": 91.9667805
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T01:12:34.765998"
+  "updated_at": "2026-01-28T01:20:31.053729"
 }
