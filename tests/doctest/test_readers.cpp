@@ -65,7 +65,7 @@ TEST_CASE("fds::reader_list with no readers") {
     TestEnv tenv;
 
     ReaderListContext ctx;
-    const int rc = fds::reader_list(tenv.env, reader_list_callback, &ctx);
+    const int rc = tenv.env.reader_list(reader_list_callback, &ctx);
 
     CHECK(rc >= 0);
     // With no active readers, may still get header message
@@ -86,7 +86,7 @@ TEST_CASE("fds::reader_list with active reader") {
             0);
 
     ReaderListContext ctx;
-    const int rc = fds::reader_list(tenv.env, reader_list_callback, &ctx);
+    const int rc = tenv.env.reader_list(reader_list_callback, &ctx);
 
     CHECK(rc >= 0);
     // Should have at least one reader entry
@@ -115,7 +115,7 @@ TEST_CASE("fds::reader_list with multiple readers") {
     }
 
     ReaderListContext ctx;
-    const int rc = fds::reader_list(tenv.env, reader_list_callback, &ctx);
+    const int rc = tenv.env.reader_list(reader_list_callback, &ctx);
 
     CHECK(rc >= 0);
     // Should have entries for readers plus header
@@ -147,7 +147,7 @@ TEST_CASE("fds::reader_list callback can stop enumeration") {
     }
 
     ReaderListContext ctx;
-    const int rc = fds::reader_list(tenv.env, reader_list_stop_callback, &ctx);
+    const int rc = tenv.env.reader_list(reader_list_stop_callback, &ctx);
 
     // Callback stopped after 2 calls
     CHECK(ctx.call_count == 2);
@@ -165,7 +165,7 @@ TEST_CASE("fds::reader_list with null callback") {
     TestEnv tenv;
 
     // null callback should be handled gracefully
-    const int rc = fds::reader_list(tenv.env, nullptr, nullptr);
+    const int rc = tenv.env.reader_list(nullptr, nullptr);
     // FDS may return error or handle gracefully
     (void)rc;  // Just checking it doesn't crash
 }
@@ -175,7 +175,7 @@ TEST_CASE("fds::reader_check with no stale readers") {
     TestEnv tenv;
 
     int dead = -1;  // Initialize to non-zero
-    const int rc = fds::reader_check(tenv.env, &dead);
+    const int rc = tenv.env.reader_check(&dead);
 
     CHECK(rc == 0);
     CHECK(dead == 0);  // No stale readers
@@ -196,7 +196,7 @@ TEST_CASE("fds::reader_check with active readers") {
             0);
 
     int dead = -1;
-    const int rc = fds::reader_check(tenv.env, &dead);
+    const int rc = tenv.env.reader_check(&dead);
 
     CHECK(rc == 0);
     // Active reader from same process shouldn't be marked dead
@@ -206,7 +206,7 @@ TEST_CASE("fds::reader_check with active readers") {
 
     // After aborting, check again
     int deadAfterAbort = -1;
-    const int rcAfterAbort = fds::reader_check(tenv.env, &deadAfterAbort);
+    const int rcAfterAbort = tenv.env.reader_check(&deadAfterAbort);
     CHECK(rcAfterAbort == 0);
     CHECK(deadAfterAbort == 0);
 }
@@ -216,14 +216,14 @@ TEST_CASE("fds::reader_check with null dead pointer") {
     TestEnv tenv;
 
     // Should work with null dead pointer
-    const int rc = fds::reader_check(tenv.env, nullptr);
+    const int rc = tenv.env.reader_check(nullptr);
     CHECK(rc == 0);
 }
 
 TEST_CASE("fds::reader_check with null env") {
     int dead = 0;
     fds::db_handle null_env;  // Default-constructed handle has null internal pointer
-    const int rc = fds::reader_check(null_env, &dead);
+    const int rc = null_env.reader_check(&dead);
     CHECK(rc == EINVAL);
 }
 
@@ -244,7 +244,7 @@ TEST_CASE("fds::reader_list after reader closes") {
 
     // Reader slot should be freed
     ReaderListContext ctx;
-    const int rc = fds::reader_list(tenv.env, reader_list_callback, &ctx);
+    const int rc = tenv.env.reader_list(reader_list_callback, &ctx);
     CHECK(rc >= 0);
 }
 
@@ -255,7 +255,7 @@ TEST_CASE("fds::reader_check idempotent") {
     // Multiple calls should be safe and return same result
     for (int i = 0; i < 3; i++) {
         int dead = -1;
-        const int rc = fds::reader_check(tenv.env, &dead);
+        const int rc = tenv.env.reader_check(&dead);
         CHECK(rc == 0);
         CHECK(dead == 0);
     }

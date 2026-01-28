@@ -5644,7 +5644,7 @@
       "type": "GROUP",
       "name": "update-tests-core",
       "description": "Update core operation test files",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "67842f99-06b2-46c3-b4eb-0bf713599247",
       "children": [
         "5d445f1b-91de-4e55-a9d6-5216561ead6a",
@@ -5657,7 +5657,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-28T00:14:11.199210",
-      "updated_at": "2026-01-28T00:14:11.199210"
+      "updated_at": "2026-01-28T04:16:18.540640"
     },
     "5d445f1b-91de-4e55-a9d6-5216561ead6a": {
       "id": "5d445f1b-91de-4e55-a9d6-5216561ead6a",
@@ -5770,7 +5770,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-readers",
       "description": "Update tests/doctest/readers.cpp to use handle types and member function syntax",
-      "status": "PENDING",
+      "status": "RUNNING",
       "parent_id": "7366b8ea-7acc-478d-ad6f-f4226cafd8f6",
       "children": [],
       "verification_criteria": [
@@ -6443,32 +6443,32 @@
     }
   },
   "root_task_id": "9a13b90d-ee2d-4b0b-9d1d-b618827dabef",
-  "current_task_id": "582e78a6-0f95-475e-9817-3cbbd08337a5",
+  "current_task_id": "3affba1a-03cc-4b94-bccf-595a564a0448",
   "replan_count": 18,
   "branch": "epic/fds2-refactor-member-functions",
   "agent_metrics": {
     "haiku": {
-      "sessions": 41,
-      "input_tokens": 282993,
-      "output_tokens": 8523,
+      "sessions": 42,
+      "input_tokens": 289670,
+      "output_tokens": 8667,
       "cached_tokens": 76735,
-      "cost_usd": 0.48236100000000004
+      "cost_usd": 0.49162900000000004
     },
     "sonnet": {
-      "sessions": 102,
-      "input_tokens": 4667450,
-      "output_tokens": 681628,
-      "cached_tokens": 97784968,
-      "cost_usd": 66.64398025000003
+      "sessions": 105,
+      "input_tokens": 4756668,
+      "output_tokens": 694061,
+      "cached_tokens": 98893986,
+      "cost_usd": 67.53510190000003
     },
     "opus": {
-      "sessions": 225,
-      "input_tokens": 7058526,
-      "output_tokens": 762234,
-      "cached_tokens": 96533996,
-      "cost_usd": 125.00375050000002
+      "sessions": 226,
+      "input_tokens": 7072985,
+      "output_tokens": 764055,
+      "cached_tokens": 96644925,
+      "cost_usd": 125.20427100000002
     }
   },
   "created_at": "2026-01-27T16:45:10.000160",
-  "updated_at": "2026-01-28T04:16:18.316082"
+  "updated_at": "2026-01-28T04:24:06.888762"
 }
