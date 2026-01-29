@@ -282,14 +282,14 @@ txn::table_stat(tid dbi, stat *arg)
  * Comparison Function Setters
  *============================================================================*/
 
-namespace fds {
+namespace fds::internal {
 
 // Purpose: Set custom key comparison function for database
 // Public: Returns fds::Error::Success or EINVAL; must call before any data access
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_cmp
-int set_compare(internal::txn *txn, tid dbi, cmp_func *cmp)
+int set_compare(txn *txn, tid dbi, cmp_func *cmp)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_cmp = cmp;
@@ -299,9 +299,9 @@ int set_compare(internal::txn *txn, tid dbi, cmp_func *cmp)
 // Purpose: Set custom duplicate value comparison function for DUPSORT database
 // Public: Returns fds::Error::Success or EINVAL; only effective for databases with TableFlags::DupSort
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_dcmp
-int set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp)
+int set_dupsort(txn *txn, tid dbi, cmp_func *cmp)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_dcmp = cmp;
@@ -311,9 +311,9 @@ int set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp)
 // Purpose: Set relocation callback for fixed-address database items
 // Public: Returns fds::Error::Success or EINVAL; callback invoked when data moves in memory
 // Internal: Stores function pointer in txn->mt_dbxs[dbi].md_rel
-int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel)
+int set_relfunc(txn *txn, tid dbi, rel_func *rel)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_rel = rel;
@@ -323,16 +323,16 @@ int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel)
 // Purpose: Set context pointer passed to relocation callback
 // Public: Returns fds::Error::Success or EINVAL; used with set_relfunc
 // Internal: Stores context pointer in txn->mt_dbxs[dbi].md_relctx
-int set_relctx(internal::txn *txn, tid dbi, void *ctx)
+int set_relctx(txn *txn, tid dbi, void *ctx)
 {
-	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(internal::DbStateFlags::UsrValid)))
+	if (!TXN_DBI_EXIST(txn, dbi, static_cast<unsigned char>(DbStateFlags::UsrValid)))
 		return EINVAL;
 
 	txn->mt_dbxs[dbi].md_relctx = ctx;
 	return static_cast<int>(fds::Error::Success);
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 /*============================================================================
  * Database Drop Operations

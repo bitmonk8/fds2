@@ -2806,7 +2806,7 @@
       "type": "IMPLEMENTATION",
       "name": "move-set-functions-to-internal",
       "description": "Move the 4 set_* functions with internal::txn* parameters (set_compare, set_dupsort, set_relfunc, set_relctx) from fds namespace to fds::internal namespace in fds.h. Update the inline handle-based wrappers to call internal:: qualified versions. Update friend declarations in txn_handle.",
-      "status": "FAILED",
+      "status": "RUNNING",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2816,9 +2816,9 @@
         "Code compiles and all tests pass"
       ],
       "documents_produced": false,
-      "retry_count": 0,
+      "retry_count": 1,
       "created_at": "2026-01-29T01:33:53.026740",
-      "updated_at": "2026-01-29T01:43:38.935422"
+      "updated_at": "2026-01-29T01:43:39.159617"
     },
     "84fc185e-eb83-4fc8-a17e-746474f730b1": {
       "id": "84fc185e-eb83-4fc8-a17e-746474f730b1",
@@ -2902,27 +2902,27 @@
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 15,
-      "input_tokens": 100023,
-      "output_tokens": 3854,
+      "sessions": 16,
+      "input_tokens": 107495,
+      "output_tokens": 4124,
       "cached_tokens": 94566,
-      "cost_usd": 0.2030846
+      "cost_usd": 0.2190966
     },
     "sonnet": {
-      "sessions": 38,
-      "input_tokens": 1378836,
-      "output_tokens": 196920,
-      "cached_tokens": 24259803,
-      "cost_usd": 16.8423524
+      "sessions": 40,
+      "input_tokens": 1438289,
+      "output_tokens": 211486,
+      "cached_tokens": 25477109,
+      "cost_usd": 17.67237045
     },
     "opus": {
-      "sessions": 76,
-      "input_tokens": 1667991,
-      "output_tokens": 179638,
-      "cached_tokens": 23500372,
-      "cost_usd": 27.46239175
+      "sessions": 77,
+      "input_tokens": 1722709,
+      "output_tokens": 181816,
+      "cached_tokens": 23647867,
+      "cost_usd": 27.943664
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T01:43:38.935425"
+  "updated_at": "2026-01-29T01:50:09.042697"
 }

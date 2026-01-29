@@ -648,79 +648,6 @@ int  txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_ha
 //     dbi - A table handle returned by table_open()
 void table_close(db_handle& env, tid dbi);
 
-// Purpose: Set a custom key comparison function for a table.
-// Public:
-//   The comparison function is called whenever it is necessary to compare a key
-//   specified by the application with a key currently stored in the table. If no
-//   comparison function is specified, and no special key flags were specified with
-//   table_open(), the keys are compared lexically, with shorter keys collating
-//   before longer keys.
-//
-//   WARNING: This function must be called before any data access functions are used,
-//   otherwise data corruption may occur. The same comparison function must be used
-//   by every program accessing the table, every time the table is used.
-//
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     cmp - A fds::cmp_func function
-//   Returns: 0 on success, non-zero on failure
-//     EINVAL - An invalid parameter was specified
-int  set_compare(internal::txn *txn, tid dbi, cmp_func *cmp);
-
-// Purpose: Set a custom data comparison function for a FDS_DUPSORT table.
-// Public:
-//   This comparison function is called whenever it is necessary to compare a data
-//   item specified by the application with a data item currently stored in the table.
-//   This function only takes effect if the table was opened with the FDS_DUPSORT flag.
-//   If no comparison function is specified, and no special key flags were specified
-//   with table_open(), the data items are compared lexically, with shorter items
-//   collating before longer items.
-//
-//   WARNING: This function must be called before any data access functions are used,
-//   otherwise data corruption may occur. The same comparison function must be used
-//   by every program accessing the table, every time the table is used.
-//
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     cmp - A fds::cmp_func function
-//   Returns: 0 on success, non-zero on failure
-//     EINVAL - An invalid parameter was specified
-int  set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
-
-// Purpose: Set a relocation function for a FDS_FIXEDMAP table.
-// Public:
-//   The relocation function is called whenever it is necessary to move the data
-//   of an item to a different position in the table (e.g. through tree balancing
-//   operations, shifts as a result of adds or deletes, etc.). It is intended to
-//   allow address/position-dependent data items to be stored in a table in a
-//   database opened with the FDS_FIXEDMAP option.
-//
-//   NOTE: Currently the relocation feature is unimplemented and setting this
-//   function has no effect.
-//
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     rel - A fds::rel_func function
-//   Returns: 0 on success, non-zero on failure
-//     EINVAL - An invalid parameter was specified
-int  set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
-
-// Purpose: Set a context pointer for a FDS_FIXEDMAP table's relocation function.
-// Public:
-//   See set_relfunc and fds::rel_func for more details.
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     ctx - An arbitrary pointer for whatever the application needs. It will be
-//           passed to the callback function set by set_relfunc as its relctx
-//           parameter whenever the callback is invoked.
-//   Returns: 0 on success, non-zero on failure
-//     EINVAL - An invalid parameter was specified
-int  set_relctx(internal::txn *txn, tid dbi, void *ctx);
-
 // Copy function declarations and table operations in internal namespace
 namespace internal {
 	int db_copyfd1(db *env, int fd);
@@ -793,6 +720,79 @@ namespace internal {
 	//     del - 0 to empty the table, 1 to delete it from the database and close the handle
 	//   Returns: 0 on success, non-zero on failure
 	int table_drop(txn *txn, tid dbi, int del);
+
+	// Purpose: Set a custom key comparison function for a table.
+	// Public:
+	//   The comparison function is called whenever it is necessary to compare a key
+	//   specified by the application with a key currently stored in the table. If no
+	//   comparison function is specified, and no special key flags were specified with
+	//   table_open(), the keys are compared lexically, with shorter keys collating
+	//   before longer keys.
+	//
+	//   WARNING: This function must be called before any data access functions are used,
+	//   otherwise data corruption may occur. The same comparison function must be used
+	//   by every program accessing the table, every time the table is used.
+	//
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     cmp - A fds::cmp_func function
+	//   Returns: 0 on success, non-zero on failure
+	//     EINVAL - An invalid parameter was specified
+	int set_compare(txn *txn, tid dbi, cmp_func *cmp);
+
+	// Purpose: Set a custom data comparison function for a FDS_DUPSORT table.
+	// Public:
+	//   This comparison function is called whenever it is necessary to compare a data
+	//   item specified by the application with a data item currently stored in the table.
+	//   This function only takes effect if the table was opened with the FDS_DUPSORT flag.
+	//   If no comparison function is specified, and no special key flags were specified
+	//   with table_open(), the data items are compared lexically, with shorter items
+	//   collating before longer items.
+	//
+	//   WARNING: This function must be called before any data access functions are used,
+	//   otherwise data corruption may occur. The same comparison function must be used
+	//   by every program accessing the table, every time the table is used.
+	//
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     cmp - A fds::cmp_func function
+	//   Returns: 0 on success, non-zero on failure
+	//     EINVAL - An invalid parameter was specified
+	int set_dupsort(txn *txn, tid dbi, cmp_func *cmp);
+
+	// Purpose: Set a relocation function for a FDS_FIXEDMAP table.
+	// Public:
+	//   The relocation function is called whenever it is necessary to move the data
+	//   of an item to a different position in the table (e.g. through tree balancing
+	//   operations, shifts as a result of adds or deletes, etc.). It is intended to
+	//   allow address/position-dependent data items to be stored in a table in a
+	//   database opened with the FDS_FIXEDMAP option.
+	//
+	//   NOTE: Currently the relocation feature is unimplemented and setting this
+	//   function has no effect.
+	//
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     rel - A fds::rel_func function
+	//   Returns: 0 on success, non-zero on failure
+	//     EINVAL - An invalid parameter was specified
+	int set_relfunc(txn *txn, tid dbi, rel_func *rel);
+
+	// Purpose: Set a context pointer for a FDS_FIXEDMAP table's relocation function.
+	// Public:
+	//   See set_relfunc and fds::rel_func for more details.
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     ctx - An arbitrary pointer for whatever the application needs. It will be
+	//           passed to the callback function set by set_relfunc as its relctx
+	//           parameter whenever the callback is invoked.
+	//   Returns: 0 on success, non-zero on failure
+	//     EINVAL - An invalid parameter was specified
+	int set_relctx(txn *txn, tid dbi, void *ctx);
 }
 
 // Purpose: Non-owning handle wrapper for txn pointers.
@@ -816,10 +816,10 @@ class txn_handle {
 	friend int internal::table_stat(internal::txn *txn, tid dbi, stat *stat);
 	friend int internal::table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
 	friend int internal::table_drop(internal::txn *txn, tid dbi, int del);
-	friend int set_compare(internal::txn *txn, tid dbi, cmp_func *cmp);
-	friend int set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
-	friend int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
-	friend int set_relctx(internal::txn *txn, tid dbi, void *ctx);
+	friend int internal::set_compare(internal::txn *txn, tid dbi, cmp_func *cmp);
+	friend int internal::set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
+	friend int internal::set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
+	friend int internal::set_relctx(internal::txn *txn, tid dbi, void *ctx);
 	friend int get(internal::txn *txn, tid dbi, val *key, val *data);
 	friend int put(internal::txn *txn, tid dbi, val *key, val *data, unsigned int flags);
 	friend int del(internal::txn *txn, tid dbi, val *key, val *data);
@@ -905,19 +905,19 @@ inline int txn_begin(db_handle& env, std::nullptr_t, unsigned int flags, txn_han
 // Convenience overloads that accept txn_handle& instead of txn*
 // Defined here after txn_handle class is complete so ptr_ is accessible via friendship
 inline int set_compare(txn_handle& txn, tid dbi, cmp_func *cmp) {
-	return set_compare(txn.ptr_, dbi, cmp);
+	return internal::set_compare(txn.ptr_, dbi, cmp);
 }
 
 inline int set_dupsort(txn_handle& txn, tid dbi, cmp_func *cmp) {
-	return set_dupsort(txn.ptr_, dbi, cmp);
+	return internal::set_dupsort(txn.ptr_, dbi, cmp);
 }
 
 inline int set_relfunc(txn_handle& txn, tid dbi, rel_func *rel) {
-	return set_relfunc(txn.ptr_, dbi, rel);
+	return internal::set_relfunc(txn.ptr_, dbi, rel);
 }
 
 inline int set_relctx(txn_handle& txn, tid dbi, void *ctx) {
-	return set_relctx(txn.ptr_, dbi, ctx);
+	return internal::set_relctx(txn.ptr_, dbi, ctx);
 }
 
 inline int table_open(txn_handle& txn, const char *name, unsigned int flags, tid *dbi) {
