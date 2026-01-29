@@ -2882,7 +2882,7 @@
       "type": "IMPLEMENTATION",
       "name": "move-cursor-renew-internal-overload",
       "description": "Move or remove the cursor_handle::renew(internal::txn*) overload since the public API should only expose renew(txn_handle&). If internal usage requires the raw pointer version, make it private or move declaration to internal section.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2893,7 +2893,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T01:33:53.026807",
-      "updated_at": "2026-01-29T01:33:53.026808"
+      "updated_at": "2026-01-29T02:21:23.966822"
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
@@ -2924,5 +2924,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T02:21:23.625212"
+  "updated_at": "2026-01-29T02:21:23.966826"
 }
