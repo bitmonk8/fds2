@@ -1567,7 +1567,7 @@
       "type": "IMPLEMENTATION",
       "name": "update-tests-for-handle-returns",
       "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
-      "status": "FAILED",
+      "status": "RUNNING",
       "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
       "children": [],
       "verification_criteria": [
@@ -1577,9 +1577,9 @@
         "All tests pass"
       ],
       "documents_produced": false,
-      "retry_count": 0,
+      "retry_count": 1,
       "created_at": "2026-01-29T00:35:54.755169",
-      "updated_at": "2026-01-29T00:57:48.455747"
+      "updated_at": "2026-01-29T00:57:48.673990"
     },
     "4f10bbd5-d692-430e-ba6c-4bc7013a7a46": {
       "id": "4f10bbd5-d692-430e-ba6c-4bc7013a7a46",
@@ -1606,27 +1606,27 @@
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
-      "sessions": 12,
-      "input_tokens": 78780,
-      "output_tokens": 3218,
+      "sessions": 13,
+      "input_tokens": 85736,
+      "output_tokens": 3379,
       "cached_tokens": 94566,
-      "cost_usd": 0.1656366
+      "cost_usd": 0.1749826
     },
     "sonnet": {
-      "sessions": 28,
-      "input_tokens": 1045286,
-      "output_tokens": 140753,
-      "cached_tokens": 16748544,
-      "cost_usd": 12.302517700000003
+      "sessions": 30,
+      "input_tokens": 1104030,
+      "output_tokens": 148568,
+      "cached_tokens": 17956216,
+      "cost_usd": 13.032671300000002
     },
     "opus": {
-      "sessions": 50,
-      "input_tokens": 1125491,
-      "output_tokens": 140515,
-      "cached_tokens": 22073487,
-      "cost_usd": 22.217212500000006
+      "sessions": 51,
+      "input_tokens": 1167731,
+      "output_tokens": 142778,
+      "cached_tokens": 22358367,
+      "cost_usd": 22.670221250000004
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T00:57:48.455750"
+  "updated_at": "2026-01-29T01:03:40.991453"
 }
