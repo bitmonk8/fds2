@@ -302,22 +302,6 @@ void db_handle::table_close(tid dbi) {
 
 // Transaction operation wrappers - forward to txn member functions
 
-int table_open(internal::txn *t, const char *name, unsigned int flags, tid *dbi) {
-	return t ? t->table_open(name, flags, dbi) : EINVAL;
-}
-
-int table_stat(internal::txn *t, tid dbi, stat *stat) {
-	return t ? t->table_stat(dbi, stat) : EINVAL;
-}
-
-int table_flags(internal::txn *t, tid dbi, unsigned int *flags) {
-	return t ? t->table_flags(dbi, flags) : EINVAL;
-}
-
-int table_drop(internal::txn *t, tid dbi, int del) {
-	return t ? t->table_drop(dbi, del) : EINVAL;
-}
-
 int get(internal::txn *t, tid dbi, val *key, val *data) {
 	return t ? t->get(dbi, key, data) : EINVAL;
 }
@@ -339,3 +323,24 @@ int dcmp(internal::txn *t, tid dbi, const val *a, const val *b) {
 }
 
 } // namespace fds
+
+// Internal namespace implementations
+namespace fds::internal {
+
+int table_open(txn *t, const char *name, unsigned int flags, tid *dbi) {
+	return t ? t->table_open(name, flags, dbi) : EINVAL;
+}
+
+int table_stat(txn *t, tid dbi, stat *stat) {
+	return t ? t->table_stat(dbi, stat) : EINVAL;
+}
+
+int table_flags(txn *t, tid dbi, unsigned int *flags) {
+	return t ? t->table_flags(dbi, flags) : EINVAL;
+}
+
+int table_drop(txn *t, tid dbi, int del) {
+	return t ? t->table_drop(dbi, del) : EINVAL;
+}
+
+} // namespace fds::internal

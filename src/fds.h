@@ -631,64 +631,6 @@ int  txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_ha
 
 // Purpose: Returns the transaction's database handle.
 // Public: Returns the db associated with this transaction.
-// Purpose: Open a table in the database.
-// Public:
-//   A table handle denotes the name and parameters of a table, independently of
-//   whether such a table exists. The table handle may be discarded by calling
-//   table_close(). The old table handle is returned if the table was already open.
-//   The handle may only be closed once.
-//
-//   The table handle will be private to the current transaction until the transaction
-//   is successfully committed. If the transaction is aborted the handle will be closed
-//   automatically. After a successful commit the handle will reside in the shared
-//   database, and may be used by other transactions.
-//
-//   This function must not be called from multiple concurrent transactions in the same
-//   process. A transaction that uses this function must finish (either commit or abort)
-//   before any other transaction in the process may use this function.
-//
-//   To use named tables (with name != NULL), db_set_max_tables() must be called
-//   before opening the database. Table names are keys in the unnamed table, and may
-//   be read but not written.
-//
-//   Parameters:
-//     txn   - A transaction handle returned by txn_begin()
-//     name  - The name of the table to open. If only a single table is needed in the
-//             database, this value may be NULL.
-//     flags - Special options for this table (0 or bitwise OR of):
-//             FDS_REVERSEKEY - Keys are strings compared in reverse order
-//             FDS_DUPSORT    - Duplicate keys may be used in the table
-//             FDS_INTEGERKEY - Keys are binary integers in native byte order
-//             FDS_DUPFIXED   - Data items are all the same size (requires FDS_DUPSORT)
-//             FDS_INTEGERDUP - Duplicate data items are binary integers
-//             FDS_REVERSEDUP - Duplicate data items compared in reverse order
-//             FDS_CREATE     - Create the named table if it doesn't exist
-//     dbi   - Address where the new fds::tid handle will be stored
-//
-//   Returns: 0 on success, non-zero on failure
-//     FDS_NOTFOUND - The specified table doesn't exist and FDS_CREATE was not specified
-//     FDS_DBS_FULL - Too many tables have been opened (see db_set_max_tables())
-int  table_open(internal::txn *txn, const char *name, unsigned int flags, tid *dbi);
-
-// Purpose: Retrieve statistics for a table.
-// Public:
-//   Parameters:
-//     txn  - A transaction handle returned by txn_begin()
-//     dbi  - A table handle returned by table_open()
-//     stat - Address of a fds::stat structure where the statistics will be copied
-//   Returns: 0 on success, non-zero on failure
-//     EINVAL - An invalid parameter was specified
-int  table_stat(internal::txn *txn, tid dbi, stat *stat);
-
-// Purpose: Retrieve the flags for a table handle.
-// Public:
-//   Parameters:
-//     txn   - A transaction handle returned by txn_begin()
-//     dbi   - A table handle returned by table_open()
-//     flags - Address where the flags will be returned
-//   Returns: 0 on success, non-zero on failure
-int table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
-
 // Purpose: Close a table handle. Normally unnecessary. Use with care.
 // Public:
 //   This call is not mutex protected. Handles should only be closed by a single
@@ -705,16 +647,6 @@ int table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
 //     env - A database handle returned by db_create()
 //     dbi - A table handle returned by table_open()
 void table_close(db_handle& env, tid dbi);
-
-// Purpose: Empty or delete+close a table.
-// Public:
-//   See table_close() for restrictions about closing the table handle.
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     del - 0 to empty the table, 1 to delete it from the database and close the handle
-//   Returns: 0 on success, non-zero on failure
-int  table_drop(internal::txn *txn, tid dbi, int del);
 
 // Purpose: Set a custom key comparison function for a table.
 // Public:
@@ -789,10 +721,78 @@ int  set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
 //     EINVAL - An invalid parameter was specified
 int  set_relctx(internal::txn *txn, tid dbi, void *ctx);
 
-// Copy function declarations in internal namespace
+// Copy function declarations and table operations in internal namespace
 namespace internal {
 	int db_copyfd1(db *env, int fd);
 	int db_copyfd0(db *env, int fd);
+
+	// Purpose: Open a table in the database.
+	// Public:
+	//   A table handle denotes the name and parameters of a table, independently of
+	//   whether such a table exists. The table handle may be discarded by calling
+	//   table_close(). The old table handle is returned if the table was already open.
+	//   The handle may only be closed once.
+	//
+	//   The table handle will be private to the current transaction until the transaction
+	//   is successfully committed. If the transaction is aborted the handle will be closed
+	//   automatically. After a successful commit the handle will reside in the shared
+	//   database, and may be used by other transactions.
+	//
+	//   This function must not be called from multiple concurrent transactions in the same
+	//   process. A transaction that uses this function must finish (either commit or abort)
+	//   before any other transaction in the process may use this function.
+	//
+	//   To use named tables (with name != NULL), db_set_max_tables() must be called
+	//   before opening the database. Table names are keys in the unnamed table, and may
+	//   be read but not written.
+	//
+	//   Parameters:
+	//     txn   - A transaction handle returned by txn_begin()
+	//     name  - The name of the table to open. If only a single table is needed in the
+	//             database, this value may be NULL.
+	//     flags - Special options for this table (0 or bitwise OR of):
+	//             FDS_REVERSEKEY - Keys are strings compared in reverse order
+	//             FDS_DUPSORT    - Duplicate keys may be used in the table
+	//             FDS_INTEGERKEY - Keys are binary integers in native byte order
+	//             FDS_DUPFIXED   - Data items are all the same size (requires FDS_DUPSORT)
+	//             FDS_INTEGERDUP - Duplicate data items are binary integers
+	//             FDS_REVERSEDUP - Duplicate data items compared in reverse order
+	//             FDS_CREATE     - Create the named table if it doesn't exist
+	//     dbi   - Address where the new fds::tid handle will be stored
+	//
+	//   Returns: 0 on success, non-zero on failure
+	//     FDS_NOTFOUND - The specified table doesn't exist and FDS_CREATE was not specified
+	//     FDS_DBS_FULL - Too many tables have been opened (see db_set_max_tables())
+	int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
+
+	// Purpose: Retrieve statistics for a table.
+	// Public:
+	//   Parameters:
+	//     txn  - A transaction handle returned by txn_begin()
+	//     dbi  - A table handle returned by table_open()
+	//     stat - Address of a fds::stat structure where the statistics will be copied
+	//   Returns: 0 on success, non-zero on failure
+	//     EINVAL - An invalid parameter was specified
+	int table_stat(txn *txn, tid dbi, stat *stat);
+
+	// Purpose: Retrieve the flags for a table handle.
+	// Public:
+	//   Parameters:
+	//     txn   - A transaction handle returned by txn_begin()
+	//     dbi   - A table handle returned by table_open()
+	//     flags - Address where the flags will be returned
+	//   Returns: 0 on success, non-zero on failure
+	int table_flags(txn *txn, tid dbi, unsigned int *flags);
+
+	// Purpose: Empty or delete+close a table.
+	// Public:
+	//   See table_close() for restrictions about closing the table handle.
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     del - 0 to empty the table, 1 to delete it from the database and close the handle
+	//   Returns: 0 on success, non-zero on failure
+	int table_drop(txn *txn, tid dbi, int del);
 }
 
 // Purpose: Non-owning handle wrapper for txn pointers.
@@ -812,10 +812,10 @@ class txn_handle {
 	friend int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn);
 
 	// Friend declarations for freestanding functions that need raw txn* access
-	friend int table_open(internal::txn *txn, const char *name, unsigned int flags, tid *dbi);
-	friend int table_stat(internal::txn *txn, tid dbi, stat *stat);
-	friend int table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
-	friend int table_drop(internal::txn *txn, tid dbi, int del);
+	friend int internal::table_open(internal::txn *txn, const char *name, unsigned int flags, tid *dbi);
+	friend int internal::table_stat(internal::txn *txn, tid dbi, stat *stat);
+	friend int internal::table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
+	friend int internal::table_drop(internal::txn *txn, tid dbi, int del);
 	friend int set_compare(internal::txn *txn, tid dbi, cmp_func *cmp);
 	friend int set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
 	friend int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
@@ -921,19 +921,19 @@ inline int set_relctx(txn_handle& txn, tid dbi, void *ctx) {
 }
 
 inline int table_open(txn_handle& txn, const char *name, unsigned int flags, tid *dbi) {
-	return table_open(txn.ptr_, name, flags, dbi);
+	return internal::table_open(txn.ptr_, name, flags, dbi);
 }
 
 inline int table_stat(txn_handle& txn, tid dbi, stat *stat) {
-	return table_stat(txn.ptr_, dbi, stat);
+	return internal::table_stat(txn.ptr_, dbi, stat);
 }
 
 inline int table_flags(txn_handle& txn, tid dbi, unsigned int *flags) {
-	return table_flags(txn.ptr_, dbi, flags);
+	return internal::table_flags(txn.ptr_, dbi, flags);
 }
 
 inline int table_drop(txn_handle& txn, tid dbi, int del) {
-	return table_drop(txn.ptr_, dbi, del);
+	return internal::table_drop(txn.ptr_, dbi, del);
 }
 
 // Purpose: Get items from a table.

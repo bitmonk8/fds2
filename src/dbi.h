@@ -35,17 +35,9 @@
 
 namespace fds {
 
-// Open a database in the environment.
-// See fds.h for full documentation.
-int table_open(internal::txn *txn, const char *name, unsigned int flags, tid *dbi);
-
 // Close a database handle.
 // See fds.h for full documentation.
 void table_close(db_handle& env, tid dbi);
-
-// Retrieve the DB flags for a database handle.
-// See fds.h for full documentation.
-int table_flags(internal::txn *txn, tid dbi, unsigned int *flags);
 
 // Set a custom key comparison function for a database.
 // See fds.h for full documentation.
@@ -63,14 +55,6 @@ int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
 // See fds.h for full documentation.
 int set_relctx(internal::txn *txn, tid dbi, void *ctx);
 
-// Empty or delete+close a database.
-// See fds.h for full documentation.
-int table_drop(internal::txn *txn, tid dbi, int del);
-
-// Retrieve statistics for a database.
-// See fds.h for full documentation.
-int table_stat(internal::txn *txn, tid dbi, stat *arg);
-
 } // namespace fds
 
 /*============================================================================
@@ -78,6 +62,22 @@ int table_stat(internal::txn *txn, tid dbi, stat *arg);
  *============================================================================*/
 
 namespace fds::internal {
+
+// Open a database in the environment.
+// See fds.h for full documentation.
+int table_open(txn *txn, const char *name, unsigned int flags, tid *dbi);
+
+// Retrieve the DB flags for a database handle.
+// See fds.h for full documentation.
+int table_flags(txn *txn, tid dbi, unsigned int *flags);
+
+// Empty or delete+close a database.
+// See fds.h for full documentation.
+int table_drop(txn *txn, tid dbi, int del);
+
+// Retrieve statistics for a database.
+// See fds.h for full documentation.
+int table_stat(txn *txn, tid dbi, stat *arg);
 
 // Add all the DB's pages to the free list.
 // mc: Cursor on the DB to free.
