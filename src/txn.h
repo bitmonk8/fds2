@@ -310,16 +310,9 @@ constexpr unsigned FDS_END_SLOT = static_cast<unsigned>(fds::DbFlags::NoTls);	//
  * Public Transaction Functions (declared in fds.h, defined in txn.cpp)
  *----------------------------------------------------------------------------*/
 
-namespace fds {
-
-// Create a transaction for use with the environment
-int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& ret);
-
 // Public API wrappers are defined in txn.cpp (not inline here) to satisfy
 // the declarations in fds.h for code that only includes fds.h.
 // These are: txn_commit, txn_abort, txn_reset, txn_renew, txn_db, txn_id
-
-} // namespace fds
 
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
@@ -330,6 +323,9 @@ namespace fds::internal {
 /*----------------------------------------------------------------------------
  * Internal Transaction Functions
  *----------------------------------------------------------------------------*/
+
+// Create a transaction for use with the environment
+int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& ret);
 
 // Internal txn_begin for use within FDS library when only db* is available
 // This is for internal use only - creates a temporary db_handle wrapper

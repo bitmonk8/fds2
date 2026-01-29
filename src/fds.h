@@ -627,7 +627,6 @@ typedef void assert_func(db_handle env, const char *msg);
 //   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
 //                      See db_set_max_readers().
 //   ENOMEM - out of memory.
-int  txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& txn);
 
 // Purpose: Returns the transaction's database handle.
 // Public: Returns the db associated with this transaction.
@@ -889,6 +888,32 @@ namespace internal {
 	//     b   - The second item to compare
 	//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
 	int dcmp(txn *txn, tid dbi, const val *a, const val *b);
+
+	// Purpose: Create a transaction for use with the database.
+	// Public: A transaction and its cursors must only be used by a single thread,
+	//   and a thread may only have a single transaction at a time (unless FDS_NOTLS
+	//   is in use for read-only transactions). Cursors may not span transactions.
+	//   The transaction handle may be discarded using txn_abort() or txn_commit().
+	//
+	// Params:
+	//   env - A database handle returned by db_create()
+	//   parent - If non-NULL, creates a nested transaction with parent as its parent.
+	//            Transactions may be nested to any level. A parent transaction and its
+	//            cursors may not issue any operations other than txn_commit and txn_abort
+	//            while it has active child transactions.
+	//   flags - Special options for this transaction. Must be 0 or bitwise OR of:
+	//           FDS_RDONLY - This transaction will not perform any write operations.
+	//           FDS_NOSYNC - Don't flush system buffers to disk when committing.
+	//           FDS_NOMETASYNC - Flush system buffers but omit metadata flush.
+	//   txn - Address where the new transaction handle will be stored (output)
+	// Returns: 0 on success, non-zero on failure. Possible errors:
+	//   FDS_PANIC - a fatal error occurred earlier and the database must be shut down.
+	//   FDS_MAP_RESIZED - another process wrote data beyond this db's mapsize.
+	//                     See db_set_mapsize().
+	//   FDS_READERS_FULL - read-only transaction requested and reader lock table is full.
+	//                      See db_set_max_readers().
+	//   ENOMEM - out of memory.
+	int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& txn);
 }
 
 // Purpose: Non-owning handle wrapper for txn pointers.
@@ -904,7 +929,7 @@ class txn_handle {
 
 	friend struct internal::txn;
 	friend class cursor_handle;
-	friend int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& txn);
+	friend int internal::txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& txn);
 	friend int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn);
 
 	// Friend declarations for freestanding functions that need raw txn* access
@@ -990,12 +1015,12 @@ public:
 // Convenience overload for txn_begin that accepts txn_handle* for parent parameter
 // Defined here after txn_handle class is complete so ptr_ is accessible via friendship
 inline int txn_begin(db_handle& env, txn_handle* parent, unsigned int flags, txn_handle& txn) {
-	return txn_begin(env, parent ? parent->ptr_ : static_cast<internal::txn*>(nullptr), flags, txn);
+	return internal::txn_begin(env, parent ? parent->ptr_ : static_cast<internal::txn*>(nullptr), flags, txn);
 }
 
 // Overload for nullptr to resolve ambiguity between txn* and txn_handle* overloads
 inline int txn_begin(db_handle& env, std::nullptr_t, unsigned int flags, txn_handle& txn) {
-	return txn_begin(env, static_cast<internal::txn*>(nullptr), flags, txn);
+	return internal::txn_begin(env, static_cast<internal::txn*>(nullptr), flags, txn);
 }
 
 // Convenience overloads that accept txn_handle& instead of txn*
@@ -1122,7 +1147,7 @@ class db_handle {
 	friend int db_create(db_handle& env);
 	friend int reader_list(db_handle& env, msg_func *func, void *ctx);
 	friend int reader_check(db_handle& env, int *dead);
-	friend int txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& ret);
+	friend int internal::txn_begin(db_handle& env, internal::txn *parent, unsigned int flags, txn_handle& ret);
 	friend void table_close(db_handle& env, tid dbi);
 	friend void internal::assert_fail(internal::db*, const char*, const char*, const char*, int);
 

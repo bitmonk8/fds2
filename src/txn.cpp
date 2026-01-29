@@ -305,7 +305,7 @@ txn::renew()
 
 } // namespace fds::internal
 
-namespace fds {
+namespace fds::internal {
 
 /*============================================================================
  * Transaction Begin
@@ -319,28 +319,28 @@ namespace fds {
 //           save parent's freelist state, copy parent's me_pghead, and shadow parent's cursors.
 //           Read-only txns allocate smaller struct (no cursors/dirty list).
 int
-txn_begin(db_handle& env_handle, internal::txn *parent, unsigned int flags, txn_handle& ret)
+txn_begin(fds::db_handle& env_handle, internal::txn *parent, unsigned int flags, fds::txn_handle& ret)
 {
 	internal::db *env = env_handle.ptr_;
 	internal::txn *txn = nullptr;
 	int rc, size, tsize;  /* size, tsize must be before goto renew */
 
 	flags &= static_cast<unsigned>(internal::TxnFlags::BeginFlags);
-	flags |= env->me_flags & static_cast<unsigned>(DbFlags::WriteMap);
+	flags |= env->me_flags & static_cast<unsigned>(fds::DbFlags::WriteMap);
 
-	if (env->me_flags & static_cast<unsigned>(DbFlags::RdOnly) & ~flags) /* write txn in RDONLY env */
+	if (env->me_flags & static_cast<unsigned>(fds::DbFlags::RdOnly) & ~flags) /* write txn in RDONLY env */
 		return EACCES;
 
 	if (parent) {
 		/* Nested transactions: Max 1 child, write txns only, no writemap */
 		flags |= parent->mt_flags;
-		if (flags & (static_cast<unsigned>(DbFlags::RdOnly) | static_cast<unsigned>(DbFlags::WriteMap) | static_cast<unsigned>(internal::TxnFlags::Blocked))) {
-			return (parent->mt_flags & static_cast<unsigned>(internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(Error::BadTxn);
+		if (flags & (static_cast<unsigned>(fds::DbFlags::RdOnly) | static_cast<unsigned>(fds::DbFlags::WriteMap) | static_cast<unsigned>(internal::TxnFlags::Blocked))) {
+			return (parent->mt_flags & static_cast<unsigned>(internal::TxnFlags::RdOnly)) ? EINVAL : static_cast<int>(fds::Error::BadTxn);
 		}
 		/* Child txns save FDS_pgstate and use own copy of cursors */
 		size = static_cast<int>(env->me_maxdbs * (sizeof(internal::FDS_dbi)+sizeof(internal::cursor *)+1));
 		size += tsize = sizeof(FDS_ntxn);
-	} else if (flags & static_cast<unsigned>(DbFlags::RdOnly)) {
+	} else if (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) {
 		size = static_cast<int>(env->me_maxdbs * (sizeof(internal::FDS_dbi)+1));
 		size += tsize = sizeof(internal::txn);
 	} else {
@@ -426,9 +426,9 @@ renew:
 		}
 	} else {
 		txn->mt_flags |= flags;	/* could not change txn=me_txn0 earlier */
-		ret = txn_handle(txn);
+		ret = fds::txn_handle(txn);
 		DPRINTF(("begin txn %" Yu"%c %p on internal::db %p, root page %" Yu,
-			txn->mt_txnid, (flags & static_cast<unsigned>(DbFlags::RdOnly)) ? 'r' : 'w',
+			txn->mt_txnid, (flags & static_cast<unsigned>(fds::DbFlags::RdOnly)) ? 'r' : 'w',
 			(void *) txn, (void *) env, txn->mt_dbs[MAIN_TID].md_root));
 	}
 	FDS_TRACE(("%p, %p, %u = %p", env, parent, flags, txn));
@@ -436,17 +436,17 @@ renew:
 	return rc;
 }
 
-} // namespace fds
+} // namespace fds::internal
 
 namespace fds::internal {
 
 // Purpose: Internal txn_begin for use within FDS library when only db* is available
-// Internal: Creates a temporary db_handle wrapper and calls the public txn_begin
+// Internal: Creates a temporary db_handle wrapper and calls the internal txn_begin
 int txn_begin_internal(fds::internal::db *env, fds::internal::txn *parent, unsigned int flags, fds::txn_handle& ret)
 {
 	if (!env) return EINVAL;
 	fds::db_handle env_handle = env->get_handle();
-	return fds::txn_begin(env_handle, parent, flags, ret);
+	return fds::internal::txn_begin(env_handle, parent, flags, ret);
 }
 
 } // namespace fds::internal
