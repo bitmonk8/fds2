@@ -300,16 +300,6 @@ void db_handle::table_close(tid dbi) {
 	}
 }
 
-// Transaction operation wrappers - forward to txn member functions
-
-int cmp(internal::txn *t, tid dbi, const val *a, const val *b) {
-	return t ? t->cmp(dbi, a, b) : EINVAL;
-}
-
-int dcmp(internal::txn *t, tid dbi, const val *a, const val *b) {
-	return t ? t->dcmp(dbi, a, b) : EINVAL;
-}
-
 } // namespace fds
 
 // Internal namespace implementations
@@ -341,6 +331,14 @@ int put(txn *t, tid dbi, val *key, val *data, unsigned int flags) {
 
 int del(txn *t, tid dbi, val *key, val *data) {
 	return t ? t->del(dbi, key, data) : EINVAL;
+}
+
+int cmp(txn *t, tid dbi, const val *a, const val *b) {
+	return t ? t->cmp(dbi, a, b) : EINVAL;
+}
+
+int dcmp(txn *t, tid dbi, const val *a, const val *b) {
+	return t ? t->dcmp(dbi, a, b) : EINVAL;
 }
 
 } // namespace fds::internal

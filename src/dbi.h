@@ -55,6 +55,16 @@ int set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
 // See fds.h for full documentation.
 int set_relctx(internal::txn *txn, tid dbi, void *ctx);
 
+namespace internal {
+	// Compare two data items according to a particular table's key ordering.
+	// See fds.h for full documentation.
+	int cmp(txn *txn, tid dbi, const val *a, const val *b);
+
+	// Compare two data items according to a particular table's data ordering.
+	// See fds.h for full documentation.
+	int dcmp(txn *txn, tid dbi, const val *a, const val *b);
+}
+
 } // namespace fds
 
 /*============================================================================

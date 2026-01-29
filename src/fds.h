@@ -864,6 +864,31 @@ namespace internal {
 	//     EACCES - Attempt to write in a read-only transaction
 	//     EINVAL - An invalid parameter was specified
 	int del(txn *txn, tid dbi, val *key, val *data);
+
+	// Purpose: Compare two data items according to a particular table's key ordering.
+	// Public:
+	//   Returns a comparison as if the two data items were keys in the specified table.
+	//
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     a   - The first item to compare
+	//     b   - The second item to compare
+	//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
+	int cmp(txn *txn, tid dbi, const val *a, const val *b);
+
+	// Purpose: Compare two data items according to a particular table's data ordering.
+	// Public:
+	//   Returns a comparison as if the two items were data items of the specified
+	//   table. The table must have the FDS_DUPSORT flag.
+	//
+	//   Parameters:
+	//     txn - A transaction handle returned by txn_begin()
+	//     dbi - A table handle returned by table_open()
+	//     a   - The first item to compare
+	//     b   - The second item to compare
+	//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
+	int dcmp(txn *txn, tid dbi, const val *a, const val *b);
 }
 
 // Purpose: Non-owning handle wrapper for txn pointers.
@@ -894,8 +919,8 @@ class txn_handle {
 	friend int internal::get(internal::txn *txn, tid dbi, val *key, val *data);
 	friend int internal::put(internal::txn *txn, tid dbi, val *key, val *data, unsigned int flags);
 	friend int internal::del(internal::txn *txn, tid dbi, val *key, val *data);
-	friend int cmp(internal::txn *txn, tid dbi, const val *a, const val *b);
-	friend int dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
+	friend int internal::cmp(internal::txn *txn, tid dbi, const val *a, const val *b);
+	friend int internal::dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 
 	// Friend declarations for convenience overload functions that need ptr_ access
 	friend int set_compare(txn_handle& txn, tid dbi, cmp_func *cmp);
@@ -1151,31 +1176,6 @@ public:
 	explicit operator bool() const { return ptr_ != nullptr; }
 };
 
-// Purpose: Compare two data items according to a particular table's key ordering.
-// Public:
-//   Returns a comparison as if the two data items were keys in the specified table.
-//
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     a   - The first item to compare
-//     b   - The second item to compare
-//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
-int  cmp(internal::txn *txn, tid dbi, const val *a, const val *b);
-
-// Purpose: Compare two data items according to a particular table's data ordering.
-// Public:
-//   Returns a comparison as if the two items were data items of the specified
-//   table. The table must have the FDS_DUPSORT flag.
-//
-//   Parameters:
-//     txn - A transaction handle returned by txn_begin()
-//     dbi - A table handle returned by table_open()
-//     a   - The first item to compare
-//     b   - The second item to compare
-//   Returns: < 0 if a < b, 0 if a == b, > 0 if a > b
-int  dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
-
 // Convenience overloads for txn_handle - defined here after txn* versions are declared
 inline int get(txn_handle& txn, tid dbi, val *key, val *data) {
 	return internal::get(txn.ptr_, dbi, key, data);
@@ -1190,11 +1190,11 @@ inline int del(txn_handle& txn, tid dbi, val *key, val *data) {
 }
 
 inline int cmp(txn_handle& txn, tid dbi, const val *a, const val *b) {
-	return cmp(txn.ptr_, dbi, a, b);
+	return internal::cmp(txn.ptr_, dbi, a, b);
 }
 
 inline int dcmp(txn_handle& txn, tid dbi, const val *a, const val *b) {
-	return dcmp(txn.ptr_, dbi, a, b);
+	return internal::dcmp(txn.ptr_, dbi, a, b);
 }
 
 // Purpose: Dump the entries in the reader lock table.
