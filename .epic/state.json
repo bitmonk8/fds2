@@ -2825,7 +2825,7 @@
       "type": "IMPLEMENTATION",
       "name": "move-data-ops-to-internal",
       "description": "Move the 3 data operation functions with internal::txn* parameters (get, put, del) from fds namespace to fds::internal namespace in fds.h. Update the inline handle-based wrappers to call internal:: qualified versions. Update friend declarations in txn_handle.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2837,7 +2837,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T01:33:53.026760",
-      "updated_at": "2026-01-29T01:33:53.026761"
+      "updated_at": "2026-01-29T02:00:40.932165"
     },
     "7b570722-b485-4b02-8cba-bb18337cdd86": {
       "id": "7b570722-b485-4b02-8cba-bb18337cdd86",
@@ -2924,5 +2924,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T02:00:40.605054"
+  "updated_at": "2026-01-29T02:00:40.932169"
 }
