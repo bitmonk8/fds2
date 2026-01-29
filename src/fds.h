@@ -1092,6 +1092,8 @@ class cursor_handle {
 	friend struct internal::cursor;
 	friend int txn_handle::cursor_open(tid dbi, cursor_handle& cursor);
 
+	int renew(internal::txn* t);
+
 public:
 	// Default constructor creates null handle
 	cursor_handle() = default;
@@ -1113,7 +1115,6 @@ public:
 #ifdef _WIN32
 #pragma pop_macro("close")
 #endif
-	int renew(internal::txn* t);
 	// Convenience overload that accepts txn_handle&
 	int renew(txn_handle& t) { return renew(t.ptr_); }
 	txn_handle get_txn();
