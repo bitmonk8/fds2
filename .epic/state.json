@@ -1518,6 +1518,7 @@
         "ebfd9243-2ddc-4a24-981c-c9bb734ee04d",
         "459a94f7-d50f-4fe9-983d-05705f9c6647",
         "b0bbfce4-63ac-4304-9727-4be4e1bf0239",
+        "157d493a-4cb4-4c64-8004-22defd6920c7",
         "4f10bbd5-d692-430e-ba6c-4bc7013a7a46"
       ],
       "verification_criteria": [],
@@ -1597,12 +1598,141 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T00:35:54.755183",
-      "updated_at": "2026-01-29T00:35:54.755183"
+      "updated_at": "2026-01-29T01:06:40.184559"
+    },
+    "157d493a-4cb4-4c64-8004-22defd6920c7": {
+      "id": "157d493a-4cb4-4c64-8004-22defd6920c7",
+      "type": "PLAN",
+      "name": "plan-implementation-findings",
+      "description": "Plan (after implementation findings)",
+      "status": "COMPLETED",
+      "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T01:03:41.504363",
+      "updated_at": "2026-01-29T01:06:40.184599",
+      "verification_attempts": 4,
+      "replan_history": [
+        {
+          "assessment": "The \"change-getters-to-return-handles\" group has three COMPLETED implementation tasks, one RUNNING plan task (current task), and one PENDING cleanup task. All non-PENDING tasks (COMPLETED and RUNNING) must be included in the output unchanged, along with the remaining PENDING task.",
+          "scope": "66de359f-6b28-4c5f-a814-65f693efc599",
+          "planned_children": [
+            {
+              "name": "change-get-db-return-type",
+              "type": "IMPLEMENTATION",
+              "description": "Change txn_handle::get_db() to return db_handle instead of internal::db*. Update the implementation to construct and return a db_handle wrapping the internal pointer.",
+              "verification_criteria": [
+                "get_db() returns db_handle type",
+                "Implementation constructs db_handle from internal pointer",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "change-get-txn-return-type",
+              "type": "IMPLEMENTATION",
+              "description": "Change cursor_handle::get_txn() to return txn_handle instead of internal::txn*. Update the implementation to construct and return a txn_handle wrapping the internal pointer.",
+              "verification_criteria": [
+                "get_txn() returns txn_handle type",
+                "Implementation constructs txn_handle from internal pointer",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "update-tests-for-handle-returns",
+              "type": "IMPLEMENTATION",
+              "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
+              "verification_criteria": [
+                "test_txn.cpp has no fds::internal:: type usage",
+                "test_cursor_ops.cpp has no fds::internal:: type usage",
+                "Tests compile using only public API types",
+                "All tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "remove-internal-comparison-operators",
+              "type": "IMPLEMENTATION",
+              "description": "Remove the operator==(const internal::db*) and operator==(const internal::txn*) comparison operators from db_handle and txn_handle since they are no longer needed after getter return types changed to handles.",
+              "verification_criteria": [
+                "No comparison operators accepting internal pointers in db_handle",
+                "No comparison operators accepting internal pointers in txn_handle",
+                "Code compiles and all tests pass"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "All three COMPLETED implementation tasks and the RUNNING plan task (current task) must be preserved unchanged in the output as required by rule 3. The PENDING \"remove-internal-comparison-operators\" task proceeds as planned since it's a valid cleanup step now that getters return handles instead of internal pointers."
+        }
+      ],
+      "last_rejected_plan": {
+        "assessment": "The \"change-getters-to-return-handles\" group has three COMPLETED implementation tasks, one RUNNING plan task (current task), and one PENDING cleanup task. All COMPLETED tasks must be preserved in the output along with the remaining PENDING task.",
+        "scope": "66de359f-6b28-4c5f-a814-65f693efc599",
+        "planned_children": [
+          {
+            "name": "change-get-db-return-type",
+            "type": "IMPLEMENTATION",
+            "description": "Change txn_handle::get_db() to return db_handle instead of internal::db*. Update the implementation to construct and return a db_handle wrapping the internal pointer.",
+            "verification_criteria": [
+              "get_db() returns db_handle type",
+              "Implementation constructs db_handle from internal pointer",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "change-get-txn-return-type",
+            "type": "IMPLEMENTATION",
+            "description": "Change cursor_handle::get_txn() to return txn_handle instead of internal::txn*. Update the implementation to construct and return a txn_handle wrapping the internal pointer.",
+            "verification_criteria": [
+              "get_txn() returns txn_handle type",
+              "Implementation constructs txn_handle from internal pointer",
+              "Code compiles and tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "update-tests-for-handle-returns",
+            "type": "IMPLEMENTATION",
+            "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
+            "verification_criteria": [
+              "test_txn.cpp has no fds::internal:: type usage",
+              "test_cursor_ops.cpp has no fds::internal:: type usage",
+              "Tests compile using only public API types",
+              "All tests pass"
+            ],
+            "children": []
+          },
+          {
+            "name": "remove-internal-comparison-operators",
+            "type": "IMPLEMENTATION",
+            "description": "Remove the operator==(const internal::db*) and operator==(const internal::txn*) comparison operators from db_handle and txn_handle since they are no longer needed after getter return types changed to handles.",
+            "verification_criteria": [
+              "No comparison operators accepting internal pointers in db_handle",
+              "No comparison operators accepting internal pointers in txn_handle",
+              "Code compiles and all tests pass"
+            ],
+            "children": []
+          }
+        ],
+        "rationale": "All three COMPLETED implementation tasks must be preserved unchanged in the output as required by rule 3. The RUNNING plan task (current task) is automatically preserved by the system. The PENDING \"remove-internal-comparison-operators\" task proceeds as planned since it's a valid cleanup step now that getters return handles instead of internal pointers."
+      },
+      "last_rejection_reason": "Rule 3 (Non-PENDING preservation) violation: The RUNNING task \"plan-implementation-findings\" (id: 157d493a-4cb4-4c64-8004-22defd6920c7) exists in the current tree within the scope but is not included in planned_children. All COMPLETED, FAILED, and RUNNING tasks must appear in planned_children unchanged. While the rationale claims \"The RUNNING plan task (current task) is automatically preserved by the system,\" this contradicts the explicit verification criteria which requires all non-PENDING tasks to be present in the output. The plan must include this task in planned_children to be valid."
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "b0bbfce4-63ac-4304-9727-4be4e1bf0239",
-  "replan_count": 5,
+  "current_task_id": "157d493a-4cb4-4c64-8004-22defd6920c7",
+  "replan_count": 6,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
@@ -1620,13 +1750,13 @@
       "cost_usd": 13.032671300000002
     },
     "opus": {
-      "sessions": 51,
-      "input_tokens": 1167731,
-      "output_tokens": 142778,
-      "cached_tokens": 22358367,
-      "cost_usd": 22.670221250000004
+      "sessions": 61,
+      "input_tokens": 1315815,
+      "output_tokens": 149846,
+      "cached_tokens": 22499521,
+      "cost_usd": 23.916623250000004
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T01:03:41.274586"
+  "updated_at": "2026-01-29T01:06:40.184601"
 }
