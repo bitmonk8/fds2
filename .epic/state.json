@@ -1587,7 +1587,7 @@
       "type": "IMPLEMENTATION",
       "name": "remove-internal-comparison-operators",
       "description": "Remove the operator==(const internal::db*) and operator==(const internal::txn*) comparison operators from db_handle and txn_handle since they are no longer needed after getter return types changed to handles.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "66de359f-6b28-4c5f-a814-65f693efc599",
       "children": [],
       "verification_criteria": [
@@ -1598,7 +1598,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T00:35:54.755183",
-      "updated_at": "2026-01-29T01:06:40.184559"
+      "updated_at": "2026-01-29T01:11:33.832821"
     },
     "157d493a-4cb4-4c64-8004-22defd6920c7": {
       "id": "157d493a-4cb4-4c64-8004-22defd6920c7",
@@ -1758,5 +1758,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T01:11:33.485559"
+  "updated_at": "2026-01-29T01:11:33.832825"
 }
