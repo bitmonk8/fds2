@@ -887,10 +887,6 @@ public:
 	bool operator>(const txn_handle& other) const { return ptr_ > other.ptr_; }
 	bool operator>=(const txn_handle& other) const { return ptr_ >= other.ptr_; }
 
-	// Comparison with raw pointer (useful for testing/diagnostics)
-	bool operator==(const internal::txn* other) const { return ptr_ == other; }
-	bool operator!=(const internal::txn* other) const { return ptr_ != other; }
-
 	// Test for validity
 	explicit operator bool() const { return ptr_ != nullptr; }
 };
@@ -1146,10 +1142,6 @@ public:
 	// Comparison operators
 	bool operator==(const db_handle& other) const { return ptr_ == other.ptr_; }
 	bool operator!=(const db_handle& other) const { return ptr_ != other.ptr_; }
-
-	// Comparison with raw pointer (useful for testing/diagnostics)
-	bool operator==(const internal::db* other) const { return ptr_ == other; }
-	bool operator!=(const internal::db* other) const { return ptr_ != other; }
 	bool operator<(const db_handle& other) const { return ptr_ < other.ptr_; }
 	bool operator<=(const db_handle& other) const { return ptr_ <= other.ptr_; }
 	bool operator>(const db_handle& other) const { return ptr_ > other.ptr_; }
