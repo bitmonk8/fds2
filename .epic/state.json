@@ -2863,7 +2863,7 @@
       "type": "IMPLEMENTATION",
       "name": "move-txn-begin-internal-overload",
       "description": "Move the txn_begin overload with internal::txn* parent parameter from fds namespace to fds::internal namespace in fds.h. Update the inline handle-based wrapper (txn_handle* parent version) to call internal:: qualified version. Update friend declarations.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2875,7 +2875,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T01:33:53.026792",
-      "updated_at": "2026-01-29T01:33:53.026793"
+      "updated_at": "2026-01-29T02:16:50.866165"
     },
     "2e53bbbe-8049-4f6e-9f2d-01ce20f07cae": {
       "id": "2e53bbbe-8049-4f6e-9f2d-01ce20f07cae",
@@ -2924,5 +2924,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T02:16:50.579143"
+  "updated_at": "2026-01-29T02:16:50.866169"
 }
