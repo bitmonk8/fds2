@@ -12,12 +12,15 @@ from typing import Protocol
 
 from .agent import AgentFactory
 from .documents import (
+    DocumentType,
     cleanup_all_documents,
     ensure_epic_gitignore,
     has_new_findings,
+    read_document,
+    write_document,
 )
 from .event_emitter import EventEmitter
-from .git_utils import git_stage_and_commit
+from .git_utils import async_git_stage_and_commit
 from .logging_emitter import LoggingEmitter
 from .setup import (
     SetupError,
@@ -761,31 +764,31 @@ class Orchestrator:
     async def _replan_on_failure(
         self, state: EpicState, failed_task: Task, error_message: str
     ) -> None:
-        """Trigger replanning by creating a PLAN task after task failure.
+        """Trigger replanning after task failure.
 
-        If failed task has no findings, retry it up to MAX_TASK_RETRY times.
-        Otherwise, create a PLAN task to reassess the situation.
+        Always creates a PLAN task. The planner receives failure context and
+        decides recovery strategy:
+        - Simple fix: planner creates focused IMPLEMENTATION task
+        - Investigation needed: planner creates EXPLORE tasks first
+        - Any combination based on the failure details
 
-        EXCEPTION: Initial discovery tasks (explore-codebase, research-external) at root
+        EXCEPTION: Initial discovery tasks (explore-codebase, research) at root
         level are foundational. Their failure is fatal - cannot proceed without them.
         """
         MAX_TASK_RETRY = 3
 
         # Initial discovery tasks at root level are fatal on failure
-        # These provide foundational context - cannot plan without them
         is_root_child = failed_task.parent_id == state.root_task_id
-        is_initial_discovery = failed_task.name in ("explore-codebase", "research-external")
+        is_initial_discovery = failed_task.name in ("explore-codebase", "research")
         if is_root_child and is_initial_discovery:
             raise OrchestratorError(
                 f"Initial discovery task '{failed_task.name}' failed: {error_message}. "
-                f"Cannot proceed without foundational context from initial exploration/research."
+                f"Cannot proceed without foundational context."
             )
 
-        # Check if task produced any findings to inform replanning
+        # Retry without findings first (transient failures)
         has_findings = has_new_findings(self.project_root, state, failed_task)
-
         if not has_findings:
-            # No findings to inform planning - retry the task directly
             failed_task.retry_count += 1
             if failed_task.retry_count < MAX_TASK_RETRY:
                 self.emitter.log_message(
@@ -793,23 +796,74 @@ class Orchestrator:
                     f"Task {failed_task.id} failed without findings, "
                     f"retry {failed_task.retry_count}/{MAX_TASK_RETRY}",
                 )
-                # Mark task as PENDING to retry on next loop iteration
                 failed_task.status = TaskStatus.PENDING
-                # Reset verification_attempts for PLAN tasks so retry gets fresh attempts
                 failed_task.verification_attempts = 0
                 failed_task.update_timestamp()
                 save_state(state, self.project_root)
                 return
-            else:
-                self.emitter.log_message(
-                    "ERROR", f"Task {failed_task.id} failed {MAX_TASK_RETRY} times without recovery"
+            # After max retries without findings, still create PLAN task
+            # Store the error as findings so the planner has context
+            self.emitter.log_message(
+                "WARNING",
+                f"Task {failed_task.id} failed {MAX_TASK_RETRY} times. "
+                f"Creating PLAN task for recovery.",
+            )
+
+        # Always create PLAN task for recovery (planner decides strategy)
+        self.emitter.replan_started(failed_task.id, "task failure")
+
+        # Write failure details as findings so they're visible to the PLAN task
+        if not has_findings:
+            failure_content = f"""# Task Failure Report
+
+## Failed Task
+- Name: {failed_task.name}
+- Type: {failed_task.type.value}
+- Description: {failed_task.description}
+
+## Error
+{error_message}
+
+## Retry History
+Failed {failed_task.retry_count} time(s) without producing findings.
+"""
+            write_document(
+                self.project_root,
+                state,
+                failed_task,
+                DocumentType.NEW_FINDINGS,
+                failure_content,
+            )
+            failed_task.documents_produced = True
+        else:
+            # Append failure context to existing findings
+            failure_context = f"""
+
+## Failure Context
+- Error: {error_message}
+- Retry count: {failed_task.retry_count}
+"""
+            existing = read_document(
+                self.project_root, state, failed_task, DocumentType.NEW_FINDINGS
+            )
+            if existing is not None:
+                write_document(
+                    self.project_root,
+                    state,
+                    failed_task,
+                    DocumentType.NEW_FINDINGS,
+                    existing + failure_context,
                 )
-                raise OrchestratorError(
-                    f"Task {failed_task.id} failed {MAX_TASK_RETRY} times: {error_message}"
+            else:
+                # Findings exist as NEW_DESIGN only; write failure context as NEW_FINDINGS
+                write_document(
+                    self.project_root,
+                    state,
+                    failed_task,
+                    DocumentType.NEW_FINDINGS,
+                    failure_context,
                 )
 
-        # Task failed but produced findings - create PLAN task to reassess
-        self.emitter.replan_started(failed_task.id, "task failure")
         plan_task = self._create_plan_sibling(state, failed_task, "task failure")
 
         # If the failed task was a final verification task, create a new one at the end
@@ -825,7 +879,6 @@ class Orchestrator:
             self.emitter.activity_update(f"Created PLAN task: {plan_task.description}")
             save_state(state, self.project_root)
 
-            # Emit tree update for TUI
             if failed_task.parent_id:
                 added_tasks = [
                     (plan_task.id, plan_task.type.value, plan_task.name, plan_task.description)
@@ -841,7 +894,6 @@ class Orchestrator:
                     )
                 self.emitter.task_tree_updated(failed_task.parent_id, added_tasks, [])
 
-            # Emit replan completed event
             tasks_added = 1 + (1 if new_final_verify_task else 0)
             self.emitter.replan_completed(failed_task.id, True, tasks_added)
         else:
@@ -853,7 +905,7 @@ class Orchestrator:
             status_str = "completed" if success else "failed"
             commit_message = f"epic: task {status_str} - {task.description}"
 
-            success_commit, _, error = git_stage_and_commit(
+            success_commit, _, error = await async_git_stage_and_commit(
                 f"{EPIC_DIR}/",
                 commit_message,
                 self.project_root,
@@ -882,7 +934,7 @@ class Orchestrator:
             # Commit cleanup
             commit_message = "epic: cleanup - remove epic documents"
 
-            success, _, error = git_stage_and_commit(
+            success, _, error = await async_git_stage_and_commit(
                 "-A",
                 commit_message,
                 self.project_root,

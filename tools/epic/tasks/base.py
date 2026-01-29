@@ -8,7 +8,14 @@ from pathlib import Path
 from typing import ClassVar
 
 from ..agent import AgentFactory
+from ..documents import (
+    DocumentUpdate,
+    apply_document_updates,
+    filter_findings_docs,
+    format_findings_docs,
+)
 from ..event_emitter import EventEmitter
+from ..schemas import get_output_format
 from ..state import EpicState, Task, TaskStatus
 
 
@@ -75,6 +82,16 @@ class BaseTask(ABC):
             return req_path.read_text(encoding="utf-8")
         return ""
 
+    def _format_docs_section(self, visible_docs: dict[str, str]) -> str:
+        """Format visible documents for prompt."""
+        if not visible_docs:
+            return ""
+
+        docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
+        for doc_name, doc_content in visible_docs.items():
+            docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
+        return docs_section
+
     def _start_phase(self, phase_index: int) -> None:
         """Mark a phase as in_progress and emit event.
 
@@ -105,3 +122,59 @@ class BaseTask(ABC):
             phases=self.state.current_execution.get_phases_for_event(),
             current_phase_index=self.state.current_execution.current_phase_index,
         )
+
+    async def _update_findings_documents(self, context_section: str) -> None:
+        """Update ancestor findings documents to correct stale information.
+
+        After tasks change or verify reality, findings documents may contain
+        stale references. This queries Haiku to identify and fix them.
+
+        Args:
+            context_section: Caller-specific context describing what changed
+                (e.g., implementation summary or verification results).
+        """
+        visible_docs = self.get_visible_context()
+        if not visible_docs:
+            return
+
+        findings_docs = filter_findings_docs(visible_docs)
+        if not findings_docs:
+            return
+
+        docs_text = format_findings_docs(findings_docs)
+
+        prompt = f"""Review these findings documents and identify any statements that are now
+incorrect based on the changes described below.
+
+{context_section}
+
+FINDINGS DOCUMENTS:
+{docs_text}
+
+For each incorrect statement, provide:
+- The document it's in (use the document key, e.g., "findings_abc123")
+- The incorrect text (old_text)
+- The corrected text (new_text), or empty string to delete a stale reference
+
+Only flag statements that are FACTUALLY WRONG based on current reality
+(e.g., references to things that have been renamed, moved, or no longer exist).
+Do not flag stylistic issues or add new information."""
+
+        try:
+            async with self.agent_factory.create_agent(
+                model="haiku",
+                output_format=get_output_format(DocumentUpdate),
+                allowed_tools=[],
+            ) as agent:
+                result = await agent.query(prompt)
+
+            update = DocumentUpdate.model_validate(result)
+            if update.no_updates_needed or not update.updates:
+                return
+
+            apply_document_updates(
+                update.updates, self.state, self.project_root, log_fn=self.emitter.log_message
+            )
+        except Exception as e:
+            # Document update is best-effort - don't fail the task
+            self.emitter.log_message("WARNING", f"Document update failed (non-fatal): {e}")

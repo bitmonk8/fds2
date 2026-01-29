@@ -1,15 +1,17 @@
 """Agent wrapping ClaudeSDKClient for multi-turn conversations."""
 
 import asyncio
+import contextlib
 import json
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NoReturn
 
 from claude_agent_sdk import (
     AssistantMessage,
     ClaudeAgentOptions,
     ClaudeSDKClient,
+    ClaudeSDKError,
     ResultMessage,
     TextBlock,
     ToolUseBlock,
@@ -54,10 +56,15 @@ class Agent:
             response2 = await agent.query("Follow-up question")
     """
 
+    EXTRACTION_MAX_RETRIES = 3
+
     def __init__(self, config: AgentConfig):
         """Initialize agent (use AgentFactory.create_agent() instead)."""
+        if not config.output_format:
+            raise ValueError("Agent requires output_format. All agents use structured output.")
         self._config = config
         self._client: ClaudeSDKClient | None = None
+        self._extraction_model: str | None = None
         self._connected = False
 
     async def __aenter__(self) -> "Agent":
@@ -115,20 +122,49 @@ class Agent:
 
         options = ClaudeAgentOptions(**kwargs)
 
-        # Add output_format if configured (for structured output)
-        if self._config.output_format:
-            options.output_format = self._config.output_format
-
         self._client = ClaudeSDKClient(options=options)
+
+        # Resolve extraction model once (used by _create_extraction_client)
+        from ..model_config import resolve_model
+
+        self._extraction_model = resolve_model("haiku")
 
         self._config.events.log_message("DEBUG", "Connecting to Claude Code...")
         await self._client.connect()
         self._connected = True
 
+    async def _create_extraction_client(self) -> ClaudeSDKClient:
+        """Create a fresh Haiku extraction client for structured output.
+
+        Each call creates a new client with clean conversation state,
+        avoiding history accumulation across retries or queries.
+        """
+        extraction_kwargs: dict[str, Any] = {
+            "cwd": str(self._config.project_root),
+            "permission_mode": self._config.permission_mode,
+            # TODO: Verify whether StructuredOutput works without system prompt.
+            # If it does, replace this preset with a minimal extraction-only prompt
+            # to reduce input tokens on every extraction call.
+            "system_prompt": {"type": "preset", "preset": "claude_code"},
+            "model": self._extraction_model,
+            "tools": [],  # No tools for extraction
+            "max_turns": 1,  # Single turn extraction
+            "output_format": self._config.output_format,
+        }
+        extraction_options = ClaudeAgentOptions(**extraction_kwargs)
+        client = ClaudeSDKClient(options=extraction_options)
+        await client.connect()
+        return client
+
     async def query(self, prompt: str) -> dict[str, Any]:
         """Send a query and receive structured JSON response.
 
-        The agent must be created with output_format set.
+        Always uses a two-query split:
+        1. Primary query: run with configured model and tools, no structured output constraint
+        2. Extraction query: Haiku agent converts prose to JSON schema
+
+        This ensures the expensive primary query is never wasted on a structured
+        output failure — only the cheap Haiku extraction retries.
 
         Args:
             prompt: The message to send to Claude
@@ -137,48 +173,129 @@ class Agent:
             Parsed JSON object matching the configured schema
 
         Raises:
-            RuntimeError: If not connected, no output_format configured, or structured output not provided
+            RuntimeError: If not connected, no output_format configured, or extraction fails
             AgentFatalError: On fatal errors
         """
         if not self._connected:
             raise RuntimeError("Agent not connected. Use async with or call connect()")
 
-        if not self._config.output_format:
-            raise RuntimeError(
-                "No output_format configured. Create agent with output_format parameter."
-            )
+        # Two-query split: primary query for prose, extraction for structured output
+        # Step 1: Primary query - no structured output constraint
+        result_text, _ = await self._execute_with_metrics(prompt, operation_name="query")
 
-        result_text, structured_output, _ = await self._execute_with_metrics(
-            prompt,
-            operation_name="query",
-            extract_structured=True,
+        # Step 2: Extract structured output via Haiku
+        return await self._extract_structured_output(result_text)
+
+    async def _extract_structured_output(self, prose_text: str) -> dict[str, Any]:
+        """Extract structured JSON from prose using a fresh Haiku extraction client.
+
+        Creates a per-attempt Haiku client (no tools, output_format set).
+        Retries up to EXTRACTION_MAX_RETRIES times on failure.
+        The primary query's work is preserved across retries.
+
+        Args:
+            prose_text: The prose text to convert to structured JSON
+
+        Returns:
+            Parsed JSON object matching the configured schema
+
+        Raises:
+            RuntimeError: If all extraction attempts fail or extraction client unavailable
+        """
+        extraction_prompt = (
+            "Convert the following text into the required JSON schema.\n"
+            "Extract all relevant information and map it to the schema fields.\n"
+            "If information for a field is not present in the text, use reasonable defaults.\n"
+            "\nTEXT TO CONVERT:\n"
+            f"{prose_text}"
         )
 
-        if not structured_output:
-            # Provide diagnostic context for debugging
-            preview = result_text[:500] if result_text else "(empty)"
-            raise RuntimeError(
-                f"Structured output not provided by SDK (fallback parsing also failed). "
-                f"Response preview: {preview}"
-            )
+        last_error: Exception | None = None
 
-        return structured_output
+        extraction_client = None
+        backoff_delay = 1.0  # Initial delay: 1s, then 2s, 4s, ...
+
+        for attempt in range(1, self.EXTRACTION_MAX_RETRIES + 1):
+            if attempt > 1:
+                self._config.events.log_message(
+                    "DEBUG",
+                    f"Extraction retry backoff: sleeping {backoff_delay:.1f}s before attempt {attempt}",
+                )
+                await asyncio.sleep(backoff_delay)
+                backoff_delay *= 2.0
+
+            try:
+                # Create a fresh extraction client per attempt to avoid history accumulation.
+                # Each attempt gets a clean conversation context.
+                extraction_client = await self._create_extraction_client()
+
+                full_result = ""
+                structured_output = None
+                metrics = QueryMetrics()
+
+                await extraction_client.query(extraction_prompt)
+
+                async for message in extraction_client.receive_response():
+                    if isinstance(message, AssistantMessage):
+                        for block in message.content:
+                            if isinstance(block, TextBlock):
+                                full_result += block.text
+
+                    elif isinstance(message, ResultMessage):
+                        self._accumulate_metrics(message, metrics)
+
+                        if hasattr(message, "structured_output") and message.structured_output:
+                            structured_output = message.structured_output
+
+                # Fallback JSON parsing
+                if not structured_output and full_result.strip():
+                    structured_output = self._try_parse_json_fallback(full_result)
+
+                # Record extraction metrics under haiku model
+                assert self._extraction_model is not None
+                self._record_metrics(self._extraction_model, metrics)
+
+                if structured_output:
+                    self._config.events.log_message(
+                        "DEBUG",
+                        f"Structured extraction succeeded on attempt {attempt}",
+                    )
+                    return structured_output
+
+                last_error = RuntimeError(
+                    f"Extraction attempt {attempt}: no structured output returned"
+                )
+
+            except (ClaudeSDKError, RuntimeError) as e:
+                last_error = e
+                self._config.events.log_message(
+                    "WARNING",
+                    f"Extraction attempt {attempt}/{self.EXTRACTION_MAX_RETRIES} failed: {e}",
+                )
+            finally:
+                if extraction_client is not None:
+                    with contextlib.suppress(Exception):
+                        await extraction_client.disconnect()
+                    extraction_client = None
+
+        raise RuntimeError(
+            f"Structured extraction failed after {self.EXTRACTION_MAX_RETRIES} attempts. "
+            f"Last error: {last_error}"
+        )
 
     async def _execute_with_metrics(
         self,
         prompt: str,
         operation_name: str,
-        extract_structured: bool,
-    ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+    ) -> tuple[str, QueryMetrics]:
         """Execute query with metrics recording and event emission.
 
         Args:
             prompt: The message to send to Claude
             operation_name: Name for logging (e.g., "query")
-            extract_structured: Whether to extract structured output from response
 
         Returns:
-            Tuple of (result_text, structured_output, metrics)
+            Tuple of (result_text, metrics)
 
         Raises:
             AgentFatalError: On non-retryable failures
@@ -187,11 +304,11 @@ class Agent:
         start_time = time.time()
 
         try:
-            result_text, structured_output, metrics = await self._retry_with_backoff(
-                lambda: self._stream_response(prompt, extract_structured),
+            result_text, metrics = await self._retry_with_backoff(
+                lambda: self._stream_response(prompt),
                 operation_name,
             )
-        except Exception as e:
+        except (ClaudeSDKError, OSError, RuntimeError) as e:
             # Fatal error - record partial metrics and raise
             self._handle_fatal_error(e, start_time)
 
@@ -200,13 +317,7 @@ class Agent:
         # Record metrics - model must be known for accurate tracking
         if self._config.model is None:
             raise RuntimeError("Cannot record metrics: model not specified in agent config")
-        self._config.metrics.record_invocation(
-            model=self._config.model,
-            input_tokens=metrics.input_tokens,
-            output_tokens=metrics.output_tokens,
-            cached_tokens=metrics.cached_tokens,
-            cost_usd=metrics.cost_usd,
-        )
+        self._record_metrics(self._config.model, metrics)
 
         # Log per-session metrics for audit trail
         self._config.events.log_message(
@@ -215,10 +326,6 @@ class Agent:
             f"input={metrics.input_tokens}, output={metrics.output_tokens}, "
             f"cached={metrics.cached_tokens}, cost=${metrics.cost_usd:.4f}",
         )
-
-        # Notify metrics updated (allows state persistence)
-        if self._config.on_metrics_updated:
-            self._config.on_metrics_updated()
 
         # Emit completion event
         self._config.events.claude_completed(
@@ -231,9 +338,9 @@ class Agent:
             metrics=self._config.metrics.to_dict(),
         )
 
-        return result_text, structured_output, metrics
+        return result_text, metrics
 
-    def _handle_fatal_error(self, error: Exception, start_time: float) -> None:
+    def _handle_fatal_error(self, error: Exception, start_time: float) -> NoReturn:
         """Handle fatal error by recording metrics and raising AgentFatalError.
 
         Args:
@@ -275,22 +382,59 @@ class Agent:
 
         raise AgentFatalError(f"Agent fatal error: {error}") from error
 
+    @staticmethod
+    def _accumulate_metrics(message: ResultMessage, metrics: QueryMetrics) -> None:
+        """Accumulate token usage and cost from a ResultMessage into metrics.
+
+        Args:
+            message: The ResultMessage containing usage data
+            metrics: The QueryMetrics to update in-place
+        """
+        if message.usage:
+            # input_tokens = uncached new tokens
+            # cache_creation_input_tokens = new tokens also written to cache
+            # Both are "new" input (not read from cache), so sum them
+            metrics.input_tokens += message.usage.get("input_tokens", 0)
+            metrics.input_tokens += message.usage.get("cache_creation_input_tokens", 0)
+            metrics.output_tokens += message.usage.get("output_tokens", 0)
+            metrics.cached_tokens += message.usage.get("cache_read_input_tokens", 0)
+
+        if message.total_cost_usd:
+            metrics.cost_usd += message.total_cost_usd
+
+    def _record_metrics(self, model: str, metrics: QueryMetrics) -> None:
+        """Record metrics for a completed invocation and notify listeners.
+
+        Args:
+            model: The model identifier used for the invocation
+            metrics: The collected query metrics
+        """
+        self._config.metrics.record_invocation(
+            model=model,
+            input_tokens=metrics.input_tokens,
+            output_tokens=metrics.output_tokens,
+            cached_tokens=metrics.cached_tokens,
+            cost_usd=metrics.cost_usd,
+        )
+        if self._config.on_metrics_updated:
+            self._config.on_metrics_updated()
+
     async def _stream_response(
         self,
         prompt: str,
-        extract_structured: bool,
-    ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
-        """Stream response from Claude and collect results.
+    ) -> tuple[str, QueryMetrics]:
+        """Stream response from Claude and collect prose result.
+
+        Structured output extraction is handled separately by the Haiku
+        extraction client (two-query split), not by the primary client.
 
         Args:
             prompt: The message to send
-            extract_structured: Whether to extract structured output
 
         Returns:
-            Tuple of (result_text, structured_output, metrics)
+            Tuple of (result_text, metrics)
         """
         full_result = ""
-        structured_output = None
         metrics = QueryMetrics()
 
         # Client must be connected (checked by caller)
@@ -311,34 +455,10 @@ class Agent:
                         self._config.events.stream_tool_use(block.name, block.input, "running")
 
             elif isinstance(message, ResultMessage):
-                # Extract metrics from result (accumulate - SDK may yield multiple ResultMessages per session)
-                if message.usage:
-                    # input_tokens = uncached new tokens
-                    # cache_creation_input_tokens = new tokens also written to cache
-                    # Both are "new" input (not read from cache), so sum them
-                    metrics.input_tokens += message.usage.get("input_tokens", 0)
-                    metrics.input_tokens += message.usage.get("cache_creation_input_tokens", 0)
-                    metrics.output_tokens += message.usage.get("output_tokens", 0)
-                    metrics.cached_tokens += message.usage.get("cache_read_input_tokens", 0)
+                # Accumulate - SDK may yield multiple ResultMessages per session
+                self._accumulate_metrics(message, metrics)
 
-                if message.total_cost_usd:
-                    metrics.cost_usd = message.total_cost_usd
-
-                # Extract structured output if requested
-                if (
-                    extract_structured
-                    and hasattr(message, "structured_output")
-                    and message.structured_output
-                ):
-                    structured_output = message.structured_output
-
-        # Fallback: if SDK didn't populate structured_output but we have response text,
-        # try to parse it as JSON. This handles SDK edge cases where json_schema mode
-        # returns valid JSON but doesn't populate structured_output.
-        if extract_structured and not structured_output and full_result.strip():
-            structured_output = self._try_parse_json_fallback(full_result)
-
-        return full_result, structured_output, metrics
+        return full_result, metrics
 
     def _try_parse_json_fallback(self, text: str) -> dict[str, Any] | None:
         """Attempt to parse response text as JSON when SDK structured_output is None.
@@ -400,7 +520,7 @@ class Agent:
         for attempt in range(self._config.max_retries + 1):
             try:
                 return await operation()
-            except Exception as e:
+            except (ClaudeSDKError, OSError, RuntimeError) as e:
                 last_error = e
                 if not self._is_retryable(e) or attempt == self._config.max_retries:
                     raise
@@ -432,11 +552,13 @@ class Agent:
 
     async def disconnect(self) -> None:
         """Disconnect from Claude Code."""
-        if not self._connected or self._client is None:
+        if not self._connected:
             return
 
         self._config.events.log_message("DEBUG", "Disconnecting from Claude Code...")
-        await self._client.disconnect()
+        if self._client is not None:
+            await self._client.disconnect()
+            self._client = None
         self._connected = False
 
     @property

@@ -224,6 +224,21 @@ After a task failure with findings:
    - DESIGN if approach needs rethinking
    - PLAN after discovery sequence (rule 18)
 
+### Knowledge Gaps from Design Documents
+
+Design documents may contain a "## Knowledge Gaps" section listing unresolved questions
+identified by the Designer. When these gaps exist in the visible documents:
+
+1. **Check for gaps**: Look for a "KNOWLEDGE GAPS FROM DESIGN DOCUMENTS" section in the
+   visible documents. Each gap is extracted from a design document's Knowledge Gaps section.
+2. **Create targeted tasks**: For each gap, create an EXPLORE task (if the answer requires
+   codebase investigation) or a RESEARCH task (if external information is needed) to resolve it.
+3. **Order matters**: Schedule these gap-resolving tasks BEFORE any IMPLEMENTATION tasks
+   that depend on the answers. If the gap affects an implementation choice, the implementation
+   task must come after the gap is resolved.
+4. **Follow discovery sequence rule**: If you add EXPLORE/RESEARCH tasks to resolve gaps,
+   remember rule 18: insert a PLAN task after the discovery sequence.
+
 ### Anti-pattern: Guessing Fixes
 
 DO NOT create IMPLEMENTATION tasks based on speculation. Signals you're guessing:
@@ -389,6 +404,10 @@ Do NOT create your own final verification task.
 
 {requirements}
 
+## VISIBLE DOCUMENTS
+
+{documents}
+
 ## CURRENT TASK TREE
 
 {task_tree}
@@ -404,26 +423,27 @@ The plan describes the desired state of children under a scope task. The system 
 - Preserve COMPLETED/FAILED tasks (error if omitted)
 - Preserve final-verification task unchanged as last task
 
+Note: Structural checks (task name validity, sibling uniqueness, non-PENDING preservation,
+final-verification preservation) are enforced programmatically before this review.
+Focus on semantic quality below.
+
 ## VERIFICATION CRITERIA
 
 Review against ALL of the following criteria:
 
-1. **Structural validity**: Schema correct, task names are valid folder names
-2. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
-3. **Non-PENDING preservation**: All COMPLETED, FAILED, and RUNNING tasks from current tree must appear in planned_children unchanged
-4. **Final verification preservation**: Task named "final-verification" (or "final-verification-N") must remain as the last task at root level, unchanged
-5. **Leaf implementation task atomicity**: Each must:
+1. **Constraint compliance**: Design phase completion enforced for IMPLEMENTATION tasks
+2. **Leaf implementation task atomicity**: Each must:
    - Leave the codebase in a compilable state
    - Leave all tests passing
    - Not depend on subsequent tasks to restore a working state
-6. **Leaf implementation task commit scope**: Each must:
+3. **Leaf implementation task commit scope**: Each must:
    - Represent a coherent logical change
    - Deliver real progress (not just scaffolding or preparation)
-7. **No scaffolding anti-patterns**: Reject tasks that:
+4. **No scaffolding anti-patterns**: Reject tasks that:
    - Add utility functions/classes with no immediate consumer
    - Create infrastructure "for future use" with no current use
    - Are described as "Part N of M" or "Phase X"
-8. **GROUP task rules**:
+5. **GROUP task rules**:
    GROUPs organize multiple tasks. A GROUP with 0-1 children is ALWAYS invalid - REJECT.
 
    Fanout limits (count PENDING + RUNNING + new only, exclude COMPLETED/FAILED):
@@ -432,24 +452,22 @@ Review against ALL of the following criteria:
 
    **Adding tasks after failure**: Add 1-2 fix tasks directly. Do NOT wrap in a GROUP.
    For excessive fanout: add GROUP structure, never batch changes into fewer tasks.
-9. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
-10. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
-11. **Task name validity**: Names must be lowercase alphanumeric with hyphens (a-z, 0-9, -), 3-80 chars, start with letter, end with letter/digit, no consecutive hyphens, not Windows reserved names
-12. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
+6. **Task description quality**: Concise, no parent repetition, focus on WHAT/WHY not HOW
+7. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
+8. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
     - Good: "database-setup", "auth-endpoints", "explore-codebase"
-13. **Sibling name uniqueness**: No duplicate names among sibling tasks
-14. **Discovery foundation**: IMPLEMENTATION tasks after failures/findings must have adequate foundation:
+9. **Discovery foundation**: IMPLEMENTATION tasks after failures/findings must have adequate foundation:
     - If trigger task FAILED and root cause is ambiguous → REJECT without EXPLORE/RESEARCH first
     - If NEW_FINDINGS reveals complexity not in original DESIGN → REJECT without discovery tasks
     - If IMPLEMENTATION references code/patterns not in existing findings → REJECT
     EXCEPTION: Explicit, self-contained fixes (e.g., "missing semicolon", "add import X")
-15. **Progress requirement**: Plan must do more than just create another PLAN
-16. **No premature delegation**: Plan now if possible with current information
-17. **Discovery sequence coverage**: PLAN task after discovery sequences
-18. **Specification coverage**: Plan makes progress toward requirements
-19. **Soundness**: Approach is likely to succeed given goals and information
-20. **No speculative implementations**: Reject IMPLEMENTATION tasks that:
+10. **Progress requirement**: Plan must do more than just create another PLAN
+11. **No premature delegation**: Plan now if possible with current information
+12. **Discovery sequence coverage**: PLAN task after discovery sequences
+13. **Specification coverage**: Plan makes progress toward requirements
+14. **Soundness**: Approach is likely to succeed given goals and information
+15. **No speculative implementations**: Reject IMPLEMENTATION tasks that:
     - Use speculative language ("should work", "probably needs", "might require")
     - Reference code patterns not documented in visible findings
     - Propose fixes for problems not clearly diagnosed in findings"""
@@ -724,7 +742,14 @@ class PlanTask(BaseTask):
 
                 # Phase: Verify the plan
                 self._start_phase(verifying_idx)
-                verified, rejection_reason = await self.verify(plan_output)
+                # Run structural validation first (cheap, catches mechanical errors)
+                structural_error = self._structural_validate(plan_output)
+                verified: bool
+                rejection_reason: str | None
+                if structural_error:
+                    verified, rejection_reason = False, structural_error
+                else:
+                    verified, rejection_reason = await self.verify(plan_output)
 
                 if verified:
                     self._complete_phase(verifying_idx, success=True)
@@ -972,6 +997,7 @@ class PlanTask(BaseTask):
                 "task_type": trigger_task.type.value,
                 "task_description": trigger_task.description,
                 "task_status": trigger_task.status.value,
+                "task_verification_criteria": trigger_task.verification_criteria,
             }
 
         return {
@@ -1017,6 +1043,29 @@ class PlanTask(BaseTask):
 
         return PlannerOutput.model_validate(structured_output)
 
+    def _extract_knowledge_gaps(self, documents: dict[str, str]) -> list[str]:
+        """Extract knowledge gaps from design documents.
+
+        Parses "## Knowledge Gaps" sections so the planner can address them
+        with targeted EXPLORE/RESEARCH tasks before IMPLEMENTATION.
+        """
+        gaps: list[str] = []
+        for doc_key, doc_content in documents.items():
+            if "## Knowledge Gaps" not in doc_content:
+                continue
+            in_section = False
+            for line in doc_content.splitlines():
+                if line.strip() == "## Knowledge Gaps":
+                    in_section = True
+                    continue
+                if in_section:
+                    if line.startswith("## "):
+                        break
+                    stripped = line.strip()
+                    if stripped.startswith("- "):
+                        gaps.append(f"{stripped} (from {doc_key})")
+        return gaps
+
     def _build_planner_prompt(self, context: dict[str, Any]) -> str:
         """Build prompt for planner agent using template from prompts.py."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
@@ -1024,6 +1073,16 @@ class PlanTask(BaseTask):
         docs_str = ""
         for doc_key, doc_content in context["documents"].items():
             docs_str += f"\n## {doc_key}\n{doc_content}\n"
+
+        knowledge_gaps = self._extract_knowledge_gaps(context["documents"])
+        if knowledge_gaps:
+            docs_str += "\n## KNOWLEDGE GAPS FROM DESIGN DOCUMENTS\n"
+            docs_str += (
+                "The following gaps were identified by the Designer. "
+                "Create targeted EXPLORE or RESEARCH tasks to resolve these "
+                "BEFORE adding IMPLEMENTATION tasks that depend on the answers.\n\n"
+            )
+            docs_str += "\n".join(knowledge_gaps) + "\n"
 
         trigger_str = ""
         if context["trigger"]:
@@ -1033,6 +1092,9 @@ class PlanTask(BaseTask):
 - Type: {trigger["task_type"]}
 - Description: {trigger["task_description"]}
 - Status: {trigger["task_status"]}"""
+            if trigger.get("task_verification_criteria"):
+                criteria = "\n".join(f"  - {c}" for c in trigger["task_verification_criteria"])
+                trigger_str += f"\n- Verification Criteria:\n{criteria}"
 
         # Include retry context if this is a retry
         retry_context = ""
@@ -1065,11 +1127,135 @@ Please address the issues noted above in your new plan."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
         plan_str = plan_output.model_dump_json(indent=2)
 
+        docs_str = ""
+        for doc_key, doc_content in context["documents"].items():
+            docs_str += f"\n## {doc_key}\n{doc_content}\n"
+
         return PLAN_VERIFICATION.format(
             requirements=context["requirements"],
             task_tree=task_tree_str,
             plan=plan_str,
+            documents=docs_str,
         )
+
+    def _structural_validate(self, plan_output: PlannerOutput) -> str | None:
+        """Run structural validation on a plan before AI verification.
+
+        Parses planned_children and runs _validate_plan(). Returns the error
+        message string on failure, None on success.
+        """
+        try:
+            scope_id = plan_output.scope if plan_output.scope else self.state.root_task_id
+            scope_task = self.state.tasks.get(scope_id)
+            if not scope_task:
+                return f"Scope task not found: {scope_id}"
+
+            planned_children = parse_planned_children_from_pydantic(plan_output.planned_children)
+
+            # Auto-fix non-PENDING tasks before structural validation too
+            planned_children = self._fix_non_pending_tasks(scope_id, planned_children)
+
+            self._validate_plan(scope_id, planned_children)
+            return None
+        except PlanTaskError as e:
+            return str(e)
+
+    def _rebuild_children_specs(self, task: Task) -> list[TaskSpec]:
+        """Recursively rebuild TaskSpec children from existing state."""
+        specs: list[TaskSpec] = []
+        for child_id in task.children:
+            child = self.state.tasks.get(child_id)
+            if child:
+                specs.append(
+                    TaskSpec(
+                        name=child.name,
+                        type=child.type.value,
+                        description=child.description,
+                        verification_criteria=list(child.verification_criteria),
+                        children=self._rebuild_children_specs(child),
+                    )
+                )
+        return specs
+
+    def _fix_non_pending_tasks(
+        self, scope_id: str, planned_children: list[TaskSpec]
+    ) -> list[TaskSpec]:
+        """Auto-inject missing or altered non-PENDING tasks back into the plan.
+
+        The AI planner sometimes drops or modifies COMPLETED/FAILED/RUNNING tasks.
+        This method corrects those errors before validation, avoiding unnecessary
+        retry loops.
+
+        Args:
+            scope_id: The parent task whose children are being planned.
+            planned_children: The planner's proposed children list.
+
+        Returns:
+            Corrected planned_children list with non-PENDING tasks restored.
+        """
+        scope_task = self.state.tasks[scope_id]
+
+        # Build ordered list of existing non-PENDING children and final-verification tasks
+        non_pending: dict[str, tuple[int, Task]] = {}
+        for idx, child_id in enumerate(scope_task.children):
+            child = self.state.tasks.get(child_id)
+            if child and (
+                child.status != TaskStatus.PENDING or is_final_verification_task(child.name)
+            ):
+                non_pending[child.name] = (idx, child)
+
+        if not non_pending:
+            return planned_children
+
+        # Build lookup of planned children by name
+        planned_by_name: dict[str, int] = {}
+        for i, spec in enumerate(planned_children):
+            planned_by_name[spec.name] = i
+
+        corrected = list(planned_children)
+
+        for name, (original_idx, task) in non_pending.items():
+            if name not in planned_by_name:
+                # Missing: inject at original position (clamped to current length)
+                insert_pos = min(original_idx, len(corrected))
+                restored = TaskSpec(
+                    name=task.name,
+                    type=task.type.value,
+                    description=task.description,
+                    verification_criteria=list(task.verification_criteria),
+                    children=self._rebuild_children_specs(task),
+                )
+                corrected.insert(insert_pos, restored)
+                # Update planned_by_name indices shifted by the insertion
+                for pname, pidx in planned_by_name.items():
+                    if pidx >= insert_pos:
+                        planned_by_name[pname] = pidx + 1
+                self.emitter.log_message(
+                    "WARNING",
+                    f"Plan fix: re-injected missing {task.status.value} task '{name}'",
+                )
+            else:
+                # Present: restore original fields if altered
+                idx = planned_by_name[name]
+                spec = corrected[idx]
+                altered: list[str] = []
+                if spec.type != task.type.value:
+                    altered.append(f"type {spec.type}->{task.type.value}")
+                    spec.type = task.type.value
+                if spec.description != task.description:
+                    altered.append("description")
+                    spec.description = task.description
+                if spec.verification_criteria != list(task.verification_criteria):
+                    altered.append("verification_criteria")
+                    spec.verification_criteria = list(task.verification_criteria)
+                if altered:
+                    self.emitter.log_message(
+                        "WARNING",
+                        f"Plan fix: restored fields [{', '.join(altered)}] "
+                        f"on {task.status.value} task '{name}'",
+                    )
+
+        return corrected
 
     def _apply_plan(self, plan_output: PlannerOutput) -> None:
         """Apply plan output to task tree using direct replacement.
@@ -1083,6 +1269,9 @@ Please address the issues noted above in your new plan."""
 
         # Parse planned children into TaskSpec objects
         planned_children = parse_planned_children_from_pydantic(plan_output.planned_children)
+
+        # Auto-fix missing/altered non-PENDING tasks before validation
+        planned_children = self._fix_non_pending_tasks(scope_id, planned_children)
 
         # Validate the plan before applying
         self._validate_plan(scope_id, planned_children)

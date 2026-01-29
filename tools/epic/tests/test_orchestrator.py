@@ -187,7 +187,7 @@ class TestFailureHandling:
     async def test_task_failure_without_findings_retries(
         self, project_root: Path, orchestrator_setup: tuple
     ) -> None:
-        """Failed task without findings gets retried up to MAX_TASK_RETRY times."""
+        """Failed task without findings gets retried, then creates PLAN task for recovery."""
         orchestrator, _emitter, factory = orchestrator_setup
 
         # Configure explore to fail
@@ -199,14 +199,16 @@ class TestFailureHandling:
 
         state = make_state({"root": root, "explore": explore}, "root")
 
-        # Should raise after MAX_TASK_RETRY attempts
-        from epic.orchestrator import OrchestratorError
-
-        with pytest.raises(OrchestratorError, match="failed 3 times"):
-            await orchestrator._run_from_state(state)
+        # After MAX_TASK_RETRY, creates a PLAN task (default stub succeeds)
+        await orchestrator._run_from_state(state)
 
         # Should have been attempted 3 times
         assert factory.execution_order.count("explore") == 3
+
+        # A PLAN task should have been created and executed
+        plan_tasks = [t for t in state.tasks.values() if t.type == TaskType.PLAN]
+        assert len(plan_tasks) == 1
+        assert plan_tasks[0].status == TaskStatus.COMPLETED
 
     @pytest.mark.asyncio
     async def test_task_failure_with_findings_triggers_replan(

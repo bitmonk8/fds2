@@ -363,6 +363,57 @@ class EpicState:
         """Get direct children in order."""
         return [self.tasks[child_id] for child_id in task.children if child_id in self.tasks]
 
+    def get_structural_map(self, task: Task) -> list[dict[str, Any]]:
+        """Build structural map showing task position in tree.
+
+        Returns list of levels from root to current task's parent,
+        each with the siblings at that level.
+        """
+        levels: list[dict[str, Any]] = []
+
+        # Build ancestor chain (root first)
+        ancestors = self.get_ancestors(task)
+        ancestors.reverse()  # Root first
+
+        # For each ancestor, show its siblings
+        for ancestor in ancestors:
+            parent = self.get_parent(ancestor)
+            if parent:
+                siblings = self.get_children(parent)
+                level: dict[str, Any] = {
+                    "parent_name": parent.name,
+                    "siblings": [
+                        {
+                            "name": s.name,
+                            "type": s.type.value,
+                            "status": s.status.value,
+                            "is_current_ancestor": s.id == ancestor.id,
+                        }
+                        for s in siblings
+                    ],
+                }
+                levels.append(level)
+
+        # Add current level (task's siblings)
+        parent = self.get_parent(task)
+        if parent:
+            siblings = self.get_children(parent)
+            level = {
+                "parent_name": parent.name,
+                "siblings": [
+                    {
+                        "name": s.name,
+                        "type": s.type.value,
+                        "status": s.status.value,
+                        "is_current": s.id == task.id,
+                    }
+                    for s in siblings
+                ],
+            }
+            levels.append(level)
+
+        return levels
+
     def get_next_pending_task(self) -> Task | None:
         """Get next pending task in depth-first order.
 

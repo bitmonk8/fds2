@@ -97,17 +97,20 @@ class AgentFactory:
 
     def create_agent(
         self,
+        *,
+        output_format: dict,
         model: str | None = None,
         permission_mode: str | None = None,
         allowed_tools: list[str] | None = None,
         mcp_servers: dict[str, dict] | None = None,
         max_turns: int | None = None,
         system_prompt: str | None = None,
-        output_format: dict | None = None,
     ) -> Agent:
         """Create a new Agent instance with optional config overrides.
 
         Args:
+            output_format: Structured output format (required).
+                           Use get_output_format(SomeModel) from schemas.py.
             model: Override default model. Accepts shorthand ("sonnet", "opus", "haiku")
                    or full model ID.
             permission_mode: Override permission mode
@@ -115,13 +118,12 @@ class AgentFactory:
             mcp_servers: MCP server configurations (e.g., {"server-name": {"command": "...", "args": [...]}})
             max_turns: Override max turns
             system_prompt: Override system prompt
-            output_format: Structured output format (e.g., {"type": "json_schema", "schema": {...}})
 
         Returns:
             Agent instance ready for use with async context manager
         """
         # Build config with overrides
-        overrides: dict[str, Any] = {}
+        overrides: dict[str, Any] = {"output_format": output_format}
         if model is not None:
             # Resolve shorthand model names to full model IDs
             resolved_model = resolve_model(model) if model in MODEL_MAP else model
@@ -136,8 +138,6 @@ class AgentFactory:
             overrides["max_turns"] = max_turns
         if system_prompt is not None:
             overrides["system_prompt"] = system_prompt
-        if output_format is not None:
-            overrides["output_format"] = output_format
 
         config = self._default_config.with_overrides(**overrides)
 

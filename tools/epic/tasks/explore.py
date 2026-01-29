@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
+
+from pydantic import BaseModel, Field
 
 from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
+from ..schemas import get_output_format
 from .discovery_base import DiscoveryTask
 
 
@@ -66,6 +69,12 @@ IMPORTANT:
 - Preceding discovery task output is shown in VISIBLE CONTEXT above - reference it as needed
 - Report findings as OBSERVATIONS only. Do NOT make planning suggestions or recommendations.
 
+EVIDENCE REQUIREMENTS:
+- For every finding, provide the file path and line number where you found it
+- Show the grep patterns you used and their results
+- List searches that returned no results (negative findings)
+- Distinguish between "confirmed exists" and "not found"
+
 Begin exploration now."""
 
     def _build_verification_prompt(self, output: str) -> str:
@@ -83,6 +92,84 @@ VERIFICATION CRITERIA:
 2. Is there sufficient context to inform design/implementation?
 3. Are risks and constraints identified?
 4. Are patterns and conventions documented?"""
+
+    async def verify(self) -> tuple[bool, str | None]:
+        """Verify findings with completeness check.
+
+        Runs base verification first, then checks completeness against
+        requirements. If gaps are found, returns failure so the existing
+        refinement loop can address them.
+        """
+        # First run base verification
+        base_ok, base_error = await super().verify()
+        if not base_ok:
+            return base_ok, base_error
+
+        # Then check completeness
+        findings = read_document(self.project_root, self.state, self.task, self.document_type)
+        if not findings:
+            return False, "No findings document produced — exploration generated no output"
+
+        is_complete, missing = await self._verify_completeness(findings)
+        if is_complete:
+            return True, None
+
+        # Incomplete - return failure with missing items
+        missing_str = "\n".join(f"- {m}" for m in missing)
+        return False, f"Exploration incomplete. Missing:\n{missing_str}"
+
+    async def _verify_completeness(self, findings_content: str) -> tuple[bool, list[str]]:
+        """Verify explore findings are complete using Opus.
+
+        Returns (is_complete, missing_items).
+        """
+        requirements = self.get_requirements()
+
+        prompt = f"""Review these exploration findings for completeness.
+
+REQUIREMENTS:
+{requirements}
+
+TASK:
+{self.task.description}
+
+EXPLORATION FINDINGS:
+{findings_content}
+
+Check:
+1. Are ALL items referenced in the requirements accounted for in the findings?
+2. For each requirement item, was a specific search performed?
+3. Are there findings that don't relate to any requirement? (excess information)
+
+Return:
+- missing: list of specific items that should have been found
+- irrelevant: list of findings that don't relate to the requirements (excess information)
+- verdict: "complete" or "incomplete"
+"""
+
+        class CompletenessResult(BaseModel):
+            verdict: Literal["complete", "incomplete"] = Field(description="complete or incomplete")
+            missing: list[str] = Field(default_factory=list, description="Missing items")
+            irrelevant: list[str] = Field(
+                default_factory=list,
+                description="Findings that don't relate to the requirements — excess information",
+            )
+
+        async with self.agent_factory.create_agent(
+            model="opus",
+            output_format=get_output_format(CompletenessResult),
+            allowed_tools=[],
+        ) as agent:
+            result = await agent.query(prompt)
+
+        check = CompletenessResult.model_validate(result)
+
+        if check.irrelevant:
+            items = ", ".join(check.irrelevant)
+            self.emitter.log_message("warning", f"Irrelevant findings detected: {items}")
+
+        is_complete = check.verdict.lower() == "complete" or not check.missing
+        return is_complete, check.missing
 
     def _supports_refinement(self) -> bool:
         """ExploreTask supports refinement."""

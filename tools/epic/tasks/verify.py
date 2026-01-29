@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 from typing import Any, ClassVar
 
-from ..documents import DocumentType, write_document
-from ..git_utils import run_command
+from ..documents import (
+    DocumentType,
+    write_document,
+)
+from ..git_utils import async_run_command
 from ..schemas import VerifyOutput, get_output_format
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
@@ -85,13 +88,13 @@ class VerifyTask(BaseTask):
             self._start_phase(0)
             result, failed_checks = await self._run_verification(requirements, visible_docs)
 
+            self._complete_phase(0, success=result.success)
+            await self._update_verify_findings(result)
+
             if result.success:
-                self._complete_phase(0, success=True)
                 return result
 
             # Check if failure is transient and can be retried
-            self._complete_phase(0, success=False)
-
             if not self._is_transient_failure(failed_checks):
                 return result
 
@@ -117,7 +120,7 @@ class VerifyTask(BaseTask):
         self.emitter.activity_update(f"Verifying: {self.task.description}")
 
         # Step 1: Run project verification (build/lint/test)
-        project_results = self._run_project_verification()
+        project_results = await self._run_project_verification()
 
         # Step 2: Verify task-specific criteria via agent
         criteria_results = await self._verify_criteria(requirements, visible_docs)
@@ -199,11 +202,11 @@ class VerifyTask(BaseTask):
             result, failed_checks = await self._run_verification(requirements, visible_docs)
             last_result = result
 
-            if result.success:
-                self._complete_phase(retry_idx, success=True)
-                return result
+            self._complete_phase(retry_idx, success=result.success)
+            await self._update_verify_findings(result)
 
-            self._complete_phase(retry_idx, success=False)
+            if result.success:
+                return result
 
             # Check if still transient - if not, stop retrying
             if not self._is_transient_failure(failed_checks):
@@ -253,7 +256,7 @@ class VerifyTask(BaseTask):
             return True, None
         return False, "Verification not completed"
 
-    def _run_project_verification(self) -> dict[str, list[str]]:
+    async def _run_project_verification(self) -> dict[str, list[str]]:
         """Run project-level verification: build, lint, test.
 
         Returns dict with 'checks', 'passed', and 'failed' lists.
@@ -272,7 +275,7 @@ class VerifyTask(BaseTask):
             checks.append(f"Project {name}")
             self.emitter.verify_step_started(self.task.id, name)
 
-            result = run_command(
+            result = await async_run_command(
                 cmd,
                 cwd=self.project_root,
                 timeout=timeout,
@@ -309,7 +312,7 @@ class VerifyTask(BaseTask):
         )
 
         # Get branch cleanliness report (mechanical work done by epic)
-        branch_report = self._get_branch_cleanliness_report()
+        branch_report = await self._get_branch_cleanliness_report()
 
         prompt = f"""Verify the following conditions are satisfied.
 
@@ -387,17 +390,18 @@ Return your findings as structured output."""
         else:
             return f"{len(failed)} of {total} check(s) failed."
 
-    def _format_docs_section(self, visible_docs: dict[str, str]) -> str:
-        """Format visible documents for prompt."""
-        if not visible_docs:
-            return ""
+    async def _update_verify_findings(self, verify_result: TaskExecutionResult) -> None:
+        """Update ancestor findings documents if verification revealed discrepancies."""
+        verification_summary = (
+            f"Verification {'passed' if verify_result.success else 'failed'}. "
+            f"{verify_result.error_message or 'All checks passed.'}"
+        )
+        await self._update_findings_documents(
+            f"VERIFICATION SUMMARY:\n{verification_summary}\n\n"
+            f"TASK DESCRIPTION:\n{self.task.description}"
+        )
 
-        docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
-        for doc_name, doc_content in visible_docs.items():
-            docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
-        return docs_section
-
-    def _get_branch_cleanliness_report(self) -> str:
+    async def _get_branch_cleanliness_report(self) -> str:
         """Run git diff commands to collect branch cleanliness data.
 
         Returns formatted report of all files changed in the branch,
@@ -406,7 +410,7 @@ Return your findings as structured output."""
         sections = []
 
         # Find merge base with main (handles both direct and rebased branches)
-        merge_base_result = run_command(
+        merge_base_result = await async_run_command(
             ["git", "merge-base", "main", "HEAD"],
             cwd=self.project_root,
             timeout=30,
@@ -416,7 +420,7 @@ Return your findings as structured output."""
         base_ref = "main" if not merge_base_result.success else merge_base_result.output.strip()
 
         # 1. Get list of all files changed in branch
-        diff_stat_result = run_command(
+        diff_stat_result = await async_run_command(
             ["git", "diff", "--stat", f"{base_ref}...HEAD"],
             cwd=self.project_root,
             timeout=60,
@@ -428,7 +432,7 @@ Return your findings as structured output."""
         sections.append("```")
 
         # 2. Get list of all files (names only) for easier parsing
-        diff_names_result = run_command(
+        diff_names_result = await async_run_command(
             ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
             cwd=self.project_root,
             timeout=60,
@@ -474,7 +478,7 @@ Return your findings as structured output."""
         if suspicious_scripts:
             sections.append("\n## Content of Suspicious Scripts")
             for script in suspicious_scripts[:5]:  # Limit to first 5
-                script_diff = run_command(
+                script_diff = await async_run_command(
                     ["git", "diff", f"{base_ref}...HEAD", "--", script],
                     cwd=self.project_root,
                     timeout=30,

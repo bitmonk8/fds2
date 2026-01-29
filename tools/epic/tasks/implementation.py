@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from ..documents import DocumentType, write_document
-from ..git_utils import git_rollback, git_stage_and_commit, run_command, truncate_output
-from ..schemas import (
-    VerificationResult,
-    get_output_format,
+from ..documents import (
+    DocumentType,
+    write_document,
 )
+from ..git_utils import (
+    async_cleanup_artifacts,
+    async_git_rollback,
+    async_git_stage_and_commit,
+    async_run_command,
+    deduplicate_errors,
+    truncate_output,
+)
+from ..schemas import VerificationResult, get_output_format
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
@@ -98,6 +106,97 @@ class FixResult(BaseModel):
     )
 
 
+# Reviewer registry - data-driven, add new reviewers by adding entries
+REVIEWERS: list[dict[str, str]] = [
+    {
+        "name": "file-verification",
+        "description": "Verifies implementation criteria against actual source files",
+        "when": "Always - every implementation needs file verification",
+        "prompt_template": """Verify the implementation satisfies all task requirements by reading actual source files.
+
+REQUIREMENTS:
+{requirements}
+
+VERIFICATION CRITERIA:
+{verification_criteria}
+
+IMPLEMENTATION SUMMARY (DO NOT TRUST - VERIFY BY READING FILES):
+{implementation_summary}
+
+CRITICAL VERIFICATION RULES:
+1. YOU MUST READ THE ACTUAL SOURCE FILES to verify changes
+2. DO NOT trust the implementation summary - it may be inaccurate or incomplete
+3. Use the Read tool to inspect each file mentioned in the summary
+4. Use the Grep tool to search for patterns that should/shouldn't exist
+5. If you cannot read a file, the verification FAILS
+
+For each verification criterion:
+1. Read the relevant source file(s)
+2. Cite specific line numbers and code snippets as evidence
+3. "I believe" or "should work" is NOT evidence
+
+FAILURE CONDITIONS:
+- Unable to read required files = FAIL
+- Cannot find expected code = FAIL
+- Found code that should have been removed = FAIL
+- No concrete file evidence for a criterion = FAIL""",
+    },
+    {
+        "name": "commit-quality",
+        "description": "Checks for dead code, scaffolding, and vertical slice completeness",
+        "when": "Tasks that add new code",
+        "prompt_template": """Review the implementation for commit quality.
+
+IMPLEMENTATION SUMMARY:
+{implementation_summary}
+
+Check:
+1. Is all new code immediately used? (no dead code)
+2. Does this complete a vertical slice?
+3. Is this a single logical change?
+4. No scaffolding or "for future use" code?
+
+Read the modified files to verify. Cite evidence for each check.""",
+    },
+    {
+        "name": "artifact-check",
+        "description": "Checks for scripts, temp files, debug code, and unnecessary artifacts",
+        "when": "Tasks that create or modify files",
+        "prompt_template": """Check for unnecessary artifacts in the implementation.
+
+The following implementation was performed:
+{implementation_summary}
+
+Run: git status --porcelain
+Check for files that should NOT be committed:
+- Helper scripts (.py, .sh, .bat) in project root or src/
+- Temporary files (*~, *.bak, *.orig, *.tmp)
+- Conversion/migration scripts
+
+Check source files for:
+- Debug print/log statements added for development
+- TODO/FIXME/HACK/XXX comments added during this task
+- Commented-out code blocks
+- Hardcoded test values or debug flags
+
+If ANY unnecessary artifacts found, verification FAILS with a clear list.""",
+    },
+]
+
+
+class FilteredContext(BaseModel):
+    """Result of context filtering pre-step."""
+
+    relevant_excerpts: str = Field(description="Relevant excerpts from the documents")
+
+
+class TriageResult(BaseModel):
+    """Result of reviewer triage."""
+
+    selected_reviewers: list[str] = Field(description="Names of reviewers to run")
+    rationale: str = Field(description="Why these reviewers were selected")
+
+
 class ImplementationTask(BaseTask):
     """Implement code changes following design.
 
@@ -105,14 +204,14 @@ class ImplementationTask(BaseTask):
     fix attempts. May produce NEW_FINDINGS.md on discoveries even
     if implementation succeeds.
 
-    Fix attempts are unbounded but cycle detection prevents infinite loops:
-    if the code returns to a previously seen state, the task fails.
+    Fix loop uses a two-tier budget: MAX_FIX_ATTEMPTS total, MAX_OPUS_ATTEMPTS
+    for Opus. Cycle detection prevents infinite loops. Regression detection
+    reverts fixes that increase error counts.
 
     Model Selection Strategy:
     - Analysis: Sonnet (planning)
     - Implementation: Sonnet (coding)
-    - Fix attempt 1: Sonnet (first try)
-    - Fix attempts 2+: Opus (escalated for complex issues)
+    - Fix: Dynamic (Sonnet by default, Opus when >= OPUS_ERROR_THRESHOLD unique errors)
     - Verification: Opus (independent review)
     - Commit: Haiku (lightweight message generation)
     """
@@ -128,15 +227,23 @@ class ImplementationTask(BaseTask):
         "Committing",
     ]
 
-    # Safety limit to prevent runaway (cycle detection is primary mechanism)
-    MAX_FIX_ATTEMPTS = 100
-    ESCALATION_THRESHOLD = 1
+    # Fix loop budget
+    MAX_FIX_ATTEMPTS = 20  # Total fix attempts
+    MAX_OPUS_ATTEMPTS = 5  # Max Opus fix attempts
+    OPUS_ERROR_THRESHOLD = 10  # Escalate to Opus when >= this many unique errors
 
     # Timeouts for commands (seconds)
     BUILD_TIMEOUT = 120
     VERIFY_TIMEOUT_BUILD = 300  # 5 minutes
     VERIFY_TIMEOUT_LINT = 300  # 5 minutes
     VERIFY_TIMEOUT_TEST = 600  # 10 minutes
+
+    @property
+    def _formatted_verification_criteria(self) -> str:
+        """Format task verification criteria as a bullet list."""
+        if self.task.verification_criteria:
+            return "\n".join(f"- {vc}" for vc in self.task.verification_criteria)
+        return "(none specified)"
 
     async def execute(self) -> TaskExecutionResult:
         """Execute implementation with verify/fix loop.
@@ -165,6 +272,10 @@ class ImplementationTask(BaseTask):
             self._verification_base_idx = 2  # First verification phase after Implementing
             self._fix_count = 0
             self._seen_states: set[str] = set()  # For cycle detection
+            self._opus_attempts = 0
+            self._last_error_count: int | None = None
+            self._last_failing_step: str | None = None  # Reset error count on step change
+            self._regression_context: str | None = None
 
             # Phase 0: Analysis and solution documentation
             self._start_phase(0)
@@ -194,7 +305,7 @@ class ImplementationTask(BaseTask):
                     )
                     self._complete_phase(1, success=True)
                     # Record initial state for cycle detection
-                    self._seen_states.add(self._get_code_state_hash())
+                    self._seen_states.add(await self._get_code_state_hash())
                 skip_implement = False  # Reset for next iteration
 
                 # Run verification steps with fix-on-failure
@@ -220,6 +331,9 @@ class ImplementationTask(BaseTask):
                     error_message="Verification failed after max attempts",
                 )
 
+            # Update ancestor findings documents to reflect implementation changes
+            await self._update_impl_findings(implementation_summary)
+
             # Commit phase (index may have shifted due to fix insertions)
             self._start_phase(self._commit_phase_idx)
             self.emitter.sub_phase_started(self.task.id, "commit")
@@ -242,7 +356,7 @@ class ImplementationTask(BaseTask):
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"Implementation failed: {e}")
-            self._rollback()
+            await self._rollback()
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
@@ -284,12 +398,19 @@ class ImplementationTask(BaseTask):
             - If fixed and should retry: (None, None)
             - If all passed: (None, implementation_summary)
         """
+        # Clean up artifacts before verification
+        removed = await async_cleanup_artifacts(
+            self.project_root, log_fn=self.emitter.subprocess_completed
+        )
+        if removed:
+            self.emitter.log_message("DEBUG", f"Cleaned up artifacts: {removed}")
+
         base = self._verification_base_idx
 
         # Phase: Quick Build (base + 0)
         qbuild_idx = base
         self._start_phase(qbuild_idx)
-        build_ok, build_error = self._quick_build()
+        build_ok, build_error = await self._quick_build()
         if not build_ok:
             self._complete_phase(qbuild_idx, success=False)
             return await self._handle_verification_failure(
@@ -334,7 +455,7 @@ class ImplementationTask(BaseTask):
             self.emitter.verify_step_started(self.task.id, name)
             step_start = time.time()
 
-            result = run_command(
+            result = await async_run_command(
                 cmd,
                 cwd=self.project_root,
                 timeout=timeout,
@@ -393,12 +514,37 @@ class ImplementationTask(BaseTask):
         """
         # Safety limit check
         if attempt >= self.MAX_FIX_ATTEMPTS:
-            self._rollback()
+            await self._rollback()
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
                 documents_produced=False,
                 error_message=f"{step_name} failed: reached safety limit of {self.MAX_FIX_ATTEMPTS} attempts",
+            ), None
+
+        # Prepare error details for model selection and fix prompt
+        error_details = (
+            truncate_output(deduplicate_errors(error))
+            if error
+            else f"{step_name} failed (no details)"
+        )
+        if self._regression_context:
+            error_details = f"{self._regression_context}\n\n{error_details}"
+            self._regression_context = None
+
+        # Opus budget check using processed error details (same input _fix will use)
+        selected_model = self._select_fix_model(error_details)
+        if selected_model == "opus" and self._opus_attempts >= self.MAX_OPUS_ATTEMPTS:
+            await self._rollback()
+            return TaskExecutionResult(
+                success=False,
+                status=TaskStatus.FAILED,
+                documents_produced=False,
+                error_message=(
+                    f"{step_name} failed: exhausted Opus budget "
+                    f"({self.MAX_OPUS_ATTEMPTS} attempts). "
+                    f"Remaining errors require manual intervention."
+                ),
             ), None
 
         self.emitter.log_message("WARNING", f"{step_name} failed: {error}")
@@ -430,24 +576,68 @@ class ImplementationTask(BaseTask):
         # 5. Emit updated phases to TUI
         self._emit_phases()
 
-        # 6. Run the fix phase
+        # 6. Reset error baseline when the failing step changes (Bug #6: avoid
+        #    comparing error counts across unrelated verification steps).
+        if step_name != self._last_failing_step:
+            self._last_error_count = None
+            self._last_failing_step = step_name
+
+        # 7. Record pre-fix error count for regression detection
+        pre_fix_error_count = self._count_errors_in_output(error_details) if error else 0
+        if self._last_error_count is None:
+            self._last_error_count = pre_fix_error_count
+
+        # 8. Run the fix phase with deduplicated errors (error_details computed above)
         self._start_phase(fix_idx)
         self.emitter.sub_phase_started(self.task.id, "fix")
         fix_start = time.time()
-        error_details = truncate_output(error) if error else f"{step_name} failed (no details)"
-        await self._fix(error_details, implementation_summary, solution_document, attempt)
+        await self._fix(
+            error_details, implementation_summary, solution_document, attempt, selected_model
+        )
         self.emitter.sub_phase_completed(
             self.task.id, "fix", int((time.time() - fix_start) * 1000), True
         )
         self._complete_phase(fix_idx, success=True)
 
-        # 7. Cycle detection: check if we've seen this code state before
-        state_hash = self._get_code_state_hash()
+        # 9. Regression detection: re-run the failing step to compare error counts.
+        #    No git stash revert — if a regression is detected, pass context to the
+        #    next fix attempt and let it self-correct. This avoids the complexity and
+        #    failure modes of stash-based revert (merge conflicts, stash ordering,
+        #    clean-tree edge cases).
+        regression_cmd, regression_timeout = self._get_regression_check_command(step_name)
+        quick_result = await async_run_command(
+            regression_cmd,
+            cwd=self.project_root,
+            timeout=regression_timeout,
+        )
+        if not quick_result.success:
+            new_error_count = self._count_errors_in_output(quick_result.output)
+            if self._last_error_count is not None and new_error_count > self._last_error_count:
+                # Regression detected - inform next fix attempt via context
+                self.emitter.log_message(
+                    "WARNING",
+                    f"Regression detected: errors {self._last_error_count} -> {new_error_count}.",
+                )
+                self._regression_context = (
+                    f"REGRESSION WARNING: The previous fix attempt (attempt {attempt}) "
+                    f"increased errors from {self._last_error_count} to {new_error_count}.\n"
+                    f"The regression was NOT reverted — the current code has the regressed state.\n"
+                    f"You must fix the regression AND the original errors. "
+                    f"Try a different approach."
+                )
+                # Don't update _last_error_count - keep the lower baseline
+            else:
+                self._last_error_count = new_error_count
+        else:
+            self._last_error_count = 0
+
+        # 10. Cycle detection: check if we've seen this code state before
+        state_hash = await self._get_code_state_hash()
         if state_hash in self._seen_states:
             self.emitter.log_message(
                 "ERROR", "Cycle detected: code returned to a previously seen state"
             )
-            self._rollback()
+            await self._rollback()
             return TaskExecutionResult(
                 success=False,
                 status=TaskStatus.FAILED,
@@ -458,14 +648,55 @@ class ImplementationTask(BaseTask):
 
         return None, None  # Signal to retry
 
-    def _get_code_state_hash(self) -> str:
+    def _select_fix_model(self, error_text: str) -> str:
+        """Select model for fix attempt based on error count."""
+        error_count = self._count_errors_in_output(error_text)
+
+        if error_count >= self.OPUS_ERROR_THRESHOLD:
+            if self._opus_attempts < self.MAX_OPUS_ATTEMPTS:
+                return "opus"
+        return "sonnet"
+
+    def _count_errors_in_output(self, output: str) -> int:
+        """Count unique error patterns in build/test output.
+
+        Handles:
+        - Compiler errors: "error:" (gcc/clang), "error C" (MSVC)
+        - Test failures: "FAILED" (pytest/doctest), "Failed" (CTest)
+        """
+        path_pattern = re.compile(r"^[^\s:]+:\d+[:\d]*:\s*")
+        errors: set[str] = set()
+        for line in output.splitlines():
+            stripped = path_pattern.sub("", line.strip())
+            if stripped.startswith(("error:", "error C")) or re.match(
+                r"^FAIL(ED)?\b", stripped, re.IGNORECASE
+            ):
+                errors.add(stripped[:100])
+        return len(errors)
+
+    def _get_regression_check_command(self, step_name: str) -> tuple[list[str], int]:
+        """Return the shell command and timeout for regression-checking a failed step.
+
+        Maps verification step names to the commands that produced them,
+        so regression detection re-runs the same check that originally failed.
+        """
+        step_commands: dict[str, tuple[list[str], int]] = {
+            "Quick Build": (["python", "please.py", "build"], self.BUILD_TIMEOUT),
+            "Build": (["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
+            "Lint": (["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
+            "Test": (["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
+        }
+        # For Review or unknown steps, fall back to build (code changes should compile)
+        return step_commands.get(step_name, (["python", "please.py", "build"], self.BUILD_TIMEOUT))
+
+    async def _get_code_state_hash(self) -> str:
         """Get a hash of the current code state for cycle detection.
 
         Uses git diff HEAD to capture all uncommitted changes.
         """
         import hashlib
 
-        result = run_command(
+        result = await async_run_command(
             ["git", "diff", "HEAD"],
             cwd=self.project_root,
             timeout=30,
@@ -483,15 +714,94 @@ class ImplementationTask(BaseTask):
             current_phase_index=self.state.current_execution.current_phase_index,
         )
 
+    async def _filter_context(self, visible_docs: dict[str, str]) -> dict[str, str]:
+        """Filter visible documents to only task-relevant excerpts using Haiku.
+
+        Reduces scope creep by removing irrelevant context before analysis.
+        Intentionally has no error handling — if the filter fails, the task should
+        fatal rather than proceed with unfiltered context that may cause scope creep.
+        """
+        if not visible_docs:
+            return {}
+
+        # Combine all docs into one block for the filter
+        docs_text = ""
+        for doc_name, doc_content in visible_docs.items():
+            docs_text += f"\n--- {doc_name} ---\n{doc_content}\n"
+
+        # Guard against exceeding Haiku's context window (~200K tokens).
+        # 400K chars ~= 100K tokens, leaving room for prompt and output.
+        max_docs_chars = 400_000
+        if len(docs_text) > max_docs_chars:
+            docs_text = docs_text[:max_docs_chars] + "\n[... truncated due to size ...]"
+
+        filter_prompt = f"""Extract ONLY the portions of the following documents that are directly relevant to this specific task.
+
+TASK NAME: {self.task.name}
+TASK DESCRIPTION: {self.task.description}
+VERIFICATION CRITERIA:
+{self._formatted_verification_criteria}
+
+DOCUMENTS:
+{docs_text}
+
+Return only the excerpts that are directly relevant to this specific task.
+Omit anything about other tasks, broader project goals, or unrelated findings.
+If nothing is relevant, return an empty summary."""
+
+        async with self.agent_factory.create_agent(
+            model="haiku",
+            output_format=get_output_format(FilteredContext),
+            allowed_tools=[],
+        ) as agent:
+            result = await agent.query(filter_prompt)
+
+        filtered = FilteredContext.model_validate(result)
+        if filtered.relevant_excerpts.strip():
+            return {"filtered_context": filtered.relevant_excerpts}
+        return {}
+
+    def _build_structural_map(self) -> str:
+        """Build text representation of task's position in tree."""
+        levels = self.state.get_structural_map(self.task)
+        if not levels:
+            return ""
+
+        lines = ["STRUCTURAL CONTEXT (your position in the task tree):"]
+        for level in levels:
+            lines.append(f"\n  Under '{level['parent_name']}':")
+            for s in level["siblings"]:
+                marker = ""
+                if s.get("is_current"):
+                    marker = " <-- YOU ARE HERE"
+                elif s.get("is_current_ancestor"):
+                    marker = " <-- (ancestor)"
+                status_str = s["status"]
+                lines.append(f"    [{status_str}] {s['name']} ({s['type']}){marker}")
+
+        return "\n".join(lines)
+
     async def _analyze(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Analyze and document detailed solution."""
-        docs_section = self._format_docs_section(visible_docs)
+        # Filter context to only task-relevant excerpts
+        filtered_docs = await self._filter_context(visible_docs)
+        docs_section = self._format_docs_section(filtered_docs)
         requirements_section = f"\n\nREQUIREMENTS:\n{requirements}\n" if requirements else ""
+
+        structural_map = self._build_structural_map()
 
         prompt = f"""Perform thorough analysis and document the detailed solution.
 
-TASK:
+TASK NAME: {self.task.name}
+
+TASK DESCRIPTION:
 {self.task.description}
+
+VERIFICATION CRITERIA (defines exactly what success looks like):
+{self._formatted_verification_criteria}
+
+SCOPE BOUNDARY: Only implement what is described above. Do not expand scope
+beyond what the task name, description, and verification criteria specify.
 {requirements_section}
 {docs_section}
 
@@ -512,7 +822,7 @@ efficient and robust. Evaluate the task against these criteria:
 
 1. **Shell tools (sed, awk, grep)** - Prefer when:
    - Simple text replacements across multiple files (rename function, update import)
-   - Pattern-based changes that are consistent (e.g., `old_name` → `new_name`)
+   - Pattern-based changes that are consistent (e.g., `old_name` -> `new_name`)
    - Changes that can be expressed as regex substitutions
    - Example: `sed -i 's/old_func/new_func/g' src/*.cpp`
 
@@ -536,6 +846,8 @@ efficient and robust. Evaluate the task against these criteria:
 CRITICAL: For tasks involving 5+ similar changes, you MUST justify why manual editing
 is better than automated tools. "It's faster" is not valid - tools are faster AND
 more reliable for repetitive changes.
+
+{structural_map}
 
 Create a detailed implementation plan:
 1. Exact files to create/modify
@@ -672,9 +984,9 @@ These discoveries were made during implementation and may require plan adjustmen
 
         return impl_result.implementation_summary
 
-    def _quick_build(self) -> tuple[bool, str | None]:
+    async def _quick_build(self) -> tuple[bool, str | None]:
         """Run quick build check. Returns (success, error_message)."""
-        result = run_command(
+        result = await async_run_command(
             ["python", "please.py", "build"],
             cwd=self.project_root,
             timeout=self.BUILD_TIMEOUT,
@@ -685,85 +997,62 @@ These discoveries were made during implementation and may require plan adjustmen
             return True, None
         return False, result.output
 
-    async def _verify_task(
-        self, requirements: str, implementation_summary: str
-    ) -> tuple[bool, str | None]:
-        """Verify task requirements are satisfied using structured output.
+    async def _triage_reviewers(self, implementation_summary: str) -> list[str]:
+        """Triage which reviewers to run using Sonnet.
 
-        Uses fresh session with Opus for independent review - stronger model
-        provides more rigorous verification without implementation bias.
+        Returns list of reviewer names to execute.
         """
-        verification_criteria = (
-            "\n".join(f"- {vc}" for vc in self.task.verification_criteria)
-            if self.task.verification_criteria
-            else "(none specified)"
+        reviewer_descriptions = "\n".join(
+            f"- **{r['name']}**: {r['description']} (When: {r['when']})" for r in REVIEWERS
         )
 
-        prompt = f"""Verify the implementation satisfies all task requirements.
+        prompt = f"""Select which reviewers should run for this implementation.
 
-REQUIREMENTS:
-{requirements}
+TASK DESCRIPTION:
+{self.task.description}
 
-VERIFICATION CRITERIA:
-{verification_criteria}
-
-IMPLEMENTATION SUMMARY (DO NOT TRUST - VERIFY BY READING FILES):
+IMPLEMENTATION SUMMARY:
 {implementation_summary}
 
-CRITICAL VERIFICATION RULES:
+AVAILABLE REVIEWERS:
+{reviewer_descriptions}
 
-1. YOU MUST READ THE ACTUAL SOURCE FILES to verify changes
-2. DO NOT trust the implementation summary above - it may be inaccurate or incomplete
-3. Use the Read tool to inspect each file mentioned in the summary
-4. Use the Grep tool to search for patterns that should/shouldn't exist
-5. If you cannot read a file, the verification FAILS - do not guess or assume
+Select the reviewers that are relevant. "file-verification" is always included automatically.
+Return the names of selected reviewers."""
 
-VERIFICATION PROCESS:
+        async with self.agent_factory.create_agent(
+            model="sonnet",
+            output_format=get_output_format(TriageResult),
+            allowed_tools=[],
+        ) as agent:
+            result = await agent.query(prompt)
 
-A. FILE VERIFICATION (MANDATORY):
-For each verification criterion:
-1. Read the relevant source file(s) using the Read tool
-2. Cite specific line numbers and code snippets as evidence
-3. If a criterion says "X should exist", read the file and confirm X exists
-4. If a criterion says "no X should remain", use Grep to search and confirm zero matches
+        triage = TriageResult.model_validate(result)
 
-B. EVIDENCE REQUIREMENTS:
-- Every VERIFIED criterion must include: file path, line number(s), and quoted code
-- Example: "Verified: cursor.h:192 contains 'int prev(fds::val *key, fds::val *data, fds::CursorOp op);'"
-- "I believe", "should work", or "the summary says" is NOT evidence
+        # Validate reviewer names
+        valid_names = {r["name"] for r in REVIEWERS}
+        selected = [name for name in triage.selected_reviewers if name in valid_names]
 
-C. COMMIT QUALITY (after file verification):
-- Is all new code immediately used? (no dead code)
-- Does this complete a vertical slice?
-- Is this a single logical change?
+        # Always include file-verification as safety net
+        if "file-verification" not in selected:
+            selected.insert(0, "file-verification")
 
-D. UNNECESSARY ARTIFACTS CHECK (MANDATORY - FAIL if any found):
-Run: git status --porcelain
-Check for files that should NOT be committed:
-- Helper scripts (.py, .sh, .bat) in project root or src/ that are tools for the task itself
-- Conversion scripts, migration scripts, or automation helpers
-- Any file in the repo root that wasn't there before and isn't part of the deliverable
-- Temporary files, backup files (*~, *.bak, *.orig, *.tmp)
+        self.emitter.log_message("DEBUG", f"Triage selected reviewers: {selected}")
+        return selected
 
-Check source files for temporary code artifacts:
-- Debug print/log statements added for development
-- TODO/FIXME/HACK/XXX comments added during this task
-- Commented-out code blocks
-- Hardcoded test values or debug flags
+    async def _run_reviewer(
+        self,
+        reviewer: dict[str, str],
+        requirements: str,
+        implementation_summary: str,
+    ) -> tuple[bool, str | None]:
+        """Run a single reviewer and return (passed, error_message)."""
+        prompt = reviewer["prompt_template"].format(
+            requirements=requirements,
+            verification_criteria=self._formatted_verification_criteria,
+            implementation_summary=implementation_summary,
+        )
 
-If ANY unnecessary artifacts are found, the verification FAILS with a clear list of what must be removed.
-
-IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
-- The orchestrator runs these automatically AFTER this verification
-- Focus ONLY on reading files and verifying the code changes
-
-FAILURE CONDITIONS:
-- Unable to read required files = FAIL
-- Cannot find expected code in files = FAIL
-- Found code that should have been removed = FAIL
-- No concrete file evidence for a criterion = FAIL"""
-
-        # Verification requires file reading tools for independent review
         async with self.agent_factory.create_agent(
             model="opus",
             output_format=get_output_format(VerificationResult),
@@ -774,7 +1063,39 @@ FAILURE CONDITIONS:
         verification = VerificationResult.model_validate(result)
         if verification.is_success():
             return True, None
-        return False, verification.get_message()
+        return False, f"[{reviewer['name']}] {verification.get_message()}"
+
+    async def _verify_task(
+        self, requirements: str, implementation_summary: str
+    ) -> tuple[bool, str | None]:
+        """Verify task via triage-based selective review.
+
+        Step 1: Triage (Sonnet) selects relevant reviewers
+        Step 2: Selected reviewers (Opus) run individually
+        """
+        # Step 1: Triage
+        selected_names = await self._triage_reviewers(implementation_summary)
+
+        # Step 2: Run selected reviewers sequentially.
+        # Reviewers are independent and could theoretically run via asyncio.gather,
+        # but sequential execution avoids Log View interleaving complications in the TUI.
+        reviewer_lookup = {r["name"]: r for r in REVIEWERS}
+        failures: list[str] = []
+
+        for name in selected_names:
+            reviewer = reviewer_lookup.get(name)
+            if not reviewer:
+                continue
+
+            self.emitter.log_message("DEBUG", f"Running reviewer: {name}")
+            passed, error = await self._run_reviewer(reviewer, requirements, implementation_summary)
+
+            if not passed:
+                failures.append(error or f"Reviewer {name} failed")
+
+        if failures:
+            return False, "\n\n".join(failures)
+        return True, None
 
     async def _fix(
         self,
@@ -782,26 +1103,25 @@ FAILURE CONDITIONS:
         implementation_summary: str,
         solution_document: str,
         attempt: int,
-    ) -> str:
-        """Fix verification failures with adaptive model escalation.
+        model: str,
+    ) -> None:
+        """Fix verification failures using the pre-selected model.
 
         Uses fresh session per fix to avoid accumulated bias from prior attempts.
-        Escalates to Opus after first failed attempt.
 
         Args:
             failure_details: Error messages and failure information
             implementation_summary: Summary of previous implementation
             solution_document: Original analysis/plan document for context
             attempt: Current attempt number (1-based)
-
-        Returns:
-            Updated implementation summary
+            model: Pre-selected model ("sonnet" or "opus")
         """
-        model = "opus" if attempt > self.ESCALATION_THRESHOLD else "sonnet"
-
         if model == "opus":
+            self._opus_attempts += 1
             self.emitter.log_message(
-                "INFO", f"Escalating to Opus for fix attempt {attempt} (complex issue detected)"
+                "INFO",
+                f"Escalating to Opus for fix attempt {attempt} "
+                f"(opus attempt {self._opus_attempts}/{self.MAX_OPUS_ATTEMPTS})",
             )
 
         prompt = f"""Fix the verification failures.
@@ -843,9 +1163,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
         ) as agent:
             result = await agent.query(prompt)
 
-        # Validate response (return value is unused by caller)
         FixResult.model_validate(result)
-        return ""
 
     async def _commit(self, implementation_summary: str) -> str:
         """Generate commit message and perform commit.
@@ -878,14 +1196,14 @@ Generate a commit message following conventional commit format:
             raise RuntimeError("Agent returned empty commit message")
 
         # Perform commit
-        return self._perform_commit(commit.commit_message)
+        return await self._perform_commit(commit.commit_message)
 
-    def _perform_commit(self, message: str) -> str:
+    async def _perform_commit(self, message: str) -> str:
         """Stage all changes and commit. Returns commit hash."""
         self.emitter.log_message("DEBUG", "Staging all changes...")
         self.emitter.log_message("INFO", f"Commit message:\n{message}")
 
-        success, commit_hash, error = git_stage_and_commit(
+        success, commit_hash, error = await async_git_stage_and_commit(
             "-A",
             message,
             self.project_root,
@@ -900,11 +1218,11 @@ Generate a commit message following conventional commit format:
         self.emitter.log_message("DEBUG", f"Commit created: {commit_hash}")
         return commit_hash
 
-    def _rollback(self) -> None:
+    async def _rollback(self) -> None:
         """Rollback uncommitted changes."""
         self.emitter.activity_update("Rolling back uncommitted changes...")
 
-        success, error = git_rollback(
+        success, error = await async_git_rollback(
             self.project_root,
             log_fn=self.emitter.subprocess_completed,
         )
@@ -923,12 +1241,6 @@ Generate a commit message following conventional commit format:
         )
         return findings_path.exists()
 
-    def _format_docs_section(self, visible_docs: dict[str, str]) -> str:
-        """Format visible documents for prompt."""
-        if not visible_docs:
-            return ""
-
-        docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
-        for doc_name, doc_content in visible_docs.items():
-            docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
-        return docs_section
+    async def _update_impl_findings(self, implementation_summary: str) -> None:
+        """Update ancestor findings documents to reflect implementation changes."""
+        await self._update_findings_documents(f"IMPLEMENTATION SUMMARY:\n{implementation_summary}")

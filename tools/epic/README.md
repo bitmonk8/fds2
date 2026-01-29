@@ -35,8 +35,8 @@ Six task types provide different execution behaviors:
 |-----------|---------|----------|----------|
 | **Group** | Container for organizing child tasks | Nothing (never executes) | N/A |
 | **Explore** | Extract codebase information using Claude Code tools | `NEW_FINDINGS.md` | Requirements + ancestor docs |
-| **Research** | Gather external information via Perplexity MCP | `NEW_FINDINGS.md` | Requirements + ancestor docs |
-| **Design** | Synthesize findings into implementation approach | `NEW_DESIGN.md` | Requirements + ancestor docs |
+| **Research** | Two-phase external research: gap analysis then per-question agents | `NEW_FINDINGS.md` | Requirements + ancestor docs |
+| **Design** | Synthesize findings into implementation approach + identify knowledge gaps | `NEW_DESIGN.md` | Requirements + ancestor docs |
 | **Implementation** | Execute code changes | Git commit + optional `NEW_FINDINGS.md` | Requirements + ancestor docs |
 | **Plan** | Determine and modify task tree structure | Task tree modifications | Requirements + ALL docs (global visibility) |
 
@@ -50,11 +50,13 @@ Each task type uses specific Claude models optimized for its purpose:
 
 | Task Type | Execute | Verify | Rationale |
 |-----------|---------|--------|-----------|
-| Explore | Sonnet | Sonnet | Efficient codebase navigation |
-| Research | Haiku | Haiku | Lightweight external lookups |
+| Explore | Sonnet | Sonnet + Opus (completeness) | Efficient navigation, thorough completeness check |
+| Research | Sonnet | Sonnet | Gap analysis and per-question research |
 | Design | Opus | Opus | Strongest reasoning for architecture |
-| Implementation | Sonnet | Opus | Cost-efficient coding, rigorous verification |
-| Plan | Opus | Opus | Critical planning decisions need strongest reasoning |
+| Implementation | Sonnet | Opus (triage + reviewers) | Cost-efficient coding, selective verification |
+| Plan | Opus | Structural + Opus | Cheap validation first, AI review second |
+
+**Structured output extraction**: All agents use a two-query split architecture. The primary query runs with the full model and tools. A separate cheap Haiku extraction query then parses the structured output from the response, with up to 3 retries. This improves reliability by separating reasoning from output formatting.
 
 ### Tool Access by Phase
 
@@ -63,34 +65,57 @@ Each phase has specific tool access based on its purpose:
 | Task Type | Phase | Tools | Rationale |
 |-----------|-------|-------|-----------|
 | **Explore** | Execute | Read, Glob, Grep, LSP, Task | Codebase navigation |
-| **Explore** | Verify | None | Pure reasoning over findings |
-| **Research** | Execute | Perplexity, WebSearch, WebFetch | External research |
-| **Research** | Verify | None | Pure reasoning over findings |
+| **Explore** | Verify | None | Findings review + Opus completeness check |
+| **Research** | Gap Analysis | None | Identify blocking questions |
+| **Research** | Execute | Perplexity, WebSearch, WebFetch | Per-question research agents |
+| **Research** | Verify | None | Reasoning over findings |
 | **Design** | Execute | None | Synthesize from provided context |
 | **Design** | Verify | None | Pure reasoning over design |
 | **Plan** | Execute | None | Reason over documents and tree |
 | **Plan** | Verify | None | Validate plan structure |
 | **Implementation** | Analysis | All tools | Read and analyze code |
 | **Implementation** | Execute | All tools | Make code changes |
-| **Implementation** | Verify | None | Reason over requirements vs code |
+| **Implementation** | Verify | None | Triage-based selective review (see below) |
 | **Implementation** | Fix | All tools | Apply fixes |
 | **Implementation** | Commit | None | Generate commit message |
 
 **Critical**: Phases marked "None" use `allowed_tools=[]` to disable all tools. This ensures Claude returns structured JSON output instead of using tools and outputting text. The `tools=[]` option passes `--tools ""` to the CLI, which differs from `--allowedTools ""` (the latter only filters, doesn't disable base tools).
 
-**Implementation task model escalation**:
+**Implementation task model escalation and fix loop**:
 
-The implementation task uses a verify/fix loop with model escalation:
+The implementation task uses a verify/fix loop with dynamic model selection:
 
-1. **Analysis phase**: Sonnet documents the solution approach
+1. **Analysis phase**: Sonnet documents the solution approach (with context filtering and structural map)
 2. **Implementation phase**: Sonnet executes code changes
-3. **Verification phase**: Opus performs independent requirement review
-4. **Fix attempts**: Escalate from Sonnet to Opus after first failure
-   - Attempt 1: Sonnet (efficient for simple fixes)
-   - Attempts 2+: Opus (complex issues need stronger reasoning)
-5. **Commit phase**: Haiku generates commit message (lightweight)
+3. **Artifact cleanup**: Removes generated artifacts (e.g., Windows reserved-name files)
+4. **Verification phase**: Triage-based selective review (see below)
+5. **Fix attempts**: Dynamic model selection based on error count
+   - Below threshold (10 errors): Sonnet (efficient for simple fixes)
+   - Above threshold: Opus (complex issues need stronger reasoning)
+   - Budget: 20 total attempts, max 5 Opus attempts
+   - Error deduplication: groups similar errors, keeps first 3 per pattern, caps at 50 lines
+   - Regression detection: checks if fixes introduced new failures
+6. **Commit phase**: Haiku generates commit message (lightweight)
+7. **Document updates**: Updates ancestor findings documents to reflect implementation reality
 
-This escalation strategy balances cost efficiency (Sonnet for straightforward work) with problem-solving capability (Opus for complex failures).
+**Implementation verification triage**:
+
+Instead of a monolithic Opus review, verification uses a registry of specialized reviewers:
+
+| Reviewer | When | Purpose |
+|----------|------|---------|
+| `file-verification` | Always | Verifies criteria against actual files |
+| `commit-quality` | Tasks adding new code | Checks for dead code, vertical slices |
+| `artifact-check` | Tasks creating/modifying files | Detects leftover artifacts |
+
+A Sonnet triage step selects which reviewers are relevant. Each selected reviewer runs as a separate Opus agent. This avoids wasting verification budget on irrelevant checks.
+
+**Implementation scope control**:
+
+Implementation tasks receive filtered context to prevent scope creep:
+- **Structural map**: Shows the task's position in the tree (parent chain with siblings)
+- **Context filtering**: Haiku extracts only task-relevant excerpts from visible documents
+- **Full task identity**: Analysis prompt includes task name, description, and verification criteria
 
 ### Execution Model
 
@@ -145,16 +170,23 @@ PLAN tasks are first-class tasks that manage task tree modifications with indepe
 }
 ```
 
-**Verification**: Each PLAN output is verified by an independent Opus reviewer before application. The reviewer checks:
-1. Structural validity (schema, referenced tasks exist)
-2. Design-before-implementation constraint
-3. Discovery sequence rule (PLAN after discovery sequences)
-4. Task naming quality (no enumeration, concise, no parent repetition)
-5. Progress requirement (must do more than just create another PLAN)
-6. Specification coverage (makes progress toward requirements)
-7. Leaf task atomicity (vertical slices, independently deployable)
-8. Commit scope (single logical change, no scaffolding)
-9. No scaffolding anti-patterns (no unused code, no "part N of M")
+**Verification**: Two-stage verification:
+
+**Stage 1 — Structural validation** (Python, no AI cost): Validates the plan schema mechanically before invoking any AI reviewer. Catches missing fields, invalid references, and schema violations.
+
+**Stage 2 — AI verification**: An independent Opus reviewer checks:
+1. Design-before-implementation constraint
+2. Discovery sequence rule (PLAN after discovery sequences)
+3. Task naming quality (no enumeration, concise, no parent repetition)
+4. Progress requirement (must do more than just create another PLAN)
+5. Specification coverage (makes progress toward requirements)
+6. Leaf task atomicity (vertical slices, independently deployable)
+7. Commit scope (single logical change, no scaffolding)
+8. No scaffolding anti-patterns (no unused code, no "part N of M")
+
+The AI verifier receives discovery documents (findings, design) alongside the plan, enabling it to check whether the plan reflects gathered information.
+
+**Auto-correction**: After AI verification passes, Python post-processing fixes dropped non-PENDING tasks. If the planner's output omits existing RUNNING/COMPLETED tasks, they are re-injected automatically rather than triggering a verification failure.
 
 **Retry mechanism**: On verification failure, the rejected plan and rejection reason are fed back to the planner for retry. Maximum 10 attempts. Epic fails if all attempts exhausted.
 
@@ -167,8 +199,9 @@ PLAN tasks are first-class tasks that manage task tree modifications with indepe
 | MAX_VERIFICATION_ATTEMPTS | 10 | Plan verification attempts before epic failure |
 | MAX_REPLAN_PER_EPIC | 50 | Total plan invocations budget for entire epic |
 | Oscillation window | 3 | Consecutive similar plans trigger failure |
-| MAX_VERIFICATION_ATTEMPTS (impl) | 3 | Implementation fix attempts before task failure |
-| ESCALATION_THRESHOLD | 1 | Fix attempts before escalating to Opus model |
+| MAX_FIX_ATTEMPTS (impl) | 20 | Total fix attempts before task failure |
+| MAX_OPUS_ATTEMPTS (impl) | 5 | Opus fix attempts budget |
+| OPUS_ERROR_THRESHOLD (impl) | 10 | Error count threshold for Opus escalation |
 
 ### Document Hierarchy
 
@@ -267,24 +300,27 @@ All tasks are verified before completion:
 
 | Task Type | Verification |
 |-----------|--------------|
-| Explore | Sonnet review: Are findings useful? Complete? |
-| Research | Haiku review: Is information relevant? Sufficient? |
+| Explore | Sonnet review + Opus completeness check (are all requirements covered?) |
+| Research | Sonnet review: Is information relevant? Sufficient? |
 | Design | Opus review: Is approach sound? Addresses requirements? |
-| Implementation | Multi-stage verification loop (see below) |
-| Plan | Opus review: 17-point verification criteria (see PLAN Tasks section) |
+| Implementation | Triage-based selective reviewers (see Implementation section) |
+| Plan | Structural validation + Opus review (see PLAN Tasks section) |
 
 **Implementation verification loop**:
 
 ```
 1. Quick build check (fail-fast)
-2. Opus requirement verification (independent review against task criteria)
-   - Requirement satisfaction (with specific evidence)
-   - Commit quality (no dead code, vertical slice, revertible, single logical change)
+2. Triage-based requirement verification:
+   a. Sonnet selects relevant reviewers from registry
+   b. Each selected reviewer runs as independent Opus agent
 3. Full project verification: please build + please lint + please test
 4. If any step fails:
-   a. Generate fix with Sonnet (attempt 1) or Opus (attempts 2+)
-   b. Retry verification (max 3 attempts total)
+   a. Errors deduplicated (grouped by pattern, max 3 per group, 50 lines total)
+   b. Regression detection (did the fix introduce new failures?)
+   c. Model selected dynamically: Sonnet below error threshold, Opus above
+   d. Retry verification (max 20 attempts, max 5 Opus)
 5. On success: Haiku generates commit message
+6. Update ancestor findings documents
 ```
 
 Each verification attempt uses a fresh agent session for objectivity.
@@ -296,9 +332,13 @@ All failures produce information:
 - Findings trigger replan at appropriate level
 - No distinction between "failure" and "discovery"—both improve the plan
 
+**Recovery path**: On task failure, the orchestrator creates a PLAN task with failure context written as findings. The planner decides the recovery strategy (re-explore, redesign, restructure tasks, etc.) rather than following a rigid recovery sequence. Initial discovery tasks (explore-codebase, research) remain fatal on failure.
+
 **Rollback behavior**:
 - Code changes rolled back on implementation failure
 - `.epic/**/NEW_*.md` changes preserved and committed (findings survive failure)
+
+**Document accuracy**: Tasks that change or verify reality (implementation, verification) update ancestor findings documents after completion. A Haiku agent identifies and corrects stale information in findings using text-replacement updates. This prevents plans from being based on outdated discoveries.
 
 ### Git Integration
 
@@ -462,7 +502,8 @@ tools/epic/
 │   ├── explore.py       # Explore task (Sonnet)
 │   ├── research.py      # Research task (Haiku)
 │   ├── design.py        # Design task (Opus)
-│   ├── implementation.py # Implementation task (Sonnet/Opus escalation)
+│   ├── implementation.py # Implementation task (Sonnet/Opus dynamic selection)
+│   ├── verify.py        # Final verification task
 │   └── plan.py          # Plan task (Opus) - task tree management with verification
 ├── tui/                 # Terminal User Interface
 │   ├── app.py           # Textual application
@@ -477,9 +518,9 @@ tools/epic/
 
 **tasks/plan.py**: PLAN task implementation. Invokes Claude Opus to produce plan modifications, verifies via independent Opus review, applies modifications to task tree, integrates `NEW_*.md` into permanent documents.
 
-**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only, except PLAN which has global visibility).
+**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only, except PLAN which has global visibility). Provides document update utilities for tasks that correct stale findings.
 
-**state.py**: Task tree data structures, state serialization, task traversal utilities.
+**state.py**: Task tree data structures, state serialization, task traversal utilities. Provides structural map generation for scope control.
 
 **agent/**: Claude Agent SDK integration layer. `AgentFactory` creates sessions with appropriate model and configuration. `metrics.py` tracks token usage (input/output/cached) per model type for cost analysis.
 
@@ -586,7 +627,7 @@ State file (`state.json`) tracks:
 
 **Context window saturation**: Task documents too large. PLAN task should restructure to create more focused subtasks.
 
-**Tests failing repeatedly**: Implementation task verification includes build/lint/test. Task fails after 3 attempts, triggers replan with failure context.
+**Tests failing repeatedly**: Implementation task verification includes build/lint/test. Task fails after 20 fix attempts (max 5 Opus), triggers replan with failure context. Errors are deduplicated and regression detection flags when fixes introduce new failures.
 
 ## FAQ
 
@@ -602,7 +643,7 @@ Completes entire subtrees before moving to siblings. Provides clear mental model
 Implementation planning requires design output. Current knowledge at startup insufficient to plan detailed implementation. PLAN task adds implementation tasks after discovery phase.
 
 **How does PLAN verification work?**
-Each PLAN output is reviewed by an independent Opus agent against 17 criteria including task granularity checks (vertical slices, no scaffolding). If rejected, the rejection reason is fed back to the planner for retry. Maximum 10 attempts before epic fails.
+Two stages: (1) Python structural validation catches schema errors cheaply, (2) independent Opus agent reviews against 8 semantic criteria (vertical slices, no scaffolding, etc.). The verifier receives discovery documents for context. Non-PENDING tasks dropped by the planner are auto-injected. If rejected, the rejection reason is fed back to the planner for retry. Maximum 10 attempts before epic fails.
 
 **What happens to `.epic/` on completion?**
 Successful completion: Final commit removes all git-controlled `.epic/` documents. `.epic/local/` (gitignored) remains with screenshots and logs.

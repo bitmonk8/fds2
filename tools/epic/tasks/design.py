@@ -20,11 +20,18 @@ class DesignOutput(BaseModel):
     approach: str = Field(description="High-level approach and strategy")
     rationale: str = Field(description="Why this approach was chosen")
     risks: str | None = Field(default=None, description="Potential risks")
+    knowledge_gaps: list[str] = Field(
+        default_factory=list,
+        description="Open questions which, if answered, would produce a better design",
+    )
 
     def format_as_document(self) -> str:
         parts = [f"## Approach\n{self.approach}", f"\n## Rationale\n{self.rationale}"]
         if self.risks:
             parts.append(f"\n## Risks\n{self.risks}")
+        if self.knowledge_gaps:
+            parts.append("\n## Knowledge Gaps")
+            parts.extend(f"- {gap}" for gap in self.knowledge_gaps)
         return "\n".join(parts)
 
 
@@ -110,6 +117,7 @@ Your job is to:
 3. Choose an approach with clear rationale
 4. Document the technical approach with enough detail that the solution is clear
 5. Identify risks, trade-offs, and key decisions
+6. Note any knowledge gaps - open questions that would improve the design if answered
 
 IMPORTANT:
 - Be explicit about why you chose this approach over alternatives
