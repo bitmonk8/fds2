@@ -28,7 +28,11 @@
         "27da2e72-14ad-4f03-80de-a7e777609c5b",
         "facc14d4-2ddd-4fed-aabe-b2f0a812a57d",
         "66de359f-6b28-4c5f-a814-65f693efc599",
-        "442a6aa5-ba14-467b-bb92-9b7925a41391"
+        "442a6aa5-ba14-467b-bb92-9b7925a41391",
+        "7cb88ce7-5a41-435a-887b-7be202f0d9f2",
+        "547103f6-a47b-46fc-902f-6122bf4e126a",
+        "8beb41a6-37aa-4c33-92ef-e39a03abe5a1",
+        "24459d01-db58-4f19-95bf-10837686a59f"
       ],
       "verification_criteria": [],
       "documents_produced": false,
@@ -1728,11 +1732,356 @@
         "rationale": "All three COMPLETED implementation tasks must be preserved unchanged in the output as required by rule 3. The RUNNING plan task (current task) is automatically preserved by the system. The PENDING \"remove-internal-comparison-operators\" task proceeds as planned since it's a valid cleanup step now that getters return handles instead of internal pointers."
       },
       "last_rejection_reason": "Rule 3 (Non-PENDING preservation) violation: The RUNNING task \"plan-implementation-findings\" (id: 157d493a-4cb4-4c64-8004-22defd6920c7) exists in the current tree within the scope but is not included in planned_children. All COMPLETED, FAILED, and RUNNING tasks must appear in planned_children unchanged. While the rationale claims \"The RUNNING plan task (current task) is automatically preserved by the system,\" this contradicts the explicit verification criteria which requires all non-PENDING tasks to be present in the output. The plan must include this task in planned_children to be valid."
+    },
+    "7cb88ce7-5a41-435a-887b-7be202f0d9f2": {
+      "id": "7cb88ce7-5a41-435a-887b-7be202f0d9f2",
+      "type": "PLAN",
+      "name": "failure-recovery-planning",
+      "description": "Plan (after task failure)",
+      "status": "COMPLETED",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T01:19:31.070865",
+      "updated_at": "2026-01-29T01:20:54.205722",
+      "verification_attempts": 1,
+      "replan_history": [
+        {
+          "assessment": "Final verification failed with one issue: public API functions still have internal::txn* parameters exposed in signatures (lines 630, 671, 681, etc.). While handle-based wrappers exist, the low-level functions with internal types in their signatures violate the requirement that public API should only expose handle types. These internal-typed function declarations need to be moved to the internal namespace or removed from the public header.",
+          "scope": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+          "planned_children": [
+            {
+              "name": "explore-codebase",
+              "type": "EXPLORE",
+              "description": "Explore codebase structure and identify relevant files",
+              "verification_criteria": [
+                "Relevant files identified",
+                "Existing patterns documented"
+              ],
+              "children": []
+            },
+            {
+              "name": "research",
+              "type": "RESEARCH",
+              "description": "Research external documentation and best practices",
+              "verification_criteria": [
+                "Relevant documentation gathered",
+                "Best practices identified"
+              ],
+              "children": []
+            },
+            {
+              "name": "design",
+              "type": "DESIGN",
+              "description": "Synthesize findings into implementation approach",
+              "verification_criteria": [
+                "Approach is sound",
+                "Implementation tasks are clear"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-initial",
+              "type": "PLAN",
+              "description": "Plan (after discovery)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-db-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate db type to fds::internal namespace: move forward declaration in fds.h, update db struct definition in env.h, update db_handle private member to use internal::db*, and update all references in .cpp files to use fds::internal::db.",
+              "verification_criteria": [
+                "db forward declaration is in fds::internal namespace in fds.h",
+                "db struct is defined in fds::internal namespace in env.h",
+                "db_handle uses internal::db* for private member",
+                "All .cpp files compile with fds::internal::db references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "migrate-txn-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate txn type to fds::internal namespace: move forward declaration in fds.h, update txn struct definition in txn.h, update txn_handle private member to use internal::txn*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "txn forward declaration is in fds::internal namespace in fds.h",
+                "txn struct is defined in fds::internal namespace in txn.h",
+                "txn_handle uses internal::txn* for private member",
+                "All .cpp files compile with fds::internal::txn references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "migrate-cursor-type-to-internal",
+              "type": "IMPLEMENTATION",
+              "description": "Atomically migrate cursor type to fds::internal namespace: move forward declaration in fds.h, update cursor struct definition in cursor.h, update cursor_handle private member to use internal::cursor*, and update all references in .cpp files.",
+              "verification_criteria": [
+                "cursor forward declaration is in fds::internal namespace in fds.h",
+                "cursor struct is defined in fds::internal namespace in cursor.h",
+                "cursor_handle uses internal::cursor* for private member",
+                "All .cpp files compile with fds::internal::cursor references",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-2",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-assert-func-to-handle",
+              "type": "IMPLEMENTATION",
+              "description": "Change assert_func typedef to use db_handle instead of raw db* pointer. Update db_handle::set_assert() and any assert callback invocations to pass db_handle.",
+              "verification_criteria": [
+                "assert_func typedef uses db_handle parameter",
+                "set_assert method signature uses the new typedef",
+                "Assert callback invocations construct db_handle from internal pointer",
+                "Code compiles and tests pass"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-implementation-findings-3",
+              "type": "PLAN",
+              "description": "Plan (after implementation findings)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "update-public-documentation",
+              "type": "IMPLEMENTATION",
+              "description": "Audit and update all documentation comments in fds.h to reference only handle types (db_handle, txn_handle, cursor_handle), removing any references to opaque types or internal namespace details.",
+              "verification_criteria": [
+                "No @param/@return/@brief tags reference raw opaque types",
+                "All documentation references handle types only",
+                "No internal namespace details exposed in public documentation"
+              ],
+              "children": []
+            },
+            {
+              "name": "explore-anonymous-namespace-needs",
+              "type": "EXPLORE",
+              "description": "Identify which .cpp files have file-local helper functions or variables that are not in anonymous namespaces and need encapsulation.",
+              "verification_criteria": [
+                "List of specific .cpp files needing anonymous namespace additions",
+                "For each file, identify which functions/variables need encapsulation"
+              ],
+              "children": []
+            },
+            {
+              "name": "explore-test-internal-includes",
+              "type": "EXPLORE",
+              "description": "Identify which test files include internal headers (env.h, txn.h, cursor.h, internal.h) and need refactoring to use only public API.",
+              "verification_criteria": [
+                "List of specific test files including internal headers",
+                "For each file, identify what internal access needs refactoring"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-encapsulation-cleanup",
+              "type": "PLAN",
+              "description": "Plan per-file tasks for anonymous namespace additions and test refactoring based on exploration findings.",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "remove-unnecessary-env-includes",
+              "type": "IMPLEMENTATION",
+              "description": "Remove unnecessary #include \"env.h\" from test_basic.cpp and test_utils.h which do not use any definitions from env.h.",
+              "verification_criteria": [
+                "test_basic.cpp no longer includes env.h",
+                "test_utils.h no longer includes env.h",
+                "Tests compile and pass without the includes"
+              ],
+              "children": []
+            },
+            {
+              "name": "change-getters-to-return-handles",
+              "type": "GROUP",
+              "description": "Update public API getter methods to return handle types instead of internal pointers, eliminating the need for tests to reference fds::internal types.",
+              "verification_criteria": [],
+              "children": [
+                {
+                  "name": "change-get-db-return-type",
+                  "type": "IMPLEMENTATION",
+                  "description": "Change txn_handle::get_db() to return db_handle instead of internal::db*. Update the implementation to construct and return a db_handle wrapping the internal pointer.",
+                  "verification_criteria": [
+                    "get_db() returns db_handle type",
+                    "Implementation constructs db_handle from internal pointer",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "change-get-txn-return-type",
+                  "type": "IMPLEMENTATION",
+                  "description": "Change cursor_handle::get_txn() to return txn_handle instead of internal::txn*. Update the implementation to construct and return a txn_handle wrapping the internal pointer.",
+                  "verification_criteria": [
+                    "get_txn() returns txn_handle type",
+                    "Implementation constructs txn_handle from internal pointer",
+                    "Code compiles and tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "update-tests-for-handle-returns",
+                  "type": "IMPLEMENTATION",
+                  "description": "Update test_txn.cpp and test_cursor_ops.cpp to use handle types instead of fds::internal::* types, now that getters return handles. Remove explicit internal type declarations and use handle-to-handle comparisons.",
+                  "verification_criteria": [
+                    "test_txn.cpp has no fds::internal:: type usage",
+                    "test_cursor_ops.cpp has no fds::internal:: type usage",
+                    "Tests compile using only public API types",
+                    "All tests pass"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "plan-implementation-findings",
+                  "type": "PLAN",
+                  "description": "Plan (after implementation findings)",
+                  "verification_criteria": [],
+                  "children": []
+                },
+                {
+                  "name": "remove-internal-comparison-operators",
+                  "type": "IMPLEMENTATION",
+                  "description": "Remove the operator==(const internal::db*) and operator==(const internal::txn*) comparison operators from db_handle and txn_handle since they are no longer needed after getter return types changed to handles.",
+                  "verification_criteria": [
+                    "No comparison operators accepting internal pointers in db_handle",
+                    "No comparison operators accepting internal pointers in txn_handle",
+                    "Code compiles and all tests pass"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "final-verification",
+              "type": "VERIFY",
+              "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+              "verification_criteria": [
+                "All success criteria from REQUIREMENTS.md are satisfied",
+                "No unnecessary code changes beyond what requirements specify",
+                "All tests pass",
+                "Build succeeds",
+                "Lint passes"
+              ],
+              "children": []
+            },
+            {
+              "name": "failure-recovery-planning",
+              "type": "PLAN",
+              "description": "Plan (after task failure)",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "explore-internal-param-functions",
+              "type": "EXPLORE",
+              "description": "Identify all functions in fds.h that have internal::txn* or other internal namespace types in their public signatures (lines 630, 671, 681, etc. per verification findings). Determine which are truly public API vs low-level implementation functions that should be moved to internal namespace or made private.",
+              "verification_criteria": [
+                "List of all functions with internal types in signatures",
+                "For each function, identify if it has a handle-based wrapper",
+                "Classification of which functions should be internal-only vs truly public"
+              ],
+              "children": []
+            },
+            {
+              "name": "plan-internal-signature-cleanup",
+              "type": "PLAN",
+              "description": "Plan implementation tasks to either move functions with internal-typed parameters to internal namespace or remove them from public header, based on exploration findings.",
+              "verification_criteria": [],
+              "children": []
+            },
+            {
+              "name": "final-verification-2",
+              "type": "VERIFY",
+              "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+              "verification_criteria": [
+                "All success criteria from REQUIREMENTS.md are satisfied",
+                "No unnecessary code changes beyond what requirements specify",
+                "All tests pass",
+                "Build succeeds",
+                "Lint passes"
+              ],
+              "children": []
+            }
+          ],
+          "rationale": "The final verification failed because public API still exposes functions with internal::txn* parameters in their signatures. While handle-based wrappers exist, having internal types visible in public function signatures violates the requirement that raw pointers only appear in fds::internal context. Adding an EXPLORE task to identify all such functions, followed by a PLAN task to determine the cleanup approach, follows the discovery-first pattern required when the exact scope of remaining work is unclear."
+        }
+      ]
+    },
+    "24459d01-db58-4f19-95bf-10837686a59f": {
+      "id": "24459d01-db58-4f19-95bf-10837686a59f",
+      "type": "VERIFY",
+      "name": "final-verification-2",
+      "description": "Final verification: confirm all requirements satisfied and no unnecessary changes",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "All success criteria from REQUIREMENTS.md are satisfied",
+        "No unnecessary code changes beyond what requirements specify",
+        "All tests pass",
+        "Build succeeds",
+        "Lint passes"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T01:19:31.070906",
+      "updated_at": "2026-01-29T01:20:54.205648"
+    },
+    "547103f6-a47b-46fc-902f-6122bf4e126a": {
+      "id": "547103f6-a47b-46fc-902f-6122bf4e126a",
+      "type": "EXPLORE",
+      "name": "explore-internal-param-functions",
+      "description": "Identify all functions in fds.h that have internal::txn* or other internal namespace types in their public signatures (lines 630, 671, 681, etc. per verification findings). Determine which are truly public API vs low-level implementation functions that should be moved to internal namespace or made private.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [
+        "List of all functions with internal types in signatures",
+        "For each function, identify if it has a handle-based wrapper",
+        "Classification of which functions should be internal-only vs truly public"
+      ],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T01:20:54.205574",
+      "updated_at": "2026-01-29T01:20:54.205576"
+    },
+    "8beb41a6-37aa-4c33-92ef-e39a03abe5a1": {
+      "id": "8beb41a6-37aa-4c33-92ef-e39a03abe5a1",
+      "type": "PLAN",
+      "name": "plan-internal-signature-cleanup",
+      "description": "Plan implementation tasks to either move functions with internal-typed parameters to internal namespace or remove them from public header, based on exploration findings.",
+      "status": "PENDING",
+      "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
+      "children": [],
+      "verification_criteria": [],
+      "documents_produced": false,
+      "retry_count": 0,
+      "created_at": "2026-01-29T01:20:54.205628",
+      "updated_at": "2026-01-29T01:20:54.205629"
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "442a6aa5-ba14-467b-bb92-9b7925a41391",
-  "replan_count": 6,
+  "current_task_id": "7cb88ce7-5a41-435a-887b-7be202f0d9f2",
+  "replan_count": 7,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
     "haiku": {
@@ -1750,13 +2099,13 @@
       "cost_usd": 14.510537750000003
     },
     "opus": {
-      "sessions": 62,
-      "input_tokens": 1350481,
-      "output_tokens": 151926,
-      "cached_tokens": 22846422,
-      "cost_usd": 24.363296500000004
+      "sessions": 65,
+      "input_tokens": 1394913,
+      "output_tokens": 155942,
+      "cached_tokens": 22887181,
+      "cost_usd": 24.791937000000004
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T01:19:30.858640"
+  "updated_at": "2026-01-29T01:20:54.205723"
 }
