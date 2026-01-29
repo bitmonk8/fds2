@@ -2806,7 +2806,7 @@
       "type": "IMPLEMENTATION",
       "name": "move-set-functions-to-internal",
       "description": "Move the 4 set_* functions with internal::txn* parameters (set_compare, set_dupsort, set_relfunc, set_relctx) from fds namespace to fds::internal namespace in fds.h. Update the inline handle-based wrappers to call internal:: qualified versions. Update friend declarations in txn_handle.",
-      "status": "PENDING",
+      "status": "FAILED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2818,7 +2818,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T01:33:53.026740",
-      "updated_at": "2026-01-29T01:33:53.026741"
+      "updated_at": "2026-01-29T01:43:38.935422"
     },
     "84fc185e-eb83-4fc8-a17e-746474f730b1": {
       "id": "84fc185e-eb83-4fc8-a17e-746474f730b1",
@@ -2897,7 +2897,7 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "5b31b0f9-7445-4812-aef3-042f1e7ea410",
+  "current_task_id": "b78944e3-734a-453c-9634-f086c8e03160",
   "replan_count": 8,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
@@ -2909,11 +2909,11 @@
       "cost_usd": 0.2030846
     },
     "sonnet": {
-      "sessions": 37,
-      "input_tokens": 1340825,
-      "output_tokens": 187552,
-      "cached_tokens": 23823794,
-      "cost_usd": 16.4180652
+      "sessions": 38,
+      "input_tokens": 1378836,
+      "output_tokens": 196920,
+      "cached_tokens": 24259803,
+      "cost_usd": 16.8423524
     },
     "opus": {
       "sessions": 76,
@@ -2924,5 +2924,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T01:40:31.191556"
+  "updated_at": "2026-01-29T01:43:38.935425"
 }
