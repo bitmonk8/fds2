@@ -2051,7 +2051,7 @@
       "type": "EXPLORE",
       "name": "explore-internal-param-functions",
       "description": "Identify all functions in fds.h that have internal::txn* or other internal namespace types in their public signatures (lines 630, 671, 681, etc. per verification findings). Determine which are truly public API vs low-level implementation functions that should be moved to internal namespace or made private.",
-      "status": "PENDING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2059,10 +2059,10 @@
         "For each function, identify if it has a handle-based wrapper",
         "Classification of which functions should be internal-only vs truly public"
       ],
-      "documents_produced": false,
+      "documents_produced": true,
       "retry_count": 0,
       "created_at": "2026-01-29T01:20:54.205574",
-      "updated_at": "2026-01-29T01:20:54.205576"
+      "updated_at": "2026-01-29T01:27:17.180009"
     },
     "8beb41a6-37aa-4c33-92ef-e39a03abe5a1": {
       "id": "8beb41a6-37aa-4c33-92ef-e39a03abe5a1",
@@ -2080,7 +2080,7 @@
     }
   },
   "root_task_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
-  "current_task_id": "7cb88ce7-5a41-435a-887b-7be202f0d9f2",
+  "current_task_id": "547103f6-a47b-46fc-902f-6122bf4e126a",
   "replan_count": 7,
   "branch": "epic/fds-api-encapsulation",
   "agent_metrics": {
@@ -2092,11 +2092,11 @@
       "cost_usd": 0.1848716
     },
     "sonnet": {
-      "sessions": 33,
-      "input_tokens": 1199341,
-      "output_tokens": 164079,
-      "cached_tokens": 20552625,
-      "cost_usd": 14.510537750000003
+      "sessions": 35,
+      "input_tokens": 1257439,
+      "output_tokens": 173467,
+      "cached_tokens": 22711022,
+      "cost_usd": 15.546331100000002
     },
     "opus": {
       "sessions": 65,
@@ -2107,5 +2107,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T01:20:54.205723"
+  "updated_at": "2026-01-29T01:27:17.180012"
 }
