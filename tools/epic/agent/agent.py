@@ -127,7 +127,7 @@ class Agent:
         # Resolve extraction model once (used by _create_extraction_client)
         from ..model_config import resolve_model
 
-        self._extraction_model = resolve_model("haiku")
+        self._extraction_model = resolve_model("sonnet")
 
         self._config.events.log_message("DEBUG", "Connecting to Claude Code...")
         await self._client.connect()

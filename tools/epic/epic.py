@@ -33,6 +33,21 @@ from epic.logging_setup import get_current_log_path, setup_logging
 from epic.state import CURRENT_SCHEMA_VERSION, REQUIREMENTS_PATH, EpicState, load_state
 
 
+def _finalize_and_index_log(status: str, error_message: str) -> None:
+    """Finalize the log file and index it. Used for pre-TUI failures."""
+    from epic.index_log import index_and_summarize
+    from epic.logging_setup import finalize_log, get_current_log_path
+
+    finalize_log(status=status, error_message=error_message)
+    log_path = get_current_log_path()
+    if log_path:
+        summary, index_path = index_and_summarize(log_path)
+        if summary:
+            print(f"\n{summary}")
+        details_path = index_path or log_path
+        print(f"See details: {details_path}", file=sys.stderr)
+
+
 def check_dependencies() -> list[str]:
     """Check for missing required dependencies. Returns list of missing packages."""
     required = {
@@ -170,6 +185,7 @@ def main() -> int:
 
         if not success:
             print(f"epic: {message}", file=sys.stderr)
+            _finalize_and_index_log("FAILED", f"Requirements import failed: {message}")
             return 1
 
         print(f"epic: {message}")
@@ -185,7 +201,8 @@ def main() -> int:
 
         captured = asyncio.run(run_interactive_capture(PROJECT_ROOT, args.problem, factory))
         if captured is None:
-            # User aborted
+            # User aborted or fatal error - finalize and index the log
+            _finalize_and_index_log("FAILED", "Interactive capture failed or was aborted")
             return 1
 
         problem_description = captured.problem_description

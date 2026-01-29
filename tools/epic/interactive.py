@@ -15,6 +15,7 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
 
+from .logging_setup import log_exception
 from .schemas import get_output_format
 from .state import REQUIREMENTS_PATH, get_epic_dir
 
@@ -238,6 +239,7 @@ async def run_interactive_capture(
             )
             await stack.enter_async_context(conversation_agent)
         except Exception as e:
+            log_exception(e, "Failed to create conversation agent")
             console.print(f"[red]Failed to create conversation agent: {e}[/red]")
             return None
 
@@ -249,6 +251,7 @@ async def run_interactive_capture(
             )
             await stack.enter_async_context(document_agent)
         except Exception as e:
+            log_exception(e, "Failed to create document agent")
             console.print(f"[red]Failed to create document agent: {e}[/red]")
             return None
 
@@ -367,6 +370,7 @@ async def _run_conversation_loop(
             try:
                 result = await agent.query(prompt)
             except Exception as e:
+                log_exception(e, "Agent error during conversation")
                 console.print(f"[red]Agent error: {e}[/red]")
                 return None
             except KeyboardInterrupt:
@@ -415,6 +419,7 @@ async def _generate_document(
         try:
             result = await agent.query(prompt)
         except Exception as e:
+            log_exception(e, "Agent error during document generation")
             console.print(f"[red]Agent error: {e}[/red]")
             return None, None
 
