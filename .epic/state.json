@@ -2844,7 +2844,7 @@
       "type": "IMPLEMENTATION",
       "name": "move-cmp-functions-to-internal",
       "description": "Move the 2 comparison functions with internal::txn* parameters (cmp, dcmp) from fds namespace to fds::internal namespace in fds.h. Update the inline handle-based wrappers to call internal:: qualified versions. Update friend declarations in txn_handle.",
-      "status": "RUNNING",
+      "status": "COMPLETED",
       "parent_id": "8f92df26-e8cc-43d8-b382-4e4dbf8de53c",
       "children": [],
       "verification_criteria": [
@@ -2856,7 +2856,7 @@
       "documents_produced": false,
       "retry_count": 0,
       "created_at": "2026-01-29T01:33:53.026776",
-      "updated_at": "2026-01-29T01:33:53.026777"
+      "updated_at": "2026-01-29T02:07:10.648864"
     },
     "75c0ca4b-12c3-40b6-9844-dc48f0db9377": {
       "id": "75c0ca4b-12c3-40b6-9844-dc48f0db9377",
@@ -2924,5 +2924,5 @@
     }
   },
   "created_at": "2026-01-28T22:38:08.956795",
-  "updated_at": "2026-01-29T02:07:10.360048"
+  "updated_at": "2026-01-29T02:07:10.648869"
 }
