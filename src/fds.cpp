@@ -302,18 +302,6 @@ void db_handle::table_close(tid dbi) {
 
 // Transaction operation wrappers - forward to txn member functions
 
-int get(internal::txn *t, tid dbi, val *key, val *data) {
-	return t ? t->get(dbi, key, data) : EINVAL;
-}
-
-int put(internal::txn *t, tid dbi, val *key, val *data, unsigned int flags) {
-	return t ? t->put(dbi, key, data, flags) : EINVAL;
-}
-
-int del(internal::txn *t, tid dbi, val *key, val *data) {
-	return t ? t->del(dbi, key, data) : EINVAL;
-}
-
 int cmp(internal::txn *t, tid dbi, const val *a, const val *b) {
 	return t ? t->cmp(dbi, a, b) : EINVAL;
 }
@@ -341,6 +329,18 @@ int table_flags(txn *t, tid dbi, unsigned int *flags) {
 
 int table_drop(txn *t, tid dbi, int del) {
 	return t ? t->table_drop(dbi, del) : EINVAL;
+}
+
+int get(txn *t, tid dbi, val *key, val *data) {
+	return t ? t->get(dbi, key, data) : EINVAL;
+}
+
+int put(txn *t, tid dbi, val *key, val *data, unsigned int flags) {
+	return t ? t->put(dbi, key, data, flags) : EINVAL;
+}
+
+int del(txn *t, tid dbi, val *key, val *data) {
+	return t ? t->del(dbi, key, data) : EINVAL;
 }
 
 } // namespace fds::internal

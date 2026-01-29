@@ -793,6 +793,77 @@ namespace internal {
 	//   Returns: 0 on success, non-zero on failure
 	//     EINVAL - An invalid parameter was specified
 	int set_relctx(txn *txn, tid dbi, void *ctx);
+
+	// Purpose: Retrieve items from a table.
+	// Public:
+	//   This function retrieves key/data pairs from the table. The address and length
+	//   of the data associated with the specified key are returned in the structure
+	//   to which data refers. If the table supports duplicate keys (FDS_DUPSORT) then
+	//   the first data item for the key will be returned. Retrieval of other items
+	//   requires the use of cursor_get().
+	//
+	//   NOTE: The memory pointed to by the returned values is owned by the table. The
+	//   caller should copy the value if it needs to be used outside the transaction, as
+	//   FDS uses zero-copy for performance and the data pointer is not persistent. The
+	//   caller must not modify or free this memory. Doing so can cause table corruption,
+	//   cause a SIGSEGV. Values returned from the database are valid only until a
+	//   subsequent update operation, or the end of the transaction.
+	//
+	//   Parameters:
+	//     txn  - A transaction handle returned by txn_begin()
+	//     dbi  - A table handle returned by table_open()
+	//     key  - The key to search for in the table
+	//     data - [out] The data corresponding to the key
+	//   Returns: 0 on success, non-zero on failure
+	//     FDS_NOTFOUND - The key was not in the table
+	//     EINVAL       - An invalid parameter was specified
+	int get(txn *txn, tid dbi, val *key, val *data);
+
+	// Purpose: Store items into a table.
+	// Public:
+	//   This function stores key/data pairs in the table. The default behavior is to
+	//   enter the new key/data pair, replacing any previously existing key if duplicates
+	//   are disallowed, or adding a duplicate data item if duplicates are allowed (FDS_DUPSORT).
+	//
+	//   Parameters:
+	//     txn   - A transaction handle returned by txn_begin()
+	//     dbi   - A table handle returned by table_open()
+	//     key   - The key to store in the table
+	//     data  - [in,out] The data to store
+	//     flags - Special options for this operation (0 or bitwise OR of):
+	//             FDS_NODUPDATA   - Enter new key/data pair only if it doesn't exist
+	//                               (requires FDS_DUPSORT, returns FDS_KEYEXIST if exists)
+	//             FDS_NOOVERWRITE - Enter new key/data pair only if key doesn't exist
+	//                               (returns FDS_KEYEXIST if exists, sets data to existing item)
+	//             FDS_RESERVE     - Reserve space for data but don't copy it; returns pointer
+	//                               to reserved space for caller to fill (not with FDS_DUPSORT)
+	//             FDS_APPEND      - Append key/data pair to end (fast bulk loading for sorted keys)
+	//             FDS_APPENDDUP   - As above, but for sorted dup data
+	//   Returns: 0 on success, non-zero on failure
+	//     FDS_MAP_FULL - The database is full (see db_set_mapsize())
+	//     FDS_TXN_FULL - The transaction has too many dirty pages
+	//     EACCES       - Attempt to write in a read-only transaction
+	//     EINVAL       - An invalid parameter was specified
+	int put(txn *txn, tid dbi, val *key, val *data, unsigned int flags);
+
+	// Purpose: Delete items from a table.
+	// Public:
+	//   This function removes key/data pairs from the table. If the table does not
+	//   support sorted duplicate data items (FDS_DUPSORT) the data parameter is ignored.
+	//   If the table supports sorted duplicates and the data parameter is NULL, all of
+	//   the duplicate data items for the key will be deleted. Otherwise, if the data
+	//   parameter is non-NULL only the matching data item will be deleted. This function
+	//   will return FDS_NOTFOUND if the specified key/data pair is not in the table.
+	//
+	//   Parameters:
+	//     txn  - A transaction handle returned by txn_begin()
+	//     dbi  - A table handle returned by table_open()
+	//     key  - The key to delete from the table
+	//     data - The data to delete (NULL to delete all duplicates for the key)
+	//   Returns: 0 on success, non-zero on failure
+	//     EACCES - Attempt to write in a read-only transaction
+	//     EINVAL - An invalid parameter was specified
+	int del(txn *txn, tid dbi, val *key, val *data);
 }
 
 // Purpose: Non-owning handle wrapper for txn pointers.
@@ -820,9 +891,9 @@ class txn_handle {
 	friend int internal::set_dupsort(internal::txn *txn, tid dbi, cmp_func *cmp);
 	friend int internal::set_relfunc(internal::txn *txn, tid dbi, rel_func *rel);
 	friend int internal::set_relctx(internal::txn *txn, tid dbi, void *ctx);
-	friend int get(internal::txn *txn, tid dbi, val *key, val *data);
-	friend int put(internal::txn *txn, tid dbi, val *key, val *data, unsigned int flags);
-	friend int del(internal::txn *txn, tid dbi, val *key, val *data);
+	friend int internal::get(internal::txn *txn, tid dbi, val *key, val *data);
+	friend int internal::put(internal::txn *txn, tid dbi, val *key, val *data, unsigned int flags);
+	friend int internal::del(internal::txn *txn, tid dbi, val *key, val *data);
 	friend int cmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 	friend int dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 
@@ -935,77 +1006,6 @@ inline int table_flags(txn_handle& txn, tid dbi, unsigned int *flags) {
 inline int table_drop(txn_handle& txn, tid dbi, int del) {
 	return internal::table_drop(txn.ptr_, dbi, del);
 }
-
-// Purpose: Get items from a table.
-// Public:
-//   This function retrieves key/data pairs from the table. The address and length
-//   of the data associated with the specified key are returned in the structure to
-//   which data refers. If the table supports duplicate keys (FDS_DUPSORT) then the
-//   first data item for the key will be returned. Retrieval of other items requires
-//   the use of cursor_get().
-//
-//   NOTE: The memory pointed to by the returned values is owned by the database.
-//   The caller need not dispose of the memory, and may not modify it in any way.
-//   For values returned in a read-only transaction any modification attempts will
-//   cause a SIGSEGV. Values returned from the database are valid only until a
-//   subsequent update operation, or the end of the transaction.
-//
-//   Parameters:
-//     txn  - A transaction handle returned by txn_begin()
-//     dbi  - A table handle returned by table_open()
-//     key  - The key to search for in the table
-//     data - [out] The data corresponding to the key
-//   Returns: 0 on success, non-zero on failure
-//     FDS_NOTFOUND - The key was not in the table
-//     EINVAL       - An invalid parameter was specified
-int  get(internal::txn *txn, tid dbi, val *key, val *data);
-
-// Purpose: Store items into a table.
-// Public:
-//   This function stores key/data pairs in the table. The default behavior is to
-//   enter the new key/data pair, replacing any previously existing key if duplicates
-//   are disallowed, or adding a duplicate data item if duplicates are allowed (FDS_DUPSORT).
-//
-//   Parameters:
-//     txn   - A transaction handle returned by txn_begin()
-//     dbi   - A table handle returned by table_open()
-//     key   - The key to store in the table
-//     data  - [in,out] The data to store
-//     flags - Special options for this operation (0 or bitwise OR of):
-//             FDS_NODUPDATA   - Enter new key/data pair only if it doesn't exist
-//                               (requires FDS_DUPSORT, returns FDS_KEYEXIST if exists)
-//             FDS_NOOVERWRITE - Enter new key/data pair only if key doesn't exist
-//                               (returns FDS_KEYEXIST if exists, sets data to existing item)
-//             FDS_RESERVE     - Reserve space for data but don't copy it; returns pointer
-//                               to reserved space for caller to fill (not with FDS_DUPSORT)
-//             FDS_APPEND      - Append key/data pair to end (fast bulk loading for sorted keys)
-//             FDS_APPENDDUP   - As above, but for sorted dup data
-//   Returns: 0 on success, non-zero on failure
-//     FDS_MAP_FULL - The database is full (see db_set_mapsize())
-//     FDS_TXN_FULL - The transaction has too many dirty pages
-//     EACCES       - Attempt to write in a read-only transaction
-//     EINVAL       - An invalid parameter was specified
-int  put(internal::txn *txn, tid dbi, val *key, val *data,
-			    unsigned int flags);
-
-// Purpose: Delete items from a table.
-// Public:
-//   This function removes key/data pairs from the table. If the table does not
-//   support sorted duplicate data items (FDS_DUPSORT) the data parameter is ignored.
-//   If the table supports sorted duplicates and the data parameter is NULL, all of
-//   the duplicate data items for the key will be deleted. Otherwise, if the data
-//   parameter is non-NULL only the matching data item will be deleted. This function
-//   will return FDS_NOTFOUND if the specified key/data pair is not in the table.
-//
-//   Parameters:
-//     txn  - A transaction handle returned by txn_begin()
-//     dbi  - A table handle returned by table_open()
-//     key  - The key to delete from the table
-//     data - The data to delete (NULL to delete all duplicates for the key)
-//   Returns: 0 on success, non-zero on failure
-//     EACCES - Attempt to write in a read-only transaction
-//     EINVAL - An invalid parameter was specified
-int  del(internal::txn *txn, tid dbi, val *key, val *data);
 
 // Purpose: Create a cursor handle for navigating table data.
 // Public:
@@ -1178,15 +1178,15 @@ int  dcmp(internal::txn *txn, tid dbi, const val *a, const val *b);
 
 // Convenience overloads for txn_handle - defined here after txn* versions are declared
 inline int get(txn_handle& txn, tid dbi, val *key, val *data) {
-	return get(txn.ptr_, dbi, key, data);
+	return internal::get(txn.ptr_, dbi, key, data);
 }
 
 inline int put(txn_handle& txn, tid dbi, val *key, val *data, unsigned int flags) {
-	return put(txn.ptr_, dbi, key, data, flags);
+	return internal::put(txn.ptr_, dbi, key, data, flags);
 }
 
 inline int del(txn_handle& txn, tid dbi, val *key, val *data) {
-	return del(txn.ptr_, dbi, key, data);
+	return internal::del(txn.ptr_, dbi, key, data);
 }
 
 inline int cmp(txn_handle& txn, tid dbi, const val *a, const val *b) {
