@@ -103,6 +103,11 @@ def main() -> int:
         metavar="PATH",
         help="Index a log file for easier navigation (most recent if PATH omitted)",
     )
+    parser.add_argument(
+        "--selftest",
+        action="store_true",
+        help="Run agent self-test and exit (tests structured output for all models)",
+    )
 
     args = parser.parse_args()
 
@@ -159,6 +164,23 @@ def main() -> int:
         )
 
     setup_logging(task_id, PROJECT_ROOT)
+
+    # Create LoggingEmitter early so agent events during self-test and
+    # interactive capture are written to the session log.
+    # The TUI will later wrap this in a CompositeEmitter with TUIEmitter.
+    from epic.logging_emitter import LoggingEmitter
+
+    log_emitter = LoggingEmitter()
+    agent_events.set_receiver(log_emitter)
+
+    # --selftest: run agent self-test and exit
+    if args.selftest:
+        from epic.self_test import run_self_test
+
+        passed = asyncio.run(run_self_test(factory))
+        status = "OK" if passed else "FAILED"
+        _finalize_and_index_log(status, "Self-test")
+        return 0 if passed else 1
 
     # Handle requirements capture based on mode
     problem_description = None
@@ -217,6 +239,7 @@ def main() -> int:
         state=state,
         requirements_doc_path=requirements_doc_path,
         agent_factory=factory,
+        log_emitter=log_emitter,
     )
     app.run()
 

@@ -50,6 +50,18 @@ class Agent:
     Each Agent instance represents one conversation session.
     Use async context manager for automatic resource cleanup.
 
+    Cost optimization is more important than wall-clock optimization.
+
+    Structured output uses a two-query split: the primary query runs the
+    expensive model (sonnet/opus) for prose and tool use, then a cheap haiku
+    extraction query converts prose to structured JSON. This matters because
+    StructuredOutput fails ~10% of the time. With single-query, a failure
+    means re-running the entire expensive query — paying double for the model
+    AND re-executing mutating tool calls (file writes, git operations), which
+    is fragile and potentially incorrect. With two-query, a failure only
+    re-runs the cheap haiku extraction, with no side effects repeated. This is
+    both cheaper and more correct.
+
     Example:
         async with agent_factory.create_agent() as agent:
             response1 = await agent.query("First question")
@@ -96,12 +108,10 @@ class Agent:
         kwargs: dict[str, Any] = {
             "cwd": str(self._config.project_root),
             "permission_mode": self._config.permission_mode,
-            # Use preset to let CLI use its default system prompt (with tool awareness)
-            # If system_prompt is None, use preset; SDK would otherwise pass --system-prompt ""
-            # which clears the default system prompt and tool capabilities
-            "system_prompt": self._config.system_prompt
-            if self._config.system_prompt is not None
-            else {"type": "preset", "preset": "claude_code"},
+            # Use preset so the SDK omits --system-prompt, letting the CLI
+            # use its built-in default system prompt with tool awareness.
+            # (system_prompt=None would pass --system-prompt "" which clears it.)
+            "system_prompt": {"type": "preset", "preset": "claude_code"},
         }
 
         # Only add optional parameters if explicitly set
@@ -115,19 +125,21 @@ class Agent:
                 kwargs["tools"] = []  # Passes --tools "" to disable all tools
             else:
                 kwargs["allowed_tools"] = self._config.allowed_tools
-        if self._config.max_turns is not None:
-            kwargs["max_turns"] = self._config.max_turns
         if self._config.mcp_servers is not None:
             kwargs["mcp_servers"] = self._config.mcp_servers
+
+        # In single-query mode, output_format goes on the primary client
+        if not self._config.two_query and self._config.output_format:
+            kwargs["output_format"] = self._config.output_format
 
         options = ClaudeAgentOptions(**kwargs)
 
         self._client = ClaudeSDKClient(options=options)
 
-        # Resolve extraction model once (used by _create_extraction_client)
+        # Resolve extraction model once (used by _create_extraction_client in two-query mode)
         from ..model_config import resolve_model
 
-        self._extraction_model = resolve_model("sonnet")
+        self._extraction_model = resolve_model("haiku")
 
         self._config.events.log_message("DEBUG", "Connecting to Claude Code...")
         await self._client.connect()
@@ -139,18 +151,32 @@ class Agent:
         Each call creates a new client with clean conversation state,
         avoiding history accumulation across retries or queries.
         """
+        # Extraction client is configured for minimal cost:
+        # - cwd=tempdir: avoids CLAUDE.md context injection
+        # - Custom system_prompt: replaces 18K-token claude_code preset
+        # - tools=["StructuredOutput"]: strips all built-in tool descriptions
+        #   from context (~30K → ~1.5K tokens), only StructuredOutput remains
+        # - permission_mode="default": "plan" is more restrictive but injects
+        #   ~2K tokens of planning instructions, increasing cost for no benefit
+        # - max_turns=3: safe bound (tool call + result + completion)
+        # - No mcp_servers: extraction doesn't need MCP tools
+        import tempfile
+
+        extraction_cwd = tempfile.gettempdir()
         extraction_kwargs: dict[str, Any] = {
-            "cwd": str(self._config.project_root),
-            "permission_mode": self._config.permission_mode,
-            # TODO: Verify whether StructuredOutput works without system prompt.
-            # If it does, replace this preset with a minimal extraction-only prompt
-            # to reduce input tokens on every extraction call.
-            "system_prompt": {"type": "preset", "preset": "claude_code"},
+            "cwd": extraction_cwd,
+            "permission_mode": "default",
+            "system_prompt": (
+                "You are an extraction assistant. "
+                "Extract data from the user's text and immediately call the StructuredOutput tool. "
+                "Do not generate prose or explanations."
+            ),
             "model": self._extraction_model,
-            "tools": [],  # No tools for extraction
-            "max_turns": 1,  # Single turn extraction
             "output_format": self._config.output_format,
+            "max_turns": 3,
+            "tools": ["StructuredOutput"],
         }
+        # mcp_servers intentionally omitted — extraction doesn't need MCP tools.
         extraction_options = ClaudeAgentOptions(**extraction_kwargs)
         client = ClaudeSDKClient(options=extraction_options)
         await client.connect()
@@ -159,12 +185,9 @@ class Agent:
     async def query(self, prompt: str) -> dict[str, Any]:
         """Send a query and receive structured JSON response.
 
-        Always uses a two-query split:
-        1. Primary query: run with configured model and tools, no structured output constraint
-        2. Extraction query: Haiku agent converts prose to JSON schema
-
-        This ensures the expensive primary query is never wasted on a structured
-        output failure — only the cheap Haiku extraction retries.
+        Two modes controlled by config.two_query:
+        - True: two-query split (primary prose, then extraction via Haiku)
+        - False: single query with output_format on the primary client
 
         Args:
             prompt: The message to send to Claude
@@ -179,12 +202,26 @@ class Agent:
         if not self._connected:
             raise RuntimeError("Agent not connected. Use async with or call connect()")
 
-        # Two-query split: primary query for prose, extraction for structured output
-        # Step 1: Primary query - no structured output constraint
-        result_text, _ = await self._execute_with_metrics(prompt, operation_name="query")
-
-        # Step 2: Extract structured output via Haiku
-        return await self._extract_structured_output(result_text)
+        if self._config.two_query:
+            # Two-query split: primary query for prose, extraction for structured output
+            result_text, _ = await self._execute_with_metrics(prompt, operation_name="query")
+            return await self._extract_structured_output(result_text)
+        else:
+            # Single query: output_format set on primary client
+            result_text, structured, _ = await self._execute_with_metrics_structured(
+                prompt, operation_name="query"
+            )
+            if structured:
+                return structured
+            # Fallback: try parsing the text as JSON
+            parsed = self._try_parse_json_fallback(result_text)
+            if parsed:
+                return parsed
+            raise RuntimeError(
+                f"Single-query structured output failed. "
+                f"No structured_output on ResultMessage, fallback parse failed. "
+                f"Raw text ({len(result_text)} chars): {result_text[:200]!r}"
+            )
 
     async def _extract_structured_output(self, prose_text: str) -> dict[str, Any]:
         """Extract structured JSON from prose using a fresh Haiku extraction client.
@@ -203,10 +240,12 @@ class Agent:
             RuntimeError: If all extraction attempts fail or extraction client unavailable
         """
         extraction_prompt = (
-            "Convert the following text into the required JSON schema.\n"
-            "Extract all relevant information and map it to the schema fields.\n"
-            "If information for a field is not present in the text, use reasonable defaults.\n"
-            "\nTEXT TO CONVERT:\n"
+            "Extract information from the text below and return it as StructuredOutput "
+            "matching the required output format.\n"
+            "Populate each field with concrete values from the text. "
+            "If a field's value is not in the text, use a sensible default value.\n"
+            "Do NOT return the schema definition — return actual data.\n"
+            "\n---\n"
             f"{prose_text}"
         )
 
@@ -251,15 +290,11 @@ class Agent:
                 if not structured_output and full_result.strip():
                     structured_output = self._try_parse_json_fallback(full_result)
 
-                # Record extraction metrics under haiku model
+                # Record extraction metrics under extraction model
                 assert self._extraction_model is not None
                 self._record_metrics(self._extraction_model, metrics)
 
                 if structured_output:
-                    self._config.events.log_message(
-                        "DEBUG",
-                        f"Structured extraction succeeded on attempt {attempt}",
-                    )
                     return structured_output
 
                 last_error = RuntimeError(
@@ -339,6 +374,61 @@ class Agent:
         )
 
         return result_text, metrics
+
+    async def _execute_with_metrics_structured(
+        self,
+        prompt: str,
+        operation_name: str,
+    ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+        """Execute query with metrics, capturing structured_output from ResultMessage.
+
+        Used in single-query mode where output_format is set on the primary client.
+
+        Args:
+            prompt: The message to send to Claude
+            operation_name: Name for logging
+
+        Returns:
+            Tuple of (result_text, structured_output_or_none, metrics)
+
+        Raises:
+            AgentFatalError: On non-retryable failures
+        """
+        self._config.events.claude_started(prompt)
+        start_time = time.time()
+
+        try:
+            result_text, structured_output, metrics = await self._retry_with_backoff(
+                lambda: self._stream_response_structured(prompt),
+                operation_name,
+            )
+        except (ClaudeSDKError, OSError, RuntimeError) as e:
+            self._handle_fatal_error(e, start_time)
+
+        duration_ms = int((time.time() - start_time) * 1000)
+
+        if self._config.model is None:
+            raise RuntimeError("Cannot record metrics: model not specified in agent config")
+        self._record_metrics(self._config.model, metrics)
+
+        self._config.events.log_message(
+            "INFO",
+            f"Session metrics: model={self._config.model}, "
+            f"input={metrics.input_tokens}, output={metrics.output_tokens}, "
+            f"cached={metrics.cached_tokens}, cost=${metrics.cost_usd:.4f}",
+        )
+
+        self._config.events.claude_completed(
+            model=self._config.model,
+            cost_usd=metrics.cost_usd,
+            duration_ms=duration_ms,
+            input_tokens=metrics.input_tokens,
+            output_tokens=metrics.output_tokens,
+            cached_tokens=metrics.cached_tokens,
+            metrics=self._config.metrics.to_dict(),
+        )
+
+        return result_text, structured_output, metrics
 
     def _handle_fatal_error(self, error: Exception, start_time: float) -> NoReturn:
         """Handle fatal error by recording metrics and raising AgentFatalError.
@@ -459,6 +549,43 @@ class Agent:
                 self._accumulate_metrics(message, metrics)
 
         return full_result, metrics
+
+    async def _stream_response_structured(
+        self,
+        prompt: str,
+    ) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+        """Stream response from Claude, capturing structured_output from ResultMessage.
+
+        Used in single-query mode where output_format is on the primary client.
+
+        Returns:
+            Tuple of (result_text, structured_output_or_none, metrics)
+        """
+        full_result = ""
+        structured_output: dict[str, Any] | None = None
+        metrics = QueryMetrics()
+
+        if self._client is None:
+            raise RuntimeError("Agent not connected - _client is None")
+
+        await self._client.query(prompt)
+
+        async for message in self._client.receive_response():
+            if isinstance(message, AssistantMessage):
+                for block in message.content:
+                    if isinstance(block, TextBlock):
+                        full_result += block.text
+                        self._config.events.stream_text(block.text)
+                    elif isinstance(block, ToolUseBlock):
+                        self._config.events.stream_tool_use(block.name, block.input, "running")
+
+            elif isinstance(message, ResultMessage):
+                self._accumulate_metrics(message, metrics)
+
+                if message.structured_output and not structured_output:
+                    structured_output = message.structured_output
+
+        return full_result, structured_output, metrics
 
     def _try_parse_json_fallback(self, text: str) -> dict[str, Any] | None:
         """Attempt to parse response text as JSON when SDK structured_output is None.

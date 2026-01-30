@@ -22,8 +22,7 @@ class AgentConfig:
     permission_mode: str = "bypassPermissions"
     allowed_tools: list[str] | None = None
     mcp_servers: dict[str, dict] | None = None
-    max_turns: int | None = None
-    system_prompt: str | None = None
+    two_query: bool = True  # True: separate extraction query, False: output_format on primary
 
     # Structured output configuration
     # Format: {"type": "json_schema", "schema": {...}} or None for text output

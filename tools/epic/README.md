@@ -403,6 +403,16 @@ Generates a markdown index file (`.index.md`) alongside the log with:
 
 The index provides quick navigation to key events in verbose log files.
 
+### Self-Test
+
+```bash
+epic --selftest          # Test structured output for all models, then exit
+```
+
+Runs a quick validation of the agent configuration by testing structured output extraction with all three models (haiku, sonnet, opus) in both two-query and single-query modes. Exits with status 0 if all tests pass, 1 if any fail. Results are logged to the session log with per-model timing and token usage.
+
+Useful for verifying agent configuration changes without running a full epic session.
+
 ### Starting with Pre-existing Requirements
 
 ```bash

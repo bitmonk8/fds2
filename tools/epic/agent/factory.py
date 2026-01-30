@@ -103,8 +103,7 @@ class AgentFactory:
         permission_mode: str | None = None,
         allowed_tools: list[str] | None = None,
         mcp_servers: dict[str, dict] | None = None,
-        max_turns: int | None = None,
-        system_prompt: str | None = None,
+        two_query: bool | None = None,
     ) -> Agent:
         """Create a new Agent instance with optional config overrides.
 
@@ -116,8 +115,7 @@ class AgentFactory:
             permission_mode: Override permission mode
             allowed_tools: Override allowed tools
             mcp_servers: MCP server configurations (e.g., {"server-name": {"command": "...", "args": [...]}})
-            max_turns: Override max turns
-            system_prompt: Override system prompt
+            two_query: Override two-query mode (True=extraction query, False=primary output_format)
 
         Returns:
             Agent instance ready for use with async context manager
@@ -134,10 +132,8 @@ class AgentFactory:
             overrides["allowed_tools"] = allowed_tools
         if mcp_servers is not None:
             overrides["mcp_servers"] = mcp_servers
-        if max_turns is not None:
-            overrides["max_turns"] = max_turns
-        if system_prompt is not None:
-            overrides["system_prompt"] = system_prompt
+        if two_query is not None:
+            overrides["two_query"] = two_query
 
         config = self._default_config.with_overrides(**overrides)
 

@@ -14,6 +14,7 @@ from textual.app import App, ComposeResult
 
 if TYPE_CHECKING:
     from ..agent import AgentFactory
+    from ..logging_emitter import LoggingEmitter
     from ..state import EpicState
 from textual.binding import Binding
 from textual.containers import Horizontal
@@ -105,6 +106,7 @@ class EpicApp(App):
         state: EpicState | None = None,
         requirements_doc_path: str | None = None,
         agent_factory: AgentFactory | None = None,
+        log_emitter: LoggingEmitter | None = None,
     ):
         super().__init__()
         self.project_root = project_root
@@ -116,6 +118,8 @@ class EpicApp(App):
         self.started_at = datetime.now()
         # Shared agent factory (singleton from main())
         self._agent_factory = agent_factory
+        # Shared logging emitter (singleton from main())
+        self._log_emitter = log_emitter
         # Track orchestrator task
         self._orchestrator_task: asyncio.Task | None = None
         # Screenshot counter for chronological numbering
@@ -207,7 +211,6 @@ class EpicApp(App):
     async def _run_orchestrator(self) -> None:
         """Run orchestrator asynchronously."""
         from ..event_emitter import CompositeEmitter, TUIEmitter
-        from ..logging_emitter import LoggingEmitter
         from ..orchestrator import Orchestrator
 
         if self._agent_factory is None:
@@ -215,11 +218,14 @@ class EpicApp(App):
                 "EpicApp requires agent_factory to be provided. "
                 "Singletons must be created in main()."
             )
+        if self._log_emitter is None:
+            raise RuntimeError(
+                "EpicApp requires log_emitter to be provided. Singletons must be created in main()."
+            )
 
         # Create composite emitter: both TUI and log file receive all events
         tui_emitter = TUIEmitter(self)
-        log_emitter = LoggingEmitter()
-        emitter = CompositeEmitter([tui_emitter, log_emitter])
+        emitter = CompositeEmitter([tui_emitter, self._log_emitter])
 
         # Update the factory's agent events to forward to the TUI
         # This connects agent-level events (stream_text, etc.) to the TUI
