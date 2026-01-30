@@ -497,7 +497,6 @@ tools/epic/
 ├── documents.py         # Document management and visibility
 ├── interactive.py       # Pre-TUI requirements capture
 ├── prompts.py           # Prompt templates for all task types
-├── model_config.py      # Model name resolution (sonnet/opus/haiku → model IDs)
 ├── event_emitter.py     # Event system interface
 ├── logging_emitter.py   # File logging implementation
 ├── logging_setup.py     # Logging configuration

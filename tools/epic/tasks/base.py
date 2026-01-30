@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from ..agent import AgentFactory
+from ..agent import AgentConfigFactory, query
 from ..documents import (
     DocumentUpdate,
     apply_document_updates,
@@ -40,13 +40,13 @@ class BaseTask(ABC):
         state: EpicState,
         task: Task,
         project_root: Path,
-        agent_factory: AgentFactory,
+        config_factory: AgentConfigFactory,
         emitter: EventEmitter,
     ):
         self.state = state
         self.task = task
         self.project_root = project_root
-        self.agent_factory = agent_factory
+        self.config_factory = config_factory
         self.emitter = emitter
 
     @abstractmethod
@@ -161,12 +161,13 @@ Only flag statements that are FACTUALLY WRONG based on current reality
 Do not flag stylistic issues or add new information."""
 
         try:
-            async with self.agent_factory.create_agent(
+            result = await query(
+                self.config_factory,
+                prompt,
                 model="haiku",
                 output_format=get_output_format(DocumentUpdate),
                 allowed_tools=[],
-            ) as agent:
-                result = await agent.query(prompt)
+            )
 
             update = DocumentUpdate.model_validate(result)
             if update.no_updates_needed or not update.updates:

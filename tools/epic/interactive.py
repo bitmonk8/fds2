@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,6 +14,7 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.text import Text
 
+from .agent import query
 from .logging_setup import log_exception
 from .schemas import get_output_format
 from .state import REQUIREMENTS_PATH, get_epic_dir
@@ -101,7 +101,10 @@ For tasks involving REMOVAL or DELETION of code/features, also ask:
 
 Start by asking about the WHY - what problem is being solved or what value will this provide?"""
 
-CAPTURE_FOLLOWUP = """The user responded:
+CAPTURE_FOLLOWUP = """CONVERSATION SO FAR:
+{conversation_transcript}
+
+The user responded:
 
 {user_response}
 
@@ -111,7 +114,10 @@ Continue the conversation. Ask follow-up questions to clarify:
 - SUCCESS CRITERIA (how to verify completion) - if not yet clear"""
 
 # Used when user rejects the generated document and provides feedback
-CAPTURE_REFINE = """The user reviewed the requirements document you generated but it doesn't match their intentions.
+CAPTURE_REFINE = """CONVERSATION SO FAR:
+{conversation_transcript}
+
+The user reviewed the requirements document you generated but it doesn't match their intentions.
 
 USER'S FEEDBACK:
 {user_feedback}
@@ -176,7 +182,7 @@ After completion, these should NOT exist in any form:
 - <specific content/functionality that must be gone>"""
 
 if TYPE_CHECKING:
-    from .agent import AgentFactory
+    from .agent import AgentConfigFactory
 
 
 @dataclass
@@ -191,7 +197,7 @@ class CapturedRequirements:
 async def run_interactive_capture(
     project_root: Path,
     initial_problem: str | None,
-    factory: AgentFactory,
+    factory: AgentConfigFactory,
 ) -> CapturedRequirements | None:
     """
     Run interactive requirements capture session with Rich CLI output.
@@ -202,7 +208,7 @@ async def run_interactive_capture(
     Args:
         project_root: Project root directory
         initial_problem: Optional initial problem description from CLI
-        factory: AgentFactory for creating agents (metrics accumulated automatically)
+        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
 
     Returns:
         CapturedRequirements if successful, None if user aborted
@@ -228,125 +234,96 @@ async def run_interactive_capture(
 
     conversation_history: list[str] = []
 
-    # Use AsyncExitStack for proper resource management
-    # Context managers handle disconnect automatically (including CancelledError)
-    async with AsyncExitStack() as stack:
-        # Create and connect conversation agent
-        try:
-            conversation_agent = factory.create_agent(
-                model="sonnet",
-                output_format=get_output_format(ConversationState),
-            )
-            await stack.enter_async_context(conversation_agent)
-        except Exception as e:
-            log_exception(e, "Failed to create conversation agent")
-            console.print(f"[red]Failed to create conversation agent: {e}[/red]")
-            return None
+    # Main conversation loop
+    result = await _run_conversation_loop(factory, prompt, console, conversation_history)
+    if result is None:
+        return None
 
-        # Create and connect document agent
-        try:
-            document_agent = factory.create_agent(
-                model="sonnet",
-                output_format=get_output_format(DocumentGeneration),
-            )
-            await stack.enter_async_context(document_agent)
-        except Exception as e:
-            log_exception(e, "Failed to create document agent")
-            console.print(f"[red]Failed to create document agent: {e}[/red]")
-            return None
+    # Finalization: generate document
+    doc_content, filename = await _generate_document(factory, console, conversation_history)
+    if doc_content is None or filename is None:
+        return None
 
-        # Main conversation loop
-        result = await _run_conversation_loop(
-            conversation_agent, prompt, console, conversation_history
+    # Document approval loop
+    while True:
+        _display_document(console, doc_content, filename)
+
+        console.print("[yellow]Does this document match your intentions?[/yellow]")
+        approval = Prompt.ask(
+            "[green bold]You[/green bold]",
+            choices=["yes", "no", "y", "n"],
+            default="yes",
         )
+
+        if approval in ("yes", "y"):
+            break
+
+        # User rejected - get feedback and refine
+        console.print("[yellow]Please describe what needs to change:[/yellow]")
+        feedback = _get_user_input(console)
+        if feedback is None:
+            return None
+        if not feedback:
+            continue  # No feedback given, show document again
+
+        # Refinement conversation
+        transcript = "\n".join(conversation_history)
+        refine_prompt = CAPTURE_REFINE.format(
+            conversation_transcript=transcript,
+            user_feedback=feedback,
+        )
+        result = await _run_conversation_loop(factory, refine_prompt, console, conversation_history)
         if result is None:
             return None
 
-        # Finalization: generate document
-        doc_content, filename = await _generate_document(
-            document_agent, console, conversation_history
+        # Regenerate document
+        new_doc_content, new_filename = await _generate_document(
+            factory, console, conversation_history
         )
-        if doc_content is None or filename is None:
-            return None
+        if new_doc_content:
+            doc_content = new_doc_content
+            if new_filename:
+                filename = new_filename
 
-        # Document approval loop
-        while True:
-            _display_document(console, doc_content, filename)
-
-            console.print("[yellow]Does this document match your intentions?[/yellow]")
-            approval = Prompt.ask(
-                "[green bold]You[/green bold]",
-                choices=["yes", "no", "y", "n"],
-                default="yes",
-            )
-
-            if approval in ("yes", "y"):
+    # Extract problem description from document or conversation
+    problem_description = initial_problem or _extract_title(doc_content)
+    if not problem_description and conversation_history:
+        for entry in conversation_history:
+            if entry.startswith("User: ") and len(entry) > 10:
+                problem_description = entry[6:].strip()[:200]
                 break
 
-            # User rejected - get feedback and refine
-            console.print("[yellow]Please describe what needs to change:[/yellow]")
-            feedback = _get_user_input(console)
-            if feedback is None:
-                return None
-            if not feedback:
-                continue  # No feedback given, show document again
+    if not problem_description:
+        problem_description = "Task from interactive capture"
 
-            # Refinement conversation
-            refine_prompt = CAPTURE_REFINE.format(user_feedback=feedback)
-            result = await _run_conversation_loop(
-                conversation_agent, refine_prompt, console, conversation_history
-            )
-            if result is None:
-                return None
+    # Write to deterministic path for reproducible state
+    get_epic_dir(project_root)  # Ensure .epic/ exists
+    doc_path = project_root / REQUIREMENTS_PATH
+    doc_path.write_text(doc_content, encoding="utf-8")
 
-            # Regenerate document
-            new_doc_content, new_filename = await _generate_document(
-                document_agent, console, conversation_history
-            )
-            if new_doc_content:
-                doc_content = new_doc_content
-                if new_filename:
-                    filename = new_filename
-
-        # Extract problem description from document or conversation
-        problem_description = initial_problem or _extract_title(doc_content)
-        if not problem_description and conversation_history:
-            for entry in conversation_history:
-                if entry.startswith("User: ") and len(entry) > 10:
-                    problem_description = entry[6:].strip()[:200]
-                    break
-
-        if not problem_description:
-            problem_description = "Task from interactive capture"
-
-        # Write to deterministic path for reproducible state
-        get_epic_dir(project_root)  # Ensure .epic/ exists
-        doc_path = project_root / REQUIREMENTS_PATH
-        doc_path.write_text(doc_content, encoding="utf-8")
-
-        console.print()
-        console.print(f"[green]Requirements document written to:[/green] {REQUIREMENTS_PATH}")
-        console.print()
-        console.print(
-            Panel.fit(
-                "[bold green]Requirements captured successfully![/bold green]\n"
-                "[dim]Switching to TUI mode for execution...[/dim]",
-                border_style="green",
-            )
+    console.print()
+    console.print(f"[green]Requirements document written to:[/green] {REQUIREMENTS_PATH}")
+    console.print()
+    console.print(
+        Panel.fit(
+            "[bold green]Requirements captured successfully![/bold green]\n"
+            "[dim]Switching to TUI mode for execution...[/dim]",
+            border_style="green",
         )
-        console.print()
+    )
+    console.print()
 
-        # Metrics are accumulated in the shared AgentMetrics via the factory
-        # No need to extract and return them - caller accesses factory.metrics
-        return CapturedRequirements(
-            problem_description=problem_description,
-            requirements_doc_path=REQUIREMENTS_PATH,
-            doc_content=doc_content,
-        )
+    # Metrics are accumulated in the shared AgentMetrics via the factory
+    # No need to extract and return them - caller accesses factory.metrics
+    return CapturedRequirements(
+        problem_description=problem_description,
+        requirements_doc_path=REQUIREMENTS_PATH,
+        doc_content=doc_content,
+    )
 
 
 async def _run_conversation_loop(
-    agent,
+    factory: AgentConfigFactory,
     initial_prompt: str,
     console: Console,
     conversation_history: list[str],
@@ -354,7 +331,7 @@ async def _run_conversation_loop(
     """Run conversation loop until ready_to_finalize or user abort.
 
     Args:
-        agent: Connected agent instance with conversation state output format
+        factory: AgentConfigFactory for one-shot queries
         initial_prompt: First prompt to send
         console: Rich console for output
         conversation_history: List to append conversation entries to
@@ -368,7 +345,12 @@ async def _run_conversation_loop(
         # Show thinking indicator
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
-                result = await agent.query(prompt)
+                result = await query(
+                    factory,
+                    prompt,
+                    model="sonnet",
+                    output_format=get_output_format(ConversationState),
+                )
             except Exception as e:
                 log_exception(e, "Agent error during conversation")
                 console.print(f"[red]Agent error: {e}[/red]")
@@ -394,18 +376,22 @@ async def _run_conversation_loop(
             return None
 
         conversation_history.append(f"User: {user_response or 'Continue.'}")
+        transcript = "\n".join(conversation_history)
         prompt = CAPTURE_FOLLOWUP.format(
-            user_response=user_response or "Please proceed with what you have."
+            conversation_transcript=transcript,
+            user_response=user_response or "Please proceed with what you have.",
         )
 
 
 async def _generate_document(
-    agent, console: Console, conversation_history: list[str]
+    factory: AgentConfigFactory,
+    console: Console,
+    conversation_history: list[str],
 ) -> tuple[str | None, str | None]:
     """Generate requirements document from conversation.
 
     Args:
-        agent: Connected agent instance with document generation output format
+        factory: AgentConfigFactory for one-shot queries
         console: Rich console for output
         conversation_history: List of conversation entries (e.g., "Agent: ...", "User: ...")
 
@@ -417,7 +403,12 @@ async def _generate_document(
     prompt = CAPTURE_FINALIZE.format(conversation_transcript=conversation_transcript)
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
-            result = await agent.query(prompt)
+            result = await query(
+                factory,
+                prompt,
+                model="sonnet",
+                output_format=get_output_format(DocumentGeneration),
+            )
         except Exception as e:
             log_exception(e, "Agent error during document generation")
             console.print(f"[red]Agent error: {e}[/red]")

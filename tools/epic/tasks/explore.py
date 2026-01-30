@@ -6,6 +6,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
+from ..agent import query
 from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
 from ..schemas import get_output_format
@@ -155,12 +156,13 @@ Return:
                 description="Findings that don't relate to the requirements — excess information",
             )
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="opus",
             output_format=get_output_format(CompletenessResult),
             allowed_tools=[],
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         check = CompletenessResult.model_validate(result)
 
@@ -233,12 +235,13 @@ IMPORTANT:
 
 Begin refined exploration now."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model=model,
             output_format=self._get_output_format(),
             allowed_tools=self.allowed_tools,
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         # Emit and write updated findings
         self.emitter.structured_output(self._get_output_type(), result)

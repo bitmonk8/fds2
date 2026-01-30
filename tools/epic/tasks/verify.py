@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, ClassVar
 
+from ..agent import query
 from ..documents import (
     DocumentType,
     write_document,
@@ -362,12 +363,13 @@ If ANY unnecessary plumbing, helper scripts, or debugging artifacts are found:
 
 Return your findings as structured output."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="sonnet",
             output_format=self._get_output_format(),
             allowed_tools=["Bash", "Read", "Grep"],
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         # Parse the verification output
         verify_result = VerifyOutput.model_validate(result)

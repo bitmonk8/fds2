@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
-from .agent import AgentFactory
+from .agent import AgentConfigFactory, query
 from .schemas import get_output_format
 
 # --- Schemas (single-use, co-located) ---
@@ -104,7 +104,7 @@ def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:
 
 async def summarize_problem_for_display(
     description: str,
-    agent_factory: AgentFactory,
+    agent_factory: AgentConfigFactory,
     emitter: EventEmitter,
 ) -> str:
     """Generate a short headline summary of the problem for TUI display.
@@ -125,11 +125,12 @@ async def summarize_problem_for_display(
 
     prompt = PROBLEM_SUMMARY.format(problem_description=description)
 
-    async with agent_factory.create_agent(
+    result = await query(
+        agent_factory,
+        prompt,
         model="haiku",
         output_format=get_output_format(ProblemSummary),
-    ) as agent:
-        result = await agent.query(prompt)
+    )
 
     summary = ProblemSummary.model_validate(result)
     if summary.summary:
@@ -145,17 +146,18 @@ async def summarize_problem_for_display(
 
 async def suggest_branch_name(
     description: str,
-    agent_factory: AgentFactory,
+    agent_factory: AgentConfigFactory,
     emitter: EventEmitter,
 ) -> str:
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
 
-    async with agent_factory.create_agent(
+    result = await query(
+        agent_factory,
+        prompt,
         model="haiku",
         output_format=get_output_format(BranchName),
-    ) as agent:
-        result = await agent.query(prompt)
+    )
 
     branch = BranchName.model_validate(result)
     normalized = branch.get_normalized()

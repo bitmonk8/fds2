@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from textual.app import App, ComposeResult
 
 if TYPE_CHECKING:
-    from ..agent import AgentFactory
+    from ..agent import AgentConfigFactory
     from ..logging_emitter import LoggingEmitter
     from ..state import EpicState
 from textual.binding import Binding
@@ -105,7 +105,7 @@ class EpicApp(App):
         is_resume: bool = False,
         state: EpicState | None = None,
         requirements_doc_path: str | None = None,
-        agent_factory: AgentFactory | None = None,
+        config_factory: AgentConfigFactory | None = None,
         log_emitter: LoggingEmitter | None = None,
     ):
         super().__init__()
@@ -117,7 +117,7 @@ class EpicApp(App):
         self.requirements_doc_path = requirements_doc_path
         self.started_at = datetime.now()
         # Shared agent factory (singleton from main())
-        self._agent_factory = agent_factory
+        self._config_factory = config_factory
         # Shared logging emitter (singleton from main())
         self._log_emitter = log_emitter
         # Track orchestrator task
@@ -213,9 +213,9 @@ class EpicApp(App):
         from ..event_emitter import CompositeEmitter, TUIEmitter
         from ..orchestrator import Orchestrator
 
-        if self._agent_factory is None:
+        if self._config_factory is None:
             raise RuntimeError(
-                "EpicApp requires agent_factory to be provided. "
+                "EpicApp requires config_factory to be provided. "
                 "Singletons must be created in main()."
             )
         if self._log_emitter is None:
@@ -229,7 +229,7 @@ class EpicApp(App):
 
         # Update the factory's agent events to forward to the TUI
         # This connects agent-level events (stream_text, etc.) to the TUI
-        self._agent_factory._default_config.events.set_receiver(emitter)
+        self._config_factory._default_config.events.set_receiver(emitter)
 
         def user_input(prompt: str) -> str:
             """User input callback (unused - requirements captured pre-TUI)."""
@@ -242,7 +242,7 @@ class EpicApp(App):
             self.project_root,
             user_input,
             user_output,
-            agent_factory=self._agent_factory,
+            config_factory=self._config_factory,
             emitter=emitter,
         )
 

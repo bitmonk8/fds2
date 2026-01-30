@@ -26,6 +26,7 @@ import hashlib
 from abc import abstractmethod
 from typing import Any
 
+from ..agent import query
 from ..documents import read_document, write_document
 from ..schemas import FindingsOutput, VerificationResult, get_output_format
 from ..state import TaskStatus
@@ -114,13 +115,14 @@ class DiscoveryTask(BaseTask):
             prompt = self._build_execute_prompt(requirements, visible_docs)
 
             # Execute session with structured output
-            async with self.agent_factory.create_agent(
+            result = await query(
+                self.config_factory,
+                prompt,
                 model=self.execute_model,
                 output_format=self._get_output_format(),
                 allowed_tools=self.allowed_tools,
                 mcp_servers=self.mcp_servers,
-            ) as agent:
-                result = await agent.query(prompt)
+            )
 
             # Emit structured output event for logging/display
             self.emitter.structured_output(self._get_output_type(), result)
@@ -270,12 +272,13 @@ class DiscoveryTask(BaseTask):
             verification_prompt = self._build_verification_prompt(output)
 
             # Fresh session for objective evaluation - no tools, just reasoning
-            async with self.agent_factory.create_agent(
+            result = await query(
+                self.config_factory,
+                verification_prompt,
                 model=self.verification_model,
                 output_format=get_output_format(VerificationResult),
                 allowed_tools=[],
-            ) as agent:
-                result = await agent.query(verification_prompt)
+            )
 
             # Parse structured verification result
             verification = VerificationResult.model_validate(result)
@@ -362,7 +365,7 @@ class DiscoveryTask(BaseTask):
         to return design schema.
 
         Returns:
-            Dict suitable for agent_factory.create_agent(output_format=...)
+            Dict suitable for query(config_factory, output_format=...)
         """
         return get_output_format(FindingsOutput)
 

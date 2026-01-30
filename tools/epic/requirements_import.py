@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from .agent import query
 from .schemas import get_output_format
 from .state import EPIC_DIR, REQUIREMENTS_PATH
 
@@ -29,7 +30,7 @@ class SemanticValidationResult(BaseModel):
 
 
 if TYPE_CHECKING:
-    from .agent.factory import AgentFactory
+    from .agent.factory import AgentConfigFactory
 
 
 def paths_equal(path_a: Path, path_b: Path) -> bool:
@@ -97,12 +98,14 @@ def validate_requirements_structure(content: str) -> list[str]:
     return missing
 
 
-async def validate_requirements_semantic(content: str, factory: AgentFactory) -> tuple[bool, str]:
+async def validate_requirements_semantic(
+    content: str, factory: AgentConfigFactory
+) -> tuple[bool, str]:
     """Validate requirements document semantically using an agent.
 
     Args:
         content: The requirements document content
-        factory: AgentFactory for creating agents (metrics accumulated automatically)
+        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
 
     Returns (is_valid, reason).
     """
@@ -126,25 +129,28 @@ DOCUMENT:
 ```"""
 
     try:
-        async with factory.create_agent(
+        result = await query(
+            factory,
+            prompt,
             model="haiku",
             output_format=get_output_format(SemanticValidationResult),
             allowed_tools=[],
-        ) as agent:
-            result = await agent.query(prompt)
-            validation = SemanticValidationResult.model_validate(result)
-            return validation.valid, validation.reason
+        )
+        validation = SemanticValidationResult.model_validate(result)
+        return validation.valid, validation.reason
     except Exception as e:
         # On agent error, fall back to structural validation only
         return True, f"Semantic validation skipped due to error: {e}"
 
 
-async def validate_requirements(requirements_path: Path, factory: AgentFactory) -> tuple[bool, str]:
+async def validate_requirements(
+    requirements_path: Path, factory: AgentConfigFactory
+) -> tuple[bool, str]:
     """Validate a requirements document for import.
 
     Args:
         requirements_path: Path to the requirements document
-        factory: AgentFactory for creating agents (metrics accumulated automatically)
+        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
 
     Returns (is_valid, message).
     """
@@ -342,7 +348,7 @@ def _is_inside_epic_dir(path: Path, project_root: Path) -> bool:
 
 
 async def import_requirements(
-    requirements_path: Path, project_root: Path, factory: AgentFactory
+    requirements_path: Path, project_root: Path, factory: AgentConfigFactory
 ) -> tuple[bool, str, Path | None]:
     """Import a requirements document for a new epic session.
 
@@ -357,7 +363,7 @@ async def import_requirements(
     Args:
         requirements_path: Path to the requirements document
         project_root: The project root directory
-        factory: AgentFactory for creating agents (metrics accumulated automatically)
+        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
 
     Returns (success, message, requirements_dest_path).
     """

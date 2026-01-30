@@ -8,6 +8,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
+from ..agent import query
 from ..documents import (
     DocumentType,
     write_document,
@@ -749,12 +750,13 @@ Return only the excerpts that are directly relevant to this specific task.
 Omit anything about other tasks, broader project goals, or unrelated findings.
 If nothing is relevant, return an empty summary."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            filter_prompt,
             model="haiku",
             output_format=get_output_format(FilteredContext),
             allowed_tools=[],
-        ) as agent:
-            result = await agent.query(filter_prompt)
+        )
 
         filtered = FilteredContext.model_validate(result)
         if filtered.relevant_excerpts.strip():
@@ -879,11 +881,12 @@ Return your analysis using the StructuredOutput tool with ALL required fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="sonnet",
             output_format=get_output_format(AnalysisResult),
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         # Emit structured output event for logging/display
         self.emitter.structured_output("analysis", result)
@@ -955,11 +958,12 @@ Return your result using the StructuredOutput tool with these fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="sonnet",
             output_format=get_output_format(ImplementationResult),
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         impl_result = ImplementationResult.model_validate(result)
 
@@ -1020,12 +1024,13 @@ AVAILABLE REVIEWERS:
 Select the reviewers that are relevant. "file-verification" is always included automatically.
 Return the names of selected reviewers."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="sonnet",
             output_format=get_output_format(TriageResult),
             allowed_tools=[],
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         triage = TriageResult.model_validate(result)
 
@@ -1053,12 +1058,13 @@ Return the names of selected reviewers."""
             implementation_summary=implementation_summary,
         )
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="opus",
             output_format=get_output_format(VerificationResult),
             allowed_tools=["Read", "Grep"],
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         verification = VerificationResult.model_validate(result)
         if verification.is_success():
@@ -1157,11 +1163,12 @@ Return your result using the StructuredOutput tool with these fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model=model,
             output_format=get_output_format(FixResult),
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         FixResult.model_validate(result)
 
@@ -1184,12 +1191,13 @@ Generate a commit message following conventional commit format:
 - Optional body with more details if needed"""
 
         # Commit message generation uses no tools - pure text generation
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="haiku",
             output_format=get_output_format(CommitMessage),
             allowed_tools=[],
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         commit = CommitMessage.model_validate(result)
         if not commit.commit_message:

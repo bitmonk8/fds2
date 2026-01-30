@@ -11,6 +11,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
+from ..agent import query
 from ..documents import DocumentType, read_document, write_document
 from ..schemas import get_output_format
 from ..state import TaskStatus
@@ -240,12 +241,13 @@ IMPORTANT:
 
 Return a list of questions with justifications."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="sonnet",
             output_format=get_output_format(GapAnalysisResult),
             allowed_tools=[],
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         gap_result = GapAnalysisResult.model_validate(result)
 
@@ -291,13 +293,14 @@ Use available research tools to find authoritative answers.
 Be specific and cite sources."""
 
             try:
-                async with self.agent_factory.create_agent(
+                result = await query(
+                    self.config_factory,
+                    prompt,
                     model="sonnet",
                     output_format=get_output_format(QuestionAnswer),
                     allowed_tools=self.allowed_tools,
                     mcp_servers=self.mcp_servers,
-                ) as agent:
-                    result = await agent.query(prompt)
+                )
 
                 answer = QuestionAnswer.model_validate(result)
                 answers.append(answer)
@@ -356,12 +359,13 @@ Be specific and cite sources."""
 
             # Ask agent to review with ResearchVerificationResult schema
             # Verification uses no tools - pure reasoning over provided output
-            async with self.agent_factory.create_agent(
+            result = await query(
+                self.config_factory,
+                verification_prompt,
                 model=self.verification_model,
                 output_format=get_output_format(ResearchVerificationResult),
                 allowed_tools=[],
-            ) as agent:
-                result = await agent.query(verification_prompt)
+            )
 
             # Parse structured verification result
             verification = ResearchVerificationResult.model_validate(result)

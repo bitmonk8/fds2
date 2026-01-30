@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from .agent import AgentFactory
+from .agent import AgentConfigFactory
 from .documents import (
     DocumentType,
     cleanup_all_documents,
@@ -83,7 +83,7 @@ class TaskFactory(Protocol):
         state: EpicState,
         task: Task,
         project_root: Path,
-        agent_factory: AgentFactory,
+        config_factory: AgentConfigFactory,
         emitter: EventEmitter,
     ) -> BaseTask: ...
 
@@ -92,22 +92,22 @@ def default_task_factory(
     state: EpicState,
     task: Task,
     project_root: Path,
-    agent_factory: AgentFactory,
+    config_factory: AgentConfigFactory,
     emitter: EventEmitter,
 ) -> BaseTask:
     """Default factory - creates real task instances."""
     if task.type == TaskType.EXPLORE:
-        return ExploreTask(state, task, project_root, agent_factory, emitter)
+        return ExploreTask(state, task, project_root, config_factory, emitter)
     elif task.type == TaskType.RESEARCH:
-        return ResearchTask(state, task, project_root, agent_factory, emitter)
+        return ResearchTask(state, task, project_root, config_factory, emitter)
     elif task.type == TaskType.DESIGN:
-        return DesignTask(state, task, project_root, agent_factory, emitter)
+        return DesignTask(state, task, project_root, config_factory, emitter)
     elif task.type == TaskType.IMPLEMENTATION:
-        return ImplementationTask(state, task, project_root, agent_factory, emitter)
+        return ImplementationTask(state, task, project_root, config_factory, emitter)
     elif task.type == TaskType.PLAN:
-        return PlanTask(state, task, project_root, agent_factory, emitter)
+        return PlanTask(state, task, project_root, config_factory, emitter)
     elif task.type == TaskType.VERIFY:
-        return VerifyTask(state, task, project_root, agent_factory, emitter)
+        return VerifyTask(state, task, project_root, config_factory, emitter)
     else:
         raise OrchestratorError(f"Unknown task type: {task.type}")
 
@@ -120,7 +120,7 @@ class Orchestrator:
         project_root: Path,
         user_input_fn: Callable[[str], str],
         user_output_fn: Callable[[str], None],
-        agent_factory: AgentFactory,
+        config_factory: AgentConfigFactory,
         emitter: EventEmitter | None = None,
         task_factory: TaskFactory | None = None,
     ):
@@ -130,14 +130,14 @@ class Orchestrator:
             project_root: Project working directory
             user_input_fn: Callback for getting user input
             user_output_fn: Callback for showing output to user
-            agent_factory: Factory for creating agents (singleton from main())
+            config_factory: Factory for creating agents (singleton from main())
             emitter: Event emitter for TUI/logging
             task_factory: Optional custom task factory (for testing)
         """
         self.project_root = project_root
         self.user_input_fn = user_input_fn
         self.user_output_fn = user_output_fn
-        self.agent_factory = agent_factory
+        self.config_factory = config_factory
         self.emitter = emitter or LoggingEmitter()
         self._task_factory = task_factory or default_task_factory
         self._environment_verified = False
@@ -215,7 +215,7 @@ class Orchestrator:
         # Branch naming uses the shared factory (metrics accumulate automatically)
         self.emitter.activity_update("Creating branch...")
         branch_name = await suggest_branch_name(
-            problem_description or "epic", self.agent_factory, self.emitter
+            problem_description or "epic", self.config_factory, self.emitter
         )
         create_branch(branch_name, self.project_root, self.emitter)
         # Emit branch immediately so TUI shows it while problem summary generates
@@ -224,7 +224,7 @@ class Orchestrator:
         # Generate short problem summary for TUI display
         self.emitter.activity_update("Summarizing problem...")
         problem_summary = await summarize_problem_for_display(
-            problem_description or "Epic task", self.agent_factory, self.emitter
+            problem_description or "Epic task", self.config_factory, self.emitter
         )
 
         # Ensure .epic/.gitignore exists
@@ -237,7 +237,7 @@ class Orchestrator:
         # Configure factory for state persistence
         # state.agent_metrics IS factory.metrics (same object), so no data is lost
         # The callback enables real-time persistence after each agent query
-        self.agent_factory.configure_for_state(
+        self.config_factory.configure_for_state(
             state.agent_metrics,
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
@@ -259,7 +259,7 @@ class Orchestrator:
         # Configure factory to use state's persisted metrics
         # This replaces the fresh metrics from main() with the restored metrics
         # Callback enables real-time persistence after each agent query
-        self.agent_factory.configure_for_state(
+        self.config_factory.configure_for_state(
             state.agent_metrics,
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
@@ -271,7 +271,7 @@ class Orchestrator:
         # Generate short problem summary for TUI display
         self.emitter.activity_update("Resuming...")
         problem_summary = await summarize_problem_for_display(
-            problem_desc, self.agent_factory, self.emitter
+            problem_desc, self.config_factory, self.emitter
         )
 
         # Hydrate TUI with existing state before resuming
@@ -610,9 +610,9 @@ class Orchestrator:
 
     def _create_task_instance(self, state: EpicState, task: Task) -> BaseTask:
         """Create appropriate task instance based on task type."""
-        if self.agent_factory is None:
-            raise OrchestratorError("agent_factory not initialized - run() or resume() not called")
-        return self._task_factory(state, task, self.project_root, self.agent_factory, self.emitter)
+        if self.config_factory is None:
+            raise OrchestratorError("config_factory not initialized - run() or resume() not called")
+        return self._task_factory(state, task, self.project_root, self.config_factory, self.emitter)
 
     def _create_plan_sibling(
         self, state: EpicState, trigger_task: Task, trigger_reason: str

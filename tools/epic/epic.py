@@ -27,7 +27,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from epic.agent.events import AgentEvents
-from epic.agent.factory import AgentFactory
+from epic.agent.factory import AgentConfigFactory
 from epic.agent.metrics import AgentMetrics
 from epic.logging_setup import get_current_log_path, setup_logging
 from epic.state import CURRENT_SCHEMA_VERSION, REQUIREMENTS_PATH, EpicState, load_state
@@ -130,11 +130,11 @@ def main() -> int:
     # Create singleton instances (MUST be created here, nowhere else except tests)
     # AgentMetrics accumulates all token usage across the entire session.
     # AgentEvents starts with no receiver (silent); receiver set when TUI starts.
-    # AgentFactory uses the shared metrics and events.
+    # AgentConfigFactory uses the shared metrics and events.
     # EpicState is loaded (resume) or created with placeholders (new run).
     metrics = AgentMetrics()
     agent_events = AgentEvents()  # No receiver until TUI starts
-    factory = AgentFactory(
+    factory = AgentConfigFactory(
         project_root=PROJECT_ROOT,
         metrics=metrics,
         events=agent_events,
@@ -238,7 +238,7 @@ def main() -> int:
         is_resume=is_resume,
         state=state,
         requirements_doc_path=requirements_doc_path,
-        agent_factory=factory,
+        config_factory=factory,
         log_emitter=log_emitter,
     )
     app.run()

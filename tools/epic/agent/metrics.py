@@ -3,8 +3,6 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..model_config import get_model_family
-
 
 @dataclass
 class ModelMetrics:
@@ -47,11 +45,10 @@ class AgentMetrics:
     opus: ModelMetrics = field(default_factory=ModelMetrics)
 
     def _get_model_metrics(self, model: str) -> ModelMetrics:
-        """Get metrics for model using centralized model family lookup."""
-        family = get_model_family(model)
-        if family == "haiku":
+        """Get metrics bucket for a model family name."""
+        if model == "haiku":
             return self.haiku
-        elif family == "opus":
+        elif model == "opus":
             return self.opus
         else:
             return self.sonnet

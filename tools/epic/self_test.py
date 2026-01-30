@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
+from .agent import query
 from .schemas import get_output_format
 
 if TYPE_CHECKING:
-    from .agent.factory import AgentFactory
+    from .agent.factory import AgentConfigFactory
 
 logger = logging.getLogger("epic")
 
@@ -24,7 +25,7 @@ class SelfTestResult(BaseModel):
     status: Literal["ok"] = Field(description="Status indicator")
 
 
-async def run_self_test(factory: AgentFactory) -> bool:
+async def run_self_test(factory: AgentConfigFactory) -> bool:
     """Test each model with both two-query and single-query structured output.
 
     Logs results to log file. Returns True if all tests pass.
@@ -37,12 +38,13 @@ async def run_self_test(factory: AgentFactory) -> bool:
             mode = "two-query" if two_query else "single-query"
             start = time.time()
             try:
-                async with factory.create_agent(
+                result = await query(
+                    factory,
+                    "Respond with status ok.",
                     model=model,
                     output_format=output_format,
                     two_query=two_query,
-                ) as agent:
-                    result = await agent.query("Respond with status ok.")
+                )
 
                 parsed = SelfTestResult.model_validate(result)
                 elapsed_ms = int((time.time() - start) * 1000)

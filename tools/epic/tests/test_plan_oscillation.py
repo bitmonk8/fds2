@@ -39,14 +39,14 @@ def create_plan_task_for_testing(
     state = make_state({"root": root, "plan-task": plan}, "root")
 
     # Create mock dependencies
-    mock_agent_factory = MagicMock()
+    mock_config_factory = MagicMock()
     mock_emitter = MagicMock()
 
     return PlanTask(
         state=state,
         task=plan,
         project_root=Path("/tmp"),
-        agent_factory=mock_agent_factory,
+        config_factory=mock_config_factory,
         emitter=mock_emitter,
     )
 

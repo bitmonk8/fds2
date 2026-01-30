@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
+from ..agent import query
 from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
 from ..schemas import get_output_format
@@ -223,12 +224,13 @@ IMPORTANT:
 
 Begin refined design now."""
 
-        async with self.agent_factory.create_agent(
+        result = await query(
+            self.config_factory,
+            prompt,
             model="opus",  # Design always uses opus
             output_format=self._get_output_format(),
             allowed_tools=[],  # No tools for design
-        ) as agent:
-            result = await agent.query(prompt)
+        )
 
         # Emit and write updated design
         self.emitter.structured_output(self._get_output_type(), result)

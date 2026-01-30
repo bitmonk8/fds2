@@ -33,6 +33,14 @@ please test --list    # List available test suites
 
 Tests are located in `tools/epic/tests/`. Add new tests as `test_*.py` files.
 
+**Self-test** (requires API keys, makes real agent calls):
+
+```bash
+epic --selftest       # Tests structured output extraction for all models (haiku, sonnet, opus) × (two-query, single-query)
+```
+
+This verifies that the agent query pipeline works end-to-end. Runs 6 minimal queries and reports PASS/FAIL per combination. Use after changing `agent/agent.py`, `agent/factory.py`, or extraction logic.
+
 **Test code quality**: Test code follows the same Ruff and Mypy rules as production code. No relaxed settings for tests.
 
 **Test constraints**: Tests must not:
@@ -60,7 +68,7 @@ When adding new code, prefer explicit type annotations. Use runtime checks for N
 The following types MUST only be instantiated in `epic.py:main()`:
 - `AgentMetrics` - accumulates token usage across the entire session
 - `AgentEvents` - forwards agent events to the TUI/logging
-- `AgentFactory` - creates agents with shared metrics and events
+- `AgentConfigFactory` - creates agent configs with shared metrics and events
 - `EpicState` - the task tree and session state
 
 **The only exception is test code**, which may create its own instances for isolation.
@@ -70,7 +78,7 @@ This is a mandatory architectural constraint, not a recommendation. Rationale:
 - Ensures consistent event forwarding throughout the session
 - Avoids double-counting tokens across pre-TUI and TUI phases
 
-All other modules must receive these as parameters (dependency injection). If you need to use an agent, accept `AgentFactory` as a parameter rather than creating one.
+All other modules must receive these as parameters (dependency injection). If you need to make agent queries, accept `AgentConfigFactory` as a parameter and call `query(config_factory, ...)` from `epic.agent`.
 
 For `EpicState`:
 - Resume mode: load via `load_state()` in main()

@@ -9,7 +9,7 @@ from epic.state import EpicState, Task, TaskStatus, TaskType
 from epic.tasks.base import BaseTask, TaskExecutionResult
 
 if TYPE_CHECKING:
-    from epic.agent import AgentFactory
+    from epic.agent import AgentConfigFactory
     from epic.event_emitter import EventEmitter
 
 
@@ -21,11 +21,11 @@ class StubTask(BaseTask):
         state: EpicState,
         task: Task,
         project_root: Path,
-        agent_factory: AgentFactory,
+        config_factory: AgentConfigFactory,
         emitter: EventEmitter,
         result: TaskExecutionResult,
     ):
-        super().__init__(state, task, project_root, agent_factory, emitter)
+        super().__init__(state, task, project_root, config_factory, emitter)
         self._result = result
         self.execute_called = False
 
@@ -145,7 +145,7 @@ class StubTaskFactory:
         state: EpicState,
         task: Task,
         project_root: Any,
-        agent_factory: Any,
+        config_factory: Any,
         emitter: Any,
     ) -> StubTask:
         # Priority: task ID > task type > default
@@ -154,7 +154,7 @@ class StubTaskFactory:
             or self._results_by_type.get(task.type)
             or self._default_result
         )
-        stub = StubTask(state, task, project_root, agent_factory, emitter, result)
+        stub = StubTask(state, task, project_root, config_factory, emitter, result)
 
         # Track for assertions
         self._created_tasks.append(stub)

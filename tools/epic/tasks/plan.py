@@ -33,6 +33,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
+from ..agent import query
 from ..documents import (
     get_global_documents,
     integrate_all_new_findings,
@@ -854,12 +855,13 @@ class PlanTask(BaseTask):
             prompt = self._build_verification_prompt(plan_output, context)
 
             # Independent Opus review with structured output (no tools - pure reasoning)
-            async with self.agent_factory.create_agent(
+            result = await query(
+                self.config_factory,
+                prompt,
                 model="opus",
                 allowed_tools=[],
                 output_format=get_output_format(VerificationResult),
-            ) as agent:
-                result = await agent.query(prompt)
+            )
 
             # Parse structured verification result
             verification = VerificationResult.model_validate(result)
@@ -936,12 +938,13 @@ class PlanTask(BaseTask):
             prompt = PLAN_GRANULARITY_CHECK.format(plan=filtered_plan.model_dump_json(indent=2))
 
             # Use opus for granularity check - needs reasoning about coupling
-            async with self.agent_factory.create_agent(
+            result = await query(
+                self.config_factory,
+                prompt,
                 model="opus",
                 allowed_tools=[],
                 output_format=get_output_format(GranularityCheckResult),
-            ) as agent:
-                result = await agent.query(prompt)
+            )
 
             # Parse structured result
             check_result = GranularityCheckResult.model_validate(result)
@@ -1031,12 +1034,13 @@ class PlanTask(BaseTask):
         prompt = self._build_planner_prompt(context)
 
         # No tools - PLAN tasks reason over provided context only
-        async with self.agent_factory.create_agent(
+        structured_output = await query(
+            self.config_factory,
+            prompt,
             model="opus",
             output_format=get_output_format(PlannerOutput),
             allowed_tools=[],
-        ) as agent:
-            structured_output = await agent.query(prompt)
+        )
 
         if not structured_output:
             raise PlanTaskError("Planner did not return structured output")

@@ -9,11 +9,12 @@ The SDK handles JSON formatting - prompts should NOT include format instructions
 Usage:
     from epic.schemas import FindingsOutput, get_output_format
 
-    async with factory.create_agent(
+    result = await query(
+        config_factory,
+        prompt,
         model="sonnet",
         output_format=get_output_format(FindingsOutput),
-    ) as agent:
-        result = await agent.query(prompt)
+    )
 
     findings = FindingsOutput.model_validate(result)
     content = findings.format_as_document()
