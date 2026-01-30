@@ -1,16 +1,25 @@
-"""One-shot query function for Claude Agent SDK.
+"""One-shot query functions for Claude Agent SDK.
 
 Cost optimization is more important than wall-clock optimization.
 
-Structured output uses a two-query split: the primary query runs the
-expensive model (sonnet/opus) for prose and tool use, then a cheap haiku
-extraction query converts prose to structured JSON. This matters because
-StructuredOutput fails ~10% of the time. With single-query, a failure
-means re-running the entire expensive query — paying double for the model
-AND re-executing mutating tool calls (file writes, git operations), which
-is fragile and potentially incorrect. With two-query, a failure only
-re-runs the cheap haiku extraction, with no side effects repeated. This is
-both cheaper and more correct.
+Two entry points:
+
+  query() — For queries that may use tools or have side effects.
+    Uses a two-query split: the primary query runs the expensive model
+    (sonnet/opus) for prose and tool use, then a cheap haiku extraction
+    query converts prose to structured JSON. This matters because
+    StructuredOutput fails ~10% of the time. With a single query, a
+    failure means re-running the entire expensive query — paying double
+    for the model AND re-executing mutating tool calls (file writes, git
+    operations), which is fragile and potentially incorrect. With
+    two-query, a failure only re-runs the cheap haiku extraction, with
+    no side effects repeated. This is both cheaper and more correct.
+
+  simple_query() — For cheap, side-effect-free analytical queries.
+    Uses haiku with single-query mode (output_format on the primary
+    client). No tool support. Appropriate when the query has no side
+    effects, so retrying the primary query on StructuredOutput failure
+    is safe and cheaper than a two-query round-trip.
 """
 
 import asyncio
@@ -30,6 +39,7 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
+from ..schemas import schema_to_prose
 from .config import AgentConfig
 
 if TYPE_CHECKING:
@@ -72,13 +82,15 @@ async def query(
     permission_mode: str | None = None,
     allowed_tools: list[str] | None = None,
     mcp_servers: dict[str, dict[str, Any]] | None = None,
-    two_query: bool | None = None,
 ) -> dict[str, Any]:
     """Send a one-shot query and receive structured JSON response.
 
-    Builds an AgentConfig from the factory with per-call overrides, then
-    connects to Claude, sends the prompt, extracts structured output,
-    records metrics, and disconnects. All in one call.
+    Always uses two-query mode: the primary model generates prose (with
+    schema-aware prompt augmentation), then a cheap haiku extraction query
+    converts the prose to structured JSON. This is safer for queries with
+    side effects because extraction retries don't re-run the primary query.
+
+    For cheap, side-effect-free queries, use simple_query() instead.
 
     Args:
         config_factory: Factory holding shared defaults (project root, metrics, events)
@@ -90,7 +102,6 @@ async def query(
         permission_mode: Override permission mode
         allowed_tools: Override allowed tools
         mcp_servers: MCP server configurations
-        two_query: Override two-query mode (True=extraction query, False=primary output_format)
 
     Returns:
         Parsed JSON object matching the configured schema
@@ -106,35 +117,84 @@ async def query(
         permission_mode=permission_mode,
         allowed_tools=allowed_tools,
         mcp_servers=mcp_servers,
-        two_query=two_query,
     )
-    return await _query_with_config(config, prompt)
+    return await _query_two_query(config, prompt)
 
 
-async def _query_with_config(config: AgentConfig, prompt: str) -> dict[str, Any]:
-    """Execute a query with a fully-built AgentConfig."""
+async def simple_query(
+    config_factory: "AgentConfigFactory",
+    prompt: str,
+    *,
+    output_format: dict[str, Any],
+) -> dict[str, Any]:
+    """Send a cheap, side-effect-free query and receive structured JSON response.
+
+    Uses haiku with single-query mode (output_format on the primary client).
+    No tool support. Appropriate for analytical/extraction queries where
+    retrying the primary query on StructuredOutput failure is safe.
+
+    For queries with tools or side effects, use query() instead.
+
+    Args:
+        config_factory: Factory holding shared defaults (project root, metrics, events)
+        prompt: The message to send to Claude
+        output_format: Structured output format (required).
+                       Use get_output_format(SomeModel) from schemas.py.
+
+    Returns:
+        Parsed JSON object matching the configured schema
+
+    Raises:
+        ValueError: If no output_format configured
+        RuntimeError: If structured output extraction fails
+        AgentFatalError: On fatal errors
+    """
+    config = config_factory.create_config(
+        output_format=output_format,
+        model="haiku",
+        allowed_tools=[],
+        two_query=False,
+    )
+    return await _query_single_query(config, prompt)
+
+
+async def _query_two_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
+    """Execute a query using two-query mode: primary prose + haiku extraction."""
     if not config.output_format:
         raise ValueError("Agent requires output_format. All agents use structured output.")
 
     client = await _connect(config)
     try:
-        if config.two_query:
-            result_text, _ = await _execute_with_metrics(client, config, prompt)
-            return await _extract_structured_output(config, result_text)
-        else:
-            result_text, structured, _ = await _execute_with_metrics_structured(
-                client, config, prompt
+        augmented = prompt + "\n\n" + schema_to_prose(config.output_format)
+        result_text, _ = await _execute_with_metrics(client, config, augmented)
+        return await _extract_structured_output(config, result_text)
+    finally:
+        try:
+            await _disconnect(config, client)
+        except BaseException as e:
+            config.events.log_message(
+                "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
-            if structured:
-                return structured
-            parsed = _try_parse_json_fallback(config, result_text)
-            if parsed:
-                return parsed
-            raise RuntimeError(
-                f"Single-query structured output failed. "
-                f"No structured_output on ResultMessage, fallback parse failed. "
-                f"Raw text ({len(result_text)} chars): {result_text[:200]!r}"
-            )
+
+
+async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
+    """Execute a query using single-query mode: output_format on primary client."""
+    if not config.output_format:
+        raise ValueError("Agent requires output_format. All agents use structured output.")
+
+    client = await _connect(config)
+    try:
+        result_text, structured, _ = await _execute_with_metrics_structured(client, config, prompt)
+        if structured:
+            return structured
+        parsed = _try_parse_json_fallback(config, result_text)
+        if parsed:
+            return parsed
+        raise RuntimeError(
+            f"Single-query structured output failed. "
+            f"No structured_output on ResultMessage, fallback parse failed. "
+            f"Raw text ({len(result_text)} chars): {result_text[:200]!r}"
+        )
     finally:
         try:
             await _disconnect(config, client)
@@ -236,11 +296,12 @@ async def _extract_structured_output(config: AgentConfig, prose_text: str) -> di
     extraction_prompt = (
         "Extract information from the text below and return it as StructuredOutput "
         "matching the required output format.\n"
-        "Populate each field with concrete values from the text. "
-        "If a field's value is not in the text, use a sensible default value.\n"
+        "Extract field values verbatim from the text. "
+        "Every field in the schema is addressed in the text.\n"
         "Do NOT return the schema definition — return actual data.\n"
-        "\n---\n"
-        f"{prose_text}"
+        "\n=== TEXT START ===\n"
+        f"{prose_text}\n"
+        "=== TEXT END ==="
     )
 
     last_error: Exception | None = None

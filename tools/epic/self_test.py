@@ -1,4 +1,4 @@
-"""Startup self-test: verify all models can produce structured output."""
+"""Startup self-test: verify all query paths can produce structured output."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
-from .agent import query
+from .agent import query, simple_query
 from .schemas import get_output_format
 
 if TYPE_CHECKING:
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("epic")
 
-MODELS = ["haiku", "sonnet", "opus"]
+QUERY_MODELS = ["haiku", "sonnet", "opus"]
 
 
 class SelfTestResult(BaseModel):
@@ -25,46 +25,127 @@ class SelfTestResult(BaseModel):
     status: Literal["ok"] = Field(description="Status indicator")
 
 
+class ConversationSelfTest(BaseModel):
+    """Conversational schema for self-test: simulates interactive requirements capture."""
+
+    ready_to_finalize: bool = Field(description="True when ready to generate document")
+    message: str | None = Field(default=None, description="Question for the user")
+
+
 async def run_self_test(factory: AgentConfigFactory) -> bool:
-    """Test each model with both two-query and single-query structured output.
+    """Test query() and simple_query() structured output paths.
+
+    Tests:
+    - query() (two-query) with each model: haiku, sonnet, opus
+    - simple_query() (single-query, haiku)
+    - query() conversational scenario with sonnet
 
     Logs results to log file. Returns True if all tests pass.
     """
     output_format = get_output_format(SelfTestResult)
     all_passed = True
 
-    for model in MODELS:
-        for two_query in [True, False]:
-            mode = "two-query" if two_query else "single-query"
-            start = time.time()
-            try:
-                result = await query(
-                    factory,
-                    "Respond with status ok.",
-                    model=model,
-                    output_format=output_format,
-                    two_query=two_query,
-                )
+    # Test query() (two-query) for each model
+    for model in QUERY_MODELS:
+        start = time.time()
+        try:
+            result = await query(
+                factory,
+                "Respond with status ok.",
+                model=model,
+                output_format=output_format,
+            )
 
-                parsed = SelfTestResult.model_validate(result)
-                elapsed_ms = int((time.time() - start) * 1000)
-                logger.info(
-                    "self-test %s [%s]: PASS (%dms, status=%s)",
-                    model,
-                    mode,
-                    elapsed_ms,
-                    parsed.status,
-                )
+            parsed = SelfTestResult.model_validate(result)
+            elapsed_ms = int((time.time() - start) * 1000)
+            logger.info(
+                "self-test %s [query]: PASS (%dms, status=%s)",
+                model,
+                elapsed_ms,
+                parsed.status,
+            )
 
-            except Exception as e:
-                elapsed_ms = int((time.time() - start) * 1000)
-                logger.error(
-                    "self-test %s [%s]: FAIL (%dms): %s",
-                    model,
-                    mode,
-                    elapsed_ms,
-                    e,
-                )
-                all_passed = False
+        except Exception as e:
+            elapsed_ms = int((time.time() - start) * 1000)
+            logger.error(
+                "self-test %s [query]: FAIL (%dms): %s",
+                model,
+                elapsed_ms,
+                e,
+            )
+            all_passed = False
+
+    # Test simple_query() (single-query, haiku)
+    start = time.time()
+    try:
+        result = await simple_query(
+            factory,
+            "Respond with status ok.",
+            output_format=output_format,
+        )
+
+        parsed = SelfTestResult.model_validate(result)
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.info(
+            "self-test haiku [simple_query]: PASS (%dms, status=%s)",
+            elapsed_ms,
+            parsed.status,
+        )
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error(
+            "self-test haiku [simple_query]: FAIL (%dms): %s",
+            elapsed_ms,
+            e,
+        )
+        all_passed = False
+
+    # Conversational two-query test: simulates interactive requirements capture
+    conversational_format = get_output_format(ConversationSelfTest)
+    conversational_prompt = (
+        "You are greeting a user who wants help with a software task. "
+        "Ask them what they want to accomplish. "
+        "You are NOT ready to finalize yet."
+    )
+
+    start = time.time()
+    try:
+        result = await query(
+            factory,
+            conversational_prompt,
+            model="sonnet",
+            output_format=conversational_format,
+        )
+        conv = ConversationSelfTest.model_validate(result)
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        if conv.ready_to_finalize:
+            logger.error(
+                "self-test sonnet [conversational]: FAIL (%dms): ready_to_finalize should be False",
+                elapsed_ms,
+            )
+            all_passed = False
+        elif not conv.message:
+            logger.error(
+                "self-test sonnet [conversational]: FAIL (%dms): message should be non-empty",
+                elapsed_ms,
+            )
+            all_passed = False
+        else:
+            logger.info(
+                "self-test sonnet [conversational]: PASS (%dms, message=%s)",
+                elapsed_ms,
+                conv.message[:60],
+            )
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error(
+            "self-test sonnet [conversational]: FAIL (%dms): %s",
+            elapsed_ms,
+            e,
+        )
+        all_passed = False
 
     return all_passed

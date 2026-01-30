@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
-from .agent import AgentConfigFactory, query
+from .agent import AgentConfigFactory, simple_query
 from .schemas import get_output_format
 
 # --- Schemas (single-use, co-located) ---
@@ -125,10 +125,9 @@ async def summarize_problem_for_display(
 
     prompt = PROBLEM_SUMMARY.format(problem_description=description)
 
-    result = await query(
+    result = await simple_query(
         agent_factory,
         prompt,
-        model="haiku",
         output_format=get_output_format(ProblemSummary),
     )
 
@@ -152,10 +151,9 @@ async def suggest_branch_name(
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
 
-    result = await query(
+    result = await simple_query(
         agent_factory,
         prompt,
-        model="haiku",
         output_format=get_output_format(BranchName),
     )
 

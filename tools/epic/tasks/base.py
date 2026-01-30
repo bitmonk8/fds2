@@ -164,9 +164,8 @@ Do not flag stylistic issues or add new information."""
             result = await query(
                 self.config_factory,
                 prompt,
-                model="haiku",
+                model="sonnet",
                 output_format=get_output_format(DocumentUpdate),
-                allowed_tools=[],
             )
 
             update = DocumentUpdate.model_validate(result)

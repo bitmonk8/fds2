@@ -1,14 +1,15 @@
-"""Agent module - one-shot query function with config factory.
+"""Agent module - query functions with config factory.
 
 Public API:
-    query - One-shot query function (connect, query, extract, disconnect)
+    query - Two-query function for queries with tools/side effects
+    simple_query - Single-query function for cheap analytical queries
     AgentConfigFactory - Builds AgentConfig with shared defaults
     AgentConfig - Configuration dataclass
     AgentMetrics - Token/cost tracking
     AgentEvents - Event delegation
 """
 
-from .agent import AgentFatalError, query
+from .agent import AgentFatalError, query, simple_query
 from .config import AgentConfig
 from .events import AgentEvents
 from .factory import AgentConfigFactory
@@ -21,4 +22,5 @@ __all__ = [
     "AgentFatalError",
     "AgentMetrics",
     "query",
+    "simple_query",
 ]

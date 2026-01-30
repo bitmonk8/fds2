@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
-from .agent import query
+from .agent import simple_query
 from .schemas import get_output_format
 from .state import EPIC_DIR, REQUIREMENTS_PATH
 
@@ -129,12 +129,10 @@ DOCUMENT:
 ```"""
 
     try:
-        result = await query(
+        result = await simple_query(
             factory,
             prompt,
-            model="haiku",
             output_format=get_output_format(SemanticValidationResult),
-            allowed_tools=[],
         )
         validation = SemanticValidationResult.model_validate(result)
         return validation.valid, validation.reason

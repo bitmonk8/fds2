@@ -11,7 +11,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from ..agent import query
+from ..agent import query, simple_query
 from ..documents import DocumentType, read_document, write_document
 from ..schemas import get_output_format
 from ..state import TaskStatus
@@ -359,12 +359,10 @@ Be specific and cite sources."""
 
             # Ask agent to review with ResearchVerificationResult schema
             # Verification uses no tools - pure reasoning over provided output
-            result = await query(
+            result = await simple_query(
                 self.config_factory,
                 verification_prompt,
-                model=self.verification_model,
                 output_format=get_output_format(ResearchVerificationResult),
-                allowed_tools=[],
             )
 
             # Parse structured verification result

@@ -112,7 +112,7 @@ class AgentConfigFactory:
             permission_mode: Override permission mode
             allowed_tools: Override allowed tools
             mcp_servers: MCP server configurations
-            two_query: Override two-query mode (True=extraction query, False=primary output_format)
+            two_query: Internal: override two-query mode. Used by simple_query().
 
         Returns:
             Configured AgentConfig ready for query()

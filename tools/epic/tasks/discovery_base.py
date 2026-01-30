@@ -277,7 +277,6 @@ class DiscoveryTask(BaseTask):
                 verification_prompt,
                 model=self.verification_model,
                 output_format=get_output_format(VerificationResult),
-                allowed_tools=[],
             )
 
             # Parse structured verification result

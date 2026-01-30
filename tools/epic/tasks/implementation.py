@@ -8,7 +8,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from ..agent import query
+from ..agent import query, simple_query
 from ..documents import (
     DocumentType,
     write_document,
@@ -750,12 +750,10 @@ Return only the excerpts that are directly relevant to this specific task.
 Omit anything about other tasks, broader project goals, or unrelated findings.
 If nothing is relevant, return an empty summary."""
 
-        result = await query(
+        result = await simple_query(
             self.config_factory,
             filter_prompt,
-            model="haiku",
             output_format=get_output_format(FilteredContext),
-            allowed_tools=[],
         )
 
         filtered = FilteredContext.model_validate(result)
@@ -1194,9 +1192,8 @@ Generate a commit message following conventional commit format:
         result = await query(
             self.config_factory,
             prompt,
-            model="haiku",
+            model="sonnet",
             output_format=get_output_format(CommitMessage),
-            allowed_tools=[],
         )
 
         commit = CommitMessage.model_validate(result)
