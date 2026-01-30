@@ -51,7 +51,11 @@ def schema_to_prose(output_format: dict[str, object]) -> str:
         type_str = _describe_type(prop, name in required, defs)
         lines.append(f"- {name}: {desc} ({type_str})")
 
-    header = "Your response must clearly address each of these points as natural prose (not JSON):"
+    header = (
+        "IMPORTANT: Your ENTIRE response must be structured as labeled fields.\n"
+        "Use the exact format '**field_name:** value' for each field.\n"
+        "Do NOT write any content before the labeled fields — put everything inside them:"
+    )
     return header + "\n" + "\n".join(lines)
 
 

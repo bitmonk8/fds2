@@ -272,6 +272,7 @@ async def _create_extraction_client(config: AgentConfig) -> ClaudeSDKClient:
         "system_prompt": (
             "You are an extraction assistant. "
             "Extract data from the user's text and immediately call the StructuredOutput tool. "
+            "Copy field values verbatim from the source text. Never paraphrase, interpret, or generate your own content. "
             "Do not generate prose or explanations."
         ),
         "model": "haiku",
@@ -296,8 +297,10 @@ async def _extract_structured_output(config: AgentConfig, prose_text: str) -> di
     extraction_prompt = (
         "Extract information from the text below and return it as StructuredOutput "
         "matching the required output format.\n"
-        "Extract field values verbatim from the text. "
-        "Every field in the schema is addressed in the text.\n"
+        "IMPORTANT: Copy field values word-for-word from the source text. "
+        "Do NOT paraphrase, summarize, or generate new content.\n"
+        "Fields are labeled in the text as '**field_name:** value'. "
+        "For text fields, include the COMPLETE value — do not truncate.\n"
         "Do NOT return the schema definition — return actual data.\n"
         "\n=== TEXT START ===\n"
         f"{prose_text}\n"

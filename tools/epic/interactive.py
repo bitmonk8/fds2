@@ -26,7 +26,9 @@ class ConversationState(BaseModel):
     """State of interactive requirements capture conversation."""
 
     ready_to_finalize: bool = Field(description="True when ready to generate document")
-    message: str | None = Field(default=None, description="Question for the user")
+    message: str | None = Field(
+        default=None, description="The agent's complete response to display to the user"
+    )
 
 
 class DocumentGeneration(BaseModel):
