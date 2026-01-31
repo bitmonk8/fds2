@@ -47,7 +47,7 @@ class TestDepthFirstExecution:
 
         # Tree: root -> [a, b, c]
         root = make_task("root", TaskType.GROUP, None, ["a", "b", "c"], TaskStatus.RUNNING)
-        a = make_task("a", TaskType.EXPLORE, "root")
+        a = make_task("a", TaskType.RESEARCH, "root")
         b = make_task("b", TaskType.RESEARCH, "root")
         c = make_task("c", TaskType.DESIGN, "root")
 
@@ -66,7 +66,7 @@ class TestDepthFirstExecution:
 
         # Tree: root -> [a -> [a1, a2], b]
         root = make_task("root", TaskType.GROUP, None, ["a", "b"], TaskStatus.RUNNING)
-        a = make_task("a", TaskType.EXPLORE, "root", ["a1", "a2"])
+        a = make_task("a", TaskType.RESEARCH, "root", ["a1", "a2"])
         a1 = make_task("a1", TaskType.RESEARCH, "a")
         a2 = make_task("a2", TaskType.DESIGN, "a")
         b = make_task("b", TaskType.PLAN, "root")
@@ -90,7 +90,7 @@ class TestGroupTaskCompletion:
 
         # Tree: root -> [child1, child2]
         root = make_task("root", TaskType.GROUP, None, ["child1", "child2"], TaskStatus.PENDING)
-        child1 = make_task("child1", TaskType.EXPLORE, "root")
+        child1 = make_task("child1", TaskType.RESEARCH, "root")
         child2 = make_task("child2", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "child1": child1, "child2": child2}, "root")
@@ -114,7 +114,7 @@ class TestGroupTaskCompletion:
         # Tree: root -> [group1 -> [task1]]
         root = make_task("root", TaskType.GROUP, None, ["group1"], TaskStatus.PENDING)
         group1 = make_task("group1", TaskType.GROUP, "root", ["task1"], TaskStatus.PENDING)
-        task1 = make_task("task1", TaskType.EXPLORE, "group1")
+        task1 = make_task("task1", TaskType.RESEARCH, "group1")
 
         state = make_state({"root": root, "group1": group1, "task1": task1}, "root")
 
@@ -161,17 +161,17 @@ class TestReplanTriggering:
         """Non-IMPLEMENTATION tasks don't auto-trigger PLAN tasks."""
         orchestrator, emitter, factory = orchestrator_setup
 
-        # Configure explore to produce findings
-        factory.set_type_result(TaskType.EXPLORE, StubTask.success_with_findings())
+        # Configure research to produce findings
+        factory.set_type_result(TaskType.RESEARCH, StubTask.success_with_findings())
 
-        # Tree: root -> [explore]
-        root = make_task("root", TaskType.GROUP, None, ["explore"], TaskStatus.RUNNING)
-        explore = make_task("explore", TaskType.EXPLORE, "root")
+        # Tree: root -> [research]
+        root = make_task("root", TaskType.GROUP, None, ["research"], TaskStatus.RUNNING)
+        research = make_task("research", TaskType.RESEARCH, "root")
 
-        state = make_state({"root": root, "explore": explore}, "root")
+        state = make_state({"root": root, "research": research}, "root")
 
         # Create NEW_FINDINGS.md
-        create_findings_file(project_root, state, explore)
+        create_findings_file(project_root, state, research)
 
         await orchestrator._run_from_state(state)
 
@@ -190,20 +190,20 @@ class TestFailureHandling:
         """Failed task without findings gets retried, then creates PLAN task for recovery."""
         orchestrator, _emitter, factory = orchestrator_setup
 
-        # Configure explore to fail
-        factory.set_type_result(TaskType.EXPLORE, StubTask.failure("Test failure"))
+        # Configure research to fail
+        factory.set_type_result(TaskType.RESEARCH, StubTask.failure("Test failure"))
 
-        # Tree: root -> [explore]
-        root = make_task("root", TaskType.GROUP, None, ["explore"], TaskStatus.RUNNING)
-        explore = make_task("explore", TaskType.EXPLORE, "root")
+        # Tree: root -> [targeted-research] (not named "research" to avoid initial-discovery fatal path)
+        root = make_task("root", TaskType.GROUP, None, ["targeted-research"], TaskStatus.RUNNING)
+        targeted = make_task("targeted-research", TaskType.RESEARCH, "root")
 
-        state = make_state({"root": root, "explore": explore}, "root")
+        state = make_state({"root": root, "targeted-research": targeted}, "root")
 
         # After MAX_TASK_RETRY, creates a PLAN task (default stub succeeds)
         await orchestrator._run_from_state(state)
 
         # Should have been attempted 3 times
-        assert factory.execution_order.count("explore") == 3
+        assert factory.execution_order.count("targeted-research") == 3
 
         # A PLAN task should have been created and executed
         plan_tasks = [t for t in state.tasks.values() if t.type == TaskType.PLAN]
@@ -217,24 +217,24 @@ class TestFailureHandling:
         """Failed task WITH findings triggers replan instead of retry."""
         orchestrator, emitter, factory = orchestrator_setup
 
-        # Configure explore to fail with findings
-        factory.set_type_result(TaskType.EXPLORE, StubTask.failure_with_findings("Test failure"))
+        # Configure research to fail with findings
+        factory.set_type_result(TaskType.RESEARCH, StubTask.failure_with_findings("Test failure"))
 
-        # Tree: root -> [explore]
-        root = make_task("root", TaskType.GROUP, None, ["explore"], TaskStatus.RUNNING)
-        explore = make_task("explore", TaskType.EXPLORE, "root")
+        # Tree: root -> [targeted-research] (not named "research" to avoid initial-discovery fatal path)
+        root = make_task("root", TaskType.GROUP, None, ["targeted-research"], TaskStatus.RUNNING)
+        targeted = make_task("targeted-research", TaskType.RESEARCH, "root")
 
-        state = make_state({"root": root, "explore": explore}, "root")
+        state = make_state({"root": root, "targeted-research": targeted}, "root")
 
         # Create NEW_FINDINGS.md so has_new_findings returns True
-        create_findings_file(project_root, state, explore, "Found something before failure")
+        create_findings_file(project_root, state, targeted, "Found something before failure")
 
         # Run orchestrator - it should complete without raising an error
         # (failed tasks are normal, replan handles recovery)
         await orchestrator._run_from_state(state)
 
         # Verify task is marked as failed
-        assert explore.status == TaskStatus.FAILED
+        assert targeted.status == TaskStatus.FAILED
 
         # Verify replan was triggered
         replan_events = emitter.get_events_of_type(ReplanStartedEvent)
@@ -253,7 +253,7 @@ class TestEventEmission:
         orchestrator, emitter, _factory = orchestrator_setup
 
         root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
-        task1 = make_task("task1", TaskType.EXPLORE, "root")
+        task1 = make_task("task1", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
 
@@ -262,7 +262,7 @@ class TestEventEmission:
         started_events = emitter.get_events_of_type(TaskStartedEvent)
         assert len(started_events) == 1
         assert started_events[0].task_id == "task1"
-        assert started_events[0].task_type == "EXPLORE"
+        assert started_events[0].task_type == "RESEARCH"
 
     @pytest.mark.asyncio
     async def test_task_completed_event_emitted(
@@ -272,7 +272,7 @@ class TestEventEmission:
         orchestrator, emitter, _factory = orchestrator_setup
 
         root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
-        task1 = make_task("task1", TaskType.EXPLORE, "root")
+        task1 = make_task("task1", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
 
@@ -295,7 +295,7 @@ class TestStateTransitions:
         orchestrator, _emitter, _factory = orchestrator_setup
 
         root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
-        task1 = make_task("task1", TaskType.EXPLORE, "root")
+        task1 = make_task("task1", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
 
@@ -315,10 +315,10 @@ class TestStateTransitions:
         orchestrator, _emitter, factory = orchestrator_setup
 
         # Configure to fail with findings (so it doesn't retry)
-        factory.set_type_result(TaskType.EXPLORE, StubTask.failure_with_findings())
+        factory.set_type_result(TaskType.RESEARCH, StubTask.failure_with_findings())
 
         root = make_task("root", TaskType.GROUP, None, ["task1"], TaskStatus.RUNNING)
-        task1 = make_task("task1", TaskType.EXPLORE, "root")
+        task1 = make_task("task1", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
 

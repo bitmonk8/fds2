@@ -29,13 +29,12 @@ Epic operationalizes this through:
 
 ### Task Types
 
-Six task types provide different execution behaviors:
+Five task types provide different execution behaviors:
 
 | Task Type | Purpose | Produces | Receives |
 |-----------|---------|----------|----------|
 | **Group** | Container for organizing child tasks | Nothing (never executes) | N/A |
-| **Explore** | Extract codebase information using Claude Code tools | `NEW_FINDINGS.md` | Requirements + ancestor docs |
-| **Research** | Two-phase external research: gap analysis then per-question agents | `NEW_FINDINGS.md` | Requirements + ancestor docs |
+| **Research** | Iterative discovery via question-answer-integrate loop. Handles both codebase exploration and external research. Uses `discovery_scope` to define what to investigate. | `NEW_FINDINGS.md` | Requirements + ancestor docs |
 | **Design** | Synthesize findings into implementation approach + identify knowledge gaps | `NEW_DESIGN.md` | Requirements + ancestor docs |
 | **Implementation** | Execute code changes | Git commit + optional `NEW_FINDINGS.md` | Requirements + ancestor docs |
 | **Plan** | Determine and modify task tree structure | Task tree modifications | Requirements + ALL docs (global visibility) |
@@ -50,8 +49,7 @@ Each task type uses specific Claude models optimized for its purpose:
 
 | Task Type | Execute | Verify | Rationale |
 |-----------|---------|--------|-----------|
-| Explore | Sonnet | Sonnet + Opus (completeness) | Efficient navigation, thorough completeness check |
-| Research | Sonnet | Sonnet | Gap analysis and per-question research |
+| Research | Sonnet (opus escalation on failure) | Internal review loop (opus) | Iterative discovery with built-in quality control |
 | Design | Opus | Opus | Strongest reasoning for architecture |
 | Implementation | Sonnet | Opus (triage + reviewers) | Cost-efficient coding, selective verification |
 | Plan | Opus | Structural + Opus | Cheap validation first, AI review second |
@@ -64,11 +62,12 @@ Each phase has specific tool access based on its purpose:
 
 | Task Type | Phase | Tools | Rationale |
 |-----------|-------|-------|-----------|
-| **Explore** | Execute | Read, Glob, Grep, LSP, Task | Codebase navigation |
-| **Explore** | Verify | None | Findings review + Opus completeness check |
-| **Research** | Gap Analysis | None | Identify blocking questions |
-| **Research** | Execute | Perplexity, WebSearch, WebFetch | Per-question research agents |
-| **Research** | Verify | None | Reasoning over findings |
+| **Research** | Initialize | None | Generate FINDINGS.md template |
+| **Research** | Generate Questions | None | Identify open questions from findings + requirements |
+| **Research** | Explore (per question) | Read, Glob, Grep, LSP, Task, WebSearch, WebFetch, Perplexity | Targeted investigation per question |
+| **Research** | Integrate (per answer) | Read, Edit | Merge answers into FINDINGS.md |
+| **Research** | Review | None | Opus reviews completeness, identifies corrections + gaps |
+| **Research** | Apply Corrections | Read, Edit | Fix structural/content issues in FINDINGS.md |
 | **Design** | Execute | None | Synthesize from provided context |
 | **Design** | Verify | None | Pure reasoning over design |
 | **Plan** | Execute | None | Reason over documents and tree |
@@ -120,7 +119,7 @@ Implementation tasks receive filtered context to prevent scope creep:
 ### Execution Model
 
 ```
-1. Initial plan: Explore → Research → Design → Plan (no implementation tasks)
+1. Initial plan: Research → Design → Plan (no implementation tasks)
 2. Execute tasks sequentially (depth-first tree traversal)
 3. Discovery tasks complete → Plan task creates implementation tasks
 4. Implementation task produces findings → Orchestrator creates Plan task as sibling
@@ -131,11 +130,11 @@ Implementation tasks receive filtered context to prevent scope creep:
 **Why iterative**: Mirrors human workflow. Exploration reveals constraints affecting design. Implementation reveals wrong assumptions. The system adapts rather than failing repeatedly at the wrong level.
 
 **PLAN task triggers**:
-- **Initial startup**: After discovery sequence (Explore, Research, Design)
+- **Initial startup**: After discovery sequence (Research, Design)
 - **Implementation findings**: When an implementation task produces `NEW_FINDINGS.md`
 - **Created by PLAN**: A PLAN task can create child or sibling PLAN tasks
 
-**Discovery sequence rule**: When a PLAN task creates a sequence of consecutive discovery tasks (Explore, Research, Design), it must insert a PLAN task immediately after that sequence.
+**Discovery sequence rule**: When a PLAN task creates a sequence of consecutive discovery tasks (Research, Design), it must insert a PLAN task immediately after that sequence.
 
 ### PLAN Tasks
 
@@ -160,15 +159,13 @@ PLAN tasks are first-class tasks that manage task tree modifications with indepe
 ```python
 {
     "assessment": "Summary of current state and what needs to happen",
-    "scope": "task-id or 'root'",    # Where modifications apply
-    "modifications": {
-        "add_tasks": [...],          # New tasks to create (any type including PLAN)
-        "remove_tasks": [...],       # Task IDs to remove
-        "modify_tasks": [...]        # Existing tasks to update
-    },
+    "scope": "task-id",              # Parent task whose children are being planned
+    "planned_children": [...],       # Desired state of all children under scope
     "rationale": "Why these changes"
 }
 ```
+
+The planner outputs the desired state of children under the scope task. The system computes a diff (adds, removes, modifications) from the current state, matching tasks by `name` as stable identifier.
 
 **Verification**: Two-stage verification:
 
@@ -190,7 +187,7 @@ The AI verifier receives discovery documents (findings, design) alongside the pl
 
 **Retry mechanism**: On verification failure, the rejected plan and rejection reason are fed back to the planner for retry. Maximum 10 attempts. Epic fails if all attempts exhausted.
 
-**Design-before-implementation constraint**: Implementation tasks can only be added after at least one Design task completes. This enforces the flow: EXPLORE/RESEARCH → DESIGN → IMPLEMENTATION.
+**Design-before-implementation constraint**: Implementation tasks can only be added after at least one Design task completes. This enforces the flow: RESEARCH → DESIGN → IMPLEMENTATION.
 
 **Convergence controls**:
 
@@ -214,11 +211,9 @@ project/
     ├── local/                    # Gitignored (cache, temp files)
     ├── state.json                # Task tree and execution state
     └── root/
-        ├── FINDINGS.md           # Root-level exploration findings
+        ├── FINDINGS.md           # Root-level findings
         ├── DESIGN.md             # Root-level design decisions
-        ├── explore-codebase/     # Task directories use semantic names
-        │   └── FINDINGS.md
-        ├── research-external/
+        ├── research/             # Task directories use semantic names
         │   └── FINDINGS.md
         └── implement-feature/
             ├── DESIGN.md         # Subtask-specific design
@@ -235,7 +230,7 @@ project/
 
 | Document | Lifetime | Producer | Purpose |
 |----------|----------|----------|---------|
-| `NEW_FINDINGS.md` | Temporary | Explore, Research, Implementation | Raw discoveries from task execution |
+| `NEW_FINDINGS.md` | Temporary | Research, Implementation | Raw discoveries from task execution |
 | `NEW_DESIGN.md` | Temporary | Design | Raw design output |
 | `FINDINGS.md` | Permanent | PLAN task (integration) | Accumulated findings for task subtree |
 | `DESIGN.md` | Permanent | PLAN task (integration) | Accumulated design decisions |
@@ -266,8 +261,8 @@ visible_tasks = [task] + state.get_ancestors(task)
 **Example**: Given this task tree:
 ```
 Root (DESIGN)
-├── Explore-1 (COMPLETED) → has FINDINGS.md
 ├── Research-1 (COMPLETED) → has FINDINGS.md
+├── Research-2 (COMPLETED) → has FINDINGS.md
 └── Subtask-A (DESIGN)
     ├── Design-A1 (COMPLETED) → has DESIGN.md
     └── Impl-A1 (RUNNING)
@@ -277,10 +272,10 @@ What `Impl-A1` sees:
 - ✓ Own documents (currently empty)
 - ✓ `Subtask-A/DESIGN.md` (parent)
 - ✓ `Root/DESIGN.md` (grandparent, if exists)
-- ✗ `Explore-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
 - ✗ `Research-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
+- ✗ `Research-2/FINDINGS.md` (sibling of Subtask-A, not ancestor)
 
-**Implication**: Explore and Research findings must be synthesized into parent Design documents to be visible to implementation tasks. The PLAN task handles this integration.
+**Implication**: Research findings must be synthesized into parent Design documents to be visible to implementation tasks. The PLAN task handles this integration.
 
 **Why this constraint**: Siblings may contain contradictory or superseded information. The design phase synthesizes findings into a coherent approach. Implementation tasks need the synthesized design, not raw exploration data.
 
@@ -300,8 +295,7 @@ All tasks are verified before completion:
 
 | Task Type | Verification |
 |-----------|--------------|
-| Explore | Sonnet review + Opus completeness check (are all requirements covered?) |
-| Research | Sonnet review: Is information relevant? Sufficient? |
+| Research | Internal iterative review: Opus reviews completeness, identifies corrections and gaps |
 | Design | Opus review: Is approach sound? Addresses requirements? |
 | Implementation | Triage-based selective reviewers (see Implementation section) |
 | Plan | Structural validation + Opus review (see PLAN Tasks section) |
@@ -332,7 +326,7 @@ All failures produce information:
 - Findings trigger replan at appropriate level
 - No distinction between "failure" and "discovery"—both improve the plan
 
-**Recovery path**: On task failure, the orchestrator creates a PLAN task with failure context written as findings. The planner decides the recovery strategy (re-explore, redesign, restructure tasks, etc.) rather than following a rigid recovery sequence. Initial discovery tasks (explore-codebase, research) remain fatal on failure.
+**Recovery path**: On task failure, the orchestrator creates a PLAN task with failure context written as findings. The planner decides the recovery strategy (re-research, redesign, restructure tasks, etc.) rather than following a rigid recovery sequence. The initial research task remains fatal on failure.
 
 **Rollback behavior**:
 - Code changes rolled back on implementation failure
@@ -508,8 +502,8 @@ tools/epic/
 │   └── metrics.py       # Token usage tracking per model
 ├── tasks/               # Task type implementations
 │   ├── base.py          # Base task class
-│   ├── explore.py       # Explore task (Sonnet)
-│   ├── research.py      # Research task (Haiku)
+│   ├── discovery_base.py # Base class for discovery tasks (Research, Design)
+│   ├── research.py      # Research task - iterative discovery (Sonnet/Opus)
 │   ├── design.py        # Design task (Opus)
 │   ├── implementation.py # Implementation task (Sonnet/Opus dynamic selection)
 │   ├── verify.py        # Final verification task
@@ -567,17 +561,16 @@ pip install -r tools/epic/requirements.txt
 ### Initial Plan Structure
 
 Every epic starts with the same skeleton:
-1. Explore task to gather codebase context
-2. Research task to gather external information
-3. Design task to synthesize findings
-4. Plan task to create implementation tasks based on discovery
+1. Research task to gather codebase and external information (uses `discovery_scope` to define what to investigate)
+2. Design task to synthesize findings
+3. Plan task to create implementation tasks based on discovery
 
 Implementation tasks are never in the initial plan. The PLAN task adds them after the discovery sequence completes based on gathered information.
 
 ### Incremental Design
 
 The planner should not create detailed plans for work depending on information not yet gathered. It can:
-- Add explore/research/design tasks to gather missing information
+- Add research/design tasks to gather missing information
 - Create high-level designs for large projects, delegating detailed design to subtasks
 - Defer detailed planning until preceding tasks produce findings
 - Use common sense and software engineering best practices
@@ -620,7 +613,7 @@ State file (`state.json`) tracks:
 - Token usage metrics
 - Replan count
 
-**Schema version**: Current version is 6. Incompatible versions fail with clear error.
+**Schema version**: Current version is 7. Incompatible versions fail with clear error.
 
 ## Troubleshooting
 
@@ -641,7 +634,7 @@ State file (`state.json`) tracks:
 ## FAQ
 
 **When do PLAN tasks run?**
-1. After the initial discovery sequence (Explore → Research → Design)
+1. After the initial discovery sequence (Research → Design)
 2. When an IMPLEMENTATION task produces `NEW_FINDINGS.md`
 3. When created by another PLAN task as a child or sibling
 
@@ -661,7 +654,7 @@ Successful completion: Final commit removes all git-controlled `.epic/` document
 Not recommended. State and documents managed by orchestrator. Manual edits may cause inconsistencies. Use `--resume` to continue from last valid state.
 
 **What's the discovery sequence rule?**
-When a PLAN task creates consecutive discovery tasks (Explore, Research, Design), it must insert a PLAN task immediately after that sequence. This ensures planning happens after information is gathered.
+When a PLAN task creates consecutive discovery tasks (Research, Design), it must insert a PLAN task immediately after that sequence. This ensures planning happens after information is gathered.
 
 **What makes a good implementation task?**
 Each implementation task should: (1) complete a vertical slice through the stack, (2) deliver real progress (not scaffolding), (3) be independently deployable, (4) have all code immediately used. Tasks described as "Part 1 of N" or that add unused infrastructure are rejected during plan verification.

@@ -214,7 +214,7 @@ class TaskStarted(Message):
     ) -> None:
         self.task_id = task_id
         self.parent_task_id = parent_task_id
-        self.task_type = task_type  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION, PLAN
+        self.task_type = task_type  # RESEARCH, DESIGN, IMPLEMENTATION, PLAN, VERIFY
         self.name = name  # Short kebab-case identifier
         self.description = description
         self.index = index

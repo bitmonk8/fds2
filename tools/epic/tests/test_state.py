@@ -30,9 +30,9 @@ class TestTaskSerialization:
         """Task.to_dict() -> Task.from_dict() preserves all fields."""
         task = Task(
             id="task_001",
-            type=TaskType.EXPLORE,
-            name="explore-codebase",
-            description="Explore codebase",
+            type=TaskType.RESEARCH,
+            name="research-codebase",
+            description="Research codebase",
             status=TaskStatus.PENDING,
             parent_id=None,
             children=["child_1", "child_2"],
@@ -66,8 +66,8 @@ class TestTaskSerialization:
         """State files without optional fields load with defaults."""
         old_dict: dict[str, object] = {
             "id": "task_001",
-            "type": "EXPLORE",
-            "name": "explore-test",
+            "type": "RESEARCH",
+            "name": "research-test",
             "description": "test",
             "status": "PENDING",
             "parent_id": None,
@@ -77,7 +77,7 @@ class TestTaskSerialization:
 
         task = Task.from_dict(old_dict)  # type: ignore[arg-type]
 
-        assert task.name == "explore-test"
+        assert task.name == "research-test"
         assert task.documents_produced is False
         assert task.retry_count == 0
         assert task.verification_attempts == 0
@@ -89,8 +89,8 @@ class TestTaskSerialization:
         """Old state files with findings_produced field are migrated."""
         old_dict: dict[str, object] = {
             "id": "task_001",
-            "type": "EXPLORE",
-            "name": "explore-test",
+            "type": "RESEARCH",
+            "name": "research-test",
             "description": "test",
             "status": "COMPLETED",
             "parent_id": None,
@@ -162,7 +162,7 @@ class TestEpicStateSerialization:
     def test_epic_state_roundtrip(self) -> None:
         """EpicState.to_dict() -> EpicState.from_dict() preserves all fields."""
         root = make_task("root", TaskType.GROUP, None, ["child"])
-        child = make_task("child", TaskType.EXPLORE, "root")
+        child = make_task("child", TaskType.RESEARCH, "root")
 
         state = EpicState(
             schema_version=CURRENT_SCHEMA_VERSION,
@@ -198,7 +198,7 @@ class TestDepthFirstTraversal:
     def test_get_next_pending_task_simple(self) -> None:
         """First pending child is returned."""
         root = make_task("root", TaskType.GROUP, None, ["a", "b"])
-        a = make_task("a", TaskType.EXPLORE, "root")
+        a = make_task("a", TaskType.RESEARCH, "root")
         b = make_task("b", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "a": a, "b": b}, "root")
@@ -209,7 +209,7 @@ class TestDepthFirstTraversal:
         """Tasks execute in depth-first order."""
         # Tree: root -> [a -> [a1, a2], b]
         root = make_task("root", TaskType.GROUP, None, ["a", "b"])
-        a = make_task("a", TaskType.EXPLORE, "root", ["a1", "a2"])
+        a = make_task("a", TaskType.RESEARCH, "root", ["a1", "a2"])
         a1 = make_task("a1", TaskType.RESEARCH, "a")
         a2 = make_task("a2", TaskType.DESIGN, "a")
         b = make_task("b", TaskType.PLAN, "root")
@@ -241,7 +241,7 @@ class TestDepthFirstTraversal:
         """GROUP tasks are skipped (they complete via children)."""
         root = make_task("root", TaskType.GROUP, None, ["group1"])
         group1 = make_task("group1", TaskType.GROUP, "root", ["task1"])
-        task1 = make_task("task1", TaskType.EXPLORE, "group1")
+        task1 = make_task("task1", TaskType.RESEARCH, "group1")
 
         state = make_state({"root": root, "group1": group1, "task1": task1}, "root")
 
@@ -251,7 +251,7 @@ class TestDepthFirstTraversal:
     def test_get_next_pending_task_none_when_complete(self) -> None:
         """Returns None when all tasks are completed."""
         root = make_task("root", TaskType.GROUP, None, ["a"], TaskStatus.COMPLETED)
-        a = make_task("a", TaskType.EXPLORE, "root", status=TaskStatus.COMPLETED)
+        a = make_task("a", TaskType.RESEARCH, "root", status=TaskStatus.COMPLETED)
 
         state = make_state({"root": root, "a": a}, "root")
 
@@ -264,7 +264,7 @@ class TestGroupCompletion:
     def test_complete_finished_group_tasks_simple(self) -> None:
         """GROUP tasks complete when all children complete."""
         root = make_task("root", TaskType.GROUP, None, ["c1", "c2"], TaskStatus.PENDING)
-        c1 = make_task("c1", TaskType.EXPLORE, "root", status=TaskStatus.COMPLETED)
+        c1 = make_task("c1", TaskType.RESEARCH, "root", status=TaskStatus.COMPLETED)
         c2 = make_task("c2", TaskType.RESEARCH, "root", status=TaskStatus.COMPLETED)
 
         state = make_state({"root": root, "c1": c1, "c2": c2}, "root")
@@ -279,7 +279,7 @@ class TestGroupCompletion:
         """Nested GROUP tasks complete bottom-up."""
         root = make_task("root", TaskType.GROUP, None, ["group1"], TaskStatus.PENDING)
         group1 = make_task("group1", TaskType.GROUP, "root", ["task1"], TaskStatus.PENDING)
-        task1 = make_task("task1", TaskType.EXPLORE, "group1", status=TaskStatus.COMPLETED)
+        task1 = make_task("task1", TaskType.RESEARCH, "group1", status=TaskStatus.COMPLETED)
 
         state = make_state({"root": root, "group1": group1, "task1": task1}, "root")
 
@@ -293,7 +293,7 @@ class TestGroupCompletion:
     def test_complete_finished_group_tasks_partial(self) -> None:
         """GROUP tasks don't complete with pending children."""
         root = make_task("root", TaskType.GROUP, None, ["c1", "c2"], TaskStatus.PENDING)
-        c1 = make_task("c1", TaskType.EXPLORE, "root", status=TaskStatus.COMPLETED)
+        c1 = make_task("c1", TaskType.RESEARCH, "root", status=TaskStatus.COMPLETED)
         c2 = make_task("c2", TaskType.RESEARCH, "root", status=TaskStatus.PENDING)
 
         state = make_state({"root": root, "c1": c1, "c2": c2}, "root")
@@ -310,7 +310,7 @@ class TestResetRunningTasks:
     def test_reset_running_tasks(self) -> None:
         """RUNNING tasks become PENDING on load (crash recovery)."""
         root = make_task("root", TaskType.GROUP, None, ["t1"], TaskStatus.RUNNING)
-        t1 = make_task("t1", TaskType.EXPLORE, "root", status=TaskStatus.RUNNING)
+        t1 = make_task("t1", TaskType.RESEARCH, "root", status=TaskStatus.RUNNING)
 
         state = make_state({"root": root, "t1": t1}, "root")
         state.current_task_id = "t1"
@@ -324,7 +324,7 @@ class TestResetRunningTasks:
     def test_reset_running_tasks_preserves_completed(self) -> None:
         """COMPLETED and FAILED tasks are not reset."""
         root = make_task("root", TaskType.GROUP, None, ["t1", "t2"], TaskStatus.RUNNING)
-        t1 = make_task("t1", TaskType.EXPLORE, "root", status=TaskStatus.COMPLETED)
+        t1 = make_task("t1", TaskType.RESEARCH, "root", status=TaskStatus.COMPLETED)
         t2 = make_task("t2", TaskType.RESEARCH, "root", status=TaskStatus.FAILED)
 
         state = make_state({"root": root, "t1": t1, "t2": t2}, "root")
@@ -345,7 +345,7 @@ class TestStatePersistence:
         epic_dir.mkdir()
 
         root = make_task("root", TaskType.GROUP, None, ["child"])
-        child = make_task("child", TaskType.EXPLORE, "root")
+        child = make_task("child", TaskType.RESEARCH, "root")
         state = make_state({"root": root, "child": child}, "root")
 
         save_state(state, tmp_path)
@@ -391,7 +391,7 @@ class TestAncestorRetrieval:
         root = make_task("root", TaskType.GROUP, None, ["l1"])
         l1 = make_task("l1", TaskType.GROUP, "root", ["l2"])
         l2 = make_task("l2", TaskType.GROUP, "l1", ["leaf"])
-        leaf = make_task("leaf", TaskType.EXPLORE, "l2")
+        leaf = make_task("leaf", TaskType.RESEARCH, "l2")
 
         state = make_state({"root": root, "l1": l1, "l2": l2, "leaf": leaf}, "root")
 

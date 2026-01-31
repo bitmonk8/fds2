@@ -16,7 +16,7 @@ class TestValidateTaskName:
 
     def test_valid_simple_name(self) -> None:
         """Simple valid names pass validation."""
-        valid, error = validate_task_name("explore-codebase")
+        valid, error = validate_task_name("research-codebase")
         assert valid is True
         assert error is None
 
@@ -60,7 +60,7 @@ class TestValidateTaskName:
 
     def test_invalid_uppercase(self) -> None:
         """Uppercase letters fail validation."""
-        valid, error = validate_task_name("Explore-Codebase")
+        valid, error = validate_task_name("Research-Codebase")
         assert valid is False
         assert "lowercase" in error  # type: ignore[operator]
 

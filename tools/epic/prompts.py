@@ -10,11 +10,10 @@ TASK_ROLES = """
 
 **GROUP** - Organizational container only. Provides structure to the plan. Never executes.
 
-**EXPLORE** - Investigate the codebase. Find files, patterns, dependencies, and risks.
+**RESEARCH** - Gather information from the codebase and/or external sources.
+Has access to codebase tools (Read, Glob, Grep) and web tools (WebSearch, Perplexity).
+Uses discovery_scope field to define what to investigate. Produces FINDINGS.md.
 Report findings as observations, not recommendations.
-
-**RESEARCH** - Gather external information via web search. Report facts and documentation.
-Do not make implementation recommendations.
 
 **DESIGN** - Synthesize findings into a technical approach. Describe the solution architecture,
 rationale, and trade-offs. Do not decompose into tasks or steps.

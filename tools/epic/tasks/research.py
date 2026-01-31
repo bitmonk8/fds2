@@ -1,447 +1,721 @@
-"""ResearchTask: External information gathering via Perplexity.
+"""ResearchTask: Unified discovery via iterative question-answer-integrate loop.
 
-Restructured into two phases:
-1. Gap analysis (Sonnet): Identifies knowledge gaps, outputs list of questions
-2. Question answering (per-question agents): Each question answered by separate agent
+Handles both codebase exploration and external research using an additive,
+iterative approach to building findings:
+
+1. Initialize - Read or generate FINDINGS.md template
+2. Question Generation - Identify open questions from findings + requirements
+3. Targeted Exploration - One agent per question with full tool access
+4. Targeted Integration - One agent per answer, merges into FINDINGS.md via Edit
+5. Review - Opus reviews completeness, produces corrections + missing info
+6. Apply Corrections - Sonnet cleans FINDINGS.md per correction list
+7. Loop - Go to step 3 with missing info as questions (max MAX_ROUNDS)
 """
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+import json
+from pathlib import Path
+from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..agent import query, simple_query
-from ..documents import DocumentType, read_document, write_document
+from ..agent import query
+from ..documents import (
+    DocumentType,
+    get_document_file_path,
+    read_document,
+    write_document,
+)
 from ..schemas import get_output_format
 from ..state import TaskStatus
-from .base import TaskExecutionResult
-from .discovery_base import DiscoveryTask
+from .base import BaseTask, TaskExecutionResult
 
-# --- Schemas (single-use, co-located) ---
+# --- Constants ---
+
+MAX_ROUNDS = 10
+QUESTION_SUMMARY_LEN = 50  # Truncate question summaries in phase names
 
 
-class ResearchVerificationResult(BaseModel):
-    """Verification result for research tasks with review notes.
+# --- Schemas (co-located, single-use) ---
 
-    Research verification can identify contradictions between findings and
-    requirements. These are NOT failures - they are valuable metadata for
-    the planner to react appropriately.
+
+class Question(BaseModel):
+    """A question to answer during discovery."""
+
+    question: str = Field(description="Specific question to answer")
+    section: str = Field(description="Target section in FINDINGS.md for the answer")
+
+
+class QuestionList(BaseModel):
+    """Output of question generation step."""
+
+    questions: list[Question] = Field(default_factory=list)
+
+
+class EvidenceItem(BaseModel):
+    """A piece of evidence supporting an exploration answer."""
+
+    file: str = Field(description="File path where evidence was found")
+    line: int = Field(default=0, description="Line number")
+    snippet: str = Field(default="", description="Relevant code/text snippet")
+
+
+class ExplorationAnswer(BaseModel):
+    """Answer to a single exploration question."""
+
+    question: str = Field(description="The question that was answered")
+    answer: str = Field(description="The answer with evidence")
+    evidence: list[EvidenceItem] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list, description="URLs or references")
+
+
+class IntegrationSummary(BaseModel):
+    """Summary of an integration step (for logging; actual work done via Edit)."""
+
+    section_updated: str = Field(description="Which section was updated")
+    items_added: int = Field(default=0, description="Number of items merged")
+    summary: str = Field(default="", description="Brief description of changes")
+
+
+class Correction(BaseModel):
+    """A correction to apply to FINDINGS.md."""
+
+    section: str = Field(description="Section containing the issue")
+    issue: str = Field(description="What the issue is")
+    action: str = Field(description="What to do about it")
+
+
+class MissingInfo(BaseModel):
+    """A piece of missing information identified during review."""
+
+    question: str = Field(description="Question to answer")
+    section: str = Field(description="Target section in FINDINGS.md")
+
+
+class ReviewResult(BaseModel):
+    """Output of review step."""
+
+    corrections: list[Correction] = Field(default_factory=list)
+    missing_information: list[MissingInfo] = Field(default_factory=list)
+
+
+# --- Tool sets ---
+
+EXPLORATION_TOOLS = [
+    "Read",
+    "Glob",
+    "Grep",
+    "LSP",
+    "Task",
+    "WebSearch",
+    "WebFetch",
+    "mcp__perplexity-ask__perplexity_ask",
+]
+
+INTEGRATION_TOOLS = ["Read", "Edit"]
+
+PERPLEXITY_MCP = {
+    "perplexity-ask": {
+        "command": "npx",
+        "args": ["-y", "@perplexity-ai/mcp-server"],
+    }
+}
+
+
+class ResearchTask(BaseTask):
+    """Unified discovery task: codebase exploration + external research.
+
+    Uses an iterative, additive approach: generate questions, answer them
+    one at a time, integrate answers into FINDINGS.md, review for gaps,
+    and loop until coverage is sufficient or MAX_ROUNDS reached.
+
+    Never fails — always produces a FINDINGS.md, even if incomplete.
     """
 
-    status: Literal["pass", "insufficient", "has_review_notes"] = Field(
-        description="pass=good, insufficient=failed, has_review_notes=good with caveats"
-    )
-    review_notes: list[str] = Field(
-        default_factory=list,
-        description="Contradictions, caveats, or concerns found during verification",
-    )
-    message: str | None = Field(default=None, description="Explanation for insufficient status")
-
-    def is_success(self) -> bool:
-        """Check if verification passed (pass or has_review_notes are both success)."""
-        return self.status in ("pass", "has_review_notes")
-
-    def get_message(self) -> str | None:
-        """Get error message for insufficient status."""
-        return self.message
-
-
-class ResearchQuestion(BaseModel):
-    """A specific question to research."""
-
-    question: str = Field(description="Specific question to research")
-    justification: str = Field(description="Why this answer is needed")
-
-
-class GapAnalysisResult(BaseModel):
-    """Result of gap analysis phase."""
-
-    questions: list[ResearchQuestion] = Field(default_factory=list)
-    skip_research: bool = Field(default=False, description="True if no questions needed")
-    skip_reason: str = Field(default="", description="Why research can be skipped")
-
-
-class QuestionAnswer(BaseModel):
-    """Answer to a single research question."""
-
-    question: str = Field(description="The question that was asked")
-    answer: str = Field(description="The answer found")
-    sources: list[str] = Field(default_factory=list, description="Sources consulted")
-    confidence: str = Field(default="medium", description="high/medium/low")
-
-
-class ResearchTask(DiscoveryTask):
-    """Gather external information via web research tools.
-
-    Uses a two-phase approach:
-    1. Gap analysis (Sonnet): Identifies knowledge gaps from requirements
-       and visible context, outputs a list of specific questions.
-    2. Question answering (per-question Sonnet agents): Each question is
-       answered by a separate agent with access to research tools.
-
-    Produces NEW_FINDINGS.md with structured research results.
-    """
-
-    PHASES: ClassVar[list[str]] = ["Researching", "Verifying"]
-
-    execute_model = "sonnet"
-    verification_model = "haiku"
-    document_type = DocumentType.NEW_FINDINGS
-    task_verb = "Researching"
-    document_title = "Findings"
-    structure_markers = ("## Summary", "# Findings")
-
-    @property
-    def allowed_tools(self) -> list[str]:
-        """Web research tools only - no codebase access."""
-        return [
-            "mcp__perplexity-ask__perplexity_ask",
-            "WebSearch",
-            "WebFetch",
-        ]
-
-    @property
-    def mcp_servers(self) -> dict[str, dict] | None:
-        """Configure Perplexity MCP server for research queries."""
-        return {
-            "perplexity-ask": {
-                "command": "npx",
-                "args": ["-y", "@perplexity-ai/mcp-server"],
-            }
-        }
+    PHASES: ClassVar[list[str]] = ["Initialize", "Generate questions"]
 
     async def execute(self) -> TaskExecutionResult:
-        """Execute research via gap analysis + per-question agents."""
+        """Execute iterative discovery loop."""
         try:
-            self.emitter.activity_update(f"Researching: {self.task.description}")
-
             requirements = self.get_requirements()
             visible_docs = self.get_visible_context()
+            scope = self.task.discovery_scope or self.task.description
+            findings_path = get_document_file_path(
+                self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+            )
+            asked_questions: set[str] = set()
 
-            # Phase 0: Gap Analysis
+            # Step 1: Initialize
             self._start_phase(0)
-            questions = await self._gap_analysis(requirements, visible_docs)
-
-            if not questions:
-                # No questions - skip research entirely
-                self._complete_phase(0, success=True)
-                self._start_phase(1)
-
-                # Write minimal findings
-                write_document(
-                    self.project_root,
-                    self.state,
-                    self.task,
-                    DocumentType.NEW_FINDINGS,
-                    "# Research Findings\n\nNo knowledge gaps identified. Research skipped.",
-                )
-                self._complete_phase(1, success=True)
-
-                return TaskExecutionResult(
-                    success=True,
-                    status=TaskStatus.COMPLETED,
-                    documents_produced=True,
-                )
-
-            # Answer each question
-            answers = await self._answer_questions(questions)
+            await self._initialize(requirements, scope, findings_path)
             self._complete_phase(0, success=True)
 
-            # Phase 1: Write structured findings and verify
+            # Step 2: Generate initial questions
             self._start_phase(1)
-            content = self._format_research_findings(questions, answers)
-            write_document(
-                self.project_root,
-                self.state,
-                self.task,
-                DocumentType.NEW_FINDINGS,
-                content,
+            questions = await self._generate_questions(
+                requirements, scope, findings_path, asked_questions
             )
+            self._complete_phase(1, success=True)
 
-            # Run verification
-            verify_ok, verify_error = await self.verify()
-            if verify_ok:
-                self._complete_phase(1, success=True)
+            if not questions:
+                self.emitter.log_message("INFO", "No questions generated — findings sufficient")
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,
                     documents_produced=True,
                 )
 
-            # Refinement: re-answer questions with verification feedback, one attempt only
-            self.emitter.log_message(
-                "WARNING",
-                f"Research verification failed, attempting refinement: {verify_error}",
-            )
-            refined_answers = await self._answer_questions(
-                questions, refinement_context=verify_error
-            )
-            content = self._format_research_findings(questions, refined_answers)
-            write_document(
-                self.project_root,
-                self.state,
-                self.task,
-                DocumentType.NEW_FINDINGS,
-                content,
-            )
+            # Main loop
+            for round_num in range(1, MAX_ROUNDS + 1):
+                # Insert phases for this round's explore + integrate + review
+                self._insert_round_phases(questions, round_num)
 
-            verify_ok, verify_error = await self.verify()
-            if verify_ok:
-                self._complete_phase(1, success=True)
-                return TaskExecutionResult(
-                    success=True,
-                    status=TaskStatus.COMPLETED,
-                    documents_produced=True,
+                # Step 3: Targeted exploration (per question)
+                answers = await self._explore_questions(
+                    questions, requirements, visible_docs, scope, asked_questions
                 )
 
-            self._complete_phase(1, success=False)
+                # Step 4: Targeted integration (per answer)
+                await self._integrate_answers(answers, findings_path)
+
+                # Step 5: Review
+                review = await self._review(requirements, scope, findings_path, round_num)
+
+                if not review.corrections and not review.missing_information:
+                    self.emitter.log_message("INFO", f"Review passed on round {round_num}")
+                    return TaskExecutionResult(
+                        success=True,
+                        status=TaskStatus.COMPLETED,
+                        documents_produced=True,
+                    )
+
+                # Step 6: Apply corrections if any
+                if review.corrections:
+                    await self._apply_corrections(review.corrections, findings_path, round_num)
+
+                # Step 7: Loop with missing_information as new questions
+                if review.missing_information:
+                    questions = [
+                        Question(question=mi.question, section=mi.section)
+                        for mi in review.missing_information
+                    ]
+                    # Deduplicate
+                    questions = [
+                        q for q in questions if q.question.strip().lower() not in asked_questions
+                    ]
+                    if not questions:
+                        self.emitter.log_message(
+                            "INFO", "All remaining questions already asked — accepting findings"
+                        )
+                        break
+                else:
+                    # Only corrections, no missing info — done
+                    break
+
+            # Accept whatever we have
             return TaskExecutionResult(
-                success=False,
-                status=TaskStatus.FAILED,
+                success=True,
+                status=TaskStatus.COMPLETED,
                 documents_produced=True,
-                error_message=verify_error,
             )
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"Research failed: {e}")
+            # Still succeed if we have findings on disk
+            findings = read_document(
+                self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+            )
             return TaskExecutionResult(
-                success=False,
-                status=TaskStatus.FAILED,
-                documents_produced=False,
-                error_message=str(e),
+                success=findings is not None,
+                status=TaskStatus.COMPLETED if findings else TaskStatus.FAILED,
+                documents_produced=findings is not None,
+                error_message=str(e) if not findings else None,
             )
 
-    async def _gap_analysis(
-        self, requirements: str, visible_docs: dict[str, str]
-    ) -> list[ResearchQuestion]:
-        """Identify knowledge gaps that need external research."""
-        docs_section = self._format_visible_docs(visible_docs)
+    async def verify(self) -> tuple[bool, str | None]:
+        """Verification is handled internally by the review step."""
+        return True, None
 
-        prompt = f"""Analyze these requirements and discovery documents to identify
-knowledge gaps that require external research.
+    # --- Step implementations ---
+
+    async def _initialize(
+        self,
+        requirements: str,
+        scope: str,
+        findings_path: Path,
+    ) -> None:
+        """Step 1: Read existing FINDINGS.md or generate template."""
+        self.emitter.activity_update("Initializing findings template")
+
+        existing = read_document(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+        )
+        if existing:
+            self.emitter.log_message("DEBUG", "Existing FINDINGS.md found, reusing")
+            return
+
+        # Generate template from requirements + scope
+        prompt = f"""Generate a FINDINGS.md template document with section headings
+for the areas that need investigation.
 
 REQUIREMENTS:
 {requirements}
 
-TASK:
-{self.task.description}
-{docs_section}
+DISCOVERY SCOPE:
+{scope}
 
-Identify SPECIFIC questions about:
-- Language features or standard library APIs
-- Third-party library behavior or best practices
-- Platform-specific behavior
-- Algorithms for specific problem types
+Create a markdown document with:
+- A top-level heading based on the scope
+- Section headings (## level) for each area needing investigation
+- An HTML comment <!-- Status: not yet explored --> under each section
+- No content yet — just the structure
 
-IMPORTANT:
-- Only include questions where the answer BLOCKS design or implementation
-- "Nice to know" questions should NOT be included
-- If all needed information is already in the documents, return skip_research=true
+Output the complete markdown document as a single string in the 'template' field."""
 
-Return a list of questions with justifications."""
+        class TemplateOutput(BaseModel):
+            template: str = Field(description="The FINDINGS.md template document")
 
         result = await query(
             self.config_factory,
             prompt,
+            output_format=get_output_format(TemplateOutput),
             model="sonnet",
-            output_format=get_output_format(GapAnalysisResult),
-            allowed_tools=[],
         )
 
-        gap_result = GapAnalysisResult.model_validate(result)
+        template = TemplateOutput.model_validate(result)
+        write_document(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS, template.template
+        )
 
-        if gap_result.skip_research:
-            self.emitter.log_message("DEBUG", f"Research skipped: {gap_result.skip_reason}")
-            return []
-
-        return gap_result.questions
-
-    async def _answer_questions(
+    async def _generate_questions(
         self,
-        questions: list[ResearchQuestion],
-        refinement_context: str | None = None,
-    ) -> list[QuestionAnswer]:
-        """Answer each research question via separate agent.
+        requirements: str,
+        scope: str,
+        findings_path: Path,
+        asked_questions: set[str],
+    ) -> list[Question]:
+        """Step 2: Generate questions from findings + requirements + scope."""
+        self.emitter.activity_update("Generating discovery questions")
 
-        Args:
-            questions: Questions to answer.
-            refinement_context: If set, this is a refinement attempt. The string
-                contains the verification rejection reason from the prior attempt
-                and is injected into each question prompt so the agent can address
-                the deficiency.
-        """
-        answers: list[QuestionAnswer] = []
+        findings = read_document(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+        )
+        if findings is None:
+            findings = "(no findings yet)"
 
-        for q in questions:
-            self.emitter.activity_update(f"Researching: {q.question[:50]}...")
+        asked_list = ""
+        if asked_questions:
+            asked_list = "\n\nPREVIOUSLY ASKED QUESTIONS (do not repeat these):\n" + "\n".join(
+                f"- {q}" for q in sorted(asked_questions)
+            )
 
-            refinement_section = ""
-            if refinement_context:
-                refinement_section = (
-                    f"\n\nREFINEMENT CONTEXT (previous attempt was rejected):\n"
-                    f"{refinement_context}\n"
-                    f"Address the above deficiency in your answer."
-                )
+        prompt = f"""Analyze the current findings document and identify what information
+is still missing or needs investigation.
 
-            prompt = f"""Answer this specific research question:
+REQUIREMENTS:
+{requirements}
+
+DISCOVERY SCOPE:
+{scope}
+
+CURRENT FINDINGS:
+{findings}
+{asked_list}
+
+For each gap, produce a specific question and identify which section of the
+findings document the answer belongs to.
+
+Distinguish between:
+- Questions answerable from the codebase (grep, read files)
+- Questions requiring external research (web search, perplexity)
+
+Return an empty list if coverage is sufficient for the scope."""
+
+        result = await query(
+            self.config_factory,
+            prompt,
+            output_format=get_output_format(QuestionList),
+            model="sonnet",
+        )
+
+        question_list = QuestionList.model_validate(result)
+        return question_list.questions
+
+    async def _explore_questions(
+        self,
+        questions: list[Question],
+        requirements: str,
+        visible_docs: dict[str, str],
+        scope: str,
+        asked_questions: set[str],
+    ) -> list[ExplorationAnswer]:
+        """Step 3: Answer each question with targeted exploration."""
+        answers: list[ExplorationAnswer] = []
+
+        docs_section = ""
+        if visible_docs:
+            docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
+            for doc_name, doc_content in visible_docs.items():
+                docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
+
+        for i, q in enumerate(questions):
+            phase_idx = self._get_explore_phase_idx(i)
+            self._start_phase(phase_idx)
+            self.emitter.activity_update(f"Exploring: {q.question[:QUESTION_SUMMARY_LEN]}...")
+
+            asked_questions.add(q.question.strip().lower())
+
+            prompt = f"""Answer this specific question through investigation.
 
 QUESTION: {q.question}
-JUSTIFICATION: {q.justification}
-{refinement_section}
-Use available research tools to find authoritative answers.
-Be specific and cite sources."""
+TARGET SECTION: {q.section}
+
+DISCOVERY SCOPE: {scope}
+{docs_section}
+
+Use available tools to find the answer. For codebase questions, use Read/Glob/Grep.
+For external questions, use WebSearch or Perplexity.
+
+Be thorough but focused — answer just this one question with specific evidence."""
 
             try:
                 result = await query(
                     self.config_factory,
                     prompt,
                     model="sonnet",
-                    output_format=get_output_format(QuestionAnswer),
-                    allowed_tools=self.allowed_tools,
-                    mcp_servers=self.mcp_servers,
+                    output_format=get_output_format(ExplorationAnswer),
+                    allowed_tools=EXPLORATION_TOOLS,
+                    mcp_servers=PERPLEXITY_MCP,
                 )
 
-                answer = QuestionAnswer.model_validate(result)
+                answer = ExplorationAnswer.model_validate(result)
                 answers.append(answer)
+                self._complete_phase(phase_idx, success=True)
+
             except Exception as e:
-                self.emitter.log_message("WARNING", f"Question failed: {q.question}: {e}")
-                answers.append(
-                    QuestionAnswer(
-                        question=q.question,
-                        answer=f"Research failed: {e}",
-                        sources=[],
-                        confidence="low",
-                    )
+                # Escalate to opus on sonnet failure
+                self.emitter.log_message(
+                    "WARNING",
+                    f"Sonnet exploration failed for: {q.question}: {e} — retrying with opus",
                 )
+                try:
+                    result = await query(
+                        self.config_factory,
+                        prompt,
+                        model="opus",
+                        output_format=get_output_format(ExplorationAnswer),
+                        allowed_tools=EXPLORATION_TOOLS,
+                        mcp_servers=PERPLEXITY_MCP,
+                    )
+
+                    answer = ExplorationAnswer.model_validate(result)
+                    answers.append(answer)
+                    self._complete_phase(phase_idx, success=True)
+
+                except Exception as e2:
+                    self.emitter.log_message(
+                        "WARNING", f"Opus exploration also failed for: {q.question}: {e2}"
+                    )
+                    answers.append(
+                        ExplorationAnswer(
+                            question=q.question,
+                            answer=f"Failed to answer: {e2}",
+                            evidence=[],
+                            sources=[],
+                        )
+                    )
+                    self._complete_phase(phase_idx, success=False)
 
         return answers
 
-    def _format_research_findings(
+    async def _integrate_answers(
         self,
-        questions: list[ResearchQuestion],
-        answers: list[QuestionAnswer],
-    ) -> str:
-        """Format research into structured findings document."""
-        sections = ["# Research Findings\n"]
-
-        for q, a in zip(questions, answers, strict=True):
-            sections.append(f"## {q.question}")
-            sections.append(f"**Justification**: {q.justification}")
-            sections.append(f"**Answer**: {a.answer}")
-            if a.sources:
-                sections.append("**Sources**: " + ", ".join(a.sources))
-            sections.append(f"**Confidence**: {a.confidence}")
-            sections.append("")
-
-        return "\n".join(sections)
-
-    async def verify(self) -> tuple[bool, str | None]:
-        """Verify findings, appending review notes if contradictions found.
-
-        Overrides base verify() to use ResearchVerificationResult schema,
-        which allows research to succeed while noting contradictions between
-        findings and requirements.
-
-        Returns (success, error_message).
-        """
-        try:
-            self.emitter.activity_update(f"Verifying {self.task_verb.lower()} output...")
-
-            # Read the output that was produced
-            output = read_document(self.project_root, self.state, self.task, self.document_type)
-
-            if not output:
-                return False, f"No {self.document_type} document produced"
-
-            # Build verification prompt
-            verification_prompt = self._build_verification_prompt(output)
-
-            # Ask agent to review with ResearchVerificationResult schema
-            # Verification uses no tools - pure reasoning over provided output
-            result = await simple_query(
-                self.config_factory,
-                verification_prompt,
-                output_format=get_output_format(ResearchVerificationResult),
+        answers: list[ExplorationAnswer],
+        findings_path: Path,
+    ) -> None:
+        """Step 4: Integrate each answer into FINDINGS.md via Edit tool."""
+        for i, answer in enumerate(answers):
+            phase_idx = self._get_integrate_phase_idx(i)
+            self._start_phase(phase_idx)
+            self.emitter.activity_update(
+                f"Integrating: {answer.question[:QUESTION_SUMMARY_LEN]}..."
             )
 
-            # Parse structured verification result
-            verification = ResearchVerificationResult.model_validate(result)
+            try:
+                # Read current findings for the prompt context
+                current_findings = read_document(
+                    self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+                )
+                if current_findings is None:
+                    current_findings = "# Findings\n"
 
-            if verification.status == "insufficient":
-                return False, f"Output incomplete or not useful: {verification.get_message()}"
+                evidence_json = json.dumps([e.model_dump() for e in answer.evidence], indent=2)
 
-            if verification.status == "has_review_notes" and verification.review_notes:
-                self._append_review_notes(verification.review_notes)
+                prompt = f"""Merge this exploration answer into the FINDINGS.md document.
 
-            return True, None
+TARGET SECTION: The answer belongs in a section related to the question topic.
 
-        except Exception as e:
-            return False, f"Verification failed: {e}"
+QUESTION: {answer.question}
 
-    def _append_review_notes(self, notes: list[str]) -> None:
-        """Append review notes section to findings document."""
-        output = read_document(self.project_root, self.state, self.task, self.document_type)
-        if output is None:
+ANSWER:
+{answer.answer}
+
+EVIDENCE:
+{evidence_json}
+
+SOURCES: {", ".join(answer.sources) if answer.sources else "None"}
+
+CURRENT FINDINGS.md (at {findings_path}):
+{current_findings}
+
+INSTRUCTIONS:
+1. Read the file at {findings_path} using the Read tool
+2. Use the Edit tool to merge the answer into the appropriate section
+3. Preserve ALL existing content in other sections
+4. Replace placeholder markers (<!-- Status: not yet explored -->) with real content
+5. Do not add editorial commentary or recommendations — observations only
+6. If the section doesn't exist, add it
+
+The file path is: {findings_path}"""
+
+                result = await query(
+                    self.config_factory,
+                    prompt,
+                    model="sonnet",
+                    output_format=get_output_format(IntegrationSummary),
+                    allowed_tools=INTEGRATION_TOOLS,
+                )
+
+                summary = IntegrationSummary.model_validate(result)
+                self.emitter.log_message(
+                    "DEBUG",
+                    f"Integrated into {summary.section_updated}: +{summary.items_added} items",
+                )
+                self._complete_phase(phase_idx, success=True)
+
+            except Exception as e:
+                self.emitter.log_message(
+                    "WARNING", f"Integration failed for: {answer.question}: {e}"
+                )
+                # Fallback: append raw answer to findings
+                self._fallback_append(answer)
+                self._complete_phase(phase_idx, success=False)
+
+    async def _review(
+        self,
+        requirements: str,
+        scope: str,
+        findings_path: Path,
+        round_num: int,
+    ) -> ReviewResult:
+        """Step 5: Review findings for completeness and correctness."""
+        phase_idx = self._get_review_phase_idx()
+        self._start_phase(phase_idx)
+        self.emitter.activity_update(f"Reviewing findings (round {round_num})")
+
+        findings = read_document(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+        )
+        if findings is None:
+            findings = "(empty)"
+
+        prompt = f"""Review these findings for completeness and correctness.
+
+REQUIREMENTS:
+{requirements}
+
+DISCOVERY SCOPE:
+{scope}
+
+FINDINGS:
+{findings}
+
+Evaluate:
+1. Are there sections still marked "not yet explored" or with placeholder content?
+2. Is there irrelevant content that should be removed?
+3. Are findings stated as recommendations instead of observations?
+4. Are there structural problems (wrong section, duplicates, poor formatting)?
+5. Are there requirements-derived items not yet addressed?
+6. Are there follow-up questions raised by existing findings?
+
+Return:
+- corrections: structural/content issues to fix (section, issue, action)
+- missing_information: unanswered questions needing further exploration (question, section)
+
+Both lists empty means the findings are sufficient — discovery is complete."""
+
+        result = await query(
+            self.config_factory,
+            prompt,
+            output_format=get_output_format(ReviewResult),
+            model="opus",
+        )
+
+        review = ReviewResult.model_validate(result)
+        self.emitter.log_message(
+            "INFO",
+            f"Review: {len(review.corrections)} corrections, "
+            f"{len(review.missing_information)} missing items",
+        )
+        self._complete_phase(phase_idx, success=True)
+        return review
+
+    async def _apply_corrections(
+        self,
+        corrections: list[Correction],
+        findings_path: Path,
+        round_num: int,
+    ) -> None:
+        """Step 6: Apply corrections to FINDINGS.md."""
+        phase_idx = self._get_corrections_phase_idx()
+        self._start_phase(phase_idx)
+        self.emitter.activity_update("Applying corrections to findings")
+
+        findings = read_document(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+        )
+        if findings is None:
+            self._complete_phase(phase_idx, success=False)
             return
 
-        notes_section = "\n\n## Review Notes\n" + "\n".join(f"- {note}" for note in notes)
+        corrections_text = "\n".join(
+            f"- Section: {c.section} | Issue: {c.issue} | Action: {c.action}" for c in corrections
+        )
+
+        prompt = f"""Apply these corrections to the FINDINGS.md document.
+
+CORRECTIONS:
+{corrections_text}
+
+CURRENT FINDINGS.md (at {findings_path}):
+{findings}
+
+INSTRUCTIONS:
+1. Read the file at {findings_path}
+2. Apply each correction using the Edit tool
+3. Do not change content that isn't mentioned in the corrections
+4. Preserve all factual findings — only fix structure, remove irrelevant content, or reword recommendations as observations
+
+The file path is: {findings_path}"""
+
+        class CorrectionsSummary(BaseModel):
+            corrections_applied: int = Field(default=0, description="Number of corrections applied")
+            summary: str = Field(default="", description="Brief description of changes")
+
+        try:
+            result = await query(
+                self.config_factory,
+                prompt,
+                model="sonnet",
+                output_format=get_output_format(CorrectionsSummary),
+                allowed_tools=INTEGRATION_TOOLS,
+            )
+
+            summary = CorrectionsSummary.model_validate(result)
+            self.emitter.log_message(
+                "DEBUG", f"Applied {summary.corrections_applied} corrections: {summary.summary}"
+            )
+            self._complete_phase(phase_idx, success=True)
+
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Corrections failed: {e}")
+            self._complete_phase(phase_idx, success=False)
+
+    # --- Phase management ---
+
+    def _insert_round_phases(self, questions: list[Question], round_num: int) -> None:
+        """Insert phases for a round of explore + integrate + review."""
+        assert self.state.current_execution is not None
+        ce = self.state.current_execution
+
+        phase_names: list[str] = []
+
+        # Explore phases
+        for q in questions:
+            summary = q.question[:QUESTION_SUMMARY_LEN]
+            phase_names.append(f"Explore: {summary}")
+
+        # Integrate phases
+        for q in questions:
+            summary = q.question[:QUESTION_SUMMARY_LEN]
+            phase_names.append(f"Integrate: {summary}")
+
+        # Review phase
+        review_label = "Review" if round_num == 1 else f"Review {round_num}"
+        phase_names.append(review_label)
+
+        # Store the base index before inserting
+        # Insert all new phases at the end of current phases
+        insert_at = len(ce.phases)
+        new_phases = []
+        from ..state import PhaseInfo
+
+        for name in phase_names:
+            new_phases.append(PhaseInfo(name=name))
+        ce.phases.extend(new_phases)
+
+        # Store indices for this round
+        self._round_explore_start = insert_at
+        self._round_integrate_start = insert_at + len(questions)
+        self._round_review_idx = insert_at + 2 * len(questions)
+        self._round_corrections_idx: int | None = None  # Set later if needed
+
+        self._emit_phases()
+
+    def _get_explore_phase_idx(self, question_idx: int) -> int:
+        return self._round_explore_start + question_idx
+
+    def _get_integrate_phase_idx(self, answer_idx: int) -> int:
+        return self._round_integrate_start + answer_idx
+
+    def _get_review_phase_idx(self) -> int:
+        return self._round_review_idx
+
+    def _get_corrections_phase_idx(self) -> int:
+        """Get or insert corrections phase after review."""
+        if self._round_corrections_idx is not None:
+            return self._round_corrections_idx
+
+        assert self.state.current_execution is not None
+        ce = self.state.current_execution
+        # Insert corrections phase after review
+        idx = ce.insert_phase_after(self._round_review_idx, "Apply corrections")
+        self._round_corrections_idx = idx
+        self._emit_phases()
+        return idx
+
+    def _emit_phases(self) -> None:
+        """Emit phase update event to refresh TUI."""
+        assert self.state.current_execution is not None
+        self.emitter.task_phase_updated(
+            task_id=self.task.id,
+            phases=self.state.current_execution.get_phases_for_event(),
+            current_phase_index=self.state.current_execution.current_phase_index,
+        )
+
+    # --- Helpers ---
+
+    def _fallback_append(self, answer: ExplorationAnswer) -> None:
+        """Fallback: append raw answer to findings when integration fails."""
+        findings = read_document(
+            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+        )
+        if findings is None:
+            findings = "# Findings\n"
+
+        section = f"\n\n## {answer.question}\n\n{answer.answer}\n"
+        if answer.evidence:
+            section += "\n**Evidence:**\n"
+            for e in answer.evidence:
+                section += f"- {e.file}:{e.line} — {e.snippet}\n"
+        if answer.sources:
+            section += f"\n**Sources:** {', '.join(answer.sources)}\n"
+
         write_document(
             self.project_root,
             self.state,
             self.task,
-            self.document_type,
-            output + notes_section,
+            DocumentType.NEW_FINDINGS,
+            findings + section,
         )
-
-    def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
-        """Build prompt for research session.
-
-        Required by abstract base class but not used directly since execute()
-        is overridden. Kept for compatibility.
-        """
-        docs_section = self._format_visible_docs(visible_docs)
-        requirements_section = self._format_requirements(requirements)
-
-        return f"""You are executing a **RESEARCH** task.
-
-Conduct external research to gather information needed for this task.
-
-TASK:
-{self.task.description}
-{requirements_section}
-{docs_section}
-
-Begin research now."""
-
-    def _build_verification_prompt(self, output: str) -> str:
-        """Build prompt for verifying findings."""
-        requirements = self.get_requirements()
-        requirements_section = (
-            f"\n\nREQUIREMENTS (findings must align with these):\n{requirements}"
-            if requirements
-            else ""
-        )
-
-        return f"""Review these research findings for relevance and sufficiency.
-
-TASK:
-{self.task.description}
-{requirements_section}
-
-FINDINGS:
-{output}
-
-VERIFICATION CRITERIA:
-1. Are the findings relevant to the task?
-2. Is information from authoritative sources?
-3. Are version-specific details captured where needed?
-4. Are alternatives and trade-offs documented?
-5. Do any findings contradict the stated requirements?
-
-RESPONSE:
-- If findings are insufficient or irrelevant: status="insufficient", message=explanation
-- If findings contradict requirements: status="has_review_notes", review_notes=[list of contradictions]
-- If findings are good with no issues: status="pass"
-
-Contradictions are NOT failures - they are important information for the planner."""

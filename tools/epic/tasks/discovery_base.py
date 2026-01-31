@@ -1,23 +1,14 @@
-"""Base class for discovery tasks (Explore, Research, Design).
+"""Base class for discovery tasks (Design).
 
-Discovery tasks share a common execution pattern:
-1. Build prompt with requirements and visible context
-2. Execute query via agent
-3. Write output document (NEW_FINDINGS.md or NEW_DESIGN.md)
-4. Verify output via separate agent session
-5. If verification fails and _refine() is implemented, refine and re-verify
-6. Return result
+Provides the execute/verify/refine loop used by DesignTask. Subclasses define:
+- execute_model, verification_model, document_type, allowed_tools
+- _build_execute_prompt(), _build_verification_prompt()
 
-This base class extracts the common logic, requiring subclasses to define:
-- execute_model: Which model to use for execution
-- verification_model: Which model to use for verification
-- document_type: Which document type to produce
-- allowed_tools: Which tools the execution agent can use
-- _build_execute_prompt(): How to build the execution prompt
-- _build_verification_prompt(): How to build the verification prompt
+Optionally override _refine() + _supports_refinement() to enable refinement.
 
-Optionally, subclasses can override:
-- _refine(): Implement refinement logic to enable verify/refine loop
+ResearchTask inherits from BaseTask directly (via its own execute()) and does
+not use this base class's execution flow. It uses an iterative
+question-answer-integrate loop defined in tasks/research.py.
 """
 
 from __future__ import annotations
@@ -34,7 +25,7 @@ from .base import BaseTask, TaskExecutionResult
 
 
 class DiscoveryTask(BaseTask):
-    """Base class for discovery tasks (Explore, Research, Design).
+    """Base class for discovery tasks (Research, Design).
 
     Subclasses must define:
     - execute_model: str - Model shorthand for execution ("sonnet", "opus", "haiku")

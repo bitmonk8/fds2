@@ -44,7 +44,7 @@ class DesignTask(DiscoveryTask):
     rationale.
 
     DESIGN tasks have NO tools - they reason purely over the provided
-    context (requirements + findings from EXPLORE/RESEARCH tasks).
+    context (requirements + findings from RESEARCH tasks).
     """
 
     PHASES: ClassVar[list[str]] = ["Designing", "Verifying"]

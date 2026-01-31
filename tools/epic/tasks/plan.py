@@ -16,7 +16,7 @@ Output format:
 - Matching uses task `name` as stable identifier
 
 Trigger sources:
-- Initial startup (after discovery sequence: EXPLORE, RESEARCH, DESIGN)
+- Initial startup (after discovery sequence: RESEARCH, DESIGN)
 - After IMPLEMENTATION produces NEW_FINDINGS.md
 - After task failure with findings
 - Created by another PLAN task
@@ -61,12 +61,16 @@ class PlannedTask(BaseModel):
     """A task in the planned task tree."""
 
     name: str = Field(description="Folder-safe task identifier")
-    type: Literal["GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"] = (
-        Field(description="Task type")
+    type: Literal["GROUP", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"] = Field(
+        description="Task type"
     )
     description: str = Field(description="What the task does")
     verification_criteria: list[str] = Field(default_factory=list)
     children: list[PlannedTask] = Field(default_factory=list)
+    discovery_scope: str | None = Field(
+        default=None,
+        description="What to investigate (RESEARCH tasks only). Controls scope of discovery.",
+    )
 
 
 class PlannerOutput(BaseModel):
@@ -156,15 +160,16 @@ Tasks execute depth-first: complete entire subtree before moving to siblings.
 
 Task Types:
 - GROUP: Container for organizing child tasks (never executes directly).
-- EXPLORE: Codebase investigation. Produces FINDINGS.md.
-- RESEARCH: External information gathering via Perplexity. Produces FINDINGS.md.
+- RESEARCH: Gather information from the codebase and/or external sources. Has access to
+  codebase tools (Read, Glob, Grep) and web tools (WebSearch, Perplexity). Uses
+  discovery_scope field to define what to investigate. Produces FINDINGS.md.
 - DESIGN: Synthesize findings into approach. Produces DESIGN.md.
 - IMPLEMENTATION: Code changes. May produce FINDINGS.md on discoveries.
 - PLAN: Planning task (this task type). Produces task tree structure.
 - VERIFY: Verification task. Runs build/lint/test and checks specific conditions.
   Produces verification report. Use for intermediate checkpoints.
 
-Discovery Tasks: EXPLORE, RESEARCH, DESIGN (produce information, no code changes)
+Discovery Tasks: RESEARCH, DESIGN (produce information, no code changes)
 
 ## VERIFICATION MECHANISMS
 
@@ -202,13 +207,13 @@ discovery has been completed before adding IMPLEMENTATION tasks.
 
 ### When Discovery Tasks Are REQUIRED
 
-Add EXPLORE/RESEARCH/DESIGN tasks when ANY of these conditions are true:
+Add RESEARCH/DESIGN tasks when ANY of these conditions are true:
 
 1. **Root cause unclear**: A task failed but the exact reason or fix is uncertain
 2. **New findings revealed complexity**: IMPLEMENTATION produced findings suggesting
    the original design was incomplete or incorrect
 3. **Code patterns unexplored**: Proposed fix involves code/patterns not covered by
-   existing EXPLORE findings
+   existing RESEARCH findings
 4. **External dependencies unknown**: Fix requires third-party library/API knowledge
    not covered by existing RESEARCH findings
 5. **Design invalidated**: New information contradicts assumptions in existing DESIGN
@@ -220,8 +225,7 @@ After a task failure with findings:
 1. **Analyze findings**: What do they tell us? Is the path forward clear?
 2. **If path is clear**: Create focused IMPLEMENTATION task(s) to address the issue
 3. **If path is unclear**: Create discovery sequence first:
-   - EXPLORE if codebase investigation needed
-   - RESEARCH if external information needed
+   - RESEARCH with targeted discovery_scope for codebase or external investigation
    - DESIGN if approach needs rethinking
    - PLAN after discovery sequence (rule 18)
 
@@ -232,18 +236,18 @@ identified by the Designer. When these gaps exist in the visible documents:
 
 1. **Check for gaps**: Look for a "KNOWLEDGE GAPS FROM DESIGN DOCUMENTS" section in the
    visible documents. Each gap is extracted from a design document's Knowledge Gaps section.
-2. **Create targeted tasks**: For each gap, create an EXPLORE task (if the answer requires
-   codebase investigation) or a RESEARCH task (if external information is needed) to resolve it.
+2. **Create targeted tasks**: For each gap, create a RESEARCH task with a focused
+   discovery_scope to resolve it. RESEARCH can investigate both codebase and external sources.
 3. **Order matters**: Schedule these gap-resolving tasks BEFORE any IMPLEMENTATION tasks
    that depend on the answers. If the gap affects an implementation choice, the implementation
    task must come after the gap is resolved.
-4. **Follow discovery sequence rule**: If you add EXPLORE/RESEARCH tasks to resolve gaps,
+4. **Follow discovery sequence rule**: If you add RESEARCH tasks to resolve gaps,
    remember rule 18: insert a PLAN task after the discovery sequence.
 
 ### Anti-pattern: Guessing Fixes
 
 DO NOT create IMPLEMENTATION tasks based on speculation. Signals you're guessing:
-- Assuming what code looks like without EXPLORE findings covering it
+- Assuming what code looks like without RESEARCH findings covering it
 - Guessing API behavior without RESEARCH findings documenting it
 - Proposing architectural changes without DESIGN rationale
 - Using phrases like "should work", "probably needs", "might require"
@@ -318,12 +322,12 @@ These 21 rules are used verbatim by the plan reviewer. Violating any will cause 
 
 13. **No ordinal naming**: Task names must NOT begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
-    - Good: "database-setup", "auth-endpoints", "explore-codebase"
+    - Good: "database-setup", "auth-endpoints", "research"
 
 14. **Sibling name uniqueness**: No duplicate names among sibling tasks.
 
 15. **Discovery foundation**: IMPLEMENTATION tasks must have adequate discovery foundation:
-    - After task failure: If root cause is uncertain or ambiguous, add EXPLORE first
+    - After task failure: If root cause is uncertain or ambiguous, add RESEARCH first
     - After new findings: If findings reveal unexpected complexity, add discovery tasks
     - For fixes: The exact code locations and patterns should be known from findings
     - For external APIs: Behavior should be documented in RESEARCH findings
@@ -334,7 +338,7 @@ These 21 rules are used verbatim by the plan reviewer. Violating any will cause 
 
 17. **No premature delegation**: Plan now with current information if possible. Do not create a PLAN task just to defer planning when you have enough information to plan now.
 
-18. **Discovery sequence coverage**: When you create a sequence of consecutive discovery task siblings (EXPLORE, RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
+18. **Discovery sequence coverage**: When you create a sequence of consecutive discovery task siblings (RESEARCH, DESIGN), you MUST insert a PLAN task immediately after that sequence.
 
 19. **Specification coverage**: Your plan must make progress toward the requirements. Each task should contribute to satisfying the specification.
 
@@ -369,10 +373,12 @@ Produce a plan describing the desired state of children under the scope task:
 3. **Planned Children**: Array of tasks that should exist as children of the scope task.
    Each task object has:
    - name: folder-safe identifier (see Task Naming rule above)
-   - type: "GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", or "VERIFY"
+   - type: "GROUP", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", or "VERIFY"
    - description: what the task does
    - verification_criteria: array of strings (optional, can be empty)
    - children: nested array for GROUP tasks (optional)
+   - discovery_scope: what to investigate (RESEARCH tasks only, optional). Be specific
+     so the question generator can determine when coverage is sufficient.
 
    IMPORTANT: Include ALL tasks that should exist under the scope, including:
    - Existing COMPLETED and FAILED tasks (unchanged)
@@ -457,9 +463,9 @@ Review against ALL of the following criteria:
 7. **No enumeration in task descriptions**: No numbering like "Task 1:" or "Phase A:"
 8. **No ordinal naming**: Task names must not begin with sequence indicators (phase1-, step2-, part-a-, stage1-). Names should describe what the task does, not its position in a sequence.
     - Bad: "phase1-setup", "step2-implementation", "part-a-exploration"
-    - Good: "database-setup", "auth-endpoints", "explore-codebase"
+    - Good: "database-setup", "auth-endpoints", "research"
 9. **Discovery foundation**: IMPLEMENTATION tasks after failures/findings must have adequate foundation:
-    - If trigger task FAILED and root cause is ambiguous → REJECT without EXPLORE/RESEARCH first
+    - If trigger task FAILED and root cause is ambiguous → REJECT without RESEARCH first
     - If NEW_FINDINGS reveals complexity not in original DESIGN → REJECT without discovery tasks
     - If IMPLEMENTATION references code/patterns not in existing findings → REJECT
     EXCEPTION: Explicit, self-contained fixes (e.g., "missing semicolon", "add import X")
@@ -526,7 +532,7 @@ while method still exists), keep "remove X + update its users" together because:
 - COMPLETED tasks (already executed, cannot be changed)
 - GROUP structure (not your concern)
 - Task naming (already verified)
-- Discovery tasks (EXPLORE, RESEARCH, DESIGN, PLAN, VERIFY)
+- Discovery tasks (RESEARCH, DESIGN, PLAN, VERIFY)
 - Whether there are "too many" tasks
 
 IMPORTANT: Only review PENDING or new IMPLEMENTATION tasks. Tasks marked as COMPLETED
@@ -560,6 +566,7 @@ class TaskSpec:
     description: str
     verification_criteria: list[str] = dataclass_field(default_factory=list)
     children: list[TaskSpec] = dataclass_field(default_factory=list)
+    discovery_scope: str | None = None
 
 
 def normalize_task_description(description: str, log_fn=None) -> str:
@@ -585,7 +592,7 @@ def normalize_task_description(description: str, log_fn=None) -> str:
 
 def is_discovery_task_type(task_type: TaskType) -> bool:
     """Check if task type is a discovery type (produces info, no code changes)."""
-    return task_type in (TaskType.EXPLORE, TaskType.RESEARCH, TaskType.DESIGN)
+    return task_type in (TaskType.RESEARCH, TaskType.DESIGN)
 
 
 def is_final_verification_task(name: str) -> bool:
@@ -611,6 +618,7 @@ def parse_planned_children(children: list[dict[str, Any]]) -> list[TaskSpec]:
             description=child["description"],
             verification_criteria=child.get("verification_criteria", []),
             children=parse_planned_children(child.get("children", [])),
+            discovery_scope=child.get("discovery_scope"),
         )
         result.append(spec)
     return result
@@ -626,6 +634,7 @@ def parse_planned_children_from_pydantic(children: list[PlannedTask]) -> list[Ta
             description=child.description,
             verification_criteria=child.verification_criteria,
             children=parse_planned_children_from_pydantic(child.children),
+            discovery_scope=child.discovery_scope,
         )
         result.append(spec)
     return result
@@ -898,6 +907,7 @@ class PlanTask(BaseTask):
                         description=task.description,
                         verification_criteria=task.verification_criteria,
                         children=filtered_children,
+                        discovery_scope=task.discovery_scope,
                     )
                     result.append(filtered_task)
             return result
@@ -1051,7 +1061,7 @@ class PlanTask(BaseTask):
         """Extract knowledge gaps from design documents.
 
         Parses "## Knowledge Gaps" sections so the planner can address them
-        with targeted EXPLORE/RESEARCH tasks before IMPLEMENTATION.
+        with targeted RESEARCH tasks before IMPLEMENTATION.
         """
         gaps: list[str] = []
         for doc_key, doc_content in documents.items():
@@ -1083,7 +1093,7 @@ class PlanTask(BaseTask):
             docs_str += "\n## KNOWLEDGE GAPS FROM DESIGN DOCUMENTS\n"
             docs_str += (
                 "The following gaps were identified by the Designer. "
-                "Create targeted EXPLORE or RESEARCH tasks to resolve these "
+                "Create targeted RESEARCH tasks to resolve these "
                 "BEFORE adding IMPLEMENTATION tasks that depend on the answers.\n\n"
             )
             docs_str += "\n".join(knowledge_gaps) + "\n"
@@ -1177,6 +1187,7 @@ Please address the issues noted above in your new plan."""
                         description=child.description,
                         verification_criteria=list(child.verification_criteria),
                         children=self._rebuild_children_specs(child),
+                        discovery_scope=child.discovery_scope,
                     )
                 )
         return specs
@@ -1228,6 +1239,7 @@ Please address the issues noted above in your new plan."""
                     description=task.description,
                     verification_criteria=list(task.verification_criteria),
                     children=self._rebuild_children_specs(task),
+                    discovery_scope=task.discovery_scope,
                 )
                 corrected.insert(insert_pos, restored)
                 # Update planned_by_name indices shifted by the insertion
@@ -1370,6 +1382,10 @@ Please address the issues noted above in your new plan."""
         if task.verification_criteria != spec.verification_criteria:
             task.verification_criteria = spec.verification_criteria
 
+        # Update discovery_scope if changed
+        if spec.discovery_scope is not None and task.discovery_scope != spec.discovery_scope:
+            task.discovery_scope = spec.discovery_scope
+
         task.update_timestamp()
 
     def _create_task_from_spec(self, parent_id: str, spec: TaskSpec) -> str:
@@ -1390,6 +1406,7 @@ Please address the issues noted above in your new plan."""
             children=[],
             verification_criteria=spec.verification_criteria,
             documents_produced=False,
+            discovery_scope=spec.discovery_scope,
         )
 
         self.state.tasks[task_id] = task
@@ -1524,7 +1541,7 @@ Please address the issues noted above in your new plan."""
         existing_by_name: dict[str, Task],
     ) -> None:
         """Validate task specs recursively."""
-        valid_types = {"GROUP", "EXPLORE", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"}
+        valid_types = {"GROUP", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", "VERIFY"}
 
         for spec in specs:
             existing = existing_by_name.get(spec.name)

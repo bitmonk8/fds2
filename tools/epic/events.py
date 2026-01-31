@@ -27,7 +27,7 @@ class TaskStartedEvent(Event):
 
     task_id: str = ""
     parent_task_id: str | None = None
-    task_type: str = ""  # EXPLORE, RESEARCH, DESIGN, IMPLEMENTATION, PLAN
+    task_type: str = ""  # RESEARCH, DESIGN, IMPLEMENTATION, PLAN, VERIFY
     name: str = ""  # Short kebab-case identifier
     description: str = ""
     index: int = 0

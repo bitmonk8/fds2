@@ -73,16 +73,16 @@ class TestPlanSignature:
                     "type": "IMPLEMENTATION",
                     "description": "Implement feature X",
                 },
-                {"name": "explore-code", "type": "EXPLORE", "description": "Explore codebase"},
+                {"name": "research-code", "type": "RESEARCH", "description": "Research codebase"},
             ]
         }
 
         sig = plan_task._plan_signature(output)
 
         assert "impl-feature" in sig
-        assert "explore-code" in sig
+        assert "research-code" in sig
         assert "IMPLEMENTATION" in sig
-        assert "EXPLORE" in sig
+        assert "RESEARCH" in sig
 
     def test_nested_children_in_signature(self) -> None:
         """Nested children are included in signature."""
@@ -116,7 +116,7 @@ class TestPlanSignature:
         # Order 1
         output1: dict[str, Any] = {
             "planned_children": [
-                {"name": "task-b", "type": "EXPLORE", "description": "B"},
+                {"name": "task-b", "type": "RESEARCH", "description": "B"},
                 {"name": "task-a", "type": "DESIGN", "description": "A"},
             ]
         }
@@ -125,7 +125,7 @@ class TestPlanSignature:
         output2: dict[str, Any] = {
             "planned_children": [
                 {"name": "task-a", "type": "DESIGN", "description": "A"},
-                {"name": "task-b", "type": "EXPLORE", "description": "B"},
+                {"name": "task-b", "type": "RESEARCH", "description": "B"},
             ]
         }
 

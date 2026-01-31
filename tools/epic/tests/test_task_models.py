@@ -10,19 +10,11 @@ from __future__ import annotations
 class TestDiscoveryTaskModels:
     """Tests for discovery task model configuration."""
 
-    def test_explore_task_uses_sonnet(self) -> None:
-        """EXPLORE tasks use Sonnet for efficient codebase navigation."""
-        from epic.tasks.explore import ExploreTask
-
-        assert ExploreTask.execute_model == "sonnet"
-        assert ExploreTask.verification_model == "sonnet"
-
-    def test_research_task_uses_sonnet(self) -> None:
-        """RESEARCH tasks use Sonnet for quality external research, Haiku for verification."""
+    def test_research_task_phases(self) -> None:
+        """RESEARCH tasks start with Initialize and Generate questions phases."""
         from epic.tasks.research import ResearchTask
 
-        assert ResearchTask.execute_model == "sonnet"
-        assert ResearchTask.verification_model == "haiku"
+        assert ResearchTask.PHASES == ["Initialize", "Generate questions"]
 
     def test_design_task_uses_opus(self) -> None:
         """DESIGN tasks use Opus for strongest reasoning on architecture."""

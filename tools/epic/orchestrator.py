@@ -41,7 +41,6 @@ from .state import (
 )
 from .tasks import (
     DesignTask,
-    ExploreTask,
     ImplementationTask,
     PlanTask,
     ResearchTask,
@@ -53,7 +52,6 @@ from .validation import generate_plan_name
 
 # Mapping from TaskType to task class for phase lookup
 TASK_TYPE_TO_CLASS: dict[TaskType, type[BaseTask]] = {
-    TaskType.EXPLORE: ExploreTask,
     TaskType.RESEARCH: ResearchTask,
     TaskType.DESIGN: DesignTask,
     TaskType.IMPLEMENTATION: ImplementationTask,
@@ -96,9 +94,7 @@ def default_task_factory(
     emitter: EventEmitter,
 ) -> BaseTask:
     """Default factory - creates real task instances."""
-    if task.type == TaskType.EXPLORE:
-        return ExploreTask(state, task, project_root, config_factory, emitter)
-    elif task.type == TaskType.RESEARCH:
+    if task.type == TaskType.RESEARCH:
         return ResearchTask(state, task, project_root, config_factory, emitter)
     elif task.type == TaskType.DESIGN:
         return DesignTask(state, task, project_root, config_factory, emitter)
@@ -293,10 +289,9 @@ class Orchestrator:
         task tree and branch name.
 
         Every epic starts with:
-        1. Explore task (gather codebase context)
-        2. Research task (gather external information)
-        3. Design task (synthesize into approach)
-        4. Plan task (determine implementation tasks after discovery)
+        1. Research task (gather codebase + external information)
+        2. Design task (synthesize into approach)
+        3. Plan task (determine implementation tasks after discovery)
 
         Implementation tasks are NEVER in the initial plan - they are created
         by the PLAN task after discovery completes.
@@ -317,35 +312,25 @@ class Orchestrator:
             documents_produced=False,
         )
 
-        # Create initial explore task
-        explore_task_id = str(uuid.uuid4())
-        explore_task = Task(
-            id=explore_task_id,
-            type=TaskType.EXPLORE,
-            name="explore-codebase",
-            description="Explore codebase structure and identify relevant files",
-            status=TaskStatus.PENDING,
-            parent_id=root_task_id,
-            children=[],
-            verification_criteria=["Relevant files identified", "Existing patterns documented"],
-            documents_produced=False,
-        )
-
-        # Create initial research task (gather external information)
+        # Create initial research task (unified codebase + external discovery)
         research_task_id = str(uuid.uuid4())
         research_task = Task(
             id=research_task_id,
             type=TaskType.RESEARCH,
             name="research",
-            description="Research external documentation and best practices",
+            description="Gather information from codebase and external sources",
             status=TaskStatus.PENDING,
             parent_id=root_task_id,
             children=[],
-            verification_criteria=["Relevant documentation gathered", "Best practices identified"],
+            verification_criteria=[
+                "Relevant files and patterns identified",
+                "External documentation gathered where needed",
+            ],
             documents_produced=False,
+            discovery_scope="Explore the project for information relevant to the requirements document.",
         )
 
-        # Create initial design task (runs after explore and research complete)
+        # Create initial design task (runs after research completes)
         design_task_id = str(uuid.uuid4())
         design_task = Task(
             id=design_task_id,
@@ -389,7 +374,6 @@ class Orchestrator:
 
         # Link tasks
         root_task.children = [
-            explore_task_id,
             research_task_id,
             design_task_id,
             plan_task_id,
@@ -399,7 +383,6 @@ class Orchestrator:
         # Populate the state (created in main() with placeholders)
         state.tasks = {
             root_task_id: root_task,
-            explore_task_id: explore_task,
             research_task_id: research_task,
             design_task_id: design_task,
             plan_task_id: plan_task,
@@ -769,17 +752,17 @@ class Orchestrator:
         Always creates a PLAN task. The planner receives failure context and
         decides recovery strategy:
         - Simple fix: planner creates focused IMPLEMENTATION task
-        - Investigation needed: planner creates EXPLORE tasks first
+        - Investigation needed: planner creates RESEARCH tasks first
         - Any combination based on the failure details
 
-        EXCEPTION: Initial discovery tasks (explore-codebase, research) at root
-        level are foundational. Their failure is fatal - cannot proceed without them.
+        EXCEPTION: Initial discovery task (research) at root level is foundational.
+        Its failure is fatal - cannot proceed without it.
         """
         MAX_TASK_RETRY = 3
 
-        # Initial discovery tasks at root level are fatal on failure
+        # Initial discovery task at root level is fatal on failure
         is_root_child = failed_task.parent_id == state.root_task_id
-        is_initial_discovery = failed_task.name in ("explore-codebase", "research")
+        is_initial_discovery = failed_task.name == "research"
         if is_root_child and is_initial_discovery:
             raise OrchestratorError(
                 f"Initial discovery task '{failed_task.name}' failed: {error_message}. "

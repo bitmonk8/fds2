@@ -123,7 +123,7 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
             documents[f"findings_{visible_task.id}"] = findings
 
         # Read NEW_FINDINGS.md if exists (not yet integrated)
-        # This is important for DESIGN tasks seeing EXPLORE/RESEARCH output
+        # This is important for DESIGN tasks seeing RESEARCH output
         new_findings = read_document(project_root, state, visible_task, DocumentType.NEW_FINDINGS)
         if new_findings:
             # Use same key - prefer NEW_ if both exist (more recent)

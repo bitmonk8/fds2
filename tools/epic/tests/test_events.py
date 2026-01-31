@@ -184,15 +184,15 @@ class TestConvenienceMethods:
         """task_started() creates correct event type."""
         emitter = RecordingEmitter()
 
-        emitter.task_started("t1", "parent", "EXPLORE", "explore-task", "desc", 0, 1)
+        emitter.task_started("t1", "parent", "RESEARCH", "research-task", "desc", 0, 1)
 
         assert len(emitter.events) == 1
         assert isinstance(emitter.events[0], TaskStartedEvent)
         event = emitter.events[0]
         assert event.task_id == "t1"
         assert event.parent_task_id == "parent"
-        assert event.task_type == "EXPLORE"
-        assert event.name == "explore-task"
+        assert event.task_type == "RESEARCH"
+        assert event.name == "research-task"
         assert event.description == "desc"
 
     def test_task_completed_convenience(self) -> None:

@@ -23,7 +23,6 @@ class TaskType(Enum):
     """Task type determines execution behavior and verification."""
 
     GROUP = "GROUP"  # Container task for organizing children (never executes)
-    EXPLORE = "EXPLORE"
     RESEARCH = "RESEARCH"
     DESIGN = "DESIGN"
     IMPLEMENTATION = "IMPLEMENTATION"
@@ -171,6 +170,7 @@ class Task:
     children: list[str]
     verification_criteria: list[str]
     documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
+    discovery_scope: str | None = None  # Only used by RESEARCH tasks
     retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
@@ -195,6 +195,9 @@ class Task:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
+        # Only include discovery_scope if set (saves space)
+        if self.discovery_scope is not None:
+            result["discovery_scope"] = self.discovery_scope
         # Only include PLAN retry context if non-default (saves space)
         if self.verification_attempts > 0:
             result["verification_attempts"] = self.verification_attempts
@@ -219,6 +222,7 @@ class Task:
             verification_criteria=data.get("verification_criteria", []),
             # Backward compat: old state files use findings_produced
             documents_produced=data.get("documents_produced", data.get("findings_produced", False)),
+            discovery_scope=data.get("discovery_scope"),
             retry_count=data.get("retry_count", 0),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),
@@ -322,7 +326,7 @@ class EpicState:
         that appear earlier in the parent's children list (and thus execute first).
 
         This is used for document visibility - a DESIGN task should see the
-        output of preceding EXPLORE and RESEARCH tasks.
+        output of preceding RESEARCH tasks.
         """
         if not task.parent_id:
             return []
@@ -345,7 +349,7 @@ class EpicState:
     def get_document_path(self, task: Task) -> str:
         """Compute document path for a task based on hierarchy using task names.
 
-        Returns relative path like "root" or "root/explore-codebase" or "root/impl/add-auth"
+        Returns relative path like "root" or "root/research" or "root/impl/add-auth"
         """
         if task.parent_id is None:
             return task.name

@@ -22,9 +22,9 @@ class TestParsePlannedChildren:
         """Single task is parsed correctly."""
         raw: list[dict[str, Any]] = [
             {
-                "name": "explore-code",
-                "type": "EXPLORE",
-                "description": "Explore the codebase",
+                "name": "research-code",
+                "type": "RESEARCH",
+                "description": "Research the codebase",
                 "verification_criteria": ["Files found"],
             }
         ]
@@ -32,9 +32,9 @@ class TestParsePlannedChildren:
         result = parse_planned_children(raw)
 
         assert len(result) == 1
-        assert result[0].name == "explore-code"
-        assert result[0].type == "EXPLORE"
-        assert result[0].description == "Explore the codebase"
+        assert result[0].name == "research-code"
+        assert result[0].type == "RESEARCH"
+        assert result[0].description == "Research the codebase"
         assert result[0].verification_criteria == ["Files found"]
         assert result[0].children == []
 
@@ -65,7 +65,7 @@ class TestParsePlannedChildren:
 
     def test_missing_optional_fields(self) -> None:
         """Missing optional fields get defaults."""
-        raw: list[dict[str, Any]] = [{"name": "task", "type": "EXPLORE", "description": "Test"}]
+        raw: list[dict[str, Any]] = [{"name": "task", "type": "RESEARCH", "description": "Test"}]
 
         result = parse_planned_children(raw)
 
@@ -78,9 +78,9 @@ class TestTaskSpec:
 
     def test_task_spec_defaults(self) -> None:
         """TaskSpec has correct defaults."""
-        spec = TaskSpec("test", "EXPLORE", "Test description")
+        spec = TaskSpec("test", "RESEARCH", "Test description")
         assert spec.name == "test"
-        assert spec.type == "EXPLORE"
+        assert spec.type == "RESEARCH"
         assert spec.description == "Test description"
         assert spec.verification_criteria == []
         assert spec.children == []

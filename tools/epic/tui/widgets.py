@@ -271,7 +271,6 @@ class OverviewPanel(Static):
 
 
 TASK_TYPE_ICONS = {
-    "EXPLORE": "🔍",
     "RESEARCH": "📚",
     "DESIGN": "📐",
     "IMPLEMENTATION": "⚙️",
@@ -581,7 +580,7 @@ class PlanPanel(Widget):
         self.refresh_from_state()
 
     def get_task_path(self, task_id: str) -> str:
-        """Get composite path for a task (e.g., 'root/explore-codebase')."""
+        """Get composite path for a task (e.g., 'root/research')."""
         if self._state is None or task_id not in self._state.tasks:
             return ""
 

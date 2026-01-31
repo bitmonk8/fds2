@@ -122,7 +122,7 @@ class VerificationResult(BaseModel):
 
 
 class FindingsOutput(BaseModel):
-    """Output from Explore and Research tasks.
+    """Output from Research tasks.
 
     Used in: agent/factory.py, tasks/discovery_base.py
     """

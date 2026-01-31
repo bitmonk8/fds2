@@ -36,13 +36,13 @@ class TestDocumentPath:
     def test_get_document_path_first_child(self) -> None:
         """First child has 'root/child-name' path."""
         root = make_task("root-id", TaskType.GROUP, None, ["child1"], name="root")
-        child1 = make_task("child1", TaskType.EXPLORE, "root-id", name="explore-codebase")
+        child1 = make_task("child1", TaskType.RESEARCH, "root-id", name="research")
 
         state = make_state({"root-id": root, "child1": child1}, "root-id")
 
         path = state.get_document_path(child1)
 
-        assert path == "root/explore-codebase"
+        assert path == "root/research"
 
     def test_get_document_path_nested(self) -> None:
         """Nested tasks have correct hierarchical paths using task names.
@@ -53,7 +53,7 @@ class TestDocumentPath:
         """
         root = make_task("root-id", TaskType.GROUP, None, ["l1"], name="root")
         l1 = make_task("l1", TaskType.GROUP, "root-id", ["l2"], name="level-one")
-        l2 = make_task("l2", TaskType.EXPLORE, "l1", name="level-two")
+        l2 = make_task("l2", TaskType.RESEARCH, "l1", name="level-two")
 
         state = make_state({"root-id": root, "l1": l1, "l2": l2}, "root-id")
 
@@ -65,13 +65,13 @@ class TestDocumentPath:
     def test_get_document_path_sibling_names(self) -> None:
         """Sibling tasks have their own unique names in paths."""
         root = make_task("root-id", TaskType.GROUP, None, ["c1", "c2", "c3"], name="root")
-        c1 = make_task("c1", TaskType.EXPLORE, "root-id", name="explore-codebase")
+        c1 = make_task("c1", TaskType.RESEARCH, "root-id", name="research")
         c2 = make_task("c2", TaskType.RESEARCH, "root-id", name="research-docs")
         c3 = make_task("c3", TaskType.DESIGN, "root-id", name="design-approach")
 
         state = make_state({"root-id": root, "c1": c1, "c2": c2, "c3": c3}, "root-id")
 
-        assert state.get_document_path(c1) == "root/explore-codebase"
+        assert state.get_document_path(c1) == "root/research"
         assert state.get_document_path(c2) == "root/research-docs"
         assert state.get_document_path(c3) == "root/design-approach"
 
@@ -82,7 +82,7 @@ class TestDocumentReadWrite:
     def test_write_and_read_document(self, tmp_path: Path) -> None:
         """Documents round-trip through write/read."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         content = "# Test\n\nContent here"
@@ -95,7 +95,7 @@ class TestDocumentReadWrite:
     def test_read_document_nonexistent(self, tmp_path: Path) -> None:
         """read_document returns None for nonexistent file."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         result = read_document(tmp_path, state, task, DocumentType.FINDINGS)
@@ -105,7 +105,7 @@ class TestDocumentReadWrite:
     def test_delete_document(self, tmp_path: Path) -> None:
         """delete_document removes file and returns True."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         write_document(tmp_path, state, task, DocumentType.FINDINGS, "content")
@@ -119,7 +119,7 @@ class TestDocumentReadWrite:
     def test_delete_document_nonexistent(self, tmp_path: Path) -> None:
         """delete_document returns False for nonexistent file."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         deleted = delete_document(tmp_path, state, task, DocumentType.FINDINGS)
@@ -130,7 +130,7 @@ class TestDocumentReadWrite:
         """get_task_document_dir creates directory if needed."""
         root = make_task("root", TaskType.GROUP, None, ["l1"], name="root")
         l1 = make_task("l1", TaskType.GROUP, "root", ["task1"], name="level-one")
-        task = make_task("task1", TaskType.EXPLORE, "l1", name="nested-task")
+        task = make_task("task1", TaskType.RESEARCH, "l1", name="nested-task")
         state = make_state({"root": root, "l1": l1, "task1": task}, "root")
 
         doc_dir = get_task_document_dir(tmp_path, state, task)
@@ -145,7 +145,7 @@ class TestHasNewFindings:
     def test_has_new_findings_false_when_none(self, tmp_path: Path) -> None:
         """has_new_findings returns False when no NEW_*.md exists."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         # Create document directory but no NEW_*.md
@@ -156,7 +156,7 @@ class TestHasNewFindings:
     def test_has_new_findings_true_for_new_findings(self, tmp_path: Path) -> None:
         """has_new_findings returns True when NEW_FINDINGS.md exists."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         write_document(tmp_path, state, task, DocumentType.NEW_FINDINGS, "Found something")
@@ -180,7 +180,7 @@ class TestVisibleDocuments:
     def test_get_visible_documents_self_only(self, tmp_path: Path) -> None:
         """Task sees its own documents."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task1 = make_task("task1", TaskType.EXPLORE, "root", name="subtask-one")
+        task1 = make_task("task1", TaskType.RESEARCH, "root", name="subtask-one")
         state = make_state({"root": root, "task1": task1}, "root")
 
         write_document(tmp_path, state, task1, DocumentType.FINDINGS, "Task1 findings")
@@ -194,7 +194,7 @@ class TestVisibleDocuments:
         """Child task sees parent and grandparent documents."""
         root = make_task("root", TaskType.GROUP, None, ["l1"], name="root")
         l1 = make_task("l1", TaskType.GROUP, "root", ["leaf"], name="level-one")
-        leaf = make_task("leaf", TaskType.EXPLORE, "l1", name="leaf-task")
+        leaf = make_task("leaf", TaskType.RESEARCH, "l1", name="leaf-task")
         state = make_state({"root": root, "l1": l1, "leaf": leaf}, "root")
 
         write_document(tmp_path, state, root, DocumentType.FINDINGS, "Root findings")
@@ -210,7 +210,7 @@ class TestVisibleDocuments:
     def test_get_visible_documents_excludes_siblings(self, tmp_path: Path) -> None:
         """Task does NOT see sibling documents."""
         root = make_task("root", TaskType.GROUP, None, ["t1", "t2"], name="root")
-        t1 = make_task("t1", TaskType.EXPLORE, "root", name="task-one")
+        t1 = make_task("t1", TaskType.RESEARCH, "root", name="task-one")
         t2 = make_task("t2", TaskType.RESEARCH, "root", name="task-two")
         state = make_state({"root": root, "t1": t1, "t2": t2}, "root")
 
@@ -230,7 +230,7 @@ class TestGlobalDocuments:
     def test_get_global_documents_sees_all(self, tmp_path: Path) -> None:
         """PLAN tasks see all documents in epic."""
         root = make_task("root", TaskType.GROUP, None, ["t1", "t2"], name="root")
-        t1 = make_task("t1", TaskType.EXPLORE, "root", name="task-one")
+        t1 = make_task("t1", TaskType.RESEARCH, "root", name="task-one")
         t2 = make_task("t2", TaskType.RESEARCH, "root", name="task-two")
         state = make_state({"root": root, "t1": t1, "t2": t2}, "root")
 
@@ -251,7 +251,7 @@ class TestDocumentIntegration:
     def test_integrate_new_findings_creates_findings(self, tmp_path: Path) -> None:
         """NEW_FINDINGS.md becomes FINDINGS.md when no existing."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         write_document(tmp_path, state, task, DocumentType.NEW_FINDINGS, "New findings content")
@@ -267,7 +267,7 @@ class TestDocumentIntegration:
     def test_integrate_new_findings_appends_to_existing(self, tmp_path: Path) -> None:
         """NEW_FINDINGS.md appends to existing FINDINGS.md."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         write_document(tmp_path, state, task, DocumentType.FINDINGS, "Original content")
@@ -298,7 +298,7 @@ class TestDocumentIntegration:
     def test_integrate_new_findings_returns_false_when_none(self, tmp_path: Path) -> None:
         """integrate_new_findings returns False when no NEW_*.md."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.EXPLORE, "root", name="task-one")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
         # Create directory but no NEW_*.md
@@ -311,7 +311,7 @@ class TestDocumentIntegration:
     def test_integrate_all_new_findings(self, tmp_path: Path) -> None:
         """integrate_all_new_findings processes all tasks."""
         root = make_task("root", TaskType.GROUP, None, ["t1", "t2"], name="root")
-        t1 = make_task("t1", TaskType.EXPLORE, "root", name="task-one")
+        t1 = make_task("t1", TaskType.RESEARCH, "root", name="task-one")
         t2 = make_task("t2", TaskType.RESEARCH, "root", name="task-two")
         state = make_state({"root": root, "t1": t1, "t2": t2}, "root")
 
