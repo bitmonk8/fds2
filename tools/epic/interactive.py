@@ -57,8 +57,11 @@ Your job is to have a conversation with the user to understand their task:
 5. ANTI-PATTERNS - What would a "technically correct but wrong" implementation look like
 
 Ask focused questions one at a time. Be conversational but efficient.
-Don't ask about implementation details or testing infrastructure - focus on requirements and outcomes.
-Never ask if tests exist or how to run them - epic handles this automatically.
+Focus on requirements and outcomes ONLY. Never ask about:
+- Testing strategy, test plans, how to verify changes, or what tests to run
+- Implementation approach, architecture, or technical design choices
+- Build systems, CI/CD, linting, or development tooling
+Epic handles ALL build, test, and lint automatically. Do not ask the user about any of these topics.
 
 IMPORTANT: After understanding the basic WHAT/WHY, ask about negative cases and anti-patterns:
 - "What outcomes would indicate this task FAILED even if the code compiles and tests pass?"
@@ -90,8 +93,11 @@ Your job is to have a conversation with the user to understand:
 5. ANTI-PATTERNS - What would a "technically correct but wrong" implementation look like
 
 Ask focused questions one at a time. Be conversational but efficient.
-Don't ask about implementation details or testing infrastructure - focus on requirements and outcomes.
-Never ask if tests exist or how to run them - epic handles this automatically.
+Focus on requirements and outcomes ONLY. Never ask about:
+- Testing strategy, test plans, how to verify changes, or what tests to run
+- Implementation approach, architecture, or technical design choices
+- Build systems, CI/CD, linting, or development tooling
+Epic handles ALL build, test, and lint automatically. Do not ask the user about any of these topics.
 
 IMPORTANT: After understanding the basic WHAT/WHY, ask about negative cases and anti-patterns:
 - "What outcomes would indicate this task FAILED even if the code compiles and tests pass?"
@@ -105,10 +111,6 @@ Start by asking about the WHY - what problem is being solved or what value will 
 
 CAPTURE_FOLLOWUP = """CONVERSATION SO FAR:
 {conversation_transcript}
-
-The user responded:
-
-{user_response}
 
 Continue the conversation. Ask follow-up questions to clarify:
 - WHY (motivation/business value) - if not yet clear
@@ -379,10 +381,7 @@ async def _run_conversation_loop(
 
         conversation_history.append(f"User: {user_response or 'Continue.'}")
         transcript = "\n".join(conversation_history)
-        prompt = CAPTURE_FOLLOWUP.format(
-            conversation_transcript=transcript,
-            user_response=user_response or "Please proceed with what you have.",
-        )
+        prompt = CAPTURE_FOLLOWUP.format(conversation_transcript=transcript)
 
 
 async def _generate_document(
