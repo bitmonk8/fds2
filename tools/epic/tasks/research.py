@@ -14,13 +14,12 @@ iterative approach to building findings:
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..agent import query
+from ..agent import Tools, query, simple_query
 from ..documents import (
     DocumentType,
     get_document_file_path,
@@ -34,6 +33,7 @@ from .base import BaseTask, TaskExecutionResult
 # --- Constants ---
 
 MAX_ROUNDS = 10
+MAX_ROUNDS_SCOPED = 3  # Reduced cap for scoped/follow-up research
 QUESTION_SUMMARY_LEN = 50  # Truncate question summaries in phase names
 
 
@@ -51,23 +51,6 @@ class QuestionList(BaseModel):
     """Output of question generation step."""
 
     questions: list[Question] = Field(default_factory=list)
-
-
-class EvidenceItem(BaseModel):
-    """A piece of evidence supporting an exploration answer."""
-
-    file: str = Field(description="File path where evidence was found")
-    line: int = Field(default=0, description="Line number")
-    snippet: str = Field(default="", description="Relevant code/text snippet")
-
-
-class ExplorationAnswer(BaseModel):
-    """Answer to a single exploration question."""
-
-    question: str = Field(description="The question that was answered")
-    answer: str = Field(description="The answer with evidence")
-    evidence: list[EvidenceItem] = Field(default_factory=list)
-    sources: list[str] = Field(default_factory=list, description="URLs or references")
 
 
 class IntegrationSummary(BaseModel):
@@ -100,27 +83,10 @@ class ReviewResult(BaseModel):
     missing_information: list[MissingInfo] = Field(default_factory=list)
 
 
-# --- Tool sets ---
+# --- Tool flags ---
 
-EXPLORATION_TOOLS = [
-    "Read",
-    "Glob",
-    "Grep",
-    "LSP",
-    "Task",
-    "WebSearch",
-    "WebFetch",
-    "mcp__perplexity-ask__perplexity_ask",
-]
-
-INTEGRATION_TOOLS = ["Read", "Edit"]
-
-PERPLEXITY_MCP = {
-    "perplexity-ask": {
-        "command": "npx",
-        "args": ["-y", "@perplexity-ai/mcp-server"],
-    }
-}
+EXPLORATION_TOOLS = Tools.EXPLORE  # READ | EXECUTE | WEB
+INTEGRATION_TOOLS = Tools.MODIFY  # READ | WRITE
 
 
 class ResearchTask(BaseTask):
@@ -142,7 +108,7 @@ class ResearchTask(BaseTask):
             visible_docs = self.get_visible_context()
             scope = self.task.discovery_scope or self.task.description
             findings_path = get_document_file_path(
-                self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+                self.project_root, self.state, self.task, DocumentType.FINDINGS
             )
             asked_questions: set[str] = set()
 
@@ -166,18 +132,19 @@ class ResearchTask(BaseTask):
                     documents_produced=True,
                 )
 
+            # Use reduced round cap for scoped/follow-up research
+            is_scoped = self.task.discovery_scope is not None
+            max_rounds = MAX_ROUNDS_SCOPED if is_scoped else MAX_ROUNDS
+
             # Main loop
-            for round_num in range(1, MAX_ROUNDS + 1):
-                # Insert phases for this round's explore + integrate + review
+            for round_num in range(1, max_rounds + 1):
+                # Insert phases for this round's explore+integrate + review
                 self._insert_round_phases(questions, round_num)
 
-                # Step 3: Targeted exploration (per question)
-                answers = await self._explore_questions(
-                    questions, requirements, visible_docs, scope, asked_questions
+                # Step 3+4: Explore and integrate (combined per question)
+                await self._explore_and_integrate(
+                    questions, requirements, visible_docs, scope, asked_questions, findings_path
                 )
-
-                # Step 4: Targeted integration (per answer)
-                await self._integrate_answers(answers, findings_path)
 
                 # Step 5: Review
                 review = await self._review(requirements, scope, findings_path, round_num)
@@ -200,10 +167,13 @@ class ResearchTask(BaseTask):
                         Question(question=mi.question, section=mi.section)
                         for mi in review.missing_information
                     ]
-                    # Deduplicate
+                    # Exact dedup
                     questions = [
                         q for q in questions if q.question.strip().lower() not in asked_questions
                     ]
+                    # Semantic dedup via haiku
+                    if questions and asked_questions:
+                        questions = await self._semantic_dedup(questions, asked_questions)
                     if not questions:
                         self.emitter.log_message(
                             "INFO", "All remaining questions already asked — accepting findings"
@@ -224,7 +194,7 @@ class ResearchTask(BaseTask):
             self.emitter.log_message("ERROR", f"Research failed: {e}")
             # Still succeed if we have findings on disk
             findings = read_document(
-                self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+                self.project_root, self.state, self.task, DocumentType.FINDINGS
             )
             return TaskExecutionResult(
                 success=findings is not None,
@@ -248,9 +218,7 @@ class ResearchTask(BaseTask):
         """Step 1: Read existing FINDINGS.md or generate template."""
         self.emitter.activity_update("Initializing findings template")
 
-        existing = read_document(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
-        )
+        existing = read_document(self.project_root, self.state, self.task, DocumentType.FINDINGS)
         if existing:
             self.emitter.log_message("DEBUG", "Existing FINDINGS.md found, reusing")
             return
@@ -281,11 +249,12 @@ Output the complete markdown document as a single string in the 'template' field
             prompt,
             output_format=get_output_format(TemplateOutput),
             model="sonnet",
+            tools=Tools.NONE,
         )
 
         template = TemplateOutput.model_validate(result)
         write_document(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS, template.template
+            self.project_root, self.state, self.task, DocumentType.FINDINGS, template.template
         )
 
     async def _generate_questions(
@@ -298,9 +267,7 @@ Output the complete markdown document as a single string in the 'template' field
         """Step 2: Generate questions from findings + requirements + scope."""
         self.emitter.activity_update("Generating discovery questions")
 
-        findings = read_document(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
-        )
+        findings = read_document(self.project_root, self.state, self.task, DocumentType.FINDINGS)
         if findings is None:
             findings = "(no findings yet)"
 
@@ -337,22 +304,27 @@ Return an empty list if coverage is sufficient for the scope."""
             prompt,
             output_format=get_output_format(QuestionList),
             model="sonnet",
+            tools=Tools.NONE,
         )
 
         question_list = QuestionList.model_validate(result)
         return question_list.questions
 
-    async def _explore_questions(
+    async def _explore_and_integrate(
         self,
         questions: list[Question],
         requirements: str,
         visible_docs: dict[str, str],
         scope: str,
         asked_questions: set[str],
-    ) -> list[ExplorationAnswer]:
-        """Step 3: Answer each question with targeted exploration."""
-        answers: list[ExplorationAnswer] = []
+        findings_path: Path,
+    ) -> None:
+        """Steps 3+4: Explore each question and integrate directly into FINDINGS.md.
 
+        Single agent call per question: the agent receives the question, current
+        FINDINGS.md, and requirements. It explores the codebase, then directly edits
+        the findings document with what it learned.
+        """
         docs_section = ""
         if visible_docs:
             docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
@@ -366,141 +338,93 @@ Return an empty list if coverage is sufficient for the scope."""
 
             asked_questions.add(q.question.strip().lower())
 
-            prompt = f"""Answer this specific question through investigation.
+            current_findings = read_document(
+                self.project_root, self.state, self.task, DocumentType.FINDINGS
+            )
+            if current_findings is None:
+                current_findings = "# Findings\n"
+
+            prompt = f"""Your primary task is to answer the question below by exploring the codebase,
+then integrate your findings directly into FINDINGS.md.
 
 QUESTION: {q.question}
 TARGET SECTION: {q.section}
 
 DISCOVERY SCOPE: {scope}
+
+REQUIREMENTS:
+{requirements}
 {docs_section}
 
+CURRENT FINDINGS.md (at {findings_path}):
+{current_findings}
+
+EXPLORATION INSTRUCTIONS:
 Use available tools to find the answer. For codebase questions, use Read/Glob/Grep.
 For external questions, use WebSearch or Perplexity.
 
-Be thorough but focused — answer just this one question with specific evidence."""
+The question is a guide, not a constraint. As you explore, you will encounter code,
+patterns, configurations, and design decisions relevant to the requirements — even if
+they don't directly answer the question. Document all of these.
+
+EXHAUSTIVE RESULTS REQUIRED:
+When you search for something and find it in specific locations, explicitly state that
+those are the ONLY locations. Example: instead of "X is used in foo.cpp:44", write
+"X is used in exactly one location: foo.cpp:44. No other files reference X."
+When you find nothing, document the negative result explicitly.
+
+INTEGRATION INSTRUCTIONS:
+After exploring, update FINDINGS.md directly using the Edit tool:
+1. Read the file at {findings_path}
+2. Merge findings into the appropriate section using the Edit tool
+3. Preserve ALL existing content in other sections
+4. Replace placeholder markers (<!-- Status: not yet explored -->) with real content
+5. Do not add editorial commentary or recommendations — observations only
+6. If a finding doesn't fit any existing section, add it to the closest match
+
+The file path is: {findings_path}"""
 
             try:
                 result = await query(
                     self.config_factory,
                     prompt,
                     model="sonnet",
-                    output_format=get_output_format(ExplorationAnswer),
-                    allowed_tools=EXPLORATION_TOOLS,
-                    mcp_servers=PERPLEXITY_MCP,
+                    output_format=get_output_format(IntegrationSummary),
+                    tools=EXPLORATION_TOOLS | INTEGRATION_TOOLS,
                 )
 
-                answer = ExplorationAnswer.model_validate(result)
-                answers.append(answer)
+                summary = IntegrationSummary.model_validate(result)
+                self.emitter.log_message(
+                    "DEBUG",
+                    f"Explored and integrated into {summary.section_updated}: +{summary.items_added} items",
+                )
                 self._complete_phase(phase_idx, success=True)
 
             except Exception as e:
                 # Escalate to opus on sonnet failure
                 self.emitter.log_message(
                     "WARNING",
-                    f"Sonnet exploration failed for: {q.question}: {e} — retrying with opus",
+                    f"Sonnet explore+integrate failed for: {q.question}: {e} — retrying with opus",
                 )
                 try:
                     result = await query(
                         self.config_factory,
                         prompt,
                         model="opus",
-                        output_format=get_output_format(ExplorationAnswer),
-                        allowed_tools=EXPLORATION_TOOLS,
-                        mcp_servers=PERPLEXITY_MCP,
+                        output_format=get_output_format(IntegrationSummary),
+                        tools=EXPLORATION_TOOLS | INTEGRATION_TOOLS,
                     )
 
-                    answer = ExplorationAnswer.model_validate(result)
-                    answers.append(answer)
+                    summary = IntegrationSummary.model_validate(result)
+                    self.emitter.log_message(
+                        "DEBUG",
+                        f"Opus explored and integrated into {summary.section_updated}: +{summary.items_added} items",
+                    )
                     self._complete_phase(phase_idx, success=True)
 
                 except Exception as e2:
-                    self.emitter.log_message(
-                        "WARNING", f"Opus exploration also failed for: {q.question}: {e2}"
-                    )
-                    answers.append(
-                        ExplorationAnswer(
-                            question=q.question,
-                            answer=f"Failed to answer: {e2}",
-                            evidence=[],
-                            sources=[],
-                        )
-                    )
+                    self.emitter.log_message("WARNING", f"Opus also failed for: {q.question}: {e2}")
                     self._complete_phase(phase_idx, success=False)
-
-        return answers
-
-    async def _integrate_answers(
-        self,
-        answers: list[ExplorationAnswer],
-        findings_path: Path,
-    ) -> None:
-        """Step 4: Integrate each answer into FINDINGS.md via Edit tool."""
-        for i, answer in enumerate(answers):
-            phase_idx = self._get_integrate_phase_idx(i)
-            self._start_phase(phase_idx)
-            self.emitter.activity_update(
-                f"Integrating: {answer.question[:QUESTION_SUMMARY_LEN]}..."
-            )
-
-            try:
-                # Read current findings for the prompt context
-                current_findings = read_document(
-                    self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
-                )
-                if current_findings is None:
-                    current_findings = "# Findings\n"
-
-                evidence_json = json.dumps([e.model_dump() for e in answer.evidence], indent=2)
-
-                prompt = f"""Merge this exploration answer into the FINDINGS.md document.
-
-TARGET SECTION: The answer belongs in a section related to the question topic.
-
-QUESTION: {answer.question}
-
-ANSWER:
-{answer.answer}
-
-EVIDENCE:
-{evidence_json}
-
-SOURCES: {", ".join(answer.sources) if answer.sources else "None"}
-
-CURRENT FINDINGS.md (at {findings_path}):
-{current_findings}
-
-INSTRUCTIONS:
-1. Read the file at {findings_path} using the Read tool
-2. Use the Edit tool to merge the answer into the appropriate section
-3. Preserve ALL existing content in other sections
-4. Replace placeholder markers (<!-- Status: not yet explored -->) with real content
-5. Do not add editorial commentary or recommendations — observations only
-6. If the section doesn't exist, add it
-
-The file path is: {findings_path}"""
-
-                result = await query(
-                    self.config_factory,
-                    prompt,
-                    model="sonnet",
-                    output_format=get_output_format(IntegrationSummary),
-                    allowed_tools=INTEGRATION_TOOLS,
-                )
-
-                summary = IntegrationSummary.model_validate(result)
-                self.emitter.log_message(
-                    "DEBUG",
-                    f"Integrated into {summary.section_updated}: +{summary.items_added} items",
-                )
-                self._complete_phase(phase_idx, success=True)
-
-            except Exception as e:
-                self.emitter.log_message(
-                    "WARNING", f"Integration failed for: {answer.question}: {e}"
-                )
-                # Fallback: append raw answer to findings
-                self._fallback_append(answer)
-                self._complete_phase(phase_idx, success=False)
 
     async def _review(
         self,
@@ -514,9 +438,7 @@ The file path is: {findings_path}"""
         self._start_phase(phase_idx)
         self.emitter.activity_update(f"Reviewing findings (round {round_num})")
 
-        findings = read_document(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
-        )
+        findings = read_document(self.project_root, self.state, self.task, DocumentType.FINDINGS)
         if findings is None:
             findings = "(empty)"
 
@@ -537,7 +459,23 @@ Evaluate:
 3. Are findings stated as recommendations instead of observations?
 4. Are there structural problems (wrong section, duplicates, poor formatting)?
 5. Are there requirements-derived items not yet addressed?
-6. Are there follow-up questions raised by existing findings?
+
+CONVERGENCE CRITERIA:
+Return EMPTY LISTS when findings are sufficient for the stated scope, even if minor
+improvements are theoretically possible. Do not flag:
+- Minor formatting issues or stylistic preferences
+- Edge cases that won't affect downstream design/implementation tasks
+- Information that is nice-to-have but not needed for correct decisions
+Only flag corrections and missing information that would cause a design or implementation
+task to make WRONG DECISIONS.
+
+MISSING INFORMATION CONSTRAINTS:
+Before adding a missing_information item:
+- Verify the answer is NOT already present in the findings — even if stated indirectly,
+  in a different section, or requiring simple inference
+- Do not emit questions that overlap: if answering one question would necessarily answer
+  another, include only the broader question
+- Maximum 5 missing_information items per review
 
 Return:
 - corrections: structural/content issues to fix (section, issue, action)
@@ -550,6 +488,7 @@ Both lists empty means the findings are sufficient — discovery is complete."""
             prompt,
             output_format=get_output_format(ReviewResult),
             model="opus",
+            tools=Tools.NONE,
         )
 
         review = ReviewResult.model_validate(result)
@@ -572,9 +511,7 @@ Both lists empty means the findings are sufficient — discovery is complete."""
         self._start_phase(phase_idx)
         self.emitter.activity_update("Applying corrections to findings")
 
-        findings = read_document(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
-        )
+        findings = read_document(self.project_root, self.state, self.task, DocumentType.FINDINGS)
         if findings is None:
             self._complete_phase(phase_idx, success=False)
             return
@@ -609,7 +546,7 @@ The file path is: {findings_path}"""
                 prompt,
                 model="sonnet",
                 output_format=get_output_format(CorrectionsSummary),
-                allowed_tools=INTEGRATION_TOOLS,
+                tools=INTEGRATION_TOOLS,
             )
 
             summary = CorrectionsSummary.model_validate(result)
@@ -622,6 +559,56 @@ The file path is: {findings_path}"""
             self.emitter.log_message("WARNING", f"Corrections failed: {e}")
             self._complete_phase(phase_idx, success=False)
 
+    # --- Validation helpers ---
+
+    async def _semantic_dedup(self, candidates: list[Question], asked: set[str]) -> list[Question]:
+        """Filter out questions semantically similar to already-asked ones via haiku.
+
+        Safety net for when the reviewer generates rephrased versions of
+        questions that bypass exact string dedup.
+        """
+        asked_list = list(asked)[:30]  # Limit context size
+        questions_text = "\n".join(f"- {q.question}" for q in candidates)
+        asked_text = "\n".join(f"- {a}" for a in asked_list)
+
+        class DedupResult(BaseModel):
+            novel_indices: list[int] = Field(
+                description="0-based indices of candidate questions that are NOT duplicates"
+            )
+
+        prompt = f"""Identify which candidate questions are semantically novel.
+
+ALREADY ASKED:
+{asked_text}
+
+CANDIDATE QUESTIONS:
+{questions_text}
+
+A candidate is a DUPLICATE if answering an already-asked question would necessarily
+answer the candidate too, or if the candidate asks for the same information with
+different wording.
+
+Return the 0-based indices of candidates that are genuinely novel — NOT duplicates
+of any already-asked question."""
+
+        try:
+            result = await simple_query(
+                self.config_factory,
+                prompt,
+                output_format=get_output_format(DedupResult),
+            )
+            dedup = DedupResult.model_validate(result)
+            novel = [candidates[i] for i in dedup.novel_indices if i < len(candidates)]
+            if len(novel) < len(candidates):
+                self.emitter.log_message(
+                    "INFO",
+                    f"Semantic dedup: {len(candidates)} → {len(novel)} questions",
+                )
+            return novel
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Semantic dedup failed, keeping all: {e}")
+            return candidates
+
     # --- Phase management ---
 
     def _insert_round_phases(self, questions: list[Question], round_num: int) -> None:
@@ -631,15 +618,10 @@ The file path is: {findings_path}"""
 
         phase_names: list[str] = []
 
-        # Explore phases
+        # Explore+integrate phases (combined)
         for q in questions:
             summary = q.question[:QUESTION_SUMMARY_LEN]
             phase_names.append(f"Explore: {summary}")
-
-        # Integrate phases
-        for q in questions:
-            summary = q.question[:QUESTION_SUMMARY_LEN]
-            phase_names.append(f"Integrate: {summary}")
 
         # Review phase
         review_label = "Review" if round_num == 1 else f"Review {round_num}"
@@ -657,17 +639,13 @@ The file path is: {findings_path}"""
 
         # Store indices for this round
         self._round_explore_start = insert_at
-        self._round_integrate_start = insert_at + len(questions)
-        self._round_review_idx = insert_at + 2 * len(questions)
+        self._round_review_idx = insert_at + len(questions)
         self._round_corrections_idx: int | None = None  # Set later if needed
 
         self._emit_phases()
 
     def _get_explore_phase_idx(self, question_idx: int) -> int:
         return self._round_explore_start + question_idx
-
-    def _get_integrate_phase_idx(self, answer_idx: int) -> int:
-        return self._round_integrate_start + answer_idx
 
     def _get_review_phase_idx(self) -> int:
         return self._round_review_idx
@@ -695,27 +673,3 @@ The file path is: {findings_path}"""
         )
 
     # --- Helpers ---
-
-    def _fallback_append(self, answer: ExplorationAnswer) -> None:
-        """Fallback: append raw answer to findings when integration fails."""
-        findings = read_document(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
-        )
-        if findings is None:
-            findings = "# Findings\n"
-
-        section = f"\n\n## {answer.question}\n\n{answer.answer}\n"
-        if answer.evidence:
-            section += "\n**Evidence:**\n"
-            for e in answer.evidence:
-                section += f"- {e.file}:{e.line} — {e.snippet}\n"
-        if answer.sources:
-            section += f"\n**Sources:** {', '.join(answer.sources)}\n"
-
-        write_document(
-            self.project_root,
-            self.state,
-            self.task,
-            DocumentType.NEW_FINDINGS,
-            findings + section,
-        )

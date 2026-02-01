@@ -25,7 +25,7 @@ class TaskExecutionResult:
 
     success: bool
     status: TaskStatus
-    documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
+    documents_produced: bool  # True if FINDINGS.md or DESIGN.md was created/updated
     error_message: str | None = None
 
 

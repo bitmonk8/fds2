@@ -26,8 +26,6 @@ class DocumentType:
 
     FINDINGS = "FINDINGS.md"
     DESIGN = "DESIGN.md"
-    NEW_FINDINGS = "NEW_FINDINGS.md"
-    NEW_DESIGN = "NEW_DESIGN.md"
 
 
 def get_local_dir(project_root: Path) -> Path:
@@ -85,11 +83,11 @@ def delete_document(project_root: Path, state: EpicState, task: Task, doc_type: 
     return False
 
 
-def has_new_findings(project_root: Path, state: EpicState, task: Task) -> bool:
-    """Check if task has NEW_FINDINGS.md or NEW_DESIGN.md."""
+def has_documents(project_root: Path, state: EpicState, task: Task) -> bool:
+    """Check if task has FINDINGS.md or DESIGN.md."""
     return (
-        get_document_file_path(project_root, state, task, DocumentType.NEW_FINDINGS).exists()
-        or get_document_file_path(project_root, state, task, DocumentType.NEW_DESIGN).exists()
+        get_document_file_path(project_root, state, task, DocumentType.FINDINGS).exists()
+        or get_document_file_path(project_root, state, task, DocumentType.DESIGN).exists()
     )
 
 
@@ -99,10 +97,6 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
     Visibility includes:
     - Self and ancestors (parent chain to root)
     - Preceding siblings (earlier siblings that have completed)
-
-    For each visible task, reads both integrated (FINDINGS.md) and
-    unintegrated (NEW_FINDINGS.md) documents, since integration only
-    happens during PLAN tasks.
 
     Returns dict with keys: findings_{task_id}, design_{task_id}
     Only includes documents that exist.
@@ -117,27 +111,13 @@ def get_visible_documents(state: EpicState, task: Task, project_root: Path) -> d
     visible_tasks.extend(preceding_siblings)
 
     for visible_task in visible_tasks:
-        # Read FINDINGS.md if exists (integrated)
         findings = read_document(project_root, state, visible_task, DocumentType.FINDINGS)
         if findings:
             documents[f"findings_{visible_task.id}"] = findings
 
-        # Read NEW_FINDINGS.md if exists (not yet integrated)
-        # This is important for DESIGN tasks seeing RESEARCH output
-        new_findings = read_document(project_root, state, visible_task, DocumentType.NEW_FINDINGS)
-        if new_findings:
-            # Use same key - prefer NEW_ if both exist (more recent)
-            documents[f"findings_{visible_task.id}"] = new_findings
-
-        # Read DESIGN.md if exists (integrated)
         design = read_document(project_root, state, visible_task, DocumentType.DESIGN)
         if design:
             documents[f"design_{visible_task.id}"] = design
-
-        # Read NEW_DESIGN.md if exists (not yet integrated)
-        new_design = read_document(project_root, state, visible_task, DocumentType.NEW_DESIGN)
-        if new_design:
-            documents[f"design_{visible_task.id}"] = new_design
 
     return documents
 
@@ -148,98 +128,26 @@ def get_global_documents(state: EpicState, project_root: Path) -> dict[str, str]
     Unlike get_visible_documents which only returns ancestor docs, this returns
     ALL documents in the epic, enabling PLAN tasks to reason about the entire plan.
 
-    Returns dict with keys: findings_{task_id}, design_{task_id}, new_findings_{task_id}, new_design_{task_id}
+    Returns dict with keys: findings_{task_id}, design_{task_id}
     Only includes documents that exist.
     """
     documents = {}
 
     for task in state.tasks.values():
-        # Read FINDINGS.md if exists
         findings = read_document(project_root, state, task, DocumentType.FINDINGS)
         if findings:
             documents[f"findings_{task.id}"] = findings
 
-        # Read DESIGN.md if exists
         design = read_document(project_root, state, task, DocumentType.DESIGN)
         if design:
             documents[f"design_{task.id}"] = design
 
-        # Read NEW_FINDINGS.md if exists (not yet integrated)
-        new_findings = read_document(project_root, state, task, DocumentType.NEW_FINDINGS)
-        if new_findings:
-            documents[f"new_findings_{task.id}"] = new_findings
-
-        # Read NEW_DESIGN.md if exists (not yet integrated)
-        new_design = read_document(project_root, state, task, DocumentType.NEW_DESIGN)
-        if new_design:
-            documents[f"new_design_{task.id}"] = new_design
-
     return documents
-
-
-def integrate_new_findings(state: EpicState, task: Task, project_root: Path) -> bool:
-    """Integrate NEW_*.md files into permanent documents for a single task.
-
-    Returns True if any NEW_*.md files were found and integrated.
-    """
-    integrated = False
-
-    # Integrate NEW_FINDINGS.md
-    new_findings = read_document(project_root, state, task, DocumentType.NEW_FINDINGS)
-    if new_findings:
-        existing_findings = read_document(project_root, state, task, DocumentType.FINDINGS) or ""
-
-        if existing_findings:
-            # Append to existing
-            combined = f"{existing_findings}\n\n---\n\n{new_findings}"
-            write_document(project_root, state, task, DocumentType.FINDINGS, combined)
-        else:
-            # Create new
-            write_document(project_root, state, task, DocumentType.FINDINGS, new_findings)
-
-        delete_document(project_root, state, task, DocumentType.NEW_FINDINGS)
-        integrated = True
-
-    # Integrate NEW_DESIGN.md
-    new_design = read_document(project_root, state, task, DocumentType.NEW_DESIGN)
-    if new_design:
-        existing_design = read_document(project_root, state, task, DocumentType.DESIGN) or ""
-
-        if existing_design:
-            # Append to existing
-            combined = f"{existing_design}\n\n---\n\n{new_design}"
-            write_document(project_root, state, task, DocumentType.DESIGN, combined)
-        else:
-            # Create new
-            write_document(project_root, state, task, DocumentType.DESIGN, new_design)
-
-        delete_document(project_root, state, task, DocumentType.NEW_DESIGN)
-        integrated = True
-
-    return integrated
-
-
-def integrate_all_new_findings(state: EpicState, project_root: Path) -> list[str]:
-    """Integrate all pending NEW_*.md files across all tasks.
-
-    Scans entire task tree and integrates any NEW_FINDINGS.md or NEW_DESIGN.md
-    files into their permanent counterparts. Used by PLAN tasks to ensure
-    all findings are integrated before verification.
-
-    Returns list of task IDs that had findings integrated.
-    """
-    integrated_task_ids = []
-
-    for task in state.tasks.values():
-        if integrate_new_findings(state, task, project_root):
-            integrated_task_ids.append(task.id)
-
-    return integrated_task_ids
 
 
 def extract_task_id_from_doc_key(key: str) -> str | None:
     """Extract task ID from a document key. Returns None if format is unrecognized."""
-    for prefix in ("findings_", "design_", "new_findings_", "new_design_"):
+    for prefix in ("findings_", "design_"):
         if key.startswith(prefix):
             return key[len(prefix) :]
     return None

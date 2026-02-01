@@ -169,7 +169,7 @@ class Task:
     parent_id: str | None
     children: list[str]
     verification_criteria: list[str]
-    documents_produced: bool  # True if NEW_FINDINGS.md or NEW_DESIGN.md was created
+    documents_produced: bool  # True if FINDINGS.md or DESIGN.md was created/updated
     discovery_scope: str | None = None  # Only used by RESEARCH tasks
     retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())

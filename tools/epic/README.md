@@ -34,9 +34,9 @@ Five task types provide different execution behaviors:
 | Task Type | Purpose | Produces | Receives |
 |-----------|---------|----------|----------|
 | **Group** | Container for organizing child tasks | Nothing (never executes) | N/A |
-| **Research** | Iterative discovery via question-answer-integrate loop. Handles both codebase exploration and external research. Uses `discovery_scope` to define what to investigate. | `NEW_FINDINGS.md` | Requirements + ancestor docs |
-| **Design** | Synthesize findings into implementation approach + identify knowledge gaps | `NEW_DESIGN.md` | Requirements + ancestor docs |
-| **Implementation** | Execute code changes | Git commit + optional `NEW_FINDINGS.md` | Requirements + ancestor docs |
+| **Research** | Iterative discovery via explore-and-integrate loop. Handles both codebase exploration and external research. Uses `discovery_scope` to define what to investigate. | `FINDINGS.md` | Requirements + ancestor docs |
+| **Design** | Synthesize findings into implementation approach + identify knowledge gaps | `DESIGN.md` | Requirements + ancestor docs |
+| **Implementation** | Execute code changes | Git commit + optional `FINDINGS.md` | Requirements + ancestor docs |
 | **Plan** | Determine and modify task tree structure | Task tree modifications | Requirements + ALL docs (global visibility) |
 
 All tasks receive the requirements document plus all `FINDINGS.md` and `DESIGN.md` from ancestor tasks (see [Visibility Rules](#visibility-rules)).
@@ -49,7 +49,7 @@ Each task type uses specific Claude models optimized for its purpose:
 
 | Task Type | Execute | Verify | Rationale |
 |-----------|---------|--------|-----------|
-| Research | Sonnet (opus escalation on failure) | Internal review loop (opus) | Iterative discovery with built-in quality control |
+| Research | Sonnet (opus escalation on failure) | Internal review loop (opus) | Iterative discovery with convergence controls |
 | Design | Opus | Opus | Strongest reasoning for architecture |
 | Implementation | Sonnet | Opus (triage + reviewers) | Cost-efficient coding, selective verification |
 | Plan | Opus | Structural + Opus | Cheap validation first, AI review second |
@@ -58,27 +58,39 @@ Each task type uses specific Claude models optimized for its purpose:
 
 ### Tool Access by Phase
 
+Tool access is controlled via a type-safe `Tools` IntFlag enum (defined in `agent/tools.py`), replacing the error-prone `allowed_tools: list[str] | None` pattern where `None` meant "all tools". The enum defaults to `Tools.NONE`, making omission safe.
+
+| Flag | Tools Granted |
+|------|--------------|
+| `Tools.NONE` | No tools (structured output only) |
+| `Tools.READ` | Read, Glob, Grep, LSP |
+| `Tools.WRITE` | Edit, Write (implies READ) |
+| `Tools.EXECUTE` | Bash, Task |
+| `Tools.WEB` | WebSearch, WebFetch, Perplexity MCP |
+| `Tools.EXPLORE` | READ \| EXECUTE \| WEB |
+| `Tools.MODIFY` | READ \| WRITE |
+| `Tools.ALL` | READ \| WRITE \| EXECUTE \| WEB |
+
 Each phase has specific tool access based on its purpose:
 
 | Task Type | Phase | Tools | Rationale |
 |-----------|-------|-------|-----------|
-| **Research** | Initialize | None | Generate FINDINGS.md template |
-| **Research** | Generate Questions | None | Identify open questions from findings + requirements |
-| **Research** | Explore (per question) | Read, Glob, Grep, LSP, Task, WebSearch, WebFetch, Perplexity | Targeted investigation per question |
-| **Research** | Integrate (per answer) | Read, Edit | Merge answers into FINDINGS.md |
-| **Research** | Review | None | Opus reviews completeness, identifies corrections + gaps |
-| **Research** | Apply Corrections | Read, Edit | Fix structural/content issues in FINDINGS.md |
-| **Design** | Execute | None | Synthesize from provided context |
-| **Design** | Verify | None | Pure reasoning over design |
-| **Plan** | Execute | None | Reason over documents and tree |
-| **Plan** | Verify | None | Validate plan structure |
-| **Implementation** | Analysis | All tools | Read and analyze code |
-| **Implementation** | Execute | All tools | Make code changes |
-| **Implementation** | Verify | None | Triage-based selective review (see below) |
-| **Implementation** | Fix | All tools | Apply fixes |
-| **Implementation** | Commit | None | Generate commit message |
+| **Research** | Initialize | NONE | Generate FINDINGS.md template |
+| **Research** | Generate Questions | NONE | Identify open questions from findings + requirements |
+| **Research** | Explore & Integrate (per question) | EXPLORE \| MODIFY | Combined investigation and FINDINGS.md update per question |
+| **Research** | Review | NONE | Opus reviews completeness, identifies corrections + gaps |
+| **Research** | Apply Corrections | MODIFY | Fix structural/content issues in FINDINGS.md |
+| **Design** | Execute | NONE | Synthesize from provided context |
+| **Design** | Verify | NONE | Pure reasoning over design |
+| **Plan** | Execute | NONE | Reason over documents and tree |
+| **Plan** | Verify | NONE | Validate plan structure |
+| **Implementation** | Analysis | READ | Read and analyze code |
+| **Implementation** | Execute | READ \| WRITE \| EXECUTE | Make code changes |
+| **Implementation** | Verify | NONE | Triage-based selective review (see below) |
+| **Implementation** | Fix | READ \| WRITE \| EXECUTE | Apply fixes |
+| **Implementation** | Commit | NONE | Generate commit message |
 
-**Critical**: Phases marked "None" use `allowed_tools=[]` to disable all tools. This ensures Claude returns structured JSON output instead of using tools and outputting text. The `tools=[]` option passes `--tools ""` to the CLI, which differs from `--allowedTools ""` (the latter only filters, doesn't disable base tools).
+**Critical**: Phases using `Tools.NONE` disable all tools, ensuring Claude returns structured JSON output instead of using tools and outputting text.
 
 **Implementation task model escalation and fix loop**:
 
@@ -131,7 +143,7 @@ Implementation tasks receive filtered context to prevent scope creep:
 
 **PLAN task triggers**:
 - **Initial startup**: After discovery sequence (Research, Design)
-- **Implementation findings**: When an implementation task produces `NEW_FINDINGS.md`
+- **Implementation findings**: When an implementation task produces `FINDINGS.md`
 - **Created by PLAN**: A PLAN task can create child or sibling PLAN tasks
 
 **Discovery sequence rule**: When a PLAN task creates a sequence of consecutive discovery tasks (Research, Design), it must insert a PLAN task immediately after that sequence.
@@ -196,6 +208,7 @@ The AI verifier receives discovery documents (findings, design) alongside the pl
 | MAX_VERIFICATION_ATTEMPTS | 10 | Plan verification attempts before epic failure |
 | MAX_REPLAN_PER_EPIC | 50 | Total plan invocations budget for entire epic |
 | Oscillation window | 3 | Consecutive similar plans trigger failure |
+| MAX_ROUNDS_SCOPED (research) | 3 | Round cap for scoped/follow-up research tasks |
 | MAX_FIX_ATTEMPTS (impl) | 20 | Total fix attempts before task failure |
 | MAX_OPUS_ATTEMPTS (impl) | 5 | Opus fix attempts budget |
 | OPUS_ERROR_THRESHOLD (impl) | 10 | Error count threshold for Opus escalation |
@@ -230,23 +243,12 @@ project/
 
 | Document | Lifetime | Producer | Purpose |
 |----------|----------|----------|---------|
-| `NEW_FINDINGS.md` | Temporary | Research, Implementation | Raw discoveries from task execution |
-| `NEW_DESIGN.md` | Temporary | Design | Raw design output |
-| `FINDINGS.md` | Permanent | PLAN task (integration) | Accumulated findings for task subtree |
-| `DESIGN.md` | Permanent | PLAN task (integration) | Accumulated design decisions |
+| `FINDINGS.md` | Permanent | Research, Implementation | Accumulated findings for task subtree |
+| `DESIGN.md` | Permanent | Design | Accumulated design decisions |
 
 ### Document Lifecycle
 
-```
-1. Task executes → produces NEW_FINDINGS.md or NEW_DESIGN.md
-2. Task completes (success or failure with findings)
-3. PLAN task triggered (for IMPLEMENTATION findings) or executes next (initial/scheduled)
-4. Integration: NEW_*.md content appended to permanent FINDINGS.md/DESIGN.md
-5. Cleanup: NEW_*.md files deleted
-6. New/updated tasks immediately see integrated permanent documents
-```
-
-Implementation in `documents.py:integrate_new_findings()`.
+Tasks write directly to permanent documents (`FINDINGS.md`, `DESIGN.md`) during execution. There is no staging step — the explore-and-integrate loop updates `FINDINGS.md` in-place as each question is answered.
 
 ### Visibility Rules
 
@@ -330,7 +332,7 @@ All failures produce information:
 
 **Rollback behavior**:
 - Code changes rolled back on implementation failure
-- `.epic/**/NEW_*.md` changes preserved and committed (findings survive failure)
+- `.epic/**/FINDINGS.md` and `.epic/**/DESIGN.md` changes preserved and committed (findings survive failure)
 
 **Document accuracy**: Tasks that change or verify reality (implementation, verification) update ancestor findings documents after completion. A Haiku agent identifies and corrects stale information in findings using text-replacement updates. This prevents plans from being based on outdated discoveries.
 
@@ -498,6 +500,7 @@ tools/epic/
 │   ├── factory.py       # AgentFactory - creates agent sessions
 │   ├── agent.py         # Agent wrapper with streaming support
 │   ├── config.py        # Agent configuration and options
+│   ├── tools.py         # Tools IntFlag enum and resolution
 │   ├── events.py        # Agent event callbacks for TUI integration
 │   └── metrics.py       # Token usage tracking per model
 ├── tasks/               # Task type implementations
@@ -519,9 +522,9 @@ tools/epic/
 
 **orchestrator.py**: Executes tasks depth-first, creates PLAN tasks when IMPLEMENTATION produces findings, coordinates verification.
 
-**tasks/plan.py**: PLAN task implementation. Invokes Claude Opus to produce plan modifications, verifies via independent Opus review, applies modifications to task tree, integrates `NEW_*.md` into permanent documents.
+**tasks/plan.py**: PLAN task implementation. Invokes Claude Opus to produce plan modifications, verifies via independent Opus review, applies modifications to task tree.
 
-**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only, except PLAN which has global visibility). Provides document update utilities for tasks that correct stale findings.
+**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only, except PLAN which has global visibility). Provides document update utilities for correcting stale findings.
 
 **state.py**: Task tree data structures, state serialization, task traversal utilities. Provides structural map generation for scope control.
 
@@ -635,7 +638,7 @@ State file (`state.json`) tracks:
 
 **When do PLAN tasks run?**
 1. After the initial discovery sequence (Research → Design)
-2. When an IMPLEMENTATION task produces `NEW_FINDINGS.md`
+2. When an IMPLEMENTATION task produces `FINDINGS.md`
 3. When created by another PLAN task as a child or sibling
 
 **Why depth-first execution?**

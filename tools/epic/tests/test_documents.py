@@ -10,9 +10,7 @@ from epic.documents import (
     get_global_documents,
     get_task_document_dir,
     get_visible_documents,
-    has_new_findings,
-    integrate_all_new_findings,
-    integrate_new_findings,
+    has_documents,
     read_document,
     write_document,
 )
@@ -139,39 +137,38 @@ class TestDocumentReadWrite:
         assert doc_dir.is_dir()
 
 
-class TestHasNewFindings:
-    """Tests for NEW_FINDINGS/NEW_DESIGN detection."""
+class TestHasDocuments:
+    """Tests for FINDINGS/DESIGN detection."""
 
-    def test_has_new_findings_false_when_none(self, tmp_path: Path) -> None:
-        """has_new_findings returns False when no NEW_*.md exists."""
+    def test_has_documents_false_when_none(self, tmp_path: Path) -> None:
+        """has_documents returns False when no documents exist."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
         task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
-        # Create document directory but no NEW_*.md
         get_task_document_dir(tmp_path, state, task)
 
-        assert has_new_findings(tmp_path, state, task) is False
+        assert has_documents(tmp_path, state, task) is False
 
-    def test_has_new_findings_true_for_new_findings(self, tmp_path: Path) -> None:
-        """has_new_findings returns True when NEW_FINDINGS.md exists."""
+    def test_has_documents_true_for_findings(self, tmp_path: Path) -> None:
+        """has_documents returns True when FINDINGS.md exists."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
         task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
-        write_document(tmp_path, state, task, DocumentType.NEW_FINDINGS, "Found something")
+        write_document(tmp_path, state, task, DocumentType.FINDINGS, "Found something")
 
-        assert has_new_findings(tmp_path, state, task) is True
+        assert has_documents(tmp_path, state, task) is True
 
-    def test_has_new_findings_true_for_new_design(self, tmp_path: Path) -> None:
-        """has_new_findings returns True when NEW_DESIGN.md exists."""
+    def test_has_documents_true_for_design(self, tmp_path: Path) -> None:
+        """has_documents returns True when DESIGN.md exists."""
         root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
         task = make_task("task1", TaskType.DESIGN, "root", name="task-one")
         state = make_state({"root": root, "task1": task}, "root")
 
-        write_document(tmp_path, state, task, DocumentType.NEW_DESIGN, "Design doc")
+        write_document(tmp_path, state, task, DocumentType.DESIGN, "Design doc")
 
-        assert has_new_findings(tmp_path, state, task) is True
+        assert has_documents(tmp_path, state, task) is True
 
 
 class TestVisibleDocuments:
@@ -236,98 +233,8 @@ class TestGlobalDocuments:
 
         write_document(tmp_path, state, t1, DocumentType.FINDINGS, "T1 findings")
         write_document(tmp_path, state, t2, DocumentType.FINDINGS, "T2 findings")
-        write_document(tmp_path, state, t2, DocumentType.NEW_FINDINGS, "T2 NEW findings")
 
         docs = get_global_documents(state, tmp_path)
 
         assert f"findings_{t1.id}" in docs
         assert f"findings_{t2.id}" in docs
-        assert f"new_findings_{t2.id}" in docs
-
-
-class TestDocumentIntegration:
-    """Tests for integrating NEW_*.md into permanent documents."""
-
-    def test_integrate_new_findings_creates_findings(self, tmp_path: Path) -> None:
-        """NEW_FINDINGS.md becomes FINDINGS.md when no existing."""
-        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
-        state = make_state({"root": root, "task1": task}, "root")
-
-        write_document(tmp_path, state, task, DocumentType.NEW_FINDINGS, "New findings content")
-
-        integrated = integrate_new_findings(state, task, tmp_path)
-
-        assert integrated is True
-        # NEW_FINDINGS should be deleted
-        assert read_document(tmp_path, state, task, DocumentType.NEW_FINDINGS) is None
-        # FINDINGS should have content
-        assert read_document(tmp_path, state, task, DocumentType.FINDINGS) == "New findings content"
-
-    def test_integrate_new_findings_appends_to_existing(self, tmp_path: Path) -> None:
-        """NEW_FINDINGS.md appends to existing FINDINGS.md."""
-        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
-        state = make_state({"root": root, "task1": task}, "root")
-
-        write_document(tmp_path, state, task, DocumentType.FINDINGS, "Original content")
-        write_document(tmp_path, state, task, DocumentType.NEW_FINDINGS, "Additional content")
-
-        integrate_new_findings(state, task, tmp_path)
-
-        findings = read_document(tmp_path, state, task, DocumentType.FINDINGS)
-        assert findings is not None
-        assert "Original content" in findings
-        assert "Additional content" in findings
-        assert "---" in findings  # Separator
-
-    def test_integrate_new_design(self, tmp_path: Path) -> None:
-        """NEW_DESIGN.md becomes DESIGN.md."""
-        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.DESIGN, "root", name="task-one")
-        state = make_state({"root": root, "task1": task}, "root")
-
-        write_document(tmp_path, state, task, DocumentType.NEW_DESIGN, "Design content")
-
-        integrated = integrate_new_findings(state, task, tmp_path)
-
-        assert integrated is True
-        assert read_document(tmp_path, state, task, DocumentType.NEW_DESIGN) is None
-        assert read_document(tmp_path, state, task, DocumentType.DESIGN) == "Design content"
-
-    def test_integrate_new_findings_returns_false_when_none(self, tmp_path: Path) -> None:
-        """integrate_new_findings returns False when no NEW_*.md."""
-        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
-        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
-        state = make_state({"root": root, "task1": task}, "root")
-
-        # Create directory but no NEW_*.md
-        get_task_document_dir(tmp_path, state, task)
-
-        integrated = integrate_new_findings(state, task, tmp_path)
-
-        assert integrated is False
-
-    def test_integrate_all_new_findings(self, tmp_path: Path) -> None:
-        """integrate_all_new_findings processes all tasks."""
-        root = make_task("root", TaskType.GROUP, None, ["t1", "t2"], name="root")
-        t1 = make_task("t1", TaskType.RESEARCH, "root", name="task-one")
-        t2 = make_task("t2", TaskType.RESEARCH, "root", name="task-two")
-        state = make_state({"root": root, "t1": t1, "t2": t2}, "root")
-
-        write_document(tmp_path, state, t1, DocumentType.NEW_FINDINGS, "T1 findings")
-        write_document(tmp_path, state, t2, DocumentType.NEW_FINDINGS, "T2 findings")
-
-        integrated_ids = integrate_all_new_findings(state, tmp_path)
-
-        assert len(integrated_ids) == 2
-        assert t1.id in integrated_ids
-        assert t2.id in integrated_ids
-
-        # Both should have permanent findings now
-        assert read_document(tmp_path, state, t1, DocumentType.FINDINGS) is not None
-        assert read_document(tmp_path, state, t2, DocumentType.FINDINGS) is not None
-
-        # NEW_*.md should be deleted
-        assert read_document(tmp_path, state, t1, DocumentType.NEW_FINDINGS) is None
-        assert read_document(tmp_path, state, t2, DocumentType.NEW_FINDINGS) is None

@@ -117,11 +117,11 @@ def create_findings_file(
     state: EpicState,
     task: Task,
     content: str = "Found something",
-    doc_type: str = DocumentType.NEW_FINDINGS,
+    doc_type: str = DocumentType.FINDINGS,
 ) -> Path:
     """Create a findings file for a task in the .epic directory.
 
-    Helper to simplify test setup when tasks need NEW_FINDINGS.md or NEW_DESIGN.md.
+    Helper to simplify test setup when tasks need FINDINGS.md or DESIGN.md.
     Creates the directory structure if needed.
 
     Args:
@@ -129,7 +129,7 @@ def create_findings_file(
         state: The epic state (needed to compute document path)
         task: The task to create findings for
         content: Content to write to the file
-        doc_type: Document type (NEW_FINDINGS or NEW_DESIGN)
+        doc_type: Document type (FINDINGS or DESIGN)
 
     Returns:
         Path to the created file

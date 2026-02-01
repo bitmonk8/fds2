@@ -144,7 +144,7 @@ class TestReplanTriggering:
 
         state = make_state({"root": root, "impl": impl}, "root")
 
-        # Create NEW_FINDINGS.md so has_new_findings returns True
+        # Create FINDINGS.md so has_documents returns True
         create_findings_file(project_root, state, impl)
 
         await orchestrator._run_from_state(state)
@@ -170,7 +170,7 @@ class TestReplanTriggering:
 
         state = make_state({"root": root, "research": research}, "root")
 
-        # Create NEW_FINDINGS.md
+        # Create FINDINGS.md
         create_findings_file(project_root, state, research)
 
         await orchestrator._run_from_state(state)
@@ -226,7 +226,7 @@ class TestFailureHandling:
 
         state = make_state({"root": root, "targeted-research": targeted}, "root")
 
-        # Create NEW_FINDINGS.md so has_new_findings returns True
+        # Create FINDINGS.md so has_documents returns True
         create_findings_file(project_root, state, targeted, "Found something before failure")
 
         # Run orchestrator - it should complete without raising an error

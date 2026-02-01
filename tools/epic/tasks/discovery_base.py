@@ -1,7 +1,7 @@
 """Base class for discovery tasks (Design).
 
 Provides the execute/verify/refine loop used by DesignTask. Subclasses define:
-- execute_model, verification_model, document_type, allowed_tools
+- execute_model, verification_model, document_type, tool_flags
 - _build_execute_prompt(), _build_verification_prompt()
 
 Optionally override _refine() + _supports_refinement() to enable refinement.
@@ -17,7 +17,7 @@ import hashlib
 from abc import abstractmethod
 from typing import Any
 
-from ..agent import query
+from ..agent import Tools, query
 from ..documents import read_document, write_document
 from ..schemas import FindingsOutput, VerificationResult, get_output_format
 from ..state import TaskStatus
@@ -30,9 +30,9 @@ class DiscoveryTask(BaseTask):
     Subclasses must define:
     - execute_model: str - Model shorthand for execution ("sonnet", "opus", "haiku")
     - verification_model: str - Model shorthand for verification
-    - document_type: str - DocumentType constant (NEW_FINDINGS or NEW_DESIGN)
+    - document_type: str - DocumentType constant (FINDINGS or DESIGN)
     - task_verb: str - Verb for activity messages (e.g., "Exploring", "Researching")
-    - allowed_tools: list[str] - Tools available during execution (abstract property)
+    - tool_flags: Tools - Tool access flags for execution (abstract property)
 
     Subclasses may override:
     - document_title: str - Title prefix for document (default: "Findings")
@@ -56,25 +56,13 @@ class DiscoveryTask(BaseTask):
 
     @property
     @abstractmethod
-    def allowed_tools(self) -> list[str]:
-        """Tools available during execution. Subclasses must override.
+    def tool_flags(self) -> Tools:
+        """Tool access flags for execution. Subclasses must override.
 
         Returns:
-            List of tool names. Use [] for no tools.
+            Tools flags. Use Tools.NONE for no tools.
         """
         pass
-
-    @property
-    def mcp_servers(self) -> dict[str, dict] | None:
-        """MCP server configurations for execution.
-
-        Subclasses can override to provide MCP server configs.
-        Default returns None (no MCP servers).
-
-        Returns:
-            Dict of server configs or None.
-        """
-        return None
 
     async def execute(self) -> TaskExecutionResult:
         """Execute discovery task with optional verify/refine loop.
@@ -111,8 +99,7 @@ class DiscoveryTask(BaseTask):
                 prompt,
                 model=self.execute_model,
                 output_format=self._get_output_format(),
-                allowed_tools=self.allowed_tools,
-                mcp_servers=self.mcp_servers,
+                tools=self.tool_flags,
             )
 
             # Emit structured output event for logging/display

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .events import AgentEvents
 from .metrics import AgentMetrics
+from .tools import Tools
 
 
 @dataclass
@@ -20,8 +21,7 @@ class AgentConfig:
 
     # Additional configuration options
     permission_mode: str = "bypassPermissions"
-    allowed_tools: list[str] | None = None
-    mcp_servers: dict[str, dict] | None = None
+    tools: Tools = Tools.NONE
     two_query: bool = True  # True: separate extraction query, False: output_format on primary
 
     # Structured output configuration

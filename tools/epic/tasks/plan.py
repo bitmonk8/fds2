@@ -17,7 +17,7 @@ Output format:
 
 Trigger sources:
 - Initial startup (after discovery sequence: RESEARCH, DESIGN)
-- After IMPLEMENTATION produces NEW_FINDINGS.md
+- After IMPLEMENTATION produces FINDINGS.md
 - After task failure with findings
 - Created by another PLAN task
 """
@@ -33,11 +33,8 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from ..agent import query
-from ..documents import (
-    get_global_documents,
-    integrate_all_new_findings,
-)
+from ..agent import Tools, query
+from ..documents import get_global_documents
 from ..prompts import TASK_ROLES
 from ..schemas import (
     VerificationResult,
@@ -466,7 +463,7 @@ Review against ALL of the following criteria:
     - Good: "database-setup", "auth-endpoints", "research"
 9. **Discovery foundation**: IMPLEMENTATION tasks after failures/findings must have adequate foundation:
     - If trigger task FAILED and root cause is ambiguous → REJECT without RESEARCH first
-    - If NEW_FINDINGS reveals complexity not in original DESIGN → REJECT without discovery tasks
+    - If FINDINGS reveals complexity not in original DESIGN → REJECT without discovery tasks
     - If IMPLEMENTATION references code/patterns not in existing findings → REJECT
     EXCEPTION: Explicit, self-contained fixes (e.g., "missing semicolon", "add import X")
 10. **Progress requirement**: Plan must do more than just create another PLAN
@@ -721,14 +718,6 @@ class PlanTask(BaseTask):
                     f"Epic exceeded max replan count: {self.state.replan_count}/{MAX_REPLAN_PER_EPIC}"
                 )
 
-            # Integrate all pending NEW_*.md files across all tasks
-            # This ensures PLAN verification sees finalized findings, not just trigger task's
-            integrated_ids = integrate_all_new_findings(self.state, self.project_root)
-            if integrated_ids:
-                self.emitter.log_message(
-                    "DEBUG", f"Integrated findings from {len(integrated_ids)} task(s)"
-                )
-
             # Build context for planner
             context = self._build_context()
 
@@ -868,7 +857,7 @@ class PlanTask(BaseTask):
                 self.config_factory,
                 prompt,
                 model="opus",
-                allowed_tools=[],
+                tools=Tools.NONE,
                 output_format=get_output_format(VerificationResult),
             )
 
@@ -952,7 +941,7 @@ class PlanTask(BaseTask):
                 self.config_factory,
                 prompt,
                 model="opus",
-                allowed_tools=[],
+                tools=Tools.NONE,
                 output_format=get_output_format(GranularityCheckResult),
             )
 
@@ -1049,7 +1038,7 @@ class PlanTask(BaseTask):
             prompt,
             model="opus",
             output_format=get_output_format(PlannerOutput),
-            allowed_tools=[],
+            tools=Tools.NONE,
         )
 
         if not structured_output:

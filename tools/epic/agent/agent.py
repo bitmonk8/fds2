@@ -41,6 +41,7 @@ from claude_agent_sdk import (
 
 from ..schemas import schema_to_prose
 from .config import AgentConfig
+from .tools import Tools, resolve_mcp_servers, resolve_tools
 
 if TYPE_CHECKING:
     from .factory import AgentConfigFactory
@@ -80,8 +81,7 @@ async def query(
     output_format: dict[str, Any],
     model: str | None = None,
     permission_mode: str | None = None,
-    allowed_tools: list[str] | None = None,
-    mcp_servers: dict[str, dict[str, Any]] | None = None,
+    tools: Tools = Tools.NONE,
 ) -> dict[str, Any]:
     """Send a one-shot query and receive structured JSON response.
 
@@ -100,8 +100,8 @@ async def query(
         model: Override default model. Accepts shorthand ("sonnet", "opus", "haiku")
                or full model ID.
         permission_mode: Override permission mode
-        allowed_tools: Override allowed tools
-        mcp_servers: MCP server configurations
+        tools: Tool access flags (default: NONE — no tools).
+               MCP servers are auto-configured based on flags (e.g., WEB adds Perplexity).
 
     Returns:
         Parsed JSON object matching the configured schema
@@ -115,8 +115,7 @@ async def query(
         output_format=output_format,
         model=model,
         permission_mode=permission_mode,
-        allowed_tools=allowed_tools,
-        mcp_servers=mcp_servers,
+        tools=tools,
     )
     return await _query_two_query(config, prompt)
 
@@ -152,7 +151,7 @@ async def simple_query(
     config = config_factory.create_config(
         output_format=output_format,
         model="haiku",
-        allowed_tools=[],
+        tools=Tools.NONE,
         two_query=False,
     )
     return await _query_single_query(config, prompt)
@@ -219,16 +218,19 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
 
     if config.model is not None:
         kwargs["model"] = config.model
-    if config.allowed_tools is not None:
-        # To disable tools, use `tools=[]` which passes `--tools ""` to CLI.
-        # `allowed_tools` only filters from the base tool set, it doesn't disable them.
-        # `--allowedTools ""` doesn't work because the base tools remain available.
-        if len(config.allowed_tools) == 0:
+
+    # Resolve Tools flags to SDK parameters
+    resolved_tools = resolve_tools(config.tools)
+    if resolved_tools is not None:
+        if len(resolved_tools) == 0:
             kwargs["tools"] = []  # Passes --tools "" to disable all tools
         else:
-            kwargs["allowed_tools"] = config.allowed_tools
-    if config.mcp_servers is not None:
-        kwargs["mcp_servers"] = config.mcp_servers
+            kwargs["allowed_tools"] = resolved_tools
+
+    # Auto-add MCP servers based on tool flags (e.g., WEB adds Perplexity)
+    mcp_servers = resolve_mcp_servers(config.tools)
+    if mcp_servers is not None:
+        kwargs["mcp_servers"] = mcp_servers
 
     # In single-query mode, output_format goes on the primary client
     if not config.two_query and config.output_format:

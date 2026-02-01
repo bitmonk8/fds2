@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, ClassVar
 
-from ..agent import query
+from ..agent import Tools, query
 from ..documents import (
     DocumentType,
     write_document,
@@ -147,7 +147,7 @@ class VerifyTask(BaseTask):
             self.project_root,
             self.state,
             self.task,
-            DocumentType.NEW_FINDINGS,
+            DocumentType.FINDINGS,
             f"# Verification Report\n\n{verify_output.format_as_document()}",
         )
 
@@ -368,7 +368,7 @@ Return your findings as structured output."""
             prompt,
             model="sonnet",
             output_format=self._get_output_format(),
-            allowed_tools=["Bash", "Read", "Grep"],
+            tools=Tools.READ | Tools.EXECUTE,
         )
 
         # Parse the verification output

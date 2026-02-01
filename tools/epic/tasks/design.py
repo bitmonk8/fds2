@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..agent import query
+from ..agent import Tools, query
 from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
 from ..schemas import get_output_format
@@ -40,7 +40,7 @@ class DesignTask(DiscoveryTask):
     """Synthesize findings into actionable approach.
 
     Reviews requirements and visible findings documents to create
-    a design document. Produces NEW_DESIGN.md with approach and
+    a design document. Produces DESIGN.md with approach and
     rationale.
 
     DESIGN tasks have NO tools - they reason purely over the provided
@@ -51,15 +51,15 @@ class DesignTask(DiscoveryTask):
 
     execute_model = "opus"
     verification_model = "opus"
-    document_type = DocumentType.NEW_DESIGN
+    document_type = DocumentType.DESIGN
     task_verb = "Designing"
     document_title = "Design"
     structure_markers = ("## Approach", "# Design")
 
     @property
-    def allowed_tools(self) -> list[str]:
+    def tool_flags(self) -> Tools:
         """No tools - pure reasoning over provided requirements and findings."""
-        return []
+        return Tools.NONE
 
     def _get_output_format(self) -> dict[str, Any]:
         """Get JSON schema for design structured output."""
@@ -229,7 +229,7 @@ Begin refined design now."""
             prompt,
             model="opus",  # Design always uses opus
             output_format=self._get_output_format(),
-            allowed_tools=[],  # No tools for design
+            tools=Tools.NONE,
         )
 
         # Emit and write updated design

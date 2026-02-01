@@ -15,7 +15,7 @@ from .documents import (
     DocumentType,
     cleanup_all_documents,
     ensure_epic_gitignore,
-    has_new_findings,
+    has_documents,
     read_document,
     write_document,
 )
@@ -489,7 +489,7 @@ class Orchestrator:
                         )
 
                     # Check for new findings and trigger replanning if needed
-                    if has_new_findings(self.project_root, state, task):
+                    if has_documents(self.project_root, state, task):
                         task.documents_produced = True
                         save_state(state, self.project_root)
 
@@ -706,7 +706,7 @@ class Orchestrator:
     async def _replan(self, state: EpicState, completed_task: Task) -> None:
         """Trigger replanning by creating a PLAN task as sibling.
 
-        Only triggered when IMPLEMENTATION tasks produce NEW_FINDINGS.md.
+        Only triggered when IMPLEMENTATION tasks produce FINDINGS.md.
         Other task types (discovery tasks) don't auto-trigger PLAN - the
         PLAN task that created them is responsible for including a PLAN
         task after discovery sequences.
@@ -770,7 +770,7 @@ class Orchestrator:
             )
 
         # Retry without findings first (transient failures)
-        has_findings = has_new_findings(self.project_root, state, failed_task)
+        has_findings = has_documents(self.project_root, state, failed_task)
         if not has_findings:
             failed_task.retry_count += 1
             if failed_task.retry_count < MAX_TASK_RETRY:
@@ -814,7 +814,7 @@ Failed {failed_task.retry_count} time(s) without producing findings.
                 self.project_root,
                 state,
                 failed_task,
-                DocumentType.NEW_FINDINGS,
+                DocumentType.FINDINGS,
                 failure_content,
             )
             failed_task.documents_produced = True
@@ -826,24 +826,22 @@ Failed {failed_task.retry_count} time(s) without producing findings.
 - Error: {error_message}
 - Retry count: {failed_task.retry_count}
 """
-            existing = read_document(
-                self.project_root, state, failed_task, DocumentType.NEW_FINDINGS
-            )
+            existing = read_document(self.project_root, state, failed_task, DocumentType.FINDINGS)
             if existing is not None:
                 write_document(
                     self.project_root,
                     state,
                     failed_task,
-                    DocumentType.NEW_FINDINGS,
+                    DocumentType.FINDINGS,
                     existing + failure_context,
                 )
             else:
-                # Findings exist as NEW_DESIGN only; write failure context as NEW_FINDINGS
+                # Write failure context as FINDINGS
                 write_document(
                     self.project_root,
                     state,
                     failed_task,
-                    DocumentType.NEW_FINDINGS,
+                    DocumentType.FINDINGS,
                     failure_context,
                 )
 

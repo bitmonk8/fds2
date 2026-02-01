@@ -8,7 +8,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from ..agent import query, simple_query
+from ..agent import Tools, query, simple_query
 from ..documents import (
     DocumentType,
     write_document,
@@ -202,7 +202,7 @@ class ImplementationTask(BaseTask):
     """Implement code changes following design.
 
     Executes analyze -> implement -> verify loop with automatic
-    fix attempts. May produce NEW_FINDINGS.md on discoveries even
+    fix attempts. May produce FINDINGS.md on discoveries even
     if implementation succeeds.
 
     Fix loop uses a two-tier budget: MAX_FIX_ATTEMPTS total, MAX_OPUS_ATTEMPTS
@@ -252,7 +252,7 @@ class ImplementationTask(BaseTask):
         Returns TaskExecutionResult with:
         - success: True if implementation completed
         - status: COMPLETED, FAILED
-        - documents_produced: True if NEW_FINDINGS.md created
+        - documents_produced: True if FINDINGS.md created
         - error_message: Error description if failed
 
         Phases (initial):
@@ -884,6 +884,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
             prompt,
             model="sonnet",
             output_format=get_output_format(AnalysisResult),
+            tools=Tools.READ,
         )
 
         # Emit structured output event for logging/display
@@ -961,6 +962,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
             prompt,
             model="sonnet",
             output_format=get_output_format(ImplementationResult),
+            tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
         )
 
         impl_result = ImplementationResult.model_validate(result)
@@ -980,7 +982,7 @@ These discoveries were made during implementation and may require plan adjustmen
                 self.project_root,
                 self.state,
                 self.task,
-                DocumentType.NEW_FINDINGS,
+                DocumentType.FINDINGS,
                 findings_content,
             )
 
@@ -1027,7 +1029,7 @@ Return the names of selected reviewers."""
             prompt,
             model="sonnet",
             output_format=get_output_format(TriageResult),
-            allowed_tools=[],
+            tools=Tools.NONE,
         )
 
         triage = TriageResult.model_validate(result)
@@ -1061,7 +1063,7 @@ Return the names of selected reviewers."""
             prompt,
             model="opus",
             output_format=get_output_format(VerificationResult),
-            allowed_tools=["Read", "Grep"],
+            tools=Tools.READ,
         )
 
         verification = VerificationResult.model_validate(result)
@@ -1166,6 +1168,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
             prompt,
             model=model,
             output_format=get_output_format(FixResult),
+            tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
         )
 
         FixResult.model_validate(result)
@@ -1238,11 +1241,11 @@ Generate a commit message following conventional commit format:
         self.emitter.activity_update("Rollback complete")
 
     def _check_for_findings(self) -> bool:
-        """Check if NEW_FINDINGS.md was produced during implementation."""
+        """Check if FINDINGS.md was produced during implementation."""
         from ..documents import get_document_file_path
 
         findings_path = get_document_file_path(
-            self.project_root, self.state, self.task, DocumentType.NEW_FINDINGS
+            self.project_root, self.state, self.task, DocumentType.FINDINGS
         )
         return findings_path.exists()
 
