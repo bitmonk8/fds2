@@ -5,13 +5,10 @@
 - **Depends on this**: None
 - **Risk**: Medium to high
 
-Deploy only if evidence warrants. Neither change should be implemented speculatively.
-
 ---
 
 ## 5A. Block Build/Test Commands During Implementation (Defense-in-Depth)
 
-**Deploy only if**: Phase 1B (`EPIC_PHASE1_PROMPT_FIXES.md`) proves insufficient — i.e., reviewer agents still run >10% of the builds they ran before the prompt fix.
 **Target**: New command-filter module + hook in `tools/epic/agent/agent.py`
 **Problems addressed**: P3 residual after 1B (see `EPIC_SESSION_ANALYSIS3.md`)
 
@@ -24,7 +21,7 @@ If the reviewer prompt fix (Phase 1B) is insufficient — agents still run build
 A 3-tier command filter on bash invocations during all implementation-phase agent queries (including reviewers):
 
 **Tier 1 — Quick reject (mechanical pattern match, no LLM call):**
-Reject any command whose first token or piped subcommand matches known build/test/lint patterns: `please`, `ninja`, `meson`, `cmake`, `make`, `ctest`, `pytest`, `doctest`, `clang-tidy`, `clang-format`, or known test runner binaries. Return a message explaining that the orchestrator handles builds, tests, and linting.
+Reject any command whose first token in any segment matches known build/test/lint patterns: `please`, `ninja`, `meson`, `cmake`, `make`, `ctest`, `pytest`, `doctest`, `clang-tidy`, `clang-format`, or known test runner binaries. Segments are split on `|`, `||`, `&&`, and `;` — not just pipes. Return a message explaining that the orchestrator handles builds, tests, and linting.
 
 **Tier 2 — Quick allow (mechanical pattern match, no LLM call):**
 Allow commands matching common implementation tool patterns without further checks: `git`, `grep`, `rg`, `find`, `ls`, `cat`, `head`, `tail`, `sed`, `awk`, `wc`, `diff`, `sort`, `uniq`, `mkdir`, `cp`, `mv`, `rm`, `touch`, `echo`, `printf`, `python` (with script path, not build runner), `cd`, `pwd`, `which`, `where`, `env`, `set`.
@@ -40,21 +37,16 @@ Same direct savings as the prompt fix (~$2-5 tokens, ~45-85 minutes wall time) b
 
 ### Risk Analysis
 
-**Breakage risk**: Medium — false positives are the primary concern. Tier-1 rejection of `make` would block `mkdir` if the pattern match is sloppy (must match whole first token, not substring). The `python` allowlist entry in tier-2 needs careful scoping — `python please.py build` must be caught by tier-1 *before* tier-2 allows `python`. Command parsing is inherently fragile: piped commands, subshells, and aliased commands can bypass simple first-token matching.
+**Breakage risk**: Medium — false positives are the primary concern. Tier-1 rejection of `make` would block `mkdir` if the pattern match is sloppy (must match whole first token, not substring). The `python` allowlist entry in tier-2 needs careful scoping — `python please.py build` must be caught by tier-1 *before* tier-2 allows `python`. Command parsing is inherently fragile: subshells and aliased commands can bypass simple first-token matching. Compound commands (`&&`, `||`, `;`) are split alongside pipes.
 
 **Doesn't-work risk**: Low for tiers 1-2 (mechanical pattern matching), medium for tier-3 (haiku may misclassify exotic commands).
 
 **Iteration risk**: Medium — the reject/allow lists will need tuning as new legitimate command patterns are discovered. Each false positive blocks an agent operation. Expect 2-3 iterations.
 
-### Decision Criteria
-
-Measure Phase 1B's effectiveness first. If reviewer-initiated builds drop by >80%, this is unnecessary.
-
 ---
 
 ## 5B. Knowledge Integration Mechanism for Document Updates
 
-**Deploy only if**: Phase 3 (`EPIC_PHASE3_STRUCTURED_DISCOVERY.md`) is stable and document fragmentation is causing measurable planner confusion in subsequent sessions.
 **Target**: `tools/epic/tasks/base.py` — new `_integrate_findings()` alongside existing `_update_findings_documents()`
 **Problems addressed**: D1, D5, D6 (see `EPIC_SESSION_ANALYSIS3.md`)
 
@@ -90,6 +82,3 @@ Primarily a quality/maintainability improvement. Consolidating fragmented knowle
 
 **Iteration risk**: High — the prompt engineering is hard (multi-step reasoning about document structure), failure modes are subtle (document quality degrades slowly), and testing requires reading modified documents to judge coherence. Expect 3-5 prompt iterations plus potential architectural changes. This is the highest-risk proposal.
 
-### Decision Criteria
-
-Defer until there is concrete evidence that fragmented task-local documents are causing planner errors or excessive context costs in real sessions. Phase 3's structured discovery output already eliminates the worst symptom (false-positive replans); the remaining benefit is consolidation for human readability and planner context reduction.
