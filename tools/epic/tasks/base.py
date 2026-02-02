@@ -10,12 +10,16 @@ from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..agent import AgentConfigFactory, query
+from ..agent import AgentConfigFactory, query, simple_query
 from ..documents import (
+    DocumentInsertion,
+    DocumentType,
     DocumentUpdate,
+    apply_document_insertions,
     apply_document_updates,
     filter_findings_docs,
     format_findings_docs,
+    read_document,
 )
 from ..event_emitter import EventEmitter
 from ..schemas import get_output_format
@@ -207,3 +211,83 @@ Do not flag stylistic issues or add new information."""
         except Exception as e:
             # Document update is best-effort - don't fail the task
             self.emitter.log_message("WARNING", f"Document update failed (non-fatal): {e}")
+
+    async def _try_integrate_into_parent(self, doc_type: str) -> None:
+        """Integrate this task's document into the parent's FINDINGS.md (best-effort).
+
+        Args:
+            doc_type: DocumentType constant for the document to read from this task.
+        """
+        doc = read_document(self.project_root, self.state, self.task, doc_type)
+        if doc:
+            await self._integrate_findings(doc)
+
+    async def _integrate_findings(self, new_information: str) -> None:
+        """Integrate new findings into the parent task's FINDINGS.md.
+
+        After discovery tasks (RESEARCH, DESIGN) produce findings, this
+        integrates them into the immediate parent's FINDINGS.md rather than
+        leaving knowledge isolated in task-local documents.
+
+        Constrained to: immediate parent only, append-at-end-of-section only.
+
+        Args:
+            new_information: Summary of new findings to integrate.
+        """
+        parent = self.state.get_parent(self.task)
+        if not parent:
+            return
+
+        parent_findings = read_document(
+            self.project_root, self.state, parent, DocumentType.FINDINGS
+        )
+        if not parent_findings:
+            return
+
+        doc_key = f"findings_{parent.id}"
+
+        prompt = f"""You have new information from a child task that should be integrated into
+the parent task's FINDINGS.md document.
+
+NEW INFORMATION:
+{new_information}
+
+PARENT FINDINGS DOCUMENT ({doc_key}):
+{parent_findings}
+
+Identify the most appropriate existing section in the parent document where
+this new information belongs. Provide insertions to append new information
+at the end of that section.
+
+Rules:
+- Only append to an EXISTING section (use the exact markdown heading line as section_heading).
+- Do NOT create new sections or headings.
+- Do NOT duplicate information already present in the document.
+- Keep inserted text concise and factual.
+- If the new information is already covered, set no_insertions_needed=true.
+- Use the document key "{doc_key}" as the document field."""
+
+        try:
+            result = await simple_query(
+                self.config_factory,
+                prompt,
+                output_format=get_output_format(DocumentInsertion),
+            )
+
+            insertion = DocumentInsertion.model_validate(result)
+            if insertion.no_insertions_needed or not insertion.insertions:
+                return
+
+            applied = apply_document_insertions(
+                insertion.insertions,
+                self.state,
+                self.project_root,
+                log_fn=self.emitter.log_message,
+            )
+            if applied > 0:
+                self.emitter.log_message(
+                    "INFO", f"Integrated {applied} finding(s) into parent {parent.id}"
+                )
+        except Exception as e:
+            # Integration is best-effort - don't fail the task
+            self.emitter.log_message("WARNING", f"Findings integration failed (non-fatal): {e}")

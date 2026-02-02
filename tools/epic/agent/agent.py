@@ -34,6 +34,8 @@ from claude_agent_sdk import (
     ClaudeAgentOptions,
     ClaudeSDKClient,
     ClaudeSDKError,
+    PermissionResultAllow,
+    PermissionResultDeny,
     ResultMessage,
     TextBlock,
     ToolUseBlock,
@@ -41,6 +43,7 @@ from claude_agent_sdk import (
 
 from ..git_utils import async_cleanup_artifacts
 from ..schemas import schema_to_prose
+from .command_filter import filter_command
 from .config import AgentConfig
 from .tools import Tools, resolve_mcp_servers, resolve_tools
 
@@ -118,6 +121,8 @@ async def query(
         permission_mode=permission_mode,
         tools=tools,
     )
+    if config.tools & Tools.EXECUTE:
+        config = config.with_overrides(can_use_tool=_make_command_filter(config_factory))
     return await _query_two_query(config, prompt)
 
 
@@ -210,6 +215,23 @@ async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any
                 await async_cleanup_artifacts(config.project_root)
 
 
+def _make_command_filter(config_factory: "AgentConfigFactory") -> Any:
+    """Create a can_use_tool callback that blocks build/test/lint bash commands."""
+
+    async def _can_use_tool(
+        tool_name: str, tool_input: dict[str, Any], _context: Any
+    ) -> PermissionResultAllow | PermissionResultDeny:
+        if tool_name != "Bash":
+            return PermissionResultAllow()
+        command = tool_input.get("command", "")
+        rejection = await filter_command(config_factory, command)
+        if rejection:
+            return PermissionResultDeny(message=rejection)
+        return PermissionResultAllow()
+
+    return _can_use_tool
+
+
 async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     """Create and connect a ClaudeSDKClient from config."""
     config.events.log_message("DEBUG", "Creating Claude SDK client...")
@@ -238,6 +260,9 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     mcp_servers = resolve_mcp_servers(config.tools)
     if mcp_servers is not None:
         kwargs["mcp_servers"] = mcp_servers
+
+    if config.can_use_tool is not None:
+        kwargs["can_use_tool"] = config.can_use_tool
 
     # In single-query mode, output_format goes on the primary client
     if not config.two_query and config.output_format:

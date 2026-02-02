@@ -126,6 +126,7 @@ class ResearchTask(BaseTask):
 
             if not questions:
                 self.emitter.log_message("INFO", "No questions generated — findings sufficient")
+                await self._try_integrate_into_parent(DocumentType.FINDINGS)
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,
@@ -151,6 +152,7 @@ class ResearchTask(BaseTask):
 
                 if not review.corrections and not review.missing_information:
                     self.emitter.log_message("INFO", f"Review passed on round {round_num}")
+                    await self._try_integrate_into_parent(DocumentType.FINDINGS)
                     return TaskExecutionResult(
                         success=True,
                         status=TaskStatus.COMPLETED,
@@ -184,6 +186,7 @@ class ResearchTask(BaseTask):
                     break
 
             # Accept whatever we have
+            await self._try_integrate_into_parent(DocumentType.FINDINGS)
             return TaskExecutionResult(
                 success=True,
                 status=TaskStatus.COMPLETED,

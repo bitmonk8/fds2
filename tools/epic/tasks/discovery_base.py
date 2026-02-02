@@ -121,6 +121,7 @@ class DiscoveryTask(BaseTask):
 
             if verify_success:
                 self._complete_phase(1, success=True)
+                await self._try_integrate_into_parent(self.document_type)
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,
@@ -213,6 +214,7 @@ class DiscoveryTask(BaseTask):
 
             if verify_success:
                 self._complete_phase(reverify_idx, success=True)
+                await self._try_integrate_into_parent(self.document_type)
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,

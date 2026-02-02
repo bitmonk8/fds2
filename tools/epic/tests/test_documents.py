@@ -6,6 +6,9 @@ from pathlib import Path
 
 from epic.documents import (
     DocumentType,
+    InsertionItem,
+    _insert_after_section,
+    apply_document_insertions,
     delete_document,
     get_global_documents,
     get_task_document_dir,
@@ -238,3 +241,102 @@ class TestGlobalDocuments:
 
         assert f"findings_{t1.id}" in docs
         assert f"findings_{t2.id}" in docs
+
+
+class TestInsertAfterSection:
+    """Tests for _insert_after_section helper."""
+
+    def test_insert_at_end_of_section(self) -> None:
+        content = (
+            "# Intro\n\nSome text.\n\n## Details\n\nExisting details.\n\n## Other\n\nOther stuff."
+        )
+        result = _insert_after_section(content, "## Details", "New detail line.")
+        assert "New detail line." in result
+        # Inserted before ## Other
+        idx_new = result.index("New detail line.")
+        idx_other = result.index("## Other")
+        assert idx_new < idx_other
+
+    def test_insert_at_end_of_file(self) -> None:
+        content = "# Intro\n\nSome text.\n\n## Details\n\nExisting details."
+        result = _insert_after_section(content, "## Details", "Appended.")
+        assert result.endswith("\nAppended.\n")
+
+    def test_heading_not_found_no_change(self) -> None:
+        content = "# Intro\n\nContent."
+        result = _insert_after_section(content, "## Nonexistent", "Text.")
+        assert result == content
+
+    def test_respects_heading_level(self) -> None:
+        """Subsections (###) within a ## section don't end the section."""
+        content = "## Parent\n\nText.\n\n### Sub\n\nSub text.\n\n## Next"
+        result = _insert_after_section(content, "## Parent", "Inserted.")
+        idx_inserted = result.index("Inserted.")
+        idx_next = result.index("## Next")
+        assert idx_inserted < idx_next
+
+
+class TestApplyDocumentInsertions:
+    """Tests for apply_document_insertions."""
+
+    def test_insert_into_findings(self, tmp_path: Path) -> None:
+        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
+        state = make_state({"root": root, "task1": task}, "root")
+
+        content = "# Findings\n\nExisting.\n\n## APIs\n\nAPI notes.\n\n## Other\n\nMisc."
+        write_document(tmp_path, state, task, DocumentType.FINDINGS, content)
+
+        insertions = [
+            InsertionItem(
+                document="findings_task1",
+                section_heading="## APIs",
+                text="New API finding.",
+            )
+        ]
+
+        applied = apply_document_insertions(insertions, state, tmp_path)
+        assert applied == 1
+
+        updated = read_document(tmp_path, state, task, DocumentType.FINDINGS)
+        assert updated is not None
+        assert "New API finding." in updated
+        # Original content preserved
+        assert "API notes." in updated
+        assert "## Other" in updated
+
+    def test_skip_empty_text(self, tmp_path: Path) -> None:
+        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
+        state = make_state({"root": root, "task1": task}, "root")
+
+        write_document(tmp_path, state, task, DocumentType.FINDINGS, "# Findings\n\nContent.")
+
+        insertions = [
+            InsertionItem(document="findings_task1", section_heading="# Findings", text="")
+        ]
+        applied = apply_document_insertions(insertions, state, tmp_path)
+        assert applied == 0
+
+    def test_skip_unknown_task(self, tmp_path: Path) -> None:
+        root = make_task("root", TaskType.GROUP, None, name="root")
+        state = make_state({"root": root}, "root")
+
+        insertions = [
+            InsertionItem(document="findings_nonexistent", section_heading="## X", text="Data.")
+        ]
+        applied = apply_document_insertions(insertions, state, tmp_path)
+        assert applied == 0
+
+    def test_skip_missing_heading(self, tmp_path: Path) -> None:
+        root = make_task("root", TaskType.GROUP, None, ["task1"], name="root")
+        task = make_task("task1", TaskType.RESEARCH, "root", name="task-one")
+        state = make_state({"root": root, "task1": task}, "root")
+
+        write_document(tmp_path, state, task, DocumentType.FINDINGS, "# Findings\n\nContent.")
+
+        insertions = [
+            InsertionItem(document="findings_task1", section_heading="## Nonexistent", text="Data.")
+        ]
+        applied = apply_document_insertions(insertions, state, tmp_path)
+        assert applied == 0

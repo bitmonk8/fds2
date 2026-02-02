@@ -1,8 +1,9 @@
 """Configuration for agent instances."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from .events import AgentEvents
 from .metrics import AgentMetrics
@@ -27,6 +28,9 @@ class AgentConfig:
     # Structured output configuration
     # Format: {"type": "json_schema", "schema": {...}} or None for text output
     output_format: dict | None = None
+
+    # SDK can_use_tool callback for command filtering (set by query() when EXECUTE flag is on)
+    can_use_tool: Callable[[str, dict[str, Any], Any], Awaitable[Any]] | None = None
 
     # Retry configuration
     max_retries: int = 3

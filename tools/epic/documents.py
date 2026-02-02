@@ -21,6 +21,24 @@ class DocumentUpdate(BaseModel):
     no_updates_needed: bool = Field(default=True, description="True if no updates needed")
 
 
+class InsertionItem(BaseModel):
+    """A single insertion into a document section."""
+
+    document: str = Field(description="Document key, e.g. 'findings_abc123'")
+    section_heading: str = Field(description="Exact markdown heading line to append after")
+    text: str = Field(description="Content to append at end of that section")
+
+
+class DocumentInsertion(BaseModel):
+    """Schema for AI-generated document insertions (knowledge integration)."""
+
+    insertions: list[InsertionItem] = Field(
+        default_factory=list,
+        description="List of insertions to apply.",
+    )
+    no_insertions_needed: bool = Field(default=True, description="True if no insertions needed")
+
+
 class DocumentType:
     """Document types for tasks."""
 
@@ -233,6 +251,94 @@ def apply_document_updates(
                 log_fn("DEBUG", f"Updated {doc_type} for task {task_id}")
 
     return applied
+
+
+def apply_document_insertions(
+    insertions: list[InsertionItem],
+    state: EpicState,
+    project_root: Path,
+    log_fn: Callable[[str, str], Any] | None = None,
+) -> int:
+    """Append text at the end of a section in findings documents.
+
+    Text is appended at the end of the section identified by section_heading
+    (before the next heading of equal or higher level, or at end of file).
+
+    Returns the number of insertions applied.
+    """
+    applied = 0
+    for ins in insertions:
+        doc_key = ins.document
+        heading = ins.section_heading.strip()
+        text = ins.text.strip()
+
+        if not heading or not text:
+            continue
+
+        task_id = extract_task_id_from_doc_key(doc_key)
+        if not task_id:
+            continue
+        task = state.tasks.get(task_id)
+        if not task:
+            continue
+
+        doc_type = DocumentType.DESIGN if doc_key.startswith("design_") else DocumentType.FINDINGS
+
+        content = read_document(project_root, state, task, doc_type)
+        if not content:
+            continue
+
+        new_content = _insert_after_section(content, heading, text)
+        if new_content != content:
+            write_document(project_root, state, task, doc_type, new_content)
+            applied += 1
+            if log_fn:
+                log_fn("DEBUG", f"Inserted into {doc_type} for task {task_id} under '{heading}'")
+
+    return applied
+
+
+def _insert_after_section(content: str, section_heading: str, text: str) -> str:
+    """Insert text at end of a markdown section identified by heading.
+
+    Finds the section_heading line, then finds the next heading of equal
+    or higher level (fewer or equal '#' chars). Inserts text before that
+    next heading. If no next heading, appends at end of file.
+    """
+    lines = content.split("\n")
+    heading_level = 0
+    heading_idx = -1
+
+    # Find the section heading line
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped == section_heading.strip():
+            heading_level = len(stripped) - len(stripped.lstrip("#"))
+            heading_idx = i
+            break
+
+    if heading_idx < 0:
+        return content  # heading not found — no change
+
+    # Find the end of this section (next heading of equal or higher level)
+    insert_idx = len(lines)
+    for i in range(heading_idx + 1, len(lines)):
+        stripped = lines[i].strip()
+        if stripped.startswith("#"):
+            level = len(stripped) - len(stripped.lstrip("#"))
+            if level <= heading_level:
+                insert_idx = i
+                break
+
+    # Insert text with blank line separation.
+    to_insert: list[str] = []
+    if insert_idx > 0 and lines[insert_idx - 1].strip():
+        to_insert.append("")  # blank line before text only if previous line has content
+    to_insert.extend(text.split("\n"))
+    to_insert.append("")  # blank line after text
+    for offset, tl in enumerate(to_insert):
+        lines.insert(insert_idx + offset, tl)
+    return "\n".join(lines)
 
 
 def _delete_dir_recursive(path: Path) -> None:
