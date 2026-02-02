@@ -1264,6 +1264,20 @@ Please address the issues noted above in your new plan."""
                         f"on {task.status.value} task '{name}'",
                     )
 
+        # Stable-sort: non-pending tasks before pending tasks.
+        # Preserves relative order within each group.
+        def _ordering_key(spec: TaskSpec) -> int:
+            entry = non_pending.get(spec.name)
+            if entry is not None:
+                _, task = entry
+                # Only sort actually non-pending tasks to front;
+                # PENDING final-verification tasks stay in natural position
+                if task.status != TaskStatus.PENDING:
+                    return 0
+            return 1
+
+        corrected.sort(key=_ordering_key)
+
         return corrected
 
     def _apply_plan(self, plan_output: PlannerOutput) -> None:
@@ -1488,6 +1502,19 @@ Please address the issues noted above in your new plan."""
 
         # Validate discovery sequence rule
         self._validate_discovery_sequence_in_plan(planned_children)
+
+        # Validate: no PENDING task before a COMPLETED/FAILED task
+        seen_pending = False
+        for spec in planned_children:
+            existing = existing_by_name.get(spec.name)
+            status = existing.status if existing else TaskStatus.PENDING
+            if status == TaskStatus.PENDING:
+                seen_pending = True
+            elif seen_pending and status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+                raise PlanTaskError(
+                    f"Ordering violation: PENDING task before {status.value} task "
+                    f"'{spec.name}' in children of '{scope_task.name}'"
+                )
 
     def _validate_final_verification_in_plan(
         self,

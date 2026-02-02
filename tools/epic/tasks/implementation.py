@@ -14,7 +14,6 @@ from ..documents import (
     write_document,
 )
 from ..git_utils import (
-    async_cleanup_artifacts,
     async_git_rollback,
     async_git_stage_and_commit,
     async_run_command,
@@ -415,13 +414,6 @@ class ImplementationTask(BaseTask):
             - If fixed and should retry: (None, None)
             - If all passed: (None, implementation_summary)
         """
-        # Clean up artifacts before verification
-        removed = await async_cleanup_artifacts(
-            self.project_root, log_fn=self.emitter.subprocess_completed
-        )
-        if removed:
-            self.emitter.log_message("DEBUG", f"Cleaned up artifacts: {removed}")
-
         base = self._verification_base_idx
 
         # Phase: Quick Build (base + 0)

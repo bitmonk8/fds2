@@ -39,6 +39,7 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
+from ..git_utils import async_cleanup_artifacts
 from ..schemas import schema_to_prose
 from .config import AgentConfig
 from .tools import Tools, resolve_mcp_servers, resolve_tools
@@ -174,6 +175,9 @@ async def _query_two_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
             config.events.log_message(
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
+        if config.tools & (Tools.EXECUTE | Tools.WRITE):
+            with contextlib.suppress(BaseException):
+                await async_cleanup_artifacts(config.project_root)
 
 
 async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
@@ -201,6 +205,9 @@ async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any
             config.events.log_message(
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
+        if config.tools & (Tools.EXECUTE | Tools.WRITE):
+            with contextlib.suppress(BaseException):
+                await async_cleanup_artifacts(config.project_root)
 
 
 async def _connect(config: AgentConfig) -> ClaudeSDKClient:
