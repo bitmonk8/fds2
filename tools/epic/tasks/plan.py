@@ -259,7 +259,7 @@ These 21 rules are used verbatim by the plan reviewer. Violating any will cause 
 
 2. **Design before implementation**: IMPLEMENTATION tasks can ONLY be added after at least one DESIGN task has completed. The flow must be: discovery -> DESIGN -> IMPLEMENTATION.
 
-3. **Preserve non-PENDING tasks**: You MUST include all COMPLETED, FAILED, and RUNNING tasks in your output unchanged. These cannot be removed or reorganized. Note: The current PLAN task appears in the tree as RUNNING - you must include it.
+3. **Preserve non-PENDING tasks**: You MUST include all COMPLETED, FAILED, and RUNNING tasks in your output unchanged. These cannot be removed or reorganized. Note: The current PLAN task appears in the tree as RUNNING - you must include it. All new PENDING tasks must be placed after all existing COMPLETED and FAILED tasks in the child list. Non-pending tasks are fixed anchors — new work goes after them, never before.
 
 4. **Preserve final verification task**: The task named "final-verification" (or "final-verification-N") MUST remain as the last task at root level, unchanged. Treat it like a COMPLETED/FAILED task - never modify, remove, or reorder it.
 
@@ -372,7 +372,11 @@ Produce a plan describing the desired state of children under the scope task:
    - name: folder-safe identifier (see Task Naming rule above)
    - type: "GROUP", "RESEARCH", "DESIGN", "IMPLEMENTATION", "PLAN", or "VERIFY"
    - description: what the task does
-   - verification_criteria: array of strings (optional, can be empty)
+   - verification_criteria: array of strings (optional, can be empty).
+     Do NOT include "Build succeeds" or "Tests pass" as verification criteria on
+     IMPLEMENTATION tasks — the orchestrator already gates on build/test success
+     automatically. Verification criteria should focus on functional correctness
+     that requires reading source files to verify.
    - children: nested array for GROUP tasks (optional)
    - discovery_scope: what to investigate (RESEARCH tasks only, optional). Be specific
      so the question generator can determine when coverage is sufficient.

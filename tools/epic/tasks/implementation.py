@@ -140,7 +140,11 @@ FAILURE CONDITIONS:
 - Unable to read required files = FAIL
 - Cannot find expected code = FAIL
 - Found code that should have been removed = FAIL
-- No concrete file evidence for a criterion = FAIL""",
+- No concrete file evidence for a criterion = FAIL
+
+DO NOT RUN BUILD, LINT, OR TEST COMMANDS.
+The orchestrator runs builds automatically. Your job is to verify by reading source files only.
+If a verification criterion says "Build succeeds", skip it — the orchestrator verifies this separately.""",
     },
     {
         "name": "commit-quality",
@@ -152,12 +156,20 @@ IMPLEMENTATION SUMMARY:
 {implementation_summary}
 
 Check:
-1. Is all new code immediately used? (no dead code)
+1. Does the implementation introduce new functionality that has no consumers?
+   (Renaming, converting, or reformulating existing symbols — e.g., macro to
+   constexpr — is not new dead code, even if the original symbol was unused.
+   Only flag code that creates wholly new functions, types, or variables with
+   zero call sites.)
 2. Does this complete a vertical slice?
 3. Is this a single logical change?
 4. No scaffolding or "for future use" code?
 
-Read the modified files to verify. Cite evidence for each check.""",
+Read the modified files to verify. Cite evidence for each check.
+
+DO NOT RUN BUILD, LINT, OR TEST COMMANDS.
+The orchestrator runs builds automatically. Your job is to verify by reading source files only.
+If a verification criterion says "Build succeeds", skip it — the orchestrator verifies this separately.""",
     },
     {
         "name": "artifact-check",
@@ -180,7 +192,11 @@ Check source files for:
 - Commented-out code blocks
 - Hardcoded test values or debug flags
 
-If ANY unnecessary artifacts found, verification FAILS with a clear list.""",
+If ANY unnecessary artifacts found, verification FAILS with a clear list.
+
+DO NOT RUN BUILD, LINT, OR TEST COMMANDS.
+The orchestrator runs builds automatically. Your job is to verify by reading source files only.
+If a verification criterion says "Build succeeds", skip it — the orchestrator verifies this separately.""",
     },
 ]
 
@@ -966,6 +982,23 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
         )
 
         impl_result = ImplementationResult.model_validate(result)
+
+        # Normalize "None"-meaning strings to actual None
+        if impl_result.discoveries and isinstance(impl_result.discoveries, str):
+            d = impl_result.discoveries.strip().lower()
+            if (
+                d.startswith("none")
+                or d.startswith("no ")
+                or d.startswith("n/a")
+                or (
+                    len(d) < 80
+                    and any(
+                        k in d
+                        for k in ("no findings", "as planned", "as expected", "no unexpected")
+                    )
+                )
+            ):
+                impl_result.discoveries = None
 
         # Write findings if discoveries were made
         if impl_result.discoveries:
