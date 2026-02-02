@@ -182,6 +182,8 @@ class Task:
     replan_history: list[dict] = field(default_factory=list)  # Previous plan outputs
     last_rejected_plan: dict | None = None  # Most recent rejected plan
     last_rejection_reason: str | None = None  # Reason for last rejection
+    # Complexity estimate from planner (IMPLEMENTATION tasks only)
+    complexity: dict[str, int] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -212,6 +214,8 @@ class Task:
             result["last_rejected_plan"] = self.last_rejected_plan
         if self.last_rejection_reason:
             result["last_rejection_reason"] = self.last_rejection_reason
+        if self.complexity is not None:
+            result["complexity"] = self.complexity
         return result
 
     @classmethod
@@ -237,6 +241,7 @@ class Task:
             replan_history=data.get("replan_history", []),
             last_rejected_plan=data.get("last_rejected_plan"),
             last_rejection_reason=data.get("last_rejection_reason"),
+            complexity=data.get("complexity"),
         )
 
     def update_timestamp(self) -> None:

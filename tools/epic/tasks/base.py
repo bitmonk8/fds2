@@ -29,6 +29,7 @@ class DiscoveryCategory(str, Enum):
     NEW_WORK = "new_work"
     DESIGN_INVALIDATED = "design_invalidated"
     KNOWLEDGE_GAP = "knowledge_gap"
+    SCOPE_EXCEEDED = "scope_exceeded"
 
 
 class DiscoveryItem(BaseModel):
@@ -40,7 +41,8 @@ class DiscoveryItem(BaseModel):
             "observation=informational only (no replan), "
             "new_work=new tasks needed, "
             "design_invalidated=design assumptions broken, "
-            "knowledge_gap=critical unknowns found"
+            "knowledge_gap=critical unknowns found, "
+            "scope_exceeded=actual changes exceed planner estimates (immediate replan)"
         )
     )
 

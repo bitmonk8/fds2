@@ -466,8 +466,42 @@ class Orchestrator:
                         # Commit state even on failure (preserve findings)
                         await self._commit_task_state(state, task, success=False)
 
-                        # Trigger replanning on failure
-                        if result.status == TaskStatus.FAILED:
+                        # Check for scope_exceeded: immediate replan, skip retry loop
+                        scope_exceeded = any(
+                            d.category == DiscoveryCategory.SCOPE_EXCEEDED
+                            for d in result.discoveries
+                        )
+                        if scope_exceeded:
+                            task.actionable_discoveries = [
+                                d.model_dump() for d in result.discoveries
+                            ]
+                            # Write scope-exceeded details as findings for the planner
+                            scope_items = [
+                                d
+                                for d in result.discoveries
+                                if d.category == DiscoveryCategory.SCOPE_EXCEEDED
+                            ]
+                            findings_content = (
+                                f"# Scope Exceeded: {task.description}\n\n"
+                                + "\n".join(f"- {d.summary}" for d in scope_items)
+                                + "\n\nThe planner must re-scope this task: "
+                                "split it, add prerequisites, or redesign the approach. "
+                                "Do not re-emit the same task unchanged.\n"
+                            )
+                            write_document(
+                                self.project_root,
+                                state,
+                                task,
+                                DocumentType.FINDINGS,
+                                findings_content,
+                            )
+                            task.documents_produced = True
+                            save_state(state, self.project_root)
+                            self.emitter.activity_update(
+                                "Scope exceeded planner estimates, replanning..."
+                            )
+                            await self._replan(state, task, trigger_reason="scope exceeded")
+                        elif result.status == TaskStatus.FAILED:
                             await self._replan_on_failure(
                                 state, task, result.error_message or "Unknown error"
                             )

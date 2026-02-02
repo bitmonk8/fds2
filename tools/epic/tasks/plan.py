@@ -54,6 +54,19 @@ OSCILLATION_WINDOW = 3
 # --- Schemas (single-use, co-located) ---
 
 
+class TaskComplexity(BaseModel):
+    """Planner-estimated complexity bounds for an IMPLEMENTATION task.
+
+    Used by the implementation agent's circuit breaker to detect scope explosion.
+    If actual diff stats exceed 3x these estimates, the task is rejected early
+    and returned to the planner for re-scoping.
+    """
+
+    max_lines_modified: int = Field(description="Max lines expected to be changed")
+    max_lines_added: int = Field(description="Max new lines expected")
+    max_lines_deleted: int = Field(description="Max lines expected removed")
+
+
 class PlannedTask(BaseModel):
     """A task in the planned task tree."""
 
@@ -67,6 +80,13 @@ class PlannedTask(BaseModel):
     discovery_scope: str | None = Field(
         default=None,
         description="What to investigate (RESEARCH tasks only). Controls scope of discovery.",
+    )
+    complexity: TaskComplexity | None = Field(
+        default=None,
+        description=(
+            "Estimated complexity bounds (IMPLEMENTATION tasks only). "
+            "Used by circuit breaker to detect scope explosion."
+        ),
     )
 
 
@@ -380,6 +400,14 @@ Produce a plan describing the desired state of children under the scope task:
    - children: nested array for GROUP tasks (optional)
    - discovery_scope: what to investigate (RESEARCH tasks only, optional). Be specific
      so the question generator can determine when coverage is sufficient.
+   - complexity: estimated complexity bounds (IMPLEMENTATION tasks only, optional).
+     Provide for every IMPLEMENTATION task. Contains:
+     - max_lines_modified: max lines expected to be changed
+     - max_lines_added: max new lines expected
+     - max_lines_deleted: max lines expected removed
+     Estimate conservatively. Round up by 50% if unsure. These estimates are used
+     by a circuit breaker: if actual changes exceed 3x any estimate, the task is
+     stopped early and returned to you for re-scoping.
 
    IMPORTANT: Include ALL tasks that should exist under the scope, including:
    - Existing COMPLETED and FAILED tasks (unchanged)
@@ -568,6 +596,7 @@ class TaskSpec:
     verification_criteria: list[str] = dataclass_field(default_factory=list)
     children: list[TaskSpec] = dataclass_field(default_factory=list)
     discovery_scope: str | None = None
+    complexity: TaskComplexity | None = None
 
 
 def normalize_task_description(description: str, log_fn=None) -> str:
@@ -613,6 +642,8 @@ def parse_planned_children(children: list[dict[str, Any]]) -> list[TaskSpec]:
     """
     result: list[TaskSpec] = []
     for child in children:
+        complexity_data = child.get("complexity")
+        complexity = TaskComplexity.model_validate(complexity_data) if complexity_data else None
         spec = TaskSpec(
             name=child["name"],
             type=child["type"],
@@ -620,6 +651,7 @@ def parse_planned_children(children: list[dict[str, Any]]) -> list[TaskSpec]:
             verification_criteria=child.get("verification_criteria", []),
             children=parse_planned_children(child.get("children", [])),
             discovery_scope=child.get("discovery_scope"),
+            complexity=complexity,
         )
         result.append(spec)
     return result
@@ -636,6 +668,7 @@ def parse_planned_children_from_pydantic(children: list[PlannedTask]) -> list[Ta
             verification_criteria=child.verification_criteria,
             children=parse_planned_children_from_pydantic(child.children),
             discovery_scope=child.discovery_scope,
+            complexity=child.complexity,
         )
         result.append(spec)
     return result
@@ -901,6 +934,7 @@ class PlanTask(BaseTask):
                         verification_criteria=task.verification_criteria,
                         children=filtered_children,
                         discovery_scope=task.discovery_scope,
+                        complexity=task.complexity,
                     )
                     result.append(filtered_task)
             return result
@@ -1175,6 +1209,9 @@ Please address the issues noted above in your new plan."""
         for child_id in task.children:
             child = self.state.tasks.get(child_id)
             if child:
+                complexity = (
+                    TaskComplexity.model_validate(child.complexity) if child.complexity else None
+                )
                 specs.append(
                     TaskSpec(
                         name=child.name,
@@ -1183,6 +1220,7 @@ Please address the issues noted above in your new plan."""
                         verification_criteria=list(child.verification_criteria),
                         children=self._rebuild_children_specs(child),
                         discovery_scope=child.discovery_scope,
+                        complexity=complexity,
                     )
                 )
         return specs
@@ -1228,6 +1266,9 @@ Please address the issues noted above in your new plan."""
             if name not in planned_by_name:
                 # Missing: inject at original position (clamped to current length)
                 insert_pos = min(original_idx, len(corrected))
+                complexity = (
+                    TaskComplexity.model_validate(task.complexity) if task.complexity else None
+                )
                 restored = TaskSpec(
                     name=task.name,
                     type=task.type.value,
@@ -1235,6 +1276,7 @@ Please address the issues noted above in your new plan."""
                     verification_criteria=list(task.verification_criteria),
                     children=self._rebuild_children_specs(task),
                     discovery_scope=task.discovery_scope,
+                    complexity=complexity,
                 )
                 corrected.insert(insert_pos, restored)
                 # Update planned_by_name indices shifted by the insertion
@@ -1395,6 +1437,11 @@ Please address the issues noted above in your new plan."""
         if spec.discovery_scope is not None and task.discovery_scope != spec.discovery_scope:
             task.discovery_scope = spec.discovery_scope
 
+        # Update complexity if changed
+        new_complexity = spec.complexity.model_dump() if spec.complexity else None
+        if new_complexity != task.complexity:
+            task.complexity = new_complexity
+
         task.update_timestamp()
 
     def _create_task_from_spec(self, parent_id: str, spec: TaskSpec) -> str:
@@ -1405,6 +1452,7 @@ Please address the issues noted above in your new plan."""
         task_id = str(uuid.uuid4())
         description = normalize_task_description(spec.description, self.emitter.log_message)
 
+        complexity_dict = spec.complexity.model_dump() if spec.complexity else None
         task = Task(
             id=task_id,
             type=TaskType(spec.type),
@@ -1416,6 +1464,7 @@ Please address the issues noted above in your new plan."""
             verification_criteria=spec.verification_criteria,
             documents_produced=False,
             discovery_scope=spec.discovery_scope,
+            complexity=complexity_dict,
         )
 
         self.state.tasks[task_id] = task

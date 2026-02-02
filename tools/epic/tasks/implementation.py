@@ -23,6 +23,7 @@ from ..git_utils import (
 from ..schemas import VerificationResult, get_output_format
 from ..state import TaskStatus
 from .base import BaseTask, DiscoveryCategory, DiscoveryItem, TaskExecutionResult
+from .plan import TaskComplexity
 
 # --- Schemas (single-use, co-located) ---
 
@@ -247,6 +248,7 @@ class ImplementationTask(BaseTask):
     MAX_FIX_ATTEMPTS = 20  # Total fix attempts
     MAX_OPUS_ATTEMPTS = 5  # Max Opus fix attempts
     OPUS_ERROR_THRESHOLD = 10  # Escalate to Opus when >= this many unique errors
+    SCOPE_EXCEEDED_MULTIPLIER = 3  # Reject if actual diff exceeds Nx planner estimate
 
     # Timeouts for commands (seconds)
     BUILD_TIMEOUT = 120
@@ -293,6 +295,13 @@ class ImplementationTask(BaseTask):
             self._last_failing_step: str | None = None  # Reset error count on step change
             self._regression_context: str | None = None
 
+            if not self.task.complexity:
+                self.emitter.log_message(
+                    "WARNING",
+                    f"Task '{self.task.name}' has no complexity estimates; "
+                    "scope circuit breaker disabled",
+                )
+
             # Phase 0: Analysis and solution documentation
             self._start_phase(0)
             self.emitter.sub_phase_started(self.task.id, "analyze")
@@ -324,7 +333,30 @@ class ImplementationTask(BaseTask):
                     self._complete_phase(1, success=True)
                     # Record initial state for cycle detection
                     self._seen_states.add(await self._get_code_state_hash())
+
                 skip_implement = False  # Reset for next iteration
+
+                # Scope circuit breaker: check if diff exceeds planner estimates.
+                # Runs on every iteration (after initial impl AND after fixes).
+                if self.task.complexity:
+                    complexity = TaskComplexity.model_validate(self.task.complexity)
+                    modified, added, deleted = await self._get_diff_stats()
+                    scope_discovery = self._check_scope_exceeded(
+                        complexity, modified, added, deleted
+                    )
+                    if scope_discovery:
+                        self.emitter.log_message(
+                            "WARNING",
+                            f"Scope exceeded: {scope_discovery.summary}",
+                        )
+                        await self._rollback()
+                        return TaskExecutionResult(
+                            success=False,
+                            status=TaskStatus.FAILED,
+                            documents_produced=False,
+                            error_message=f"Scope exceeded: {scope_discovery.summary}",
+                            discoveries=[scope_discovery],
+                        )
 
                 # Run verification steps with fix-on-failure
                 result, updated_summary = await self._run_verification_steps(
@@ -719,6 +751,90 @@ class ImplementationTask(BaseTask):
         )
         # Hash the diff output (empty diff is valid - means clean state)
         return hashlib.sha256(result.output.encode()).hexdigest()
+
+    async def _get_diff_stats(self) -> tuple[int, int, int]:
+        """Get current diff stats (lines modified, added, deleted) from git.
+
+        Returns:
+            Tuple of (modified, added, deleted) line counts.
+            Modified is approximated as min(added, deleted) since git diff
+            --numstat only reports insertions and deletions.
+        """
+        result = await async_run_command(
+            ["git", "diff", "HEAD", "--numstat"],
+            cwd=self.project_root,
+            timeout=30,
+            log_fn=None,
+        )
+        total_added = 0
+        total_deleted = 0
+        for line in result.output.strip().splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2:
+                try:
+                    added = int(parts[0]) if parts[0] != "-" else 0
+                    deleted = int(parts[1]) if parts[1] != "-" else 0
+                    total_added += added
+                    total_deleted += deleted
+                except ValueError:
+                    continue
+        # Approximate modified as the overlap between added and deleted
+        modified = min(total_added, total_deleted)
+        net_added = total_added - modified
+        net_deleted = total_deleted - modified
+        return modified, net_added, net_deleted
+
+    def _check_scope_exceeded(
+        self, complexity: TaskComplexity, modified: int, added: int, deleted: int
+    ) -> DiscoveryItem | None:
+        """Check if diff stats exceed planner estimates by the multiplier threshold.
+
+        Returns a scope_exceeded DiscoveryItem if any metric exceeds 3x the
+        planner's estimate, None otherwise. Metrics with estimate=0 are skipped
+        (treated as "no limit").
+        """
+        # All-zero estimates effectively disable the circuit breaker for this task
+        if (
+            complexity.max_lines_modified == 0
+            and complexity.max_lines_added == 0
+            and complexity.max_lines_deleted == 0
+        ):
+            self.emitter.log_message(
+                "WARNING",
+                "All complexity estimates are 0; scope circuit breaker has no thresholds",
+            )
+            return None
+
+        multiplier = self.SCOPE_EXCEEDED_MULTIPLIER
+        breaches: list[str] = []
+
+        if (
+            complexity.max_lines_modified > 0
+            and modified > multiplier * complexity.max_lines_modified
+        ):
+            breaches.append(
+                f"modified: {modified} actual vs {complexity.max_lines_modified} estimated"
+            )
+        if complexity.max_lines_added > 0 and added > multiplier * complexity.max_lines_added:
+            breaches.append(f"added: {added} actual vs {complexity.max_lines_added} estimated")
+        if complexity.max_lines_deleted > 0 and deleted > multiplier * complexity.max_lines_deleted:
+            breaches.append(
+                f"deleted: {deleted} actual vs {complexity.max_lines_deleted} estimated"
+            )
+
+        if not breaches:
+            return None
+
+        return DiscoveryItem(
+            summary=(
+                f"Scope exceeded planner estimates by >{multiplier}x. "
+                f"Breaches: {'; '.join(breaches)}. "
+                f"Planner estimates: modified={complexity.max_lines_modified}, "
+                f"added={complexity.max_lines_added}, deleted={complexity.max_lines_deleted}. "
+                f"Actual: modified={modified}, added={added}, deleted={deleted}."
+            ),
+            category=DiscoveryCategory.SCOPE_EXCEEDED,
+        )
 
     def _emit_phases(self) -> None:
         """Emit phase update event to refresh TUI."""
