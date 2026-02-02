@@ -22,7 +22,7 @@ from ..git_utils import (
 )
 from ..schemas import VerificationResult, get_output_format
 from ..state import TaskStatus
-from .base import BaseTask, TaskExecutionResult
+from .base import BaseTask, DiscoveryCategory, DiscoveryItem, TaskExecutionResult
 
 # --- Schemas (single-use, co-located) ---
 
@@ -31,7 +31,7 @@ class ImplementationResult(BaseModel):
     """Result of implementation execution."""
 
     implementation_summary: str = Field(description="Summary of what was implemented")
-    discoveries: str | None = Field(default=None, description="Unexpected findings")
+    discoveries: list[DiscoveryItem] = Field(default_factory=list)
 
 
 class CommitMessage(BaseModel):
@@ -305,6 +305,7 @@ class ImplementationTask(BaseTask):
 
             # Implementation and verification loop (unbounded, with cycle detection)
             implementation_summary = ""
+            impl_result: ImplementationResult | None = None
             verification_passed = False
             skip_implement = False  # Set after fix to avoid re-implementing (which would undo fix)
             for attempt in range(1, self.MAX_FIX_ATTEMPTS + 1):
@@ -315,7 +316,8 @@ class ImplementationTask(BaseTask):
                     self._start_phase(1)
                     self.emitter.sub_phase_started(self.task.id, "implement")
                     impl_start = time.time()
-                    implementation_summary = await self._implement(solution_document)
+                    impl_result = await self._implement(solution_document)
+                    implementation_summary = impl_result.implementation_summary
                     self.emitter.sub_phase_completed(
                         self.task.id, "implement", int((time.time() - impl_start) * 1000), True
                     )
@@ -361,13 +363,17 @@ class ImplementationTask(BaseTask):
             self.emitter.activity_update(f"Committed: {commit_hash[:8]}")
             self._complete_phase(self._commit_phase_idx, success=True)
 
-            # Check if findings were produced during implementation
-            documents_produced = self._check_for_findings()
+            # Derive documents_produced from structured discoveries
+            has_actionable = any(
+                d.category != DiscoveryCategory.OBSERVATION
+                for d in (impl_result.discoveries if impl_result else [])
+            )
 
             return TaskExecutionResult(
                 success=True,
                 status=TaskStatus.COMPLETED,
-                documents_produced=documents_produced,
+                documents_produced=has_actionable,
+                discoveries=impl_result.discoveries if impl_result else [],
             )
 
         except Exception as e:
@@ -901,7 +907,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
         analysis = AnalysisResult.model_validate(result)
         return analysis.format_as_document()
 
-    async def _implement(self, solution_document: str) -> str:
+    async def _implement(self, solution_document: str) -> ImplementationResult:
         """Execute implementation according to plan.
 
         Uses fresh session to avoid analysis bias - receives plan as explicit text.
@@ -955,13 +961,31 @@ IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - Focus on implementing the changes only
 - The orchestrator will handle all project-level verification
 
-If you discover something unexpected during implementation that affects
-the plan or design, include it in the discoveries field.
+If you discover something unexpected during implementation, add it to the
+discoveries list with the appropriate category:
+
+DISCOVERY CATEGORIES:
+- observation: Informational only. You noticed something interesting but it does NOT
+  affect the plan. Examples: "The existing code already had a similar pattern",
+  "Found a pre-existing minor style inconsistency". Does NOT trigger replanning.
+- new_work: New tasks are needed that were not in the original plan. Examples:
+  "Found 3 additional call sites that need updating", "This change requires a
+  migration script". TRIGGERS replanning.
+- design_invalidated: A design assumption is wrong and the approach needs rethinking.
+  Examples: "The API we planned to use is deprecated", "The data structure cannot
+  support the required operation". TRIGGERS replanning.
+- knowledge_gap: A critical unknown was found that blocks confident implementation.
+  Examples: "Unclear how the caching layer handles invalidation",
+  "Need to understand the threading model before proceeding". TRIGGERS replanning.
+
+IMPORTANT: If you have nothing to report, leave discoveries as an empty list.
+Do NOT create items with category 'observation' just to narrate that everything
+went as planned.
 
 RESPONSE FORMAT:
 Return your result using the StructuredOutput tool with these fields:
 - implementation_summary: "Brief summary of changes made"
-- discoveries: "Any unexpected findings" (optional, null if none)
+- discoveries: [] (empty list if nothing to report, or list of {{summary, category}} objects)
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
@@ -975,43 +999,44 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
         impl_result = ImplementationResult.model_validate(result)
 
-        # Normalize "None"-meaning strings to actual None
-        if impl_result.discoveries and isinstance(impl_result.discoveries, str):
-            d = impl_result.discoveries.strip().lower()
-            if (
-                d.startswith("none")
-                or d.startswith("no ")
-                or d.startswith("n/a")
-                or (
-                    len(d) < 80
-                    and any(
-                        k in d
-                        for k in ("no findings", "as planned", "as expected", "no unexpected")
-                    )
-                )
-            ):
-                impl_result.discoveries = None
-
-        # Write findings if discoveries were made
+        # Log discovery decisions for debugging replan suppression
         if impl_result.discoveries:
-            findings_content = f"""# Findings: {self.task.description}
+            for d in impl_result.discoveries:
+                self.emitter.log_message(
+                    "DEBUG",
+                    f"Discovery [{d.category.value}]: {d.summary}",
+                )
 
-## Discoveries During Implementation
-
-{impl_result.discoveries}
-
-## Implications
-These discoveries were made during implementation and may require plan adjustments.
-"""
+        # Write findings document if any non-observation discoveries exist
+        actionable = [
+            d for d in impl_result.discoveries if d.category != DiscoveryCategory.OBSERVATION
+        ]
+        if actionable:
+            lines = [
+                f"# Findings: {self.task.description}",
+                "",
+                "## Discoveries During Implementation",
+                "",
+            ]
+            for d in impl_result.discoveries:
+                lines.append(f"- **[{d.category.value}]** {d.summary}")
+            lines.extend(
+                [
+                    "",
+                    "## Implications",
+                    "These discoveries were made during implementation and may require plan adjustments.",
+                    "",
+                ]
+            )
             write_document(
                 self.project_root,
                 self.state,
                 self.task,
                 DocumentType.FINDINGS,
-                findings_content,
+                "\n".join(lines),
             )
 
-        return impl_result.implementation_summary
+        return impl_result
 
     async def _quick_build(self) -> tuple[bool, str | None]:
         """Run quick build check. Returns (success, error_message)."""
@@ -1264,15 +1289,6 @@ Generate a commit message following conventional commit format:
             self.emitter.log_message("WARNING", error or "Rollback failed (no details)")
 
         self.emitter.activity_update("Rollback complete")
-
-    def _check_for_findings(self) -> bool:
-        """Check if FINDINGS.md was produced during implementation."""
-        from ..documents import get_document_file_path
-
-        findings_path = get_document_file_path(
-            self.project_root, self.state, self.task, DocumentType.FINDINGS
-        )
-        return findings_path.exists()
 
     async def _update_impl_findings(self, implementation_summary: str) -> None:
         """Update ancestor findings documents to reflect implementation changes."""

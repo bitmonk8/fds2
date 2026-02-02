@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from epic.state import EpicState, Task, TaskStatus, TaskType
-from epic.tasks.base import BaseTask, TaskExecutionResult
+from epic.tasks.base import BaseTask, DiscoveryCategory, DiscoveryItem, TaskExecutionResult
 
 if TYPE_CHECKING:
     from epic.agent import AgentConfigFactory
@@ -50,12 +50,34 @@ class StubTask(BaseTask):
 
     @staticmethod
     def success_with_findings() -> TaskExecutionResult:
-        """Task completes successfully WITH findings (triggers replan)."""
+        """Task completes successfully WITH actionable findings (triggers replan)."""
         return TaskExecutionResult(
             success=True,
             status=TaskStatus.COMPLETED,
             documents_produced=True,
             error_message=None,
+            discoveries=[
+                DiscoveryItem(
+                    summary="Found additional work needed",
+                    category=DiscoveryCategory.NEW_WORK,
+                )
+            ],
+        )
+
+    @staticmethod
+    def success_with_observations() -> TaskExecutionResult:
+        """Task completes successfully with observation-only findings (no replan)."""
+        return TaskExecutionResult(
+            success=True,
+            status=TaskStatus.COMPLETED,
+            documents_produced=False,
+            error_message=None,
+            discoveries=[
+                DiscoveryItem(
+                    summary="Noticed existing pattern",
+                    category=DiscoveryCategory.OBSERVATION,
+                )
+            ],
         )
 
     @staticmethod

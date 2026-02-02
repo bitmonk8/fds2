@@ -171,6 +171,9 @@ class Task:
     verification_criteria: list[str]
     documents_produced: bool  # True if FINDINGS.md or DESIGN.md was created/updated
     discovery_scope: str | None = None  # Only used by RESEARCH tasks
+    # Structured discoveries from IMPLEMENTATION tasks (list of {summary, category} dicts).
+    # Persisted so the subsequent PLAN task can receive classified context.
+    actionable_discoveries: list[dict[str, str]] = field(default_factory=list)
     retry_count: int = 0  # Retry attempts after failure without findings
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     updated_at: str = field(default_factory=lambda: datetime.now().isoformat())
@@ -198,6 +201,8 @@ class Task:
         # Only include discovery_scope if set (saves space)
         if self.discovery_scope is not None:
             result["discovery_scope"] = self.discovery_scope
+        if self.actionable_discoveries:
+            result["actionable_discoveries"] = self.actionable_discoveries
         # Only include PLAN retry context if non-default (saves space)
         if self.verification_attempts > 0:
             result["verification_attempts"] = self.verification_attempts
@@ -223,6 +228,7 @@ class Task:
             # Backward compat: old state files use findings_produced
             documents_produced=data.get("documents_produced", data.get("findings_produced", False)),
             discovery_scope=data.get("discovery_scope"),
+            actionable_discoveries=data.get("actionable_discoveries", []),
             retry_count=data.get("retry_count", 0),
             created_at=data.get("created_at", datetime.now().isoformat()),
             updated_at=data.get("updated_at", datetime.now().isoformat()),

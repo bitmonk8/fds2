@@ -88,7 +88,7 @@ Include the structured discovery items so the planner receives classified contex
 
 This change addresses the following discrepancies from the analysis document:
 
-- **D1** (standalone FINDINGS.md): No standalone FINDINGS.md created; discoveries flow through structured output
+- **D1** (standalone FINDINGS.md): FINDINGS.md no longer triggers replans; replan decisions flow through structured discovery output. FINDINGS.md is still written for actionable discoveries (used by retry logic and human review)
 - **D2** (binary replan trigger): Replan is classified — only actionable categories trigger it
 - **D3** (no structured directive to planner): Planner receives category + summary, not a generic string
 - **D4** (no observation-only signal): `observation` category exists and does not trigger replan

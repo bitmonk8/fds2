@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import ClassVar
+
+from pydantic import BaseModel, Field
 
 from ..agent import AgentConfigFactory, query
 from ..documents import (
@@ -19,6 +22,29 @@ from ..schemas import get_output_format
 from ..state import EpicState, Task, TaskStatus
 
 
+class DiscoveryCategory(str, Enum):
+    """Classification of implementation discoveries."""
+
+    OBSERVATION = "observation"
+    NEW_WORK = "new_work"
+    DESIGN_INVALIDATED = "design_invalidated"
+    KNOWLEDGE_GAP = "knowledge_gap"
+
+
+class DiscoveryItem(BaseModel):
+    """A single discovery made during implementation."""
+
+    summary: str = Field(description="What was discovered")
+    category: DiscoveryCategory = Field(
+        description=(
+            "observation=informational only (no replan), "
+            "new_work=new tasks needed, "
+            "design_invalidated=design assumptions broken, "
+            "knowledge_gap=critical unknowns found"
+        )
+    )
+
+
 @dataclass
 class TaskExecutionResult:
     """Result of task execution."""
@@ -27,6 +53,7 @@ class TaskExecutionResult:
     status: TaskStatus
     documents_produced: bool  # True if FINDINGS.md or DESIGN.md was created/updated
     error_message: str | None = None
+    discoveries: list[DiscoveryItem] = field(default_factory=list)
 
 
 class BaseTask(ABC):

@@ -46,7 +46,7 @@ from .tasks import (
     ResearchTask,
     VerifyTask,
 )
-from .tasks.base import BaseTask
+from .tasks.base import BaseTask, DiscoveryCategory
 from .tasks.phases import create_execution_for_task
 from .validation import generate_plan_name
 
@@ -488,13 +488,30 @@ class Orchestrator:
                             "DEBUG", f"GROUP task completed: {group.description}"
                         )
 
-                    # Check for new findings and trigger replanning if needed
-                    if has_documents(self.project_root, state, task):
-                        task.documents_produced = True
-                        save_state(state, self.project_root)
+                    # Check for actionable discoveries and trigger replanning if needed
+                    if result.discoveries:
+                        actionable = [
+                            d
+                            for d in result.discoveries
+                            if d.category != DiscoveryCategory.OBSERVATION
+                        ]
+                        if actionable:
+                            task.actionable_discoveries = [d.model_dump() for d in actionable]
+                            save_state(state, self.project_root)
 
-                        self.emitter.activity_update("New findings detected, replanning...")
-                        await self._replan(state, task)
+                            summaries = "; ".join(d.summary for d in actionable)
+                            trigger_reason = f"implementation findings: {summaries}"
+                            self.emitter.activity_update(
+                                "Actionable findings detected, replanning..."
+                            )
+                            await self._replan(state, task, trigger_reason=trigger_reason)
+                        else:
+                            # Observation-only discoveries don't trigger replan
+                            self.emitter.log_message(
+                                "DEBUG",
+                                f"Task {task.id} produced observation-only discoveries, "
+                                "replan suppressed",
+                            )
 
                     # Clear phase tracking
                     state.current_execution = None
@@ -703,18 +720,26 @@ class Orchestrator:
 
         return new_task
 
-    async def _replan(self, state: EpicState, completed_task: Task) -> None:
+    async def _replan(
+        self,
+        state: EpicState,
+        completed_task: Task,
+        trigger_reason: str = "implementation findings",
+    ) -> None:
         """Trigger replanning by creating a PLAN task as sibling.
 
-        Only triggered when IMPLEMENTATION tasks produce FINDINGS.md.
+        Only triggered when IMPLEMENTATION tasks produce actionable discoveries.
         Other task types (discovery tasks) don't auto-trigger PLAN - the
         PLAN task that created them is responsible for including a PLAN
         task after discovery sequences.
+
+        Args:
+            state: Current epic state
+            completed_task: Task that triggered the replan
+            trigger_reason: Structured reason including discovery summaries
         """
         # Only auto-create PLAN task for IMPLEMENTATION findings
         if completed_task.type != TaskType.IMPLEMENTATION:
-            # Discovery tasks don't auto-trigger PLAN
-            # The PLAN task that created them should have included a PLAN sibling
             self.emitter.log_message(
                 "DEBUG",
                 f"Task {completed_task.id} ({completed_task.type.value}) produced findings "
@@ -723,10 +748,10 @@ class Orchestrator:
             return
 
         # Emit replan started event
-        self.emitter.replan_started(completed_task.id, "implementation findings")
+        self.emitter.replan_started(completed_task.id, trigger_reason)
 
         # Create PLAN task as sibling (immediately after completed task)
-        plan_task = self._create_plan_sibling(state, completed_task, "implementation findings")
+        plan_task = self._create_plan_sibling(state, completed_task, trigger_reason)
         if plan_task:
             self.emitter.activity_update(f"Created PLAN task: {plan_task.description}")
             save_state(state, self.project_root)

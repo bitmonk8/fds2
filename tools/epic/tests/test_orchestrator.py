@@ -132,10 +132,10 @@ class TestReplanTriggering:
     async def test_implementation_with_findings_triggers_replan(
         self, project_root: Path, orchestrator_setup: tuple
     ) -> None:
-        """IMPLEMENTATION task with findings triggers PLAN sibling creation."""
+        """IMPLEMENTATION task with actionable discoveries triggers PLAN sibling creation."""
         orchestrator, emitter, factory = orchestrator_setup
 
-        # Configure implementation to produce findings
+        # Configure implementation to produce actionable findings (new_work category)
         factory.set_type_result(TaskType.IMPLEMENTATION, StubTask.success_with_findings())
 
         # Tree: root -> [impl]
@@ -144,15 +144,35 @@ class TestReplanTriggering:
 
         state = make_state({"root": root, "impl": impl}, "root")
 
-        # Create FINDINGS.md so has_documents returns True
-        create_findings_file(project_root, state, impl)
+        await orchestrator._run_from_state(state)
+
+        # Verify replan event was emitted with structured trigger reason
+        replan_events = emitter.get_events_of_type(ReplanStartedEvent)
+        assert len(replan_events) >= 1
+        assert "implementation findings:" in replan_events[0].reason
+        assert "Found additional work needed" in replan_events[0].reason
+
+    @pytest.mark.asyncio
+    async def test_implementation_with_observations_no_replan(
+        self, project_root: Path, orchestrator_setup: tuple
+    ) -> None:
+        """IMPLEMENTATION task with observation-only discoveries does NOT trigger replan."""
+        orchestrator, emitter, factory = orchestrator_setup
+
+        # Configure implementation to produce observation-only findings
+        factory.set_type_result(TaskType.IMPLEMENTATION, StubTask.success_with_observations())
+
+        # Tree: root -> [impl]
+        root = make_task("root", TaskType.GROUP, None, ["impl"], TaskStatus.RUNNING)
+        impl = make_task("impl", TaskType.IMPLEMENTATION, "root")
+
+        state = make_state({"root": root, "impl": impl}, "root")
 
         await orchestrator._run_from_state(state)
 
-        # Verify replan event was emitted
+        # Verify NO replan event was emitted (observations don't trigger replan)
         replan_events = emitter.get_events_of_type(ReplanStartedEvent)
-        assert len(replan_events) >= 1
-        assert replan_events[0].reason == "implementation findings"
+        assert len(replan_events) == 0
 
     @pytest.mark.asyncio
     async def test_non_implementation_findings_no_auto_replan(

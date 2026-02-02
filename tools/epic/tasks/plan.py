@@ -996,7 +996,7 @@ class PlanTask(BaseTask):
 
         # Get trigger task info
         trigger_task = self._get_trigger_task()
-        trigger_info = {}
+        trigger_info: dict[str, Any] = {}
         if trigger_task:
             trigger_info = {
                 "task_id": trigger_task.id,
@@ -1005,6 +1005,8 @@ class PlanTask(BaseTask):
                 "task_status": trigger_task.status.value,
                 "task_verification_criteria": trigger_task.verification_criteria,
             }
+            if trigger_task.actionable_discoveries:
+                trigger_info["discoveries"] = trigger_task.actionable_discoveries
 
         return {
             "task_tree": task_tree,
