@@ -23,9 +23,9 @@ Two entry points:
 """
 
 import asyncio
-import contextlib
 import json
 import time
+import traceback
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NoReturn
 
@@ -41,7 +41,7 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
-from ..git_utils import async_cleanup_artifacts
+from ..cleanup import async_cleanup_artifacts
 from ..schemas import schema_to_prose
 from .command_filter import filter_command
 from .config import AgentConfig
@@ -181,8 +181,13 @@ async def _query_two_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
         if config.tools & (Tools.EXECUTE | Tools.WRITE):
-            with contextlib.suppress(BaseException):
+            try:
                 await async_cleanup_artifacts(config.project_root)
+            except BaseException as e:
+                config.events.log_message(
+                    "ERROR",
+                    f"Artifact cleanup failed: {type(e).__name__}: {e}\n{traceback.format_exc()}",
+                )
 
 
 async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
@@ -211,8 +216,13 @@ async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
         if config.tools & (Tools.EXECUTE | Tools.WRITE):
-            with contextlib.suppress(BaseException):
+            try:
                 await async_cleanup_artifacts(config.project_root)
+            except BaseException as e:
+                config.events.log_message(
+                    "ERROR",
+                    f"Artifact cleanup failed: {type(e).__name__}: {e}\n{traceback.format_exc()}",
+                )
 
 
 def _make_command_filter(config_factory: "AgentConfigFactory") -> Any:
@@ -398,8 +408,14 @@ async def _extract_structured_output(config: AgentConfig, prose_text: str) -> di
             )
         finally:
             if extraction_client is not None:
-                with contextlib.suppress(Exception):
+                try:
                     await extraction_client.disconnect()
+                except Exception as e:
+                    config.events.log_message(
+                        "ERROR",
+                        f"Extraction client disconnect failed: {type(e).__name__}: {e}\n"
+                        f"{traceback.format_exc()}",
+                    )
                 extraction_client = None
 
     raise RuntimeError(

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import platform
 import re
 import subprocess
 from collections.abc import Callable
@@ -426,69 +424,3 @@ async def async_git_rollback(
         return False, f"git clean failed: {clean_result.stderr}"
 
     return True, None
-
-
-_ARTIFACT_PATTERNS = [
-    re.compile(r"^__diff_tmp"),
-    re.compile(r"^__temp"),
-    re.compile(r"\.tmp$"),
-]
-
-
-def _is_artifact(basename: str) -> bool:
-    """Check if a filename matches known artifact patterns."""
-    return any(pat.search(basename) for pat in _ARTIFACT_PATTERNS)
-
-
-def _remove_file(filepath: Path, *, reserved: bool = False) -> None:
-    """Remove a file, handling Windows reserved names."""
-    if reserved and platform.system() == "Windows":
-        extended = f"\\\\?\\{filepath.resolve()}"
-        os.remove(extended)
-    else:
-        filepath.unlink(missing_ok=True)
-
-
-async def async_cleanup_artifacts(
-    cwd: Path,
-    log_fn: Callable[[list[str], int, str, str], None] | None = None,
-) -> list[str]:
-    """Remove artifact files (Windows reserved names, temp files) from git status.
-
-    Uses async_run_command() to avoid blocking the event loop.
-
-    Returns list of removed file paths.
-    """
-    from .validation import WINDOWS_RESERVED_NAMES
-
-    result = await async_run_command(["git", "status", "--porcelain"], cwd, timeout=30)
-    if not result.success:
-        return []
-
-    removed: list[str] = []
-    for line in result.stdout.splitlines():
-        if not line.strip():
-            continue
-        # Status is first 2 chars, then space, then filename
-        filename = line[3:].strip()
-        if not filename:
-            continue
-        basename = Path(filename).name.lower()
-        filepath = cwd / filename
-
-        is_reserved = basename in WINDOWS_RESERVED_NAMES
-        is_temp_artifact = _is_artifact(basename)
-
-        if not (is_reserved or is_temp_artifact):
-            continue
-
-        try:
-            _remove_file(filepath, reserved=is_reserved)
-            removed.append(filename)
-            if log_fn:
-                log_fn(["cleanup"], 0, f"Removed artifact: {filename}", "")
-        except OSError as e:
-            if log_fn:
-                log_fn(["cleanup"], 1, "", f"Failed to remove {filename}: {e}")
-
-    return removed

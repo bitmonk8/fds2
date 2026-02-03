@@ -173,6 +173,15 @@ def main() -> int:
     log_emitter = LoggingEmitter()
     agent_events.set_receiver(log_emitter)
 
+    # Clean up stale artifacts (Windows reserved files, temp files) before work begins
+    from epic.cleanup import cleanup_artifacts_sync
+
+    removed = cleanup_artifacts_sync(PROJECT_ROOT)
+    if removed:
+        import logging
+
+        logging.getLogger("epic").info("Startup cleanup removed: %s", removed)
+
     # --selftest: run agent self-test and exit
     if args.selftest:
         from epic.self_test import run_self_test
