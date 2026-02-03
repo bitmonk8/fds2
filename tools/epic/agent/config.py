@@ -23,7 +23,7 @@ class AgentConfig:
     # Additional configuration options
     permission_mode: str = "bypassPermissions"
     tools: Tools = Tools.NONE
-    two_query: bool = True  # True: separate extraction query, False: output_format on primary
+    two_query: bool = True  # True: tool capture (submit_result), False: output_format on primary
 
     # Structured output configuration
     # Format: {"type": "json_schema", "schema": {...}} or None for text output

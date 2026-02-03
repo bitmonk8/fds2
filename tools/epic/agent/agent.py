@@ -5,15 +5,13 @@ Cost optimization is more important than wall-clock optimization.
 Two entry points:
 
   query() — For queries that may use tools or have side effects.
-    Uses a two-query split: the primary query runs the expensive model
-    (sonnet/opus) for prose and tool use, then a cheap haiku extraction
-    query converts prose to structured JSON. This matters because
-    StructuredOutput fails ~10% of the time. With a single query, a
-    failure means re-running the entire expensive query — paying double
-    for the model AND re-executing mutating tool calls (file writes, git
-    operations), which is fragile and potentially incorrect. With
-    two-query, a failure only re-runs the cheap haiku extraction, with
-    no side effects repeated. This is both cheaper and more correct.
+    Uses tool capture: the primary model receives a custom submit_result
+    tool whose input schema matches the required output format. The model
+    calls this tool directly as part of its response, providing structured
+    data without a separate extraction step (S3). This replaces the
+    previous two-query design where a Haiku extraction client converted
+    prose to JSON via StructuredOutput — which was unreliable (~10%
+    failure rate, see EPIC_SESSION_ANALYSIS4.md N3).
 
   simple_query() — For cheap, side-effect-free analytical queries.
     Uses haiku with single-query mode (output_format on the primary
@@ -39,10 +37,11 @@ from claude_agent_sdk import (
     ResultMessage,
     TextBlock,
     ToolUseBlock,
+    create_sdk_mcp_server,
+    tool,
 )
 
 from ..cleanup import async_cleanup_artifacts
-from ..schemas import schema_to_prose
 from .command_filter import filter_command
 from .config import AgentConfig
 from .tools import Tools, resolve_mcp_servers, resolve_tools
@@ -75,7 +74,10 @@ class QueryMetrics:
         }
 
 
-_EXTRACTION_MAX_RETRIES = 3
+# Custom tool names for structured output capture (S3: replaces two-query extraction)
+_SUBMIT_SERVER_NAME = "output"
+_SUBMIT_TOOL_NAME = "submit_result"
+_SUBMIT_TOOL_QUALIFIED = f"mcp__{_SUBMIT_SERVER_NAME}__{_SUBMIT_TOOL_NAME}"
 
 
 async def query(
@@ -89,10 +91,10 @@ async def query(
 ) -> dict[str, Any]:
     """Send a one-shot query and receive structured JSON response.
 
-    Always uses two-query mode: the primary model generates prose (with
-    schema-aware prompt augmentation), then a cheap haiku extraction query
-    converts the prose to structured JSON. This is safer for queries with
-    side effects because extraction retries don't re-run the primary query.
+    Uses tool capture: the primary model receives a submit_result tool
+    whose input schema matches the output format. The model calls this
+    tool directly, providing structured data without a separate extraction
+    step (S3).
 
     For cheap, side-effect-free queries, use simple_query() instead.
 
@@ -164,15 +166,36 @@ async def simple_query(
 
 
 async def _query_two_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
-    """Execute a query using two-query mode: primary prose + haiku extraction."""
+    """Execute a query using tool capture: primary model calls submit_result directly.
+
+    The primary model receives a custom submit_result tool whose input schema
+    matches the required output format. The model calls this tool as part of
+    its response, eliminating the separate Haiku extraction step (S3).
+    """
     if not config.output_format:
         raise ValueError("Agent requires output_format. All agents use structured output.")
 
     client = await _connect(config)
     try:
-        augmented = prompt + "\n\n" + schema_to_prose(config.output_format)
-        result_text, _ = await _execute_with_metrics(client, config, augmented)
-        return await _extract_structured_output(config, result_text)
+        augmented = (
+            prompt + "\n\nIMPORTANT: After your analysis, you MUST call the "
+            f"`{_SUBMIT_TOOL_QUALIFIED}` tool with your result. "
+            "Include ALL required fields. Do NOT skip the tool call."
+        )
+        result_text, captured, _ = await _execute_with_metrics_tool_capture(
+            client, config, augmented, _SUBMIT_TOOL_QUALIFIED
+        )
+        if captured:
+            return captured
+        # Fallback: try parsing prose as JSON
+        parsed = _try_parse_json_fallback(config, result_text)
+        if parsed:
+            return parsed
+        raise RuntimeError(
+            f"Tool capture failed: model did not call {_SUBMIT_TOOL_QUALIFIED}. "
+            f"Fallback parse also failed. "
+            f"Raw text ({len(result_text)} chars): {result_text[:200]!r}"
+        )
     finally:
         try:
             await _disconnect(config, client)
@@ -260,15 +283,26 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
 
     # Resolve Tools flags to SDK parameters
     resolved_tools = resolve_tools(config.tools)
-    if resolved_tools is not None:
-        if len(resolved_tools) == 0:
-            kwargs["tools"] = []  # Passes --tools "" to disable all tools
-        else:
-            kwargs["allowed_tools"] = resolved_tools
+    mcp_servers = resolve_mcp_servers(config.tools) or {}
 
-    # Auto-add MCP servers based on tool flags (e.g., WEB adds Perplexity)
-    mcp_servers = resolve_mcp_servers(config.tools)
-    if mcp_servers is not None:
+    # In two-query mode, add submit_result tool for structured output capture (S3)
+    if config.two_query and config.output_format:
+        submit_server = _create_submit_tool_server(config.output_format)
+        mcp_servers[_SUBMIT_SERVER_NAME] = submit_server
+
+        # Ensure submit tool is in allowed tools list
+        if resolved_tools is not None:
+            resolved_tools.append(_SUBMIT_TOOL_QUALIFIED)
+            kwargs["allowed_tools"] = resolved_tools
+        # When resolved_tools is None (ALL), all tools including MCP tools are allowed
+    else:
+        if resolved_tools is not None:
+            if len(resolved_tools) == 0:
+                kwargs["tools"] = []  # Passes --tools "" to disable all tools
+            else:
+                kwargs["allowed_tools"] = resolved_tools
+
+    if mcp_servers:
         kwargs["mcp_servers"] = mcp_servers
 
     if config.can_use_tool is not None:
@@ -292,180 +326,29 @@ async def _disconnect(config: AgentConfig, client: ClaudeSDKClient) -> None:
     await client.disconnect()
 
 
-async def _create_extraction_client(config: AgentConfig) -> ClaudeSDKClient:
-    """Create a fresh Haiku extraction client for structured output.
+def _create_submit_tool_server(output_format: dict[str, Any]) -> Any:
+    """Create an in-process MCP server with a submit_result tool.
 
-    Each call creates a new client with clean conversation state,
-    avoiding history accumulation across retries or queries.
+    The tool's input schema matches the output_format's JSON schema, so
+    the primary model calls it directly with structured data. This replaces
+    the two-query Haiku extraction mechanism (S3).
     """
-    # Extraction client is configured for minimal cost:
-    # - cwd=tempdir: avoids CLAUDE.md context injection
-    # - Custom system_prompt: replaces 18K-token claude_code preset
-    # - tools=["StructuredOutput"]: strips all built-in tool descriptions
-    #   from context (~30K → ~1.5K tokens), only StructuredOutput remains
-    # - permission_mode="default": "plan" is more restrictive but injects
-    #   ~2K tokens of planning instructions, increasing cost for no benefit
-    # - max_turns=3: safe bound (tool call + result + completion)
-    # - No mcp_servers: extraction doesn't need MCP tools
-    import tempfile
+    schema = output_format["schema"]
 
-    extraction_cwd = tempfile.gettempdir()
-    extraction_kwargs: dict[str, Any] = {
-        "cwd": extraction_cwd,
-        "permission_mode": "default",
-        "system_prompt": (
-            "You are an extraction assistant. "
-            "Extract data from the user's text and immediately call the StructuredOutput tool. "
-            "Copy field values verbatim from the source text. Never paraphrase, interpret, or generate your own content. "
-            "Do not generate prose or explanations."
-        ),
-        "model": "haiku",
-        "output_format": config.output_format,
-        "max_turns": 3,
-        "tools": ["StructuredOutput"],
-    }
-    # mcp_servers intentionally omitted — extraction doesn't need MCP tools.
-    extraction_options = ClaudeAgentOptions(**extraction_kwargs)
-    client = ClaudeSDKClient(options=extraction_options)
-    await client.connect()
-    return client
-
-
-async def _extract_structured_output(config: AgentConfig, prose_text: str) -> dict[str, Any]:
-    """Extract structured JSON from prose using a fresh Haiku extraction client.
-
-    Creates a per-attempt Haiku client (no tools, output_format set).
-    Retries up to _EXTRACTION_MAX_RETRIES times on failure.
-    The primary query's work is preserved across retries.
-    """
-    extraction_prompt = (
-        "Extract information from the text below and return it as StructuredOutput "
-        "matching the required output format.\n"
-        "IMPORTANT: Copy field values word-for-word from the source text. "
-        "Do NOT paraphrase, summarize, or generate new content.\n"
-        "Fields are labeled in the text as '**field_name:** value'. "
-        "For text fields, include the COMPLETE value — do not truncate.\n"
-        "Do NOT return the schema definition — return actual data.\n"
-        "\n=== TEXT START ===\n"
-        f"{prose_text}\n"
-        "=== TEXT END ==="
+    @tool(
+        _SUBMIT_TOOL_NAME,
+        "Submit your structured analysis result. You MUST call this tool with your findings.",
+        schema,
     )
+    async def submit_result(args: dict[str, Any]) -> dict[str, Any]:
+        # Handler is a no-op; we capture the input from ToolUseBlock in the stream.
+        return {"content": [{"type": "text", "text": "Result recorded."}]}
 
-    last_error: Exception | None = None
-    extraction_client = None
-    backoff_delay = 1.0  # Initial delay: 1s, then 2s, 4s, ...
-    extraction_model = "haiku"
-
-    for attempt in range(1, _EXTRACTION_MAX_RETRIES + 1):
-        if attempt > 1:
-            config.events.log_message(
-                "DEBUG",
-                f"Extraction retry backoff: sleeping {backoff_delay:.1f}s before attempt {attempt}",
-            )
-            await asyncio.sleep(backoff_delay)
-            backoff_delay *= 2.0
-
-        try:
-            extraction_client = await _create_extraction_client(config)
-
-            full_result = ""
-            structured_output = None
-            metrics = QueryMetrics()
-
-            await extraction_client.query(extraction_prompt)
-
-            async for message in extraction_client.receive_response():
-                if isinstance(message, AssistantMessage):
-                    for block in message.content:
-                        if isinstance(block, TextBlock):
-                            full_result += block.text
-
-                elif isinstance(message, ResultMessage):
-                    _accumulate_metrics(message, metrics)
-
-                    if hasattr(message, "structured_output") and message.structured_output:
-                        structured_output = message.structured_output
-
-            # Fallback JSON parsing
-            if not structured_output and full_result.strip():
-                structured_output = _try_parse_json_fallback(config, full_result)
-
-            # Record extraction metrics under extraction model
-            _record_metrics(config, extraction_model, metrics)
-
-            if structured_output:
-                return structured_output
-
-            last_error = RuntimeError(
-                f"Extraction attempt {attempt}: no structured output returned"
-            )
-
-        except (ClaudeSDKError, RuntimeError) as e:
-            last_error = e
-            config.events.log_message(
-                "WARNING",
-                f"Extraction attempt {attempt}/{_EXTRACTION_MAX_RETRIES} failed: {e}",
-            )
-        finally:
-            if extraction_client is not None:
-                try:
-                    await extraction_client.disconnect()
-                except Exception as e:
-                    config.events.log_message(
-                        "ERROR",
-                        f"Extraction client disconnect failed: {type(e).__name__}: {e}\n"
-                        f"{traceback.format_exc()}",
-                    )
-                extraction_client = None
-
-    raise RuntimeError(
-        f"Structured extraction failed after {_EXTRACTION_MAX_RETRIES} attempts. "
-        f"Last error: {last_error}"
+    return create_sdk_mcp_server(
+        name=_SUBMIT_SERVER_NAME,
+        version="1.0.0",
+        tools=[submit_result],
     )
-
-
-async def _execute_with_metrics(
-    client: ClaudeSDKClient,
-    config: AgentConfig,
-    prompt: str,
-) -> tuple[str, QueryMetrics]:
-    """Execute query with metrics recording and event emission."""
-    config.events.claude_started(prompt)
-    start_time = time.time()
-
-    try:
-        result_text, metrics = await _retry_with_backoff(
-            lambda: _stream_response(client, config, prompt),
-            "query",
-            config,
-        )
-    except (ClaudeSDKError, OSError, RuntimeError) as e:
-        _handle_fatal_error(config, e, start_time)
-
-    duration_ms = int((time.time() - start_time) * 1000)
-
-    if config.model is None:
-        raise RuntimeError("Cannot record metrics: model not specified in agent config")
-    _record_metrics(config, config.model, metrics)
-
-    config.events.log_message(
-        "INFO",
-        f"Session metrics: model={config.model}, "
-        f"input={metrics.input_tokens}, output={metrics.output_tokens}, "
-        f"cached={metrics.cached_tokens}, cost=${metrics.cost_usd:.4f}",
-    )
-
-    config.events.claude_completed(
-        model=config.model,
-        cost_usd=metrics.cost_usd,
-        duration_ms=duration_ms,
-        input_tokens=metrics.input_tokens,
-        output_tokens=metrics.output_tokens,
-        cached_tokens=metrics.cached_tokens,
-        metrics=config.metrics.to_dict(),
-    )
-
-    return result_text, metrics
 
 
 async def _execute_with_metrics_structured(
@@ -513,6 +396,55 @@ async def _execute_with_metrics_structured(
     )
 
     return result_text, structured_output, metrics
+
+
+async def _execute_with_metrics_tool_capture(
+    client: ClaudeSDKClient,
+    config: AgentConfig,
+    prompt: str,
+    tool_name: str,
+) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+    """Execute query with metrics, capturing a named tool's input as structured output.
+
+    When the model calls the specified tool, its input dict is captured and
+    returned as structured output. Used for the submit_result tool (S3).
+    """
+    config.events.claude_started(prompt)
+    start_time = time.time()
+
+    try:
+        result_text, captured, metrics = await _retry_with_backoff(
+            lambda: _stream_response_tool_capture(client, config, prompt, tool_name),
+            "query",
+            config,
+        )
+    except (ClaudeSDKError, OSError, RuntimeError) as e:
+        _handle_fatal_error(config, e, start_time)
+
+    duration_ms = int((time.time() - start_time) * 1000)
+
+    if config.model is None:
+        raise RuntimeError("Cannot record metrics: model not specified in agent config")
+    _record_metrics(config, config.model, metrics)
+
+    config.events.log_message(
+        "INFO",
+        f"Session metrics: model={config.model}, "
+        f"input={metrics.input_tokens}, output={metrics.output_tokens}, "
+        f"cached={metrics.cached_tokens}, cost=${metrics.cost_usd:.4f}",
+    )
+
+    config.events.claude_completed(
+        model=config.model,
+        cost_usd=metrics.cost_usd,
+        duration_ms=duration_ms,
+        input_tokens=metrics.input_tokens,
+        output_tokens=metrics.output_tokens,
+        cached_tokens=metrics.cached_tokens,
+        metrics=config.metrics.to_dict(),
+    )
+
+    return result_text, captured, metrics
 
 
 def _handle_fatal_error(config: AgentConfig, error: Exception, start_time: float) -> NoReturn:
@@ -575,36 +507,6 @@ def _record_metrics(config: AgentConfig, model: str, metrics: QueryMetrics) -> N
         config.on_metrics_updated()
 
 
-async def _stream_response(
-    client: ClaudeSDKClient,
-    config: AgentConfig,
-    prompt: str,
-) -> tuple[str, QueryMetrics]:
-    """Stream response from Claude and collect prose result.
-
-    Structured output extraction is handled separately by the Haiku
-    extraction client (two-query split), not by the primary client.
-    """
-    full_result = ""
-    metrics = QueryMetrics()
-
-    await client.query(prompt)
-
-    async for message in client.receive_response():
-        if isinstance(message, AssistantMessage):
-            for block in message.content:
-                if isinstance(block, TextBlock):
-                    full_result += block.text
-                    config.events.stream_text(block.text)
-                elif isinstance(block, ToolUseBlock):
-                    config.events.stream_tool_use(block.name, block.input, "running")
-
-        elif isinstance(message, ResultMessage):
-            _accumulate_metrics(message, metrics)
-
-    return full_result, metrics
-
-
 async def _stream_response_structured(
     client: ClaudeSDKClient,
     config: AgentConfig,
@@ -636,6 +538,40 @@ async def _stream_response_structured(
                 structured_output = message.structured_output
 
     return full_result, structured_output, metrics
+
+
+async def _stream_response_tool_capture(
+    client: ClaudeSDKClient,
+    config: AgentConfig,
+    prompt: str,
+    tool_name: str,
+) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
+    """Stream response, capturing the input of a named tool call as structured output.
+
+    When the model calls the tool matching tool_name, its input dict is
+    captured. Only the first invocation is captured (subsequent calls ignored).
+    """
+    full_result = ""
+    captured: dict[str, Any] | None = None
+    metrics = QueryMetrics()
+
+    await client.query(prompt)
+
+    async for message in client.receive_response():
+        if isinstance(message, AssistantMessage):
+            for block in message.content:
+                if isinstance(block, TextBlock):
+                    full_result += block.text
+                    config.events.stream_text(block.text)
+                elif isinstance(block, ToolUseBlock):
+                    config.events.stream_tool_use(block.name, block.input, "running")
+                    if block.name == tool_name and captured is None:
+                        captured = block.input
+
+        elif isinstance(message, ResultMessage):
+            _accumulate_metrics(message, metrics)
+
+    return full_result, captured, metrics
 
 
 def _try_parse_json_fallback(config: AgentConfig, text: str) -> dict[str, Any] | None:
