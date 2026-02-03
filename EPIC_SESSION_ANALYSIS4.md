@@ -144,20 +144,25 @@ In all cases, Haiku skipped calling the `StructuredOutput` tool entirely and gen
 
 **Known upstream issue**: [claude-agent-sdk-python#374](https://github.com/anthropics/claude-agent-sdk-python/issues/374) — "Structured outputs seems to be flaky." Multiple users report the same patterns: model skips calling `StructuredOutput` and returns free-form text, calls it with a stringified JSON blob, or wraps output in extraneous keys. Failures worsen with complex schemas and longer conversations. No upstream fix has been published.
 
-#### S3: Replace `output_format` / `StructuredOutput` with custom tools *(architectural change)*
+#### S3: Replace `output_format` / `StructuredOutput` with custom tools *(architectural change)* — **IMPLEMENTED**
 
-For each schema type (e.g. `AnalysisResult`, `VerifyOutput`), define a custom tool whose input parameters match the schema. The primary model (Sonnet/Opus) calls this tool directly as part of its response — no separate Haiku extraction step. The prompt instructs: "Analyze the data and YOU MUST call the `submit_<type>` tool with your findings."
+**Status**: Implemented on `main` (2026-02-03). Merged back into `epic/modernize-cpp-practices`.
 
-This eliminates:
+**Changes**:
+- `agent/agent.py`: Replaced two-query extraction (Haiku extraction client + `StructuredOutput` retry loop) with custom MCP tool capture. Added `_create_submit_tool_server()` that creates an in-process MCP server with a `submit_result` tool whose input schema matches the output format. Added `_stream_response_tool_capture()` and `_execute_with_metrics_tool_capture()` to capture the tool's input from the message stream. Removed `_create_extraction_client()`, `_extract_structured_output()`, and `_EXTRACTION_MAX_RETRIES`. Modified `_connect()` to inject the submit tool server when in two-query mode. Modified `_query_two_query()` to use tool capture with JSON fallback.
+- `schemas.py`: Removed `schema_to_prose()` and its helpers (`_describe_type`, `_describe_scalar`) — no longer needed since the tool schema replaces prose field labeling.
+- `agent/config.py`: Updated `two_query` field comment to reflect new behavior.
+
+**What this eliminates**:
 - The two-query design entirely (no Haiku extraction client, no prose-to-structured conversion)
-- The `output_format` mechanism and its `StructuredOutput` tool
-- The blind retry loop (`agent.py:349-403`)
+- The `output_format` mechanism on extraction clients and the `StructuredOutput` tool
+- The extraction retry loop with exponential backoff
+- The `schema_to_prose()` prompt augmentation that instructed the model to format as labeled fields
 
-Claude's native tool calling enforces exact parameter matching against the tool's input schema. This is reportedly more reliable than `output_format` for structured data and is the community consensus for production use (per issue #374 discussion).
+**What remains unchanged**: `simple_query()` still uses single-query mode with `output_format` on the primary Haiku client (appropriate for cheap, side-effect-free queries).
 
-- **Complexity**: Medium — requires defining custom tool schemas for each structured output type, updating all call sites that currently use `output_format`, and removing the two-query extraction path. Touches `agent.py` (extraction retry loop), task modules that produce structured output (plan, implementation, review, verification), and the Haiku extraction client setup
-- **Risk**: Medium — replaces a known-fragile mechanism with a reportedly more reliable one, but tool-calling reliability is not guaranteed either. Rollback path is straightforward (revert to `output_format`). The main risk is incomplete migration leaving some code paths on the old mechanism
-- **Likelihood of success**: Medium-high — tool calling is the recommended approach per upstream issue discussion, and eliminates the Haiku intermediary that causes most failures. However, complex schemas may still trigger edge cases in tool parameter validation
+- **Complexity**: Moderate — ~50 lines added (tool server creation, tool capture streaming, metrics wrapper), ~120 lines removed (extraction client, retry loop, prose conversion). No changes to call sites or task modules; the `query()` → `_query_two_query()` interface is unchanged.
+- **Risk**: Low — the submit tool uses the same JSON schema as `output_format`, so schema compatibility is preserved. Claude's tool-calling validates inputs against the schema. Fallback JSON parsing is retained as safety net. Rollback path is a git revert.
 
 ### N4: Planner Ignores Findings and Repeats Failed Approaches
 
@@ -321,7 +326,7 @@ Two prior fix attempts (`b86fd3f`, `6e6c24f`) failed silently. Both used `os.rem
 |---|-------|----------------------|---------------|---------|
 | N1 | Rate limit not detected | Yes | Yes (S1 in external doc) | [`EPIC_RATE_LIMIT.md`](EPIC_RATE_LIMIT.md) |
 | N2 | Scope tracker false positives | Yes (state.json churn included in unfiltered `git diff`) | Yes (S2: pathspec filter) | See N2 above |
-| N3 | Structured extraction fragility | Yes (`output_format` / `StructuredOutput` unreliable) | Yes (S3: replace with custom tools) | See N3 above |
+| N3 | Structured extraction fragility | Yes (`output_format` / `StructuredOutput` unreliable) | Yes — S3 implemented | See N3 above |
 | N4 | Planner ignores findings and repeats failed approaches | Yes (minimal trigger context, no error analysis instructions, no cross-attempt history) | Yes — S5 implemented, S4 proposed | See N4 above |
 | N5 | Memoryless internal fix loop | Yes (each fix attempt is a fresh agent call with no history) | Yes — S6 implemented | See N5 above |
 | N6 | `nul` file not cleaned up | Yes | Fixed — `43d3ae6` on main | See N6 above |
