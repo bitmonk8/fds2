@@ -119,15 +119,14 @@ The state.json contribution varies between attempts because epic updates task st
 - 2 more plan tasks (using research findings)
 - 1 successful implementation
 
-#### S2: Pathspec filter on `_get_diff_stats()` *(one-line fix)*
+#### S2: Pathspec filter on `_get_diff_stats()` *(one-line fix)* — **IMPLEMENTED**
 
-Add a pathspec exclusion to the `git diff` call in `_get_diff_stats()`: `git diff HEAD --numstat -- ':!.epic/'`. The epic state must remain source-controlled, so gitignoring is not an option.
+**Status**: Fixed on `main` (2026-02-03). Merged back into `epic/modernize-cpp-practices`.
 
-**What changes**: One line in `implementation.py:_get_diff_stats()` (~line 770) — append `-- ':!.epic/'` to the `git diff HEAD --numstat` command.
+**Change**: Added `-- ':!.epic/'` pathspec exclusion to `git diff HEAD --numstat` in `implementation.py:_get_diff_stats()` (line 764). Build, lint (ruff + mypy), and all 187 pytest + 142 doctest tests pass.
 
 - **Complexity**: Minimal — single argument added to an existing subprocess call
 - **Risk**: Low — pathspec exclusion is a well-understood git feature; no control flow changes; only affects scope tracking, not the actual diff used for commits or rollbacks
-- **Likelihood of success**: High — the root cause is definitively identified (state.json churn in unfiltered diff), and the fix directly addresses it
 
 ### N3: Structured Extraction is Fundamentally Fragile — Replace with Custom Tools
 
