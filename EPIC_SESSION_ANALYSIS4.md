@@ -240,45 +240,17 @@ Replace per-task FINDINGS documents with one project-level `.epic/FINDINGS.md`. 
 
 **Suggested approach**: Implement centralization first (all tasks write to one document, Phase 5B removal). Observe growth patterns in a QA session. Then design the update/prune mechanism based on real data about how fast findings accumulate and how quickly they become stale. Trying to design the full lifecycle up front risks over-engineering for a growth pattern that may not materialize, or under-engineering for one that does.
 
-**S5: Enrich trigger context with failure description** *(minimal code change, implement before S4)*
+**S5: Enrich trigger context with failure description** *(minimal code change)* — **IMPLEMENTED**
 
-When a task fails and triggers a replan, pass a failure description into the planner's trigger context. The description is derived from the S6 changelog (if available) or falls back to the task's raw error output.
+**Status**: Implemented on `main` (2026-02-03). Merged back into `epic/modernize-cpp-practices`.
 
-In `plan.py:_build_context` (lines 1034–1043), collect failure descriptions from failed siblings:
+**Changes**:
+- `state.py`: Added `changelog_summary: str | None` field to `Task` dataclass (with serialization/deserialization)
+- `plan.py:_build_context()`: Collects failure descriptions from failed siblings of the trigger task (filtered by matching task type). Uses `changelog_summary` from S6 when available, falls back to `Failed: {description}`
+- `plan.py:_build_planner_prompt()`: Formats prior failures into the trigger string with explicit instruction to not repeat failed approaches
 
-```python
-if trigger_task.parent_id:
-    parent = self.state.tasks[trigger_task.parent_id]
-    failure_descriptions = []
-    for cid in parent.children:
-        sibling = self.state.tasks[cid]
-        if (sibling.status == TaskStatus.FAILED
-                and sibling.type == trigger_task.type):
-            desc = sibling.changelog_summary or sibling.error_summary or "unknown"
-            failure_descriptions.append(
-                f"- Task {cid[:8]}: {desc}"
-            )
-    if failure_descriptions:
-        trigger_info["prior_failures"] = "\n".join(failure_descriptions)
-```
-
-And in `_build_planner_prompt`, format it into the trigger string:
-
-```python
-if trigger.get("prior_failures"):
-    trigger_str += (
-        f"\n- Prior failed attempts at this requirement:\n"
-        f"{trigger['prior_failures']}\n"
-        f"- Do NOT repeat an approach that already failed. "
-        f"If all prior attempts hit the same error, the approach is likely invalid."
-    )
-```
-
-The `changelog_summary` field comes from S6's Haiku-summarized changelog — specifically the `recurring_error` field and the last attempt's root cause diagnosis. If S6 is not yet implemented or the changelog call failed, `error_summary` (the existing build error output) serves as fallback.
-
-- **Complexity**: ~15 lines across two functions in `plan.py`, plus a `changelog_summary` property on the task state
-- **Risk**: Low — adds read-only data to an existing context dict; no control flow changes
-- **Likelihood of success**: High — gives the planner an explicit failure description that makes repeated-approach detection trivial, without requiring the planner to hunt through FINDINGS documents
+- **Complexity**: ~20 lines across `plan.py` + 3 lines in `state.py`
+- **Risk**: Low — adds read-only data to existing context dict; no control flow changes
 
 ### N5: Memoryless Internal Fix Loop
 
@@ -305,37 +277,23 @@ The only cycle detection is a `_seen_states` hash set (`implementation.py:335`) 
 
 #### Proposed Fixes
 
-**S6: Haiku-summarized changelog** *(prompt enrichment via implementation.py)*
+**S6: Haiku-summarized changelog** *(prompt enrichment via implementation.py)* — **IMPLEMENTED**
 
-Use a Haiku `simple_query` call after each fix attempt to produce a condensed changelog entry. The changelog accumulates across attempts and is fed into subsequent fix prompts.
+**Status**: Implemented on `main` (2026-02-03). Merged back into `epic/modernize-cpp-practices`.
 
-Each entry contains: attempt number, what changed (1-2 sentences), error signature, whether the agent identified the root cause, and an approach category label. A top-level `recurring_error` field flags when the same error keeps appearing.
+**Changes** in `implementation.py`:
+- Added `FixAttemptSummary` and `ChangelogEntry` Pydantic schemas
+- Added `_generate_changelog()`: calls Haiku `simple_query` after each fix attempt to produce a structured changelog. Falls back to raw text if Haiku fails
+- Added `_store_changelog_on_task()`: stores the accumulated changelog on the task object before failure returns (consumed by S5)
+- Modified `_fix()`: returns `FixResult` (was void). Includes accumulated changelog in the fix prompt under "PREVIOUS FIX ATTEMPTS" section with instruction to not repeat failed approaches
+- Modified `_handle_verification_failure()`: captures `FixResult`, records raw attempt data, calls `_generate_changelog()` after each fix
 
-**Schema**: `ChangelogEntry` (Pydantic model) containing a list of `FixAttemptSummary` objects. Uses `simple_query()` (single-query Haiku with `output_format`), not the two-query extraction path.
-
-**Experimental validation** (2026-02-03):
-
-Tested via `epic --selftest` using real fix-loop data from this session (task `89d8f346`, 3 fix attempts for MAX_PAGESIZE conversion). Results:
-
-| Check | Result |
-|-------|--------|
-| Structured output produced | Yes — all fields populated, schema validated |
-| Attempt count correct | Yes — 3 attempts returned |
-| Per-attempt summaries accurate | Yes — correctly described namespace qualifier removal, revert to macro, re-application |
-| Root cause identification | Correct — attempt 2 flagged `root_cause_identified=True` (header dependency), others False |
-| Approach categories useful | Yes — "remove namespace qualifier", "revert to macro", "commit/persistence failure" |
-| Recurring error detected | Yes — "PAGEBASE undeclared identifier / header dependency ordering issue" |
-| Latency | 12s (single Haiku call) |
-| Cost | ~$0.03 per call |
-
-**Self-test location**: `tools/epic/self_test.py`, `ChangelogEntry` / `FixAttemptSummary` schemas and `_FIX_LOOP_TEST_DATA` (lines 38–176). Test runs as part of `epic --selftest`.
+Each changelog entry contains: attempt number, what changed (1-2 sentences), error signature, root cause identification flag, and approach category label. A `recurring_error` field flags when the same error recurs across attempts.
 
 **Tradeoffs**:
-- Adds one Haiku call per fix attempt (~$0.03, ~12s). Over 20 attempts: ~$0.60 and ~4 min added latency. Marginal compared to the Sonnet/Opus fix calls themselves (~$0.10-0.25 each)
-- Haiku summarization can lose nuance or hallucinate details. Mitigation: include both the changelog AND the raw current error in the fix prompt
-- Depends on `simple_query` / `output_format` reliability. The test passed, but `output_format` has a ~10% failure rate per N3. Mitigation: fall back to raw error string extraction if the Haiku call fails
-
-**Recommendation**: Implement S6. The changelog gives the fix agent the context needed to recognize repeated failures and change approach or report the root cause.
+- Adds one Haiku call per fix attempt (~$0.03, ~12s). Marginal compared to the Sonnet/Opus fix calls themselves
+- Falls back to raw attempt data if Haiku call fails (broad exception catch with logging)
+- Changelog records attempts before verification outcome is known (records what was tried, not whether it worked)
 
 ### N6: `nul` File Not Cleaned Up
 
@@ -364,8 +322,8 @@ Two prior fix attempts (`b86fd3f`, `6e6c24f`) failed silently. Both used `os.rem
 | N1 | Rate limit not detected | Yes | Yes (S1 in external doc) | [`EPIC_RATE_LIMIT.md`](EPIC_RATE_LIMIT.md) |
 | N2 | Scope tracker false positives | Yes (state.json churn included in unfiltered `git diff`) | Yes (S2: pathspec filter) | See N2 above |
 | N3 | Structured extraction fragility | Yes (`output_format` / `StructuredOutput` unreliable) | Yes (S3: replace with custom tools) | See N3 above |
-| N4 | Planner ignores findings and repeats failed approaches | Yes (minimal trigger context, no error analysis instructions, no cross-attempt history) | Yes (S5: failure description in trigger, then S4: single central FINDINGS doc) | See N4 above |
-| N5 | Memoryless internal fix loop | Yes (each fix attempt is a fresh agent call with no history) | Yes (S6: Haiku-summarized changelog) | See N5 above |
+| N4 | Planner ignores findings and repeats failed approaches | Yes (minimal trigger context, no error analysis instructions, no cross-attempt history) | Yes — S5 implemented, S4 proposed | See N4 above |
+| N5 | Memoryless internal fix loop | Yes (each fix attempt is a fresh agent call with no history) | Yes — S6 implemented | See N5 above |
 | N6 | `nul` file not cleaned up | Yes | Fixed — `43d3ae6` on main | See N6 above |
 
 ---
