@@ -761,7 +761,7 @@ class ImplementationTask(BaseTask):
             --numstat only reports insertions and deletions.
         """
         result = await async_run_command(
-            ["git", "diff", "HEAD", "--numstat"],
+            ["git", "diff", "HEAD", "--numstat", "--", ":!.epic/"],
             cwd=self.project_root,
             timeout=30,
             log_fn=None,
