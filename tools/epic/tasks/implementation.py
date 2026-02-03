@@ -107,6 +107,29 @@ class FixResult(BaseModel):
     )
 
 
+class FixAttemptSummary(BaseModel):
+    """Summary of a single fix attempt, produced by Haiku."""
+
+    attempt_number: int = Field(description="1-based attempt number")
+    what_changed: str = Field(description="1-2 sentence summary of the fix")
+    error_signature: str = Field(description="Key error pattern that triggered the fix")
+    root_cause_identified: bool = Field(
+        description="Whether the fix agent identified the root cause"
+    )
+    approach_category: str = Field(
+        description="Short label for the approach (e.g. 'add include', 'reorder headers')"
+    )
+
+
+class ChangelogEntry(BaseModel):
+    """Accumulated changelog across fix attempts, produced by Haiku."""
+
+    attempts: list[FixAttemptSummary] = Field(description="Summary of each fix attempt")
+    recurring_error: str | None = Field(
+        default=None, description="Recurring error pattern across attempts, if any"
+    )
+
+
 # Reviewer registry - data-driven, add new reviewers by adding entries
 REVIEWERS: list[dict[str, str]] = [
     {
@@ -294,6 +317,8 @@ class ImplementationTask(BaseTask):
             self._last_error_count: int | None = None
             self._last_failing_step: str | None = None  # Reset error count on step change
             self._regression_context: str | None = None
+            self._fix_attempt_data: list[dict[str, str]] = []
+            self._changelog_text: str = ""
 
             if not self.task.complexity:
                 self.emitter.log_message(
@@ -349,6 +374,7 @@ class ImplementationTask(BaseTask):
                             "WARNING",
                             f"Scope exceeded: {scope_discovery.summary}",
                         )
+                        self._store_changelog_on_task()
                         await self._rollback()
                         return TaskExecutionResult(
                             success=False,
@@ -374,6 +400,7 @@ class ImplementationTask(BaseTask):
                 break
 
             if not verification_passed:
+                self._store_changelog_on_task()
                 return TaskExecutionResult(
                     success=False,
                     status=TaskStatus.FAILED,
@@ -410,6 +437,7 @@ class ImplementationTask(BaseTask):
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"Implementation failed: {e}")
+            self._store_changelog_on_task()
             await self._rollback()
             return TaskExecutionResult(
                 success=False,
@@ -561,6 +589,7 @@ class ImplementationTask(BaseTask):
         """
         # Safety limit check
         if attempt >= self.MAX_FIX_ATTEMPTS:
+            self._store_changelog_on_task()
             await self._rollback()
             return TaskExecutionResult(
                 success=False,
@@ -582,6 +611,7 @@ class ImplementationTask(BaseTask):
         # Opus budget check using processed error details (same input _fix will use)
         selected_model = self._select_fix_model(error_details)
         if selected_model == "opus" and self._opus_attempts >= self.MAX_OPUS_ATTEMPTS:
+            self._store_changelog_on_task()
             await self._rollback()
             return TaskExecutionResult(
                 success=False,
@@ -638,13 +668,26 @@ class ImplementationTask(BaseTask):
         self._start_phase(fix_idx)
         self.emitter.sub_phase_started(self.task.id, "fix")
         fix_start = time.time()
-        await self._fix(
+        fix_result = await self._fix(
             error_details, implementation_summary, solution_document, attempt, selected_model
         )
         self.emitter.sub_phase_completed(
             self.task.id, "fix", int((time.time() - fix_start) * 1000), True
         )
         self._complete_phase(fix_idx, success=True)
+
+        # 8b. Record fix attempt and generate changelog (S6)
+        self._fix_attempt_data.append(
+            {
+                "attempt": str(attempt),
+                "step": step_name,
+                "error": error_details[:500],
+                "fix_changes": ", ".join(fix_result.changes_made),
+                "fix_files": ", ".join(fix_result.files_modified),
+                "fix_confidence": fix_result.confidence,
+            }
+        )
+        await self._generate_changelog()
 
         # 9. Regression detection: re-run the failing step to compare error counts.
         #    No git stash revert — if a regression is detected, pass context to the
@@ -684,6 +727,7 @@ class ImplementationTask(BaseTask):
             self.emitter.log_message(
                 "ERROR", "Cycle detected: code returned to a previously seen state"
             )
+            self._store_changelog_on_task()
             await self._rollback()
             return TaskExecutionResult(
                 success=False,
@@ -751,6 +795,69 @@ class ImplementationTask(BaseTask):
         )
         # Hash the diff output (empty diff is valid - means clean state)
         return hashlib.sha256(result.output.encode()).hexdigest()
+
+    def _store_changelog_on_task(self) -> None:
+        """Store accumulated changelog on task for planner context (S5/S6)."""
+        if self._changelog_text:
+            self.task.changelog_summary = self._changelog_text
+
+    async def _generate_changelog(self) -> None:
+        """Generate fix attempt changelog via Haiku simple_query (S6).
+
+        Summarizes all fix attempts so far into a structured changelog.
+        The result is stored in self._changelog_text for inclusion in
+        subsequent fix prompts. Falls back to raw data on Haiku failure.
+        """
+        if not self._fix_attempt_data:
+            return
+
+        raw_text = ""
+        for entry in self._fix_attempt_data:
+            raw_text += f"\nAttempt {entry['attempt']}:\n"
+            raw_text += f"  Failed step: {entry['step']}\n"
+            raw_text += f"  Error: {entry['error']}\n"
+            raw_text += f"  Fix applied: {entry['fix_changes']}\n"
+            raw_text += f"  Files modified: {entry['fix_files']}\n"
+            raw_text += f"  Confidence: {entry['fix_confidence']}\n"
+
+        prompt = f"""Summarize the following fix attempts into a structured changelog.
+
+FIX ATTEMPT DATA:
+{raw_text}
+
+For each attempt, provide:
+- attempt_number
+- what_changed (1-2 sentences)
+- error_signature (the key error pattern)
+- root_cause_identified (true if the fix agent identified why the error occurs)
+- approach_category (short label like "add include", "reorder declarations", etc.)
+
+If the same error keeps recurring across attempts, set recurring_error to describe it."""
+
+        try:
+            result = await simple_query(
+                self.config_factory,
+                prompt,
+                output_format=get_output_format(ChangelogEntry),
+            )
+            changelog = ChangelogEntry.model_validate(result)
+
+            lines = []
+            for a in changelog.attempts:
+                root_cause_tag = (
+                    "root cause identified" if a.root_cause_identified else "no root cause"
+                )
+                lines.append(
+                    f"- Attempt {a.attempt_number}: {a.what_changed} "
+                    f"[{a.approach_category}] ({root_cause_tag})"
+                )
+            if changelog.recurring_error:
+                lines.append(f"\nRECURRING ERROR: {changelog.recurring_error}")
+
+            self._changelog_text = "\n".join(lines)
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Changelog generation failed: {e}")
+            self._changelog_text = raw_text
 
     async def _get_diff_stats(self) -> tuple[int, int, int]:
         """Get current diff stats (lines modified, added, deleted) from git.
@@ -1276,10 +1383,12 @@ Return the names of selected reviewers."""
         solution_document: str,
         attempt: int,
         model: str,
-    ) -> None:
+    ) -> FixResult:
         """Fix verification failures using the pre-selected model.
 
         Uses fresh session per fix to avoid accumulated bias from prior attempts.
+        Includes accumulated changelog from prior fix attempts (S6) so the agent
+        can avoid repeating failed approaches.
 
         Args:
             failure_details: Error messages and failure information
@@ -1287,6 +1396,9 @@ Return the names of selected reviewers."""
             solution_document: Original analysis/plan document for context
             attempt: Current attempt number (1-based)
             model: Pre-selected model ("sonnet" or "opus")
+
+        Returns:
+            FixResult describing what was changed.
         """
         if model == "opus":
             self._opus_attempts += 1
@@ -1296,6 +1408,13 @@ Return the names of selected reviewers."""
                 f"(opus attempt {self._opus_attempts}/{self.MAX_OPUS_ATTEMPTS})",
             )
 
+        changelog_section = ""
+        if self._changelog_text:
+            changelog_section = f"""
+PREVIOUS FIX ATTEMPTS (do NOT repeat approaches that already failed):
+{self._changelog_text}
+"""
+
         prompt = f"""Fix the verification failures.
 
 ORIGINAL PLAN:
@@ -1303,7 +1422,7 @@ ORIGINAL PLAN:
 
 FAILURE DETAILS:
 {failure_details}
-
+{changelog_section}
 PREVIOUS IMPLEMENTATION SUMMARY:
 {implementation_summary}
 
@@ -1324,7 +1443,7 @@ RESPONSE FORMAT:
 Return your result using the StructuredOutput tool with these fields:
 - files_modified: ["path/to/file1.cpp", ...]
 - issues_addressed: ["Issue 1 fixed by...", "Issue 2 fixed by...", ...]
-- changes_made: "Summary of all changes made"
+- changes_made: ["Summary of change 1", "Summary of change 2", ...]
 - confidence: "high", "medium", or "low"
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
@@ -1337,7 +1456,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
             tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
         )
 
-        FixResult.model_validate(result)
+        return FixResult.model_validate(result)
 
     async def _commit(self, implementation_summary: str) -> str:
         """Generate commit message and perform commit.

@@ -1042,6 +1042,23 @@ class PlanTask(BaseTask):
             if trigger_task.actionable_discoveries:
                 trigger_info["discoveries"] = trigger_task.actionable_discoveries
 
+            # S5: Collect failure descriptions from failed siblings so the
+            # planner can see what approaches were already tried and failed.
+            if trigger_task.parent_id:
+                parent = self.state.tasks[trigger_task.parent_id]
+                failure_descriptions = []
+                for cid in parent.children:
+                    if cid not in self.state.tasks:
+                        continue
+                    sibling = self.state.tasks[cid]
+                    if sibling.status == TaskStatus.FAILED and sibling.type == trigger_task.type:
+                        desc = sibling.changelog_summary or f"Failed: {sibling.description}"
+                        failure_descriptions.append(
+                            f"- Task {sibling.id[:8]} ({sibling.name}): {desc}"
+                        )
+                if failure_descriptions:
+                    trigger_info["prior_failures"] = "\n".join(failure_descriptions)
+
         return {
             "task_tree": task_tree,
             "documents": documents,
@@ -1138,6 +1155,14 @@ class PlanTask(BaseTask):
             if trigger.get("task_verification_criteria"):
                 criteria = "\n".join(f"  - {c}" for c in trigger["task_verification_criteria"])
                 trigger_str += f"\n- Verification Criteria:\n{criteria}"
+            if trigger.get("prior_failures"):
+                trigger_str += (
+                    f"\n- Prior failed attempts at this requirement:\n"
+                    f"{trigger['prior_failures']}\n"
+                    f"- Do NOT repeat an approach that already failed. "
+                    f"If all prior attempts hit the same error, "
+                    f"the approach is likely invalid."
+                )
 
         # Include retry context if this is a retry
         retry_context = ""

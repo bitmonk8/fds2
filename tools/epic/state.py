@@ -184,6 +184,9 @@ class Task:
     last_rejection_reason: str | None = None  # Reason for last rejection
     # Complexity estimate from planner (IMPLEMENTATION tasks only)
     complexity: dict[str, int] | None = None
+    # Haiku-summarized fix loop changelog (S6). Stored on failed IMPLEMENTATION
+    # tasks so the planner can see what was tried and why it failed (S5).
+    changelog_summary: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -216,6 +219,8 @@ class Task:
             result["last_rejection_reason"] = self.last_rejection_reason
         if self.complexity is not None:
             result["complexity"] = self.complexity
+        if self.changelog_summary:
+            result["changelog_summary"] = self.changelog_summary
         return result
 
     @classmethod
@@ -242,6 +247,7 @@ class Task:
             last_rejected_plan=data.get("last_rejected_plan"),
             last_rejection_reason=data.get("last_rejection_reason"),
             complexity=data.get("complexity"),
+            changelog_summary=data.get("changelog_summary"),
         )
 
     def update_timestamp(self) -> None:
