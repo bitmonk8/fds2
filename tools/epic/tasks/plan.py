@@ -36,10 +36,7 @@ from pydantic import BaseModel, Field
 from ..agent import Tools, query
 from ..documents import get_global_documents
 from ..prompts import TASK_ROLES
-from ..schemas import (
-    VerificationResult,
-    get_output_format,
-)
+from ..schemas import VerificationResult
 from ..state import Task, TaskStatus, TaskType
 from ..validation import validate_sibling_names_unique, validate_task_name
 from .base import BaseTask, TaskExecutionResult
@@ -890,16 +887,14 @@ class PlanTask(BaseTask):
             prompt = self._build_verification_prompt(plan_output, context)
 
             # Independent Opus review with structured output (no tools - pure reasoning)
-            result = await query(
+            verification = await query(
                 self.config_factory,
                 prompt,
                 model="opus",
                 tools=Tools.NONE,
-                output_format=get_output_format(VerificationResult),
+                output_model=VerificationResult,
             )
 
-            # Parse structured verification result
-            verification = VerificationResult.model_validate(result)
             if verification.is_success():
                 return True, None
             return False, verification.get_message()
@@ -975,16 +970,14 @@ class PlanTask(BaseTask):
             prompt = PLAN_GRANULARITY_CHECK.format(plan=filtered_plan.model_dump_json(indent=2))
 
             # Use opus for granularity check - needs reasoning about coupling
-            result = await query(
+            check_result = await query(
                 self.config_factory,
                 prompt,
                 model="opus",
                 tools=Tools.NONE,
-                output_format=get_output_format(GranularityCheckResult),
+                output_model=GranularityCheckResult,
             )
 
-            # Parse structured result
-            check_result = GranularityCheckResult.model_validate(result)
             if check_result.is_success():
                 return True, None
             return False, check_result.get_message()
@@ -1090,18 +1083,13 @@ class PlanTask(BaseTask):
         prompt = self._build_planner_prompt(context)
 
         # No tools - PLAN tasks reason over provided context only
-        structured_output = await query(
+        return await query(
             self.config_factory,
             prompt,
             model="opus",
-            output_format=get_output_format(PlannerOutput),
+            output_model=PlannerOutput,
             tools=Tools.NONE,
         )
-
-        if not structured_output:
-            raise PlanTaskError("Planner did not return structured output")
-
-        return PlannerOutput.model_validate(structured_output)
 
     def _extract_knowledge_gaps(self, documents: dict[str, str]) -> list[str]:
         """Extract knowledge gaps from design documents.

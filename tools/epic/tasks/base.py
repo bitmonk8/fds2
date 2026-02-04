@@ -10,7 +10,7 @@ from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..agent import AgentConfigFactory, query, simple_query
+from ..agent import AgentConfigFactory, query
 from ..documents import (
     DocumentInsertion,
     DocumentType,
@@ -22,7 +22,6 @@ from ..documents import (
     read_document,
 )
 from ..event_emitter import EventEmitter
-from ..schemas import get_output_format
 from ..state import EpicState, Task, TaskStatus
 
 
@@ -194,14 +193,13 @@ Only flag statements that are FACTUALLY WRONG based on current reality
 Do not flag stylistic issues or add new information."""
 
         try:
-            result = await query(
+            update = await query(
                 self.config_factory,
                 prompt,
                 model="sonnet",
-                output_format=get_output_format(DocumentUpdate),
+                output_model=DocumentUpdate,
             )
 
-            update = DocumentUpdate.model_validate(result)
             if update.no_updates_needed or not update.updates:
                 return
 
@@ -268,13 +266,13 @@ Rules:
 - Use the document key "{doc_key}" as the document field."""
 
         try:
-            result = await simple_query(
+            insertion = await query(
                 self.config_factory,
                 prompt,
-                output_format=get_output_format(DocumentInsertion),
+                output_model=DocumentInsertion,
+                model="haiku",
             )
 
-            insertion = DocumentInsertion.model_validate(result)
             if insertion.no_insertions_needed or not insertion.insertions:
                 return
 

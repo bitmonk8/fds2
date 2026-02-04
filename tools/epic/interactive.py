@@ -16,7 +16,6 @@ from rich.text import Text
 
 from .agent import query
 from .logging_setup import log_exception
-from .schemas import get_output_format
 from .state import REQUIREMENTS_PATH, get_epic_dir
 
 # --- Schemas (single-use, co-located) ---
@@ -349,11 +348,11 @@ async def _run_conversation_loop(
         # Show thinking indicator
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
-                result = await query(
+                state = await query(
                     factory,
                     prompt,
                     model="sonnet",
-                    output_format=get_output_format(ConversationState),
+                    output_model=ConversationState,
                 )
             except Exception as e:
                 log_exception(e, "Agent error during conversation")
@@ -362,8 +361,6 @@ async def _run_conversation_loop(
             except KeyboardInterrupt:
                 console.print("\n[yellow]Aborted by user.[/yellow]")
                 return None
-
-        state = ConversationState.model_validate(result)
 
         # Check for finalization signal
         if state.ready_to_finalize:
@@ -404,18 +401,16 @@ async def _generate_document(
     prompt = CAPTURE_FINALIZE.format(conversation_transcript=conversation_transcript)
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
-            result = await query(
+            doc = await query(
                 factory,
                 prompt,
                 model="sonnet",
-                output_format=get_output_format(DocumentGeneration),
+                output_model=DocumentGeneration,
             )
         except Exception as e:
             log_exception(e, "Agent error during document generation")
             console.print(f"[red]Agent error: {e}[/red]")
             return None, None
-
-    doc = DocumentGeneration.model_validate(result)
 
     if not doc.content:
         console.print("[yellow]Warning: Empty document content received.[/yellow]")

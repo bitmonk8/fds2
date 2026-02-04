@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
-from .agent import query, simple_query
-from .schemas import get_output_format
+from .agent import query
 
 if TYPE_CHECKING:
     from .agent.factory import AgentConfigFactory
@@ -35,30 +34,26 @@ class ConversationSelfTest(BaseModel):
 
 
 async def run_self_test(factory: AgentConfigFactory) -> bool:
-    """Test query() and simple_query() structured output paths.
+    """Test query() structured output via tool capture.
 
     Tests:
-    - query() (two-query) with each model: haiku, sonnet, opus
-    - simple_query() (single-query, haiku)
+    - query() with each model: haiku, sonnet, opus
     - query() conversational scenario with sonnet
 
     Logs results to log file. Returns True if all tests pass.
     """
-    output_format = get_output_format(SelfTestResult)
     all_passed = True
 
     # Test query() (two-query) for each model
     for model in QUERY_MODELS:
         start = time.time()
         try:
-            result = await query(
+            parsed = await query(
                 factory,
                 "Respond with status ok.",
                 model=model,
-                output_format=output_format,
+                output_model=SelfTestResult,
             )
-
-            parsed = SelfTestResult.model_validate(result)
             elapsed_ms = int((time.time() - start) * 1000)
             logger.info(
                 "self-test %s [query]: PASS (%dms, status=%s)",
@@ -77,37 +72,9 @@ async def run_self_test(factory: AgentConfigFactory) -> bool:
             )
             all_passed = False
 
-    # Test simple_query() (single-query, haiku)
-    start = time.time()
-    try:
-        result = await simple_query(
-            factory,
-            "Respond with status ok.",
-            output_format=output_format,
-        )
-
-        parsed = SelfTestResult.model_validate(result)
-        elapsed_ms = int((time.time() - start) * 1000)
-        logger.info(
-            "self-test haiku [simple_query]: PASS (%dms, status=%s)",
-            elapsed_ms,
-            parsed.status,
-        )
-
-    except Exception as e:
-        elapsed_ms = int((time.time() - start) * 1000)
-        logger.error(
-            "self-test haiku [simple_query]: FAIL (%dms): %s",
-            elapsed_ms,
-            e,
-        )
-        all_passed = False
-
-    # Conversational two-query tests: simulate interactive requirements capture.
+    # Conversational tests: simulate interactive requirements capture.
     # Two scenarios: (1) initial greeting, (2) multi-turn followup where the
     # model produces a long analytical response with an embedded question.
-    conversational_format = get_output_format(ConversationSelfTest)
-
     conversational_scenarios = [
         (
             "greeting",
@@ -135,13 +102,12 @@ async def run_self_test(factory: AgentConfigFactory) -> bool:
     for scenario_name, conversational_prompt in conversational_scenarios:
         start = time.time()
         try:
-            result = await query(
+            conv = await query(
                 factory,
                 conversational_prompt,
                 model="sonnet",
-                output_format=conversational_format,
+                output_model=ConversationSelfTest,
             )
-            conv = ConversationSelfTest.model_validate(result)
             elapsed_ms = int((time.time() - start) * 1000)
 
             if conv.ready_to_finalize:

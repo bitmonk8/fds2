@@ -17,9 +17,11 @@ import hashlib
 from abc import abstractmethod
 from typing import Any
 
+from pydantic import BaseModel
+
 from ..agent import Tools, query
 from ..documents import read_document, write_document
-from ..schemas import FindingsOutput, VerificationResult, get_output_format
+from ..schemas import FindingsOutput, VerificationResult
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
@@ -37,7 +39,7 @@ class DiscoveryTask(BaseTask):
     Subclasses may override:
     - document_title: str - Title prefix for document (default: "Findings")
     - structure_markers: tuple[str, ...] - Markers indicating proper structure
-    - _get_output_format(): JSON schema for structured output
+    - _get_output_model(): Pydantic model class for structured output
     - _format_structured_output(): Convert structured output to document
     - _refine(): Enable verify/refine loop by implementing refinement logic
     """
@@ -98,12 +100,12 @@ class DiscoveryTask(BaseTask):
                 self.config_factory,
                 prompt,
                 model=self.execute_model,
-                output_format=self._get_output_format(),
+                output_model=self._get_output_model(),
                 tools=self.tool_flags,
             )
 
             # Emit structured output event for logging/display
-            self.emitter.structured_output(self._get_output_type(), result)
+            self.emitter.structured_output(self._get_output_type(), result.model_dump())
 
             # Format structured output into document content for disk
             output_content = self._format_structured_output(result)
@@ -252,15 +254,13 @@ class DiscoveryTask(BaseTask):
             verification_prompt = self._build_verification_prompt(output)
 
             # Fresh session for objective evaluation - no tools, just reasoning
-            result = await query(
+            verification = await query(
                 self.config_factory,
                 verification_prompt,
                 model=self.verification_model,
-                output_format=get_output_format(VerificationResult),
+                output_model=VerificationResult,
             )
 
-            # Parse structured verification result
-            verification = VerificationResult.model_validate(result)
             if verification.is_success():
                 return True, None
             else:
@@ -337,16 +337,16 @@ class DiscoveryTask(BaseTask):
         """
         pass
 
-    def _get_output_format(self) -> dict[str, Any]:
-        """Get JSON schema for structured output.
+    def _get_output_model(self) -> type[BaseModel]:
+        """Get Pydantic model class for structured output.
 
-        Default returns findings schema. Design tasks override
-        to return design schema.
+        Default returns FindingsOutput. Design tasks override
+        to return DesignOutput.
 
         Returns:
-            Dict suitable for query(config_factory, output_format=...)
+            Pydantic model class for query(output_model=...)
         """
-        return get_output_format(FindingsOutput)
+        return FindingsOutput
 
     def _get_output_type(self) -> str:
         """Get output type string for structured output event.
@@ -358,20 +358,19 @@ class DiscoveryTask(BaseTask):
         """
         return "findings"
 
-    def _format_structured_output(self, result: dict[str, Any]) -> str:
+    def _format_structured_output(self, result: Any) -> str:
         """Format structured output into document content.
 
         Default formats as findings document. Design tasks override
         to format as design document.
 
         Args:
-            result: Parsed JSON from structured output
+            result: Validated Pydantic model from query()
 
         Returns:
             Markdown document content
         """
-        findings = FindingsOutput.model_validate(result)
-        return findings.format_as_document()
+        return result.format_as_document()
 
     def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
         """Format visible documents for inclusion in prompts."""

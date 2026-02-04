@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from .events import AgentEvents
 from .metrics import AgentMetrics
 from .tools import Tools
@@ -23,11 +25,9 @@ class AgentConfig:
     # Additional configuration options
     permission_mode: str = "bypassPermissions"
     tools: Tools = Tools.NONE
-    two_query: bool = True  # True: tool capture (submit_result), False: output_format on primary
 
-    # Structured output configuration
-    # Format: {"type": "json_schema", "schema": {...}} or None for text output
-    output_format: dict | None = None
+    # Pydantic model class for structured output validation, or None for text output
+    output_model: type[BaseModel] | None = None
 
     # SDK can_use_tool callback for command filtering (set by query() when EXECUTE flag is on)
     can_use_tool: Callable[[str, dict[str, Any], Any], Awaitable[Any]] | None = None

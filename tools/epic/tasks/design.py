@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 from ..agent import Tools, query
 from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
-from ..schemas import get_output_format
 from .discovery_base import DiscoveryTask
 
 # --- Schemas (single-use, co-located) ---
@@ -61,18 +60,17 @@ class DesignTask(DiscoveryTask):
         """No tools - pure reasoning over provided requirements and findings."""
         return Tools.NONE
 
-    def _get_output_format(self) -> dict[str, Any]:
-        """Get JSON schema for design structured output."""
-        return get_output_format(DesignOutput)
+    def _get_output_model(self) -> type[BaseModel]:
+        """Get Pydantic model class for design structured output."""
+        return DesignOutput
 
     def _get_output_type(self) -> str:
         """Get output type string for structured output event."""
         return "design"
 
-    def _format_structured_output(self, result: dict[str, Any]) -> str:
+    def _format_structured_output(self, result: Any) -> str:
         """Format structured design output into document content."""
-        design = DesignOutput.model_validate(result)
-        return design.format_as_document()
+        return result.format_as_document()
 
     def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
         """Build prompt for design session."""
@@ -228,11 +226,11 @@ Begin refined design now."""
             self.config_factory,
             prompt,
             model="opus",  # Design always uses opus
-            output_format=self._get_output_format(),
+            output_model=self._get_output_model(),
             tools=Tools.NONE,
         )
 
         # Emit and write updated design
-        self.emitter.structured_output(self._get_output_type(), result)
+        self.emitter.structured_output(self._get_output_type(), result.model_dump())
         output_content = self._format_structured_output(result)
         write_document(self.project_root, self.state, self.task, self.document_type, output_content)

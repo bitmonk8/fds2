@@ -4,6 +4,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from .config import AgentConfig
 from .events import AgentEvents
 from .metrics import AgentMetrics
@@ -18,7 +20,7 @@ class AgentConfigFactory:
 
     Example:
         from epic.agent import AgentConfigFactory, query
-        from epic.schemas import FindingsOutput, get_output_format
+        from epic.schemas import FindingsOutput
 
         factory = AgentConfigFactory(
             project_root=Path("/project"),
@@ -26,10 +28,10 @@ class AgentConfigFactory:
             events=AgentEvents(),
         )
 
-        result = await query(
+        findings = await query(
             factory,
             "Analyze the codebase",
-            output_format=get_output_format(FindingsOutput),
+            output_model=FindingsOutput,
         )
     """
 
@@ -92,32 +94,27 @@ class AgentConfigFactory:
     def create_config(
         self,
         *,
-        output_format: dict[str, Any],
+        output_model: type[BaseModel],
         model: str | None = None,
         permission_mode: str | None = None,
         tools: Tools = Tools.NONE,
-        two_query: bool | None = None,
     ) -> AgentConfig:
         """Build an AgentConfig with optional overrides applied to defaults.
 
         Args:
-            output_format: Structured output format (required).
-                           Use get_output_format(SomeModel) from schemas.py.
+            output_model: Pydantic model class for structured output (required).
             model: Override default model. Accepts shorthand ("sonnet", "opus", "haiku")
                    or full model ID.
             permission_mode: Override permission mode
             tools: Tool access flags (default: NONE — no tools)
-            two_query: Internal: override two-query mode. Used by simple_query().
 
         Returns:
             Configured AgentConfig ready for query()
         """
-        overrides: dict[str, Any] = {"output_format": output_format, "tools": tools}
+        overrides: dict[str, Any] = {"output_model": output_model, "tools": tools}
         if model is not None:
             overrides["model"] = model
         if permission_mode is not None:
             overrides["permission_mode"] = permission_mode
-        if two_query is not None:
-            overrides["two_query"] = two_query
 
         return self._default_config.with_overrides(**overrides)

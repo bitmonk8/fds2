@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import Any, ClassVar
+from typing import ClassVar
+
+from pydantic import BaseModel
 
 from ..agent import Tools, query
 from ..documents import (
@@ -11,7 +13,7 @@ from ..documents import (
     write_document,
 )
 from ..git_utils import async_run_command
-from ..schemas import VerifyOutput, get_output_format
+from ..schemas import VerifyOutput
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
@@ -363,16 +365,13 @@ If ANY unnecessary plumbing, helper scripts, or debugging artifacts are found:
 
 Return your findings as structured output."""
 
-        result = await query(
+        verify_result = await query(
             self.config_factory,
             prompt,
             model="sonnet",
-            output_format=self._get_output_format(),
+            output_model=VerifyOutput,
             tools=Tools.READ | Tools.EXECUTE,
         )
-
-        # Parse the verification output
-        verify_result = VerifyOutput.model_validate(result)
 
         return {
             "checks": verify_result.checks_performed,
@@ -380,9 +379,9 @@ Return your findings as structured output."""
             "failed": verify_result.failed_checks,
         }
 
-    def _get_output_format(self) -> dict[str, Any]:
-        """Get JSON schema for structured output."""
-        return get_output_format(VerifyOutput)
+    def _get_output_model(self) -> type[BaseModel]:
+        """Get Pydantic model class for structured output."""
+        return VerifyOutput
 
     def _generate_summary(self, overall_pass: bool, passed: list[str], failed: list[str]) -> str:
         """Generate human-readable summary."""

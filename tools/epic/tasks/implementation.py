@@ -8,7 +8,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
-from ..agent import Tools, query, simple_query
+from ..agent import Tools, query
 from ..documents import (
     DocumentType,
     write_document,
@@ -20,7 +20,7 @@ from ..git_utils import (
     deduplicate_errors,
     truncate_output,
 )
-from ..schemas import VerificationResult, get_output_format
+from ..schemas import VerificationResult
 from ..state import TaskStatus
 from .base import BaseTask, DiscoveryCategory, DiscoveryItem, TaskExecutionResult
 from .plan import TaskComplexity
@@ -802,7 +802,7 @@ class ImplementationTask(BaseTask):
             self.task.changelog_summary = self._changelog_text
 
     async def _generate_changelog(self) -> None:
-        """Generate fix attempt changelog via Haiku simple_query (S6).
+        """Generate fix attempt changelog via Haiku query (S6).
 
         Summarizes all fix attempts so far into a structured changelog.
         The result is stored in self._changelog_text for inclusion in
@@ -835,12 +835,12 @@ For each attempt, provide:
 If the same error keeps recurring across attempts, set recurring_error to describe it."""
 
         try:
-            result = await simple_query(
+            changelog = await query(
                 self.config_factory,
                 prompt,
-                output_format=get_output_format(ChangelogEntry),
+                output_model=ChangelogEntry,
+                model="haiku",
             )
-            changelog = ChangelogEntry.model_validate(result)
 
             lines = []
             for a in changelog.attempts:
@@ -987,13 +987,13 @@ Return only the excerpts that are directly relevant to this specific task.
 Omit anything about other tasks, broader project goals, or unrelated findings.
 If nothing is relevant, return an empty summary."""
 
-        result = await simple_query(
+        filtered = await query(
             self.config_factory,
             filter_prompt,
-            output_format=get_output_format(FilteredContext),
+            output_model=FilteredContext,
+            model="haiku",
         )
 
-        filtered = FilteredContext.model_validate(result)
         if filtered.relevant_excerpts.strip():
             return {"filtered_context": filtered.relevant_excerpts}
         return {}
@@ -1116,18 +1116,17 @@ Return your analysis using the StructuredOutput tool with ALL required fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
-        result = await query(
+        analysis = await query(
             self.config_factory,
             prompt,
             model="sonnet",
-            output_format=get_output_format(AnalysisResult),
+            output_model=AnalysisResult,
             tools=Tools.READ,
         )
 
         # Emit structured output event for logging/display
-        self.emitter.structured_output("analysis", result)
+        self.emitter.structured_output("analysis", analysis.model_dump())
 
-        analysis = AnalysisResult.model_validate(result)
         return analysis.format_as_document()
 
     async def _implement(self, solution_document: str) -> ImplementationResult:
@@ -1212,15 +1211,13 @@ Return your result using the StructuredOutput tool with these fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
-        result = await query(
+        impl_result = await query(
             self.config_factory,
             prompt,
             model="sonnet",
-            output_format=get_output_format(ImplementationResult),
+            output_model=ImplementationResult,
             tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
         )
-
-        impl_result = ImplementationResult.model_validate(result)
 
         # Log discovery decisions for debugging replan suppression
         if impl_result.discoveries:
@@ -1297,15 +1294,13 @@ AVAILABLE REVIEWERS:
 Select the reviewers that are relevant. "file-verification" is always included automatically.
 Return the names of selected reviewers."""
 
-        result = await query(
+        triage = await query(
             self.config_factory,
             prompt,
             model="sonnet",
-            output_format=get_output_format(TriageResult),
+            output_model=TriageResult,
             tools=Tools.NONE,
         )
-
-        triage = TriageResult.model_validate(result)
 
         # Validate reviewer names
         valid_names = {r["name"] for r in REVIEWERS}
@@ -1331,15 +1326,14 @@ Return the names of selected reviewers."""
             implementation_summary=implementation_summary,
         )
 
-        result = await query(
+        verification = await query(
             self.config_factory,
             prompt,
             model="opus",
-            output_format=get_output_format(VerificationResult),
+            output_model=VerificationResult,
             tools=Tools.READ,
         )
 
-        verification = VerificationResult.model_validate(result)
         if verification.is_success():
             return True, None
         return False, f"[{reviewer['name']}] {verification.get_message()}"
@@ -1448,15 +1442,13 @@ Return your result using the StructuredOutput tool with these fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
-        result = await query(
+        return await query(
             self.config_factory,
             prompt,
             model=model,
-            output_format=get_output_format(FixResult),
+            output_model=FixResult,
             tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
         )
-
-        return FixResult.model_validate(result)
 
     async def _commit(self, implementation_summary: str) -> str:
         """Generate commit message and perform commit.
@@ -1477,14 +1469,13 @@ Generate a commit message following conventional commit format:
 - Optional body with more details if needed"""
 
         # Commit message generation uses no tools - pure text generation
-        result = await query(
+        commit = await query(
             self.config_factory,
             prompt,
             model="sonnet",
-            output_format=get_output_format(CommitMessage),
+            output_model=CommitMessage,
         )
 
-        commit = CommitMessage.model_validate(result)
         if not commit.commit_message:
             raise RuntimeError("Agent returned empty commit message")
 

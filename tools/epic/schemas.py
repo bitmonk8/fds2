@@ -3,20 +3,18 @@
 Only contains schemas used across multiple modules. Single-use schemas
 are co-located with their usage (e.g., in interactive.py, setup.py, tasks/*.py).
 
-All LLM queries use these models via query() with output_format.
-The SDK handles JSON formatting - prompts should NOT include format instructions.
+All LLM queries use these models via query() with output_model.
+The agent validates responses against the model automatically.
 
 Usage:
-    from epic.schemas import FindingsOutput, get_output_format
+    from epic.schemas import FindingsOutput
 
-    result = await query(
+    findings = await query(
         config_factory,
         prompt,
         model="sonnet",
-        output_format=get_output_format(FindingsOutput),
+        output_model=FindingsOutput,
     )
-
-    findings = FindingsOutput.model_validate(result)
     content = findings.format_as_document()
 """
 
@@ -25,11 +23,6 @@ from __future__ import annotations
 from typing import Literal
 
 from pydantic import BaseModel, Field
-
-
-def get_output_format(model: type[BaseModel]) -> dict:
-    """Convert Pydantic model to SDK output_format configuration."""
-    return {"type": "json_schema", "schema": model.model_json_schema()}
 
 
 class VerificationResult(BaseModel):

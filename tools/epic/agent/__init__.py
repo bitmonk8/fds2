@@ -1,8 +1,7 @@
-"""Agent module - query functions with config factory.
+"""Agent module - query function with config factory.
 
 Public API:
-    query - Two-query function for queries with tools/side effects
-    simple_query - Single-query function for cheap analytical queries
+    query - Send a one-shot query and receive a validated Pydantic model
     AgentConfigFactory - Builds AgentConfig with shared defaults
     AgentConfig - Configuration dataclass
     AgentMetrics - Token/cost tracking
@@ -10,7 +9,7 @@ Public API:
     Tools - Type-safe tool access flags
 """
 
-from .agent import AgentFatalError, query, simple_query
+from .agent import AgentFatalError, query
 from .config import AgentConfig
 from .events import AgentEvents
 from .factory import AgentConfigFactory
@@ -25,5 +24,4 @@ __all__ = [
     "AgentMetrics",
     "Tools",
     "query",
-    "simple_query",
 ]

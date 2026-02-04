@@ -14,8 +14,19 @@ import re
 import shlex
 from typing import TYPE_CHECKING
 
+from pydantic import BaseModel, Field
+
 if TYPE_CHECKING:
     from .factory import AgentConfigFactory
+
+
+class CommandClassification(BaseModel):
+    """Classification result for tier-3 haiku command filter."""
+
+    is_build_test_lint: str = Field(
+        description="YES if the command is a build/test/lint/compilation command, NO otherwise."
+    )
+
 
 # Tier 1: reject if first token of any pipeline segment matches these.
 _REJECT_TOKENS: frozenset[str] = frozenset(
@@ -145,33 +156,16 @@ def _is_allowed_by_tier2(segments: list[list[str]]) -> bool:
 
 async def _classify_with_haiku(config_factory: AgentConfigFactory, command: str) -> bool:
     """Tier 3: ask Haiku whether command is build/test/lint. Returns True if allowed."""
-    from .agent import simple_query
+    from .agent import query
 
-    result = await simple_query(
+    result = await query(
         config_factory,
         f"Is this a build, test, lint, or compilation command? "
         f"Answer YES or NO.\n\nCommand: {command}",
-        output_format=get_output_format_for_classification(),
+        output_model=CommandClassification,
+        model="haiku",
     )
-    answer = result.get("is_build_test_lint", "YES")
-    return str(answer).strip().upper() != "YES"
-
-
-def get_output_format_for_classification() -> dict[str, object]:
-    """Output format for tier-3 haiku classification."""
-    return {
-        "type": "json_schema",
-        "schema": {
-            "type": "object",
-            "properties": {
-                "is_build_test_lint": {
-                    "type": "string",
-                    "description": "YES if the command is a build/test/lint/compilation command, NO otherwise.",
-                }
-            },
-            "required": ["is_build_test_lint"],
-        },
-    }
+    return str(result.is_build_test_lint).strip().upper() != "YES"
 
 
 async def filter_command(config_factory: AgentConfigFactory, command: str) -> str | None:

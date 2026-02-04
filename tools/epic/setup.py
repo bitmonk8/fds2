@@ -13,8 +13,7 @@ from pydantic import BaseModel, Field
 if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
-from .agent import AgentConfigFactory, simple_query
-from .schemas import get_output_format
+from .agent import AgentConfigFactory, query
 
 # --- Schemas (single-use, co-located) ---
 
@@ -125,13 +124,13 @@ async def summarize_problem_for_display(
 
     prompt = PROBLEM_SUMMARY.format(problem_description=description)
 
-    result = await simple_query(
+    summary = await query(
         agent_factory,
         prompt,
-        output_format=get_output_format(ProblemSummary),
+        output_model=ProblemSummary,
+        model="haiku",
     )
 
-    summary = ProblemSummary.model_validate(result)
     if summary.summary:
         # Enforce max length
         if len(summary.summary) > 60:
@@ -151,13 +150,13 @@ async def suggest_branch_name(
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
 
-    result = await simple_query(
+    branch = await query(
         agent_factory,
         prompt,
-        output_format=get_output_format(BranchName),
+        output_model=BranchName,
+        model="haiku",
     )
 
-    branch = BranchName.model_validate(result)
     normalized = branch.get_normalized()
     if normalized:
         return normalized

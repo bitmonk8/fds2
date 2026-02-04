@@ -1,23 +1,14 @@
-"""One-shot query functions for Claude Agent SDK.
+"""One-shot query function for Claude Agent SDK.
 
 Cost optimization is more important than wall-clock optimization.
 
-Two entry points:
+Single entry point:
 
-  query() — For queries that may use tools or have side effects.
+  query() — Send a one-shot query and receive a validated Pydantic model.
     Uses tool capture: the primary model receives a custom submit_result
-    tool whose input schema matches the required output format. The model
-    calls this tool directly as part of its response, providing structured
-    data without a separate extraction step (S3). This replaces the
-    previous two-query design where a Haiku extraction client converted
-    prose to JSON via StructuredOutput — which was unreliable (~10%
-    failure rate, see EPIC_SESSION_ANALYSIS4.md N3).
-
-  simple_query() — For cheap, side-effect-free analytical queries.
-    Uses haiku with single-query mode (output_format on the primary
-    client). No tool support. Appropriate when the query has no side
-    effects, so retrying the primary query on StructuredOutput failure
-    is safe and cheaper than a two-query round-trip.
+    tool whose input schema matches the output model. The model calls
+    this tool directly as part of its response, providing structured data
+    without a separate extraction step (S3).
 """
 
 import asyncio
@@ -25,7 +16,7 @@ import json
 import time
 import traceback
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn, TypeVar
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -40,11 +31,14 @@ from claude_agent_sdk import (
     create_sdk_mcp_server,
     tool,
 )
+from pydantic import BaseModel
 
 from ..cleanup import async_cleanup_artifacts
 from .command_filter import filter_command
 from .config import AgentConfig
 from .tools import Tools, resolve_mcp_servers, resolve_tools
+
+T = TypeVar("T", bound=BaseModel)
 
 if TYPE_CHECKING:
     from .factory import AgentConfigFactory
@@ -84,25 +78,23 @@ async def query(
     config_factory: "AgentConfigFactory",
     prompt: str,
     *,
-    output_format: dict[str, Any],
+    output_model: type[T],
     model: str | None = None,
     permission_mode: str | None = None,
     tools: Tools = Tools.NONE,
-) -> dict[str, Any]:
-    """Send a one-shot query and receive structured JSON response.
+) -> T:
+    """Send a one-shot query and receive a validated Pydantic model instance.
 
     Uses tool capture: the primary model receives a submit_result tool
-    whose input schema matches the output format. The model calls this
+    whose input schema matches the output model. The model calls this
     tool directly, providing structured data without a separate extraction
-    step (S3).
-
-    For cheap, side-effect-free queries, use simple_query() instead.
+    step (S3). The raw response is validated against the Pydantic model
+    before returning.
 
     Args:
         config_factory: Factory holding shared defaults (project root, metrics, events)
         prompt: The message to send to Claude
-        output_format: Structured output format (required).
-                       Use get_output_format(SomeModel) from schemas.py.
+        output_model: Pydantic model class for structured output (required).
         model: Override default model. Accepts shorthand ("sonnet", "opus", "haiku")
                or full model ID.
         permission_mode: Override permission mode
@@ -110,70 +102,35 @@ async def query(
                MCP servers are auto-configured based on flags (e.g., WEB adds Perplexity).
 
     Returns:
-        Parsed JSON object matching the configured schema
+        Validated Pydantic model instance
 
     Raises:
-        ValueError: If no output_format configured
-        RuntimeError: If extraction fails
+        ValueError: If no output_model configured
+        ValidationError: If response doesn't match the model schema
+        RuntimeError: If tool capture and fallback both fail
         AgentFatalError: On fatal errors
     """
     config = config_factory.create_config(
-        output_format=output_format,
+        output_model=output_model,
         model=model,
         permission_mode=permission_mode,
         tools=tools,
     )
     if config.tools & Tools.EXECUTE:
         config = config.with_overrides(can_use_tool=_make_command_filter(config_factory))
-    return await _query_two_query(config, prompt)
+    raw = await _query_impl(config, prompt)
+    return output_model.model_validate(raw)
 
 
-async def simple_query(
-    config_factory: "AgentConfigFactory",
-    prompt: str,
-    *,
-    output_format: dict[str, Any],
-) -> dict[str, Any]:
-    """Send a cheap, side-effect-free query and receive structured JSON response.
-
-    Uses haiku with single-query mode (output_format on the primary client).
-    No tool support. Appropriate for analytical/extraction queries where
-    retrying the primary query on StructuredOutput failure is safe.
-
-    For queries with tools or side effects, use query() instead.
-
-    Args:
-        config_factory: Factory holding shared defaults (project root, metrics, events)
-        prompt: The message to send to Claude
-        output_format: Structured output format (required).
-                       Use get_output_format(SomeModel) from schemas.py.
-
-    Returns:
-        Parsed JSON object matching the configured schema
-
-    Raises:
-        ValueError: If no output_format configured
-        RuntimeError: If structured output extraction fails
-        AgentFatalError: On fatal errors
-    """
-    config = config_factory.create_config(
-        output_format=output_format,
-        model="haiku",
-        tools=Tools.NONE,
-        two_query=False,
-    )
-    return await _query_single_query(config, prompt)
-
-
-async def _query_two_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
+async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
     """Execute a query using tool capture: primary model calls submit_result directly.
 
     The primary model receives a custom submit_result tool whose input schema
     matches the required output format. The model calls this tool as part of
     its response, eliminating the separate Haiku extraction step (S3).
     """
-    if not config.output_format:
-        raise ValueError("Agent requires output_format. All agents use structured output.")
+    if not config.output_model:
+        raise ValueError("Agent requires output_model. All agents use structured output.")
 
     client = await _connect(config)
     try:
@@ -194,41 +151,6 @@ async def _query_two_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
         raise RuntimeError(
             f"Tool capture failed: model did not call {_SUBMIT_TOOL_QUALIFIED}. "
             f"Fallback parse also failed. "
-            f"Raw text ({len(result_text)} chars): {result_text[:200]!r}"
-        )
-    finally:
-        try:
-            await _disconnect(config, client)
-        except BaseException as e:
-            config.events.log_message(
-                "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
-            )
-        if config.tools & (Tools.EXECUTE | Tools.WRITE):
-            try:
-                await async_cleanup_artifacts(config.project_root)
-            except BaseException as e:
-                config.events.log_message(
-                    "ERROR",
-                    f"Artifact cleanup failed: {type(e).__name__}: {e}\n{traceback.format_exc()}",
-                )
-
-
-async def _query_single_query(config: AgentConfig, prompt: str) -> dict[str, Any]:
-    """Execute a query using single-query mode: output_format on primary client."""
-    if not config.output_format:
-        raise ValueError("Agent requires output_format. All agents use structured output.")
-
-    client = await _connect(config)
-    try:
-        result_text, structured, _ = await _execute_with_metrics_structured(client, config, prompt)
-        if structured:
-            return structured
-        parsed = _try_parse_json_fallback(config, result_text)
-        if parsed:
-            return parsed
-        raise RuntimeError(
-            f"Single-query structured output failed. "
-            f"No structured_output on ResultMessage, fallback parse failed. "
             f"Raw text ({len(result_text)} chars): {result_text[:200]!r}"
         )
     finally:
@@ -285,9 +207,9 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     resolved_tools = resolve_tools(config.tools)
     mcp_servers = resolve_mcp_servers(config.tools) or {}
 
-    # In two-query mode, add submit_result tool for structured output capture (S3)
-    if config.two_query and config.output_format:
-        submit_server = _create_submit_tool_server(config.output_format)
+    # Add submit_result tool for structured output capture (S3)
+    if config.output_model:
+        submit_server = _create_submit_tool_server(config.output_model)
         mcp_servers[_SUBMIT_SERVER_NAME] = submit_server
 
         # Ensure submit tool is in allowed tools list
@@ -295,22 +217,17 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
             resolved_tools.append(_SUBMIT_TOOL_QUALIFIED)
             kwargs["allowed_tools"] = resolved_tools
         # When resolved_tools is None (ALL), all tools including MCP tools are allowed
-    else:
-        if resolved_tools is not None:
-            if len(resolved_tools) == 0:
-                kwargs["tools"] = []  # Passes --tools "" to disable all tools
-            else:
-                kwargs["allowed_tools"] = resolved_tools
+    elif resolved_tools is not None:
+        if len(resolved_tools) == 0:
+            kwargs["tools"] = []  # Passes --tools "" to disable all tools
+        else:
+            kwargs["allowed_tools"] = resolved_tools
 
     if mcp_servers:
         kwargs["mcp_servers"] = mcp_servers
 
     if config.can_use_tool is not None:
         kwargs["can_use_tool"] = config.can_use_tool
-
-    # In single-query mode, output_format goes on the primary client
-    if not config.two_query and config.output_format:
-        kwargs["output_format"] = config.output_format
 
     options = ClaudeAgentOptions(**kwargs)
     client = ClaudeSDKClient(options=options)
@@ -326,14 +243,14 @@ async def _disconnect(config: AgentConfig, client: ClaudeSDKClient) -> None:
     await client.disconnect()
 
 
-def _create_submit_tool_server(output_format: dict[str, Any]) -> Any:
+def _create_submit_tool_server(model_cls: type[BaseModel]) -> Any:
     """Create an in-process MCP server with a submit_result tool.
 
-    The tool's input schema matches the output_format's JSON schema, so
+    The tool's input schema matches the Pydantic model's JSON schema, so
     the primary model calls it directly with structured data. This replaces
     the two-query Haiku extraction mechanism (S3).
     """
-    schema = output_format["schema"]
+    schema = model_cls.model_json_schema()
 
     @tool(
         _SUBMIT_TOOL_NAME,
@@ -342,60 +259,13 @@ def _create_submit_tool_server(output_format: dict[str, Any]) -> Any:
     )
     async def submit_result(args: dict[str, Any]) -> dict[str, Any]:
         # Handler is a no-op; we capture the input from ToolUseBlock in the stream.
-        return {"content": [{"type": "text", "text": "Result recorded."}]}
+        return {}
 
     return create_sdk_mcp_server(
         name=_SUBMIT_SERVER_NAME,
         version="1.0.0",
         tools=[submit_result],
     )
-
-
-async def _execute_with_metrics_structured(
-    client: ClaudeSDKClient,
-    config: AgentConfig,
-    prompt: str,
-) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
-    """Execute query with metrics, capturing structured_output from ResultMessage.
-
-    Used in single-query mode where output_format is set on the primary client.
-    """
-    config.events.claude_started(prompt)
-    start_time = time.time()
-
-    try:
-        result_text, structured_output, metrics = await _retry_with_backoff(
-            lambda: _stream_response_structured(client, config, prompt),
-            "query",
-            config,
-        )
-    except (ClaudeSDKError, OSError, RuntimeError) as e:
-        _handle_fatal_error(config, e, start_time)
-
-    duration_ms = int((time.time() - start_time) * 1000)
-
-    if config.model is None:
-        raise RuntimeError("Cannot record metrics: model not specified in agent config")
-    _record_metrics(config, config.model, metrics)
-
-    config.events.log_message(
-        "INFO",
-        f"Session metrics: model={config.model}, "
-        f"input={metrics.input_tokens}, output={metrics.output_tokens}, "
-        f"cached={metrics.cached_tokens}, cost=${metrics.cost_usd:.4f}",
-    )
-
-    config.events.claude_completed(
-        model=config.model,
-        cost_usd=metrics.cost_usd,
-        duration_ms=duration_ms,
-        input_tokens=metrics.input_tokens,
-        output_tokens=metrics.output_tokens,
-        cached_tokens=metrics.cached_tokens,
-        metrics=config.metrics.to_dict(),
-    )
-
-    return result_text, structured_output, metrics
 
 
 async def _execute_with_metrics_tool_capture(
@@ -505,39 +375,6 @@ def _record_metrics(config: AgentConfig, model: str, metrics: QueryMetrics) -> N
     )
     if config.on_metrics_updated:
         config.on_metrics_updated()
-
-
-async def _stream_response_structured(
-    client: ClaudeSDKClient,
-    config: AgentConfig,
-    prompt: str,
-) -> tuple[str, dict[str, Any] | None, QueryMetrics]:
-    """Stream response from Claude, capturing structured_output from ResultMessage.
-
-    Used in single-query mode where output_format is on the primary client.
-    """
-    full_result = ""
-    structured_output: dict[str, Any] | None = None
-    metrics = QueryMetrics()
-
-    await client.query(prompt)
-
-    async for message in client.receive_response():
-        if isinstance(message, AssistantMessage):
-            for block in message.content:
-                if isinstance(block, TextBlock):
-                    full_result += block.text
-                    config.events.stream_text(block.text)
-                elif isinstance(block, ToolUseBlock):
-                    config.events.stream_tool_use(block.name, block.input, "running")
-
-        elif isinstance(message, ResultMessage):
-            _accumulate_metrics(message, metrics)
-
-            if message.structured_output and not structured_output:
-                structured_output = message.structured_output
-
-    return full_result, structured_output, metrics
 
 
 async def _stream_response_tool_capture(

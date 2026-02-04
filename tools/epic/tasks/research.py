@@ -19,14 +19,13 @@ from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
-from ..agent import Tools, query, simple_query
+from ..agent import Tools, query
 from ..documents import (
     DocumentType,
     get_document_file_path,
     read_document,
     write_document,
 )
-from ..schemas import get_output_format
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
@@ -247,15 +246,14 @@ Output the complete markdown document as a single string in the 'template' field
         class TemplateOutput(BaseModel):
             template: str = Field(description="The FINDINGS.md template document")
 
-        result = await query(
+        template = await query(
             self.config_factory,
             prompt,
-            output_format=get_output_format(TemplateOutput),
+            output_model=TemplateOutput,
             model="sonnet",
             tools=Tools.NONE,
         )
 
-        template = TemplateOutput.model_validate(result)
         write_document(
             self.project_root, self.state, self.task, DocumentType.FINDINGS, template.template
         )
@@ -302,15 +300,14 @@ Distinguish between:
 
 Return an empty list if coverage is sufficient for the scope."""
 
-        result = await query(
+        question_list = await query(
             self.config_factory,
             prompt,
-            output_format=get_output_format(QuestionList),
+            output_model=QuestionList,
             model="sonnet",
             tools=Tools.NONE,
         )
 
-        question_list = QuestionList.model_validate(result)
         return question_list.questions
 
     async def _explore_and_integrate(
@@ -392,14 +389,13 @@ The file path is: {findings_path}"""
                     self.config_factory,
                     prompt,
                     model="sonnet",
-                    output_format=get_output_format(IntegrationSummary),
+                    output_model=IntegrationSummary,
                     tools=EXPLORATION_TOOLS | INTEGRATION_TOOLS,
                 )
 
-                summary = IntegrationSummary.model_validate(result)
                 self.emitter.log_message(
                     "DEBUG",
-                    f"Explored and integrated into {summary.section_updated}: +{summary.items_added} items",
+                    f"Explored and integrated into {result.section_updated}: +{result.items_added} items",
                 )
                 self._complete_phase(phase_idx, success=True)
 
@@ -414,14 +410,13 @@ The file path is: {findings_path}"""
                         self.config_factory,
                         prompt,
                         model="opus",
-                        output_format=get_output_format(IntegrationSummary),
+                        output_model=IntegrationSummary,
                         tools=EXPLORATION_TOOLS | INTEGRATION_TOOLS,
                     )
 
-                    summary = IntegrationSummary.model_validate(result)
                     self.emitter.log_message(
                         "DEBUG",
-                        f"Opus explored and integrated into {summary.section_updated}: +{summary.items_added} items",
+                        f"Opus explored and integrated into {result.section_updated}: +{result.items_added} items",
                     )
                     self._complete_phase(phase_idx, success=True)
 
@@ -486,15 +481,14 @@ Return:
 
 Both lists empty means the findings are sufficient — discovery is complete."""
 
-        result = await query(
+        review = await query(
             self.config_factory,
             prompt,
-            output_format=get_output_format(ReviewResult),
+            output_model=ReviewResult,
             model="opus",
             tools=Tools.NONE,
         )
 
-        review = ReviewResult.model_validate(result)
         self.emitter.log_message(
             "INFO",
             f"Review: {len(review.corrections)} corrections, "
@@ -548,13 +542,12 @@ The file path is: {findings_path}"""
                 self.config_factory,
                 prompt,
                 model="sonnet",
-                output_format=get_output_format(CorrectionsSummary),
+                output_model=CorrectionsSummary,
                 tools=INTEGRATION_TOOLS,
             )
 
-            summary = CorrectionsSummary.model_validate(result)
             self.emitter.log_message(
-                "DEBUG", f"Applied {summary.corrections_applied} corrections: {summary.summary}"
+                "DEBUG", f"Applied {result.corrections_applied} corrections: {result.summary}"
             )
             self._complete_phase(phase_idx, success=True)
 
@@ -595,12 +588,12 @@ Return the 0-based indices of candidates that are genuinely novel — NOT duplic
 of any already-asked question."""
 
         try:
-            result = await simple_query(
+            dedup = await query(
                 self.config_factory,
                 prompt,
-                output_format=get_output_format(DedupResult),
+                output_model=DedupResult,
+                model="haiku",
             )
-            dedup = DedupResult.model_validate(result)
             novel = [candidates[i] for i in dedup.novel_indices if i < len(candidates)]
             if len(novel) < len(candidates):
                 self.emitter.log_message(

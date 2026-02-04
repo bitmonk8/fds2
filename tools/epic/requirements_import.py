@@ -15,8 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
-from .agent import simple_query
-from .schemas import get_output_format
+from .agent import query
 from .state import EPIC_DIR, REQUIREMENTS_PATH
 
 # --- Schemas (single-use, co-located) ---
@@ -129,12 +128,12 @@ DOCUMENT:
 ```"""
 
     try:
-        result = await simple_query(
+        validation = await query(
             factory,
             prompt,
-            output_format=get_output_format(SemanticValidationResult),
+            output_model=SemanticValidationResult,
+            model="haiku",
         )
-        validation = SemanticValidationResult.model_validate(result)
         return validation.valid, validation.reason
     except Exception as e:
         # On agent error, fall back to structural validation only
