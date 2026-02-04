@@ -36,6 +36,7 @@ from pydantic import BaseModel
 from ..cleanup import async_cleanup_artifacts
 from .command_filter import filter_command
 from .config import AgentConfig
+from .rate_limit import query_with_rate_limit_handling
 from .tools import Tools, resolve_mcp_servers, resolve_tools
 
 T = TypeVar("T", bound=BaseModel)
@@ -284,7 +285,7 @@ async def _execute_with_metrics_tool_capture(
 
     try:
         result_text, captured, metrics = await _retry_with_backoff(
-            lambda: _stream_response_tool_capture(client, config, prompt, tool_name),
+            lambda: query_with_rate_limit_handling(client, config, prompt, tool_name),
             "query",
             config,
         )
@@ -456,8 +457,9 @@ def _try_parse_json_fallback(config: AgentConfig, text: str) -> dict[str, Any] |
 async def _retry_with_backoff(operation: Any, operation_name: str, config: AgentConfig) -> Any:
     """Execute operation with exponential backoff retry.
 
-    Retries on transient failures (connection errors, rate limits).
+    Retries on transient connection failures (timeouts, 503s, overloaded).
     Does not retry on permanent failures (invalid request, auth errors).
+    Rate limits are handled separately by query_with_rate_limit_handling().
     """
     delay = config.initial_retry_delay
     last_error = None

@@ -397,6 +397,36 @@ async def async_git_stage_and_commit(
     return True, head, None
 
 
+async def async_git_stash_push(
+    cwd: Path,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
+) -> CommandResult:
+    """Stash all local changes including untracked files.
+
+    Uses --include-untracked so git clean -fd won't destroy pre-existing
+    untracked files during rate limit recovery.
+    """
+    return await async_run_command(
+        ["git", "stash", "push", "--include-untracked"], cwd, log_fn=log_fn
+    )
+
+
+async def async_git_stash_pop(
+    cwd: Path,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
+) -> CommandResult:
+    """Pop the most recent stash entry."""
+    return await async_run_command(["git", "stash", "pop"], cwd, log_fn=log_fn)
+
+
+async def async_git_stash_drop(
+    cwd: Path,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
+) -> CommandResult:
+    """Drop the most recent stash entry."""
+    return await async_run_command(["git", "stash", "drop"], cwd, log_fn=log_fn)
+
+
 async def async_git_rollback(
     cwd: Path,
     log_fn: Callable[[list[str], int, str, str], None] | None = None,

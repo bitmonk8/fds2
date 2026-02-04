@@ -141,34 +141,18 @@ a systemic transient agent error, not a code problem.
 
 ---
 
-## Why the SDK Does Not Raise an Exception
-
-### API key auth vs subscription auth
-
-The Claude API has two authentication modes with different rate limit behavior:
-
-| Auth Type | Rate Limit Signal | Error Format | Headers |
-|-----------|------------------|--------------|---------|
-| **API key** | HTTP 429 response | `{"error": {"type": "rate_limit_error", ...}}` | `retry-after`, `anthropic-ratelimit-*` |
-| **Claude Max/Pro subscription** | Rate limit text in response body | `"You've hit your limit · resets 5am (Europe/Copenhagen)"` | None |
-
-The Claude Agent SDK (used by epic via `@anthropic-ai/claude-code`) authenticates using the user's Claude Max subscription, not an API key. Under subscription auth, rate limits are surfaced as **regular text content in the model's response stream**, not as HTTP errors or SDK exceptions.
-
-The SDK's `client.query()` completes normally. `client.receive_response()` yields messages. The `ResultMessage` reports `input=0, output=0`. No exception is raised.
-
-### Source: Perplexity research
-
-> For Claude Max/Pro subscription authentication, rate limits do not trigger HTTP 429 errors or SDK exceptions. Instead, the rate limit message appears as regular text content in the model's response stream, with session metrics showing input=0, output=0, cost=$0.0000. This differs from standard API key usage, where exceeding limits returns an HTTP 429 error with a retry-after header.
-
----
-
 ## Current Epic Behavior (What Happens Now)
 
-### Primary query flow (`agent.py:562-589`)
+Note: The two-query architecture (primary model + Haiku extraction) described in the incident has been replaced by S3 tool capture. The extraction flow no longer exists. The rate limit vulnerability remains.
+
+### Query flow (`agent.py:380-411`)
+
+Epic now uses a single-query architecture with tool capture. An MCP `submit_result` tool is injected, and the model is prompted to call it with structured output. `_stream_response_tool_capture()` streams the response and watches for `ToolUseBlock` events:
 
 ```python
-async def _stream_response(client, config, prompt):
+async def _stream_response_tool_capture(client, config, prompt, tool_name):
     full_result = ""
+    structured_output = None
     metrics = QueryMetrics()
     await client.query(prompt)
     async for message in client.receive_response():
@@ -176,32 +160,17 @@ async def _stream_response(client, config, prompt):
             for block in message.content:
                 if isinstance(block, TextBlock):
                     full_result += block.text        # <-- rate limit text lands here
+                elif isinstance(block, ToolUseBlock):
+                    if block.name == tool_name:
+                        structured_output = block.input  # <-- never reached if rate limited
         elif isinstance(message, ResultMessage):
             _accumulate_metrics(message, metrics)    # <-- records 0/0/0 tokens
-    return full_result, metrics
+    return full_result, structured_output, metrics
 ```
 
-The rate limit text is collected as `full_result`. No exception. Metrics show 0 tokens. The flow continues normally.
+Under rate limiting: rate limit text is collected as `full_result`, no `ToolUseBlock` is emitted, metrics show 0 tokens. The fallback JSON parser (`_try_parse_json_fallback`) runs on the rate limit text and fails. A `RuntimeError` is raised.
 
-### Extraction flow (`agent.py:349-408`)
-
-```python
-extraction_model = "haiku"
-for attempt in range(1, _EXTRACTION_MAX_RETRIES + 1):
-    # backoff: 1s, 2s, 4s
-    extraction_client = await _create_extraction_client(config)
-    await extraction_client.query(extraction_prompt)  # <-- haiku also rate-limited
-    async for message in extraction_client.receive_response():
-        # collects rate-limit text as full_result
-    if not structured_output and full_result.strip():
-        structured_output = _try_parse_json_fallback(config, full_result)  # <-- fails
-    # structured_output is None, loop continues
-raise RuntimeError("Structured extraction failed after 3 attempts.")
-```
-
-The extraction prompt contains the (empty or rate-limit-text) prose from the primary query. Haiku is also rate-limited and returns rate limit text. The fallback JSON parser fails. After 3 attempts, a RuntimeError is raised.
-
-### Retry flow (`agent.py:667-700`)
+### Retry flow (`agent.py:456-489`)
 
 ```python
 def _is_retryable(error: Exception) -> bool:
@@ -210,90 +179,291 @@ def _is_retryable(error: Exception) -> bool:
     return any(pattern in error_str for pattern in retryable_patterns)
 ```
 
-This function checks for `"rate limit"` in the error string. But the error string is `"Structured extraction failed after 3 attempts. Last error: Extraction attempt 3: no structured output returned"` — which does **not** contain `"rate limit"`. So `_is_retryable()` returns False, and the error propagates as a permanent failure.
+The error string from the fallback parser does not contain `"rate limit"`. `_is_retryable()` returns False. The error propagates as a permanent failure.
 
 ### Orchestrator response
 
-The orchestrator treats the failure as a logic failure: it creates a new plan task, which creates a new Opus query, which hits the same rate limit. The loop has no termination condition other than the rate limit window expiring.
+The orchestrator treats the failure as a logic failure: it creates a new plan task, which creates a new query, which hits the same rate limit. The loop has no termination condition other than the rate limit window expiring.
+
+The net effect: rate limits are treated as permanent task failures, causing an unbounded plan-retry loop with no detection, no backoff, and no abort condition.
 
 ---
 
-## Ideal Behavior
+## Research Findings (Key Facts)
 
-When any query hits a rate limit:
-
-1. **Detect** the rate limit condition reliably
-2. **Wait** until the rate limit window resets
-3. **Retry** the same query
-4. **No error propagation** — the caller sees a slow response, not a failure
-
-Rate limits are an expected operational condition, not an error. The system should be transparent to them, even if the wait is hours.
-
-### Detection requirements
-
-The rate limit must be detected before errors propagate. Two detection points:
-
-**Detection point A: Primary query response**
-
-After `_stream_response()` returns, check for rate limit indicators:
-- `metrics.input_tokens == 0 AND metrics.output_tokens == 0` (zero tokens returned)
-- AND/OR `full_result` contains a rate limit phrase
-
-Zero-token responses with no error are not normal. A successful query always produces tokens. The combination of `(input=0, output=0, no exception)` is a reliable signal under subscription auth.
-
-**Detection point B: Extraction response**
-
-Same check: Haiku returns zero tokens, or the response text matches a rate limit pattern.
-
-### Detection heuristics
-
-```
-RATE_LIMIT_PHRASES = [
-    "you've hit your limit",
-    "resets ",            # "resets 5am", "resets tomorrow"
-    "usage limit",
-    "rate limit",
-]
-
-def is_rate_limited(text: str, metrics: QueryMetrics) -> bool:
-    if metrics.input_tokens == 0 and metrics.output_tokens == 0:
-        return True  # Zero-token response under subscription auth = rate limited
-    text_lower = text.lower()
-    return any(phrase in text_lower for phrase in RATE_LIMIT_PHRASES)
-```
-
-The zero-token check is the most robust signal — it does not depend on the exact wording of the rate limit message, which could change.
-
-### Wait strategy
-
-The rate limit message contains the reset time: `"resets 5am (Europe/Copenhagen)"`. Parsing this gives the wait duration. If parsing fails, use a conservative default (e.g., 60 minutes).
-
-During the wait:
-- Log the rate limit detection and expected reset time
-- Emit a TUI event so the user sees "Rate limited — waiting until 05:00"
-- Sleep with periodic heartbeat checks (e.g., every 30 seconds)
-- After reset time, retry the query
-
-### Where to implement
-
-**Primary query** (`_stream_response` or `_execute_with_metrics`):
-Check after receiving the response. If rate limited, wait and retry. The primary query has side effects (tool calls), but those tool calls already executed during the session — only the structured output was lost. The primary query itself should not be re-run (it would re-execute mutations). Instead, wait and retry only the extraction step.
-
-**Extraction** (`_extract_structured_output`):
-Check after each Haiku attempt. If rate limited, wait and retry instead of consuming the 3-attempt budget on immediate retries.
-
-The cleanest approach: add rate limit detection at the lowest level where the SDK response is received, so all callers benefit.
+- **SDK resume is broken.** Cannot resume mutable sessions after a rate limit pause (GitHub #3138, #2778). Each query must be treated as one-shot.
+- **No programmatic rate limit query.** Under subscription auth, there are no HTTP headers or SDK methods to check remaining capacity or reset time. The only signal is the inline message text (e.g., `"resets 5am (Europe/Copenhagen)"`).
+- **Rate limit windows are rolling**, not fixed. 5-hour session window, 7-day weekly cap.
+- **Per-model limits are not individually detectable.** A rate limit hit must be treated as potentially affecting all models.
 
 ---
 
-## Why Current Behavior Is Less Than Ideal
+## Solution Design
 
-1. **Rate limits are expected, not errors.** Claude Max subscriptions have documented daily/hourly token limits. Hitting them during a long-running automated session is normal. Treating them as task failures is incorrect.
+Rate limits are an expected operational condition, not an error. The agent should absorb them transparently — callers see a slow response, never a failure caused by rate limiting alone.
 
-2. **The 1-2-4 second backoff is useless.** Rate limit windows reset on the order of minutes to hours. Retrying after 1, 2, and 4 seconds wastes all 3 extraction attempts against the same rate limit.
+### Overview
 
-3. **Each failed query generates permanent artifacts.** Every failed plan task creates a state.json commit, a FINDINGS.md file, and increments failure counters. After 83 attempts, the state tree contains 26 `failure-recovery-planning-N` tasks — permanent noise.
+A new rate limit handling layer sits between `_stream_response_tool_capture()` and the extraction/validation logic in `_execute_with_metrics_tool_capture()`. It intercepts rate-limited responses, waits, and retries the query before any caller sees the result. The orchestrator and task system are unaware of rate limits entirely.
 
-4. **Failed plan tasks trigger new plan tasks.** The orchestrator's response to "plan task failed" is "create another plan task." Under rate limiting, this is an unbounded loop. The only termination is external (rate limit resets, user kills session).
+### New module: `tools/epic/agent/rate_limit.py`
 
-5. **Zero-cost does not mean zero-damage.** Although the rate-limited queries cost $0.00 in API charges, the session time, state pollution, and potential user frustration are real costs. The 25-minute outage also delayed the session's progress on actual work by at least 25 minutes plus the time to process the accumulated failed tasks.
+Encapsulates all rate limit logic: detection, waiting, reset time parsing, and git stash protection. No changes to the orchestrator, task system, event schema, or `query()` signature.
+
+### 1. Detection
+
+A single `detect_rate_limit()` function applies a regex match against the response text. The regex uses the exact subscription rate limit phrasing anchored to end-of-string. It returns either `None` (not rate limited) or a `RateLimitMatch` with an optional parsed reset time.
+
+The regex is the sole detection signal. Zero-token metrics alone are not sufficient — other SDK failure modes (bugs, silently swallowed errors) could produce zero tokens without rate limiting. Requiring the regex match in all cases eliminates false positives entirely.
+
+**Log evidence**: 326 rate limit occurrences in the incident session all use the identical phrase `You've hit your limit · resets 5am (Europe/Copenhagen)`. The text appears either appended to the end of a legitimate response (Phase 1, real tokens) or as the entire response (Phase 3+, zero tokens). In both cases the regex matches. No legitimate model response contained the phrase.
+
+**False positive analysis**: Loose substring matching on `"resets "`, `"usage limit"`, or `"rate limit"` would false-positive on responses discussing timer resets, quota systems, or rate limiting itself — all plausible topics for an agent working on API code. End-of-string anchoring with the exact phrase eliminates this.
+
+```python
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+_RATE_LIMIT_PATTERN = re.compile(
+    r"You've hit your limit"
+    r"(?:\s*·\s*resets\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s*\(([^)]+)\))?"
+    r"\s*$",
+    re.MULTILINE,
+)
+
+@dataclass
+class RateLimitMatch:
+    parsed_reset_time: datetime | None = None
+
+def detect_rate_limit(text: str) -> RateLimitMatch | None:
+    """Detect rate limiting from response text.
+
+    Returns None if not rate limited, or RateLimitMatch with optional
+    parsed reset time. Detection relies solely on the regex — zero-token
+    metrics alone are not sufficient (other failures can produce zero tokens).
+    """
+    m = _RATE_LIMIT_PATTERN.search(text)
+    if not m:
+        return None
+    return RateLimitMatch(parsed_reset_time=_parse_reset_time(m))
+
+def _parse_reset_time(m: re.Match | None) -> datetime | None:
+    """Extract reset time from regex match groups."""
+    if not m or not m.group(1):
+        return None
+    try:
+        time_str, tz_str = m.group(1).strip(), m.group(2).strip()
+        tz = ZoneInfo(tz_str)
+        # Handle both "5am" and "11:30pm" formats
+        fmt = "%I:%M%p" if ":" in time_str else "%I%p"
+        parsed_time = datetime.strptime(time_str, fmt).time()
+        now = datetime.now(tz)
+        reset_dt = datetime.combine(now.date(), parsed_time, tzinfo=tz)
+        if reset_dt <= now:
+            reset_dt = reset_dt + timedelta(days=1)
+        return reset_dt
+    except (KeyError, ValueError):
+        return None
+```
+
+**Tested against log evidence:**
+
+| Case | Result |
+|------|--------|
+| Phase 1: legitimate text + rate limit at end | Match, captures `5am` / `Europe/Copenhagen` |
+| Phase 3: rate limit as entire response (0 tokens) | Match, captures `5am` / `Europe/Copenhagen` |
+| Phase 2: doubled rate limit text | Match (anchors to second occurrence at end) |
+| Phrase with no reset suffix | Match, `parsed_reset_time=None` |
+| Time with minutes: `11:30pm (America/New_York)` | Match, captures correctly |
+| SDK bug: zero tokens, no rate limit text | No match (regex required, not just zero tokens) |
+| False positive: phrase mid-sentence | No match (text continues after "your limit") |
+| False positive: discussing rate limits | No match (different wording after "your limit") |
+
+### 2. Wait-and-retry loop
+
+Replaces the current `_retry_with_backoff()` call site for the streaming query. The loop wraps only the `_stream_response_tool_capture()` call — not extraction, validation, or Pydantic parsing.
+
+Rate limits are fully absorbed inside this loop. Callers never see a rate limit — they see either a successful response or a connection-level error. This applies to both mutable and immutable queries.
+
+All retry state is local to the function. No shared state is needed across `query()` calls because the loop only returns on success — by the time the caller receives a result, the rate limit is resolved.
+
+```python
+async def _query_with_rate_limit_handling(
+    client, config, prompt, tool_name,
+) -> tuple[str, dict | None, QueryMetrics]:
+    """Query with transparent rate limit absorption."""
+    mutable = bool(config.tools & (Tools.WRITE | Tools.EXECUTE))
+    current_delay = 10.0  # seconds
+    retries = 0
+    parsed_reset_time = None
+
+    while True:
+        # For mutable queries, stash local changes before the call.
+        # If the query hits a rate limit mid-mutation, we wipe partial
+        # writes and restore the stash. The caller never sees the damage.
+        stashed = False
+        if mutable and await _has_local_changes(config.project_root):
+            await async_git_stash_push(config.project_root)
+            stashed = True
+
+        result_text, captured, metrics = await _stream_response_tool_capture(
+            client, config, prompt, tool_name
+        )
+
+        rl_match = detect_rate_limit(result_text)
+
+        if rl_match is None:
+            # Success — drop the stash (no longer needed)
+            if stashed:
+                await async_git_stash_drop(config.project_root)
+            if retries > 0:
+                config.events.log_message("INFO", "Rate limit resolved")
+            return result_text, captured, metrics
+
+        # Rate limited — restore pre-query state
+        if mutable:
+            await async_git_checkout_clean(config.project_root)  # wipe partial writes
+        if stashed:
+            await async_git_stash_pop(config.project_root)       # restore original state
+
+        retries += 1
+        if rl_match.parsed_reset_time:
+            parsed_reset_time = rl_match.parsed_reset_time
+
+        config.events.log_message(
+            "WARNING",
+            f"Rate limited (attempt {retries}), "
+            f"retrying in {current_delay:.0f}s"
+            + (f", reset at {parsed_reset_time:%H:%M}"
+               if parsed_reset_time else ""),
+        )
+
+        await asyncio.sleep(current_delay)
+
+        # Exponential backoff: 10 → 20 → 40 → ... → 600 (10 min cap)
+        current_delay = min(current_delay * 2, 600.0)
+```
+
+No maximum retry count. No abort condition. No exception propagated to callers. The loop exits only when a query succeeds.
+
+### 3. Mutable query protection via git stash
+
+The `Tools` enum (`tools/epic/agent/tools.py`) distinguishes query capabilities:
+- **Immutable**: `Tools.NONE`, `Tools.READ`, `Tools.WEB` — no side effects possible
+- **Mutable**: `Tools.WRITE` or `Tools.EXECUTE` present — side effects possible
+
+**Immutable queries**: Discard and retry on rate limit. No working tree protection needed.
+
+**Mutable queries**: Protected by git stash. Before the query, local changes (tracked and untracked) are stashed. On rate limit, partial writes are wiped and the stash is restored. On success, the stash is dropped. The caller is unaware that any of this happened.
+
+**Stash sequence on rate limit**:
+
+1. `git checkout .` — discard partial writes to tracked files
+2. `git clean -fd` — remove any new untracked files created by the query
+3. `git stash pop` — restore the pre-query working tree (only if stashed)
+
+**`_has_local_changes()`** checks both tracked changes and untracked files:
+
+```python
+async def _has_local_changes(project_root: Path) -> bool:
+    """Check for tracked changes or untracked files."""
+    # Tracked changes (staged + unstaged)
+    diff = await async_run_command(["git", "diff", "HEAD", "--quiet"], project_root)
+    if not diff.success:
+        return True  # non-zero exit = changes exist
+    # Untracked files
+    untracked = await async_run_command(
+        ["git", "ls-files", "--others", "--exclude-standard"], project_root
+    )
+    return bool(untracked.output.strip())
+```
+
+**`git stash push --include-untracked`** is used instead of plain `git stash push`, so untracked files are also preserved. Without `-u`, `git clean -fd` would destroy pre-existing untracked files that the query didn't create.
+
+**Edge case — stash not needed**: If the working tree is clean before the query, no stash is taken. On rate limit, `git checkout . && git clean -fd` alone is sufficient to wipe partial writes. No stash pop needed.
+
+**Edge case — stash pop conflicts**: If the rate-limited query flushed partial writes before the rate limit text arrived, those writes could conflict with the stash. Running `git checkout . && git clean -fd` *before* `git stash pop` eliminates this — the working tree is guaranteed clean before the pop.
+
+### 4. Reset time parsing
+
+Absorbed into `detect_rate_limit()` / `_parse_reset_time()` in section 1 above. The regex captures time and timezone in one pass during detection, eliminating the need for a separate parsing step.
+
+If parsing succeeds, the wait loop can use the reset time to choose between the exponential backoff delay and the time-until-reset (whichever is shorter), plus a 60-second margin after the reset time passes.
+
+### 5. Integration point in `agent.py`
+
+**`_execute_with_metrics_tool_capture()`** (lines 271-317) is the sole call site. The `query()` function signature is unchanged — it still accepts `AgentConfigFactory`. The rate limit wrapper is an internal detail of the query execution path.
+
+```python
+# Before (current):
+result_text, captured, _ = await _retry_with_backoff(
+    lambda: _stream_response_tool_capture(client, config, augmented, _SUBMIT_TOOL_QUALIFIED),
+    "query",
+    config,
+)
+
+# After:
+result_text, captured, metrics = await _retry_with_backoff(
+    lambda: _query_with_rate_limit_handling(
+        client, config, augmented, _SUBMIT_TOOL_QUALIFIED,
+    ),
+    "query",
+    config,
+)
+```
+
+`_retry_with_backoff()` remains as the outer layer for connection-level transient errors (timeouts, 503s). `_query_with_rate_limit_handling()` is the inner layer absorbing rate limits. The two retry concerns are independent:
+
+```
+_retry_with_backoff()           ← retries connection/SDK errors (3 attempts, 1-30s backoff)
+  └── _query_with_rate_limit_handling()  ← absorbs rate limits (unlimited retries, 10-600s backoff)
+        └── _stream_response_tool_capture()  ← single streaming query
+```
+
+### 6. Observability
+
+Use the existing `AgentEvents.log_message()` method. No new event types needed — the log/TUI already renders WARNING and INFO messages. Emit at these points:
+
+| Point | Level | Message |
+|-------|-------|---------|
+| Rate limit detected | WARNING | `Rate limited (attempt N), retrying in Xs, reset at HH:MM` |
+| Rate limit resolved | INFO | `Rate limit resolved` |
+| Git stash push (mutable query) | DEBUG | `Stashing local changes before mutable query` |
+| Git stash restore (rate limit hit) | DEBUG | `Restoring stashed changes after rate limit` |
+
+### 7. Configuration
+
+Hardcoded constants in `rate_limit.py`:
+
+```python
+_INITIAL_DELAY = 10.0    # seconds
+_MAX_DELAY = 600.0       # 10 minutes
+_BACKOFF_MULTIPLIER = 2.0
+```
+
+These are separate from the existing `initial_retry_delay` / `max_retry_delay` in `AgentConfig` (which govern connection-error retries at 1-30s). Rate limit delays are deliberately much longer. No new `AgentConfig` fields needed — if tunability is required later, extracting constants to config fields is trivial.
+
+### 8. Files changed
+
+| File | Change |
+|------|--------|
+| `tools/epic/agent/rate_limit.py` | **New.** `detect_rate_limit()`, `_parse_reset_time()`, `_query_with_rate_limit_handling()`, `_has_local_changes()`. Constants `_INITIAL_DELAY`, `_MAX_DELAY`, `_BACKOFF_MULTIPLIER`. |
+| `tools/epic/agent/agent.py` | Wrap `_query_with_rate_limit_handling()` inside existing `_retry_with_backoff()` call in `_execute_with_metrics_tool_capture()`. No signature changes to `query()`. |
+| `tools/epic/git_utils.py` | Add `async_git_stash_push()`, `async_git_stash_pop()`, `async_git_stash_drop()`, `async_git_checkout_clean()`. These are thin wrappers around the existing `async_run_command()` infrastructure. |
+
+### 9. What this does NOT change
+
+- **`query()` signature**: Unchanged. Callers are unaware of rate limit handling.
+- **Orchestrator** (`orchestrator.py`): No changes. Rate limits are invisible to it.
+- **`AgentConfig`** (`config.py`): No changes. Rate limit constants live in `rate_limit.py`.
+- **`AgentConfigFactory`**: No changes. Retains ownership of `AgentMetrics` and `AgentEvents`.
+- **Task system**: No changes. Rate limits never propagate as task failures.
+- **Event schema**: No new event types. Uses existing `log_message()`.
+- **Extraction/validation logic**: Unchanged. Rate-limited responses never reach extraction.
+- **`_retry_with_backoff()`**: Remains for connection-level retries. Unchanged.
+- **No new exception types**: `RateLimitError` is not needed. All rate limits are absorbed internally.
+
+---
+
