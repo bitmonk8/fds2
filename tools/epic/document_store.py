@@ -291,7 +291,7 @@ class DocumentStore:
             return "(no documents yet)"
         lines: list[str] = []
         for doc in docs:
-            with open(doc, "r", encoding="utf-8") as f:
+            with open(doc, encoding="utf-8") as f:
                 first_line = f.readline().strip() or "(empty)"
             lines.append(f"- {doc.name}: {first_line}")
         return "\n".join(lines)
