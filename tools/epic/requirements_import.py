@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -182,8 +183,19 @@ def _run_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
     return result.returncode, result.stdout, result.stderr
 
 
+def _default_confirm_delete(branch: str) -> bool:
+    """Default confirmation prompt for branch deletion."""
+    try:
+        response = input(f"Delete branch '{branch}'? (yes/no): ").strip().lower()
+        return response in ("yes", "y")
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+
 def cleanup_git_state(
-    project_root: Path, exclude_epic_dir: bool = False
+    project_root: Path,
+    exclude_epic_dir: bool = False,
+    confirm_delete: Callable[[str], bool] | None = None,
 ) -> tuple[str | None, list[str]]:
     """Clean up git state: revert changes, switch to main, delete epic branch.
 
@@ -191,6 +203,8 @@ def cleanup_git_state(
         project_root: The project root directory.
         exclude_epic_dir: If True, exclude .epic/ from git checkout to preserve
             files that may be the import source.
+        confirm_delete: Optional callback to confirm branch deletion. Takes branch
+            name, returns True to delete. If None, prompts user interactively.
 
     Returns (deleted_branch_name, warnings).
     """
@@ -232,12 +246,16 @@ def cleanup_git_state(
         if rc != 0:
             raise CleanupError(f"Failed to switch to main: {stderr}")
 
-        # Delete the old branch
-        rc, _, stderr = _run_git(["branch", "-D", current_branch], project_root)
-        if rc != 0:
-            warnings.append(f"Failed to delete branch {current_branch}: {stderr}")
+        # Confirm and delete the old branch
+        confirm_fn = confirm_delete if confirm_delete is not None else _default_confirm_delete
+        if confirm_fn(current_branch):
+            rc, _, stderr = _run_git(["branch", "-D", current_branch], project_root)
+            if rc != 0:
+                warnings.append(f"Failed to delete branch {current_branch}: {stderr}")
+            else:
+                deleted_branch = current_branch
         else:
-            deleted_branch = current_branch
+            warnings.append(f"Branch '{current_branch}' not deleted (user declined)")
 
     return deleted_branch, warnings
 
