@@ -224,7 +224,7 @@ class TestFormatChangelogEntry:
         assert "Files: README.md, DESIGN.md" in result
 
     def test_empty_files_list(self) -> None:
-        """files=[] → 'Files: ' with empty list."""
+        """files=[] → no Files line in output."""
         result = _format_changelog_entry(
             task_id="test1234",
             description="No files changed",
@@ -232,9 +232,7 @@ class TestFormatChangelogEntry:
             timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
         )
 
-        assert "Files: " in result
-        # After "Files: " there should be nothing (empty join)
-        assert "Files: \n" in result
+        assert "Files:" not in result
 
     def test_default_timestamp_is_utc_now(self) -> None:
         """Without timestamp, uses current UTC time."""
