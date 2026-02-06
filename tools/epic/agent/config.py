@@ -44,6 +44,9 @@ class AgentConfig:
     # DocumentStore instance for document tool MCP server (set via factory)
     document_store: DocumentStore | None = field(default=None, repr=False)
 
+    # Environment variables to pass to Claude SDK (e.g., CLAUDE_CONFIG_DIR for session isolation)
+    env: dict[str, str] = field(default_factory=dict)
+
     # Retry configuration
     max_retries: int = 3
     initial_retry_delay: float = 1.0  # seconds

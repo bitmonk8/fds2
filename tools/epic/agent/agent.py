@@ -314,6 +314,9 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     if config.can_use_tool is not None:
         kwargs["can_use_tool"] = config.can_use_tool
 
+    if config.env:
+        kwargs["env"] = config.env
+
     options = ClaudeAgentOptions(**kwargs)
     client = ClaudeSDKClient(options=options)
 

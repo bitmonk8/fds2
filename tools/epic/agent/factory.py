@@ -49,6 +49,7 @@ class AgentConfigFactory:
         default_model: str | None = None,
         default_permission_mode: str = "bypassPermissions",
         on_metrics_updated: Callable[[], None] | None = None,
+        config_dir: Path | None = None,
     ):
         """Initialize factory with default configuration.
 
@@ -59,7 +60,13 @@ class AgentConfigFactory:
             default_model: Default Claude model to use
             default_permission_mode: Default permission mode
             on_metrics_updated: Callback invoked after each agent query completes
+            config_dir: Isolated Claude config directory for session logs.
+                       If provided, sets CLAUDE_CONFIG_DIR env var for all agents.
         """
+        env: dict[str, str] = {}
+        if config_dir is not None:
+            env["CLAUDE_CONFIG_DIR"] = str(config_dir)
+
         self._default_config = AgentConfig(
             project_root=project_root,
             metrics=metrics,
@@ -67,6 +74,7 @@ class AgentConfigFactory:
             model=default_model,
             permission_mode=default_permission_mode,
             on_metrics_updated=on_metrics_updated,
+            env=env,
         )
 
     @property
@@ -95,6 +103,7 @@ class AgentConfigFactory:
             model=self._default_config.model,
             permission_mode=self._default_config.permission_mode,
             on_metrics_updated=on_metrics_updated,
+            env=self._default_config.env,
         )
 
     def create_config(

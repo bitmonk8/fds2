@@ -26,6 +26,7 @@ if __name__ == "__main__":
     # When run directly, add parent to path for relative imports to work
     sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from epic.agent.config_dir import setup_epic_config_dir
 from epic.agent.events import AgentEvents
 from epic.agent.factory import AgentConfigFactory
 from epic.agent.metrics import AgentMetrics
@@ -131,6 +132,10 @@ def main() -> int:
     # Initialize .epic/ folder structure before any file operations
     ensure_epic_structure(PROJECT_ROOT)
 
+    # Set up isolated Claude config directory for session logs
+    # This prevents agent sessions from polluting user's ~/.claude/ history
+    epic_config_dir = setup_epic_config_dir(PROJECT_ROOT / ".epic" / "local" / "claudeconfig")
+
     # Create singleton instances (MUST be created here, nowhere else except tests)
     # AgentMetrics accumulates all token usage across the entire session.
     # AgentEvents starts with no receiver (silent); receiver set when TUI starts.
@@ -142,6 +147,7 @@ def main() -> int:
         project_root=PROJECT_ROOT,
         metrics=metrics,
         events=agent_events,
+        config_dir=epic_config_dir,
     )
 
     # Create DocumentStore and AgentContext
