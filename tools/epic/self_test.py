@@ -1050,6 +1050,179 @@ async def test_plan_task(context: AgentContext) -> bool:
             shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+# --- Orchestration Group Tests ---
+
+
+# Path to selftest fixtures
+SELFTEST_FIXTURES_DIR = Path(__file__).parent / "selftest_fixtures"
+
+
+@selftest("orchestration.simple", "orchestration", "Full orchestration on simple Python project")
+async def test_orchestration_simple(context: AgentContext) -> bool:
+    """Test full orchestration flow from initial plan to completion.
+
+    This test is expensive (uses real Claude API calls) and should be
+    run sparingly. It validates the entire orchestration pipeline works
+    end-to-end on a minimal Python project.
+    """
+    import tempfile
+
+    from .agent import AgentConfigFactory, AgentContext, AgentEvents, AgentMetrics
+    from .document_store import DocumentStore
+    from .event_emitter import NullEmitter
+    from .git_utils import async_run_command
+    from .orchestrator import Orchestrator
+    from .state import EpicState, TaskStatus
+    from .verification import Verification, VerificationConfig
+
+    start = time.time()
+    temp_dir = None
+    try:
+        # Copy fixture to temp directory
+        fixture_dir = SELFTEST_FIXTURES_DIR / "simple_project"
+        temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_orch_"))
+
+        # Copy fixture contents
+        for item in fixture_dir.iterdir():
+            if item.is_dir():
+                shutil.copytree(item, temp_dir / item.name)
+            else:
+                shutil.copy2(item, temp_dir / item.name)
+
+        # Initialize git repo
+        await async_run_command(["git", "init"], cwd=temp_dir)
+        await async_run_command(
+            ["git", "config", "user.email", "test@selftest.local"], cwd=temp_dir
+        )
+        await async_run_command(["git", "config", "user.name", "SelfTest"], cwd=temp_dir)
+        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+        await async_run_command(["git", "commit", "-m", "Initial commit"], cwd=temp_dir)
+
+        # Create .epic/local directory (required by epic)
+        (temp_dir / ".epic" / "local").mkdir(parents=True, exist_ok=True)
+
+        # Create verification config for Python project
+        verification = VerificationConfig(
+            steps=[
+                Verification("Lint", ["ruff", "check", "src/"], timeout=60),
+                Verification("Test", ["pytest", "tests/", "-q"], timeout=120),
+            ]
+        )
+
+        # Create test context
+        config_factory = AgentConfigFactory(
+            project_root=temp_dir,
+            metrics=AgentMetrics(),
+            events=AgentEvents(),
+        )
+        store = DocumentStore(temp_dir, config_factory, verification=verification)
+        test_context = AgentContext(
+            config_factory=config_factory,
+            document_store=store,
+            verification=verification,
+        )
+
+        # Create initial EpicState (orchestrator will populate it)
+        import uuid
+
+        state = EpicState(
+            schema_version=7,
+            epic_run_id=str(uuid.uuid4()),
+            requirements_path=".epic/docs/REQUIREMENTS.md",
+            tasks={},
+            root_task_id="",
+            current_task_id=None,
+            replan_count=0,
+            branch="",
+        )
+
+        # Read requirements for problem description
+        requirements_path = temp_dir / ".epic" / "docs" / "REQUIREMENTS.md"
+        requirements_text = requirements_path.read_text(encoding="utf-8")
+
+        # Create orchestrator
+        emitter = NullEmitter()
+        orchestrator = Orchestrator(
+            project_root=temp_dir,
+            user_input_fn=lambda _: "",  # No user input needed
+            user_output_fn=lambda _: None,  # Suppress output
+            context=test_context,
+            emitter=emitter,
+        )
+
+        # Run orchestration
+        await orchestrator.run(state, problem_description=requirements_text)
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # --- Assertions ---
+
+        # 1. Root task completed
+        root_task = state.tasks.get(state.root_task_id)
+        if not root_task or root_task.status != TaskStatus.COMPLETED:
+            status = root_task.status.value if root_task else "missing"
+            logger.error(
+                "self-test orchestration.simple: FAIL (%dms): root task status is %s, expected COMPLETED",
+                elapsed_ms,
+                status,
+            )
+            return False
+
+        # 2. calc.py contains "def add"
+        calc_py = temp_dir / "src" / "calc.py"
+        if not calc_py.exists():
+            logger.error(
+                "self-test orchestration.simple: FAIL (%dms): calc.py does not exist",
+                elapsed_ms,
+            )
+            return False
+
+        calc_content = calc_py.read_text(encoding="utf-8")
+        if "def add" not in calc_content:
+            logger.error(
+                "self-test orchestration.simple: FAIL (%dms): calc.py does not contain 'def add'",
+                elapsed_ms,
+            )
+            return False
+
+        # 3. Tests pass (run verification)
+        test_result = await async_run_command(["pytest", "tests/", "-q"], cwd=temp_dir, timeout=60)
+        if test_result.returncode != 0:
+            logger.error(
+                "self-test orchestration.simple: FAIL (%dms): tests failed: %s",
+                elapsed_ms,
+                test_result.stderr or test_result.stdout,
+            )
+            return False
+
+        # 4. At least one commit made (beyond initial)
+        log_result = await async_run_command(["git", "log", "--oneline"], cwd=temp_dir)
+        commit_count = len(log_result.stdout.strip().splitlines())
+        if commit_count < 2:
+            logger.error(
+                "self-test orchestration.simple: FAIL (%dms): expected at least 2 commits, got %d",
+                elapsed_ms,
+                commit_count,
+            )
+            return False
+
+        logger.info(
+            "self-test orchestration.simple: PASS (%dms, tasks=%d, commits=%d)",
+            elapsed_ms,
+            len(state.tasks),
+            commit_count,
+        )
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test orchestration.simple: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
 # --- Main Runner ---
 
 

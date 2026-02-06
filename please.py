@@ -59,7 +59,7 @@ def cmd_build(args):
             return result.returncode
 
         print("=== Mypy (epic) ===")
-        result = run(["mypy", str(epic_dir)])
+        result = run(["mypy", str(epic_dir), "--exclude", "selftest_fixtures"])
         if result.returncode != 0:
             return result.returncode
 
@@ -269,7 +269,7 @@ def cmd_mypy(args):
         print(f"epic directory not found: {epic_dir}")
         return 1
 
-    mypy_args = ["mypy", str(epic_dir)]
+    mypy_args = ["mypy", str(epic_dir), "--exclude", "selftest_fixtures"]
 
     if args.strict:
         mypy_args.append("--strict")
