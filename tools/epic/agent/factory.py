@@ -1,8 +1,10 @@
 """Factory for building AgentConfig instances with shared defaults."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
@@ -10,6 +12,9 @@ from .config import AgentConfig
 from .events import AgentEvents
 from .metrics import AgentMetrics
 from .tools import Tools
+
+if TYPE_CHECKING:
+    from ..document_store import DocumentScope, DocumentStore
 
 
 class AgentConfigFactory:
@@ -19,7 +24,7 @@ class AgentConfigFactory:
     produces per-call AgentConfig instances with optional overrides.
 
     Example:
-        from epic.agent import AgentConfigFactory, query
+        from epic.agent import AgentConfigFactory, AgentContext, query
         from epic.schemas import FindingsOutput
 
         factory = AgentConfigFactory(
@@ -27,9 +32,10 @@ class AgentConfigFactory:
             metrics=AgentMetrics(),
             events=AgentEvents(),
         )
+        context = AgentContext(config_factory=factory, document_store=store)
 
         findings = await query(
-            factory,
+            context,
             "Analyze the codebase",
             output_model=FindingsOutput,
         )
@@ -42,7 +48,7 @@ class AgentConfigFactory:
         events: AgentEvents,
         default_model: str | None = None,
         default_permission_mode: str = "bypassPermissions",
-        on_metrics_updated: "Callable[[], None] | None" = None,
+        on_metrics_updated: Callable[[], None] | None = None,
     ):
         """Initialize factory with default configuration.
 
@@ -71,7 +77,7 @@ class AgentConfigFactory:
     def configure_for_state(
         self,
         metrics: AgentMetrics,
-        on_metrics_updated: "Callable[[], None] | None" = None,
+        on_metrics_updated: Callable[[], None] | None = None,
     ) -> None:
         """Configure factory for a specific state.
 
@@ -98,6 +104,8 @@ class AgentConfigFactory:
         model: str | None = None,
         permission_mode: str | None = None,
         tools: Tools = Tools.NONE,
+        doc_scope: DocumentScope | None = None,
+        document_store: DocumentStore | None = None,
     ) -> AgentConfig:
         """Build an AgentConfig with optional overrides applied to defaults.
 
@@ -107,6 +115,8 @@ class AgentConfigFactory:
                    or full model ID.
             permission_mode: Override permission mode
             tools: Tool access flags (default: NONE — no tools)
+            doc_scope: Document access scope from context manager
+            document_store: Document store for document MCP server
 
         Returns:
             Configured AgentConfig ready for query()
@@ -116,5 +126,9 @@ class AgentConfigFactory:
             overrides["model"] = model
         if permission_mode is not None:
             overrides["permission_mode"] = permission_mode
+        if doc_scope is not None:
+            overrides["doc_scope"] = doc_scope
+        if document_store is not None:
+            overrides["document_store"] = document_store
 
         return self._default_config.with_overrides(**overrides)

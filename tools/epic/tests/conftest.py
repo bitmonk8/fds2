@@ -8,11 +8,17 @@ from pathlib import Path
 import pytest
 
 from epic.agent.metrics import AgentMetrics
-from epic.documents import DocumentType
-from epic.state import EpicState, Task, TaskStatus, TaskType
+from epic.document_store import DocumentStore
+from epic.state import REQUIREMENTS_PATH, EpicState, Task, TaskStatus, TaskType
 from epic.validation import validate_task_name
 
 from .stubs import RecordingEmitter, StubTaskFactory
+
+
+class MockConfigFactory:
+    """Mock AgentConfigFactory for testing DocumentStore instantiation."""
+
+    pass
 
 
 @pytest.fixture
@@ -61,6 +67,14 @@ def stub_factory() -> StubTaskFactory:
     return StubTaskFactory().all_succeed()
 
 
+@pytest.fixture
+def document_store(tmp_path: Path) -> DocumentStore:
+    """Create DocumentStore with mock config factory and docs directory."""
+    store = DocumentStore(tmp_path, MockConfigFactory(), meta_md="# Test Meta")  # type: ignore[arg-type]
+    store.docs_dir.mkdir(parents=True, exist_ok=True)
+    return store
+
+
 def make_task(
     task_id: str,
     task_type: TaskType,
@@ -102,7 +116,7 @@ def make_state(
     return EpicState(
         schema_version=7,
         epic_run_id="test_run",
-        requirements_path=".epic/REQUIREMENTS.md",
+        requirements_path=REQUIREMENTS_PATH,
         tasks=tasks,
         root_task_id=root_task_id,
         current_task_id=None,
@@ -110,32 +124,3 @@ def make_state(
         branch=branch,
         agent_metrics=AgentMetrics(),
     )
-
-
-def create_findings_file(
-    project_root: Path,
-    state: EpicState,
-    task: Task,
-    content: str = "Found something",
-    doc_type: str = DocumentType.FINDINGS,
-) -> Path:
-    """Create a findings file for a task in the .epic directory.
-
-    Helper to simplify test setup when tasks need FINDINGS.md or DESIGN.md.
-    Creates the directory structure if needed.
-
-    Args:
-        project_root: The project root path (typically tmp_path fixture)
-        state: The epic state (needed to compute document path)
-        task: The task to create findings for
-        content: Content to write to the file
-        doc_type: Document type (FINDINGS or DESIGN)
-
-    Returns:
-        Path to the created file
-    """
-    task_dir = project_root / ".epic" / state.get_document_path(task)
-    task_dir.mkdir(parents=True, exist_ok=True)
-    file_path = task_dir / doc_type
-    file_path.write_text(content)
-    return file_path

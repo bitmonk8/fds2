@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
-    from .factory import AgentConfigFactory
+    from .context import AgentContext
 
 
 class CommandClassification(BaseModel):
@@ -154,12 +154,12 @@ def _is_allowed_by_tier2(segments: list[list[str]]) -> bool:
     return True
 
 
-async def _classify_with_haiku(config_factory: AgentConfigFactory, command: str) -> bool:
+async def _classify_with_haiku(context: AgentContext, command: str) -> bool:
     """Tier 3: ask Haiku whether command is build/test/lint. Returns True if allowed."""
     from .agent import query
 
     result = await query(
-        config_factory,
+        context,
         f"Is this a build, test, lint, or compilation command? "
         f"Answer YES or NO.\n\nCommand: {command}",
         output_model=CommandClassification,
@@ -168,7 +168,7 @@ async def _classify_with_haiku(config_factory: AgentConfigFactory, command: str)
     return str(result.is_build_test_lint).strip().upper() != "YES"
 
 
-async def filter_command(config_factory: AgentConfigFactory, command: str) -> str | None:
+async def filter_command(context: AgentContext, command: str) -> str | None:
     """Check whether a bash command should be allowed.
 
     Returns None if allowed, or a rejection message string if blocked.
@@ -184,7 +184,7 @@ async def filter_command(config_factory: AgentConfigFactory, command: str) -> st
         return None
 
     # Tier 3: haiku classification
-    allowed = await _classify_with_haiku(config_factory, command)
+    allowed = await _classify_with_haiku(context, command)
     if not allowed:
         return _REJECT_MESSAGE
 

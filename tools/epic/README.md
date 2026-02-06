@@ -34,14 +34,14 @@ Five task types provide different execution behaviors:
 | Task Type | Purpose | Produces | Receives |
 |-----------|---------|----------|----------|
 | **Group** | Container for organizing child tasks | Nothing (never executes) | N/A |
-| **Research** | Iterative discovery via explore-and-integrate loop. Handles both codebase exploration and external research. Uses `discovery_scope` to define what to investigate. | `FINDINGS.md` | Requirements + ancestor docs |
-| **Design** | Synthesize findings into implementation approach + identify knowledge gaps | `DESIGN.md` | Requirements + ancestor docs |
-| **Implementation** | Execute code changes | Git commit + optional `FINDINGS.md` | Requirements + ancestor docs |
-| **Plan** | Determine and modify task tree structure | Task tree modifications | Requirements + ALL docs (global visibility) |
+| **Research** | Iterative discovery via explore-and-integrate loop. Handles both codebase exploration and external research. Uses `discovery_scope` to define what to investigate. | Findings via `record()` | Queried from document collection |
+| **Design** | Synthesize findings into implementation approach + identify knowledge gaps | Design via `record()` | Queried from document collection |
+| **Implementation** | Execute code changes | Git commit + optional findings | Queried from document collection |
+| **Plan** | Determine and modify task tree structure | Task tree modifications | Full document collection |
 
-All tasks receive the requirements document plus all `FINDINGS.md` and `DESIGN.md` from ancestor tasks (see [Visibility Rules](#visibility-rules)).
+All tasks access the centralized document collection in `.epic/docs/` via `DocumentStoreReader.query()` or `DocumentStoreWriter.record()`.
 
-**Exception**: PLAN tasks have global visibility across all `.epic/` documents, enabling them to reason about the entire plan.
+**Exception**: PLAN tasks query the full document collection, enabling them to reason about the entire plan.
 
 ### Model Selection Strategy
 
@@ -107,7 +107,7 @@ The implementation task uses a verify/fix loop with dynamic model selection:
    - Error deduplication: groups similar errors, keeps first 3 per pattern, caps at 50 lines
    - Regression detection: checks if fixes introduced new failures
 6. **Commit phase**: Haiku generates commit message (lightweight)
-7. **Document updates**: Updates ancestor findings documents to reflect implementation reality
+7. **Document updates**: Records findings to update the document collection with implementation reality
 
 **Implementation verification triage**:
 
@@ -125,7 +125,7 @@ A Sonnet triage step selects which reviewers are relevant. Each selected reviewe
 
 Implementation tasks receive filtered context to prevent scope creep:
 - **Structural map**: Shows the task's position in the tree (parent chain with siblings)
-- **Context filtering**: Haiku extracts only task-relevant excerpts from visible documents
+- **Context filtering**: Haiku extracts only task-relevant excerpts from the document collection
 - **Full task identity**: Analysis prompt includes task name, description, and verification criteria
 
 ### Execution Model
@@ -143,7 +143,7 @@ Implementation tasks receive filtered context to prevent scope creep:
 
 **PLAN task triggers**:
 - **Initial startup**: After discovery sequence (Research, Design)
-- **Implementation findings**: When an implementation task produces `FINDINGS.md`
+- **Implementation findings**: When an implementation task records findings
 - **Created by PLAN**: A PLAN task can create child or sibling PLAN tasks
 
 **Discovery sequence rule**: When a PLAN task creates a sequence of consecutive discovery tasks (Research, Design), it must insert a PLAN task immediately after that sequence.
@@ -220,66 +220,53 @@ All epic documents live in `.epic/`:
 ```
 project/
 └── .epic/
-    ├── REQUIREMENTS.md           # From interactive capture
-    ├── local/                    # Gitignored (cache, temp files)
     ├── state.json                # Task tree and execution state
-    └── root/
-        ├── FINDINGS.md           # Root-level findings
-        ├── DESIGN.md             # Root-level design decisions
-        ├── research/             # Task directories use semantic names
-        │   └── FINDINGS.md
-        └── implement-feature/
-            ├── DESIGN.md         # Subtask-specific design
-            └── implement-subcomponent/
-                └── ...           # Further nesting
+    ├── local/                    # Gitignored (cache, temp files)
+    └── docs/                     # Centralized document collection
+        ├── PROJECT.md            # Project overview and document index
+        ├── REQUIREMENTS.md       # From interactive capture
+        ├── CHANGELOG.md          # Append-only mutation log
+        ├── FINDINGS.md           # Accumulated discoveries
+        ├── DESIGN.md             # Design decisions
+        └── ...                   # Additional docs created as needed
 ```
 
-**Why hierarchical**:
-- Prevents context window saturation by scoping information to relevance
-- Enables PLAN tasks to identify which level needs adjustment
-- Parents provide necessary context without overwhelming detail
+**Why centralized**:
+- All tasks see all accumulated knowledge (no cross-lineage visibility gaps)
+- Content organized by topic, not by which task discovered it
+- Haiku librarian handles placement, merging, and restructuring automatically
 
 ### Document Types
 
-| Document | Lifetime | Producer | Purpose |
-|----------|----------|----------|---------|
-| `FINDINGS.md` | Permanent | Research, Implementation | Accumulated findings for task subtree |
-| `DESIGN.md` | Permanent | Design | Accumulated design decisions |
+| Document | Lifetime | Purpose |
+|----------|----------|---------|
+| `PROJECT.md` | Permanent | Project overview and document index |
+| `REQUIREMENTS.md` | Permanent | Project requirements (from interactive capture) |
+| `CHANGELOG.md` | Permanent | Append-only log of all document mutations |
+| `FINDINGS.md` | Permanent | Accumulated discoveries and constraints |
+| `DESIGN.md` | Permanent | Design decisions and approach |
+| Topic-specific | As needed | Created by Haiku when topics warrant separation |
 
 ### Document Lifecycle
 
-Tasks write directly to permanent documents (`FINDINGS.md`, `DESIGN.md`) during execution. There is no staging step — the explore-and-integrate loop updates `FINDINGS.md` in-place as each question is answered.
+Tasks record findings to the centralized document collection via `DocumentStoreWriter.record()`. A Haiku librarian agent manages document placement, merging, and restructuring autonomously.
 
-### Visibility Rules
+### Document Access
 
-**Core rule**: A task sees documents from itself and all ancestors (parent chain to root). Never siblings.
+All tasks access the same centralized document collection in `.epic/docs/`:
+- `DocumentStoreReader`: read-only access via `query()` and `list_documents()`
+- `DocumentStoreWriter`: read+write access, adds `record()` for new content
 
-Implementation in `documents.py:get_visible_documents()`:
-```python
-visible_tasks = [task] + state.get_ancestors(task)
-# Load FINDINGS.md and DESIGN.md from each visible task
-```
+**How it works**: When a task calls `record(content, context)`, the Haiku librarian:
+1. Reads existing documents to understand current structure
+2. Decides where the new content belongs (existing file or new file)
+3. Integrates the content, avoiding duplication
+4. May restructure documents if they grow too large
 
-**Example**: Given this task tree:
-```
-Root (DESIGN)
-├── Research-1 (COMPLETED) → has FINDINGS.md
-├── Research-2 (COMPLETED) → has FINDINGS.md
-└── Subtask-A (DESIGN)
-    ├── Design-A1 (COMPLETED) → has DESIGN.md
-    └── Impl-A1 (RUNNING)
-```
-
-What `Impl-A1` sees:
-- ✓ Own documents (currently empty)
-- ✓ `Subtask-A/DESIGN.md` (parent)
-- ✓ `Root/DESIGN.md` (grandparent, if exists)
-- ✗ `Research-1/FINDINGS.md` (sibling of Subtask-A, not ancestor)
-- ✗ `Research-2/FINDINGS.md` (sibling of Subtask-A, not ancestor)
-
-**Implication**: Research findings must be synthesized into parent Design documents to be visible to implementation tasks. The PLAN task handles this integration.
-
-**Why this constraint**: Siblings may contain contradictory or superseded information. The design phase synthesizes findings into a coherent approach. Implementation tasks need the synthesized design, not raw exploration data.
+**Benefits over per-task documents**:
+- All tasks see all accumulated knowledge (no sibling visibility issues)
+- Content is organized by topic, not by which task discovered it
+- Automatic deduplication and restructuring as the collection grows
 
 ### Task State Machine
 
@@ -316,7 +303,7 @@ All tasks are verified before completion:
    c. Model selected dynamically: Sonnet below error threshold, Opus above
    d. Retry verification (max 20 attempts, max 5 Opus)
 5. On success: Haiku generates commit message
-6. Update ancestor findings documents
+6. Record implementation findings to document collection
 ```
 
 Each verification attempt uses a fresh agent session for objectivity.
@@ -332,9 +319,9 @@ All failures produce information:
 
 **Rollback behavior**:
 - Code changes rolled back on implementation failure
-- `.epic/**/FINDINGS.md` and `.epic/**/DESIGN.md` changes preserved and committed (findings survive failure)
+- `.epic/docs/` document changes preserved and committed (findings survive failure)
 
-**Document accuracy**: Tasks that change or verify reality (implementation, verification) update ancestor findings documents after completion. A Haiku agent identifies and corrects stale information in findings using text-replacement updates. This prevents plans from being based on outdated discoveries.
+**Document accuracy**: Tasks that change or verify reality (implementation, verification) record findings to the document collection after completion. The Haiku librarian identifies stale information and corrects it when new findings supersede old content. This prevents plans from being based on outdated discoveries.
 
 ### Git Integration
 
@@ -343,7 +330,11 @@ All failures produce information:
 ├── local/          # .gitignored
 │   ├── cache/      # Prompt cache, intermediate files
 │   └── temp/       # Temporary artifacts
-├── *.md            # Committed (task documents)
+├── docs/           # Committed (centralized documents)
+│   ├── PROJECT.md
+│   ├── REQUIREMENTS.md
+│   ├── CHANGELOG.md
+│   └── ...
 └── state.json      # Committed (task tree)
 ```
 
@@ -372,7 +363,7 @@ epic --requirements PATH      # Start with pre-existing requirements document
    - **NEGATIVE CASES**: Failure conditions (tests pass but task fails)
    - **ANTI-PATTERNS**: What "technically correct but wrong" looks like
 3. Shows document for approval (yes/no/edit)
-4. Writes approved document to `.epic/REQUIREMENTS.md`
+4. Writes approved document to `.epic/docs/REQUIREMENTS.md`
 
 ### Resuming
 
@@ -405,7 +396,7 @@ The index provides quick navigation to key events in verbose log files.
 epic --selftest          # Test structured output for all models, then exit
 ```
 
-Runs a quick validation of the agent configuration by testing structured output extraction with all three models (haiku, sonnet, opus) in both two-query and single-query modes. Exits with status 0 if all tests pass, 1 if any fail. Results are logged to the session log with per-model timing and token usage.
+Runs a quick validation of the agent configuration by testing structured output extraction with all three models (haiku, sonnet, opus), conversational scenarios, and DocumentStore operations (bootstrap, query). Exits with status 0 if all tests pass, 1 if any fail. Results are logged to the session log with per-model timing and token usage.
 
 Useful for verifying agent configuration changes without running a full epic session.
 
@@ -421,7 +412,7 @@ Start a new epic using an existing requirements document (typically saved from a
 1. Reverts uncommitted changes in the working directory
 2. Switches to `main` branch (if on an `epic/*` branch, deletes it)
 3. Cleans `.epic/` directory (preserves `logs/` and `screenshots/`)
-4. Copies the requirements document to `.epic/REQUIREMENTS.md`
+4. Copies the requirements document to `.epic/docs/REQUIREMENTS.md`
 
 **Document validation**: The requirements document must contain these sections:
 - `# Title` (any H1 heading)
@@ -480,7 +471,7 @@ Epic is configured for the fds2 project:
 - Verification: `please build`, `please lint`, `please test`
 - Branch naming: `epic/<slugified-description>`
 - State location: `.epic/state.json`
-- Requirements document: `.epic/REQUIREMENTS.md`
+- Requirements document: `.epic/docs/REQUIREMENTS.md`
 
 ## Module Structure
 
@@ -490,7 +481,8 @@ tools/epic/
 ├── __main__.py          # Module runner (python -m epic)
 ├── orchestrator.py      # Main execution loop, task coordination
 ├── state.py             # Task tree and state persistence
-├── documents.py         # Document management and visibility
+├── documents.py         # Document cleanup and local directory utilities
+├── document_store.py    # Centralized document collection (S4)
 ├── interactive.py       # Pre-TUI requirements capture
 ├── prompts.py           # Prompt templates for all task types
 ├── event_emitter.py     # Event system interface
@@ -500,6 +492,7 @@ tools/epic/
 │   ├── factory.py       # AgentFactory - creates agent sessions
 │   ├── agent.py         # Agent wrapper with streaming support
 │   ├── config.py        # Agent configuration and options
+│   ├── context.py       # AgentContext - bundles shared dependencies
 │   ├── tools.py         # Tools IntFlag enum and resolution
 │   ├── events.py        # Agent event callbacks for TUI integration
 │   └── metrics.py       # Token usage tracking per model
@@ -511,6 +504,8 @@ tools/epic/
 │   ├── implementation.py # Implementation task (Sonnet/Opus dynamic selection)
 │   ├── verify.py        # Final verification task
 │   └── plan.py          # Plan task (Opus) - task tree management with verification
+├── templates/           # Static templates
+│   └── META.md          # Document librarian guidance for Haiku
 ├── tui/                 # Terminal User Interface
 │   ├── app.py           # Textual application
 │   ├── events.py        # TUI event types
@@ -524,7 +519,9 @@ tools/epic/
 
 **tasks/plan.py**: PLAN task implementation. Invokes Claude Opus to produce plan modifications, verifies via independent Opus review, applies modifications to task tree.
 
-**documents.py**: Creates/reads/writes task documents, enforces visibility rules (task sees self + ancestors only, except PLAN which has global visibility). Provides document update utilities for correcting stale findings.
+**document_store.py**: Manages the centralized document collection via `DocumentStore`, `DocumentStoreReader`, and `DocumentStoreWriter`. A Haiku librarian agent handles document placement, merging, and restructuring autonomously. Exposes `search_project_information` and `record_project_information` MCP tools to task agents.
+
+**documents.py**: Document cleanup utilities and local directory access. Provides `ensure_epic_structure()` and `cleanup_all_documents()`.
 
 **state.py**: Task tree data structures, state serialization, task traversal utilities. Provides structural map generation for scope control.
 
@@ -638,7 +635,7 @@ State file (`state.json`) tracks:
 
 **When do PLAN tasks run?**
 1. After the initial discovery sequence (Research → Design)
-2. When an IMPLEMENTATION task produces `FINDINGS.md`
+2. When an IMPLEMENTATION task records findings
 3. When created by another PLAN task as a child or sibling
 
 **Why depth-first execution?**

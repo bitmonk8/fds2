@@ -7,8 +7,8 @@ from typing import Any, ClassVar
 from pydantic import BaseModel, Field
 
 from ..agent import Tools, query
-from ..documents import DocumentType, read_document, write_document
 from ..prompts import TASK_ROLES
+from .base import format_context_section
 from .discovery_base import DiscoveryTask
 
 # --- Schemas (single-use, co-located) ---
@@ -50,7 +50,7 @@ class DesignTask(DiscoveryTask):
 
     execute_model = "opus"
     verification_model = "opus"
-    document_type = DocumentType.DESIGN
+    document_type = "design"  # Used in error messages only
     task_verb = "Designing"
     document_title = "Design"
     structure_markers = ("## Approach", "# Design")
@@ -72,15 +72,9 @@ class DesignTask(DiscoveryTask):
         """Format structured design output into document content."""
         return result.format_as_document()
 
-    def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
+    def _build_execute_prompt(self, requirements: str, visible_context: str) -> str:
         """Build prompt for design session."""
-        # Use slightly different label for design context
-        docs_section = ""
-        if visible_docs:
-            docs_section = "\n\nVISIBLE FINDINGS AND DESIGNS (from ancestor tasks):\n"
-            for doc_name, doc_content in visible_docs.items():
-                docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
-
+        docs_section = format_context_section(visible_context, "VISIBLE FINDINGS AND DESIGNS")
         requirements_section = self._format_requirements(requirements)
 
         return f"""You are executing a **DESIGN** task.
@@ -158,7 +152,7 @@ VERIFICATION CRITERIA:
         self,
         verification_feedback: str | None,
         requirements: str,
-        visible_docs: dict[str, str],
+        visible_context: str,
     ) -> None:
         """Refine design based on verification feedback.
 
@@ -167,18 +161,13 @@ VERIFICATION CRITERIA:
         """
         self.emitter.activity_update(f"Refining design (attempt {self._refine_count})")
 
-        # Read current design
-        current_design = read_document(self.project_root, self.state, self.task, self.document_type)
+        # Read current design from instance state
+        current_design = getattr(self, "_last_output", None)
         if current_design is None:
             current_design = "(no previous design)"
 
         # Design always uses opus (no escalation needed)
-        docs_section = ""
-        if visible_docs:
-            docs_section = "\n\nVISIBLE FINDINGS AND DESIGNS (from ancestor tasks):\n"
-            for doc_name, doc_content in visible_docs.items():
-                docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
-
+        docs_section = format_context_section(visible_context, "VISIBLE FINDINGS AND DESIGNS")
         requirements_section = self._format_requirements(requirements)
 
         prompt = f"""You are refining a **DESIGN** task that did not pass verification.
@@ -223,14 +212,21 @@ IMPORTANT:
 Begin refined design now."""
 
         result = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="opus",  # Design always uses opus
             output_model=self._get_output_model(),
             tools=Tools.NONE,
         )
 
-        # Emit and write updated design
+        # Emit and record updated design
         self.emitter.structured_output(self._get_output_type(), result.model_dump())
         output_content = self._format_structured_output(result)
-        write_document(self.project_root, self.state, self.task, self.document_type, output_content)
+        self._last_output = output_content
+
+        # Record into DocumentStore
+        writer = self.create_writer()
+        await writer.record(
+            content=output_content,
+            context=f"Refined design for task: {self.task.description}",
+        )

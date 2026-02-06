@@ -8,17 +8,13 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from .agent import AgentConfigFactory
-from .documents import (
-    DocumentType,
-    cleanup_all_documents,
-    ensure_epic_gitignore,
-    has_documents,
-    read_document,
-    write_document,
-)
+if TYPE_CHECKING:
+    from .document_store import DocumentStore
+
+from .agent import AgentContext
+from .documents import cleanup_all_documents
 from .event_emitter import EventEmitter
 from .git_utils import async_git_stage_and_commit
 from .logging_emitter import LoggingEmitter
@@ -81,7 +77,7 @@ class TaskFactory(Protocol):
         state: EpicState,
         task: Task,
         project_root: Path,
-        config_factory: AgentConfigFactory,
+        context: AgentContext,
         emitter: EventEmitter,
     ) -> BaseTask: ...
 
@@ -90,20 +86,20 @@ def default_task_factory(
     state: EpicState,
     task: Task,
     project_root: Path,
-    config_factory: AgentConfigFactory,
+    context: AgentContext,
     emitter: EventEmitter,
 ) -> BaseTask:
     """Default factory - creates real task instances."""
     if task.type == TaskType.RESEARCH:
-        return ResearchTask(state, task, project_root, config_factory, emitter)
+        return ResearchTask(state, task, project_root, context, emitter)
     elif task.type == TaskType.DESIGN:
-        return DesignTask(state, task, project_root, config_factory, emitter)
+        return DesignTask(state, task, project_root, context, emitter)
     elif task.type == TaskType.IMPLEMENTATION:
-        return ImplementationTask(state, task, project_root, config_factory, emitter)
+        return ImplementationTask(state, task, project_root, context, emitter)
     elif task.type == TaskType.PLAN:
-        return PlanTask(state, task, project_root, config_factory, emitter)
+        return PlanTask(state, task, project_root, context, emitter)
     elif task.type == TaskType.VERIFY:
-        return VerifyTask(state, task, project_root, config_factory, emitter)
+        return VerifyTask(state, task, project_root, context, emitter)
     else:
         raise OrchestratorError(f"Unknown task type: {task.type}")
 
@@ -116,7 +112,7 @@ class Orchestrator:
         project_root: Path,
         user_input_fn: Callable[[str], str],
         user_output_fn: Callable[[str], None],
-        config_factory: AgentConfigFactory,
+        context: AgentContext,
         emitter: EventEmitter | None = None,
         task_factory: TaskFactory | None = None,
     ):
@@ -126,17 +122,22 @@ class Orchestrator:
             project_root: Project working directory
             user_input_fn: Callback for getting user input
             user_output_fn: Callback for showing output to user
-            config_factory: Factory for creating agents (singleton from main())
+            context: Agent context with config_factory and document_store
             emitter: Event emitter for TUI/logging
             task_factory: Optional custom task factory (for testing)
         """
         self.project_root = project_root
         self.user_input_fn = user_input_fn
         self.user_output_fn = user_output_fn
-        self.config_factory = config_factory
+        self.context = context
         self.emitter = emitter or LoggingEmitter()
         self._task_factory = task_factory or default_task_factory
         self._environment_verified = False
+
+    @property
+    def _document_store(self) -> DocumentStore:
+        """Get DocumentStore from the context."""
+        return self.context.document_store
 
     def _verify_environment(self) -> None:
         """Verify required dependencies are available before execution."""
@@ -201,6 +202,11 @@ class Orchestrator:
                 "Run interactive capture first."
             )
 
+        # Bootstrap document collection from requirements
+        store = self._document_store
+        requirements_content = requirements_file.read_text(encoding="utf-8")
+        await store.bootstrap(requirements_content)
+
         # Setup: check clean working directory, create branch
         self.emitter.activity_update("Checking for uncommitted changes...")
         if has_uncommitted_changes(self.project_root, self.emitter):
@@ -211,7 +217,7 @@ class Orchestrator:
         # Branch naming uses the shared factory (metrics accumulate automatically)
         self.emitter.activity_update("Creating branch...")
         branch_name = await suggest_branch_name(
-            problem_description or "epic", self.config_factory, self.emitter
+            problem_description or "epic", self.context, self.emitter
         )
         create_branch(branch_name, self.project_root, self.emitter)
         # Emit branch immediately so TUI shows it while problem summary generates
@@ -220,20 +226,18 @@ class Orchestrator:
         # Generate short problem summary for TUI display
         self.emitter.activity_update("Summarizing problem...")
         problem_summary = await summarize_problem_for_display(
-            problem_description or "Epic task", self.config_factory, self.emitter
+            problem_description or "Epic task", self.context, self.emitter
         )
 
-        # Ensure .epic/.gitignore exists
-        ensure_epic_gitignore(self.project_root)
-
         # Initialize the state with task tree and branch
+        # (.epic/ structure already initialized by ensure_epic_structure in epic.py)
         # State was created in main() with placeholders, now we populate it
         self._initialize_state(state, problem_description or "Epic task", branch_name)
 
         # Configure factory for state persistence
         # state.agent_metrics IS factory.metrics (same object), so no data is lost
         # The callback enables real-time persistence after each agent query
-        self.config_factory.configure_for_state(
+        self.context.config_factory.configure_for_state(
             state.agent_metrics,
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
@@ -255,7 +259,7 @@ class Orchestrator:
         # Configure factory to use state's persisted metrics
         # This replaces the fresh metrics from main() with the restored metrics
         # Callback enables real-time persistence after each agent query
-        self.config_factory.configure_for_state(
+        self.context.config_factory.configure_for_state(
             state.agent_metrics,
             on_metrics_updated=lambda: save_state(state, self.project_root),
         )
@@ -267,7 +271,7 @@ class Orchestrator:
         # Generate short problem summary for TUI display
         self.emitter.activity_update("Resuming...")
         problem_summary = await summarize_problem_for_display(
-            problem_desc, self.config_factory, self.emitter
+            problem_desc, self.context, self.emitter
         )
 
         # Hydrate TUI with existing state before resuming
@@ -488,12 +492,12 @@ class Orchestrator:
                                 "split it, add prerequisites, or redesign the approach. "
                                 "Do not re-emit the same task unchanged.\n"
                             )
-                            write_document(
-                                self.project_root,
-                                state,
-                                task,
-                                DocumentType.FINDINGS,
-                                findings_content,
+                            from .document_store import DocumentStoreWriter
+
+                            writer = DocumentStoreWriter(self._document_store, task.id)
+                            await writer.record(
+                                content=findings_content,
+                                context=f"Task {task.id} exceeded planner scope estimates: {task.description}",
                             )
                             task.documents_produced = True
                             save_state(state, self.project_root)
@@ -512,8 +516,12 @@ class Orchestrator:
                     task.update_timestamp()
                     save_state(state, self.project_root)
 
-                    # Commit task state (findings preserved)
-                    await self._commit_task_state(state, task, success=True)
+                    # Run document maintenance (PLAN tasks only)
+                    if task.type == TaskType.PLAN:
+                        from .document_store import DocumentStoreWriter
+
+                        writer = DocumentStoreWriter(self._document_store, task.id)
+                        await writer.maintain()
 
                     # Complete any GROUP tasks whose children are all done
                     completed_groups = state.complete_finished_group_tasks()
@@ -546,6 +554,9 @@ class Orchestrator:
                                 f"Task {task.id} produced observation-only discoveries, "
                                 "replan suppressed",
                             )
+
+                    # Commit task state and documents (after maintain and replan)
+                    await self._commit_task_state(state, task, success=True)
 
                     # Clear phase tracking
                     state.current_execution = None
@@ -644,9 +655,7 @@ class Orchestrator:
 
     def _create_task_instance(self, state: EpicState, task: Task) -> BaseTask:
         """Create appropriate task instance based on task type."""
-        if self.config_factory is None:
-            raise OrchestratorError("config_factory not initialized - run() or resume() not called")
-        return self._task_factory(state, task, self.project_root, self.config_factory, self.emitter)
+        return self._task_factory(state, task, self.project_root, self.context, self.emitter)
 
     def _create_plan_sibling(
         self, state: EpicState, trigger_task: Task, trigger_reason: str
@@ -829,7 +838,7 @@ class Orchestrator:
             )
 
         # Retry without findings first (transient failures)
-        has_findings = has_documents(self.project_root, state, failed_task)
+        has_findings = failed_task.documents_produced
         if not has_findings:
             failed_task.retry_count += 1
             if failed_task.retry_count < MAX_TASK_RETRY:
@@ -854,7 +863,9 @@ class Orchestrator:
         # Always create PLAN task for recovery (planner decides strategy)
         self.emitter.replan_started(failed_task.id, "task failure")
 
-        # Write failure details as findings so they're visible to the PLAN task
+        # Write failure details as findings so they're queryable by the PLAN task
+        from .document_store import DocumentStoreWriter
+
         if not has_findings:
             failure_content = f"""# Task Failure Report
 
@@ -869,12 +880,10 @@ class Orchestrator:
 ## Retry History
 Failed {failed_task.retry_count} time(s) without producing findings.
 """
-            write_document(
-                self.project_root,
-                state,
-                failed_task,
-                DocumentType.FINDINGS,
-                failure_content,
+            writer = DocumentStoreWriter(self._document_store, failed_task.id)
+            await writer.record(
+                content=failure_content,
+                context=f"Task {failed_task.id} ({failed_task.name}) failed: {error_message}",
             )
             failed_task.documents_produced = True
         else:
@@ -885,24 +894,11 @@ Failed {failed_task.retry_count} time(s) without producing findings.
 - Error: {error_message}
 - Retry count: {failed_task.retry_count}
 """
-            existing = read_document(self.project_root, state, failed_task, DocumentType.FINDINGS)
-            if existing is not None:
-                write_document(
-                    self.project_root,
-                    state,
-                    failed_task,
-                    DocumentType.FINDINGS,
-                    existing + failure_context,
-                )
-            else:
-                # Write failure context as FINDINGS
-                write_document(
-                    self.project_root,
-                    state,
-                    failed_task,
-                    DocumentType.FINDINGS,
-                    failure_context,
-                )
+            writer = DocumentStoreWriter(self._document_store, failed_task.id)
+            await writer.record(
+                content=failure_context,
+                context=f"Task {failed_task.id} ({failed_task.name}) failed: {error_message}",
+            )
 
         plan_task = self._create_plan_sibling(state, failed_task, "task failure")
 

@@ -4,6 +4,7 @@
 - **Session index**: `.epic/local/logs/20260202_224709_e08f7f09.index.md`
 - **Session 1 analysis**: `EPIC_SESSION_ANALYSIS3.md`
 - **Rate limit analysis**: [`EPIC_RATE_LIMIT.md`](EPIC_RATE_LIMIT.md)
+- **Centralized findings proposal**: [`EPIC_CENTRALIZED_DOCUMENTS.md`](EPIC_CENTRALIZED_DOCUMENTS.md)
 
 ## Purpose
 
@@ -201,49 +202,7 @@ The result: each replan cycle, the planner sees error details buried in document
 
 #### Proposed Fixes
 
-**S4: Single central FINDINGS document** *(structural change)*
-
-Replace per-task FINDINGS documents with one project-level `.epic/FINDINGS.md`. All task types (not just failed implementations) can contribute findings. The planner sees all findings naturally without hunting through `findings_{task_id}` entries scattered across the task tree.
-
-**What changes:**
-
-1. **New document path**: `.epic/FINDINGS.md` at the epic root, not per-task directories. A single `read_document` / `write_document` target.
-
-2. **All tasks can contribute**: Any task type (implementation, plan, research, review, verification) that discovers something writes to the central document. Current write sites (orchestrator scope-exceeded at `orchestrator.py:491`, orchestrator failure at `orchestrator.py:872`, implementation discoveries at `implementation.py:1147`) are expanded to include all task types.
-
-3. **Document lifecycle — not append-only**: An append-only design causes unbounded growth and stale/incorrect findings accumulating over time. Tasks need three operations on FINDINGS.md:
-
-   - **Add**: Record new discoveries (timestamped, task-attributed).
-   - **Update**: Correct or supersede earlier findings when new information contradicts them. Example: task 1 records "circular dependency between A.h and B.h is blocking"; task 5 resolves it — the finding should be marked resolved, not left as an open blocker.
-   - **Prune**: Remove findings that are no longer relevant to remaining tasks. As the project evolves and requirements are completed, findings related to completed work become noise. Some periodic step (likely during planning or at task completion) must evaluate remaining findings against the remaining task tree and remove irrelevant entries.
-
-   This makes each task responsible not just for contributing new findings but for maintaining the document's accuracy. The document should reflect current project reality, not be a historical log.
-
-4. **Remove Phase 5B integration machinery**: `_try_integrate_into_parent()` and `_integrate_findings()` in `base.py:215–293` become unnecessary — there is no parent document to integrate into, just one document everyone writes to directly. This also eliminates the Haiku extraction call that integration currently requires (which is itself subject to N3's `StructuredOutput` fragility).
-
-5. **Simplify document visibility**: `get_global_documents()` and `get_visible_documents()` no longer need to iterate all tasks collecting per-task findings. The planner reads one file. Other task types that need findings context also read the same file.
-
-6. **Planner context shrinks**: `plan.py:_build_context` passes one `findings` entry in the `documents` dict instead of N `findings_{task_id}` entries. The planner receives one coherent chronological document instead of scattered fragments.
-
-**How this fixes N4's gaps:**
-
-- **Gap 1 (trigger context is minimal)**: The planner no longer needs the trigger to point at the right findings — all findings are in one place, already visible.
-- **Gap 3 (no cross-attempt history)**: The document accumulates chronologically. Three failed attempts at MAX_PAGESIZE appear as three consecutive sections with the same `C2065` error. The pattern is self-evident without instructions.
-- **Gap 2 (no error analysis instructions)**: Largely addressed by data format. If a small prompt nudge is still wanted, it's 2–3 lines ("review FINDINGS.md for recurring errors before proposing the same approach"), not a 20-line protocol competing for attention in an already 274-line planner prompt.
-
-**Complexity and risk (revised assessment):**
-
-- **Complexity**: Higher than initially estimated. The append-only version (~80 lines) is straightforward but insufficient. The full lifecycle version requires:
-  - Write/update/prune operations on a shared document (~80 lines for the basic read/write plumbing)
-  - Judgment logic for tasks to decide what to update or prune — this is the hard part. Tasks need context about the remaining task tree and must distinguish "stale" from "still applicable." This is either prompt-driven (unreliable, hard to tune) or requires structured finding entries with metadata (requirement linkage, status flags) that tasks can evaluate mechanically.
-  - A prune trigger — when does pruning happen? Every task completion? Only during planning? A separate maintenance step? Each choice has tradeoffs.
-  - Phase 5B removal (net reduction, but requires verifying no other code depends on the integration path)
-
-- **Risk**: Medium. The centralization itself is low-risk (sequential execution, no concurrency). The lifecycle management is the risk surface: an overly aggressive prune step could delete findings that are still relevant; an LLM-driven update step could corrupt or misinterpret earlier findings; a too-conservative approach collapses back to append-only growth. Getting the update/prune judgment right is a design problem that may require iteration.
-
-- **Likelihood of success**: The centralization (making findings visible) is high confidence. The lifecycle management (keeping findings accurate and lean) is uncertain — it depends on whether tasks can reliably judge relevance, which is itself an LLM reliability question.
-
-**Suggested approach**: Implement centralization first (all tasks write to one document, Phase 5B removal). Observe growth patterns in a QA session. Then design the update/prune mechanism based on real data about how fast findings accumulate and how quickly they become stale. Trying to design the full lifecycle up front risks over-engineering for a growth pattern that may not materialize, or under-engineering for one that does.
+**S4: Single central FINDINGS document** *(structural change)* — detailed in [`EPIC_CENTRALIZED_DOCUMENTS.md`](EPIC_CENTRALIZED_DOCUMENTS.md)
 
 **S5: Enrich trigger context with failure description** *(minimal code change)* — **IMPLEMENTED**
 
@@ -327,7 +286,7 @@ Two prior fix attempts (`b86fd3f`, `6e6c24f`) failed silently. Both used `os.rem
 | N1 | Rate limit not detected | Yes | Yes (S1 in external doc) | [`EPIC_RATE_LIMIT.md`](EPIC_RATE_LIMIT.md) |
 | N2 | Scope tracker false positives | Yes (state.json churn included in unfiltered `git diff`) | Yes (S2: pathspec filter) | See N2 above |
 | N3 | Structured extraction fragility | Yes (`output_format` / `StructuredOutput` unreliable) | Yes — S3 implemented | See N3 above |
-| N4 | Planner ignores findings and repeats failed approaches | Yes (minimal trigger context, no error analysis instructions, no cross-attempt history) | Yes — S5 implemented, S4 proposed | See N4 above |
+| N4 | Planner ignores findings and repeats failed approaches | Yes (minimal trigger context, no error analysis instructions, no cross-attempt history) | Yes — S5 implemented, S4 proposed | See N4 above, [`EPIC_CENTRALIZED_DOCUMENTS.md`](EPIC_CENTRALIZED_DOCUMENTS.md) |
 | N5 | Memoryless internal fix loop | Yes (each fix attempt is a fresh agent call with no history) | Yes — S6 implemented | See N5 above |
 | N6 | `nul` file not cleaned up | Yes | Fixed — `43d3ae6` on main | See N6 above |
 

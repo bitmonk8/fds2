@@ -15,8 +15,10 @@ import asyncio
 import json
 import time
 import traceback
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, NoReturn, TypeVar
+from pathlib import Path
+from typing import Any, NoReturn, TypeVar
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -34,15 +36,20 @@ from claude_agent_sdk import (
 from pydantic import BaseModel
 
 from ..cleanup import async_cleanup_artifacts
+from ..document_store import DocumentScope, DocumentStoreWriter
 from .command_filter import filter_command
 from .config import AgentConfig
+from .context import AgentContext
 from .rate_limit import query_with_rate_limit_handling
-from .tools import Tools, resolve_mcp_servers, resolve_tools
+from .tools import (
+    DOCUMENT_RECORD_TOOL,
+    DOCUMENT_SEARCH_TOOL,
+    Tools,
+    resolve_mcp_servers,
+    resolve_tools,
+)
 
 T = TypeVar("T", bound=BaseModel)
-
-if TYPE_CHECKING:
-    from .factory import AgentConfigFactory
 
 
 class AgentFatalError(Exception):
@@ -69,20 +76,29 @@ class QueryMetrics:
         }
 
 
-# Custom tool names for structured output capture (S3: replaces two-query extraction)
+# Type alias for can_use_tool callbacks
+_ToolFilterCallback = Callable[
+    [str, dict[str, Any], Any],
+    Awaitable[PermissionResultAllow | PermissionResultDeny],
+]
+
+# Custom tool names for structured output capture
 _SUBMIT_SERVER_NAME = "output"
 _SUBMIT_TOOL_NAME = "submit_result"
 _SUBMIT_TOOL_QUALIFIED = f"mcp__{_SUBMIT_SERVER_NAME}__{_SUBMIT_TOOL_NAME}"
 
 
 async def query(
-    config_factory: "AgentConfigFactory",
+    context: AgentContext,
     prompt: str,
     *,
     output_model: type[T],
-    model: str | None = None,
+    model: str,
     permission_mode: str | None = None,
     tools: Tools = Tools.NONE,
+    doc_scope: DocumentScope | None = None,
+    can_use_tool: _ToolFilterCallback | None = None,
+    block_epic_folder: bool = True,
 ) -> T:
     """Send a one-shot query and receive a validated Pydantic model instance.
 
@@ -93,14 +109,20 @@ async def query(
     before returning.
 
     Args:
-        config_factory: Factory holding shared defaults (project root, metrics, events)
+        context: Agent context with config_factory and document_store
         prompt: The message to send to Claude
         output_model: Pydantic model class for structured output (required).
-        model: Override default model. Accepts shorthand ("sonnet", "opus", "haiku")
+        model: Model to use. Accepts shorthand ("sonnet", "opus", "haiku")
                or full model ID.
         permission_mode: Override permission mode
         tools: Tool access flags (default: NONE — no tools).
                MCP servers are auto-configured based on flags (e.g., WEB adds Perplexity).
+        doc_scope: Document access scope from context manager. DocumentStoreReader
+               adds search tool only. DocumentStoreWriter adds both search and record.
+        can_use_tool: Custom tool filter callback. Composed with other filters.
+        block_epic_folder: When True (default), deny Read/Write/Edit on .epic/
+               paths (except .epic/local/). DocumentStore passes False and provides
+               its own scoped filter.
 
     Returns:
         Validated Pydantic model instance
@@ -111,14 +133,49 @@ async def query(
         RuntimeError: If tool capture and fallback both fail
         AgentFatalError: On fatal errors
     """
-    config = config_factory.create_config(
+    config = context.config_factory.create_config(
         output_model=output_model,
         model=model,
         permission_mode=permission_mode,
         tools=tools,
+        doc_scope=doc_scope,
+        document_store=context.document_store,
     )
+
+    filters: list[_ToolFilterCallback] = []
+
+    if block_epic_folder:
+        # Block Read/Write/Edit/Glob/Grep on .epic/ (except .epic/local/)
+        epic_dir = str((config.project_root / ".epic").resolve())
+        local_dir = str((config.project_root / ".epic" / "local").resolve())
+
+        async def _epic_dir_filter(
+            tool_name: str, tool_input: dict[str, Any], _context: Any
+        ) -> PermissionResultAllow | PermissionResultDeny:
+            if tool_name not in ("Read", "Write", "Edit", "Glob", "Grep"):
+                return PermissionResultAllow()
+            path = tool_input.get("file_path", "") or tool_input.get("path", "")
+            if not path:
+                return PermissionResultAllow()
+            resolved = str(Path(path).resolve())
+            if resolved.startswith(epic_dir) and not resolved.startswith(local_dir):
+                return PermissionResultDeny(
+                    message="Use record_project_information or search_project_information tools instead."
+                )
+            return PermissionResultAllow()
+
+        filters.append(_epic_dir_filter)
+
+    if can_use_tool is not None:
+        filters.append(can_use_tool)
+
     if config.tools & Tools.EXECUTE:
-        config = config.with_overrides(can_use_tool=_make_command_filter(config_factory))
+        filters.append(_make_command_filter(context))
+
+    if filters:
+        effective_filter = _compose_filters(*filters)
+        config = config.with_overrides(can_use_tool=effective_filter)
+
     raw = await _query_impl(config, prompt)
     return output_model.model_validate(raw)
 
@@ -128,7 +185,7 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
 
     The primary model receives a custom submit_result tool whose input schema
     matches the required output format. The model calls this tool as part of
-    its response, eliminating the separate Haiku extraction step (S3).
+    its response, eliminating a separate extraction step.
     """
     if not config.output_model:
         raise ValueError("Agent requires output_model. All agents use structured output.")
@@ -171,21 +228,36 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
                 )
 
 
-def _make_command_filter(config_factory: "AgentConfigFactory") -> Any:
+def _make_command_filter(context: AgentContext) -> Any:
     """Create a can_use_tool callback that blocks build/test/lint bash commands."""
 
     async def _can_use_tool(
-        tool_name: str, tool_input: dict[str, Any], _context: Any
+        tool_name: str, tool_input: dict[str, Any], _ctx: Any
     ) -> PermissionResultAllow | PermissionResultDeny:
         if tool_name != "Bash":
             return PermissionResultAllow()
         command = tool_input.get("command", "")
-        rejection = await filter_command(config_factory, command)
+        rejection = await filter_command(context, command)
         if rejection:
             return PermissionResultDeny(message=rejection)
         return PermissionResultAllow()
 
     return _can_use_tool
+
+
+def _compose_filters(*filters: _ToolFilterCallback) -> _ToolFilterCallback:
+    """Compose multiple can_use_tool filters. All must allow for the tool to proceed."""
+
+    async def _composed(
+        tool_name: str, tool_input: dict[str, Any], context: Any
+    ) -> PermissionResultAllow | PermissionResultDeny:
+        for f in filters:
+            result = await f(tool_name, tool_input, context)
+            if isinstance(result, PermissionResultDeny):
+                return result
+        return PermissionResultAllow()
+
+    return _composed
 
 
 async def _connect(config: AgentConfig) -> ClaudeSDKClient:
@@ -207,6 +279,18 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     # Resolve Tools flags to SDK parameters
     resolved_tools = resolve_tools(config.tools)
     mcp_servers = resolve_mcp_servers(config.tools) or {}
+
+    # Add document tools based on doc_scope (DocumentStoreReader or DocumentStoreWriter)
+    if config.doc_scope is not None:
+        from ..document_store import create_document_tool_server
+
+        mcp_servers["documents"] = create_document_tool_server(config.doc_scope)
+
+        # Add document tool names to allowed tools
+        if resolved_tools is not None:
+            resolved_tools.append(DOCUMENT_SEARCH_TOOL)
+            if isinstance(config.doc_scope, DocumentStoreWriter):
+                resolved_tools.append(DOCUMENT_RECORD_TOOL)
 
     # Add submit_result tool for structured output capture (S3)
     if config.output_model:
@@ -248,8 +332,7 @@ def _create_submit_tool_server(model_cls: type[BaseModel]) -> Any:
     """Create an in-process MCP server with a submit_result tool.
 
     The tool's input schema matches the Pydantic model's JSON schema, so
-    the primary model calls it directly with structured data. This replaces
-    the two-query Haiku extraction mechanism (S3).
+    the primary model calls it directly with structured data.
     """
     schema = model_cls.model_json_schema()
 
@@ -294,8 +377,7 @@ async def _execute_with_metrics_tool_capture(
 
     duration_ms = int((time.time() - start_time) * 1000)
 
-    if config.model is None:
-        raise RuntimeError("Cannot record metrics: model not specified in agent config")
+    assert config.model is not None, "model must be set (query() requires it)"
     _record_metrics(config, config.model, metrics)
 
     config.events.log_message(
@@ -323,8 +405,7 @@ def _handle_fatal_error(config: AgentConfig, error: Exception, start_time: float
     duration_ms = int((time.time() - start_time) * 1000)
     config.events.log_message("ERROR", f"Fatal agent error: {error}")
 
-    if config.model is None:
-        raise RuntimeError("Cannot record metrics: model not specified in agent config")
+    assert config.model is not None, "model must be set (query() requires it)"
 
     config.metrics.record_invocation(
         model=config.model,

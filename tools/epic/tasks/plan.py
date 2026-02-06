@@ -17,7 +17,7 @@ Output format:
 
 Trigger sources:
 - Initial startup (after discovery sequence: RESEARCH, DESIGN)
-- After IMPLEMENTATION produces FINDINGS.md
+- After IMPLEMENTATION records findings
 - After task failure with findings
 - Created by another PLAN task
 """
@@ -34,7 +34,6 @@ from typing import Any, ClassVar, Literal
 from pydantic import BaseModel, Field
 
 from ..agent import Tools, query
-from ..documents import get_global_documents
 from ..prompts import TASK_ROLES
 from ..schemas import VerificationResult
 from ..state import Task, TaskStatus, TaskType
@@ -176,9 +175,9 @@ Task Types:
 - GROUP: Container for organizing child tasks (never executes directly).
 - RESEARCH: Gather information from the codebase and/or external sources. Has access to
   codebase tools (Read, Glob, Grep) and web tools (WebSearch, Perplexity). Uses
-  discovery_scope field to define what to investigate. Produces FINDINGS.md.
-- DESIGN: Synthesize findings into approach. Produces DESIGN.md.
-- IMPLEMENTATION: Code changes. May produce FINDINGS.md on discoveries.
+  discovery_scope field to define what to investigate. Records findings to DocumentStore.
+- DESIGN: Synthesize findings into approach. Records design to DocumentStore.
+- IMPLEMENTATION: Code changes. May record discoveries to DocumentStore.
 - PLAN: Planning task (this task type). Produces task tree structure.
 - VERIFY: Verification task. Runs build/lint/test and checks specific conditions.
   Produces verification report. Use for intermediate checkpoints.
@@ -753,7 +752,7 @@ class PlanTask(BaseTask):
                 )
 
             # Build context for planner
-            context = self._build_context()
+            context = await self._build_context()
 
             # Track current phase indices (start with initial phases 0, 1, 2)
             planning_idx = 0
@@ -828,6 +827,9 @@ class PlanTask(BaseTask):
                     # Store as dict for serialization compatibility
                     self.task.replan_history.append(plan_output.model_dump())
 
+                    # Record plan into DocumentStore
+                    await self._record_plan_outcome(plan_output)
+
                     return TaskExecutionResult(
                         success=True,
                         status=TaskStatus.COMPLETED,
@@ -883,12 +885,12 @@ class PlanTask(BaseTask):
             self.emitter.activity_update("Verifying plan...")
 
             # Build verification prompt
-            context = self._build_context()
+            context = await self._build_context()
             prompt = self._build_verification_prompt(plan_output, context)
 
             # Independent Opus review with structured output (no tools - pure reasoning)
             verification = await query(
-                self.config_factory,
+                self.context,
                 prompt,
                 model="opus",
                 tools=Tools.NONE,
@@ -971,7 +973,7 @@ class PlanTask(BaseTask):
 
             # Use opus for granularity check - needs reasoning about coupling
             check_result = await query(
-                self.config_factory,
+                self.context,
                 prompt,
                 model="opus",
                 tools=Tools.NONE,
@@ -987,13 +989,13 @@ class PlanTask(BaseTask):
             self.emitter.log_message("WARNING", f"Granularity check error: {e}")
             return True, None
 
-    def get_visible_context(self) -> dict[str, str]:
-        """Override: PLAN tasks have global visibility across .epic/.
-
-        Unlike other tasks that only see ancestors, PLAN tasks can see
-        all documents to reason about the entire plan.
-        """
-        return get_global_documents(self.state, self.project_root)
+    async def get_visible_context(self) -> str:
+        """Override: PLAN tasks have global visibility via DocumentStoreReader."""
+        reader = self.create_reader()
+        return await reader.query(
+            context=f"Planning task: {self.task.description}\n"
+            f"Need full project context for planning decisions."
+        )
 
     def _get_trigger_task(self) -> Task | None:
         """Get the task that triggered this PLAN task (previous sibling)."""
@@ -1007,10 +1009,10 @@ class PlanTask(BaseTask):
             return self.state.tasks.get(prev_sibling_id)
         return None
 
-    def _build_context(self) -> dict[str, Any]:
+    async def _build_context(self) -> dict[str, Any]:
         """Build context for planner invocation."""
         # Get all visible documents (global for PLAN)
-        documents = self.get_visible_context()
+        documents = await self.get_visible_context()
 
         # Get task tree structure
         task_tree = self._serialize_task_tree()
@@ -1060,6 +1062,29 @@ class PlanTask(BaseTask):
             "plan_task_description": self.task.description,
         }
 
+    async def _record_plan_outcome(self, plan_output: PlannerOutput) -> None:
+        """Record the resulting plan into the DocumentStore."""
+        # Build a readable summary of the plan
+        lines = [
+            f"## Plan: {self.task.description}",
+            "",
+            f"**Assessment:** {plan_output.assessment}",
+            f"**Rationale:** {plan_output.rationale}",
+            "",
+            "### Planned Tasks",
+        ]
+        for child in plan_output.planned_children:
+            lines.append(f"- **{child.name}** ({child.type}): {child.description}")
+
+        try:
+            writer = self.create_writer()
+            await writer.record(
+                content="\n".join(lines),
+                context=f"Plan produced by planning task: {self.task.description}",
+            )
+        except Exception as e:
+            self.emitter.log_message("WARNING", f"Post-plan record failed (non-fatal): {e}")
+
     def _serialize_task_tree(self) -> dict[str, Any]:
         """Serialize task tree for planner context."""
 
@@ -1084,45 +1109,43 @@ class PlanTask(BaseTask):
 
         # No tools - PLAN tasks reason over provided context only
         return await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="opus",
             output_model=PlannerOutput,
             tools=Tools.NONE,
         )
 
-    def _extract_knowledge_gaps(self, documents: dict[str, str]) -> list[str]:
-        """Extract knowledge gaps from design documents.
+    def _extract_knowledge_gaps_from_text(self, text: str) -> list[str]:
+        """Extract knowledge gaps from document text (DocumentStore string path).
 
-        Parses "## Knowledge Gaps" sections so the planner can address them
-        with targeted RESEARCH tasks before IMPLEMENTATION.
+        Parses "## Knowledge Gaps" sections from pre-formatted context text.
         """
         gaps: list[str] = []
-        for doc_key, doc_content in documents.items():
-            if "## Knowledge Gaps" not in doc_content:
+        if "Knowledge Gaps" not in text:
+            return gaps
+        in_section = False
+        for line in text.splitlines():
+            if line.strip() == "## Knowledge Gaps" or line.strip().endswith("> Knowledge Gaps"):
+                in_section = True
                 continue
-            in_section = False
-            for line in doc_content.splitlines():
-                if line.strip() == "## Knowledge Gaps":
-                    in_section = True
+            if in_section:
+                if line.startswith("## ") or line.startswith("[from "):
+                    in_section = False
                     continue
-                if in_section:
-                    if line.startswith("## "):
-                        break
-                    stripped = line.strip()
-                    if stripped.startswith("- "):
-                        gaps.append(f"{stripped} (from {doc_key})")
+                stripped = line.strip()
+                if stripped.startswith("- "):
+                    gaps.append(stripped)
         return gaps
 
     def _build_planner_prompt(self, context: dict[str, Any]) -> str:
         """Build prompt for planner agent using template from prompts.py."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
 
-        docs_str = ""
-        for doc_key, doc_content in context["documents"].items():
-            docs_str += f"\n## {doc_key}\n{doc_content}\n"
+        documents = context["documents"]
+        docs_str = documents
+        knowledge_gaps = self._extract_knowledge_gaps_from_text(documents)
 
-        knowledge_gaps = self._extract_knowledge_gaps(context["documents"])
         if knowledge_gaps:
             docs_str += "\n## KNOWLEDGE GAPS FROM DESIGN DOCUMENTS\n"
             docs_str += (
@@ -1183,15 +1206,11 @@ Please address the issues noted above in your new plan."""
         task_tree_str = json.dumps(context["task_tree"], indent=2)
         plan_str = plan_output.model_dump_json(indent=2)
 
-        docs_str = ""
-        for doc_key, doc_content in context["documents"].items():
-            docs_str += f"\n## {doc_key}\n{doc_content}\n"
-
         return PLAN_VERIFICATION.format(
             requirements=context["requirements"],
             task_tree=task_tree_str,
             plan=plan_str,
-            documents=docs_str,
+            documents=context["documents"],
         )
 
     def _structural_validate(self, plan_output: PlannerOutput) -> str | None:

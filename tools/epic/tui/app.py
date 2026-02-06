@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from textual.app import App, ComposeResult
 
 if TYPE_CHECKING:
-    from ..agent import AgentConfigFactory
+    from ..agent import AgentContext
     from ..logging_emitter import LoggingEmitter
     from ..state import EpicState
 from textual.binding import Binding
@@ -101,12 +101,12 @@ class EpicApp(App):
         self,
         project_root: Path,
         task_id: str,
+        state: EpicState,
+        context: AgentContext,
+        log_emitter: LoggingEmitter,
         problem_description: str | None = None,
         is_resume: bool = False,
-        state: EpicState | None = None,
         requirements_doc_path: str | None = None,
-        config_factory: AgentConfigFactory | None = None,
-        log_emitter: LoggingEmitter | None = None,
     ):
         super().__init__()
         self.project_root = project_root
@@ -116,8 +116,8 @@ class EpicApp(App):
         self._state = state  # EpicState singleton from main()
         self.requirements_doc_path = requirements_doc_path
         self.started_at = datetime.now()
-        # Shared agent factory (singleton from main())
-        self._config_factory = config_factory
+        # Shared agent context (singleton from main())
+        self._agent_context = context
         # Shared logging emitter (singleton from main())
         self._log_emitter = log_emitter
         # Track orchestrator task
@@ -213,23 +213,13 @@ class EpicApp(App):
         from ..event_emitter import CompositeEmitter, TUIEmitter
         from ..orchestrator import Orchestrator
 
-        if self._config_factory is None:
-            raise RuntimeError(
-                "EpicApp requires config_factory to be provided. "
-                "Singletons must be created in main()."
-            )
-        if self._log_emitter is None:
-            raise RuntimeError(
-                "EpicApp requires log_emitter to be provided. Singletons must be created in main()."
-            )
-
         # Create composite emitter: both TUI and log file receive all events
         tui_emitter = TUIEmitter(self)
         emitter = CompositeEmitter([tui_emitter, self._log_emitter])
 
         # Update the factory's agent events to forward to the TUI
         # This connects agent-level events (stream_text, etc.) to the TUI
-        self._config_factory._default_config.events.set_receiver(emitter)
+        self._agent_context.config_factory._default_config.events.set_receiver(emitter)
 
         def user_input(prompt: str) -> str:
             """User input callback (unused - requirements captured pre-TUI)."""
@@ -242,15 +232,11 @@ class EpicApp(App):
             self.project_root,
             user_input,
             user_output,
-            config_factory=self._config_factory,
+            context=self._agent_context,
             emitter=emitter,
         )
 
         try:
-            if self._state is None:
-                raise RuntimeError(
-                    "EpicApp requires state to be provided. Singletons must be created in main()."
-                )
             if self._is_resume:
                 await orchestrator.resume(self._state)
             else:

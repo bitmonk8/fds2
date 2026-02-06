@@ -1,7 +1,7 @@
 """Base class for discovery tasks (Design).
 
 Provides the execute/verify/refine loop used by DesignTask. Subclasses define:
-- execute_model, verification_model, document_type, tool_flags
+- execute_model, verification_model, tool_flags
 - _build_execute_prompt(), _build_verification_prompt()
 
 Optionally override _refine() + _supports_refinement() to enable refinement.
@@ -20,7 +20,6 @@ from typing import Any
 from pydantic import BaseModel
 
 from ..agent import Tools, query
-from ..documents import read_document, write_document
 from ..schemas import FindingsOutput, VerificationResult
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
@@ -32,7 +31,7 @@ class DiscoveryTask(BaseTask):
     Subclasses must define:
     - execute_model: str - Model shorthand for execution ("sonnet", "opus", "haiku")
     - verification_model: str - Model shorthand for verification
-    - document_type: str - DocumentType constant (FINDINGS or DESIGN)
+    - document_type: str - Label for error messages (e.g., "FINDINGS", "DESIGN")
     - task_verb: str - Verb for activity messages (e.g., "Exploring", "Researching")
     - tool_flags: Tools - Tool access flags for execution (abstract property)
 
@@ -90,14 +89,14 @@ class DiscoveryTask(BaseTask):
 
             # Get requirements and visible context
             requirements = self.get_requirements()
-            visible_docs = self.get_visible_context()
+            visible_context = await self.get_visible_context()
 
             # Build prompt for execution
-            prompt = self._build_execute_prompt(requirements, visible_docs)
+            prompt = self._build_execute_prompt(requirements, visible_context)
 
             # Execute session with structured output
             result = await query(
-                self.config_factory,
+                self.context,
                 prompt,
                 model=self.execute_model,
                 output_model=self._get_output_model(),
@@ -107,14 +106,19 @@ class DiscoveryTask(BaseTask):
             # Emit structured output event for logging/display
             self.emitter.structured_output(self._get_output_type(), result.model_dump())
 
-            # Format structured output into document content for disk
+            # Format structured output into document content
             output_content = self._format_structured_output(result)
-            write_document(
-                self.project_root, self.state, self.task, self.document_type, output_content
+            self._last_output = output_content
+
+            # Record into DocumentStore
+            writer = self.create_writer()
+            await writer.record(
+                content=output_content,
+                context=f"Discovery output from {self.task_verb.lower()} task: {self.task.description}",
             )
             self._complete_phase(0, success=True)
 
-            # Record initial document state for cycle detection
+            # Record initial state for cycle detection
             self._seen_states.add(self._get_document_hash())
 
             # Phase 1: Verify output
@@ -123,7 +127,6 @@ class DiscoveryTask(BaseTask):
 
             if verify_success:
                 self._complete_phase(1, success=True)
-                await self._try_integrate_into_parent(self.document_type)
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,
@@ -143,7 +146,7 @@ class DiscoveryTask(BaseTask):
                 )
 
             # Enter refinement loop
-            return await self._run_refinement_loop(verify_error, requirements, visible_docs)
+            return await self._run_refinement_loop(verify_error, requirements, visible_context)
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"{self.task_verb} failed: {e}")
@@ -158,14 +161,14 @@ class DiscoveryTask(BaseTask):
         self,
         initial_error: str | None,
         requirements: str,
-        visible_docs: dict[str, str],
+        visible_context: str,
     ) -> TaskExecutionResult:
         """Run verify/refine loop until success, cycle detected, or max attempts.
 
         Args:
             initial_error: Error from initial verification failure
             requirements: Requirements document content
-            visible_docs: Visible context from ancestor tasks
+            visible_context: Project context string from DocumentStore
 
         Returns:
             TaskExecutionResult indicating success or failure
@@ -186,7 +189,7 @@ class DiscoveryTask(BaseTask):
             self._emit_phases()
 
             self._start_phase(refine_idx)
-            await self._refine(verify_error, requirements, visible_docs)
+            await self._refine(verify_error, requirements, visible_context)
             self._complete_phase(refine_idx, success=True)
 
             # Cycle detection: check if document returned to a previous state
@@ -216,7 +219,6 @@ class DiscoveryTask(BaseTask):
 
             if verify_success:
                 self._complete_phase(reverify_idx, success=True)
-                await self._try_integrate_into_parent(self.document_type)
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,
@@ -244,8 +246,8 @@ class DiscoveryTask(BaseTask):
         try:
             self.emitter.activity_update(f"Verifying {self.task_verb.lower()} output...")
 
-            # Read the output that was produced
-            output = read_document(self.project_root, self.state, self.task, self.document_type)
+            # Read the output that was produced (from instance var set during execute)
+            output = getattr(self, "_last_output", None)
 
             if not output:
                 return False, f"No {self.document_type} document produced"
@@ -255,7 +257,7 @@ class DiscoveryTask(BaseTask):
 
             # Fresh session for objective evaluation - no tools, just reasoning
             verification = await query(
-                self.config_factory,
+                self.context,
                 verification_prompt,
                 model=self.verification_model,
                 output_model=VerificationResult,
@@ -282,7 +284,7 @@ class DiscoveryTask(BaseTask):
         self,
         verification_feedback: str | None,
         requirements: str,
-        visible_docs: dict[str, str],
+        visible_context: str,
     ) -> None:
         """Refine the document based on verification feedback.
 
@@ -292,7 +294,7 @@ class DiscoveryTask(BaseTask):
         Args:
             verification_feedback: Error message from verification
             requirements: Requirements document content
-            visible_docs: Visible context from ancestor tasks
+            visible_context: Project context string from DocumentStore
         """
         raise NotImplementedError("Subclass must implement _refine() to enable refinement")
 
@@ -306,19 +308,17 @@ class DiscoveryTask(BaseTask):
         )
 
     def _get_document_hash(self) -> str:
-        """Get a hash of the current document content for cycle detection."""
-        content = read_document(self.project_root, self.state, self.task, self.document_type)
-        if content is None:
-            content = ""
+        """Get a hash of the current output content for cycle detection."""
+        content = getattr(self, "_last_output", None) or ""
         return hashlib.sha256(content.encode()).hexdigest()
 
     @abstractmethod
-    def _build_execute_prompt(self, requirements: str, visible_docs: dict[str, str]) -> str:
+    def _build_execute_prompt(self, requirements: str, visible_context: str) -> str:
         """Build prompt for task execution.
 
         Args:
             requirements: Requirements document content
-            visible_docs: Dict of visible document name -> content
+            visible_context: Project context string from DocumentStore
 
         Returns:
             Prompt string for the execution agent
@@ -371,16 +371,6 @@ class DiscoveryTask(BaseTask):
             Markdown document content
         """
         return result.format_as_document()
-
-    def _format_visible_docs(self, visible_docs: dict[str, str]) -> str:
-        """Format visible documents for inclusion in prompts."""
-        if not visible_docs:
-            return ""
-
-        docs_section = "\n\nVISIBLE CONTEXT (from ancestor tasks):\n"
-        for doc_name, doc_content in visible_docs.items():
-            docs_section += f"\n--- {doc_name} ---\n{doc_content}\n"
-        return docs_section
 
     def _format_requirements(self, requirements: str) -> str:
         """Format requirements for inclusion in prompts."""

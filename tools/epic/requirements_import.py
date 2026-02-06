@@ -29,7 +29,7 @@ class SemanticValidationResult(BaseModel):
 
 
 if TYPE_CHECKING:
-    from .agent.factory import AgentConfigFactory
+    from .agent import AgentContext
 
 
 def paths_equal(path_a: Path, path_b: Path) -> bool:
@@ -97,14 +97,12 @@ def validate_requirements_structure(content: str) -> list[str]:
     return missing
 
 
-async def validate_requirements_semantic(
-    content: str, factory: AgentConfigFactory
-) -> tuple[bool, str]:
+async def validate_requirements_semantic(content: str, context: AgentContext) -> tuple[bool, str]:
     """Validate requirements document semantically using an agent.
 
     Args:
         content: The requirements document content
-        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
+        context: "AgentContext" for creating agents (metrics accumulated automatically)
 
     Returns (is_valid, reason).
     """
@@ -129,7 +127,7 @@ DOCUMENT:
 
     try:
         validation = await query(
-            factory,
+            context,
             prompt,
             output_model=SemanticValidationResult,
             model="haiku",
@@ -140,14 +138,12 @@ DOCUMENT:
         return True, f"Semantic validation skipped due to error: {e}"
 
 
-async def validate_requirements(
-    requirements_path: Path, factory: AgentConfigFactory
-) -> tuple[bool, str]:
+async def validate_requirements(requirements_path: Path, context: AgentContext) -> tuple[bool, str]:
     """Validate a requirements document for import.
 
     Args:
         requirements_path: Path to the requirements document
-        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
+        context: "AgentContext" for creating agents (metrics accumulated automatically)
 
     Returns (is_valid, message).
     """
@@ -168,7 +164,7 @@ async def validate_requirements(
         return False, f"Missing required sections: {', '.join(missing)}"
 
     # Semantic validation (uses shared factory, metrics accumulated automatically)
-    is_valid, reason = await validate_requirements_semantic(content, factory)
+    is_valid, reason = await validate_requirements_semantic(content, context)
     if not is_valid:
         return False, f"Semantic validation failed: {reason}"
 
@@ -318,16 +314,13 @@ def cleanup_epic_dir(project_root: Path, preserve_file: Path | None = None) -> l
 
 
 def _write_requirements(content: str, project_root: Path) -> Path:
-    """Write requirements content to .epic/REQUIREMENTS.md.
+    """Write requirements content to .epic/docs/REQUIREMENTS.md.
 
+    Directory structure must be initialized by ensure_epic_structure() before calling.
     Returns the destination path.
     """
-    epic_dir = project_root / EPIC_DIR
-    epic_dir.mkdir(parents=True, exist_ok=True)
-
     dest_path = project_root / REQUIREMENTS_PATH
     dest_path.write_text(content, encoding="utf-8")
-
     return dest_path
 
 
@@ -345,7 +338,7 @@ def _is_inside_epic_dir(path: Path, project_root: Path) -> bool:
 
 
 async def import_requirements(
-    requirements_path: Path, project_root: Path, factory: AgentConfigFactory
+    requirements_path: Path, project_root: Path, context: AgentContext
 ) -> tuple[bool, str, Path | None]:
     """Import a requirements document for a new epic session.
 
@@ -355,17 +348,17 @@ async def import_requirements(
     3. Revert uncommitted changes
     4. Switch to main (if on epic branch), delete the branch
     5. Clean .epic/ folder (preserving local/ subdirectory)
-    6. Write requirements to .epic/REQUIREMENTS.md
+    6. Write requirements to .epic/docs/REQUIREMENTS.md
 
     Args:
         requirements_path: Path to the requirements document
         project_root: The project root directory
-        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
+        context: "AgentContext" for creating agents (metrics accumulated automatically)
 
     Returns (success, message, requirements_dest_path).
     """
     # Validate first (uses shared factory, metrics accumulated automatically)
-    is_valid, message = await validate_requirements(requirements_path, factory)
+    is_valid, message = await validate_requirements(requirements_path, context)
     if not is_valid:
         return False, message, None
 

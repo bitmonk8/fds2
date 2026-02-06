@@ -5,17 +5,11 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from pydantic import BaseModel
-
 from ..agent import Tools, query
-from ..documents import (
-    DocumentType,
-    write_document,
-)
 from ..git_utils import async_run_command
 from ..schemas import VerifyOutput
 from ..state import TaskStatus
-from .base import BaseTask, TaskExecutionResult
+from .base import BaseTask, TaskExecutionResult, format_context_section
 
 # Patterns that indicate transient failures (timeouts, network issues, flaky tests)
 TRANSIENT_FAILURE_PATTERNS = [
@@ -85,11 +79,11 @@ class VerifyTask(BaseTask):
 
             # Get requirements and visible context
             requirements = self.get_requirements()
-            visible_docs = self.get_visible_context()
+            visible_context = await self.get_visible_context()
 
             # Initial verification (Phase 0)
             self._start_phase(0)
-            result, failed_checks = await self._run_verification(requirements, visible_docs)
+            result, failed_checks = await self._run_verification(requirements, visible_context)
 
             self._complete_phase(0, success=result.success)
             await self._update_verify_findings(result)
@@ -102,7 +96,9 @@ class VerifyTask(BaseTask):
                 return result
 
             # Enter transient retry loop
-            return await self._run_transient_retry_loop(requirements, visible_docs, failed_checks)
+            return await self._run_transient_retry_loop(
+                requirements, visible_context, failed_checks
+            )
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"Verification failed: {e}")
@@ -114,7 +110,7 @@ class VerifyTask(BaseTask):
             )
 
     async def _run_verification(
-        self, requirements: str, visible_docs: dict[str, str]
+        self, requirements: str, visible_context: str
     ) -> tuple[TaskExecutionResult, list[str]]:
         """Run a single verification pass.
 
@@ -126,7 +122,7 @@ class VerifyTask(BaseTask):
         project_results = await self._run_project_verification()
 
         # Step 2: Verify task-specific criteria via agent
-        criteria_results = await self._verify_criteria(requirements, visible_docs)
+        criteria_results = await self._verify_criteria(requirements, visible_context)
 
         # Combine results
         all_checks = project_results["checks"] + criteria_results["checks"]
@@ -144,13 +140,12 @@ class VerifyTask(BaseTask):
             summary=self._generate_summary(overall_pass, all_passed, all_failed),
         )
 
-        # Write verification document
-        write_document(
-            self.project_root,
-            self.state,
-            self.task,
-            DocumentType.FINDINGS,
-            f"# Verification Report\n\n{verify_output.format_as_document()}",
+        # Record verification report into DocumentStore
+        report_content = f"# Verification Report\n\n{verify_output.format_as_document()}"
+        writer = self.create_writer()
+        await writer.record(
+            content=report_content,
+            context=f"Verification report for task: {self.task.description}",
         )
 
         # Emit structured output
@@ -173,14 +168,14 @@ class VerifyTask(BaseTask):
     async def _run_transient_retry_loop(
         self,
         requirements: str,
-        visible_docs: dict[str, str],
+        visible_context: str,
         failed_checks: list[str],
     ) -> TaskExecutionResult:
         """Run transient retry loop for flaky/timeout failures.
 
         Args:
             requirements: Requirements document content
-            visible_docs: Visible context from ancestor tasks
+            visible_context: Project context string from DocumentStore
             failed_checks: List of failed checks from previous attempt
 
         Returns:
@@ -202,7 +197,7 @@ class VerifyTask(BaseTask):
             self._emit_phases()
 
             self._start_phase(retry_idx)
-            result, failed_checks = await self._run_verification(requirements, visible_docs)
+            result, failed_checks = await self._run_verification(requirements, visible_context)
             last_result = result
 
             self._complete_phase(retry_idx, success=result.success)
@@ -297,7 +292,7 @@ class VerifyTask(BaseTask):
         return {"checks": checks, "passed": passed, "failed": failed}
 
     async def _verify_criteria(
-        self, requirements: str, visible_docs: dict[str, str]
+        self, requirements: str, visible_context: str
     ) -> dict[str, list[str]]:
         """Verify task-specific criteria using agent.
 
@@ -307,7 +302,7 @@ class VerifyTask(BaseTask):
         if not self.task.verification_criteria and not self.task.description:
             return {"checks": [], "passed": [], "failed": []}
 
-        docs_section = self._format_docs_section(visible_docs)
+        docs_section = format_context_section(visible_context)
         criteria_text = (
             "\n".join(f"- {c}" for c in self.task.verification_criteria)
             if self.task.verification_criteria
@@ -365,12 +360,14 @@ If ANY unnecessary plumbing, helper scripts, or debugging artifacts are found:
 
 Return your findings as structured output."""
 
+        writer = self.create_writer()
         verify_result = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="sonnet",
             output_model=VerifyOutput,
             tools=Tools.READ | Tools.EXECUTE,
+            doc_scope=writer,
         )
 
         return {
@@ -378,10 +375,6 @@ Return your findings as structured output."""
             "passed": verify_result.passed_checks,
             "failed": verify_result.failed_checks,
         }
-
-    def _get_output_model(self) -> type[BaseModel]:
-        """Get Pydantic model class for structured output."""
-        return VerifyOutput
 
     def _generate_summary(self, overall_pass: bool, passed: list[str], failed: list[str]) -> str:
         """Generate human-readable summary."""
@@ -392,14 +385,16 @@ Return your findings as structured output."""
             return f"{len(failed)} of {total} check(s) failed."
 
     async def _update_verify_findings(self, verify_result: TaskExecutionResult) -> None:
-        """Update ancestor findings documents if verification revealed discrepancies."""
+        """Record verification outcome into DocumentStore."""
         verification_summary = (
             f"Verification {'passed' if verify_result.success else 'failed'}. "
             f"{verify_result.error_message or 'All checks passed.'}"
         )
-        await self._update_findings_documents(
-            f"VERIFICATION SUMMARY:\n{verification_summary}\n\n"
-            f"TASK DESCRIPTION:\n{self.task.description}"
+        writer = self.create_writer()
+        await writer.record(
+            content=f"VERIFICATION SUMMARY:\n{verification_summary}\n\n"
+            f"TASK DESCRIPTION:\n{self.task.description}",
+            context=f"Verification outcome for task: {self.task.description}",
         )
 
     async def _get_branch_cleanliness_report(self) -> str:

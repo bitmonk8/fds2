@@ -10,7 +10,7 @@ Usage:
     from epic.schemas import FindingsOutput
 
     findings = await query(
-        config_factory,
+        context,
         prompt,
         model="sonnet",
         output_model=FindingsOutput,

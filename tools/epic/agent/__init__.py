@@ -2,6 +2,7 @@
 
 Public API:
     query - Send a one-shot query and receive a validated Pydantic model
+    AgentContext - Bundles shared dependencies (config_factory, document_store)
     AgentConfigFactory - Builds AgentConfig with shared defaults
     AgentConfig - Configuration dataclass
     AgentMetrics - Token/cost tracking
@@ -11,6 +12,7 @@ Public API:
 
 from .agent import AgentFatalError, query
 from .config import AgentConfig
+from .context import AgentContext
 from .events import AgentEvents
 from .factory import AgentConfigFactory
 from .metrics import AgentMetrics
@@ -19,6 +21,7 @@ from .tools import Tools
 __all__ = [
     "AgentConfig",
     "AgentConfigFactory",
+    "AgentContext",
     "AgentEvents",
     "AgentFatalError",
     "AgentMetrics",

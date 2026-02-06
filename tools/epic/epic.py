@@ -29,6 +29,7 @@ if __name__ == "__main__":
 from epic.agent.events import AgentEvents
 from epic.agent.factory import AgentConfigFactory
 from epic.agent.metrics import AgentMetrics
+from epic.documents import ensure_epic_structure
 from epic.logging_setup import get_current_log_path, setup_logging
 from epic.state import CURRENT_SCHEMA_VERSION, REQUIREMENTS_PATH, EpicState, load_state
 
@@ -127,6 +128,9 @@ def main() -> int:
     # Setup logging early (file logging only)
     task_id = str(uuid.uuid4())
 
+    # Initialize .epic/ folder structure before any file operations
+    ensure_epic_structure(PROJECT_ROOT)
+
     # Create singleton instances (MUST be created here, nowhere else except tests)
     # AgentMetrics accumulates all token usage across the entire session.
     # AgentEvents starts with no receiver (silent); receiver set when TUI starts.
@@ -139,6 +143,13 @@ def main() -> int:
         metrics=metrics,
         events=agent_events,
     )
+
+    # Create DocumentStore and AgentContext
+    from epic.agent import AgentContext
+    from epic.document_store import DocumentStore
+
+    store = DocumentStore(project_root=PROJECT_ROOT, config_factory=factory)
+    context = AgentContext(config_factory=factory, document_store=store)
 
     # Create or load EpicState (singleton)
     is_resume = False
@@ -186,7 +197,7 @@ def main() -> int:
     if args.selftest:
         from epic.self_test import run_self_test
 
-        passed = asyncio.run(run_self_test(factory))
+        passed = asyncio.run(run_self_test(context))
         status = "OK" if passed else "FAILED"
         _finalize_and_index_log(status, "Self-test")
         return 0 if passed else 1
@@ -211,7 +222,7 @@ def main() -> int:
 
         print(f"epic: importing requirements from {requirements_path}")
         success, message, dest_path = asyncio.run(
-            import_requirements(requirements_path, PROJECT_ROOT, factory)
+            import_requirements(requirements_path, PROJECT_ROOT, context)
         )
 
         if not success:
@@ -230,7 +241,7 @@ def main() -> int:
         # New task: run interactive requirements capture before TUI
         from epic.interactive import run_interactive_capture
 
-        captured = asyncio.run(run_interactive_capture(PROJECT_ROOT, args.problem, factory))
+        captured = asyncio.run(run_interactive_capture(PROJECT_ROOT, args.problem, context))
         if captured is None:
             # User aborted or fatal error - finalize and index the log
             _finalize_and_index_log("FAILED", "Interactive capture failed or was aborted")
@@ -243,12 +254,12 @@ def main() -> int:
     app = EpicApp(
         project_root=PROJECT_ROOT,
         task_id=task_id,
+        state=state,
+        context=context,
+        log_emitter=log_emitter,
         problem_description=problem_description,
         is_resume=is_resume,
-        state=state,
         requirements_doc_path=requirements_doc_path,
-        config_factory=factory,
-        log_emitter=log_emitter,
     )
     app.run()
 

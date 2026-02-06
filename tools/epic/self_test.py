@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import logging
+import shutil
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
 from .agent import query
+from .document_store import DocumentStore, DocumentStoreReader
 
 if TYPE_CHECKING:
-    from .agent.factory import AgentConfigFactory
+    from .agent import AgentContext
 
 logger = logging.getLogger("epic")
 
@@ -33,7 +36,7 @@ class ConversationSelfTest(BaseModel):
     )
 
 
-async def run_self_test(factory: AgentConfigFactory) -> bool:
+async def run_self_test(context: AgentContext) -> bool:
     """Test query() structured output via tool capture.
 
     Tests:
@@ -49,7 +52,7 @@ async def run_self_test(factory: AgentConfigFactory) -> bool:
         start = time.time()
         try:
             parsed = await query(
-                factory,
+                context,
                 "Respond with status ok.",
                 model=model,
                 output_model=SelfTestResult,
@@ -103,7 +106,7 @@ async def run_self_test(factory: AgentConfigFactory) -> bool:
         start = time.time()
         try:
             conv = await query(
-                factory,
+                context,
                 conversational_prompt,
                 model="sonnet",
                 output_model=ConversationSelfTest,
@@ -141,5 +144,104 @@ async def run_self_test(factory: AgentConfigFactory) -> bool:
                 e,
             )
             all_passed = False
+
+    # DocumentStore end-to-end test
+    ds_passed = await run_document_store_self_test(context)
+    if not ds_passed:
+        all_passed = False
+
+    return all_passed
+
+
+async def run_document_store_self_test(context: AgentContext) -> bool:
+    """Test DocumentStore end-to-end with real AI.
+
+    Tests:
+    1. bootstrap() - creates initial documents
+    2. query() - extracts information from bootstrapped docs
+
+    Creates a temporary directory, runs tests, then cleans up.
+    """
+    import tempfile
+
+    all_passed = True
+    temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_"))
+
+    try:
+        store = DocumentStore(temp_dir, context.config_factory)
+
+        # Test 1: bootstrap()
+        start = time.time()
+        try:
+            await store.bootstrap("Test requirements: build a widget that displays time")
+            elapsed_ms = int((time.time() - start) * 1000)
+
+            project_exists = (store.docs_dir / "PROJECT.md").exists()
+            requirements_exists = (store.docs_dir / "REQUIREMENTS.md").exists()
+            changelog_exists = (store.docs_dir / "CHANGELOG.md").exists()
+
+            if not (project_exists and requirements_exists and changelog_exists):
+                missing = []
+                if not project_exists:
+                    missing.append("PROJECT.md")
+                if not requirements_exists:
+                    missing.append("REQUIREMENTS.md")
+                if not changelog_exists:
+                    missing.append("CHANGELOG.md")
+                logger.error(
+                    "self-test DocumentStore [bootstrap]: FAIL (%dms): missing files: %s",
+                    elapsed_ms,
+                    ", ".join(missing),
+                )
+                all_passed = False
+            else:
+                logger.info(
+                    "self-test DocumentStore [bootstrap]: PASS (%dms, created 3 docs)",
+                    elapsed_ms,
+                )
+
+        except Exception as e:
+            elapsed_ms = int((time.time() - start) * 1000)
+            logger.error(
+                "self-test DocumentStore [bootstrap]: FAIL (%dms): %s",
+                elapsed_ms,
+                e,
+            )
+            all_passed = False
+
+        # Test 2: query() via DocumentStoreReader - only if bootstrap succeeded
+        if all_passed:
+            start = time.time()
+            try:
+                reader = DocumentStoreReader(store)
+                result = await reader.query("What is this project about?")
+                elapsed_ms = int((time.time() - start) * 1000)
+
+                # Query should return something (non-empty string)
+                if result:
+                    logger.info(
+                        "self-test DocumentStore [query]: PASS (%dms, extract=%s)",
+                        elapsed_ms,
+                        result[:80] if len(result) > 80 else result,
+                    )
+                else:
+                    logger.error(
+                        "self-test DocumentStore [query]: FAIL (%dms): empty extract",
+                        elapsed_ms,
+                    )
+                    all_passed = False
+
+            except Exception as e:
+                elapsed_ms = int((time.time() - start) * 1000)
+                logger.error(
+                    "self-test DocumentStore [query]: FAIL (%dms): %s",
+                    elapsed_ms,
+                    e,
+                )
+                all_passed = False
+
+    finally:
+        # Clean up temp directory
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
     return all_passed

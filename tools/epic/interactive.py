@@ -16,7 +16,7 @@ from rich.text import Text
 
 from .agent import query
 from .logging_setup import log_exception
-from .state import REQUIREMENTS_PATH, get_epic_dir
+from .state import REQUIREMENTS_PATH
 
 # --- Schemas (single-use, co-located) ---
 
@@ -185,7 +185,7 @@ After completion, these should NOT exist in any form:
 - <specific content/functionality that must be gone>"""
 
 if TYPE_CHECKING:
-    from .agent import AgentConfigFactory
+    from .agent import AgentContext
 
 
 @dataclass
@@ -200,7 +200,7 @@ class CapturedRequirements:
 async def run_interactive_capture(
     project_root: Path,
     initial_problem: str | None,
-    factory: AgentConfigFactory,
+    context: AgentContext,
 ) -> CapturedRequirements | None:
     """
     Run interactive requirements capture session with Rich CLI output.
@@ -211,7 +211,7 @@ async def run_interactive_capture(
     Args:
         project_root: Project root directory
         initial_problem: Optional initial problem description from CLI
-        factory: AgentConfigFactory for creating agents (metrics accumulated automatically)
+        context: "AgentContext" for creating agents (metrics accumulated automatically)
 
     Returns:
         CapturedRequirements if successful, None if user aborted
@@ -238,12 +238,12 @@ async def run_interactive_capture(
     conversation_history: list[str] = []
 
     # Main conversation loop
-    result = await _run_conversation_loop(factory, prompt, console, conversation_history)
+    result = await _run_conversation_loop(context, prompt, console, conversation_history)
     if result is None:
         return None
 
     # Finalization: generate document
-    doc_content, filename = await _generate_document(factory, console, conversation_history)
+    doc_content, filename = await _generate_document(context, console, conversation_history)
     if doc_content is None or filename is None:
         return None
 
@@ -275,13 +275,13 @@ async def run_interactive_capture(
             conversation_transcript=transcript,
             user_feedback=feedback,
         )
-        result = await _run_conversation_loop(factory, refine_prompt, console, conversation_history)
+        result = await _run_conversation_loop(context, refine_prompt, console, conversation_history)
         if result is None:
             return None
 
         # Regenerate document
         new_doc_content, new_filename = await _generate_document(
-            factory, console, conversation_history
+            context, console, conversation_history
         )
         if new_doc_content:
             doc_content = new_doc_content
@@ -300,7 +300,7 @@ async def run_interactive_capture(
         problem_description = "Task from interactive capture"
 
     # Write to deterministic path for reproducible state
-    get_epic_dir(project_root)  # Ensure .epic/ exists
+    # (directory structure already initialized by ensure_epic_structure in epic.py)
     doc_path = project_root / REQUIREMENTS_PATH
     doc_path.write_text(doc_content, encoding="utf-8")
 
@@ -316,8 +316,8 @@ async def run_interactive_capture(
     )
     console.print()
 
-    # Metrics are accumulated in the shared AgentMetrics via the factory
-    # No need to extract and return them - caller accesses factory.metrics
+    # Metrics are accumulated in the shared AgentMetrics via the context
+    # No need to extract and return them - caller accesses context.config_factory.metrics
     return CapturedRequirements(
         problem_description=problem_description,
         requirements_doc_path=REQUIREMENTS_PATH,
@@ -326,7 +326,7 @@ async def run_interactive_capture(
 
 
 async def _run_conversation_loop(
-    factory: AgentConfigFactory,
+    context: AgentContext,
     initial_prompt: str,
     console: Console,
     conversation_history: list[str],
@@ -334,7 +334,7 @@ async def _run_conversation_loop(
     """Run conversation loop until ready_to_finalize or user abort.
 
     Args:
-        factory: AgentConfigFactory for one-shot queries
+        context: "AgentContext" for one-shot queries
         initial_prompt: First prompt to send
         console: Rich console for output
         conversation_history: List to append conversation entries to
@@ -349,7 +349,7 @@ async def _run_conversation_loop(
         with console.status("[cyan]Agent is thinking...[/cyan]", spinner="dots"):
             try:
                 state = await query(
-                    factory,
+                    context,
                     prompt,
                     model="sonnet",
                     output_model=ConversationState,
@@ -382,14 +382,14 @@ async def _run_conversation_loop(
 
 
 async def _generate_document(
-    factory: AgentConfigFactory,
+    context: AgentContext,
     console: Console,
     conversation_history: list[str],
 ) -> tuple[str | None, str | None]:
     """Generate requirements document from conversation.
 
     Args:
-        factory: AgentConfigFactory for one-shot queries
+        context: "AgentContext" for one-shot queries
         console: Rich console for output
         conversation_history: List of conversation entries (e.g., "Agent: ...", "User: ...")
 
@@ -402,7 +402,7 @@ async def _generate_document(
     with console.status("[cyan]Generating requirements document...[/cyan]", spinner="dots"):
         try:
             doc = await query(
-                factory,
+                context,
                 prompt,
                 model="sonnet",
                 output_model=DocumentGeneration,
@@ -416,7 +416,7 @@ async def _generate_document(
         console.print("[yellow]Warning: Empty document content received.[/yellow]")
         return None, None
 
-    filename = doc.filename if doc.filename else _generate_filename("requirements")
+    filename = doc.filename if doc.filename else _DEFAULT_REQUIREMENTS_FILENAME
 
     return doc.content, filename
 
@@ -473,28 +473,7 @@ def _display_document(console: Console, content: str, filename: str) -> None:
     console.print()
 
 
-def _generate_filename(problem_description: str) -> str:
-    """Generate a filename from problem description."""
-    words = re.findall(r"\b[a-z]+\b", problem_description.lower())
-    stop_words = {
-        "the",
-        "a",
-        "an",
-        "to",
-        "for",
-        "and",
-        "or",
-        "in",
-        "on",
-        "of",
-        "is",
-        "it",
-        "this",
-        "that",
-    }
-    words = [w for w in words if w not in stop_words][:4]
-    slug = "-".join(words) if words else "requirements"
-    return f"epic_{slug}_requirements.md"
+_DEFAULT_REQUIREMENTS_FILENAME = "epic_requirements_requirements.md"
 
 
 def _extract_title(doc_content: str) -> str | None:

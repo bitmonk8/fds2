@@ -7,7 +7,10 @@ tool access when the parameter is omitted.
 The Tools IntFlag defaults to NONE, making omission safe by default.
 """
 
+from __future__ import annotations
+
 from enum import IntFlag
+from typing import Any
 
 
 class Tools(IntFlag):
@@ -20,6 +23,8 @@ class Tools(IntFlag):
         EXPLORE = READ | EXECUTE | WEB
         MODIFY = READ | WRITE
         ALL = READ | WRITE | EXECUTE | WEB
+
+    Document access is controlled via doc_scope parameter on query(), not flags.
     """
 
     NONE = 0
@@ -49,6 +54,10 @@ _TOOL_MAP: dict[Tools, list[str]] = {
     Tools.WEB: ["WebSearch", "WebFetch", "mcp__perplexity-ask__perplexity_ask"],
 }
 
+# Document tool names (added via doc_scope, not Tools flags)
+DOCUMENT_SEARCH_TOOL = "mcp__documents__search_project_information"
+DOCUMENT_RECORD_TOOL = "mcp__documents__record_project_information"
+
 
 def resolve_tools(flags: Tools) -> list[str] | None:
     """Convert Tools flags to a tool name list for the SDK.
@@ -71,8 +80,12 @@ def resolve_tools(flags: Tools) -> list[str] | None:
     return names
 
 
-def resolve_mcp_servers(flags: Tools) -> dict[str, dict[str, object]] | None:
-    """Return MCP server configs when WEB flag is set."""
+def resolve_mcp_servers(flags: Tools) -> dict[str, Any] | None:
+    """Return MCP server configs based on tool flags.
+
+    WEB flag adds Perplexity. Document tools are added via doc_scope parameter.
+    """
+    servers: dict[str, Any] = {}
     if flags & Tools.WEB:
-        return PERPLEXITY_MCP
-    return None
+        servers.update(PERPLEXITY_MCP)
+    return servers or None

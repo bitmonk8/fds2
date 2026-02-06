@@ -9,7 +9,7 @@ from epic.state import EpicState, Task, TaskStatus, TaskType
 from epic.tasks.base import BaseTask, DiscoveryCategory, DiscoveryItem, TaskExecutionResult
 
 if TYPE_CHECKING:
-    from epic.agent import AgentConfigFactory
+    from epic.agent import AgentContext
     from epic.event_emitter import EventEmitter
 
 
@@ -21,11 +21,11 @@ class StubTask(BaseTask):
         state: EpicState,
         task: Task,
         project_root: Path,
-        config_factory: AgentConfigFactory,
+        context: AgentContext,
         emitter: EventEmitter,
         result: TaskExecutionResult,
     ):
-        super().__init__(state, task, project_root, config_factory, emitter)
+        super().__init__(state, task, project_root, context, emitter)
         self._result = result
         self.execute_called = False
 
@@ -150,16 +150,6 @@ class StubTaskFactory:
         self._default_result = StubTask.success_with_findings()
         return self
 
-    def implementation_fails(self, error: str = "Build failed") -> StubTaskFactory:
-        """All IMPLEMENTATION tasks fail."""
-        self._results_by_type[TaskType.IMPLEMENTATION] = StubTask.failure(error)
-        return self
-
-    def implementation_finds_issues(self) -> StubTaskFactory:
-        """IMPLEMENTATION tasks succeed but produce findings."""
-        self._results_by_type[TaskType.IMPLEMENTATION] = StubTask.success_with_findings()
-        return self
-
     # --- Factory method ---
 
     def __call__(
@@ -167,7 +157,7 @@ class StubTaskFactory:
         state: EpicState,
         task: Task,
         project_root: Any,
-        config_factory: Any,
+        context: Any,
         emitter: Any,
     ) -> StubTask:
         # Priority: task ID > task type > default
@@ -176,7 +166,7 @@ class StubTaskFactory:
             or self._results_by_type.get(task.type)
             or self._default_result
         )
-        stub = StubTask(state, task, project_root, config_factory, emitter, result)
+        stub = StubTask(state, task, project_root, context, emitter, result)
 
         # Track for assertions
         self._created_tasks.append(stub)

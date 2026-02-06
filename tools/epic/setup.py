@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 if TYPE_CHECKING:
     from .event_emitter import EventEmitter
 
-from .agent import AgentConfigFactory, query
+from .agent import AgentContext, query
 
 # --- Schemas (single-use, co-located) ---
 
@@ -103,7 +103,7 @@ def has_uncommitted_changes(project_root: Path, emitter: EventEmitter) -> bool:
 
 async def summarize_problem_for_display(
     description: str,
-    agent_factory: AgentConfigFactory,
+    context: AgentContext,
     emitter: EventEmitter,
 ) -> str:
     """Generate a short headline summary of the problem for TUI display.
@@ -112,7 +112,7 @@ async def summarize_problem_for_display(
 
     Args:
         description: Full problem description (may be long)
-        agent_factory: Factory for creating agents
+        context: Agent context
         emitter: Event emitter for logging
 
     Returns:
@@ -125,7 +125,7 @@ async def summarize_problem_for_display(
     prompt = PROBLEM_SUMMARY.format(problem_description=description)
 
     summary = await query(
-        agent_factory,
+        context,
         prompt,
         output_model=ProblemSummary,
         model="haiku",
@@ -144,14 +144,14 @@ async def summarize_problem_for_display(
 
 async def suggest_branch_name(
     description: str,
-    agent_factory: AgentConfigFactory,
+    context: AgentContext,
     emitter: EventEmitter,
 ) -> str:
     """Ask Claude to suggest a concise branch name."""
     prompt = BRANCH_NAME.format(problem_description=description)
 
     branch = await query(
-        agent_factory,
+        context,
         prompt,
         output_model=BranchName,
         model="haiku",

@@ -9,6 +9,7 @@ import pytest
 from epic.agent.metrics import AgentMetrics
 from epic.state import (
     CURRENT_SCHEMA_VERSION,
+    REQUIREMENTS_PATH,
     EpicState,
     StateCorruptionError,
     StateVersionError,
@@ -167,7 +168,7 @@ class TestEpicStateSerialization:
         state = EpicState(
             schema_version=CURRENT_SCHEMA_VERSION,
             epic_run_id="test_run_123",
-            requirements_path=".epic/REQUIREMENTS.md",
+            requirements_path=REQUIREMENTS_PATH,
             tasks={"root": root, "child": child},
             root_task_id="root",
             current_task_id="child",

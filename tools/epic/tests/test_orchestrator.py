@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -11,8 +12,39 @@ from epic.events import ReplanStartedEvent, TaskCompletedEvent, TaskStartedEvent
 from epic.orchestrator import Orchestrator
 from epic.state import TaskStatus, TaskType
 
-from .conftest import create_findings_file, make_state, make_task
+from .conftest import make_state, make_task
 from .stubs import RecordingEmitter, StubTask, StubTaskFactory
+
+
+def _create_mock_document_store() -> MagicMock:
+    """Create a mock DocumentStore with async methods.
+
+    Note: DocumentStore no longer has record/query/maintain/list_documents directly.
+    These are now on DocumentStoreReader/DocumentStoreWriter.
+    """
+    mock_store = MagicMock()
+    mock_store.bootstrap = AsyncMock(return_value=None)
+    mock_store._docs_dir = Path("/mock/docs")
+    return mock_store
+
+
+def _create_mock_writer() -> MagicMock:
+    """Create a mock DocumentStoreWriter."""
+    mock_writer = MagicMock()
+    mock_writer.record = AsyncMock(return_value=None)
+    mock_writer.maintain = AsyncMock(return_value=None)
+    mock_writer.query = AsyncMock(return_value="")
+    mock_writer.list_documents = MagicMock(return_value=[])
+    mock_writer.task_id = "test_task"
+    return mock_writer
+
+
+def _create_mock_reader() -> MagicMock:
+    """Create a mock DocumentStoreReader."""
+    mock_reader = MagicMock()
+    mock_reader.query = AsyncMock(return_value="")
+    mock_reader.list_documents = MagicMock(return_value=[])
+    return mock_reader
 
 
 @pytest.fixture
@@ -20,19 +52,43 @@ def orchestrator_setup(
     project_root: Path, recording_emitter: RecordingEmitter, stub_factory: StubTaskFactory
 ) -> tuple[Orchestrator, RecordingEmitter, StubTaskFactory]:
     """Create orchestrator with stub factory and recording emitter."""
-    # Create mock agent factory (tests don't use real agents)
+    # Create mock context with mock config_factory and DocumentStore
     mock_config_factory = MagicMock()
+    mock_context = MagicMock()
+    mock_context.config_factory = mock_config_factory
+    mock_context.document_store = _create_mock_document_store()
     orchestrator = Orchestrator(
         project_root=project_root,
         user_input_fn=lambda _: "",
         user_output_fn=lambda _: None,
-        config_factory=mock_config_factory,
+        context=mock_context,
         emitter=recording_emitter,
         task_factory=stub_factory,
     )
     # Skip environment verification for tests
     orchestrator._environment_verified = True
     return orchestrator, recording_emitter, stub_factory
+
+
+@pytest.fixture(autouse=True)
+def mock_document_store_classes() -> Iterator[None]:
+    """Patch DocumentStoreWriter and DocumentStoreReader to avoid real AI calls.
+
+    This fixture is autouse=True so it applies to all tests in this module.
+    The classes are patched at their source (epic.document_store) so any imports
+    of them will get the mocked versions.
+    """
+    with (
+        patch(
+            "epic.document_store.DocumentStoreWriter",
+            side_effect=lambda store, task_id: _create_mock_writer(),
+        ),
+        patch(
+            "epic.document_store.DocumentStoreReader",
+            side_effect=lambda store: _create_mock_reader(),
+        ),
+    ):
+        yield
 
 
 class TestDepthFirstExecution:
@@ -190,9 +246,6 @@ class TestReplanTriggering:
 
         state = make_state({"root": root, "research": research}, "root")
 
-        # Create FINDINGS.md
-        create_findings_file(project_root, state, research)
-
         await orchestrator._run_from_state(state)
 
         # Verify NO replan event was emitted (only IMPLEMENTATION triggers auto-replan)
@@ -245,9 +298,6 @@ class TestFailureHandling:
         targeted = make_task("targeted-research", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "targeted-research": targeted}, "root")
-
-        # Create FINDINGS.md so has_documents returns True
-        create_findings_file(project_root, state, targeted, "Found something before failure")
 
         # Run orchestrator - it should complete without raising an error
         # (failed tasks are normal, replan handles recovery)
@@ -341,9 +391,6 @@ class TestStateTransitions:
         task1 = make_task("task1", TaskType.RESEARCH, "root")
 
         state = make_state({"root": root, "task1": task1}, "root")
-
-        # Create findings so replan triggers instead of retry
-        create_findings_file(project_root, state, task1, "Findings")
 
         # Initial state
         assert task1.status == TaskStatus.PENDING

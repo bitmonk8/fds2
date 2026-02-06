@@ -9,10 +9,6 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, Field
 
 from ..agent import Tools, query
-from ..documents import (
-    DocumentType,
-    write_document,
-)
 from ..git_utils import (
     async_git_rollback,
     async_git_stage_and_commit,
@@ -224,12 +220,6 @@ If a verification criterion says "Build succeeds", skip it — the orchestrator 
 ]
 
 
-class FilteredContext(BaseModel):
-    """Result of context filtering pre-step."""
-
-    relevant_excerpts: str = Field(description="Relevant excerpts from the documents")
-
-
 class TriageResult(BaseModel):
     """Result of reviewer triage."""
 
@@ -241,7 +231,7 @@ class ImplementationTask(BaseTask):
     """Implement code changes following design.
 
     Executes analyze -> implement -> verify loop with automatic
-    fix attempts. May produce FINDINGS.md on discoveries even
+    fix attempts. May record discoveries to DocumentStore even
     if implementation succeeds.
 
     Fix loop uses a two-tier budget: MAX_FIX_ATTEMPTS total, MAX_OPUS_ATTEMPTS
@@ -292,7 +282,7 @@ class ImplementationTask(BaseTask):
         Returns TaskExecutionResult with:
         - success: True if implementation completed
         - status: COMPLETED, FAILED
-        - documents_produced: True if FINDINGS.md created
+        - documents_produced: True if findings were recorded
         - error_message: Error description if failed
 
         Phases (initial):
@@ -306,7 +296,7 @@ class ImplementationTask(BaseTask):
 
             # Get requirements and visible context
             requirements = self.get_requirements()
-            visible_docs = self.get_visible_context()
+            visible_context = await self.get_visible_context()
 
             # Track phase indices (shift when we insert fix phases)
             self._commit_phase_idx = 7
@@ -331,7 +321,7 @@ class ImplementationTask(BaseTask):
             self._start_phase(0)
             self.emitter.sub_phase_started(self.task.id, "analyze")
             analyze_start = time.time()
-            solution_document = await self._analyze(requirements, visible_docs)
+            solution_document = await self._analyze(requirements, visible_context)
             self.emitter.sub_phase_completed(
                 self.task.id, "analyze", int((time.time() - analyze_start) * 1000), True
             )
@@ -408,8 +398,8 @@ class ImplementationTask(BaseTask):
                     error_message="Verification failed after max attempts",
                 )
 
-            # Update ancestor findings documents to reflect implementation changes
-            await self._update_impl_findings(implementation_summary)
+            # Record implementation outcome into DocumentStore
+            await self._record_implementation_outcome(implementation_summary, impl_result)
 
             # Commit phase (index may have shifted due to fix insertions)
             self._start_phase(self._commit_phase_idx)
@@ -836,7 +826,7 @@ If the same error keeps recurring across attempts, set recurring_error to descri
 
         try:
             changelog = await query(
-                self.config_factory,
+                self.context,
                 prompt,
                 output_model=ChangelogEntry,
                 model="haiku",
@@ -952,52 +942,6 @@ If the same error keeps recurring across attempts, set recurring_error to descri
             current_phase_index=self.state.current_execution.current_phase_index,
         )
 
-    async def _filter_context(self, visible_docs: dict[str, str]) -> dict[str, str]:
-        """Filter visible documents to only task-relevant excerpts using Haiku.
-
-        Reduces scope creep by removing irrelevant context before analysis.
-        Intentionally has no error handling — if the filter fails, the task should
-        fatal rather than proceed with unfiltered context that may cause scope creep.
-        """
-        if not visible_docs:
-            return {}
-
-        # Combine all docs into one block for the filter
-        docs_text = ""
-        for doc_name, doc_content in visible_docs.items():
-            docs_text += f"\n--- {doc_name} ---\n{doc_content}\n"
-
-        # Guard against exceeding Haiku's context window (~200K tokens).
-        # 400K chars ~= 100K tokens, leaving room for prompt and output.
-        max_docs_chars = 400_000
-        if len(docs_text) > max_docs_chars:
-            docs_text = docs_text[:max_docs_chars] + "\n[... truncated due to size ...]"
-
-        filter_prompt = f"""Extract ONLY the portions of the following documents that are directly relevant to this specific task.
-
-TASK NAME: {self.task.name}
-TASK DESCRIPTION: {self.task.description}
-VERIFICATION CRITERIA:
-{self._formatted_verification_criteria}
-
-DOCUMENTS:
-{docs_text}
-
-Return only the excerpts that are directly relevant to this specific task.
-Omit anything about other tasks, broader project goals, or unrelated findings.
-If nothing is relevant, return an empty summary."""
-
-        filtered = await query(
-            self.config_factory,
-            filter_prompt,
-            output_model=FilteredContext,
-            model="haiku",
-        )
-
-        if filtered.relevant_excerpts.strip():
-            return {"filtered_context": filtered.relevant_excerpts}
-        return {}
-
     def _build_structural_map(self) -> str:
         """Build text representation of task's position in tree."""
         levels = self.state.get_structural_map(self.task)
@@ -1018,11 +962,9 @@ If nothing is relevant, return an empty summary."""
 
         return "\n".join(lines)
 
-    async def _analyze(self, requirements: str, visible_docs: dict[str, str]) -> str:
+    async def _analyze(self, requirements: str, visible_context: str) -> str:
         """Analyze and document detailed solution."""
-        # Filter context to only task-relevant excerpts
-        filtered_docs = await self._filter_context(visible_docs)
-        docs_section = self._format_docs_section(filtered_docs)
+        docs_section = f"\n\n{visible_context}\n" if visible_context else ""
         requirements_section = f"\n\nREQUIREMENTS:\n{requirements}\n" if requirements else ""
 
         structural_map = self._build_structural_map()
@@ -1117,7 +1059,7 @@ Return your analysis using the StructuredOutput tool with ALL required fields:
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
         analysis = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="sonnet",
             output_model=AnalysisResult,
@@ -1211,12 +1153,14 @@ Return your result using the StructuredOutput tool with these fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
+        writer = self.create_writer()
         impl_result = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="sonnet",
             output_model=ImplementationResult,
             tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
+            doc_scope=writer,
         )
 
         # Log discovery decisions for debugging replan suppression
@@ -1227,7 +1171,7 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
                     f"Discovery [{d.category.value}]: {d.summary}",
                 )
 
-        # Write findings document if any non-observation discoveries exist
+        # Record findings for any non-observation discoveries
         actionable = [
             d for d in impl_result.discoveries if d.category != DiscoveryCategory.OBSERVATION
         ]
@@ -1248,12 +1192,11 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
                     "",
                 ]
             )
-            write_document(
-                self.project_root,
-                self.state,
-                self.task,
-                DocumentType.FINDINGS,
-                "\n".join(lines),
+            findings_content = "\n".join(lines)
+
+            await writer.record(
+                content=findings_content,
+                context=f"Implementation discoveries for task: {self.task.description}",
             )
 
         return impl_result
@@ -1295,7 +1238,7 @@ Select the reviewers that are relevant. "file-verification" is always included a
 Return the names of selected reviewers."""
 
         triage = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="sonnet",
             output_model=TriageResult,
@@ -1327,7 +1270,7 @@ Return the names of selected reviewers."""
         )
 
         verification = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="opus",
             output_model=VerificationResult,
@@ -1442,12 +1385,14 @@ Return your result using the StructuredOutput tool with these fields:
 
 CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
+        writer = self.create_writer()
         return await query(
-            self.config_factory,
+            self.context,
             prompt,
             model=model,
             output_model=FixResult,
             tools=Tools.READ | Tools.WRITE | Tools.EXECUTE,
+            doc_scope=writer,
         )
 
     async def _commit(self, implementation_summary: str) -> str:
@@ -1470,7 +1415,7 @@ Generate a commit message following conventional commit format:
 
         # Commit message generation uses no tools - pure text generation
         commit = await query(
-            self.config_factory,
+            self.context,
             prompt,
             model="sonnet",
             output_model=CommitMessage,
@@ -1516,6 +1461,29 @@ Generate a commit message following conventional commit format:
 
         self.emitter.activity_update("Rollback complete")
 
-    async def _update_impl_findings(self, implementation_summary: str) -> None:
-        """Update ancestor findings documents to reflect implementation changes."""
-        await self._update_findings_documents(f"IMPLEMENTATION SUMMARY:\n{implementation_summary}")
+    async def _record_implementation_outcome(
+        self,
+        implementation_summary: str,
+        impl_result: ImplementationResult | None,
+    ) -> None:
+        """Record implementation outcome into DocumentStore (post-task record).
+
+        Records what was implemented, any discoveries, and the approach taken.
+
+        """
+        lines = [f"## Implementation: {self.task.description}", "", implementation_summary]
+        if impl_result and impl_result.discoveries:
+            lines.append("\n### Discoveries")
+            for d in impl_result.discoveries:
+                lines.append(f"- [{d.category.value}] {d.summary}")
+
+        try:
+            writer = self.create_writer()
+            await writer.record(
+                content="\n".join(lines),
+                context=f"Implementation outcome for task: {self.task.description}",
+            )
+        except Exception as e:
+            self.emitter.log_message(
+                "WARNING", f"Post-implementation record failed (non-fatal): {e}"
+            )

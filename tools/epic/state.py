@@ -13,10 +13,11 @@ from epic.agent.metrics import AgentMetrics
 
 # Epic directory constants - single source of truth for paths
 EPIC_DIR = ".epic"
+EPIC_DOCS_DIR = f"{EPIC_DIR}/docs"
 EPIC_LOCAL_DIR = f"{EPIC_DIR}/local"
 
 # Deterministic path ensures reproducible state across resume
-REQUIREMENTS_PATH = f"{EPIC_DIR}/REQUIREMENTS.md"
+REQUIREMENTS_PATH = f"{EPIC_DOCS_DIR}/REQUIREMENTS.md"
 
 
 class TaskType(Enum):
@@ -169,7 +170,7 @@ class Task:
     parent_id: str | None
     children: list[str]
     verification_criteria: list[str]
-    documents_produced: bool  # True if FINDINGS.md or DESIGN.md was created/updated
+    documents_produced: bool  # True if information was recorded to DocumentStore
     discovery_scope: str | None = None  # Only used by RESEARCH tasks
     # Structured discoveries from IMPLEMENTATION tasks (list of {summary, category} dicts).
     # Persisted so the subsequent PLAN task can receive classified context.
@@ -335,50 +336,6 @@ class EpicState:
             ancestors.append(parent)
             current = parent
         return ancestors
-
-    def get_preceding_siblings(self, task: Task) -> list[Task]:
-        """Get siblings that appear before this task in execution order.
-
-        Siblings are tasks with the same parent. Preceding siblings are those
-        that appear earlier in the parent's children list (and thus execute first).
-
-        This is used for document visibility - a DESIGN task should see the
-        output of preceding RESEARCH tasks.
-        """
-        if not task.parent_id:
-            return []
-
-        parent = self.get_parent(task)
-        if not parent:
-            return []
-
-        preceding = []
-        for child_id in parent.children:
-            if child_id == task.id:
-                # Stop when we reach the current task
-                break
-            child = self.tasks.get(child_id)
-            if child:
-                preceding.append(child)
-
-        return preceding
-
-    def get_document_path(self, task: Task) -> str:
-        """Compute document path for a task based on hierarchy using task names.
-
-        Returns relative path like "root" or "root/research" or "root/impl/add-auth"
-        """
-        if task.parent_id is None:
-            return task.name
-
-        # Build path from ancestors (root first) using task names
-        ancestors = self.get_ancestors(task)
-        ancestors.reverse()  # Root first
-
-        # Path is: ancestor_names... / task_name
-        path_parts = [ancestor.name for ancestor in ancestors]
-        path_parts.append(task.name)
-        return "/".join(path_parts)
 
     def get_children(self, task: Task) -> list[Task]:
         """Get direct children in order."""
