@@ -28,6 +28,7 @@ from claude_agent_sdk import (
 from pydantic import BaseModel
 
 from .agent.tools import Tools
+from .verification import VerificationConfig
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -97,11 +98,15 @@ class DocumentStore:
         project_root: Path,
         config_factory: AgentConfigFactory,
         meta_md: str | None = None,
+        verification: VerificationConfig | None = None,
     ) -> None:
         self._project_root = project_root
         self._config_factory = config_factory
         self._docs_dir = project_root / DOCS_DIR
         self._meta_md = meta_md if meta_md is not None else META_MD_PATH.read_text(encoding="utf-8")
+        self._verification = (
+            verification if verification is not None else VerificationConfig(steps=[])
+        )
         self._context: AgentContext | None = None
 
     def _get_context(self) -> AgentContext:
@@ -116,6 +121,7 @@ class DocumentStore:
             self._context = AgentContext(
                 config_factory=self._config_factory,
                 document_store=self,
+                verification=self._verification,
             )
         return self._context
 

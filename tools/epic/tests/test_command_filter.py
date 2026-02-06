@@ -1,4 +1,4 @@
-"""Tests for 3-tier command filter."""
+"""Tests for 4-tier command filter."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ import pytest
 from epic.agent.command_filter import (
     _REJECT_MESSAGE,
     _is_allowed_by_tier2,
+    _is_rejected_by_config,
     _is_rejected_by_tier1,
     _tokenize_segments,
     filter_command,
 )
+from epic.verification import Verification, VerificationConfig
 
 
 class TestTokenizeSegments:
@@ -55,11 +57,49 @@ class TestTokenizeSegments:
         assert segments == [["echo", "a"], ["wc", "-l"], ["ninja"], ["make"]]
 
 
-class TestTier1Reject:
-    """Tests for tier 1 quick reject."""
+class TestTier0ConfigReject:
+    """Tests for tier 0 verification config reject."""
 
-    def test_rejects_please(self) -> None:
-        assert _is_rejected_by_tier1([["please", "build"]]) is True
+    @pytest.fixture
+    def config_commands(self) -> set[tuple[str, ...]]:
+        """Sample config commands matching fds2 setup."""
+        config = VerificationConfig(
+            steps=[
+                Verification("Build", ["python", "please.py", "build"], timeout=300),
+                Verification("Lint", ["python", "please.py", "lint"], timeout=300),
+                Verification("Test", ["python", "please.py", "test"], timeout=600),
+            ]
+        )
+        return config.get_command_tuples()
+
+    def test_rejects_exact_config_command(self, config_commands: set[tuple[str, ...]]) -> None:
+        assert _is_rejected_by_config([["python", "please.py", "build"]], config_commands) is True
+
+    def test_rejects_config_command_with_extra_args(
+        self, config_commands: set[tuple[str, ...]]
+    ) -> None:
+        """Config command with additional arguments should still be rejected."""
+        assert (
+            _is_rejected_by_config([["python", "please.py", "build", "--verbose"]], config_commands)
+            is True
+        )
+
+    def test_allows_non_config_command(self, config_commands: set[tuple[str, ...]]) -> None:
+        assert _is_rejected_by_config([["git", "status"]], config_commands) is False
+
+    def test_allows_similar_but_different_command(
+        self, config_commands: set[tuple[str, ...]]
+    ) -> None:
+        """python script.py should not match python please.py build."""
+        assert _is_rejected_by_config([["python", "script.py"]], config_commands) is False
+
+    def test_empty_config_allows_all(self) -> None:
+        empty_commands: set[tuple[str, ...]] = set()
+        assert _is_rejected_by_config([["python", "please.py", "build"]], empty_commands) is False
+
+
+class TestTier1Reject:
+    """Tests for tier 1 quick reject (common build tools)."""
 
     def test_rejects_ninja(self) -> None:
         assert _is_rejected_by_tier1([["ninja"]]) is True
@@ -82,12 +122,6 @@ class TestTier1Reject:
     def test_rejects_clang_format(self) -> None:
         assert _is_rejected_by_tier1([["clang-format", "-i", "file.cpp"]]) is True
 
-    def test_rejects_python_please(self) -> None:
-        assert _is_rejected_by_tier1([["python", "please.py", "build"]]) is True
-
-    def test_rejects_python3_please(self) -> None:
-        assert _is_rejected_by_tier1([["python3", "please.py", "test"]]) is True
-
     def test_rejects_python_m_pytest(self) -> None:
         assert _is_rejected_by_tier1([["python", "-m", "pytest"]]) is True
 
@@ -100,17 +134,17 @@ class TestTier1Reject:
     def test_allows_grep(self) -> None:
         assert _is_rejected_by_tier1([["grep", "-r", "foo"]]) is False
 
-    def test_rejects_in_pipeline(self) -> None:
-        """Reject if any pipeline segment matches."""
-        assert _is_rejected_by_tier1([["cat", "file"], ["please", "build"]]) is True
+    def test_allows_python_script(self) -> None:
+        """python script.py is allowed (tier 0 handles config-specific scripts)."""
+        assert _is_rejected_by_tier1([["python", "script.py"]]) is False
 
     def test_does_not_substring_match_mkdir(self) -> None:
         """'make' must match whole token, not substring of 'mkdir'."""
         assert _is_rejected_by_tier1([["mkdir", "foo"]]) is False
 
     def test_case_insensitive(self) -> None:
-        assert _is_rejected_by_tier1([["PLEASE", "build"]]) is True
         assert _is_rejected_by_tier1([["Ninja"]]) is True
+        assert _is_rejected_by_tier1([["MAKE", "all"]]) is True
 
 
 class TestTier2Allow:
@@ -136,50 +170,82 @@ class TestTier2Allow:
             assert _is_allowed_by_tier2([[tool]]) is True
 
 
+class MockContext:
+    """Minimal mock context with verification config for testing."""
+
+    def __init__(self, config: VerificationConfig) -> None:
+        self.verification = config
+
+
 class TestFilterCommandIntegration:
-    """Integration tests for the full filter_command flow (tiers 1+2, no tier 3)."""
+    """Integration tests for the full filter_command flow (tiers 0-2, no tier 3)."""
+
+    @pytest.fixture
+    def fds2_context(self) -> MockContext:
+        """Context with fds2-like verification config."""
+        config = VerificationConfig(
+            steps=[
+                Verification("Build", ["python", "please.py", "build"], timeout=300),
+                Verification("Lint", ["python", "please.py", "lint"], timeout=300),
+                Verification("Test", ["python", "please.py", "test"], timeout=600),
+            ]
+        )
+        return MockContext(config)
+
+    @pytest.fixture
+    def empty_context(self) -> MockContext:
+        """Context with no verification config."""
+        return MockContext(VerificationConfig(steps=[]))
 
     @pytest.mark.asyncio
-    async def test_empty_command_allowed(self) -> None:
-        result = await filter_command(None, "")  # type: ignore[arg-type]
+    async def test_empty_command_allowed(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "")  # type: ignore[arg-type]
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_tier1_rejects_build(self) -> None:
-        result = await filter_command(None, "please build")  # type: ignore[arg-type]
+    async def test_tier0_rejects_config_command(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "python please.py build")  # type: ignore[arg-type]
         assert result == _REJECT_MESSAGE
 
     @pytest.mark.asyncio
-    async def test_tier2_allows_git(self) -> None:
-        result = await filter_command(None, "git status")  # type: ignore[arg-type]
+    async def test_tier2_allows_git(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "git status")  # type: ignore[arg-type]
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_tier1_rejects_python_please(self) -> None:
-        result = await filter_command(None, "python please.py build")  # type: ignore[arg-type]
+    async def test_tier0_rejects_config_lint(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "python please.py lint")  # type: ignore[arg-type]
         assert result == _REJECT_MESSAGE
 
     @pytest.mark.asyncio
-    async def test_tier2_allows_python_script(self) -> None:
-        result = await filter_command(None, "python my_script.py")  # type: ignore[arg-type]
+    async def test_tier2_allows_python_script(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "python my_script.py")  # type: ignore[arg-type]
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_tier1_rejects_ctest(self) -> None:
-        result = await filter_command(None, "ctest --output-on-failure")  # type: ignore[arg-type]
+    async def test_tier1_rejects_ctest(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "ctest --output-on-failure")  # type: ignore[arg-type]
         assert result == _REJECT_MESSAGE
 
     @pytest.mark.asyncio
-    async def test_tier1_rejects_build_after_and(self) -> None:
-        result = await filter_command(None, "echo hi && ninja")  # type: ignore[arg-type]
+    async def test_tier1_rejects_build_after_and(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "echo hi && ninja")  # type: ignore[arg-type]
         assert result == _REJECT_MESSAGE
 
     @pytest.mark.asyncio
-    async def test_tier1_rejects_build_after_semicolon(self) -> None:
-        result = await filter_command(None, "echo done ; make all")  # type: ignore[arg-type]
+    async def test_tier1_rejects_build_after_semicolon(self, fds2_context: MockContext) -> None:
+        result = await filter_command(fds2_context, "echo done ; make all")  # type: ignore[arg-type]
         assert result == _REJECT_MESSAGE
 
     @pytest.mark.asyncio
-    async def test_tier1_rejects_build_after_or(self) -> None:
-        result = await filter_command(None, "false || please build")  # type: ignore[arg-type]
+    async def test_tier0_rejects_config_in_pipeline(self, fds2_context: MockContext) -> None:
+        """Config command in pipeline should be rejected."""
+        result = await filter_command(fds2_context, "false || python please.py build")  # type: ignore[arg-type]
         assert result == _REJECT_MESSAGE
+
+    @pytest.mark.asyncio
+    async def test_empty_config_allows_please_build(self, empty_context: MockContext) -> None:
+        """With no config, python please.py build is not blocked by tier 0."""
+        # Still allowed because tier 2 allows python scripts
+        result = await filter_command(empty_context, "python please.py build")  # type: ignore[arg-type]
+        assert result is None

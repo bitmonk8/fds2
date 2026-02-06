@@ -52,11 +52,6 @@ class VerifyTask(BaseTask):
 
     PHASES: ClassVar[list[str]] = ["Verifying"]
 
-    # Timeouts for verification commands (seconds)
-    BUILD_TIMEOUT = 300  # 5 minutes
-    LINT_TIMEOUT = 300  # 5 minutes
-    TEST_TIMEOUT = 600  # 10 minutes
-
     # Transient retry configuration
     MAX_TRANSIENT_RETRIES = 2
 
@@ -255,7 +250,7 @@ class VerifyTask(BaseTask):
         return False, "Verification not completed"
 
     async def _run_project_verification(self) -> dict[str, list[str]]:
-        """Run project-level verification: build, lint, test.
+        """Run project-level verification using steps from verification config.
 
         Returns dict with 'checks', 'passed', and 'failed' lists.
         """
@@ -263,31 +258,26 @@ class VerifyTask(BaseTask):
         passed: list[str] = []
         failed: list[str] = []
 
-        commands = [
-            ("Build", ["python", "please.py", "build"], self.BUILD_TIMEOUT),
-            ("Lint", ["python", "please.py", "lint"], self.LINT_TIMEOUT),
-            ("Test", ["python", "please.py", "test"], self.TEST_TIMEOUT),
-        ]
-
-        for name, cmd, timeout in commands:
-            checks.append(f"Project {name}")
-            self.emitter.verify_step_started(self.task.id, name)
+        # Use verification steps from config
+        for step in self.context.verification.steps:
+            checks.append(f"Project {step.name}")
+            self.emitter.verify_step_started(self.task.id, step.name)
 
             result = await async_run_command(
-                cmd,
+                step.command,
                 cwd=self.project_root,
-                timeout=timeout,
+                timeout=step.timeout,
                 log_fn=self.emitter.subprocess_completed,
             )
 
             if result.success:
-                passed.append(f"Project {name}: passed")
-                self.emitter.verify_step_completed(self.task.id, name, True, 0)
+                passed.append(f"Project {step.name}: passed")
+                self.emitter.verify_step_completed(self.task.id, step.name, True, 0)
             else:
                 # Truncate long output
                 output = result.output[:500] if result.output else "No output"
-                failed.append(f"Project {name}: {output}")
-                self.emitter.verify_step_completed(self.task.id, name, False, 0)
+                failed.append(f"Project {step.name}: {output}")
+                self.emitter.verify_step_completed(self.task.id, step.name, False, 0)
 
         return {"checks": checks, "passed": passed, "failed": failed}
 

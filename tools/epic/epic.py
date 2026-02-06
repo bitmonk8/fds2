@@ -150,12 +150,25 @@ def main() -> int:
         config_dir=epic_config_dir,
     )
 
-    # Create DocumentStore and AgentContext
+    # Create DocumentStore and AgentContext with verification config
     from epic.agent import AgentContext
     from epic.document_store import DocumentStore
+    from epic.verification import Verification, VerificationConfig
 
-    store = DocumentStore(project_root=PROJECT_ROOT, config_factory=factory)
-    context = AgentContext(config_factory=factory, document_store=store)
+    # fds2-specific verification configuration
+    verification = VerificationConfig(
+        steps=[
+            Verification("Build", ["python", "please.py", "build"], timeout=300),
+            Verification("Lint", ["python", "please.py", "lint"], timeout=300),
+            Verification("Test", ["python", "please.py", "test"], timeout=600),
+        ]
+    )
+
+    store = DocumentStore(
+        project_root=PROJECT_ROOT, config_factory=factory, verification=verification
+    )
+
+    context = AgentContext(config_factory=factory, document_store=store, verification=verification)
 
     # Create or load EpicState (singleton)
     is_resume = False

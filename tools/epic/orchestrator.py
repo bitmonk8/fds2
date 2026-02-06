@@ -436,10 +436,12 @@ class Orchestrator:
                 self.emitter.activity_update(f"Executing: {task.description}")
                 self.emitter.log_message("DEBUG", f"Starting task {task.id}: {task.description}")
 
+                # Create appropriate task instance first so we can get dynamic phases
+                task_instance = self._create_task_instance(state, task)
+
                 # Initialize phase tracking for TUI display
-                # Get phases from task class (phases are co-located with task logic)
-                task_class = TASK_TYPE_TO_CLASS.get(task.type)
-                phases = task_class.PHASES if task_class else ["Executing"]
+                # Get phases from task instance (allows dynamic phases based on context)
+                phases = task_instance.get_phases()
                 state.current_execution = create_execution_for_task(task.id, phases)
                 # Emit initial phase state
                 self.emitter.task_phase_updated(
@@ -452,10 +454,8 @@ class Orchestrator:
                 save_state(state, self.project_root)
 
                 try:
-                    # Create appropriate task instance
-                    task_instance = self._create_task_instance(state, task)
-
                     # Execute task (metrics tracked automatically via shared AgentMetrics)
+                    # task_instance was already created above for phase lookup
                     result = await task_instance.execute()
 
                     # Update task status

@@ -87,6 +87,17 @@ class BaseTask(ABC):
         self.context = context
         self.emitter = emitter
 
+    def get_phases(self) -> list[str]:
+        """Get the execution phases for this task.
+
+        Override in subclasses that need dynamic phases based on context
+        (e.g., ImplementationTask and VerifyTask need phases from verification config).
+
+        Returns:
+            List of phase names in execution order.
+        """
+        return self.PHASES
+
     @abstractmethod
     async def execute(self) -> TaskExecutionResult:
         """Execute the task.

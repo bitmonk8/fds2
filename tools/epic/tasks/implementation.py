@@ -246,16 +246,17 @@ class ImplementationTask(BaseTask):
     - Commit: Haiku (lightweight message generation)
     """
 
-    PHASES: ClassVar[list[str]] = [
+    # Base phases (verification step names are appended dynamically from config)
+    _BASE_PHASES: ClassVar[list[str]] = [
         "Analyzing",
         "Implementing",
         "Quick Build",
         "Review",
-        "Build",
-        "Lint",
-        "Test",
-        "Committing",
     ]
+    _FINAL_PHASES: ClassVar[list[str]] = ["Committing"]
+
+    # PHASES is computed dynamically in get_phases() based on verification config
+    PHASES: ClassVar[list[str]] = [*_BASE_PHASES, "Build", "Lint", "Test", *_FINAL_PHASES]
 
     # Fix loop budget
     MAX_FIX_ATTEMPTS = 20  # Total fix attempts
@@ -263,11 +264,20 @@ class ImplementationTask(BaseTask):
     OPUS_ERROR_THRESHOLD = 10  # Escalate to Opus when >= this many unique errors
     SCOPE_EXCEEDED_MULTIPLIER = 3  # Reject if actual diff exceeds Nx planner estimate
 
-    # Timeouts for commands (seconds)
+    # Timeout for quick build check (seconds)
     BUILD_TIMEOUT = 120
-    VERIFY_TIMEOUT_BUILD = 300  # 5 minutes
-    VERIFY_TIMEOUT_LINT = 300  # 5 minutes
-    VERIFY_TIMEOUT_TEST = 600  # 10 minutes
+
+    def get_phases(self) -> list[str]:
+        """Get execution phases dynamically based on verification config.
+
+        Returns phases in order: base phases + verification step names + Committing.
+        """
+        phases = list(self._BASE_PHASES)
+        # Add verification step names from config
+        for step in self.context.verification.steps:
+            phases.append(step.name)
+        phases.extend(self._FINAL_PHASES)
+        return phases
 
     @property
     def _formatted_verification_criteria(self) -> str:
@@ -299,7 +309,9 @@ class ImplementationTask(BaseTask):
             visible_context = await self.get_visible_context()
 
             # Track phase indices (shift when we insert fix phases)
-            self._commit_phase_idx = 7
+            # Commit phase is after: Analyzing, Implementing, Quick Build, Review, + N verification steps
+            num_verify_steps = len(self.context.verification.steps)
+            self._commit_phase_idx = 4 + num_verify_steps  # 4 base phases + verify steps
             self._verification_base_idx = 2  # First verification phase after Implementing
             self._fix_count = 0
             self._seen_states: set[str] = set()  # For cycle detection
@@ -508,14 +520,14 @@ class ImplementationTask(BaseTask):
             )
         self._complete_phase(review_idx, success=True)
 
-        # Phases: Build, Lint, Test (base + 2, base + 3, base + 4)
-        verify_steps = [
-            (base + 2, "Build", ["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
-            (base + 3, "Lint", ["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
-            (base + 4, "Test", ["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
-        ]
+        # Phases: Verification steps from config (base + 2, base + 3, ...)
+        verify_steps = self.context.verification.steps
 
-        for phase_idx, name, cmd, timeout in verify_steps:
+        for i, step in enumerate(verify_steps):
+            phase_idx = base + 2 + i
+            name = step.name
+            cmd = step.command
+            timeout = step.timeout
             self._start_phase(phase_idx)
             self.emitter.verify_step_started(self.task.id, name)
             step_start = time.time()
@@ -621,17 +633,17 @@ class ImplementationTask(BaseTask):
         # 1. Delete all incomplete phases after the failed one (keeps Committing)
         self.state.current_execution.delete_phases_from(failed_phase_idx + 1)
 
-        # 2. Build the new verification cycle phase names
+        # 2. Build the new verification cycle phase names (dynamic from config)
         self._fix_count += 1
         next_attempt = attempt + 1
         new_phases = [
             f"Fix Attempt {self._fix_count}",
             f"Quick Build {next_attempt}",
             f"Review {next_attempt}",
-            f"Build {next_attempt}",
-            f"Lint {next_attempt}",
-            f"Test {next_attempt}",
         ]
+        # Add verification step names from config
+        for step in self.context.verification.steps:
+            new_phases.append(f"{step.name} {next_attempt}")
 
         # 3. Insert new phases before Committing
         fix_idx = self.state.current_execution.insert_phases_before_last(new_phases)
@@ -761,14 +773,25 @@ class ImplementationTask(BaseTask):
         Maps verification step names to the commands that produced them,
         so regression detection re-runs the same check that originally failed.
         """
-        step_commands: dict[str, tuple[list[str], int]] = {
-            "Quick Build": (["python", "please.py", "build"], self.BUILD_TIMEOUT),
-            "Build": (["python", "please.py", "build"], self.VERIFY_TIMEOUT_BUILD),
-            "Lint": (["python", "please.py", "lint"], self.VERIFY_TIMEOUT_LINT),
-            "Test": (["python", "please.py", "test"], self.VERIFY_TIMEOUT_TEST),
-        }
-        # For Review or unknown steps, fall back to build (code changes should compile)
-        return step_commands.get(step_name, (["python", "please.py", "build"], self.BUILD_TIMEOUT))
+        # Quick Build uses the first verification step (typically Build)
+        if step_name == "Quick Build":
+            first_step = (
+                self.context.verification.steps[0] if self.context.verification.steps else None
+            )
+            if first_step:
+                return first_step.command, self.BUILD_TIMEOUT
+            return ["echo", "no verification configured"], 10
+
+        # Look up step by name in verification config
+        step = self.context.verification.get(step_name)
+        if step:
+            return step.command, step.timeout
+
+        # For Review or unknown steps, fall back to first step (code changes should compile)
+        first_step = self.context.verification.steps[0] if self.context.verification.steps else None
+        if first_step:
+            return first_step.command, self.BUILD_TIMEOUT
+        return ["echo", "no verification configured"], 10
 
     async def _get_code_state_hash(self) -> str:
         """Get a hash of the current code state for cycle detection.
@@ -1038,7 +1061,7 @@ Create a detailed implementation plan:
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The epic orchestrator runs build, lint, and test automatically after your work completes
-- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- You should NOT run build, lint, or test commands directly
 - Focus on analysis and planning only
 - The orchestrator will handle all project-level verification
 
@@ -1121,7 +1144,7 @@ CLEANUP REQUIREMENTS (CRITICAL):
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The epic orchestrator runs build, lint, and test automatically after your work completes
-- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- You should NOT run build, lint, or test commands directly
 - Focus on implementing the changes only
 - The orchestrator will handle all project-level verification
 
@@ -1202,9 +1225,17 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
         return impl_result
 
     async def _quick_build(self) -> tuple[bool, str | None]:
-        """Run quick build check. Returns (success, error_message)."""
+        """Run quick build check. Returns (success, error_message).
+
+        Uses the first verification step from config (typically Build).
+        If no verification steps are configured, returns success.
+        """
+        if not self.context.verification.steps:
+            return True, None
+
+        first_step = self.context.verification.steps[0]
         result = await async_run_command(
-            ["python", "please.py", "build"],
+            first_step.command,
             cwd=self.project_root,
             timeout=self.BUILD_TIMEOUT,
             log_fn=self.emitter.subprocess_completed,
@@ -1372,7 +1403,7 @@ Fix the issues:
 
 IMPORTANT - DO NOT RUN BUILD/LINT/TEST:
 - The orchestrator will re-run verification after you make fixes
-- You should NOT run `please build`, `please lint`, `please test`, or similar commands
+- You should NOT run build, lint, or test commands directly
 - Focus on fixing the specific issues identified
 - The orchestrator will handle re-verification
 
