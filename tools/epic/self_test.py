@@ -1,10 +1,21 @@
-"""Startup self-test: verify all query paths can produce structured output."""
+"""Startup self-test: verify all query paths can produce structured output.
+
+Self-test infrastructure with test registry and filtering support.
+
+Usage:
+    epic --selftest                    # Run all selftests
+    epic --selftest query              # Run test group "query"
+    epic --selftest query.haiku        # Run specific test
+    epic --selftest --list             # List available tests/groups
+"""
 
 from __future__ import annotations
 
 import logging
 import shutil
 import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -18,7 +29,98 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("epic")
 
-QUERY_MODELS = ["haiku", "sonnet", "opus"]
+
+# --- Selftest Infrastructure ---
+
+
+@dataclass
+class SelftestDef:
+    """Definition of a selftest."""
+
+    name: str  # e.g., "query.haiku"
+    group: str  # e.g., "query"
+    fn: Callable[[AgentContext], Awaitable[bool]]
+    description: str
+
+
+SELFTEST_REGISTRY: list[SelftestDef] = []
+
+
+def selftest(
+    name: str, group: str, description: str
+) -> Callable[
+    [Callable[[AgentContext], Awaitable[bool]]],
+    Callable[[AgentContext], Awaitable[bool]],
+]:
+    """Decorator to register a selftest.
+
+    Args:
+        name: Full test name, e.g., "query.haiku"
+        group: Test group, e.g., "query"
+        description: Human-readable description
+
+    Returns:
+        Decorator that registers the test function.
+    """
+
+    def decorator(
+        fn: Callable[[AgentContext], Awaitable[bool]],
+    ) -> Callable[[AgentContext], Awaitable[bool]]:
+        SELFTEST_REGISTRY.append(SelftestDef(name, group, fn, description))
+        return fn
+
+    return decorator
+
+
+def filter_tests(pattern: str | None) -> list[SelftestDef]:
+    """Filter tests by pattern.
+
+    Args:
+        pattern: Filter pattern (None = all tests, exact name, or group name)
+
+    Returns:
+        List of matching test definitions.
+    """
+    if pattern is None:
+        return list(SELFTEST_REGISTRY)
+    # Exact match on name
+    if any(t.name == pattern for t in SELFTEST_REGISTRY):
+        return [t for t in SELFTEST_REGISTRY if t.name == pattern]
+    # Group match
+    return [t for t in SELFTEST_REGISTRY if t.group == pattern]
+
+
+def list_tests() -> str:
+    """Generate listing of available tests and groups.
+
+    Returns:
+        Formatted string listing tests grouped by category.
+    """
+    lines: list[str] = ["Available selftests:", ""]
+
+    # Group tests by group name
+    groups: dict[str, list[SelftestDef]] = {}
+    for test in SELFTEST_REGISTRY:
+        if test.group not in groups:
+            groups[test.group] = []
+        groups[test.group].append(test)
+
+    for group_name in sorted(groups.keys()):
+        lines.append(f"  {group_name}:")
+        for test in groups[group_name]:
+            lines.append(f"    {test.name:<30} {test.description}")
+        lines.append("")
+
+    lines.append("Usage:")
+    lines.append("  epic --selftest                    Run all tests")
+    lines.append("  epic --selftest <group>            Run all tests in group")
+    lines.append("  epic --selftest <name>             Run specific test")
+    lines.append("  epic --selftest --list             Show this listing")
+
+    return "\n".join(lines)
+
+
+# --- Schemas ---
 
 
 class SelfTestResult(BaseModel):
@@ -36,212 +138,284 @@ class ConversationSelfTest(BaseModel):
     )
 
 
-async def run_self_test(context: AgentContext) -> bool:
-    """Test query() structured output via tool capture.
+# --- Query Group Tests ---
 
-    Tests:
-    - query() with each model: haiku, sonnet, opus
-    - query() conversational scenario with sonnet
 
-    Logs results to log file. Returns True if all tests pass.
-    """
-    all_passed = True
+@selftest("query.haiku", "query", "Query with haiku model")
+async def test_query_haiku(context: AgentContext) -> bool:
+    """Test query() structured output with haiku model."""
+    start = time.time()
+    try:
+        parsed = await query(
+            context,
+            "Respond with status ok.",
+            model="haiku",
+            output_model=SelfTestResult,
+        )
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.info(
+            "self-test query.haiku: PASS (%dms, status=%s)",
+            elapsed_ms,
+            parsed.status,
+        )
+        return True
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test query.haiku: FAIL (%dms): %s", elapsed_ms, e)
+        return False
 
-    # Test query() (two-query) for each model
-    for model in QUERY_MODELS:
-        start = time.time()
-        try:
-            parsed = await query(
-                context,
-                "Respond with status ok.",
-                model=model,
-                output_model=SelfTestResult,
-            )
-            elapsed_ms = int((time.time() - start) * 1000)
-            logger.info(
-                "self-test %s [query]: PASS (%dms, status=%s)",
-                model,
-                elapsed_ms,
-                parsed.status,
-            )
 
-        except Exception as e:
-            elapsed_ms = int((time.time() - start) * 1000)
+@selftest("query.sonnet", "query", "Query with sonnet model")
+async def test_query_sonnet(context: AgentContext) -> bool:
+    """Test query() structured output with sonnet model."""
+    start = time.time()
+    try:
+        parsed = await query(
+            context,
+            "Respond with status ok.",
+            model="sonnet",
+            output_model=SelfTestResult,
+        )
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.info(
+            "self-test query.sonnet: PASS (%dms, status=%s)",
+            elapsed_ms,
+            parsed.status,
+        )
+        return True
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test query.sonnet: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+
+
+@selftest("query.opus", "query", "Query with opus model")
+async def test_query_opus(context: AgentContext) -> bool:
+    """Test query() structured output with opus model."""
+    start = time.time()
+    try:
+        parsed = await query(
+            context,
+            "Respond with status ok.",
+            model="opus",
+            output_model=SelfTestResult,
+        )
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.info(
+            "self-test query.opus: PASS (%dms, status=%s)",
+            elapsed_ms,
+            parsed.status,
+        )
+        return True
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test query.opus: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+
+
+# --- Conversation Group Tests ---
+
+
+@selftest("conversation.greeting", "conversation", "Conversational greeting scenario")
+async def test_conversation_greeting(context: AgentContext) -> bool:
+    """Test conversational scenario: initial greeting."""
+    start = time.time()
+    prompt = (
+        "You are greeting a user who wants help with a software task. "
+        "Ask them what they want to accomplish. "
+        "You are NOT ready to finalize yet."
+    )
+    try:
+        conv = await query(
+            context,
+            prompt,
+            model="sonnet",
+            output_model=ConversationSelfTest,
+        )
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        if conv.ready_to_finalize:
             logger.error(
-                "self-test %s [query]: FAIL (%dms): %s",
-                model,
+                "self-test conversation.greeting: FAIL (%dms): ready_to_finalize should be False",
                 elapsed_ms,
-                e,
             )
-            all_passed = False
-
-    # Conversational tests: simulate interactive requirements capture.
-    # Two scenarios: (1) initial greeting, (2) multi-turn followup where the
-    # model produces a long analytical response with an embedded question.
-    conversational_scenarios = [
-        (
-            "greeting",
-            (
-                "You are greeting a user who wants help with a software task. "
-                "Ask them what they want to accomplish. "
-                "You are NOT ready to finalize yet."
-            ),
-        ),
-        (
-            "followup",
-            (
-                "CONVERSATION SO FAR:\n"
-                "Agent: What would you like to accomplish?\n"
-                "User: I want to refactor the database layer to use connection pooling "
-                "instead of creating a new connection per request.\n\n"
-                "Continue the conversation. Ask follow-up questions to clarify:\n"
-                "- WHY (motivation/business value) - if not yet clear\n"
-                "- WHAT (concrete deliverables) - if not yet clear\n"
-                "- SUCCESS CRITERIA (how to verify completion) - if not yet clear"
-            ),
-        ),
-    ]
-
-    for scenario_name, conversational_prompt in conversational_scenarios:
-        start = time.time()
-        try:
-            conv = await query(
-                context,
-                conversational_prompt,
-                model="sonnet",
-                output_model=ConversationSelfTest,
-            )
-            elapsed_ms = int((time.time() - start) * 1000)
-
-            if conv.ready_to_finalize:
-                logger.error(
-                    "self-test sonnet [%s]: FAIL (%dms): ready_to_finalize should be False",
-                    scenario_name,
-                    elapsed_ms,
-                )
-                all_passed = False
-            elif not conv.message:
-                logger.error(
-                    "self-test sonnet [%s]: FAIL (%dms): message should be non-empty",
-                    scenario_name,
-                    elapsed_ms,
-                )
-                all_passed = False
-            else:
-                logger.info(
-                    "self-test sonnet [%s]: PASS (%dms, message=%s)",
-                    scenario_name,
-                    elapsed_ms,
-                    conv.message[:80],
-                )
-
-        except Exception as e:
-            elapsed_ms = int((time.time() - start) * 1000)
+            return False
+        if not conv.message:
             logger.error(
-                "self-test sonnet [%s]: FAIL (%dms): %s",
-                scenario_name,
+                "self-test conversation.greeting: FAIL (%dms): message should be non-empty",
                 elapsed_ms,
-                e,
             )
-            all_passed = False
+            return False
+        logger.info(
+            "self-test conversation.greeting: PASS (%dms, message=%s)",
+            elapsed_ms,
+            conv.message[:80],
+        )
+        return True
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test conversation.greeting: FAIL (%dms): %s", elapsed_ms, e)
+        return False
 
-    # DocumentStore end-to-end test
-    ds_passed = await run_document_store_self_test(context)
-    if not ds_passed:
-        all_passed = False
 
-    return all_passed
+@selftest("conversation.followup", "conversation", "Conversational followup scenario")
+async def test_conversation_followup(context: AgentContext) -> bool:
+    """Test conversational scenario: multi-turn followup."""
+    start = time.time()
+    prompt = (
+        "CONVERSATION SO FAR:\n"
+        "Agent: What would you like to accomplish?\n"
+        "User: I want to refactor the database layer to use connection pooling "
+        "instead of creating a new connection per request.\n\n"
+        "Continue the conversation. Ask follow-up questions to clarify:\n"
+        "- WHY (motivation/business value) - if not yet clear\n"
+        "- WHAT (concrete deliverables) - if not yet clear\n"
+        "- SUCCESS CRITERIA (how to verify completion) - if not yet clear"
+    )
+    try:
+        conv = await query(
+            context,
+            prompt,
+            model="sonnet",
+            output_model=ConversationSelfTest,
+        )
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        if conv.ready_to_finalize:
+            logger.error(
+                "self-test conversation.followup: FAIL (%dms): ready_to_finalize should be False",
+                elapsed_ms,
+            )
+            return False
+        if not conv.message:
+            logger.error(
+                "self-test conversation.followup: FAIL (%dms): message should be non-empty",
+                elapsed_ms,
+            )
+            return False
+        logger.info(
+            "self-test conversation.followup: PASS (%dms, message=%s)",
+            elapsed_ms,
+            conv.message[:80],
+        )
+        return True
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test conversation.followup: FAIL (%dms): %s", elapsed_ms, e)
+        return False
 
 
-async def run_document_store_self_test(context: AgentContext) -> bool:
-    """Test DocumentStore end-to-end with real AI.
+# --- DocumentStore Group Tests ---
 
-    Tests:
-    1. bootstrap() - creates initial documents
-    2. query() - extracts information from bootstrapped docs
 
-    Creates a temporary directory, runs tests, then cleans up.
-    """
+@selftest("docstore.bootstrap", "docstore", "DocumentStore bootstrap creates docs")
+async def test_docstore_bootstrap(context: AgentContext) -> bool:
+    """Test DocumentStore bootstrap() creates initial documents."""
     import tempfile
 
-    all_passed = True
     temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_"))
-
     try:
-        store = DocumentStore(temp_dir, context.config_factory)
-
-        # Test 1: bootstrap()
+        store = DocumentStore(temp_dir, context.config_factory, verification=context.verification)
         start = time.time()
-        try:
-            await store.bootstrap("Test requirements: build a widget that displays time")
-            elapsed_ms = int((time.time() - start) * 1000)
+        await store.bootstrap("Test requirements: build a widget that displays time")
+        elapsed_ms = int((time.time() - start) * 1000)
 
-            project_exists = (store.docs_dir / "PROJECT.md").exists()
-            requirements_exists = (store.docs_dir / "REQUIREMENTS.md").exists()
-            changelog_exists = (store.docs_dir / "CHANGELOG.md").exists()
+        project_exists = (store.docs_dir / "PROJECT.md").exists()
+        requirements_exists = (store.docs_dir / "REQUIREMENTS.md").exists()
+        changelog_exists = (store.docs_dir / "CHANGELOG.md").exists()
 
-            if not (project_exists and requirements_exists and changelog_exists):
-                missing = []
-                if not project_exists:
-                    missing.append("PROJECT.md")
-                if not requirements_exists:
-                    missing.append("REQUIREMENTS.md")
-                if not changelog_exists:
-                    missing.append("CHANGELOG.md")
-                logger.error(
-                    "self-test DocumentStore [bootstrap]: FAIL (%dms): missing files: %s",
-                    elapsed_ms,
-                    ", ".join(missing),
-                )
-                all_passed = False
-            else:
-                logger.info(
-                    "self-test DocumentStore [bootstrap]: PASS (%dms, created 3 docs)",
-                    elapsed_ms,
-                )
-
-        except Exception as e:
-            elapsed_ms = int((time.time() - start) * 1000)
+        if not (project_exists and requirements_exists and changelog_exists):
+            missing = []
+            if not project_exists:
+                missing.append("PROJECT.md")
+            if not requirements_exists:
+                missing.append("REQUIREMENTS.md")
+            if not changelog_exists:
+                missing.append("CHANGELOG.md")
             logger.error(
-                "self-test DocumentStore [bootstrap]: FAIL (%dms): %s",
+                "self-test docstore.bootstrap: FAIL (%dms): missing files: %s",
                 elapsed_ms,
-                e,
+                ", ".join(missing),
             )
-            all_passed = False
-
-        # Test 2: query() via DocumentStoreReader - only if bootstrap succeeded
-        if all_passed:
-            start = time.time()
-            try:
-                reader = DocumentStoreReader(store)
-                result = await reader.query("What is this project about?")
-                elapsed_ms = int((time.time() - start) * 1000)
-
-                # Query should return something (non-empty string)
-                if result:
-                    logger.info(
-                        "self-test DocumentStore [query]: PASS (%dms, extract=%s)",
-                        elapsed_ms,
-                        result[:80] if len(result) > 80 else result,
-                    )
-                else:
-                    logger.error(
-                        "self-test DocumentStore [query]: FAIL (%dms): empty extract",
-                        elapsed_ms,
-                    )
-                    all_passed = False
-
-            except Exception as e:
-                elapsed_ms = int((time.time() - start) * 1000)
-                logger.error(
-                    "self-test DocumentStore [query]: FAIL (%dms): %s",
-                    elapsed_ms,
-                    e,
-                )
-                all_passed = False
-
+            return False
+        logger.info(
+            "self-test docstore.bootstrap: PASS (%dms, created 3 docs)",
+            elapsed_ms,
+        )
+        return True
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test docstore.bootstrap: FAIL (%dms): %s", elapsed_ms, e)
+        return False
     finally:
-        # Clean up temp directory
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("docstore.query", "docstore", "DocumentStore query extracts information")
+async def test_docstore_query(context: AgentContext) -> bool:
+    """Test DocumentStore query() extracts information from bootstrapped docs."""
+    import tempfile
+
+    temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_"))
+    try:
+        store = DocumentStore(temp_dir, context.config_factory, verification=context.verification)
+        # Bootstrap first
+        await store.bootstrap("Test requirements: build a widget that displays time")
+
+        start = time.time()
+        reader = DocumentStoreReader(store)
+        result = await reader.query("What is this project about?")
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        if result:
+            logger.info(
+                "self-test docstore.query: PASS (%dms, extract=%s)",
+                elapsed_ms,
+                result[:80] if len(result) > 80 else result,
+            )
+            return True
+        logger.error(
+            "self-test docstore.query: FAIL (%dms): empty extract",
+            elapsed_ms,
+        )
+        return False
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test docstore.query: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+# --- Main Runner ---
+
+
+async def run_self_test(context: AgentContext, pattern: str | None = None) -> bool:
+    """Run selftests matching the given pattern.
+
+    Args:
+        context: AgentContext for running tests
+        pattern: Filter pattern (None = all, group name, or test name)
+
+    Returns:
+        True if all selected tests pass, False otherwise.
+    """
+    tests = filter_tests(pattern)
+
+    if not tests:
+        logger.warning("No tests match pattern: %s", pattern)
+        return False
+
+    logger.info("Running %d selftest(s)...", len(tests))
+    all_passed = True
+
+    for test_def in tests:
+        try:
+            passed = await test_def.fn(context)
+            if not passed:
+                all_passed = False
+        except Exception as e:
+            logger.error("self-test %s: EXCEPTION: %s", test_def.name, e)
+            all_passed = False
 
     return all_passed

@@ -43,9 +43,9 @@ class DocumentGeneration(BaseModel):
 CAPTURE_GREETING = """You are an agent helping to plan and execute a software task.
 
 EPIC CAPABILITIES (do not ask the user about these - they are automatic):
-- Build validation: Epic runs `please build` automatically after implementation
-- Linting: Epic runs `please lint` automatically to check code quality
-- Testing: Epic runs `please test` automatically to verify correctness
+- Build validation: Epic runs build commands automatically after implementation
+- Linting: Epic runs lint commands automatically to check code quality
+- Testing: Epic runs test commands automatically to verify correctness
 - Iteration: If build/lint/test fails, epic automatically attempts fixes
 
 Your job is to have a conversation with the user to understand their task:
@@ -76,9 +76,9 @@ Start by greeting the user and briefly explaining that epic will handle build/li
 CAPTURE_INITIAL = """You are helping create a requirements document for a software task.
 
 EPIC CAPABILITIES (do not ask the user about these - they are automatic):
-- Build validation: Epic runs `please build` automatically after implementation
-- Linting: Epic runs `please lint` automatically to check code quality
-- Testing: Epic runs `please test` automatically to verify correctness
+- Build validation: Epic runs build commands automatically after implementation
+- Linting: Epic runs lint commands automatically to check code quality
+- Testing: Epic runs test commands automatically to verify correctness
 - Iteration: If build/lint/test fails, epic automatically attempts fixes
 
 USER'S INITIAL DESCRIPTION:

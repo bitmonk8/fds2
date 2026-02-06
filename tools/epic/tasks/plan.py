@@ -201,7 +201,7 @@ Epic has TWO types of verification:
    - Before proceeding to next phase, verify current phase is working
 
 VERIFY task capabilities:
-- Runs `please build`, `please lint`, `please test`
+- Runs the project's configured build, lint, and test commands
 - Reads files to check contents against criteria
 - Uses Grep to search for patterns
 - Reports pass/fail with specific evidence

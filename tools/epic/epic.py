@@ -8,6 +8,9 @@ Usage:
     epic --resume                Resume an interrupted task in TUI mode
     epic --requirements PATH     Start with pre-existing requirements document
     epic --index [PATH]          Index a log file (most recent if PATH omitted)
+    epic --selftest              Run all selftests and exit
+    epic --selftest PATTERN      Run selftests matching pattern (group or test name)
+    epic --selftest --list       List available selftests
 """
 
 from __future__ import annotations
@@ -107,8 +110,16 @@ def main() -> int:
     )
     parser.add_argument(
         "--selftest",
+        nargs="?",
+        const="",  # When --selftest given without argument (run all tests)
+        metavar="PATTERN",
+        help="Run selftests and exit. Optional PATTERN filters by group or test name.",
+    )
+    parser.add_argument(
+        "--list",
         action="store_true",
-        help="Run agent self-test and exit (tests structured output for all models)",
+        dest="selftest_list",
+        help="List available selftests (use with --selftest)",
     )
 
     args = parser.parse_args()
@@ -213,13 +224,26 @@ def main() -> int:
         logging.getLogger("epic").info("Startup cleanup removed: %s", removed)
 
     # --selftest: run agent self-test and exit
-    if args.selftest:
-        from epic.self_test import run_self_test
+    if args.selftest is not None:
+        from epic.self_test import list_tests, run_self_test
 
-        passed = asyncio.run(run_self_test(context))
+        # --selftest --list: show available tests and exit
+        if args.selftest_list:
+            print(list_tests())
+            return 0
+
+        # Determine filter pattern (None if empty string, otherwise the pattern)
+        pattern = args.selftest if args.selftest else None
+
+        passed = asyncio.run(run_self_test(context, pattern))
         status = "OK" if passed else "FAILED"
         _finalize_and_index_log(status, "Self-test")
         return 0 if passed else 1
+
+    # --list without --selftest is an error
+    if args.selftest_list:
+        print("epic: --list requires --selftest", file=sys.stderr)
+        return 1
 
     # Handle requirements capture based on mode
     problem_description = None
