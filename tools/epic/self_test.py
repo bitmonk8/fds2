@@ -26,6 +26,8 @@ from .document_store import DocumentStore, DocumentStoreReader
 
 if TYPE_CHECKING:
     from .agent import AgentContext
+    from .event_emitter import EventEmitter
+    from .state import EpicState, Task
 
 logger = logging.getLogger("epic")
 
@@ -385,6 +387,667 @@ async def test_docstore_query(context: AgentContext) -> bool:
         return False
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+# --- Task Group Tests: Common Infrastructure ---
+
+
+async def create_test_environment(
+    context: AgentContext,
+) -> tuple[Path, EpicState, AgentContext, EventEmitter]:
+    """Create minimal environment for task testing.
+
+    Sets up:
+    - Temp directory as project root
+    - Git repo with initial commit
+    - .epic/docs and .epic/local directories
+    - Minimal REQUIREMENTS.md
+    - AgentContext with empty VerificationConfig
+
+    Args:
+        context: Parent context to derive config_factory from
+
+    Returns:
+        Tuple of (project_root, state, test_context, emitter)
+    """
+    import tempfile
+    import uuid
+
+    from .agent import AgentConfigFactory, AgentContext, AgentEvents, AgentMetrics
+    from .document_store import DocumentStore
+    from .event_emitter import NullEmitter
+    from .git_utils import async_run_command
+    from .state import (
+        EpicState,
+        Task,
+        TaskStatus,
+        TaskType,
+    )
+    from .verification import VerificationConfig
+
+    # Create temp directory
+    temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_task_"))
+
+    # Initialize git repo
+    await async_run_command(["git", "init"], cwd=temp_dir)
+    await async_run_command(["git", "config", "user.email", "test@selftest.local"], cwd=temp_dir)
+    await async_run_command(["git", "config", "user.name", "SelfTest"], cwd=temp_dir)
+
+    # Create .epic directories
+    docs_dir = temp_dir / ".epic" / "docs"
+    docs_dir.mkdir(parents=True)
+    (temp_dir / ".epic" / "local").mkdir()
+
+    # Create minimal REQUIREMENTS.md
+    (docs_dir / "REQUIREMENTS.md").write_text(
+        "# Requirements\n\nTest requirement: simple addition function.", encoding="utf-8"
+    )
+
+    # Initial commit
+    await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+    await async_run_command(["git", "commit", "-m", "Initial commit"], cwd=temp_dir)
+
+    # Create test context with empty verification
+    verification = VerificationConfig(steps=[])
+    config_factory = AgentConfigFactory(
+        project_root=temp_dir,
+        metrics=AgentMetrics(),
+        events=AgentEvents(),
+    )
+    store = DocumentStore(temp_dir, config_factory, verification=verification)
+    test_context = AgentContext(
+        config_factory=config_factory,
+        document_store=store,
+        verification=verification,
+    )
+
+    # Create minimal EpicState with root task
+    root_id = str(uuid.uuid4())
+    root_task = Task(
+        id=root_id,
+        type=TaskType.GROUP,
+        name="root",
+        description="Root task",
+        status=TaskStatus.PENDING,
+        parent_id=None,
+        children=[],
+        verification_criteria=[],
+        documents_produced=False,
+    )
+    state = EpicState(
+        schema_version=7,
+        epic_run_id=str(uuid.uuid4()),
+        requirements_path=".epic/docs/REQUIREMENTS.md",
+        tasks={root_id: root_task},
+        root_task_id=root_id,
+        current_task_id=None,
+        replan_count=0,
+        branch="test-branch",
+    )
+
+    emitter = NullEmitter()
+
+    return temp_dir, state, test_context, emitter
+
+
+def _setup_current_execution(state: EpicState, task: Task, phases: list[str]) -> None:
+    """Set up CurrentExecution for a task.
+
+    Args:
+        state: EpicState to modify
+        task: Task being executed
+        phases: List of phase names for the task
+    """
+    from .state import CurrentExecution, PhaseInfo
+
+    state.current_execution = CurrentExecution(
+        task_id=task.id,
+        phases=[PhaseInfo(name=name) for name in phases],
+        current_phase_index=0,
+    )
+
+
+# --- Task Group Tests ---
+
+
+@selftest("task.research", "task", "ResearchTask discovery loop")
+async def test_research_task(context: AgentContext) -> bool:
+    """Test ResearchTask executes discovery loop and records findings."""
+    import uuid
+
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.research import ResearchTask
+
+    start = time.time()
+    temp_dir = None
+    try:
+        temp_dir, state, test_context, emitter = await create_test_environment(context)
+
+        # Create minimal research task
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.RESEARCH,
+            name="test-research",
+            description="Research how to add two numbers in Python",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+            discovery_scope="Adding integers in Python",
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        # Set up execution phases
+        _setup_current_execution(state, task, ResearchTask.PHASES)
+
+        # Execute the task
+        research_task = ResearchTask(state, task, temp_dir, test_context, emitter)
+        result = await research_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Assertions
+        if not result.success:
+            logger.error(
+                "self-test task.research: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.research: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            return False
+
+        # Check FINDINGS.md exists
+        reader = research_task.create_reader()
+        docs = reader.list_documents()
+        if "FINDINGS.md" not in docs:
+            logger.error(
+                "self-test task.research: FAIL (%dms): FINDINGS.md not in DocumentStore",
+                elapsed_ms,
+            )
+            return False
+
+        logger.info(
+            "self-test task.research: PASS (%dms, status=%s, docs=%s)",
+            elapsed_ms,
+            result.status.value,
+            docs,
+        )
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.research: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.design", "task", "DesignTask approach synthesis")
+async def test_design_task(context: AgentContext) -> bool:
+    """Test DesignTask synthesizes approach from context."""
+    import uuid
+
+    from .document_store import DocumentStoreWriter
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.design import DesignTask
+
+    start = time.time()
+    temp_dir = None
+    try:
+        temp_dir, state, test_context, emitter = await create_test_environment(context)
+
+        # Pre-populate findings (simulate prior RESEARCH task)
+        writer = DocumentStoreWriter(test_context.document_store, "setup")
+        await writer.record(
+            content="# Research Findings\n\n## Approach\n\nPython supports arithmetic operators like + for addition.",
+            context="Research findings for addition function",
+        )
+
+        # Create design task
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.DESIGN,
+            name="test-design",
+            description="Design the addition function",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        # Set up execution phases
+        _setup_current_execution(state, task, DesignTask.PHASES)
+
+        # Execute the task
+        design_task = DesignTask(state, task, temp_dir, test_context, emitter)
+        result = await design_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Assertions
+        if not result.success:
+            logger.error(
+                "self-test task.design: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.design: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            return False
+
+        # Check for design document with Approach section
+        reader = design_task.create_reader()
+        design_content = await reader.query(context="Design approach")
+        if "Approach" not in design_content:
+            logger.error(
+                "self-test task.design: FAIL (%dms): design missing Approach section",
+                elapsed_ms,
+            )
+            return False
+
+        logger.info(
+            "self-test task.design: PASS (%dms, status=%s)",
+            elapsed_ms,
+            result.status.value,
+        )
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.design: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.implementation", "task", "ImplementationTask code changes and commit")
+async def test_implementation_task(context: AgentContext) -> bool:
+    """Test ImplementationTask makes code changes and commits."""
+    import uuid
+
+    from .document_store import DocumentStoreWriter
+    from .git_utils import async_run_command
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.implementation import ImplementationTask
+    from .verification import Verification, VerificationConfig
+
+    start = time.time()
+    temp_dir = None
+    try:
+        temp_dir, state, test_context, emitter = await create_test_environment(context)
+
+        # Pre-populate design (simulate prior DESIGN task completion)
+        writer = DocumentStoreWriter(test_context.document_store, "setup")
+        await writer.record(
+            content="# Design\n\n## Approach\n\nCreate a simple add function that takes two integers and returns their sum.",
+            context="Design document for addition function",
+        )
+
+        # Create src directory with minimal file
+        src_dir = temp_dir / "src"
+        src_dir.mkdir()
+        main_py = src_dir / "main.py"
+        main_py.write_text("# Main module\n", encoding="utf-8")
+
+        # Commit the source file
+        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+        await async_run_command(["git", "commit", "-m", "Add src structure"], cwd=temp_dir)
+
+        # Create verification config with a simple passing command
+        # Use a command that will always pass (echo/python -c)
+        verification = VerificationConfig(
+            steps=[
+                Verification("Build", ["python", "-c", "print('build ok')"], timeout=30),
+            ]
+        )
+
+        # Update context with verification config
+        from .agent import AgentContext
+
+        test_context = AgentContext(
+            config_factory=test_context.config_factory,
+            document_store=test_context.document_store,
+            verification=verification,
+        )
+
+        # Create implementation task
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.IMPLEMENTATION,
+            name="test-impl",
+            description="Add a comment at the top of main.py that says '# Addition module'",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=["main.py contains '# Addition module' comment"],
+            documents_produced=False,
+            complexity={"max_lines_modified": 5, "max_lines_added": 5, "max_lines_deleted": 0},
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        # Mark a design task as completed (required by implementation)
+        design_id = str(uuid.uuid4())
+        design_task_obj = Task(
+            id=design_id,
+            type=TaskType.DESIGN,
+            name="prior-design",
+            description="Prior design task",
+            status=TaskStatus.COMPLETED,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=True,
+        )
+        state.tasks[design_id] = design_task_obj
+
+        # Set up execution phases
+        impl_task = ImplementationTask(state, task, temp_dir, test_context, emitter)
+        _setup_current_execution(state, task, impl_task.get_phases())
+
+        # Execute the task
+        result = await impl_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Assertions
+        if not result.success:
+            logger.error(
+                "self-test task.implementation: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.implementation: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            return False
+
+        # Check git log shows new commit
+        log_result = await async_run_command(["git", "log", "--oneline", "-2"], cwd=temp_dir)
+        commit_count = len(log_result.stdout.strip().splitlines())
+        if commit_count < 2:
+            logger.error(
+                "self-test task.implementation: FAIL (%dms): expected at least 2 commits, got %d",
+                elapsed_ms,
+                commit_count,
+            )
+            return False
+
+        logger.info(
+            "self-test task.implementation: PASS (%dms, status=%s, commits=%d)",
+            elapsed_ms,
+            result.status.value,
+            commit_count,
+        )
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.implementation: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.verify", "task", "VerifyTask runs verification steps")
+async def test_verify_task(context: AgentContext) -> bool:
+    """Test VerifyTask runs configured verification steps."""
+    import uuid
+
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.verify import VerifyTask
+    from .verification import Verification, VerificationConfig
+
+    start = time.time()
+    temp_dir = None
+    try:
+        temp_dir, state, test_context, emitter = await create_test_environment(context)
+
+        # Create verification config with a simple passing command
+        verification = VerificationConfig(
+            steps=[
+                Verification("Test", ["python", "-c", "exit(0)"], timeout=30),
+            ]
+        )
+
+        # Update context with verification config
+        from .agent import AgentContext
+
+        test_context = AgentContext(
+            config_factory=test_context.config_factory,
+            document_store=test_context.document_store,
+            verification=verification,
+        )
+
+        # Create verify task
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.VERIFY,
+            name="test-verify",
+            description="Verify project is valid",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=["Project structure is valid"],
+            documents_produced=False,
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        # Set up execution phases
+        _setup_current_execution(state, task, VerifyTask.PHASES)
+
+        # Execute the task
+        verify_task = VerifyTask(state, task, temp_dir, test_context, emitter)
+        result = await verify_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Assertions
+        if not result.success:
+            logger.error(
+                "self-test task.verify: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.verify: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            return False
+
+        # Check documents_produced (verification report)
+        if not result.documents_produced:
+            logger.error(
+                "self-test task.verify: FAIL (%dms): documents_produced is False",
+                elapsed_ms,
+            )
+            return False
+
+        logger.info(
+            "self-test task.verify: PASS (%dms, status=%s)",
+            elapsed_ms,
+            result.status.value,
+        )
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.verify: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.plan", "task", "PlanTask generates task tree")
+async def test_plan_task(context: AgentContext) -> bool:
+    """Test PlanTask generates valid task tree."""
+    import uuid
+
+    from .document_store import DocumentStoreWriter
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.plan import PlanTask
+
+    start = time.time()
+    temp_dir = None
+    try:
+        temp_dir, state, test_context, emitter = await create_test_environment(context)
+
+        # Pre-populate design (required for PLAN to add IMPLEMENTATION tasks)
+        writer = DocumentStoreWriter(test_context.document_store, "setup")
+        await writer.record(
+            content="# Design\n\n## Approach\n\nCreate an add function that takes two integers.",
+            context="Design document",
+        )
+
+        # Mark a design task as completed
+        design_id = str(uuid.uuid4())
+        design_task_obj = Task(
+            id=design_id,
+            type=TaskType.DESIGN,
+            name="prior-design",
+            description="Prior design task",
+            status=TaskStatus.COMPLETED,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=True,
+        )
+        state.tasks[design_id] = design_task_obj
+        state.tasks[state.root_task_id].children.append(design_id)
+
+        # Create plan task
+        plan_id = str(uuid.uuid4())
+        plan_task_obj = Task(
+            id=plan_id,
+            type=TaskType.PLAN,
+            name="initial-plan",
+            description="Create implementation plan for addition function",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+        )
+        state.tasks[plan_id] = plan_task_obj
+        state.tasks[state.root_task_id].children.append(plan_id)
+
+        # Create final verification task (required by PlanTask)
+        final_id = str(uuid.uuid4())
+        final_task = Task(
+            id=final_id,
+            type=TaskType.VERIFY,
+            name="final-verification",
+            description="Final verification",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=["All requirements met"],
+            documents_produced=False,
+        )
+        state.tasks[final_id] = final_task
+        state.tasks[state.root_task_id].children.append(final_id)
+
+        # Set up execution phases
+        _setup_current_execution(state, plan_task_obj, PlanTask.PHASES)
+
+        # Execute the task
+        plan_task = PlanTask(state, plan_task_obj, temp_dir, test_context, emitter)
+        result = await plan_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Assertions
+        if not result.success:
+            logger.error(
+                "self-test task.plan: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.plan: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            return False
+
+        # Check that state.tasks contains new tasks (at least the original ones)
+        task_count = len(state.tasks)
+        # We had: root, design, plan, final = 4
+        # After planning, we should have at least those plus any new ones
+        if task_count < 4:
+            logger.error(
+                "self-test task.plan: FAIL (%dms): expected at least 4 tasks, got %d",
+                elapsed_ms,
+                task_count,
+            )
+            return False
+
+        # Check final verification task still exists
+        final_exists = any(
+            t.name == "final-verification" or t.name.startswith("final-verification-")
+            for t in state.tasks.values()
+        )
+        if not final_exists:
+            logger.error(
+                "self-test task.plan: FAIL (%dms): final-verification task missing",
+                elapsed_ms,
+            )
+            return False
+
+        logger.info(
+            "self-test task.plan: PASS (%dms, status=%s, task_count=%d)",
+            elapsed_ms,
+            result.status.value,
+            task_count,
+        )
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.plan: FAIL (%dms): %s", elapsed_ms, e)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
 
 # --- Main Runner ---
