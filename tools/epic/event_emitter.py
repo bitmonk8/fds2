@@ -380,3 +380,149 @@ class CompositeEmitter(EventEmitter):
     def emit(self, event: Event) -> None:
         for emitter in self.emitters:
             emitter.emit(event)
+
+
+class SelfTestEmitter(EventEmitter):
+    """Emitter that logs all events to a file for selftest analysis.
+
+    Logs events in human-readable format. No TUI output.
+    """
+
+    def __init__(self, log_path: str):
+        self.log_path = log_path
+        # Truncate file on init
+        with open(log_path, "w", encoding="utf-8") as f:
+            f.write("=== SelfTest Log Started ===\n\n")
+
+    def _write(self, text: str) -> None:
+        with open(self.log_path, "a", encoding="utf-8") as f:
+            f.write(text)
+
+    def emit(self, event: Event) -> None:
+        """Log event to file in human-readable format."""
+        ts = event.timestamp
+
+        if isinstance(event, TaskStartedEvent):
+            self._write(
+                f"[{ts}] TASK_STARTED: {event.task_type} '{event.name}' "
+                f"({event.index + 1}/{event.total})\n"
+                f"         Description: {event.description}\n"
+                f"         ID: {event.task_id}\n\n"
+            )
+        elif isinstance(event, TaskCompletedEvent):
+            self._write(
+                f"[{ts}] TASK_COMPLETED: {event.task_id} -> {event.status} "
+                f"({event.duration_ms}ms)\n\n"
+            )
+        elif isinstance(event, TaskTreeUpdatedEvent):
+            self._write(
+                f"[{ts}] TASK_TREE_UPDATED: parent={event.parent_task_id}\n"
+                f"         Added: {len(event.children_added)} children\n"
+            )
+            for child in event.children_added:
+                self._write(f"           - {child[1]} '{child[2]}': {child[3]}\n")
+            if event.children_removed:
+                self._write(f"         Removed: {event.children_removed}\n")
+            self._write("\n")
+        elif isinstance(event, ClaudeStartedEvent):
+            prompt_preview = event.prompt[:200] + "..." if len(event.prompt) > 200 else event.prompt
+            self._write(f"[{ts}] CLAUDE_STARTED: {prompt_preview}\n\n")
+        elif isinstance(event, ClaudeCompletedEvent):
+            self._write(
+                f"[{ts}] CLAUDE_COMPLETED: model={event.model} "
+                f"cost=${event.cost_usd:.4f} duration={event.duration_ms}ms\n"
+                f"         Tokens: in={event.input_tokens} out={event.output_tokens} "
+                f"cached={event.cached_tokens}\n\n"
+            )
+        elif isinstance(event, StreamTextEvent):
+            # Skip streaming text to avoid log bloat
+            pass
+        elif isinstance(event, StreamToolUseEvent):
+            self._write(f"[{ts}] TOOL_USE: {event.tool_name} [{event.status}]\n")
+        elif isinstance(event, StreamClearEvent):
+            pass  # Skip stream clear events
+        elif isinstance(event, SubPhaseStartedEvent):
+            self._write(f"[{ts}] SUB_PHASE_STARTED: {event.sub_phase} (task={event.task_id})\n")
+        elif isinstance(event, SubPhaseCompletedEvent):
+            status = "SUCCESS" if event.success else "FAILED"
+            self._write(
+                f"[{ts}] SUB_PHASE_COMPLETED: {event.sub_phase} -> {status} "
+                f"({event.duration_ms}ms)\n\n"
+            )
+        elif isinstance(event, VerifyStepStartedEvent):
+            self._write(f"[{ts}] VERIFY_STEP_STARTED: {event.step_name}\n")
+        elif isinstance(event, VerifyStepCompletedEvent):
+            status = "PASS" if event.success else "FAIL"
+            self._write(
+                f"[{ts}] VERIFY_STEP_COMPLETED: {event.step_name} -> {status} "
+                f"({event.duration_ms}ms)\n"
+            )
+        elif isinstance(event, ReplanStartedEvent):
+            self._write(f"[{ts}] REPLAN_STARTED: {event.reason} (task={event.task_id})\n")
+        elif isinstance(event, ReplanCompletedEvent):
+            status = "SUCCESS" if event.success else "FAILED"
+            self._write(f"[{ts}] REPLAN_COMPLETED: {status}, tasks_added={event.tasks_added}\n\n")
+        elif isinstance(event, ActivityEvent):
+            self._write(f"[{ts}] ACTIVITY: {event.message}\n")
+        elif isinstance(event, LogEvent):
+            self._write(f"[{ts}] LOG [{event.level}]: {event.message}\n")
+        elif isinstance(event, StateUpdatedEvent):
+            parts = []
+            if event.branch:
+                parts.append(f"branch={event.branch}")
+            if event.status:
+                parts.append(f"status={event.status}")
+            if event.problem:
+                parts.append(f"problem={event.problem[:100]}...")
+            self._write(f"[{ts}] STATE_UPDATED: {', '.join(parts)}\n")
+        elif isinstance(event, StateHydrateEvent):
+            self._write(f"[{ts}] STATE_HYDRATE: {len(event.tasks)} tasks\n")
+        elif isinstance(event, SubprocessCompletedEvent):
+            cmd_str = " ".join(event.cmd)
+            self._write(
+                f"[{ts}] SUBPROCESS_COMPLETED: {cmd_str}\n         returncode={event.returncode}\n"
+            )
+            if event.stdout:
+                stdout_preview = (
+                    event.stdout[:500] + "..." if len(event.stdout) > 500 else event.stdout
+                )
+                self._write(f"         stdout: {stdout_preview}\n")
+            if event.stderr:
+                stderr_preview = (
+                    event.stderr[:500] + "..." if len(event.stderr) > 500 else event.stderr
+                )
+                self._write(f"         stderr: {stderr_preview}\n")
+            self._write("\n")
+        elif isinstance(event, ExceptionEvent):
+            self._write(
+                f"[{ts}] EXCEPTION: {event.exc_type}: {event.message}\n"
+                f"         Context: {event.context}\n"
+                f"         Traceback:\n{event.traceback}\n\n"
+            )
+        elif isinstance(event, OrchestratorCompletedEvent):
+            status = "SUCCESS" if event.success else "FAILED"
+            self._write(
+                f"[{ts}] ORCHESTRATOR_COMPLETED: {status}\n"
+                f"         Duration: {event.total_duration_ms}ms\n"
+                f"         Cost: ${event.total_cost_usd:.4f}\n"
+                f"         Tokens: in={event.input_tokens} out={event.output_tokens} "
+                f"cached={event.cached_tokens}\n"
+                f"         Sessions: {event.session_count}, Subtasks: {event.subtask_count}\n"
+                f"         Branch: {event.branch}\n"
+            )
+            if event.error:
+                self._write(f"         Error: {event.error}\n")
+            self._write("\n")
+        elif isinstance(event, StructuredOutputEvent):
+            self._write(
+                f"[{ts}] STRUCTURED_OUTPUT: type={event.output_type}\n"
+                f"         Data keys: {list(event.data.keys())}\n\n"
+            )
+        elif isinstance(event, TaskPhaseUpdatedEvent):
+            phase_names = [p.get("name", "?") for p in event.phases]
+            self._write(
+                f"[{ts}] TASK_PHASE_UPDATED: task={event.task_id}\n"
+                f"         Phases: {phase_names}, current={event.current_phase_index}\n"
+            )
+        else:
+            self._write(f"[{ts}] UNKNOWN_EVENT: {type(event).__name__}\n")

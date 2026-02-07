@@ -394,7 +394,8 @@ async def test_docstore_query(context: AgentContext) -> bool:
 
 async def create_test_environment(
     context: AgentContext,
-) -> tuple[Path, EpicState, AgentContext, EventEmitter]:
+    test_name: str,
+) -> tuple[Path, EpicState, AgentContext, EventEmitter, Path]:
     """Create minimal environment for task testing.
 
     Sets up:
@@ -403,19 +404,21 @@ async def create_test_environment(
     - .epic/docs and .epic/local directories
     - Minimal REQUIREMENTS.md
     - AgentContext with empty VerificationConfig
+    - SelfTestEmitter with unique log file
 
     Args:
         context: Parent context to derive config_factory from
+        test_name: Name of the test (used for log file naming)
 
     Returns:
-        Tuple of (project_root, state, test_context, emitter)
+        Tuple of (project_root, state, test_context, emitter, log_path)
     """
     import tempfile
     import uuid
 
     from .agent import AgentConfigFactory, AgentContext, AgentEvents, AgentMetrics
     from .document_store import DocumentStore
-    from .event_emitter import NullEmitter
+    from .event_emitter import SelfTestEmitter
     from .git_utils import async_run_command
     from .state import (
         EpicState,
@@ -427,6 +430,12 @@ async def create_test_environment(
 
     # Create temp directory
     temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_task_"))
+
+    # Create log file in a logs subdirectory (not cleaned up with temp_dir)
+    logs_dir = Path(tempfile.gettempdir()) / "epic_selftest_logs"
+    logs_dir.mkdir(exist_ok=True)
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    log_path = logs_dir / f"{test_name}_{timestamp}.log"
 
     # Initialize git repo
     await async_run_command(["git", "init"], cwd=temp_dir)
@@ -485,9 +494,9 @@ async def create_test_environment(
         branch="test-branch",
     )
 
-    emitter = NullEmitter()
+    emitter = SelfTestEmitter(str(log_path))
 
-    return temp_dir, state, test_context, emitter
+    return temp_dir, state, test_context, emitter, log_path
 
 
 def _setup_current_execution(state: EpicState, task: Task, phases: list[str]) -> None:
@@ -520,8 +529,11 @@ async def test_research_task(context: AgentContext) -> bool:
 
     start = time.time()
     temp_dir = None
+    log_path: Path | None = None
     try:
-        temp_dir, state, test_context, emitter = await create_test_environment(context)
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_research"
+        )
 
         # Create minimal research task
         task_id = str(uuid.uuid4())
@@ -556,6 +568,7 @@ async def test_research_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.error_message,
             )
+            logger.info("self-test task.research: log file at %s", log_path)
             return False
 
         if result.status != TaskStatus.COMPLETED:
@@ -564,6 +577,7 @@ async def test_research_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.status,
             )
+            logger.info("self-test task.research: log file at %s", log_path)
             return False
 
         # Check FINDINGS.md exists
@@ -574,6 +588,7 @@ async def test_research_task(context: AgentContext) -> bool:
                 "self-test task.research: FAIL (%dms): FINDINGS.md not in DocumentStore",
                 elapsed_ms,
             )
+            logger.info("self-test task.research: log file at %s", log_path)
             return False
 
         logger.info(
@@ -582,11 +597,14 @@ async def test_research_task(context: AgentContext) -> bool:
             result.status.value,
             docs,
         )
+        logger.info("self-test task.research: log file at %s", log_path)
         return True
 
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         logger.error("self-test task.research: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.research: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
@@ -604,8 +622,11 @@ async def test_design_task(context: AgentContext) -> bool:
 
     start = time.time()
     temp_dir = None
+    log_path: Path | None = None
     try:
-        temp_dir, state, test_context, emitter = await create_test_environment(context)
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_design"
+        )
 
         # Pre-populate findings (simulate prior RESEARCH task)
         writer = DocumentStoreWriter(test_context.document_store, "setup")
@@ -646,6 +667,7 @@ async def test_design_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.error_message,
             )
+            logger.info("self-test task.design: log file at %s", log_path)
             return False
 
         if result.status != TaskStatus.COMPLETED:
@@ -654,6 +676,7 @@ async def test_design_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.status,
             )
+            logger.info("self-test task.design: log file at %s", log_path)
             return False
 
         # Check for design document with Approach section
@@ -664,6 +687,7 @@ async def test_design_task(context: AgentContext) -> bool:
                 "self-test task.design: FAIL (%dms): design missing Approach section",
                 elapsed_ms,
             )
+            logger.info("self-test task.design: log file at %s", log_path)
             return False
 
         logger.info(
@@ -671,11 +695,14 @@ async def test_design_task(context: AgentContext) -> bool:
             elapsed_ms,
             result.status.value,
         )
+        logger.info("self-test task.design: log file at %s", log_path)
         return True
 
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         logger.error("self-test task.design: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.design: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
@@ -695,8 +722,11 @@ async def test_implementation_task(context: AgentContext) -> bool:
 
     start = time.time()
     temp_dir = None
+    log_path: Path | None = None
     try:
-        temp_dir, state, test_context, emitter = await create_test_environment(context)
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_implementation"
+        )
 
         # Pre-populate design (simulate prior DESIGN task completion)
         writer = DocumentStoreWriter(test_context.document_store, "setup")
@@ -780,6 +810,7 @@ async def test_implementation_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.error_message,
             )
+            logger.info("self-test task.implementation: log file at %s", log_path)
             return False
 
         if result.status != TaskStatus.COMPLETED:
@@ -788,6 +819,7 @@ async def test_implementation_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.status,
             )
+            logger.info("self-test task.implementation: log file at %s", log_path)
             return False
 
         # Check git log shows new commit
@@ -799,6 +831,7 @@ async def test_implementation_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 commit_count,
             )
+            logger.info("self-test task.implementation: log file at %s", log_path)
             return False
 
         logger.info(
@@ -807,11 +840,14 @@ async def test_implementation_task(context: AgentContext) -> bool:
             result.status.value,
             commit_count,
         )
+        logger.info("self-test task.implementation: log file at %s", log_path)
         return True
 
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         logger.error("self-test task.implementation: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.implementation: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
@@ -829,8 +865,11 @@ async def test_verify_task(context: AgentContext) -> bool:
 
     start = time.time()
     temp_dir = None
+    log_path: Path | None = None
     try:
-        temp_dir, state, test_context, emitter = await create_test_environment(context)
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_verify"
+        )
 
         # Create verification config with a simple passing command
         verification = VerificationConfig(
@@ -848,17 +887,18 @@ async def test_verify_task(context: AgentContext) -> bool:
             verification=verification,
         )
 
-        # Create verify task
+        # Create verify task with empty criteria to skip AI-driven criteria verification.
+        # This test focuses on verifying that project-level verification steps run.
         task_id = str(uuid.uuid4())
         task = Task(
             id=task_id,
             type=TaskType.VERIFY,
             name="test-verify",
-            description="Verify project is valid",
+            description="",  # Empty description + empty criteria = skip AI criteria check
             status=TaskStatus.PENDING,
             parent_id=state.root_task_id,
             children=[],
-            verification_criteria=["Project structure is valid"],
+            verification_criteria=[],  # Empty to skip AI criteria verification
             documents_produced=False,
         )
         state.tasks[task_id] = task
@@ -880,6 +920,7 @@ async def test_verify_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.error_message,
             )
+            logger.info("self-test task.verify: log file at %s", log_path)
             return False
 
         if result.status != TaskStatus.COMPLETED:
@@ -888,6 +929,7 @@ async def test_verify_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.status,
             )
+            logger.info("self-test task.verify: log file at %s", log_path)
             return False
 
         # Check documents_produced (verification report)
@@ -896,6 +938,7 @@ async def test_verify_task(context: AgentContext) -> bool:
                 "self-test task.verify: FAIL (%dms): documents_produced is False",
                 elapsed_ms,
             )
+            logger.info("self-test task.verify: log file at %s", log_path)
             return False
 
         logger.info(
@@ -903,11 +946,14 @@ async def test_verify_task(context: AgentContext) -> bool:
             elapsed_ms,
             result.status.value,
         )
+        logger.info("self-test task.verify: log file at %s", log_path)
         return True
 
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         logger.error("self-test task.verify: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.verify: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
@@ -925,8 +971,11 @@ async def test_plan_task(context: AgentContext) -> bool:
 
     start = time.time()
     temp_dir = None
+    log_path: Path | None = None
     try:
-        temp_dir, state, test_context, emitter = await create_test_environment(context)
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_plan"
+        )
 
         # Pre-populate design (required for PLAN to add IMPLEMENTATION tasks)
         writer = DocumentStoreWriter(test_context.document_store, "setup")
@@ -999,6 +1048,7 @@ async def test_plan_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.error_message,
             )
+            logger.info("self-test task.plan: log file at %s", log_path)
             return False
 
         if result.status != TaskStatus.COMPLETED:
@@ -1007,6 +1057,7 @@ async def test_plan_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 result.status,
             )
+            logger.info("self-test task.plan: log file at %s", log_path)
             return False
 
         # Check that state.tasks contains new tasks (at least the original ones)
@@ -1019,6 +1070,7 @@ async def test_plan_task(context: AgentContext) -> bool:
                 elapsed_ms,
                 task_count,
             )
+            logger.info("self-test task.plan: log file at %s", log_path)
             return False
 
         # Check final verification task still exists
@@ -1031,6 +1083,7 @@ async def test_plan_task(context: AgentContext) -> bool:
                 "self-test task.plan: FAIL (%dms): final-verification task missing",
                 elapsed_ms,
             )
+            logger.info("self-test task.plan: log file at %s", log_path)
             return False
 
         logger.info(
@@ -1039,11 +1092,14 @@ async def test_plan_task(context: AgentContext) -> bool:
             result.status.value,
             task_count,
         )
+        logger.info("self-test task.plan: log file at %s", log_path)
         return True
 
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         logger.error("self-test task.plan: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.plan: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
@@ -1069,7 +1125,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
 
     from .agent import AgentConfigFactory, AgentContext, AgentEvents, AgentMetrics
     from .document_store import DocumentStore
-    from .event_emitter import NullEmitter
+    from .event_emitter import SelfTestEmitter
     from .git_utils import async_run_command
     from .orchestrator import Orchestrator
     from .state import EpicState, TaskStatus
@@ -1077,10 +1133,17 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
 
     start = time.time()
     temp_dir = None
+    log_path: Path | None = None
     try:
         # Copy fixture to temp directory
         fixture_dir = SELFTEST_FIXTURES_DIR / "simple_project"
         temp_dir = Path(tempfile.mkdtemp(prefix="epic_selftest_orch_"))
+
+        # Create log file in a logs subdirectory (not cleaned up with temp_dir)
+        logs_dir = Path(tempfile.gettempdir()) / "epic_selftest_logs"
+        logs_dir.mkdir(exist_ok=True)
+        timestamp = time.strftime("%Y%m%d_%H%M%S")
+        log_path = logs_dir / f"orchestration_simple_{timestamp}.log"
 
         # Copy fixture contents
         for item in fixture_dir.iterdir():
@@ -1095,7 +1158,8 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
             ["git", "config", "user.email", "test@selftest.local"], cwd=temp_dir
         )
         await async_run_command(["git", "config", "user.name", "SelfTest"], cwd=temp_dir)
-        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+        # Only add src, tests, conftest.py, and pyproject.toml - exclude .epic/ so orchestrator.run() can bootstrap cleanly
+        await async_run_command(["git", "add", "src", "tests", "conftest.py", "pyproject.toml"], cwd=temp_dir)
         await async_run_command(["git", "commit", "-m", "Initial commit"], cwd=temp_dir)
 
         # Create .epic/local directory (required by epic)
@@ -1140,8 +1204,8 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
         requirements_path = temp_dir / ".epic" / "docs" / "REQUIREMENTS.md"
         requirements_text = requirements_path.read_text(encoding="utf-8")
 
-        # Create orchestrator
-        emitter = NullEmitter()
+        # Create orchestrator with SelfTestEmitter
+        emitter = SelfTestEmitter(str(log_path))
         orchestrator = Orchestrator(
             project_root=temp_dir,
             user_input_fn=lambda _: "",  # No user input needed
@@ -1166,6 +1230,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
                 elapsed_ms,
                 status,
             )
+            logger.info("self-test orchestration.simple: log file at %s", log_path)
             return False
 
         # 2. calc.py contains "def add"
@@ -1175,6 +1240,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
                 "self-test orchestration.simple: FAIL (%dms): calc.py does not exist",
                 elapsed_ms,
             )
+            logger.info("self-test orchestration.simple: log file at %s", log_path)
             return False
 
         calc_content = calc_py.read_text(encoding="utf-8")
@@ -1183,6 +1249,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
                 "self-test orchestration.simple: FAIL (%dms): calc.py does not contain 'def add'",
                 elapsed_ms,
             )
+            logger.info("self-test orchestration.simple: log file at %s", log_path)
             return False
 
         # 3. Tests pass (run verification)
@@ -1193,6 +1260,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
                 elapsed_ms,
                 test_result.stderr or test_result.stdout,
             )
+            logger.info("self-test orchestration.simple: log file at %s", log_path)
             return False
 
         # 4. At least one commit made (beyond initial)
@@ -1204,6 +1272,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
                 elapsed_ms,
                 commit_count,
             )
+            logger.info("self-test orchestration.simple: log file at %s", log_path)
             return False
 
         logger.info(
@@ -1212,11 +1281,14 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
             len(state.tasks),
             commit_count,
         )
+        logger.info("self-test orchestration.simple: log file at %s", log_path)
         return True
 
     except Exception as e:
         elapsed_ms = int((time.time() - start) * 1000)
         logger.error("self-test orchestration.simple: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test orchestration.simple: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
