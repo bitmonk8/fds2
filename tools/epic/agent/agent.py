@@ -488,7 +488,17 @@ async def _stream_response_tool_capture(
                 elif isinstance(block, ToolUseBlock):
                     config.events.stream_tool_use(block.name, block.input, "running")
                     if block.name == tool_name and captured is None:
-                        captured = block.input
+                        # Unwrap {"input": {...}} envelope if present
+                        raw_input = block.input
+                        if (
+                            isinstance(raw_input, dict)
+                            and len(raw_input) == 1
+                            and "input" in raw_input
+                            and isinstance(raw_input["input"], dict)
+                        ):
+                            captured = raw_input["input"]
+                        else:
+                            captured = raw_input
 
         elif isinstance(message, ResultMessage):
             _accumulate_metrics(message, metrics)
