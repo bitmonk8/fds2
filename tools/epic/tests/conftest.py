@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from epic.agent.events import AgentEvents
 from epic.agent.metrics import AgentMetrics
 from epic.document_store import DocumentStore
 from epic.state import REQUIREMENTS_PATH, EpicState, Task, TaskStatus, TaskType
@@ -18,7 +19,14 @@ from .stubs import RecordingEmitter, StubTaskFactory
 class MockConfigFactory:
     """Mock AgentConfigFactory for testing DocumentStore instantiation."""
 
-    pass
+    def __init__(self) -> None:
+        # Create AgentEvents with no receiver (silent mode)
+        self._events = AgentEvents(receiver=None)
+
+    @property
+    def events(self) -> AgentEvents:
+        """Get the mock events instance."""
+        return self._events
 
 
 @pytest.fixture

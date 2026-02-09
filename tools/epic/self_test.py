@@ -47,6 +47,9 @@ class SelftestDef:
 
 SELFTEST_REGISTRY: list[SelftestDef] = []
 
+# Path to selftest fixtures
+SELFTEST_FIXTURES_DIR = Path(__file__).parent / "selftest_fixtures"
+
 
 def selftest(
     name: str, group: str, description: str
@@ -496,6 +499,9 @@ async def create_test_environment(
 
     emitter = SelfTestEmitter(str(log_path))
 
+    # Connect emitter to receive agent events (tool calls, rejections, etc.)
+    config_factory.events.set_receiver(emitter)
+
     return temp_dir, state, test_context, emitter, log_path
 
 
@@ -580,22 +586,22 @@ async def test_research_task(context: AgentContext) -> bool:
             logger.info("self-test task.research: log file at %s", log_path)
             return False
 
-        # Check FINDINGS.md exists
+        # Check findings were recorded via query
         reader = research_task.create_reader()
-        docs = reader.list_documents()
-        if "FINDINGS.md" not in docs:
+        findings = await reader.query(context="Research findings")
+        if not findings or not findings.strip():
             logger.error(
-                "self-test task.research: FAIL (%dms): FINDINGS.md not in DocumentStore",
+                "self-test task.research: FAIL (%dms): no findings recorded in DocumentStore",
                 elapsed_ms,
             )
             logger.info("self-test task.research: log file at %s", log_path)
             return False
 
         logger.info(
-            "self-test task.research: PASS (%dms, status=%s, docs=%s)",
+            "self-test task.research: PASS (%dms, status=%s, findings_len=%d)",
             elapsed_ms,
             result.status.value,
-            docs,
+            len(findings),
         )
         logger.info("self-test task.research: log file at %s", log_path)
         return True
@@ -728,28 +734,31 @@ async def test_implementation_task(context: AgentContext) -> bool:
             context, "task_implementation"
         )
 
+        # Copy simple_project fixture to temp directory
+        fixture_dir = SELFTEST_FIXTURES_DIR / "simple_project"
+        for item in fixture_dir.iterdir():
+            if item.name == ".epic":
+                continue  # Skip .epic, we already have one from create_test_environment
+            if item.is_dir():
+                shutil.copytree(item, temp_dir / item.name)
+            else:
+                shutil.copy2(item, temp_dir / item.name)
+
+        # Commit the fixture files
+        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+        await async_run_command(["git", "commit", "-m", "Add simple_project fixture"], cwd=temp_dir)
+
         # Pre-populate design (simulate prior DESIGN task completion)
         writer = DocumentStoreWriter(test_context.document_store, "setup")
         await writer.record(
-            content="# Design\n\n## Approach\n\nCreate a simple add function that takes two integers and returns their sum.",
+            content="# Design\n\n## Approach\n\nCreate a simple add function in src/calc.py that takes two integers and returns their sum.\n\n```python\ndef add(a: int, b: int) -> int:\n    return a + b\n```",
             context="Design document for addition function",
         )
 
-        # Create src directory with minimal file
-        src_dir = temp_dir / "src"
-        src_dir.mkdir()
-        main_py = src_dir / "main.py"
-        main_py.write_text("# Main module\n", encoding="utf-8")
-
-        # Commit the source file
-        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
-        await async_run_command(["git", "commit", "-m", "Add src structure"], cwd=temp_dir)
-
-        # Create verification config with a simple passing command
-        # Use a command that will always pass (echo/python -c)
+        # Create verification config with real pytest
         verification = VerificationConfig(
             steps=[
-                Verification("Build", ["python", "-c", "print('build ok')"], timeout=30),
+                Verification("Test", ["pytest", "tests/", "-q"], timeout=60),
             ]
         )
 
@@ -767,12 +776,15 @@ async def test_implementation_task(context: AgentContext) -> bool:
         task = Task(
             id=task_id,
             type=TaskType.IMPLEMENTATION,
-            name="test-impl",
-            description="Add a comment at the top of main.py that says '# Addition module'",
+            name="implement-add",
+            description="Implement the add(a: int, b: int) -> int function in src/calc.py that returns the sum of two integers.",
             status=TaskStatus.PENDING,
             parent_id=state.root_task_id,
             children=[],
-            verification_criteria=["main.py contains '# Addition module' comment"],
+            verification_criteria=[
+                "src/calc.py contains 'def add' function",
+                "pytest tests/ passes",
+            ],
             documents_produced=False,
             complexity={"max_lines_modified": 5, "max_lines_added": 5, "max_lines_deleted": 0},
         )
@@ -834,6 +846,18 @@ async def test_implementation_task(context: AgentContext) -> bool:
             logger.info("self-test task.implementation: log file at %s", log_path)
             return False
 
+        # Check source file was actually modified
+        calc_py = temp_dir / "src" / "calc.py"
+        calc_content = calc_py.read_text(encoding="utf-8")
+        if "def add" not in calc_content:
+            logger.error(
+                "self-test task.implementation: FAIL (%dms): src/calc.py does not contain 'def add'",
+                elapsed_ms,
+            )
+            logger.info("self-test task.implementation: src/calc.py content:\n%s", calc_content)
+            logger.info("self-test task.implementation: log file at %s", log_path)
+            return False
+
         logger.info(
             "self-test task.implementation: PASS (%dms, status=%s, commits=%d)",
             elapsed_ms,
@@ -856,9 +880,14 @@ async def test_implementation_task(context: AgentContext) -> bool:
 
 @selftest("task.verify", "task", "VerifyTask runs verification steps")
 async def test_verify_task(context: AgentContext) -> bool:
-    """Test VerifyTask runs configured verification steps."""
+    """Test VerifyTask runs configured verification steps with real pytest.
+
+    Uses simple_project fixture with pre-populated add function so tests pass.
+    Validates that VerifyTask correctly reports success when verification passes.
+    """
     import uuid
 
+    from .git_utils import async_run_command
     from .state import Task, TaskStatus, TaskType
     from .tasks.verify import VerifyTask
     from .verification import Verification, VerificationConfig
@@ -871,10 +900,33 @@ async def test_verify_task(context: AgentContext) -> bool:
             context, "task_verify"
         )
 
-        # Create verification config with a simple passing command
+        # Copy simple_project fixture to temp directory
+        fixture_dir = SELFTEST_FIXTURES_DIR / "simple_project"
+        for item in fixture_dir.iterdir():
+            if item.name == ".epic":
+                continue  # Skip .epic, we already have one from create_test_environment
+            if item.is_dir():
+                shutil.copytree(item, temp_dir / item.name)
+            else:
+                shutil.copy2(item, temp_dir / item.name)
+
+        # Pre-populate src/calc.py with working add function (verification should pass)
+        calc_path = temp_dir / "src" / "calc.py"
+        calc_path.write_text(
+            "# Calculator module\n\n\ndef add(a: int, b: int) -> int:\n    return a + b\n"
+        )
+
+        # Commit the fixture files
+        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+        await async_run_command(
+            ["git", "commit", "-m", "Add simple_project fixture with add function"],
+            cwd=temp_dir,
+        )
+
+        # Create verification config with real pytest
         verification = VerificationConfig(
             steps=[
-                Verification("Test", ["python", "-c", "exit(0)"], timeout=30),
+                Verification("Test", ["pytest", "tests/", "-q"], timeout=60),
             ]
         )
 
@@ -887,18 +939,20 @@ async def test_verify_task(context: AgentContext) -> bool:
             verification=verification,
         )
 
-        # Create verify task with empty criteria to skip AI-driven criteria verification.
-        # This test focuses on verifying that project-level verification steps run.
+        # Create verify task with criteria to test AI verification path
         task_id = str(uuid.uuid4())
         task = Task(
             id=task_id,
             type=TaskType.VERIFY,
-            name="test-verify",
-            description="",  # Empty description + empty criteria = skip AI criteria check
+            name="verify-add-function",
+            description="Verify the add function implementation is correct and tests pass.",
             status=TaskStatus.PENDING,
             parent_id=state.root_task_id,
             children=[],
-            verification_criteria=[],  # Empty to skip AI criteria verification
+            verification_criteria=[
+                "src/calc.py contains def add function",
+                "All pytest tests pass",
+            ],
             documents_produced=False,
         )
         state.tasks[task_id] = task
@@ -941,6 +995,16 @@ async def test_verify_task(context: AgentContext) -> bool:
             logger.info("self-test task.verify: log file at %s", log_path)
             return False
 
+        # Verify src/calc.py still contains the add function
+        calc_content = calc_path.read_text()
+        if "def add" not in calc_content:
+            logger.error(
+                "self-test task.verify: FAIL (%dms): src/calc.py missing 'def add'",
+                elapsed_ms,
+            )
+            logger.info("self-test task.verify: log file at %s", log_path)
+            return False
+
         logger.info(
             "self-test task.verify: PASS (%dms, status=%s)",
             elapsed_ms,
@@ -954,6 +1018,135 @@ async def test_verify_task(context: AgentContext) -> bool:
         logger.error("self-test task.verify: FAIL (%dms): %s", elapsed_ms, e)
         if log_path:
             logger.info("self-test task.verify: log file at %s", log_path)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.verify_failed", "task", "VerifyTask detects failing tests")
+async def test_verify_task_failed(context: AgentContext) -> bool:
+    """Test VerifyTask correctly reports failure when verification fails.
+
+    Uses simple_project fixture WITHOUT the add function, so pytest fails.
+    Validates that VerifyTask correctly reports failure when verification fails.
+    """
+    import uuid
+
+    from .git_utils import async_run_command
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.verify import VerifyTask
+    from .verification import Verification, VerificationConfig
+
+    start = time.time()
+    temp_dir = None
+    log_path: Path | None = None
+    try:
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_verify_failed"
+        )
+
+        # Copy simple_project fixture to temp directory (WITHOUT add function)
+        fixture_dir = SELFTEST_FIXTURES_DIR / "simple_project"
+        for item in fixture_dir.iterdir():
+            if item.name == ".epic":
+                continue  # Skip .epic, we already have one from create_test_environment
+            if item.is_dir():
+                shutil.copytree(item, temp_dir / item.name)
+            else:
+                shutil.copy2(item, temp_dir / item.name)
+
+        # Commit the fixture files (src/calc.py is empty, tests will fail)
+        await async_run_command(["git", "add", "-A"], cwd=temp_dir)
+        await async_run_command(
+            ["git", "commit", "-m", "Add simple_project fixture (incomplete)"],
+            cwd=temp_dir,
+        )
+
+        # Create verification config with real pytest
+        verification = VerificationConfig(
+            steps=[
+                Verification("Test", ["pytest", "tests/", "-q"], timeout=60),
+            ]
+        )
+
+        # Update context with verification config
+        from .agent import AgentContext
+
+        test_context = AgentContext(
+            config_factory=test_context.config_factory,
+            document_store=test_context.document_store,
+            verification=verification,
+        )
+
+        # Create verify task - criteria don't matter since project-level verification fails first
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.VERIFY,
+            name="verify-incomplete",
+            description="Verify the add function implementation.",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[
+                "src/calc.py contains def add function",
+            ],
+            documents_produced=False,
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        # Set up execution phases
+        _setup_current_execution(state, task, VerifyTask.PHASES)
+
+        # Execute the task
+        verify_task = VerifyTask(state, task, temp_dir, test_context, emitter)
+        result = await verify_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Assertions: task should FAIL because pytest fails
+        if result.success:
+            logger.error(
+                "self-test task.verify_failed: FAIL (%dms): expected failure but got success",
+                elapsed_ms,
+            )
+            logger.info("self-test task.verify_failed: log file at %s", log_path)
+            return False
+
+        if result.status != TaskStatus.FAILED:
+            logger.error(
+                "self-test task.verify_failed: FAIL (%dms): status is %s, expected FAILED",
+                elapsed_ms,
+                result.status,
+            )
+            logger.info("self-test task.verify_failed: log file at %s", log_path)
+            return False
+
+        # Verify error message mentions the test failure
+        if not result.error_message:
+            logger.error(
+                "self-test task.verify_failed: FAIL (%dms): no error_message provided",
+                elapsed_ms,
+            )
+            logger.info("self-test task.verify_failed: log file at %s", log_path)
+            return False
+
+        logger.info(
+            "self-test task.verify_failed: PASS (%dms, status=%s, error=%s)",
+            elapsed_ms,
+            result.status.value,
+            result.error_message[:100] if result.error_message else "none",
+        )
+        logger.info("self-test task.verify_failed: log file at %s", log_path)
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.verify_failed: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.verify_failed: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
@@ -1109,10 +1302,6 @@ async def test_plan_task(context: AgentContext) -> bool:
 # --- Orchestration Group Tests ---
 
 
-# Path to selftest fixtures
-SELFTEST_FIXTURES_DIR = Path(__file__).parent / "selftest_fixtures"
-
-
 @selftest("orchestration.simple", "orchestration", "Full orchestration on simple Python project")
 async def test_orchestration_simple(context: AgentContext) -> bool:
     """Test full orchestration flow from initial plan to completion.
@@ -1159,7 +1348,9 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
         )
         await async_run_command(["git", "config", "user.name", "SelfTest"], cwd=temp_dir)
         # Only add src, tests, conftest.py, and pyproject.toml - exclude .epic/ so orchestrator.run() can bootstrap cleanly
-        await async_run_command(["git", "add", "src", "tests", "conftest.py", "pyproject.toml"], cwd=temp_dir)
+        await async_run_command(
+            ["git", "add", "src", "tests", "conftest.py", "pyproject.toml"], cwd=temp_dir
+        )
         await async_run_command(["git", "commit", "-m", "Initial commit"], cwd=temp_dir)
 
         # Create .epic/local directory (required by epic)

@@ -419,6 +419,17 @@ async def async_git_stash_pop(
     return await async_run_command(["git", "stash", "pop"], cwd, log_fn=log_fn)
 
 
+async def async_git_stash_apply(
+    cwd: Path,
+    log_fn: Callable[[list[str], int, str, str], None] | None = None,
+) -> CommandResult:
+    """Apply the most recent stash entry without removing it from stash.
+
+    Unlike pop, this leaves the stash entry in place as a backup.
+    """
+    return await async_run_command(["git", "stash", "apply"], cwd, log_fn=log_fn)
+
+
 async def async_git_stash_drop(
     cwd: Path,
     log_fn: Callable[[list[str], int, str, str], None] | None = None,

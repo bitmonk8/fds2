@@ -3,13 +3,12 @@
 Handles both codebase exploration and external research using an additive,
 iterative approach to building findings via DocumentStore:
 
-1. Initialize - Check for or generate findings template in DocumentStore
-2. Question Generation - Identify open questions from findings + requirements
-3. Targeted Exploration - One agent per question with full tool access
-4. Targeted Integration - One agent per answer, records findings via DocumentStore
-5. Review - Opus reviews completeness, produces corrections + missing info
-6. Apply Corrections - Sonnet refines findings via DocumentStore
-7. Loop - Go to step 3 with missing info as questions (max MAX_ROUNDS)
+1. Question Generation - Identify open questions from requirements + scope
+2. Targeted Exploration - One agent per question with full tool access
+3. Targeted Integration - One agent per answer, records findings via DocumentStore
+4. Review - Opus reviews completeness, produces corrections + missing info
+5. Apply Corrections - Sonnet refines findings via DocumentStore
+6. Loop - Go to step 2 with missing info as questions (max MAX_ROUNDS)
 """
 
 from __future__ import annotations
@@ -36,7 +35,7 @@ class Question(BaseModel):
     """A question to answer during discovery."""
 
     question: str = Field(description="Specific question to answer")
-    section: str = Field(description="Target section in FINDINGS.md for the answer")
+    topic: str = Field(description="Topic area this relates to (for grouping)")
 
 
 class QuestionList(BaseModel):
@@ -48,15 +47,15 @@ class QuestionList(BaseModel):
 class IntegrationSummary(BaseModel):
     """Summary of an integration step (for logging; actual work done via record_project_information tool)."""
 
-    section_updated: str = Field(description="Which section was updated")
-    items_added: int = Field(default=0, description="Number of items merged")
+    topic_updated: str = Field(description="Which topic area was updated")
+    items_added: int = Field(default=0, description="Number of items recorded")
     summary: str = Field(default="", description="Brief description of changes")
 
 
 class Correction(BaseModel):
     """A correction to apply to research findings via DocumentStore."""
 
-    section: str = Field(description="Section containing the issue")
+    topic: str = Field(description="Topic area containing the issue")
     issue: str = Field(description="What the issue is")
     action: str = Field(description="What to do about it")
 
@@ -65,7 +64,7 @@ class MissingInfo(BaseModel):
     """A piece of missing information identified during review."""
 
     question: str = Field(description="Question to answer")
-    section: str = Field(description="Target section in FINDINGS.md")
+    topic: str = Field(description="Topic area this relates to (for grouping)")
 
 
 class ReviewResult(BaseModel):
@@ -85,13 +84,13 @@ class ResearchTask(BaseTask):
     """Unified discovery task: codebase exploration + external research.
 
     Uses an iterative, additive approach: generate questions, answer them
-    one at a time, integrate answers into FINDINGS.md, review for gaps,
+    one at a time, record findings via DocumentStore, review for gaps,
     and loop until coverage is sufficient or MAX_ROUNDS reached.
 
     Never fails — always records findings, even if incomplete.
     """
 
-    PHASES: ClassVar[list[str]] = ["Initialize", "Generate questions"]
+    PHASES: ClassVar[list[str]] = ["Generate questions"]
 
     async def execute(self) -> TaskExecutionResult:
         """Execute iterative discovery loop."""
@@ -101,15 +100,10 @@ class ResearchTask(BaseTask):
             scope = self.task.discovery_scope or self.task.description
             asked_questions: set[str] = set()
 
-            # Step 1: Initialize
+            # Step 1: Generate initial questions
             self._start_phase(0)
-            await self._initialize(requirements, scope)
-            self._complete_phase(0, success=True)
-
-            # Step 2: Generate initial questions
-            self._start_phase(1)
             questions = await self._generate_questions(requirements, scope, asked_questions)
-            self._complete_phase(1, success=True)
+            self._complete_phase(0, success=True)
 
             if not questions:
                 self.emitter.log_message("INFO", "No questions generated — findings sufficient")
@@ -151,7 +145,7 @@ class ResearchTask(BaseTask):
                 # Step 7: Loop with missing_information as new questions
                 if review.missing_information:
                     questions = [
-                        Question(question=mi.question, section=mi.section)
+                        Question(question=mi.question, topic=mi.topic)
                         for mi in review.missing_information
                     ]
                     # Exact dedup
@@ -179,9 +173,10 @@ class ResearchTask(BaseTask):
 
         except Exception as e:
             self.emitter.log_message("ERROR", f"Research failed: {e}")
-            # Still succeed if we have findings in DocumentStore
+            # Still succeed if we have any findings recorded
             reader = self.create_reader()
-            has_findings = "FINDINGS.md" in reader.list_documents()
+            findings = await reader.query(context="Any research findings recorded")
+            has_findings = bool(findings and findings.strip())
             return TaskExecutionResult(
                 success=has_findings,
                 status=TaskStatus.COMPLETED if has_findings else TaskStatus.FAILED,
@@ -195,62 +190,13 @@ class ResearchTask(BaseTask):
 
     # --- Step implementations ---
 
-    async def _initialize(
-        self,
-        requirements: str,
-        scope: str,
-    ) -> None:
-        """Step 1: Check for existing FINDINGS.md or generate template."""
-        self.emitter.activity_update("Initializing findings template")
-
-        reader = self.create_reader()
-        if "FINDINGS.md" in reader.list_documents():
-            self.emitter.log_message("DEBUG", "Existing FINDINGS.md found, reusing")
-            return
-
-        # Generate template from requirements + scope
-        prompt = f"""Generate a FINDINGS.md template document with section headings
-for the areas that need investigation.
-
-REQUIREMENTS:
-{requirements}
-
-DISCOVERY SCOPE:
-{scope}
-
-Create a markdown document with:
-- A top-level heading based on the scope
-- Section headings (## level) for each area needing investigation
-- An HTML comment <!-- Status: not yet explored --> under each section
-- No content yet — just the structure
-
-Output the complete markdown document as a single string in the 'template' field."""
-
-        class TemplateOutput(BaseModel):
-            template: str = Field(description="The FINDINGS.md template document")
-
-        template = await query(
-            self.context,
-            prompt,
-            output_model=TemplateOutput,
-            model="sonnet",
-            tools=Tools.NONE,
-        )
-
-        # Record into DocumentStore
-        writer = self.create_writer()
-        await writer.record(
-            content=template.template,
-            context=f"Initial findings template for research task: {self.task.description}",
-        )
-
     async def _generate_questions(
         self,
         requirements: str,
         scope: str,
         asked_questions: set[str],
     ) -> list[Question]:
-        """Step 2: Generate questions from findings + requirements + scope."""
+        """Generate questions from findings + requirements + scope."""
         self.emitter.activity_update("Generating discovery questions")
 
         reader = self.create_reader()
@@ -264,7 +210,7 @@ Output the complete markdown document as a single string in the 'template' field
                 f"- {q}" for q in sorted(asked_questions)
             )
 
-        prompt = f"""Analyze the current findings document and identify what information
+        prompt = f"""Analyze the current findings and identify what information
 is still missing or needs investigation.
 
 REQUIREMENTS:
@@ -277,8 +223,8 @@ CURRENT FINDINGS:
 {findings}
 {asked_list}
 
-For each gap, produce a specific question and identify which section of the
-findings document the answer belongs to.
+For each gap, produce a specific question and identify which topic area the
+answer relates to (for grouping related findings).
 
 Distinguish between:
 - Questions answerable from the codebase (grep, read files)
@@ -328,7 +274,7 @@ Return an empty list if coverage is sufficient for the scope."""
 then record your findings using the record_project_information tool.
 
 QUESTION: {q.question}
-TARGET SECTION: {q.section}
+TOPIC: {q.topic}
 
 DISCOVERY SCOPE: {scope}
 
@@ -356,10 +302,9 @@ When you find nothing, document the negative result explicitly.
 INTEGRATION INSTRUCTIONS:
 After exploring, use the record_project_information tool to record your findings:
 1. Call record_project_information with your findings as content
-2. Include the target section "{q.section}" in the context
+2. Include the topic "{q.topic}" in the context to help the librarian organize findings
 3. Record observations only — no editorial commentary or recommendations
-4. Replace placeholder markers with real content
-5. If a finding doesn't fit the target section, describe where it belongs in the context"""
+4. The librarian will decide the appropriate document organization"""
 
             writer = self.create_writer()
             try:
@@ -374,7 +319,7 @@ After exploring, use the record_project_information tool to record your findings
 
                 self.emitter.log_message(
                     "DEBUG",
-                    f"Explored and integrated into {result.section_updated}: +{result.items_added} items",
+                    f"Explored and integrated into {result.topic_updated}: +{result.items_added} items",
                 )
                 self._complete_phase(phase_idx, success=True)
 
@@ -396,7 +341,7 @@ After exploring, use the record_project_information tool to record your findings
 
                     self.emitter.log_message(
                         "DEBUG",
-                        f"Opus explored and integrated into {result.section_updated}: +{result.items_added} items",
+                        f"Opus explored and integrated into {result.topic_updated}: +{result.items_added} items",
                     )
                     self._complete_phase(phase_idx, success=True)
 
@@ -432,10 +377,10 @@ FINDINGS:
 {findings}
 
 Evaluate:
-1. Are there sections still marked "not yet explored" or with placeholder content?
+1. Are there topic areas that lack substantive content or have placeholder text?
 2. Is there irrelevant content that should be removed?
 3. Are findings stated as recommendations instead of observations?
-4. Are there structural problems (wrong section, duplicates, poor formatting)?
+4. Are there structural problems (duplicates, poor formatting)?
 5. Are there requirements-derived items not yet addressed?
 
 CONVERGENCE CRITERIA:
@@ -450,14 +395,14 @@ task to make WRONG DECISIONS.
 MISSING INFORMATION CONSTRAINTS:
 Before adding a missing_information item:
 - Verify the answer is NOT already present in the findings — even if stated indirectly,
-  in a different section, or requiring simple inference
+  under a different topic, or requiring simple inference
 - Do not emit questions that overlap: if answering one question would necessarily answer
   another, include only the broader question
 - Maximum 5 missing_information items per review
 
 Return:
-- corrections: structural/content issues to fix (section, issue, action)
-- missing_information: unanswered questions needing further exploration (question, section)
+- corrections: structural/content issues to fix (topic, issue, action)
+- missing_information: unanswered questions needing further exploration (question, topic)
 
 Both lists empty means the findings are sufficient — discovery is complete."""
 
@@ -494,7 +439,7 @@ Both lists empty means the findings are sufficient — discovery is complete."""
             return
 
         corrections_text = "\n".join(
-            f"- Section: {c.section} | Issue: {c.issue} | Action: {c.action}" for c in corrections
+            f"- Topic: {c.topic} | Issue: {c.issue} | Action: {c.action}" for c in corrections
         )
 
         prompt = f"""Apply these corrections to the research findings.
@@ -508,7 +453,7 @@ CURRENT FINDINGS:
 INSTRUCTIONS:
 1. Review each correction
 2. Use record_project_information to record the corrected content
-3. Include the section name in the context
+3. Include the topic in the context to help the librarian organize findings
 4. Do not change content that isn't mentioned in the corrections
 5. Preserve all factual findings — only fix structure, remove irrelevant content, or reword recommendations as observations"""
 

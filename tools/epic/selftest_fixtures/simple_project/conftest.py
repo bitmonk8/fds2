@@ -1,4 +1,5 @@
 """pytest configuration for simple_project fixture."""
+
 import sys
 from pathlib import Path
 

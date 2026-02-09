@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from ..git_utils import (
     async_git_rollback,
+    async_git_stash_apply,
     async_git_stash_drop,
     async_git_stash_pop,
     async_git_stash_push,
@@ -121,13 +122,24 @@ async def query_with_rate_limit_handling(
     parsed_reset_time: datetime | None = None
 
     while True:
-        # Stash local changes before mutable queries
+        # Backup local changes before mutable queries (for rate limit recovery)
+        # Uses stash push + apply so changes remain visible to the query
         stashed = False
         if mutable and await _has_local_changes(config.project_root):
             stash_result = await async_git_stash_push(config.project_root)
             if stash_result.success:
-                config.events.log_message("DEBUG", "Stashing local changes before mutable query")
-                stashed = True
+                # Immediately restore changes so query can see them
+                # Stash remains as backup for rate limit recovery
+                apply_result = await async_git_stash_apply(config.project_root)
+                if apply_result.success:
+                    config.events.log_message("DEBUG", "Backed up local changes (visible to query)")
+                    stashed = True
+                else:
+                    # Apply failed - pop to restore and abandon backup strategy
+                    config.events.log_message(
+                        "WARNING", f"git stash apply failed: {apply_result.stderr}"
+                    )
+                    await async_git_stash_pop(config.project_root)
             else:
                 config.events.log_message(
                     "WARNING", f"git stash push failed: {stash_result.stderr}"
@@ -140,7 +152,7 @@ async def query_with_rate_limit_handling(
         rl_match = detect_rate_limit(result_text)
 
         if rl_match is None:
-            # Success — drop the stash (no longer needed)
+            # Success — drop the backup (no longer needed)
             if stashed:
                 drop_result = await async_git_stash_drop(config.project_root)
                 if not drop_result.success:
@@ -151,13 +163,12 @@ async def query_with_rate_limit_handling(
                 config.events.log_message("INFO", "Rate limit resolved")
             return result_text, captured, metrics
 
-        # Rate limited — restore pre-query state (only if we stashed successfully)
+        # Rate limited — discard all uncommitted changes, restore from backup
         if stashed:
             rollback_ok, rollback_err = await async_git_rollback(config.project_root)
             if not rollback_ok:
                 config.events.log_message("WARNING", f"git rollback failed: {rollback_err}")
-        if stashed:
-            config.events.log_message("DEBUG", "Restoring stashed changes after rate limit")
+            config.events.log_message("DEBUG", "Restoring from backup after rate limit")
             pop_result = await async_git_stash_pop(config.project_root)
             if not pop_result.success:
                 config.events.log_message("WARNING", f"git stash pop failed: {pop_result.stderr}")

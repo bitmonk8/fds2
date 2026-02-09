@@ -94,6 +94,16 @@ class StreamToolUseEvent(Event):
 
 
 @dataclass
+class ToolRejectedEvent(Event):
+    """Emitted when a tool call is rejected by a permission filter."""
+
+    tool_name: str = ""
+    tool_input: dict = field(default_factory=dict)
+    reason: str = ""
+    filter_name: str = ""  # epic_folder, command, document_scope
+
+
+@dataclass
 class StreamClearEvent(Event):
     """Clear the stream panel."""
 

@@ -118,6 +118,17 @@ class ClaudeStreamToolUse(Message):
         super().__init__()
 
 
+class ToolRejected(Message):
+    """Emitted when a tool call is rejected by a permission filter."""
+
+    def __init__(self, tool_name: str, tool_input: dict, reason: str, filter_name: str) -> None:
+        self.tool_name = tool_name
+        self.tool_input = tool_input
+        self.reason = reason
+        self.filter_name = filter_name
+        super().__init__()
+
+
 class ClaudeStreamClear(Message):
     """Clear the stream panel."""
 

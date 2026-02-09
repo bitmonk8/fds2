@@ -169,6 +169,13 @@ class DocumentStore:
     ]:
         """Create a can_use_tool callback restricting access to .epic/docs/."""
         docs_dir = self._docs_dir.resolve()
+        events = self._config_factory.events
+
+        def _emit_rejection(
+            tool_name: str, tool_input: dict[str, Any], reason: str
+        ) -> PermissionResultDeny:
+            events.tool_rejected(tool_name, tool_input, reason, "document_scope")
+            return PermissionResultDeny(message=reason)
 
         async def _filter(
             tool_name: str, tool_input: dict[str, Any], _context: Any
@@ -176,27 +183,37 @@ class DocumentStore:
             if tool_name in ("Read", "Glob", "Grep"):
                 path = tool_input.get("file_path", "") or tool_input.get("path", "")
                 if not path or not isinstance(path, str):
-                    return PermissionResultDeny(message="Path must be a non-empty string.")
+                    return _emit_rejection(
+                        tool_name, tool_input, "Path must be a non-empty string."
+                    )
                 resolved = Path(path).resolve()
                 if not resolved.is_relative_to(docs_dir):
-                    return PermissionResultDeny(message=f"Read access restricted to {DOCS_DIR}/")
+                    return _emit_rejection(
+                        tool_name, tool_input, f"Read access restricted to {DOCS_DIR}/"
+                    )
                 return PermissionResultAllow()
 
             if tool_name in ("Edit", "Write"):
                 if not allow_write:
-                    return PermissionResultDeny(
-                        message="Write access not permitted for this operation."
+                    return _emit_rejection(
+                        tool_name, tool_input, "Write access not permitted for this operation."
                     )
                 path = tool_input.get("file_path", "")
                 if not path or not isinstance(path, str):
-                    return PermissionResultDeny(message="Path must be a non-empty string.")
+                    return _emit_rejection(
+                        tool_name, tool_input, "Path must be a non-empty string."
+                    )
                 resolved = Path(path).resolve()
                 if not resolved.is_relative_to(docs_dir):
-                    return PermissionResultDeny(message=f"Write access restricted to {DOCS_DIR}/")
+                    return _emit_rejection(
+                        tool_name, tool_input, f"Write access restricted to {DOCS_DIR}/"
+                    )
                 return PermissionResultAllow()
 
             if tool_name == "Bash":
-                return PermissionResultDeny(message="Bash not available to document librarian.")
+                return _emit_rejection(
+                    tool_name, tool_input, "Bash not available to document librarian."
+                )
 
             return PermissionResultAllow()
 

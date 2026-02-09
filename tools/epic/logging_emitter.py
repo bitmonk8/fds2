@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from .event_emitter import EventEmitter
 from .events import (
@@ -26,106 +25,12 @@ from .events import (
     TaskCompletedEvent,
     TaskStartedEvent,
     TaskTreeUpdatedEvent,
+    ToolRejectedEvent,
     VerifyStepCompletedEvent,
     VerifyStepStartedEvent,
 )
+from .log_formatter import format_structured_output_markdown, format_tool_input
 from .logging_setup import MarkdownFileHandler, finalize_log
-
-
-def _format_structured_output_markdown(output_type: str, data: dict[str, Any]) -> str:
-    """Format structured output as markdown for log file.
-
-    Each output type has its own formatting logic to produce readable markdown.
-    """
-    if output_type == "findings":
-        summary = data.get("summary", "")
-        details = data.get("details", "")
-        implications = data.get("implications", "")
-        return (
-            f"## Summary\n{summary}\n\n## Details\n{details}\n\n## Implications\n{implications}\n"
-        )
-
-    elif output_type == "design":
-        approach = data.get("approach", "")
-        rationale = data.get("rationale", "")
-        tasks = data.get("tasks")
-        risks = data.get("risks")
-        parts = [f"## Approach\n{approach}", f"\n## Rationale\n{rationale}"]
-        if tasks:
-            parts.append(f"\n## Tasks\n{tasks}")
-        if risks:
-            parts.append(f"\n## Risks\n{risks}")
-        return "\n".join(parts) + "\n"
-
-    elif output_type == "analysis":
-        files = data.get("files_to_modify", [])
-        changes = data.get("changes", [])
-        order = data.get("order_of_operations", [])
-        edge_cases = data.get("edge_cases", [])
-        req_mapping = data.get("requirement_mapping", "")
-        scope_findings = data.get("scope_findings")
-
-        sections = [
-            "## Files to Modify",
-            "\n".join(f"- {f}" for f in files),
-            "\n## Changes",
-            "\n".join(f"- {c}" for c in changes),
-            "\n## Order of Operations",
-            "\n".join(f"{i + 1}. {step}" for i, step in enumerate(order)),
-            "\n## Edge Cases",
-            "\n".join(f"- {e}" for e in edge_cases),
-            "\n## Requirement Mapping",
-            req_mapping,
-        ]
-        if scope_findings:
-            sections.extend(["\n## Scope Findings", scope_findings])
-        return "\n".join(sections) + "\n"
-
-    else:
-        # Fallback: format as key-value pairs
-        lines = [f"## {output_type.title()} Output"]
-        for key, value in data.items():
-            if isinstance(value, list):
-                lines.append(f"\n### {key.replace('_', ' ').title()}")
-                for item in value:
-                    lines.append(f"- {item}")
-            else:
-                lines.append(f"\n**{key.replace('_', ' ').title()}**: {value}")
-        return "\n".join(lines) + "\n"
-
-
-def _format_tool_detail(tool_name: str, tool_input: dict[str, Any]) -> str:
-    """Format tool invocation for log file."""
-    if tool_name == "Read":
-        path = tool_input.get("file_path", "?")
-        return f"Read {path}"
-    elif tool_name == "Edit":
-        path = tool_input.get("file_path", "?")
-        return f"Edit {path}"
-    elif tool_name == "Write":
-        path = tool_input.get("file_path", "?")
-        return f"Write {path}"
-    elif tool_name == "Bash":
-        cmd = tool_input.get("command", "?")
-        return f"Bash: {cmd}"
-    elif tool_name == "Glob":
-        pattern = tool_input.get("pattern", "?")
-        return f"Glob: {pattern}"
-    elif tool_name == "Grep":
-        pattern = tool_input.get("pattern", "?")
-        return f"Grep: {pattern}"
-    elif tool_name == "StructuredOutput":
-        # Log first 200 chars of JSON input to help debug structured output issues
-        import json
-
-        try:
-            json_str = json.dumps(tool_input)
-            preview = json_str[:200] + "..." if len(json_str) > 200 else json_str
-        except Exception:
-            preview = str(tool_input)[:200]
-        return f"StructuredOutput: {preview}"
-    else:
-        return tool_name
 
 
 def _get_file_handler() -> MarkdownFileHandler | None:
@@ -263,14 +168,22 @@ class LoggingEmitter(EventEmitter):
             )
 
         elif isinstance(event, StructuredOutputEvent):
-            formatted = _format_structured_output_markdown(event.output_type, event.data)
+            formatted = format_structured_output_markdown(event.output_type, event.data)
             _write_to_log(f"\n#### {event.output_type.title()} Output\n\n{formatted}\n")
 
         elif isinstance(event, StreamToolUseEvent):
             # Only log on "running" status to avoid duplicate entries (running + completed)
             if event.status == "running":
-                detail = _format_tool_detail(event.tool_name, event.tool_input)
+                detail = format_tool_input(event.tool_name, event.tool_input)
                 _write_to_log(f"- `{ts}` Tool: {detail}\n")
+
+        elif isinstance(event, ToolRejectedEvent):
+            detail = format_tool_input(event.tool_name, event.tool_input)
+            _write_to_log(
+                f"\n**{ts} TOOL REJECTED**: {detail}\n"
+                f"- **Filter**: {event.filter_name}\n"
+                f"- **Reason**: {event.reason}\n\n"
+            )
 
         elif isinstance(event, StreamTextEvent):
             # Accumulate streamed text - written inline without timestamp

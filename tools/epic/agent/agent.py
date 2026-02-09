@@ -159,9 +159,11 @@ async def query(
                 return PermissionResultAllow()
             resolved = str(Path(path).resolve())
             if resolved.startswith(epic_dir) and not resolved.startswith(local_dir):
-                return PermissionResultDeny(
-                    message="Use record_project_information or search_project_information tools instead."
+                reason = (
+                    "Use record_project_information or search_project_information tools instead."
                 )
+                config.events.tool_rejected(tool_name, tool_input, reason, "epic_folder")
+                return PermissionResultDeny(message=reason)
             return PermissionResultAllow()
 
         filters.append(_epic_dir_filter)
@@ -230,6 +232,7 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
 
 def _make_command_filter(context: AgentContext) -> Any:
     """Create a can_use_tool callback that blocks build/test/lint bash commands."""
+    events = context.config_factory.events
 
     async def _can_use_tool(
         tool_name: str, tool_input: dict[str, Any], _ctx: Any
@@ -239,6 +242,7 @@ def _make_command_filter(context: AgentContext) -> Any:
         command = tool_input.get("command", "")
         rejection = await filter_command(context, command)
         if rejection:
+            events.tool_rejected(tool_name, tool_input, rejection, "command")
             return PermissionResultDeny(message=rejection)
         return PermissionResultAllow()
 
@@ -488,15 +492,17 @@ async def _stream_response_tool_capture(
                 elif isinstance(block, ToolUseBlock):
                     config.events.stream_tool_use(block.name, block.input, "running")
                     if block.name == tool_name and captured is None:
-                        # Unwrap {"input": {...}} envelope if present
+                        # Unwrap {"input": {...}} or {"parameter": {...}} envelope if present
                         raw_input = block.input
-                        if (
-                            isinstance(raw_input, dict)
-                            and len(raw_input) == 1
-                            and "input" in raw_input
-                            and isinstance(raw_input["input"], dict)
-                        ):
-                            captured = raw_input["input"]
+                        if isinstance(raw_input, dict) and len(raw_input) == 1:
+                            for envelope_key in ("input", "parameter"):
+                                if envelope_key in raw_input and isinstance(
+                                    raw_input[envelope_key], dict
+                                ):
+                                    captured = raw_input[envelope_key]
+                                    break
+                            else:
+                                captured = raw_input
                         else:
                             captured = raw_input
 

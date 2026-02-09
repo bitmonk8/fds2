@@ -32,9 +32,11 @@ from .events import (
     TaskPhaseUpdatedEvent,
     TaskStartedEvent,
     TaskTreeUpdatedEvent,
+    ToolRejectedEvent,
     VerifyStepCompletedEvent,
     VerifyStepStartedEvent,
 )
+from .log_formatter import format_structured_output_text, format_tool_input
 
 if TYPE_CHECKING:
     from textual.app import App
@@ -118,6 +120,18 @@ class EventEmitter(ABC):
 
     def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
         self.emit(StreamToolUseEvent(tool_name=tool_name, tool_input=tool_input, status=status))
+
+    def tool_rejected(
+        self, tool_name: str, tool_input: dict, reason: str, filter_name: str
+    ) -> None:
+        self.emit(
+            ToolRejectedEvent(
+                tool_name=tool_name,
+                tool_input=tool_input,
+                reason=reason,
+                filter_name=filter_name,
+            )
+        )
 
     def stream_clear(self) -> None:
         self.emit(StreamClearEvent())
@@ -312,6 +326,10 @@ class TUIEmitter(EventEmitter):
             msg = tui_events.ClaudeStreamText(event.text)
         elif isinstance(event, StreamToolUseEvent):
             msg = tui_events.ClaudeStreamToolUse(event.tool_name, event.tool_input, event.status)
+        elif isinstance(event, ToolRejectedEvent):
+            msg = tui_events.ToolRejected(
+                event.tool_name, event.tool_input, event.reason, event.filter_name
+            )
         elif isinstance(event, StreamClearEvent):
             msg = tui_events.ClaudeStreamClear()
         elif isinstance(event, SubPhaseStartedEvent):
@@ -425,8 +443,7 @@ class SelfTestEmitter(EventEmitter):
                 self._write(f"         Removed: {event.children_removed}\n")
             self._write("\n")
         elif isinstance(event, ClaudeStartedEvent):
-            prompt_preview = event.prompt[:200] + "..." if len(event.prompt) > 200 else event.prompt
-            self._write(f"[{ts}] CLAUDE_STARTED: {prompt_preview}\n\n")
+            self._write(f"[{ts}] CLAUDE_STARTED:\n{event.prompt}\n\n")
         elif isinstance(event, ClaudeCompletedEvent):
             self._write(
                 f"[{ts}] CLAUDE_COMPLETED: model={event.model} "
@@ -435,10 +452,18 @@ class SelfTestEmitter(EventEmitter):
                 f"cached={event.cached_tokens}\n\n"
             )
         elif isinstance(event, StreamTextEvent):
-            # Skip streaming text to avoid log bloat
-            pass
+            # Log streamed text inline (no timestamp to avoid breaking flow)
+            self._write(event.text)
         elif isinstance(event, StreamToolUseEvent):
-            self._write(f"[{ts}] TOOL_USE: {event.tool_name} [{event.status}]\n")
+            detail = format_tool_input(event.tool_name, event.tool_input)
+            self._write(f"[{ts}] TOOL_USE: {detail} [{event.status}]\n")
+        elif isinstance(event, ToolRejectedEvent):
+            detail = format_tool_input(event.tool_name, event.tool_input)
+            self._write(
+                f"[{ts}] TOOL_REJECTED: {detail}\n"
+                f"         Filter: {event.filter_name}\n"
+                f"         Reason: {event.reason}\n\n"
+            )
         elif isinstance(event, StreamClearEvent):
             pass  # Skip stream clear events
         elif isinstance(event, SubPhaseStartedEvent):
@@ -514,10 +539,8 @@ class SelfTestEmitter(EventEmitter):
                 self._write(f"         Error: {event.error}\n")
             self._write("\n")
         elif isinstance(event, StructuredOutputEvent):
-            self._write(
-                f"[{ts}] STRUCTURED_OUTPUT: type={event.output_type}\n"
-                f"         Data keys: {list(event.data.keys())}\n\n"
-            )
+            formatted = format_structured_output_text(event.output_type, event.data)
+            self._write(f"[{ts}] STRUCTURED_OUTPUT:\n{formatted}\n\n")
         elif isinstance(event, TaskPhaseUpdatedEvent):
             phase_names = [p.get("name", "?") for p in event.phases]
             self._write(

@@ -1256,6 +1256,9 @@ CRITICAL: Pass the JSON object directly - do NOT wrap it in an "input" field."""
 
         prompt = f"""Select which reviewers should run for this implementation.
 
+NOTE: A basic objective-check has already passed, confirming the task objective was achieved.
+Select additional reviewers for quality checks.
+
 TASK DESCRIPTION:
 {self.task.description}
 
@@ -1265,7 +1268,7 @@ IMPLEMENTATION SUMMARY:
 AVAILABLE REVIEWERS:
 {reviewer_descriptions}
 
-Select the reviewers that are relevant. "file-verification" is always included automatically.
+Select the reviewers that are relevant for quality verification.
 Return the names of selected reviewers."""
 
         triage = await query(
@@ -1279,10 +1282,6 @@ Return the names of selected reviewers."""
         # Validate reviewer names
         valid_names = {r["name"] for r in REVIEWERS}
         selected = [name for name in triage.selected_reviewers if name in valid_names]
-
-        # Always include file-verification as safety net
-        if "file-verification" not in selected:
-            selected.insert(0, "file-verification")
 
         self.emitter.log_message("DEBUG", f"Triage selected reviewers: {selected}")
         return selected
@@ -1312,18 +1311,78 @@ Return the names of selected reviewers."""
             return True, None
         return False, f"[{reviewer['name']}] {verification.get_message()}"
 
+    async def _run_objective_check(
+        self, requirements: str, implementation_summary: str
+    ) -> tuple[bool, str | None]:
+        """Run basic objective check before triage reviewers.
+
+        This is a mandatory first-pass review that checks the most fundamental
+        question: does the implementation accomplish the task's objective?
+
+        Returns (True, None) if objective is achieved, (False, error) otherwise.
+        """
+        prompt = f"""Verify that the task objective has been achieved.
+
+TASK OBJECTIVE:
+{self.task.description}
+
+REQUIREMENTS:
+{requirements}
+
+IMPLEMENTATION SUMMARY (DO NOT TRUST - VERIFY BY READING FILES):
+{implementation_summary}
+
+YOUR JOB:
+Determine if the task objective has been accomplished OR was already satisfied.
+
+VERIFICATION RULES:
+1. READ THE ACTUAL SOURCE FILES to verify changes were made
+2. DO NOT trust the implementation summary - it may be inaccurate
+3. Use the Read tool to inspect files mentioned in the task and summary
+4. If the objective requires adding/modifying code, verify that code exists
+
+PASS CONDITIONS:
+- The objective is demonstrably achieved (verified by reading files)
+- The objective was already satisfied before implementation (nothing to do)
+
+FAIL CONDITIONS:
+- Cannot find evidence that the objective was achieved
+- Required files were not modified
+- Required code/functionality does not exist in the files
+
+DO NOT RUN BUILD, LINT, OR TEST COMMANDS.
+The orchestrator handles verification commands separately."""
+
+        self.emitter.log_message("DEBUG", "Running reviewer: objective-check")
+        verification = await query(
+            self.context,
+            prompt,
+            model="opus",
+            output_model=VerificationResult,
+            tools=Tools.READ,
+        )
+
+        if verification.is_success():
+            return True, None
+        return False, f"[objective-check] {verification.get_message()}"
+
     async def _verify_task(
         self, requirements: str, implementation_summary: str
     ) -> tuple[bool, str | None]:
-        """Verify task via triage-based selective review.
+        """Verify task via two-phase review.
 
-        Step 1: Triage (Sonnet) selects relevant reviewers
-        Step 2: Selected reviewers (Opus) run individually
+        Phase 1: Objective check (always runs) - verifies basic goal achievement
+        Phase 2: Triage reviewers (only if Phase 1 passes) - thorough quality checks
         """
-        # Step 1: Triage
+        # Phase 1: Basic objective check (mandatory, always runs first)
+        passed, error = await self._run_objective_check(requirements, implementation_summary)
+        if not passed:
+            return False, error
+
+        # Phase 2: Triage and run additional reviewers
         selected_names = await self._triage_reviewers(implementation_summary)
 
-        # Step 2: Run selected reviewers sequentially.
+        # Run selected reviewers sequentially.
         # Reviewers are independent and could theoretically run via asyncio.gather,
         # but sequential execution avoids Log View interleaving complications in the TUI.
         reviewer_lookup = {r["name"]: r for r in REVIEWERS}

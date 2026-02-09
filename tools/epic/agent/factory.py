@@ -82,6 +82,11 @@ class AgentConfigFactory:
         """Get the shared metrics instance."""
         return self._default_config.metrics
 
+    @property
+    def events(self) -> AgentEvents:
+        """Get the shared events instance."""
+        return self._default_config.events
+
     def configure_for_state(
         self,
         metrics: AgentMetrics,
