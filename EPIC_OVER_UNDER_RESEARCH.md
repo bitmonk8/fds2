@@ -98,80 +98,87 @@ Any solution must:
 3. **Bound worst-case behavior** - Even complex tasks should not generate unbounded questions
 4. **Maintain convergence** - Research should terminate, not loop indefinitely
 
-## Approaches to Evaluate
+## Proposed Approach: Objective-Driven Categorization
 
-### Approach 1: Explicit Question Limit
+### Core Principle
 
-Add a hard limit to the question generation prompt:
+Research tasks must have a clear **objective** (e.g., "gather all information necessary to make a comprehensive design for X"). The research process calibrates itself based on what information sources are actually needed.
 
-```
-Generate 3-5 key questions maximum. Focus on questions that block implementation.
-```
+### Step 1: Information Source Classification (Opus)
 
-**Pros:** Simple, immediate fix
-**Cons:** Arbitrary limit may under-research complex tasks
+First query classifies the research objective into one of four categories:
 
-### Approach 2: Scope Complexity Assessment
+| Category | Description | Example |
+|----------|-------------|---------|
+| 1 | No information needed | "Research how to add two numbers in Python" |
+| 2 | Project information only | "Research how error handling works in this codebase" |
+| 3 | Web information only | "Research current best practices for JWT token rotation" |
+| 4 | Both project and web | "Research how to integrate OAuth2 into this codebase" |
 
-First query assesses scope complexity, then sets research depth:
+**Category 1 exits immediately** - no further research needed. A sufficiently advanced model can solve the task with its training knowledge alone.
 
-```python
-complexity = await assess_complexity(scope, requirements)
-max_questions = {
-    "trivial": 2,
-    "simple": 4,
-    "moderate": 8,
-    "complex": 12,
-}[complexity]
-```
-
-**Pros:** Adapts to task complexity
-**Cons:** Additional query, complexity assessment may be unreliable
-
-### Approach 3: Question Prioritization
-
-Generate questions with priority, only explore top N:
-
-```python
-class Question(BaseModel):
-    question: str
-    topic: str
-    priority: Literal["blocking", "important", "nice-to-have"]
-```
-
-Then filter to only "blocking" questions in first round.
-
-**Pros:** Captures full question set, prioritizes what matters
-**Cons:** Model may not prioritize correctly
-
-### Approach 4: Progressive Deepening
-
-Start with minimal research, deepen only if review requests it:
-
-1. Round 1: Answer 2-3 core questions
-2. Review: "Is this sufficient for implementation?"
-3. If no: generate 2-3 more targeted questions
-4. Repeat until sufficient or max rounds
-
-**Pros:** Naturally calibrates to actual need
-**Cons:** May require more rounds for complex tasks
-
-### Approach 5: Template Categories
-
-Provide template categories (not specific document names) to bound question generation:
+### Step 2: Gather Project Information (if Category 2 or 4)
 
 ```
-Consider these topic areas when generating questions:
-- Core functionality (required for implementation)
-- Error handling (if complexity warrants)
-- Integration points (if interacting with other systems)
-
-Generate 1-2 questions per relevant area. Skip areas not relevant to scope.
+┌─────────────────────────────────────────────────────────────┐
+│ 2a. Determine info needs (Opus)                             │
+│     "What kinds of project information are needed?"         │
+│     → e.g., "source file locations", "available types",     │
+│            "function signatures", "existing patterns"       │
+├─────────────────────────────────────────────────────────────┤
+│ 2b. Query document store (single query)                     │
+│     Extract relevant existing knowledge                     │
+├─────────────────────────────────────────────────────────────┤
+│ 2c. Identify gaps (Haiku)                                   │
+│     "What info needs are NOT satisfied by document store?"  │
+├─────────────────────────────────────────────────────────────┤
+│ 2d. Explore project for gaps (Haiku)                        │
+│     Read files, search code, gather missing information     │
+├─────────────────────────────────────────────────────────────┤
+│ 2e. Store discoveries                                       │
+│     Add newly gathered info to document store               │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-**Pros:** Provides structure without hardcoding document names
-**Cons:** Template categories may not fit all scopes
+### Step 3: Gather Web Information (if Category 3 or 4)
 
+Same pattern as Step 2, but filling gaps from web search instead of project exploration:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 3a. Determine info needs (Opus)                             │
+│     "What external knowledge is needed?"                    │
+│     → e.g., "algorithm details", "library APIs",            │
+│            "security best practices"                        │
+├─────────────────────────────────────────────────────────────┤
+│ 3b. Query document store (single query)                     │
+│     Extract relevant existing knowledge                     │
+├─────────────────────────────────────────────────────────────┤
+│ 3c. Identify gaps (Haiku)                                   │
+│     "What info needs are NOT satisfied by document store?"  │
+├─────────────────────────────────────────────────────────────┤
+│ 3d. Web search for gaps (Haiku)                             │
+│     Search, fetch, extract missing information              │
+├─────────────────────────────────────────────────────────────┤
+│ 3e. Store discoveries                                       │
+│     Add newly gathered info to document store               │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Cost Profile
+
+| Category | Minimum Queries | Model Usage |
+|----------|-----------------|-------------|
+| 1 (none) | 1 | Opus (classify) |
+| 2 (project) | 4 | Opus (classify, needs) + Haiku (gaps, explore) |
+| 3 (web) | 4 | Opus (classify, needs) + Haiku (gaps, search) |
+| 4 (both) | 7 | Opus (classify, 2x needs) + Haiku (2x gaps, 2x gather) |
+
+**Key efficiency gains:**
+- Trivial tasks (Category 1) cost only one Opus query
+- Document store queried before expensive exploration
+- Haiku used for mechanical tasks (gap analysis, exploration)
+- Opus reserved for judgment calls (classification, determining needs)
 ## Evaluation Criteria
 
 | Criterion | Weight | Description |
@@ -182,9 +189,110 @@ Generate 1-2 questions per relevant area. Skip areas not relevant to scope.
 | Simplicity | Medium | Implementation and maintenance burden |
 | Predictability | Low | Consistent behavior across similar tasks |
 
-## Next Steps
+### Sequential Execution for Category 4
 
-1. Prototype most promising approach(es)
-2. Run selftests with each approach
-3. Measure: question count, query count, duration, findings quality
-4. Select approach with best balance of correctness and efficiency
+For tasks requiring both project and web information, Steps 2 and 3 execute **sequentially** (project first, then web). Rationale:
+
+- Project exploration may uncover unknown dependencies, APIs, or patterns
+- These discoveries may require additional web research to understand
+- Web search needs may expand based on project findings
+
+Example: Task "Integrate OAuth2 into this codebase"
+1. Project search discovers the codebase uses `aiohttp` for HTTP
+2. This triggers additional web search: "OAuth2 implementation with aiohttp"
+
+### Gap Analysis: Partial Matches
+
+The document store query should explicitly request a **completeness assessment** for each information need:
+
+```python
+class DocumentStoreResult(BaseModel):
+    info_need: str
+    found: bool
+    completeness: Literal["complete", "partial", "none"]
+    content: str | None
+    missing_aspects: list[str]  # What's still needed
+```
+
+Both full gaps (`completeness="none"`) and partial matches (`completeness="partial"`) trigger exploration. The `missing_aspects` field guides the exploration agent on what specific information to gather.
+
+Example:
+```
+info_need: "Error handling patterns in this codebase"
+found: True
+completeness: partial
+content: "Uses Result<T, E> pattern for recoverable errors..."
+missing_aspects: ["logging conventions", "error propagation between layers"]
+```
+
+### Exploration Termination Condition
+
+No fixed budget. Exploration continues until the gathered information is **sufficient for a capable model to accomplish the downstream task**.
+
+This requires the research task to know:
+- The downstream task being researched for
+- What "sufficient" means in that context
+
+Termination heuristic for the exploration agent:
+```
+Given the downstream task and the information gathered so far,
+could a sufficiently advanced model accomplish the task without
+additional project/web information?
+
+If yes → stop exploration
+If no → continue gathering missing information
+```
+
+This is goal-oriented termination, not resource-oriented. The research depth naturally scales with task complexity.
+
+## Implementation Status
+
+### Completed (2026-02-09)
+
+**Step 1: Implementation** — Done
+
+The new objective-driven research design has been implemented in `tools/epic/tasks/research.py`. Key changes:
+
+1. **Classification step** — Opus classifies tasks into 4 categories
+2. **Category 1 exit** — Trivial tasks exit immediately without research
+3. **Gap-analysis pattern** — Categories 2/3/4 follow: determine needs → query document store → identify gaps → fill gaps
+4. **Model allocation**:
+   - Opus: Classification, determining info needs
+   - Haiku: Gap analysis, exploration, web search
+5. **Sequential Category 4** — Project exploration runs before web search
+
+Files modified:
+- `tools/epic/tasks/research.py` — Complete rewrite
+
+### Remaining
+
+2. ~~Create a selftest for each category of research, where the document store is partially populated with the necessary information~~ **Done (2026-02-09)**
+
+   Added 4 new selftests to `tools/epic/self_test.py`:
+
+   | Test | Category | Description |
+   |------|----------|-------------|
+   | `task.research_cat1` | 1 | Trivial task, no research needed |
+   | `task.research_cat2` | 2 | Project info only, partial doc store |
+   | `task.research_cat3` | 3 | Web info only, partial doc store |
+   | `task.research_cat4` | 4 | Both project and web, partial doc store |
+
+   Each test:
+   - Pre-populates document store with partial information
+   - Creates appropriate source files (for cat 2/4)
+   - Validates correct category classification via log extraction
+   - Verifies `documents_produced` matches expected behavior
+   - Confirms findings recorded for categories 2-4
+
+3. Run the tests and verify that:
+   - Categorization works correctly
+   - Information is extracted from document store
+   - Gaps are detected
+   - Gaps are correctly filled
+
+   ```bash
+   epic --selftest task.research_cat1   # Test category 1
+   epic --selftest task.research_cat2   # Test category 2
+   epic --selftest task.research_cat3   # Test category 3
+   epic --selftest task.research_cat4   # Test category 4
+   ```

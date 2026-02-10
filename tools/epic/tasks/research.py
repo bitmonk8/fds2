@@ -1,170 +1,160 @@
-"""ResearchTask: Unified discovery via iterative question-answer-integrate loop.
+"""ResearchTask: Objective-driven research with automatic scope calibration.
 
-Handles both codebase exploration and external research using an additive,
-iterative approach to building findings via DocumentStore:
+Uses a categorization-first approach to calibrate research depth:
 
-1. Question Generation - Identify open questions from requirements + scope
-2. Targeted Exploration - One agent per question with full tool access
-3. Targeted Integration - One agent per answer, records findings via DocumentStore
-4. Review - Opus reviews completeness, produces corrections + missing info
-5. Apply Corrections - Sonnet refines findings via DocumentStore
-6. Loop - Go to step 2 with missing info as questions (max MAX_ROUNDS)
+1. Classification (Opus) - Categorize into 4 types based on information needs
+2. Category 1: No research needed - exit immediately
+3. Category 2: Project information only - explore codebase
+4. Category 3: Web information only - search external sources
+5. Category 4: Both - sequential (project first, then web)
+
+Each category follows a gap-analysis pattern:
+- Determine info needs (Opus)
+- Query document store for existing knowledge
+- Identify gaps (Haiku)
+- Fill gaps via exploration or web search (Haiku)
+- Store discoveries
 """
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
 
 from ..agent import Tools, query
 from ..state import TaskStatus
-from .base import BaseTask, TaskExecutionResult, format_context_section
+from .base import BaseTask, TaskExecutionResult
 
 # --- Constants ---
 
-MAX_ROUNDS = 10
-MAX_ROUNDS_SCOPED = 3  # Reduced cap for scoped/follow-up research
-QUESTION_SUMMARY_LEN = 50  # Truncate question summaries in phase names
+INFO_NEED_SUMMARY_LEN = 60  # Truncate info need summaries in phase names
 
 
-# --- Schemas (co-located, single-use) ---
+# --- Schemas ---
 
 
-class Question(BaseModel):
-    """A question to answer during discovery."""
+class ClassificationResult(BaseModel):
+    """Output of the classification step."""
 
-    question: str = Field(description="Specific question to answer")
-    topic: str = Field(description="Topic area this relates to (for grouping)")
-
-
-class QuestionList(BaseModel):
-    """Output of question generation step."""
-
-    questions: list[Question] = Field(default_factory=list)
-
-
-class IntegrationSummary(BaseModel):
-    """Summary of an integration step (for logging; actual work done via record_project_information tool)."""
-
-    topic_updated: str = Field(description="Which topic area was updated")
-    items_added: int = Field(default=0, description="Number of items recorded")
-    summary: str = Field(default="", description="Brief description of changes")
+    category: Literal[1, 2, 3, 4] = Field(
+        description=(
+            "1=no research needed (model knowledge sufficient), "
+            "2=project information only, "
+            "3=web information only, "
+            "4=both project and web"
+        )
+    )
+    reasoning: str = Field(description="Brief explanation of why this category was chosen")
 
 
-class Correction(BaseModel):
-    """A correction to apply to research findings via DocumentStore."""
+class InfoNeed(BaseModel):
+    """A specific information need for research."""
 
-    topic: str = Field(description="Topic area containing the issue")
-    issue: str = Field(description="What the issue is")
-    action: str = Field(description="What to do about it")
-
-
-class MissingInfo(BaseModel):
-    """A piece of missing information identified during review."""
-
-    question: str = Field(description="Question to answer")
-    topic: str = Field(description="Topic area this relates to (for grouping)")
+    need: str = Field(description="What information is needed")
+    rationale: str = Field(description="Why this information is necessary for the task")
 
 
-class ReviewResult(BaseModel):
-    """Output of review step."""
+class InfoNeedsList(BaseModel):
+    """Output of info needs determination step."""
 
-    corrections: list[Correction] = Field(default_factory=list)
-    missing_information: list[MissingInfo] = Field(default_factory=list)
+    needs: list[InfoNeed] = Field(default_factory=list)
+
+
+class DocumentMatch(BaseModel):
+    """Result of querying document store for a single info need."""
+
+    info_need: str = Field(description="The information need being evaluated")
+    found: bool = Field(description="Whether any relevant information was found")
+    completeness: Literal["complete", "partial", "none"] = Field(
+        description="How completely the document store answers this need"
+    )
+    content: str | None = Field(default=None, description="Relevant content if found")
+    missing_aspects: list[str] = Field(
+        default_factory=list,
+        description="What specific aspects are still missing (for partial matches)",
+    )
+
+
+class DocumentStoreQueryResult(BaseModel):
+    """Output of querying document store for all info needs."""
+
+    matches: list[DocumentMatch] = Field(default_factory=list)
+
+
+class GapAnalysisResult(BaseModel):
+    """Output of gap analysis step."""
+
+    gaps: list[str] = Field(
+        default_factory=list,
+        description="Specific information gaps that need to be filled",
+    )
+    sufficient: bool = Field(
+        description="Whether the gathered information is sufficient for the downstream task"
+    )
+
+
+class ExplorationResult(BaseModel):
+    """Summary of exploration/web search step."""
+
+    findings_recorded: int = Field(default=0, description="Number of findings recorded")
+    summary: str = Field(default="", description="Brief description of what was found")
 
 
 # --- Tool flags ---
 
-EXPLORATION_TOOLS = Tools.EXPLORE  # READ | EXECUTE | WEB
-INTEGRATION_TOOLS = Tools.MODIFY  # READ | WRITE
+PROJECT_EXPLORATION_TOOLS = Tools.READ | Tools.EXECUTE  # Codebase exploration
+WEB_SEARCH_TOOLS = Tools.WEB  # Web search only
+INTEGRATION_TOOLS = Tools.MODIFY  # READ | WRITE for document store
 
 
 class ResearchTask(BaseTask):
-    """Unified discovery task: codebase exploration + external research.
+    """Objective-driven research task with automatic scope calibration.
 
-    Uses an iterative, additive approach: generate questions, answer them
-    one at a time, record findings via DocumentStore, review for gaps,
-    and loop until coverage is sufficient or MAX_ROUNDS reached.
+    Uses categorization to calibrate research depth:
+    - Category 1: No research needed (model knowledge sufficient)
+    - Category 2: Project information only
+    - Category 3: Web information only
+    - Category 4: Both (project first, then web)
 
     Never fails — always records findings, even if incomplete.
     """
 
-    PHASES: ClassVar[list[str]] = ["Generate questions"]
+    PHASES: ClassVar[list[str]] = ["Classify research needs"]
 
     async def execute(self) -> TaskExecutionResult:
-        """Execute iterative discovery loop."""
+        """Execute objective-driven research."""
         try:
             requirements = self.get_requirements()
-            visible_context = await self.get_visible_context()
             scope = self.task.discovery_scope or self.task.description
-            asked_questions: set[str] = set()
 
-            # Step 1: Generate initial questions
+            # Step 1: Classify research needs (Opus)
             self._start_phase(0)
-            questions = await self._generate_questions(requirements, scope, asked_questions)
+            classification = await self._classify(requirements, scope)
             self._complete_phase(0, success=True)
 
-            if not questions:
-                self.emitter.log_message("INFO", "No questions generated — findings sufficient")
+            self.emitter.log_message(
+                "INFO",
+                f"Research category: {classification.category} — {classification.reasoning}",
+            )
+
+            # Category 1: No research needed
+            if classification.category == 1:
+                self.emitter.log_message("INFO", "Category 1: No research needed")
                 return TaskExecutionResult(
                     success=True,
                     status=TaskStatus.COMPLETED,
-                    documents_produced=True,
+                    documents_produced=False,
                 )
 
-            # Use reduced round cap for scoped/follow-up research
-            is_scoped = self.task.discovery_scope is not None
-            max_rounds = MAX_ROUNDS_SCOPED if is_scoped else MAX_ROUNDS
+            # Category 2 or 4: Gather project information
+            if classification.category in (2, 4):
+                await self._gather_project_information(requirements, scope)
 
-            # Main loop
-            for round_num in range(1, max_rounds + 1):
-                # Insert phases for this round's explore+integrate + review
-                self._insert_round_phases(questions, round_num)
+            # Category 3 or 4: Gather web information
+            if classification.category in (3, 4):
+                await self._gather_web_information(requirements, scope)
 
-                # Step 3+4: Explore and integrate (combined per question)
-                await self._explore_and_integrate(
-                    questions, requirements, visible_context, scope, asked_questions
-                )
-
-                # Step 5: Review
-                review = await self._review(requirements, scope, round_num)
-
-                if not review.corrections and not review.missing_information:
-                    self.emitter.log_message("INFO", f"Review passed on round {round_num}")
-                    return TaskExecutionResult(
-                        success=True,
-                        status=TaskStatus.COMPLETED,
-                        documents_produced=True,
-                    )
-
-                # Step 6: Apply corrections if any
-                if review.corrections:
-                    await self._apply_corrections(review.corrections, round_num)
-
-                # Step 7: Loop with missing_information as new questions
-                if review.missing_information:
-                    questions = [
-                        Question(question=mi.question, topic=mi.topic)
-                        for mi in review.missing_information
-                    ]
-                    # Exact dedup
-                    questions = [
-                        q for q in questions if q.question.strip().lower() not in asked_questions
-                    ]
-                    # Semantic dedup via haiku
-                    if questions and asked_questions:
-                        questions = await self._semantic_dedup(questions, asked_questions)
-                    if not questions:
-                        self.emitter.log_message(
-                            "INFO", "All remaining questions already asked — accepting findings"
-                        )
-                        break
-                else:
-                    # Only corrections, no missing info — done
-                    break
-
-            # Accept whatever we have
             return TaskExecutionResult(
                 success=True,
                 status=TaskStatus.COMPLETED,
@@ -185,405 +175,397 @@ class ResearchTask(BaseTask):
             )
 
     async def verify(self) -> tuple[bool, str | None]:
-        """Verification is handled internally by the review step."""
+        """Verification is implicit in goal-oriented termination."""
         return True, None
 
-    # --- Step implementations ---
+    # --- Step 1: Classification ---
 
-    async def _generate_questions(
-        self,
-        requirements: str,
-        scope: str,
-        asked_questions: set[str],
-    ) -> list[Question]:
-        """Generate questions from findings + requirements + scope."""
-        self.emitter.activity_update("Generating discovery questions")
+    async def _classify(self, requirements: str, scope: str) -> ClassificationResult:
+        """Classify research needs into one of four categories (Opus)."""
+        self.emitter.activity_update("Classifying research needs")
 
-        reader = self.create_reader()
-        findings = await reader.query(context=f"All current research findings for: {scope}")
-        if not findings:
-            findings = "(no findings yet)"
-
-        asked_list = ""
-        if asked_questions:
-            asked_list = "\n\nPREVIOUSLY ASKED QUESTIONS (do not repeat these):\n" + "\n".join(
-                f"- {q}" for q in sorted(asked_questions)
-            )
-
-        prompt = f"""Analyze the current findings and identify what information
-is still missing or needs investigation.
+        prompt = f"""Classify this research task into one of four categories based on what
+information sources are needed to accomplish the downstream task.
 
 REQUIREMENTS:
 {requirements}
 
-DISCOVERY SCOPE:
+RESEARCH SCOPE:
 {scope}
 
-CURRENT FINDINGS:
-{findings}
-{asked_list}
+CATEGORIES:
+1. NO RESEARCH NEEDED — A sufficiently advanced model can accomplish this task using
+   only its training knowledge. No project-specific or current external information required.
+   Examples: "add two numbers in Python", "implement quicksort", "create a hello world"
 
-For each gap, produce a specific question and identify which topic area the
-answer relates to (for grouping related findings).
+2. PROJECT INFORMATION ONLY — Requires understanding of this specific codebase but no
+   external/current information. The model's training knowledge about languages, frameworks,
+   and patterns is sufficient for everything else.
+   Examples: "understand error handling patterns in this codebase", "find where X is defined"
 
-Distinguish between:
-- Questions answerable from the codebase (grep, read files)
-- Questions requiring external research (web search, perplexity)
+3. WEB INFORMATION ONLY — Requires current external information (APIs, libraries, best
+   practices) but no project-specific knowledge. Could be answered for any project.
+   Examples: "research current JWT best practices", "find the latest React 19 patterns"
 
-Return an empty list if coverage is sufficient for the scope."""
+4. BOTH PROJECT AND WEB — Requires both understanding this codebase AND current external
+   information. Integration work that combines project patterns with external knowledge.
+   Examples: "integrate OAuth2 into this codebase", "upgrade from library v1 to v2"
 
-        question_list = await query(
+IMPORTANT: Choose the LOWEST applicable category. If the task can be done with model
+knowledge alone, choose 1. If it only needs project info, choose 2. Only choose 3 or 4
+when external information is genuinely required."""
+
+        return await query(
             self.context,
             prompt,
-            output_model=QuestionList,
-            model="sonnet",
-            tools=Tools.NONE,
-        )
-
-        return question_list.questions
-
-    async def _explore_and_integrate(
-        self,
-        questions: list[Question],
-        requirements: str,
-        visible_context: str,
-        scope: str,
-        asked_questions: set[str],
-    ) -> None:
-        """Steps 3+4: Explore each question and integrate into DocumentStore.
-
-        Single agent call per question: the agent receives the question, current
-        findings context, and requirements. It explores the codebase, then records
-        findings via record_project_information tool.
-        """
-        docs_section = format_context_section(visible_context)
-
-        for i, q in enumerate(questions):
-            phase_idx = self._get_explore_phase_idx(i)
-            self._start_phase(phase_idx)
-            self.emitter.activity_update(f"Exploring: {q.question[:QUESTION_SUMMARY_LEN]}...")
-
-            asked_questions.add(q.question.strip().lower())
-
-            reader = self.create_reader()
-            current_findings = await reader.query(context=f"Current research findings for: {scope}")
-            if not current_findings:
-                current_findings = "(no findings yet)"
-
-            prompt = f"""Your primary task is to answer the question below by exploring the codebase,
-then record your findings using the record_project_information tool.
-
-QUESTION: {q.question}
-TOPIC: {q.topic}
-
-DISCOVERY SCOPE: {scope}
-
-REQUIREMENTS:
-{requirements}
-{docs_section}
-
-CURRENT FINDINGS:
-{current_findings}
-
-EXPLORATION INSTRUCTIONS:
-Use available tools to find the answer. For codebase questions, use Read/Glob/Grep.
-For external questions, use WebSearch or Perplexity.
-
-The question is a guide, not a constraint. As you explore, you will encounter code,
-patterns, configurations, and design decisions relevant to the requirements — even if
-they don't directly answer the question. Document all of these.
-
-EXHAUSTIVE RESULTS REQUIRED:
-When you search for something and find it in specific locations, explicitly state that
-those are the ONLY locations. Example: instead of "X is used in foo.cpp:44", write
-"X is used in exactly one location: foo.cpp:44. No other files reference X."
-When you find nothing, document the negative result explicitly.
-
-INTEGRATION INSTRUCTIONS:
-After exploring, use the record_project_information tool to record your findings:
-1. Call record_project_information with your findings as content
-2. Include the topic "{q.topic}" in the context to help the librarian organize findings
-3. Record observations only — no editorial commentary or recommendations
-4. The librarian will decide the appropriate document organization"""
-
-            writer = self.create_writer()
-            try:
-                result = await query(
-                    self.context,
-                    prompt,
-                    model="sonnet",
-                    output_model=IntegrationSummary,
-                    tools=EXPLORATION_TOOLS | INTEGRATION_TOOLS,
-                    doc_scope=writer,
-                )
-
-                self.emitter.log_message(
-                    "DEBUG",
-                    f"Explored and integrated into {result.topic_updated}: +{result.items_added} items",
-                )
-                self._complete_phase(phase_idx, success=True)
-
-            except Exception as e:
-                # Escalate to opus on sonnet failure
-                self.emitter.log_message(
-                    "WARNING",
-                    f"Sonnet explore+integrate failed for: {q.question}: {e} — retrying with opus",
-                )
-                try:
-                    result = await query(
-                        self.context,
-                        prompt,
-                        model="opus",
-                        output_model=IntegrationSummary,
-                        tools=EXPLORATION_TOOLS | INTEGRATION_TOOLS,
-                        doc_scope=writer,
-                    )
-
-                    self.emitter.log_message(
-                        "DEBUG",
-                        f"Opus explored and integrated into {result.topic_updated}: +{result.items_added} items",
-                    )
-                    self._complete_phase(phase_idx, success=True)
-
-                except Exception as e2:
-                    self.emitter.log_message("WARNING", f"Opus also failed for: {q.question}: {e2}")
-                    self._complete_phase(phase_idx, success=False)
-
-    async def _review(
-        self,
-        requirements: str,
-        scope: str,
-        round_num: int,
-    ) -> ReviewResult:
-        """Step 5: Review findings for completeness and correctness."""
-        phase_idx = self._get_review_phase_idx()
-        self._start_phase(phase_idx)
-        self.emitter.activity_update(f"Reviewing findings (round {round_num})")
-
-        reader = self.create_reader()
-        findings = await reader.query(context=f"Complete research findings for review: {scope}")
-        if not findings:
-            findings = "(empty)"
-
-        prompt = f"""Review these findings for completeness and correctness.
-
-REQUIREMENTS:
-{requirements}
-
-DISCOVERY SCOPE:
-{scope}
-
-FINDINGS:
-{findings}
-
-Evaluate:
-1. Are there topic areas that lack substantive content or have placeholder text?
-2. Is there irrelevant content that should be removed?
-3. Are findings stated as recommendations instead of observations?
-4. Are there structural problems (duplicates, poor formatting)?
-5. Are there requirements-derived items not yet addressed?
-
-CONVERGENCE CRITERIA:
-Return EMPTY LISTS when findings are sufficient for the stated scope, even if minor
-improvements are theoretically possible. Do not flag:
-- Minor formatting issues or stylistic preferences
-- Edge cases that won't affect downstream design/implementation tasks
-- Information that is nice-to-have but not needed for correct decisions
-Only flag corrections and missing information that would cause a design or implementation
-task to make WRONG DECISIONS.
-
-MISSING INFORMATION CONSTRAINTS:
-Before adding a missing_information item:
-- Verify the answer is NOT already present in the findings — even if stated indirectly,
-  under a different topic, or requiring simple inference
-- Do not emit questions that overlap: if answering one question would necessarily answer
-  another, include only the broader question
-- Maximum 5 missing_information items per review
-
-Return:
-- corrections: structural/content issues to fix (topic, issue, action)
-- missing_information: unanswered questions needing further exploration (question, topic)
-
-Both lists empty means the findings are sufficient — discovery is complete."""
-
-        review = await query(
-            self.context,
-            prompt,
-            output_model=ReviewResult,
+            output_model=ClassificationResult,
             model="opus",
             tools=Tools.NONE,
         )
 
-        self.emitter.log_message(
-            "INFO",
-            f"Review: {len(review.corrections)} corrections, "
-            f"{len(review.missing_information)} missing items",
-        )
-        self._complete_phase(phase_idx, success=True)
-        return review
+    # --- Step 2: Gather Project Information ---
 
-    async def _apply_corrections(
-        self,
-        corrections: list[Correction],
-        round_num: int,
-    ) -> None:
-        """Step 6: Apply corrections to findings via DocumentStore."""
-        phase_idx = self._get_corrections_phase_idx()
+    async def _gather_project_information(self, requirements: str, scope: str) -> None:
+        """Gather project information following the gap-analysis pattern."""
+        # 2a: Determine project info needs (Opus)
+        self._insert_phase("Determine project info needs")
+        phase_idx = self._get_current_phase_count() - 1
         self._start_phase(phase_idx)
-        self.emitter.activity_update("Applying corrections to findings")
 
-        reader = self.create_reader()
-        findings = await reader.query(context="Complete research findings for applying corrections")
-        if not findings:
-            self._complete_phase(phase_idx, success=False)
+        needs = await self._determine_project_needs(requirements, scope)
+        self._complete_phase(phase_idx, success=True)
+
+        if not needs.needs:
+            self.emitter.log_message("INFO", "No project info needs identified")
             return
 
-        corrections_text = "\n".join(
-            f"- Topic: {c.topic} | Issue: {c.issue} | Action: {c.action}" for c in corrections
-        )
+        self.emitter.log_message("INFO", f"Identified {len(needs.needs)} project info needs")
 
-        prompt = f"""Apply these corrections to the research findings.
+        # 2b: Query document store for existing knowledge
+        self._insert_phase("Query document store (project)")
+        phase_idx = self._get_current_phase_count() - 1
+        self._start_phase(phase_idx)
 
-CORRECTIONS:
-{corrections_text}
+        doc_results = await self._query_document_store(needs.needs, scope)
+        self._complete_phase(phase_idx, success=True)
 
-CURRENT FINDINGS:
-{findings}
+        # 2c: Identify gaps (Haiku)
+        self._insert_phase("Identify project info gaps")
+        phase_idx = self._get_current_phase_count() - 1
+        self._start_phase(phase_idx)
 
-INSTRUCTIONS:
-1. Review each correction
-2. Use record_project_information to record the corrected content
-3. Include the topic in the context to help the librarian organize findings
-4. Do not change content that isn't mentioned in the corrections
-5. Preserve all factual findings — only fix structure, remove irrelevant content, or reword recommendations as observations"""
+        gap_analysis = await self._identify_gaps(doc_results, requirements, scope, "project")
+        self._complete_phase(phase_idx, success=True)
 
-        class CorrectionsSummary(BaseModel):
-            corrections_applied: int = Field(default=0, description="Number of corrections applied")
-            summary: str = Field(default="", description="Brief description of changes")
+        if gap_analysis.sufficient:
+            self.emitter.log_message("INFO", "Document store has sufficient project info")
+            return
 
-        writer = self.create_writer()
-        try:
-            result = await query(
-                self.context,
-                prompt,
-                model="sonnet",
-                output_model=CorrectionsSummary,
-                tools=INTEGRATION_TOOLS,
-                doc_scope=writer,
-            )
+        # 2d: Explore project for gaps (Haiku)
+        for gap in gap_analysis.gaps:
+            phase_name = f"Explore: {gap[:INFO_NEED_SUMMARY_LEN]}"
+            self._insert_phase(phase_name)
+            phase_idx = self._get_current_phase_count() - 1
+            self._start_phase(phase_idx)
 
-            self.emitter.log_message(
-                "DEBUG", f"Applied {result.corrections_applied} corrections: {result.summary}"
-            )
+            await self._explore_project_gap(gap, requirements, scope)
             self._complete_phase(phase_idx, success=True)
 
-        except Exception as e:
-            self.emitter.log_message("WARNING", f"Corrections failed: {e}")
-            self._complete_phase(phase_idx, success=False)
+    async def _determine_project_needs(self, requirements: str, scope: str) -> InfoNeedsList:
+        """Determine what project information is needed (Opus)."""
+        self.emitter.activity_update("Determining project information needs")
 
-    # --- Validation helpers ---
+        prompt = f"""Determine what project-specific information is needed to accomplish this task.
 
-    async def _semantic_dedup(self, candidates: list[Question], asked: set[str]) -> list[Question]:
-        """Filter out questions semantically similar to already-asked ones via haiku.
+REQUIREMENTS:
+{requirements}
 
-        Safety net for when the reviewer generates rephrased versions of
-        questions that bypass exact string dedup.
-        """
-        asked_list = list(asked)[:30]  # Limit context size
-        questions_text = "\n".join(f"- {q.question}" for q in candidates)
-        asked_text = "\n".join(f"- {a}" for a in asked_list)
+RESEARCH SCOPE:
+{scope}
 
-        class DedupResult(BaseModel):
-            novel_indices: list[int] = Field(
-                description="0-based indices of candidate questions that are NOT duplicates"
-            )
+PROJECT INFORMATION includes:
+- Source file locations and organization
+- Available types, functions, classes
+- Existing patterns and conventions
+- Configuration and build setup
+- Dependencies between modules
 
-        prompt = f"""Identify which candidate questions are semantically novel.
+Return a list of specific information needs. Each need should be:
+- Concrete and answerable from the codebase
+- Necessary for accomplishing the task (not nice-to-have)
+- Distinct from other needs (no overlap)
 
-ALREADY ASKED:
-{asked_text}
+Return an empty list if no project information is needed."""
 
-CANDIDATE QUESTIONS:
-{questions_text}
+        return await query(
+            self.context,
+            prompt,
+            output_model=InfoNeedsList,
+            model="opus",
+            tools=Tools.NONE,
+        )
 
-A candidate is a DUPLICATE if answering an already-asked question would necessarily
-answer the candidate too, or if the candidate asks for the same information with
-different wording.
+    # --- Step 3: Gather Web Information ---
 
-Return the 0-based indices of candidates that are genuinely novel — NOT duplicates
-of any already-asked question."""
+    async def _gather_web_information(self, requirements: str, scope: str) -> None:
+        """Gather web information following the gap-analysis pattern."""
+        # 3a: Determine web info needs (Opus)
+        self._insert_phase("Determine web info needs")
+        phase_idx = self._get_current_phase_count() - 1
+        self._start_phase(phase_idx)
 
-        try:
-            dedup = await query(
-                self.context,
-                prompt,
-                output_model=DedupResult,
-                model="haiku",
-            )
-            novel = [candidates[i] for i in dedup.novel_indices if i < len(candidates)]
-            if len(novel) < len(candidates):
-                self.emitter.log_message(
-                    "INFO",
-                    f"Semantic dedup: {len(candidates)} → {len(novel)} questions",
-                )
-            return novel
-        except Exception as e:
-            self.emitter.log_message("WARNING", f"Semantic dedup failed, keeping all: {e}")
-            return candidates
+        needs = await self._determine_web_needs(requirements, scope)
+        self._complete_phase(phase_idx, success=True)
+
+        if not needs.needs:
+            self.emitter.log_message("INFO", "No web info needs identified")
+            return
+
+        self.emitter.log_message("INFO", f"Identified {len(needs.needs)} web info needs")
+
+        # 3b: Query document store for existing knowledge
+        self._insert_phase("Query document store (web)")
+        phase_idx = self._get_current_phase_count() - 1
+        self._start_phase(phase_idx)
+
+        doc_results = await self._query_document_store(needs.needs, scope)
+        self._complete_phase(phase_idx, success=True)
+
+        # 3c: Identify gaps (Haiku)
+        self._insert_phase("Identify web info gaps")
+        phase_idx = self._get_current_phase_count() - 1
+        self._start_phase(phase_idx)
+
+        gap_analysis = await self._identify_gaps(doc_results, requirements, scope, "web")
+        self._complete_phase(phase_idx, success=True)
+
+        if gap_analysis.sufficient:
+            self.emitter.log_message("INFO", "Document store has sufficient web info")
+            return
+
+        # 3d: Web search for gaps (Haiku)
+        for gap in gap_analysis.gaps:
+            phase_name = f"Search: {gap[:INFO_NEED_SUMMARY_LEN]}"
+            self._insert_phase(phase_name)
+            phase_idx = self._get_current_phase_count() - 1
+            self._start_phase(phase_idx)
+
+            await self._search_web_gap(gap, requirements, scope)
+            self._complete_phase(phase_idx, success=True)
+
+    async def _determine_web_needs(self, requirements: str, scope: str) -> InfoNeedsList:
+        """Determine what external/web information is needed (Opus)."""
+        self.emitter.activity_update("Determining web information needs")
+
+        # Get existing project findings to inform web needs
+        reader = self.create_reader()
+        existing = await reader.query(context=f"All findings for: {scope}")
+        existing_section = f"\nEXISTING PROJECT FINDINGS:\n{existing}" if existing else ""
+
+        prompt = f"""Determine what external/web information is needed to accomplish this task.
+
+REQUIREMENTS:
+{requirements}
+
+RESEARCH SCOPE:
+{scope}
+{existing_section}
+
+EXTERNAL INFORMATION includes:
+- Current API documentation
+- Library/framework best practices
+- Security recommendations
+- Algorithm details not in model training
+- Recent changes or deprecations
+
+Return a list of specific information needs. Each need should be:
+- Require current external information (not just model knowledge)
+- Necessary for accomplishing the task (not nice-to-have)
+- Distinct from other needs (no overlap)
+
+Consider existing project findings — if the project uses specific technologies,
+you may need web information about those technologies.
+
+Return an empty list if no external information is needed."""
+
+        return await query(
+            self.context,
+            prompt,
+            output_model=InfoNeedsList,
+            model="opus",
+            tools=Tools.NONE,
+        )
+
+    # --- Shared helpers for gap analysis ---
+
+    async def _query_document_store(
+        self, needs: list[InfoNeed], scope: str
+    ) -> DocumentStoreQueryResult:
+        """Query document store for all info needs."""
+        self.emitter.activity_update("Querying document store")
+
+        reader = self.create_reader()
+        needs_text = "\n".join(f"- {n.need}" for n in needs)
+
+        # Query the document store
+        all_findings = await reader.query(
+            context=f"All information relevant to: {scope}. Looking for: {needs_text}"
+        )
+
+        # Have Haiku assess completeness
+        assessment_prompt = f"""Assess how well these findings satisfy the information needs.
+
+INFORMATION NEEDS:
+{needs_text}
+
+AVAILABLE FINDINGS:
+{all_findings if all_findings else "(no findings in document store)"}
+
+For each need, assess:
+- found: Is there any relevant information?
+- completeness: "complete" (fully answered), "partial" (some info), "none" (nothing)
+- content: The relevant content if found
+- missing_aspects: What's still needed (for partial matches)"""
+
+        return await query(
+            self.context,
+            assessment_prompt,
+            output_model=DocumentStoreQueryResult,
+            model="haiku",
+            tools=Tools.NONE,
+        )
+
+    async def _identify_gaps(
+        self,
+        doc_results: DocumentStoreQueryResult,
+        requirements: str,
+        scope: str,
+        info_type: str,
+    ) -> GapAnalysisResult:
+        """Identify what gaps remain after querying document store (Haiku)."""
+        self.emitter.activity_update(f"Identifying {info_type} information gaps")
+
+        matches_text = "\n".join(
+            f"- {m.info_need}: {m.completeness}"
+            + (f" (missing: {', '.join(m.missing_aspects)})" if m.missing_aspects else "")
+            for m in doc_results.matches
+        )
+
+        prompt = f"""Analyze what information gaps remain and whether more research is needed.
+
+REQUIREMENTS:
+{requirements}
+
+SCOPE: {scope}
+
+DOCUMENT STORE RESULTS:
+{matches_text}
+
+TASK: Determine if the information gathered so far is sufficient for a capable model
+to accomplish the downstream task described in the requirements/scope.
+
+For gaps:
+- List specific information still needed
+- Focus on gaps that would cause wrong decisions if not filled
+- Do not list nice-to-have information
+
+Set sufficient=true if:
+- All critical information needs are satisfied (complete or partial with minor gaps)
+- A capable model could accomplish the task without additional {info_type} research
+
+Set sufficient=false if:
+- Critical information is missing that would cause wrong decisions
+- More {info_type} research is needed before proceeding"""
+
+        return await query(
+            self.context,
+            prompt,
+            output_model=GapAnalysisResult,
+            model="haiku",
+            tools=Tools.NONE,
+        )
+
+    async def _explore_project_gap(self, gap: str, requirements: str, scope: str) -> None:
+        """Explore the project to fill a specific information gap (Haiku)."""
+        self.emitter.activity_update(f"Exploring: {gap[:INFO_NEED_SUMMARY_LEN]}...")
+
+        prompt = f"""Explore the codebase to gather information about: {gap}
+
+CONTEXT:
+- Requirements: {requirements}
+- Scope: {scope}
+
+EXPLORATION INSTRUCTIONS:
+1. Use Read, Glob, and Grep to find relevant code
+2. Be thorough but focused on this specific gap
+3. Record EXHAUSTIVE results — if you find X in specific locations, confirm those are the ONLY locations
+4. Record negative results explicitly if you find nothing
+
+RECORDING INSTRUCTIONS:
+After exploring, use record_project_information to record your findings:
+1. Include the gap topic in the context
+2. Record observations only — no recommendations
+3. The librarian will organize the findings"""
+
+        writer = self.create_writer()
+        await query(
+            self.context,
+            prompt,
+            output_model=ExplorationResult,
+            model="haiku",
+            tools=PROJECT_EXPLORATION_TOOLS | INTEGRATION_TOOLS,
+            doc_scope=writer,
+        )
+
+    async def _search_web_gap(self, gap: str, requirements: str, scope: str) -> None:
+        """Search the web to fill a specific information gap (Haiku)."""
+        self.emitter.activity_update(f"Searching: {gap[:INFO_NEED_SUMMARY_LEN]}...")
+
+        prompt = f"""Search the web to gather information about: {gap}
+
+CONTEXT:
+- Requirements: {requirements}
+- Scope: {scope}
+
+SEARCH INSTRUCTIONS:
+1. Use WebSearch or Perplexity to find current information
+2. Focus on authoritative sources (official docs, reputable blogs)
+3. Extract specific, actionable information
+4. Note any version-specific details
+
+RECORDING INSTRUCTIONS:
+After searching, use record_project_information to record your findings:
+1. Include the gap topic in the context
+2. Record facts only — no opinions
+3. Include source URLs for verification
+4. The librarian will organize the findings"""
+
+        writer = self.create_writer()
+        await query(
+            self.context,
+            prompt,
+            output_model=ExplorationResult,
+            model="haiku",
+            tools=WEB_SEARCH_TOOLS | INTEGRATION_TOOLS,
+            doc_scope=writer,
+        )
 
     # --- Phase management ---
 
-    def _insert_round_phases(self, questions: list[Question], round_num: int) -> None:
-        """Insert phases for a round of explore + integrate + review."""
+    def _insert_phase(self, name: str) -> None:
+        """Insert a new phase at the end."""
         assert self.state.current_execution is not None
         ce = self.state.current_execution
 
-        phase_names: list[str] = []
-
-        # Explore+integrate phases (combined)
-        for q in questions:
-            summary = q.question[:QUESTION_SUMMARY_LEN]
-            phase_names.append(f"Explore: {summary}")
-
-        # Review phase
-        review_label = "Review" if round_num == 1 else f"Review {round_num}"
-        phase_names.append(review_label)
-
-        # Store the base index before inserting
-        # Insert all new phases at the end of current phases
-        insert_at = len(ce.phases)
-        new_phases = []
         from ..state import PhaseInfo
 
-        for name in phase_names:
-            new_phases.append(PhaseInfo(name=name))
-        ce.phases.extend(new_phases)
-
-        # Store indices for this round
-        self._round_explore_start = insert_at
-        self._round_review_idx = insert_at + len(questions)
-        self._round_corrections_idx: int | None = None  # Set later if needed
-
+        ce.phases.append(PhaseInfo(name=name))
         self._emit_phases()
 
-    def _get_explore_phase_idx(self, question_idx: int) -> int:
-        return self._round_explore_start + question_idx
-
-    def _get_review_phase_idx(self) -> int:
-        return self._round_review_idx
-
-    def _get_corrections_phase_idx(self) -> int:
-        """Get or insert corrections phase after review."""
-        if self._round_corrections_idx is not None:
-            return self._round_corrections_idx
-
+    def _get_current_phase_count(self) -> int:
+        """Get the current number of phases."""
         assert self.state.current_execution is not None
-        ce = self.state.current_execution
-        # Insert corrections phase after review
-        idx = ce.insert_phase_after(self._round_review_idx, "Apply corrections")
-        self._round_corrections_idx = idx
-        self._emit_phases()
-        return idx
+        return len(self.state.current_execution.phases)
 
     def _emit_phases(self) -> None:
         """Emit phase update event to refresh TUI."""
@@ -593,5 +575,3 @@ of any already-asked question."""
             phases=self.state.current_execution.get_phases_for_event(),
             current_phase_index=self.state.current_execution.current_phase_index,
         )
-
-    # --- Helpers ---

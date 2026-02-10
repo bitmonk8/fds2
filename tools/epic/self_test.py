@@ -525,6 +525,24 @@ def _setup_current_execution(state: EpicState, task: Task, phases: list[str]) ->
 # --- Task Group Tests ---
 
 
+def _extract_research_category(log_path: Path) -> int | None:
+    """Extract research category from selftest log file.
+
+    Returns:
+        Category number (1-4) or None if not found.
+    """
+    import re
+
+    try:
+        log_content = log_path.read_text(encoding="utf-8")
+        match = re.search(r"Research category: (\d)", log_content)
+        if match:
+            return int(match.group(1))
+    except Exception:
+        pass
+    return None
+
+
 @selftest("task.research", "task", "ResearchTask discovery loop")
 async def test_research_task(context: AgentContext) -> bool:
     """Test ResearchTask executes discovery loop and records findings."""
@@ -611,6 +629,549 @@ async def test_research_task(context: AgentContext) -> bool:
         logger.error("self-test task.research: FAIL (%dms): %s", elapsed_ms, e)
         if log_path:
             logger.info("self-test task.research: log file at %s", log_path)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.research_cat1", "task", "ResearchTask category 1: no research needed")
+async def test_research_category1(context: AgentContext) -> bool:
+    """Test ResearchTask category 1: trivial task exits immediately.
+
+    Category 1 tasks require no external information — model knowledge suffices.
+    Expected: classify as cat 1, no documents produced, quick completion.
+    """
+    import uuid
+
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.research import ResearchTask
+
+    start = time.time()
+    temp_dir = None
+    log_path: Path | None = None
+    try:
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_research_cat1"
+        )
+
+        # Category 1 task: trivial, no research needed
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.RESEARCH,
+            name="research-trivial",
+            description="Research how to add two numbers in Python",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+            discovery_scope="Adding two integers in Python using the + operator",
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        _setup_current_execution(state, task, ResearchTask.PHASES)
+
+        research_task = ResearchTask(state, task, temp_dir, test_context, emitter)
+        result = await research_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Validate success
+        if not result.success:
+            logger.error(
+                "self-test task.research_cat1: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            logger.info("self-test task.research_cat1: log file at %s", log_path)
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.research_cat1: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            logger.info("self-test task.research_cat1: log file at %s", log_path)
+            return False
+
+        # Category 1 should NOT produce documents (no research needed)
+        if result.documents_produced:
+            logger.error(
+                "self-test task.research_cat1: FAIL (%dms): documents_produced should be False for cat 1",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat1: log file at %s", log_path)
+            return False
+
+        # Verify category 1 was selected
+        category = _extract_research_category(log_path)
+        if category != 1:
+            logger.error(
+                "self-test task.research_cat1: FAIL (%dms): expected category 1, got %s",
+                elapsed_ms,
+                category,
+            )
+            logger.info("self-test task.research_cat1: log file at %s", log_path)
+            return False
+
+        logger.info(
+            "self-test task.research_cat1: PASS (%dms, category=%d, documents_produced=%s)",
+            elapsed_ms,
+            category,
+            result.documents_produced,
+        )
+        logger.info("self-test task.research_cat1: log file at %s", log_path)
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.research_cat1: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.research_cat1: log file at %s", log_path)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.research_cat2", "task", "ResearchTask category 2: project info only")
+async def test_research_category2(context: AgentContext) -> bool:
+    """Test ResearchTask category 2: project exploration with partial doc store.
+
+    Category 2 tasks require project-specific information but no web search.
+    Pre-populates doc store with partial info to test gap detection.
+    Expected: classify as cat 2, query doc store, detect gaps, explore project.
+    """
+    import uuid
+
+    from .document_store import DocumentStoreWriter
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.research import ResearchTask
+
+    start = time.time()
+    temp_dir = None
+    log_path: Path | None = None
+    try:
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_research_cat2"
+        )
+
+        # Pre-populate document store with PARTIAL project information
+        writer = DocumentStoreWriter(test_context.document_store, "setup")
+        await writer.record(
+            content=(
+                "# Error Handling Patterns\n\n"
+                "## Known Patterns\n"
+                "- The codebase uses custom Result types for recoverable errors\n"
+                "- Exceptions are reserved for truly exceptional conditions\n\n"
+                "## Missing Information\n"
+                "- Logging conventions not yet documented\n"
+                "- Error propagation between layers not yet explored\n"
+            ),
+            context="Partial error handling documentation",
+        )
+
+        # Create a simple source file to explore
+        src_dir = temp_dir / "src"
+        src_dir.mkdir(exist_ok=True)
+        (src_dir / "error_handler.py").write_text(
+            "# Error handling module\n\n"
+            "import logging\n\n"
+            "logger = logging.getLogger(__name__)\n\n"
+            "class AppError(Exception):\n"
+            "    '''Base application error.'''\n"
+            "    pass\n\n"
+            "def handle_error(error: Exception) -> None:\n"
+            "    '''Log and handle an error.'''\n"
+            "    logger.error('Error occurred: %s', error)\n",
+            encoding="utf-8",
+        )
+
+        # Category 2 task: requires project info, not web
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.RESEARCH,
+            name="research-project-errors",
+            description="Research how error handling works in this codebase",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+            discovery_scope="Error handling patterns and conventions in the project",
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        _setup_current_execution(state, task, ResearchTask.PHASES)
+
+        research_task = ResearchTask(state, task, temp_dir, test_context, emitter)
+        result = await research_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Validate success
+        if not result.success:
+            logger.error(
+                "self-test task.research_cat2: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            logger.info("self-test task.research_cat2: log file at %s", log_path)
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.research_cat2: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            logger.info("self-test task.research_cat2: log file at %s", log_path)
+            return False
+
+        # Category 2 should produce documents (findings recorded)
+        if not result.documents_produced:
+            logger.error(
+                "self-test task.research_cat2: FAIL (%dms): documents_produced should be True for cat 2",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat2: log file at %s", log_path)
+            return False
+
+        # Verify category 2 was selected
+        category = _extract_research_category(log_path)
+        if category != 2:
+            logger.error(
+                "self-test task.research_cat2: FAIL (%dms): expected category 2, got %s",
+                elapsed_ms,
+                category,
+            )
+            logger.info("self-test task.research_cat2: log file at %s", log_path)
+            return False
+
+        # Verify findings were recorded
+        reader = research_task.create_reader()
+        findings = await reader.query(context="Error handling findings")
+        if not findings or not findings.strip():
+            logger.error(
+                "self-test task.research_cat2: FAIL (%dms): no findings recorded",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat2: log file at %s", log_path)
+            return False
+
+        logger.info(
+            "self-test task.research_cat2: PASS (%dms, category=%d, findings_len=%d)",
+            elapsed_ms,
+            category,
+            len(findings),
+        )
+        logger.info("self-test task.research_cat2: log file at %s", log_path)
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.research_cat2: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.research_cat2: log file at %s", log_path)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.research_cat3", "task", "ResearchTask category 3: web info only")
+async def test_research_category3(context: AgentContext) -> bool:
+    """Test ResearchTask category 3: web search with partial doc store.
+
+    Category 3 tasks require external/web information but no project exploration.
+    Pre-populates doc store with partial info to test gap detection.
+    Expected: classify as cat 3, query doc store, detect gaps, search web.
+    """
+    import uuid
+
+    from .document_store import DocumentStoreWriter
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.research import ResearchTask
+
+    start = time.time()
+    temp_dir = None
+    log_path: Path | None = None
+    try:
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_research_cat3"
+        )
+
+        # Pre-populate document store with PARTIAL web information
+        writer = DocumentStoreWriter(test_context.document_store, "setup")
+        await writer.record(
+            content=(
+                "# JWT Token Practices\n\n"
+                "## Known Information\n"
+                "- JWTs consist of header, payload, and signature\n"
+                "- Access tokens should be short-lived\n\n"
+                "## Missing Information\n"
+                "- Current best practices for token rotation (2024+)\n"
+                "- Recommended refresh token strategies\n"
+            ),
+            context="Partial JWT documentation",
+        )
+
+        # Category 3 task: requires web info, not project-specific
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.RESEARCH,
+            name="research-jwt-practices",
+            description="Research current best practices for JWT token rotation",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+            discovery_scope="Current JWT token rotation best practices and refresh token strategies",
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        _setup_current_execution(state, task, ResearchTask.PHASES)
+
+        research_task = ResearchTask(state, task, temp_dir, test_context, emitter)
+        result = await research_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Validate success
+        if not result.success:
+            logger.error(
+                "self-test task.research_cat3: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            logger.info("self-test task.research_cat3: log file at %s", log_path)
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.research_cat3: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            logger.info("self-test task.research_cat3: log file at %s", log_path)
+            return False
+
+        # Category 3 should produce documents (findings recorded)
+        if not result.documents_produced:
+            logger.error(
+                "self-test task.research_cat3: FAIL (%dms): documents_produced should be True for cat 3",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat3: log file at %s", log_path)
+            return False
+
+        # Verify category 3 was selected
+        category = _extract_research_category(log_path)
+        if category != 3:
+            logger.error(
+                "self-test task.research_cat3: FAIL (%dms): expected category 3, got %s",
+                elapsed_ms,
+                category,
+            )
+            logger.info("self-test task.research_cat3: log file at %s", log_path)
+            return False
+
+        # Verify findings were recorded
+        reader = research_task.create_reader()
+        findings = await reader.query(context="JWT findings")
+        if not findings or not findings.strip():
+            logger.error(
+                "self-test task.research_cat3: FAIL (%dms): no findings recorded",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat3: log file at %s", log_path)
+            return False
+
+        logger.info(
+            "self-test task.research_cat3: PASS (%dms, category=%d, findings_len=%d)",
+            elapsed_ms,
+            category,
+            len(findings),
+        )
+        logger.info("self-test task.research_cat3: log file at %s", log_path)
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.research_cat3: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.research_cat3: log file at %s", log_path)
+        return False
+    finally:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+@selftest("task.research_cat4", "task", "ResearchTask category 4: both project and web")
+async def test_research_category4(context: AgentContext) -> bool:
+    """Test ResearchTask category 4: both project and web with partial doc store.
+
+    Category 4 tasks require both project-specific AND external/web information.
+    Pre-populates doc store with partial info to test gap detection in both domains.
+    Expected: classify as cat 4, explore project first, then search web, record findings.
+    """
+    import uuid
+
+    from .document_store import DocumentStoreWriter
+    from .state import Task, TaskStatus, TaskType
+    from .tasks.research import ResearchTask
+
+    start = time.time()
+    temp_dir = None
+    log_path: Path | None = None
+    try:
+        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
+            context, "task_research_cat4"
+        )
+
+        # Pre-populate document store with PARTIAL information (both domains)
+        writer = DocumentStoreWriter(test_context.document_store, "setup")
+        await writer.record(
+            content=(
+                "# OAuth2 Integration Notes\n\n"
+                "## Project Patterns\n"
+                "- The codebase uses aiohttp for HTTP clients\n"
+                "- Authentication middleware exists in src/auth/\n\n"
+                "## Missing Project Information\n"
+                "- Exact middleware integration points\n"
+                "- Session storage mechanism\n\n"
+                "## External Information Needed\n"
+                "- OAuth2 PKCE flow specifics for aiohttp\n"
+                "- Token storage best practices\n"
+            ),
+            context="Partial OAuth2 integration notes",
+        )
+
+        # Create project files to explore
+        src_dir = temp_dir / "src"
+        src_dir.mkdir(exist_ok=True)
+        auth_dir = src_dir / "auth"
+        auth_dir.mkdir(exist_ok=True)
+        (auth_dir / "__init__.py").write_text("# Auth module\n", encoding="utf-8")
+        (auth_dir / "middleware.py").write_text(
+            "# Authentication middleware\n\n"
+            "from aiohttp import web\n\n"
+            "@web.middleware\n"
+            "async def auth_middleware(request, handler):\n"
+            "    '''Check authentication before handling request.'''\n"
+            "    # TODO: Implement OAuth2 verification\n"
+            "    return await handler(request)\n",
+            encoding="utf-8",
+        )
+        (auth_dir / "session.py").write_text(
+            "# Session management\n\n"
+            "from typing import Any\n\n"
+            "class SessionStore:\n"
+            "    '''In-memory session store.'''\n"
+            "    def __init__(self) -> None:\n"
+            "        self._sessions: dict[str, Any] = {}\n\n"
+            "    def get(self, session_id: str) -> Any | None:\n"
+            "        return self._sessions.get(session_id)\n",
+            encoding="utf-8",
+        )
+
+        # Category 4 task: requires both project and web info
+        task_id = str(uuid.uuid4())
+        task = Task(
+            id=task_id,
+            type=TaskType.RESEARCH,
+            name="research-oauth2-integration",
+            description="Research how to integrate OAuth2 into this codebase",
+            status=TaskStatus.PENDING,
+            parent_id=state.root_task_id,
+            children=[],
+            verification_criteria=[],
+            documents_produced=False,
+            discovery_scope="OAuth2 integration with existing aiohttp authentication system",
+        )
+        state.tasks[task_id] = task
+        state.tasks[state.root_task_id].children.append(task_id)
+
+        _setup_current_execution(state, task, ResearchTask.PHASES)
+
+        research_task = ResearchTask(state, task, temp_dir, test_context, emitter)
+        result = await research_task.execute()
+
+        elapsed_ms = int((time.time() - start) * 1000)
+
+        # Validate success
+        if not result.success:
+            logger.error(
+                "self-test task.research_cat4: FAIL (%dms): result.success is False: %s",
+                elapsed_ms,
+                result.error_message,
+            )
+            logger.info("self-test task.research_cat4: log file at %s", log_path)
+            return False
+
+        if result.status != TaskStatus.COMPLETED:
+            logger.error(
+                "self-test task.research_cat4: FAIL (%dms): status is %s, expected COMPLETED",
+                elapsed_ms,
+                result.status,
+            )
+            logger.info("self-test task.research_cat4: log file at %s", log_path)
+            return False
+
+        # Category 4 should produce documents (findings recorded)
+        if not result.documents_produced:
+            logger.error(
+                "self-test task.research_cat4: FAIL (%dms): documents_produced should be True for cat 4",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat4: log file at %s", log_path)
+            return False
+
+        # Verify category 4 was selected
+        category = _extract_research_category(log_path)
+        if category != 4:
+            logger.error(
+                "self-test task.research_cat4: FAIL (%dms): expected category 4, got %s",
+                elapsed_ms,
+                category,
+            )
+            logger.info("self-test task.research_cat4: log file at %s", log_path)
+            return False
+
+        # Verify findings were recorded
+        reader = research_task.create_reader()
+        findings = await reader.query(context="OAuth2 integration findings")
+        if not findings or not findings.strip():
+            logger.error(
+                "self-test task.research_cat4: FAIL (%dms): no findings recorded",
+                elapsed_ms,
+            )
+            logger.info("self-test task.research_cat4: log file at %s", log_path)
+            return False
+
+        logger.info(
+            "self-test task.research_cat4: PASS (%dms, category=%d, findings_len=%d)",
+            elapsed_ms,
+            category,
+            len(findings),
+        )
+        logger.info("self-test task.research_cat4: log file at %s", log_path)
+        return True
+
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test task.research_cat4: FAIL (%dms): %s", elapsed_ms, e)
+        if log_path:
+            logger.info("self-test task.research_cat4: log file at %s", log_path)
         return False
     finally:
         if temp_dir:
