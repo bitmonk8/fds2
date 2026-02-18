@@ -223,7 +223,7 @@ project/
     ├── state.json                # Task tree and execution state
     ├── local/                    # Gitignored (cache, temp files)
     └── docs/                     # Centralized document collection
-        ├── PROJECT.md            # Project overview and document index
+        ├── EPIC.md            # Project overview and document index
         ├── REQUIREMENTS.md       # From interactive capture
         ├── CHANGELOG.md          # Append-only mutation log
         ├── FINDINGS.md           # Accumulated discoveries
@@ -240,7 +240,7 @@ project/
 
 | Document | Lifetime | Purpose |
 |----------|----------|---------|
-| `PROJECT.md` | Permanent | Project overview and document index |
+| `EPIC.md` | Permanent | Project overview and document index |
 | `REQUIREMENTS.md` | Permanent | Project requirements (from interactive capture) |
 | `CHANGELOG.md` | Permanent | Append-only log of all document mutations |
 | `FINDINGS.md` | Permanent | Accumulated discoveries and constraints |
@@ -331,7 +331,7 @@ All failures produce information:
 │   ├── cache/      # Prompt cache, intermediate files
 │   └── temp/       # Temporary artifacts
 ├── docs/           # Committed (centralized documents)
-│   ├── PROJECT.md
+│   ├── EPIC.md
 │   ├── REQUIREMENTS.md
 │   ├── CHANGELOG.md
 │   └── ...

@@ -46,12 +46,13 @@ Tests are located in `tools/epic/tests/`. Add new tests as `test_*.py` files.
 
 **Code quality**: Test code follows the same Ruff and Mypy rules as production code. No relaxed settings for tests.
 
-### 2. Self Tests (`epic --selftest`)
+### 2. Self Tests (`./epic --selftest`)
 
 Uses actual AI agents but no TUI. Requires API keys, makes real agent calls.
+Run from project root — `epic` / `epic.bat` are wrapper scripts that invoke `python tools/epic/epic.py`.
 
 ```bash
-epic --selftest       # Tests structured output extraction for all models
+./epic --selftest       # Tests structured output extraction for all models
 ```
 
 Verifies that the agent query pipeline works end-to-end. Runs minimal queries and reports PASS/FAIL per combination. Use after changing `agent/agent.py`, `agent/factory.py`, or extraction logic.

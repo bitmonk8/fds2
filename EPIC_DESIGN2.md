@@ -388,7 +388,7 @@ If correctness or completeness review finds issues, the branch creates additiona
 
 Activities (research, design synthesis, verification) are exposed as **services** with internal workflows, analogous to how the DocumentStore works today:
 
-- **Research Service**: Given an information need, checks DocumentStore for existing knowledge, identifies gaps, explores codebase/web to fill them, stores results. Internally runs its own multi-query workflow, always using Haiku — the calling agent scopes each research query narrowly enough that individual queries are information retrieval, even when the overall investigation is complex. Novel reasoning about the retrieved information happens in the caller's context, not the research service. Exposed as a **tool** to the calling agent — the agent asks questions, the research service answers in a separate context. This keeps the caller's context focused on its primary task (design, decomposition, or implementation) while research exploration happens independently. Returns a structured response containing: (1) free-text answer addressing the caller's question, and (2) a list of DocumentStore entry references (keys/paths) that the answer draws from, so the caller can trace claims back to source material.
+- **Research Service**: Given an information need, checks DocumentStore for existing knowledge, identifies gaps, explores codebase/web to fill them, stores results. Internally runs its own multi-query workflow, always using Haiku — the calling agent scopes each research query narrowly enough that individual queries are information retrieval, even when the overall investigation is complex. Novel reasoning about the retrieved information happens in the caller's context, not the research service. Exposed as a **tool** to the calling agent — the agent asks questions, the research service answers in a separate context. This keeps the caller's context focused on its primary task (design, decomposition, or implementation) while research exploration happens independently. Returns a structured response containing: (1) free-text answer addressing the caller's question, and (2) a list of DocumentStore section-level references (`FILENAME > Section` format) that the answer draws from, so the caller can trace claims back to source material. Implemented as a free function (`research_query()`) rather than a class — the service carries no state between calls.
 
 - **Verification Service**: Given criteria, runs build/lint/test and file-level checks. Returns pass/fail with evidence.
 
@@ -526,24 +526,31 @@ The goal is to extract reusable services from existing task classes without chan
 
 Extract the research workflow from `ResearchTask` into a callable service. The service answers questions by checking the DocumentStore for existing knowledge, identifying gaps, and filling them via codebase exploration or web search.
 
-Interface:
+Interface (`services/research.py`):
 ```python
+class ResearchScope(IntFlag):
+    """Where to look for information."""
+    PROJECT = auto()
+    WEB = auto()
+    BOTH = PROJECT | WEB
+
 @dataclass
 class ResearchResult:
     answer: str                    # Free-text answer to the question
-    document_refs: list[str]       # DocumentStore keys the answer draws from
+    document_refs: list[str]       # DocumentStore section refs ("FILENAME > Section" format)
     gaps_filled: int               # Number of new explorations performed
 
-class ResearchService:
-    def __init__(self, context: AgentContext, project_root: Path, emitter: EventEmitter): ...
-
-    async def query(
-        self,
-        question: str,
-        scope: str = "project",   # "project" | "web" | "both"
-    ) -> ResearchResult:
-        """Answer an information need. Checks DocumentStore first, explores to fill gaps."""
+async def research_query(
+    context: AgentContext,
+    emitter: EventEmitter,
+    question: str,              # The information need (callers bake in any background context)
+    writer_task_id: str,        # Task ID for DocumentStore changelog attribution
+    scope: ResearchScope,       # PROJECT, WEB, or BOTH
+) -> ResearchResult:
+    """Answer an information need. Checks DocumentStore first, explores to fill gaps."""
 ```
+
+Note: `DocumentStoreReader.query()` returns a `QueryResult` object (not a plain string) with `.extract`, `.sources`, and `.document_refs` fields. The `.document_refs` field provides section-level provenance in `"FILENAME > Section"` format.
 
 Extraction mapping from `ResearchTask`:
 - `_query_document_store()` → service checks existing knowledge
@@ -552,7 +559,7 @@ Extraction mapping from `ResearchTask`:
 - `_determine_project_needs()` / `_determine_web_needs()` → stays in `ResearchTask` (Opus classification of broad objectives into specific questions is task-level orchestration, not a service concern)
 - Classification (`_classify()`) → stays in `ResearchTask` (determines *whether* to call the service at all)
 
-After extraction, `ResearchTask` becomes a thin orchestrator: classify → determine needs → call `ResearchService.query()` for each need → record results. The research workflow logic moves to the service; the task retains only its orchestration flow and phase management.
+After extraction, `ResearchTask` becomes a thin orchestrator: classify → determine needs → compose a single composite question (with requirements, scope, and all needs) → call `research_query()` once per gather step → record results. Callers bake background context (requirements, scope) and all information needs into the question string rather than making per-need calls. The `InfoNeed`/`InfoNeedsList` schemas remain in `tasks/research.py` as task-level orchestration types — the service accepts a plain question string. The research workflow logic moves to the service; the task retains only its orchestration flow, needs determination, and phase management.
 
 **Phase 0.2: Verification Service** — `services/verification.py`
 
@@ -596,7 +603,7 @@ After extraction, both `ImplementationTask` and `VerifyTask` delegate their mech
 
 Refactor `ResearchTask`, `ImplementationTask`, and `VerifyTask` to use the extracted services. This is a behaviour-preserving refactor — all existing tests and workflows must produce identical results. Validate by running the existing test suite and confirming no regressions.
 
-**Ordering**: 0.1 and 0.2 are independent (can be done in either order). 0.3 depends on both.
+**Ordering**: 0.1 and 0.2 are independent (can be done in either order). 0.3 depends on both. Phase 0.1 includes wiring ResearchTask to the new service (the research portion of 0.3) to avoid a dead-code intermediate state.
 
 **Phase 1: The recursive solver**
 
