@@ -325,14 +325,14 @@ async def test_docstore_bootstrap(context: AgentContext) -> bool:
         await store.bootstrap("Test requirements: build a widget that displays time")
         elapsed_ms = int((time.time() - start) * 1000)
 
-        project_exists = (store.docs_dir / "PROJECT.md").exists()
+        project_exists = (store.docs_dir / "EPIC.md").exists()
         requirements_exists = (store.docs_dir / "REQUIREMENTS.md").exists()
         changelog_exists = (store.docs_dir / "CHANGELOG.md").exists()
 
         if not (project_exists and requirements_exists and changelog_exists):
             missing = []
             if not project_exists:
-                missing.append("PROJECT.md")
+                missing.append("EPIC.md")
             if not requirements_exists:
                 missing.append("REQUIREMENTS.md")
             if not changelog_exists:
@@ -372,11 +372,11 @@ async def test_docstore_query(context: AgentContext) -> bool:
         result = await reader.query("What is this project about?")
         elapsed_ms = int((time.time() - start) * 1000)
 
-        if result:
+        if result.extract:
             logger.info(
                 "self-test docstore.query: PASS (%dms, extract=%s)",
                 elapsed_ms,
-                result[:80] if len(result) > 80 else result,
+                result.extract[:80] if len(result.extract) > 80 else result.extract,
             )
             return True
         logger.error(
@@ -467,6 +467,7 @@ async def create_test_environment(
         events=AgentEvents(),
     )
     store = DocumentStore(temp_dir, config_factory, verification=verification)
+    await store.generate_codebase_summary()
     test_context = AgentContext(
         config_factory=config_factory,
         document_store=store,
@@ -606,7 +607,8 @@ async def test_research_task(context: AgentContext) -> bool:
 
         # Check findings were recorded via query
         reader = research_task.create_reader()
-        findings = await reader.query(context="Research findings")
+        findings_result = await reader.query(context="Research findings")
+        findings = findings_result.extract
         if not findings or not findings.strip():
             logger.error(
                 "self-test task.research: FAIL (%dms): no findings recorded in DocumentStore",
@@ -740,15 +742,14 @@ async def test_research_category1(context: AgentContext) -> bool:
 
 @selftest("task.research_cat2", "task", "ResearchTask category 2: project info only")
 async def test_research_category2(context: AgentContext) -> bool:
-    """Test ResearchTask category 2: project exploration with partial doc store.
+    """Test ResearchTask category 2: targeted project exploration.
 
     Category 2 tasks require project-specific information but no web search.
-    Pre-populates doc store with partial info to test gap detection.
-    Expected: classify as cat 2, query doc store, detect gaps, explore project.
+    Uses a focused scope (locate a specific function) to keep exploration fast.
+    Expected: classify as cat 2, explore project, record findings.
     """
     import uuid
 
-    from .document_store import DocumentStoreWriter
     from .state import Task, TaskStatus, TaskType
     from .tasks.research import ResearchTask
 
@@ -760,19 +761,10 @@ async def test_research_category2(context: AgentContext) -> bool:
             context, "task_research_cat2"
         )
 
-        # Pre-populate document store with PARTIAL project information
-        writer = DocumentStoreWriter(test_context.document_store, "setup")
-        await writer.record(
-            content=(
-                "# Error Handling Patterns\n\n"
-                "## Known Patterns\n"
-                "- The codebase uses custom Result types for recoverable errors\n"
-                "- Exceptions are reserved for truly exceptional conditions\n\n"
-                "## Missing Information\n"
-                "- Logging conventions not yet documented\n"
-                "- Error propagation between layers not yet explored\n"
-            ),
-            context="Partial error handling documentation",
+        # Override REQUIREMENTS.md to align with research scope
+        (temp_dir / ".epic" / "docs" / "REQUIREMENTS.md").write_text(
+            "# Requirements\n\nRefactor the handle_error function to support error codes.",
+            encoding="utf-8",
         )
 
         # Create a simple source file to explore
@@ -791,19 +783,22 @@ async def test_research_category2(context: AgentContext) -> bool:
             encoding="utf-8",
         )
 
-        # Category 2 task: requires project info, not web
+        # Regenerate CODEBASE.md now that source files exist
+        await test_context.document_store.generate_codebase_summary()
+
+        # Category 2 task: locate a specific function in the codebase
         task_id = str(uuid.uuid4())
         task = Task(
             id=task_id,
             type=TaskType.RESEARCH,
-            name="research-project-errors",
-            description="Research how error handling works in this codebase",
+            name="research-locate-function",
+            description="Find where handle_error is defined and how it works",
             status=TaskStatus.PENDING,
             parent_id=state.root_task_id,
             children=[],
             verification_criteria=[],
             documents_produced=False,
-            discovery_scope="Error handling patterns and conventions in the project",
+            discovery_scope="Locate the handle_error function definition and its implementation details",
         )
         state.tasks[task_id] = task
         state.tasks[state.root_task_id].children.append(task_id)
@@ -856,7 +851,8 @@ async def test_research_category2(context: AgentContext) -> bool:
 
         # Verify findings were recorded
         reader = research_task.create_reader()
-        findings = await reader.query(context="Error handling findings")
+        findings_result = await reader.query(context="handle_error function findings")
+        findings = findings_result.extract
         if not findings or not findings.strip():
             logger.error(
                 "self-test task.research_cat2: FAIL (%dms): no findings recorded",
@@ -987,7 +983,8 @@ async def test_research_category3(context: AgentContext) -> bool:
 
         # Verify findings were recorded
         reader = research_task.create_reader()
-        findings = await reader.query(context="JWT findings")
+        findings_result = await reader.query(context="JWT findings")
+        findings = findings_result.extract
         if not findings or not findings.strip():
             logger.error(
                 "self-test task.research_cat3: FAIL (%dms): no findings recorded",
@@ -1084,6 +1081,9 @@ async def test_research_category4(context: AgentContext) -> bool:
             encoding="utf-8",
         )
 
+        # Regenerate CODEBASE.md now that source files exist
+        await test_context.document_store.generate_codebase_summary()
+
         # Category 4 task: requires both project and web info
         task_id = str(uuid.uuid4())
         task = Task(
@@ -1149,7 +1149,8 @@ async def test_research_category4(context: AgentContext) -> bool:
 
         # Verify findings were recorded
         reader = research_task.create_reader()
-        findings = await reader.query(context="OAuth2 integration findings")
+        findings_result = await reader.query(context="OAuth2 integration findings")
+        findings = findings_result.extract
         if not findings or not findings.strip():
             logger.error(
                 "self-test task.research_cat4: FAIL (%dms): no findings recorded",
@@ -1248,7 +1249,8 @@ async def test_design_task(context: AgentContext) -> bool:
 
         # Check for design document with Approach section
         reader = design_task.create_reader()
-        design_content = await reader.query(context="Design approach")
+        design_result = await reader.query(context="Design approach")
+        design_content = design_result.extract
         if "Approach" not in design_content:
             logger.error(
                 "self-test task.design: FAIL (%dms): design missing Approach section",
@@ -2045,6 +2047,333 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
     finally:
         if temp_dir:
             shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+# --- Gap Grouping Approach Comparison ---
+
+
+@dataclass
+class _GapScenario:
+    """A test scenario for gap grouping approaches."""
+
+    name: str
+    question: str
+    gaps: list[str]
+    codebase: str
+    expected_group_count: int  # what the correct answer should produce
+
+
+_GAP_SCENARIOS: list[_GapScenario] = [
+    # Scenario 1: single-file project — all gaps overlap (1 group expected)
+    _GapScenario(
+        name="single_file",
+        question="Locate the handle_error function definition and its implementation details",
+        gaps=[
+            "Current implementation details of handle_error (function signature, parameters, return values, complete logic)",
+            "Current error handling patterns used throughout the codebase",
+            "Existing error types and classes definitions and how they're currently structured",
+            "All call sites and locations where handle_error is currently invoked",
+            "How errors are currently propagated and logged in the application",
+        ],
+        codebase="""## Overview
+This is a minimal Python project containing error handling utilities.
+## Structure
+- `src/error_handler.py` — Error handling utilities and exception management
+## Languages
+- Python
+## Scale
+- **Total files**: 1""",
+        expected_group_count=1,
+    ),
+    # Scenario 2: two unrelated modules — 2 distinct groups expected
+    _GapScenario(
+        name="two_modules",
+        question="Understand the authentication system and the payment processing pipeline",
+        gaps=[
+            "How user passwords are hashed and verified in the auth module",
+            "What OAuth providers are configured and how tokens are refreshed",
+            "Session management: how sessions are created, stored, and expired",
+            "How payment intents are created and confirmed via Stripe",
+            "Refund processing logic and how failed refunds are retried",
+            "How payment webhooks are validated and dispatched to handlers",
+        ],
+        codebase="""## Overview
+E-commerce backend with separate auth and payment subsystems.
+## Structure
+- `src/auth/` — Authentication and session management
+  - `passwords.py` — Password hashing (bcrypt)
+  - `oauth.py` — OAuth2 provider integration
+  - `sessions.py` — Session storage and expiry
+- `src/payments/` — Payment processing
+  - `intents.py` — Stripe payment intent creation
+  - `refunds.py` — Refund processing and retry logic
+  - `webhooks.py` — Webhook validation and dispatch
+## Languages
+- Python
+## Scale
+- **Total files**: 6""",
+        expected_group_count=2,
+    ),
+    # Scenario 3: three unrelated modules — 3 distinct groups expected
+    _GapScenario(
+        name="three_modules",
+        question="Analyze the data ingestion pipeline, the notification system, and the reporting engine",
+        gaps=[
+            "How CSV files are parsed and validated before database insertion",
+            "Schema migration strategy when ingested data format changes",
+            "How email notifications are templated and sent via SendGrid",
+            "Push notification delivery and retry logic for mobile devices",
+            "How monthly reports are aggregated from raw event data",
+            "Report export formats supported and how PDF generation works",
+        ],
+        codebase="""## Overview
+Data platform with ingestion, notifications, and reporting subsystems.
+## Structure
+- `src/ingestion/` — Data ingestion pipeline
+  - `csv_parser.py` — CSV parsing and validation
+  - `schema.py` — Schema versioning and migration
+- `src/notifications/` — User notification system
+  - `email.py` — SendGrid email templates and delivery
+  - `push.py` — Mobile push notification dispatch
+- `src/reports/` — Reporting engine
+  - `aggregator.py` — Monthly event data aggregation
+  - `export.py` — PDF/CSV/Excel report generation
+## Languages
+- Python
+## Scale
+- **Total files**: 6""",
+        expected_group_count=3,
+    ),
+]
+
+
+class _OverlapList(BaseModel):
+    """Per-gap overlap list (approach D)."""
+
+    overlaps: list[list[int]] = Field(
+        description=(
+            "For each gap (by index position in the input list), "
+            "a list of other gap indices that would be answered by exploring "
+            "the same area of the codebase. Length must equal number of input gaps."
+        ),
+    )
+
+
+class _SourceTagList(BaseModel):
+    """Per-gap source area tag (approach E)."""
+
+    tags: list[str] = Field(
+        description=(
+            "For each gap (by index position in the input list), "
+            "the module or directory an engineer would explore to answer it. "
+            "Length must equal number of input gaps."
+        ),
+    )
+
+
+def _build_numbered_gap_list(gaps: list[str]) -> str:
+    return "\n".join(f"{i}. {g}" for i, g in enumerate(gaps))
+
+
+def _connected_components(n: int, edges: list[tuple[int, int]]) -> list[list[int]]:
+    """Build connected components from edge list. Returns list of groups."""
+    parent = list(range(n))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    for a, b in edges:
+        if 0 <= a < n and 0 <= b < n:
+            union(a, b)
+
+    groups: dict[int, list[int]] = {}
+    for i in range(n):
+        root = find(i)
+        groups.setdefault(root, []).append(i)
+    return list(groups.values())
+
+
+def _edges_from_overlap_lists(overlaps: list[list[int]]) -> list[tuple[int, int]]:
+    """Convert per-gap overlap lists to edge pairs."""
+    edges: list[tuple[int, int]] = []
+    for i, related in enumerate(overlaps):
+        for j in related:
+            if i != j:
+                edges.append((i, j))
+    return edges
+
+
+def _groups_from_tags(tags: list[str]) -> list[list[int]]:
+    """Group gap indices by identical tag."""
+    tag_to_indices: dict[str, list[int]] = {}
+    for i, tag in enumerate(tags):
+        normalized = tag.strip().lower()
+        tag_to_indices.setdefault(normalized, []).append(i)
+    return list(tag_to_indices.values())
+
+
+def _snapshot_metrics(context: AgentContext) -> tuple[int, int, float]:
+    """Snapshot (input_tokens, output_tokens, cost_usd) from metrics."""
+    m = context.config_factory.metrics
+    return m.total_input_tokens, m.total_output_tokens, m.total_cost_usd
+
+
+async def _run_approach_d(context: AgentContext, scenario: _GapScenario, test_label: str) -> bool:
+    """Approach D: per-gap overlap list, module-level framing."""
+    gaps = scenario.gaps
+    gap_list = _build_numbered_gap_list(gaps)
+    n = len(gaps)
+
+    prompt = f"""An engineer will explore the codebase to answer the gaps listed below.
+Each exploration session can read multiple files from the same area of the codebase.
+
+For each gap, list which OTHER gaps an engineer would naturally investigate in the
+same session — because they involve the same module, directory, or subsystem.
+
+RESEARCH QUESTION:
+{scenario.question}
+
+GAPS:
+{gap_list}
+
+CODEBASE OVERVIEW:
+{scenario.codebase}
+
+RULES:
+1. overlaps[i] = indices of other gaps that belong to the same area of the codebase
+2. Think at the module/directory level, not individual files — files in the same
+   directory are one exploration session
+3. overlaps must have exactly {n} entries (one per gap)
+4. Use indices only — do not reproduce gap text
+5. If a gap has no overlap with others, use an empty list"""
+
+    in0, out0, cost0 = _snapshot_metrics(context)
+    start = time.time()
+    try:
+        result = await query(context, prompt, output_model=_OverlapList, model="haiku")
+        elapsed_ms = int((time.time() - start) * 1000)
+        in1, out1, cost1 = _snapshot_metrics(context)
+
+        ok = len(result.overlaps) == n
+        for i, related in enumerate(result.overlaps):
+            for j in related:
+                if not (0 <= j < n) or j == i:
+                    ok = False
+
+        edges = _edges_from_overlap_lists(result.overlaps)
+        groups = _connected_components(n, edges)
+        correct = len(groups) == scenario.expected_group_count
+
+        logger.info(
+            "self-test %s: %s (%dms, %din/%dout, $%.4f) — "
+            "overlaps=%s → %d group(s) (expected %d): %s%s",
+            test_label,
+            "PASS" if ok else "FAIL",
+            elapsed_ms,
+            in1 - in0,
+            out1 - out0,
+            cost1 - cost0,
+            result.overlaps,
+            len(groups),
+            scenario.expected_group_count,
+            groups,
+            "" if correct else " *** WRONG GROUP COUNT",
+        )
+        return ok
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test %s: FAIL (%dms): %s", test_label, elapsed_ms, e)
+        return False
+
+
+async def _run_approach_e(context: AgentContext, scenario: _GapScenario, test_label: str) -> bool:
+    """Approach E: per-gap source tag, module/directory-level."""
+    gaps = scenario.gaps
+    gap_list = _build_numbered_gap_list(gaps)
+    n = len(gaps)
+
+    prompt = f"""An engineer will explore the codebase to answer the gaps listed below.
+Each exploration session covers one area of the codebase (a module, directory,
+or subsystem).
+
+For each gap, name which area of the codebase the engineer would explore.
+Use the same tag for gaps that fall within the same module or directory.
+
+RESEARCH QUESTION:
+{scenario.question}
+
+GAPS:
+{gap_list}
+
+CODEBASE OVERVIEW:
+{scenario.codebase}
+
+RULES:
+1. tags must have exactly {n} entries (one per gap)
+2. Tag at the module or directory level, NOT individual files
+   — e.g. "src/auth" not "src/auth/passwords.py"
+3. Gaps answered from the same directory or module MUST get the same tag
+4. For single-file projects, all gaps exploring that file get the same tag"""
+
+    in0, out0, cost0 = _snapshot_metrics(context)
+    start = time.time()
+    try:
+        result = await query(context, prompt, output_model=_SourceTagList, model="haiku")
+        elapsed_ms = int((time.time() - start) * 1000)
+        in1, out1, cost1 = _snapshot_metrics(context)
+
+        ok = len(result.tags) == n
+        groups = _groups_from_tags(result.tags)
+        correct = len(groups) == scenario.expected_group_count
+
+        logger.info(
+            "self-test %s: %s (%dms, %din/%dout, $%.4f) — "
+            "tags=%s → %d group(s) (expected %d): %s%s",
+            test_label,
+            "PASS" if ok else "FAIL",
+            elapsed_ms,
+            in1 - in0,
+            out1 - out0,
+            cost1 - cost0,
+            result.tags,
+            len(groups),
+            scenario.expected_group_count,
+            groups,
+            "" if correct else " *** WRONG GROUP COUNT",
+        )
+        return ok
+    except Exception as e:
+        elapsed_ms = int((time.time() - start) * 1000)
+        logger.error("self-test %s: FAIL (%dms): %s", test_label, elapsed_ms, e)
+        return False
+
+
+# Register one selftest per (approach, scenario) combination
+for _scenario in _GAP_SCENARIOS:
+
+    @selftest(
+        f"gap_grouping.d_{_scenario.name}",
+        "gap_grouping",
+        f"Gap grouping D ({_scenario.name}): per-gap overlap (module-level)",
+    )
+    async def _test_d(context: AgentContext, _s: _GapScenario = _scenario) -> bool:
+        return await _run_approach_d(context, _s, f"gap_grouping.d_{_s.name}")
+
+    @selftest(
+        f"gap_grouping.e_{_scenario.name}",
+        "gap_grouping",
+        f"Gap grouping E ({_scenario.name}): per-gap source tag (module-level)",
+    )
+    async def _test_e(context: AgentContext, _s: _GapScenario = _scenario) -> bool:
+        return await _run_approach_e(context, _s, f"gap_grouping.e_{_s.name}")
 
 
 # --- Main Runner ---

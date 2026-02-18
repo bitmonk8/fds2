@@ -11,10 +11,10 @@ class TestDiscoveryTaskModels:
     """Tests for discovery task model configuration."""
 
     def test_research_task_phases(self) -> None:
-        """RESEARCH tasks start with Initialize and Generate questions phases."""
+        """RESEARCH tasks start with Classify research needs phase."""
         from epic.tasks.research import ResearchTask
 
-        assert ResearchTask.PHASES == ["Initialize", "Generate questions"]
+        assert ResearchTask.PHASES == ["Classify research needs"]
 
     def test_design_task_uses_opus(self) -> None:
         """DESIGN tasks use Opus for strongest reasoning on architecture."""

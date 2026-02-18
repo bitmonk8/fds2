@@ -73,7 +73,7 @@ declaration point where the dependency is not yet visible."
 
 ### Placement
 
-1. Read PROJECT.md to understand what documents exist and their scope.
+1. Read EPIC.md to understand what documents exist and their scope.
 2. Identify which existing document(s) the information belongs in.
 3. Within the target document, identify the appropriate section type.
 4. If no existing document covers this topic, consider creating a new one
@@ -110,7 +110,7 @@ When creating a new document:
 1. Choose an UPPERCASE_DESCRIPTIVE name reflecting the topic
 2. Add the standard header with scope and related documents
 3. Add appropriate section types for the content
-4. Update PROJECT.md to index the new document
+4. Update EPIC.md to index the new document
 5. Update cross-references in other documents if needed
 
 ### Light Restructuring (during record())
@@ -134,13 +134,13 @@ Periodic maintenance pass. Operations available:
 - Clean up stale cross-references
 - Remove information that is no longer current
 
-After any document creation, removal, or scope change: update PROJECT.md.
+After any document creation, removal, or scope change: update EPIC.md.
 
 ## Bootstrap
 
 When initializing a new project, create:
 
-**PROJECT.md** — Structured template:
+**EPIC.md** — Structured template:
 
     # Project Name
     <!-- Generated from requirements -->

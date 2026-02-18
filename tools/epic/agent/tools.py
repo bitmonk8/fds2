@@ -19,7 +19,12 @@ class Tools(IntFlag):
     Combine with | for multiple capabilities:
         tools=Tools.READ | Tools.WEB
 
-    Convenience combinations (module-level constants):
+    Granular execution flags:
+        BASH = 4   — shell commands only
+        TASK = 16  — sub-agent delegation only
+        EXECUTE = BASH | TASK  — backward-compatible composite
+
+    Convenience combinations:
         EXPLORE = READ | EXECUTE | WEB
         MODIFY = READ | WRITE
         ALL = READ | WRITE | EXECUTE | WEB
@@ -30,9 +35,12 @@ class Tools(IntFlag):
     NONE = 0
     READ = 1  # Read, Glob, Grep, LSP
     WRITE = 2  # Edit, Write (implies READ at resolution time)
-    EXECUTE = 4  # Bash, Task
+    BASH = 4  # Bash
     WEB = 8  # WebSearch, WebFetch, Perplexity MCP
+    TASK = 16  # Task
 
+    # Composite flags
+    EXECUTE = BASH | TASK  # Backward-compatible: Bash + Task
     EXPLORE = READ | EXECUTE | WEB
     MODIFY = READ | WRITE
     ALL = READ | WRITE | EXECUTE | WEB
@@ -50,25 +58,27 @@ PERPLEXITY_MCP: dict[str, dict[str, object]] = {
 _TOOL_MAP: dict[Tools, list[str]] = {
     Tools.READ: ["Read", "Glob", "Grep", "LSP"],
     Tools.WRITE: ["Edit", "Write"],
-    Tools.EXECUTE: ["Bash", "Task"],
+    Tools.BASH: ["Bash"],
+    Tools.TASK: ["Task"],
     Tools.WEB: ["WebSearch", "WebFetch", "mcp__perplexity-ask__perplexity_ask"],
 }
 
 # Document tool names (added via doc_scope, not Tools flags)
 DOCUMENT_SEARCH_TOOL = "mcp__documents__search_project_information"
 DOCUMENT_RECORD_TOOL = "mcp__documents__record_project_information"
+DOCUMENT_READ_TOOL = "mcp__documents__read_project_document"
+DOCUMENT_READ_SECTION_TOOL = "mcp__documents__read_project_document_section"
 
 
-def resolve_tools(flags: Tools) -> list[str] | None:
-    """Convert Tools flags to a tool name list for the SDK.
+def resolve_tools(flags: Tools) -> list[str]:
+    """Convert Tools flags to an explicit tool name list.
+
+    Always returns a concrete list — never None. The None-means-all SDK
+    convention is confined to the SDK call site in agent.py:_connect().
 
     Returns:
-        List of tool names, or None if ALL flags are set (all tools).
-        Empty list if NONE.
+        List of tool names. Empty list for NONE, full list for ALL.
     """
-    if flags == Tools.ALL:
-        return None  # SDK interprets None as "all tools"
-
     # WRITE implies READ
     if flags & Tools.WRITE:
         flags = flags | Tools.READ

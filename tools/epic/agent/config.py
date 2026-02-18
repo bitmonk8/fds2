@@ -28,8 +28,23 @@ class AgentConfig:
     on_metrics_updated: Callable[[], None] | None = None
 
     # Additional configuration options
-    permission_mode: str = "bypassPermissions"
+    permission_mode: str = "default"
     tools: Tools = Tools.NONE
+
+    # Override working directory for the agent session.
+    # When set, the SDK cwd is this path instead of project_root.
+    # Used by docstore librarians to scope to .epic/docs/.
+    cwd: Path | None = None
+
+    # Text appended to the preset system prompt via the SDK's "append" key.
+    # Used to override specific preset behaviors (e.g., absolute path instructions).
+    # Ignored when system_prompt_custom is set.
+    system_prompt_append: str | None = None
+
+    # Full custom system prompt replacing the claude_code preset entirely.
+    # Avoids gitStatus injection that exposes .epic/ paths to agents.
+    # When set, system_prompt_append is ignored.
+    system_prompt_custom: str | None = None
 
     # Document access scope. Controls which document tools are added.
     # DocumentStoreReader: search only. DocumentStoreWriter: search + record.
@@ -46,6 +61,10 @@ class AgentConfig:
 
     # Environment variables to pass to Claude SDK (e.g., CLAUDE_CONFIG_DIR for session isolation)
     env: dict[str, str] = field(default_factory=dict)
+
+    # Built-in tool names to exclude from the resolved tools list.
+    # Used to remove individual tools from a Tools flag group (e.g., Glob from READ).
+    exclude_builtins: frozenset[str] = field(default_factory=frozenset)
 
     # Retry configuration
     max_retries: int = 3

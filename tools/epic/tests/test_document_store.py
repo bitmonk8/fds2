@@ -36,7 +36,7 @@ class TestMakeDocsToolFilter:
     async def test_read_inside_docs_allowed(self, document_store: DocumentStore) -> None:
         """Read tool with path inside .epic/docs/ → PermissionResultAllow."""
         filter_fn = document_store._make_docs_tool_filter(allow_write=False)
-        path = str(document_store.docs_dir / "PROJECT.md")
+        path = str(document_store.docs_dir / "EPIC.md")
 
         result = await filter_fn("Read", {"file_path": path}, None)
 
@@ -103,7 +103,7 @@ class TestMakeDocsToolFilter:
     ) -> None:
         """Edit tool, allow_write=True, inside docs → Allow."""
         filter_fn = document_store._make_docs_tool_filter(allow_write=True)
-        path = str(document_store.docs_dir / "PROJECT.md")
+        path = str(document_store.docs_dir / "EPIC.md")
 
         result = await filter_fn("Edit", {"file_path": path}, None)
 
@@ -321,14 +321,14 @@ class TestListDocuments:
         reader = DocumentStoreReader(store)
 
         # Create mixed files
-        (store.docs_dir / "PROJECT.md").write_text("# Project")
+        (store.docs_dir / "EPIC.md").write_text("# Project")
         (store.docs_dir / "README.txt").write_text("readme")
         (store.docs_dir / "data.json").write_text("{}")
         (store.docs_dir / "DESIGN.md").write_text("# Design")
 
         result = reader.list_documents()
 
-        assert "PROJECT.md" in result
+        assert "EPIC.md" in result
         assert "DESIGN.md" in result
         assert "README.txt" not in result
         assert "data.json" not in result
@@ -389,12 +389,12 @@ class TestDocumentListing:
         store = make_store(tmp_path)
         store.docs_dir.mkdir(parents=True, exist_ok=True)
 
-        (store.docs_dir / "PROJECT.md").write_text("# My Project\n\nMore content here.")
+        (store.docs_dir / "EPIC.md").write_text("# My Project\n\nMore content here.")
         (store.docs_dir / "DESIGN.md").write_text("# Design Document\n\nDesign details.")
 
         result = store._document_listing()
 
-        assert "- PROJECT.md: # My Project" in result
+        assert "- EPIC.md: # My Project" in result
         assert "- DESIGN.md: # Design Document" in result
 
     def test_handles_empty_files(self, tmp_path: Path) -> None:
@@ -446,11 +446,11 @@ class TestBuildRecordPrompt:
         """Prompt includes document listing from _document_listing()."""
         store = make_store(tmp_path)
         store.docs_dir.mkdir(parents=True, exist_ok=True)
-        (store.docs_dir / "PROJECT.md").write_text("# Project Title")
+        (store.docs_dir / "EPIC.md").write_text("# Project Title")
 
         result = store._build_record_prompt("info", "ctx", "task123")
 
-        assert "- PROJECT.md: # Project Title" in result
+        assert "- EPIC.md: # Project Title" in result
 
     def test_interpolates_content_parameter(self, tmp_path: Path) -> None:
         """Content parameter is interpolated, no literal placeholder."""
@@ -594,12 +594,12 @@ class TestBuildBootstrapPrompt:
         assert "{requirements}" not in result
 
     def test_contains_generation_instructions(self, tmp_path: Path) -> None:
-        """Prompt specifies PROJECT.md and REQUIREMENTS.md generation."""
+        """Prompt specifies EPIC.md and REQUIREMENTS.md generation."""
         store = make_store(tmp_path)
 
         result = store._build_bootstrap_prompt("reqs")
 
-        assert "PROJECT.md" in result
+        assert "EPIC.md" in result
         assert "REQUIREMENTS.md" in result
 
     def test_contains_submit_result_instructions(self, tmp_path: Path) -> None:
@@ -609,7 +609,7 @@ class TestBuildBootstrapPrompt:
         result = store._build_bootstrap_prompt("reqs")
 
         assert "submit_result" in result
-        assert "project_md_content" in result
+        assert "epic_md_content" in result
         assert "requirements_md_content" in result
 
 
@@ -656,13 +656,13 @@ class TestBuildMaintainPrompt:
 
         assert "- DESIGN.md: # Design" in result
 
-    def test_references_heavy_restructuring(self, tmp_path: Path) -> None:
-        """Prompt references Heavy Restructuring section of management guide."""
+    def test_references_restructuring_operations(self, tmp_path: Path) -> None:
+        """Prompt references Restructuring Operations section of maintenance guide."""
         store = make_store(tmp_path)
 
         result = store._build_maintain_prompt()
 
-        assert "Heavy Restructuring" in result
+        assert "Restructuring Operations" in result
 
     def test_contains_submit_result_instructions(self, tmp_path: Path) -> None:
         """Prompt includes submit_result instructions with required fields."""
@@ -711,7 +711,7 @@ class TestDocumentStoreWriter:
             ctx: Any, prompt: str, output_model: type, **kwargs: Any
         ) -> MutationResult | ChangelogDescription:
             if output_model == MutationResult:
-                return MutationResult(documents_modified=["PROJECT.md"], summary="Updated project")
+                return MutationResult(documents_modified=["EPIC.md"], summary="Updated project")
             if output_model == ChangelogDescription:
                 return ChangelogDescription(description="Recorded a project update")
             raise ValueError(f"Unexpected output_model: {output_model}")
@@ -723,7 +723,7 @@ class TestDocumentStoreWriter:
         changelog = (docs_dir / "CHANGELOG.md").read_text()
         assert "task_abc" in changelog  # first 8 chars
         assert "Recorded a project update" in changelog
-        assert "PROJECT.md" in changelog
+        assert "EPIC.md" in changelog
 
     @pytest.mark.asyncio
     async def test_record_no_changelog_when_no_modifications(

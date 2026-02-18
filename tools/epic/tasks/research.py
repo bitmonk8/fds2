@@ -8,12 +8,7 @@ Uses a categorization-first approach to calibrate research depth:
 4. Category 3: Web information only - search external sources
 5. Category 4: Both - sequential (project first, then web)
 
-Each category follows a gap-analysis pattern:
-- Determine info needs (Opus)
-- Query document store for existing knowledge
-- Identify gaps (Haiku)
-- Fill gaps via exploration or web search (Haiku)
-- Store discoveries
+Each category delegates gap-filling to the ResearchService.
 """
 
 from __future__ import annotations
@@ -23,29 +18,14 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, Field
 
 from ..agent import Tools, query
+from ..services.research import (
+    ResearchScope,
+    research_query,
+)
 from ..state import TaskStatus
 from .base import BaseTask, TaskExecutionResult
 
-# --- Constants ---
-
-INFO_NEED_SUMMARY_LEN = 60  # Truncate info need summaries in phase names
-
-
 # --- Schemas ---
-
-
-class ClassificationResult(BaseModel):
-    """Output of the classification step."""
-
-    category: Literal[1, 2, 3, 4] = Field(
-        description=(
-            "1=no research needed (model knowledge sufficient), "
-            "2=project information only, "
-            "3=web information only, "
-            "4=both project and web"
-        )
-    )
-    reasoning: str = Field(description="Brief explanation of why this category was chosen")
 
 
 class InfoNeed(BaseModel):
@@ -61,51 +41,18 @@ class InfoNeedsList(BaseModel):
     needs: list[InfoNeed] = Field(default_factory=list)
 
 
-class DocumentMatch(BaseModel):
-    """Result of querying document store for a single info need."""
+class ClassificationResult(BaseModel):
+    """Output of the classification step."""
 
-    info_need: str = Field(description="The information need being evaluated")
-    found: bool = Field(description="Whether any relevant information was found")
-    completeness: Literal["complete", "partial", "none"] = Field(
-        description="How completely the document store answers this need"
+    category: Literal[1, 2, 3, 4] = Field(
+        description=(
+            "1=no research needed (model knowledge sufficient), "
+            "2=project information only, "
+            "3=web information only, "
+            "4=both project and web"
+        )
     )
-    content: str | None = Field(default=None, description="Relevant content if found")
-    missing_aspects: list[str] = Field(
-        default_factory=list,
-        description="What specific aspects are still missing (for partial matches)",
-    )
-
-
-class DocumentStoreQueryResult(BaseModel):
-    """Output of querying document store for all info needs."""
-
-    matches: list[DocumentMatch] = Field(default_factory=list)
-
-
-class GapAnalysisResult(BaseModel):
-    """Output of gap analysis step."""
-
-    gaps: list[str] = Field(
-        default_factory=list,
-        description="Specific information gaps that need to be filled",
-    )
-    sufficient: bool = Field(
-        description="Whether the gathered information is sufficient for the downstream task"
-    )
-
-
-class ExplorationResult(BaseModel):
-    """Summary of exploration/web search step."""
-
-    findings_recorded: int = Field(default=0, description="Number of findings recorded")
-    summary: str = Field(default="", description="Brief description of what was found")
-
-
-# --- Tool flags ---
-
-PROJECT_EXPLORATION_TOOLS = Tools.READ | Tools.EXECUTE  # Codebase exploration
-WEB_SEARCH_TOOLS = Tools.WEB  # Web search only
-INTEGRATION_TOOLS = Tools.MODIFY  # READ | WRITE for document store
+    reasoning: str = Field(description="Brief explanation of why this category was chosen")
 
 
 class ResearchTask(BaseTask):
@@ -165,8 +112,8 @@ class ResearchTask(BaseTask):
             self.emitter.log_message("ERROR", f"Research failed: {e}")
             # Still succeed if we have any findings recorded
             reader = self.create_reader()
-            findings = await reader.query(context="Any research findings recorded")
-            has_findings = bool(findings and findings.strip())
+            result = await reader.query(context="Any research findings recorded")
+            has_findings = bool(result.extract and result.extract.strip())
             return TaskExecutionResult(
                 success=has_findings,
                 status=TaskStatus.COMPLETED if has_findings else TaskStatus.FAILED,
@@ -185,13 +132,13 @@ class ResearchTask(BaseTask):
         self.emitter.activity_update("Classifying research needs")
 
         prompt = f"""Classify this research task into one of four categories based on what
-information sources are needed to accomplish the downstream task.
+information sources are needed to answer the RESEARCH SCOPE below.
 
-REQUIREMENTS:
-{requirements}
-
-RESEARCH SCOPE:
+RESEARCH SCOPE (classify based on this):
 {scope}
+
+BACKGROUND CONTEXT (for reference only — do not classify based on this):
+{requirements}
 
 CATEGORIES:
 1. NO RESEARCH NEEDED — A sufficiently advanced model can accomplish this task using
@@ -226,8 +173,8 @@ when external information is genuinely required."""
     # --- Step 2: Gather Project Information ---
 
     async def _gather_project_information(self, requirements: str, scope: str) -> None:
-        """Gather project information following the gap-analysis pattern."""
-        # 2a: Determine project info needs (Opus)
+        """Gather project information via ResearchService."""
+        # Determine project info needs (Opus)
         self._insert_phase("Determine project info needs")
         phase_idx = self._get_current_phase_count() - 1
         self._start_phase(phase_idx)
@@ -241,35 +188,25 @@ when external information is genuinely required."""
 
         self.emitter.log_message("INFO", f"Identified {len(needs.needs)} project info needs")
 
-        # 2b: Query document store for existing knowledge
-        self._insert_phase("Query document store (project)")
+        # Compose a single composite question with all needs + context
+        needs_list = "\n".join(f"- {n.need}" for n in needs.needs)
+        composite = (
+            f"Requirements: {requirements}\nScope: {scope}\n\nInformation needs:\n{needs_list}"
+        )
+
+        self._insert_phase("Research project info needs")
         phase_idx = self._get_current_phase_count() - 1
         self._start_phase(phase_idx)
 
-        doc_results = await self._query_document_store(needs.needs, scope)
+        result = await research_query(
+            self.context,
+            self.emitter,
+            question=composite,
+            scope=ResearchScope.PROJECT,
+            writer=self.create_writer(),
+        )
+        self.emitter.log_message("INFO", f"Project research: {result.gaps_filled} gaps filled")
         self._complete_phase(phase_idx, success=True)
-
-        # 2c: Identify gaps (Haiku)
-        self._insert_phase("Identify project info gaps")
-        phase_idx = self._get_current_phase_count() - 1
-        self._start_phase(phase_idx)
-
-        gap_analysis = await self._identify_gaps(doc_results, requirements, scope, "project")
-        self._complete_phase(phase_idx, success=True)
-
-        if gap_analysis.sufficient:
-            self.emitter.log_message("INFO", "Document store has sufficient project info")
-            return
-
-        # 2d: Explore project for gaps (Haiku)
-        for gap in gap_analysis.gaps:
-            phase_name = f"Explore: {gap[:INFO_NEED_SUMMARY_LEN]}"
-            self._insert_phase(phase_name)
-            phase_idx = self._get_current_phase_count() - 1
-            self._start_phase(phase_idx)
-
-            await self._explore_project_gap(gap, requirements, scope)
-            self._complete_phase(phase_idx, success=True)
 
     async def _determine_project_needs(self, requirements: str, scope: str) -> InfoNeedsList:
         """Determine what project information is needed (Opus)."""
@@ -308,8 +245,8 @@ Return an empty list if no project information is needed."""
     # --- Step 3: Gather Web Information ---
 
     async def _gather_web_information(self, requirements: str, scope: str) -> None:
-        """Gather web information following the gap-analysis pattern."""
-        # 3a: Determine web info needs (Opus)
+        """Gather web information via ResearchService."""
+        # Determine web info needs (Opus)
         self._insert_phase("Determine web info needs")
         phase_idx = self._get_current_phase_count() - 1
         self._start_phase(phase_idx)
@@ -323,35 +260,25 @@ Return an empty list if no project information is needed."""
 
         self.emitter.log_message("INFO", f"Identified {len(needs.needs)} web info needs")
 
-        # 3b: Query document store for existing knowledge
-        self._insert_phase("Query document store (web)")
+        # Compose a single composite question with all needs + context
+        needs_list = "\n".join(f"- {n.need}" for n in needs.needs)
+        composite = (
+            f"Requirements: {requirements}\nScope: {scope}\n\nInformation needs:\n{needs_list}"
+        )
+
+        self._insert_phase("Research web info needs")
         phase_idx = self._get_current_phase_count() - 1
         self._start_phase(phase_idx)
 
-        doc_results = await self._query_document_store(needs.needs, scope)
+        result = await research_query(
+            self.context,
+            self.emitter,
+            question=composite,
+            scope=ResearchScope.WEB,
+            writer=self.create_writer(),
+        )
+        self.emitter.log_message("INFO", f"Web research: {result.gaps_filled} gaps filled")
         self._complete_phase(phase_idx, success=True)
-
-        # 3c: Identify gaps (Haiku)
-        self._insert_phase("Identify web info gaps")
-        phase_idx = self._get_current_phase_count() - 1
-        self._start_phase(phase_idx)
-
-        gap_analysis = await self._identify_gaps(doc_results, requirements, scope, "web")
-        self._complete_phase(phase_idx, success=True)
-
-        if gap_analysis.sufficient:
-            self.emitter.log_message("INFO", "Document store has sufficient web info")
-            return
-
-        # 3d: Web search for gaps (Haiku)
-        for gap in gap_analysis.gaps:
-            phase_name = f"Search: {gap[:INFO_NEED_SUMMARY_LEN]}"
-            self._insert_phase(phase_name)
-            phase_idx = self._get_current_phase_count() - 1
-            self._start_phase(phase_idx)
-
-            await self._search_web_gap(gap, requirements, scope)
-            self._complete_phase(phase_idx, success=True)
 
     async def _determine_web_needs(self, requirements: str, scope: str) -> InfoNeedsList:
         """Determine what external/web information is needed (Opus)."""
@@ -359,7 +286,8 @@ Return an empty list if no project information is needed."""
 
         # Get existing project findings to inform web needs
         reader = self.create_reader()
-        existing = await reader.query(context=f"All findings for: {scope}")
+        existing_result = await reader.query(context=f"All findings for: {scope}")
+        existing = existing_result.extract
         existing_section = f"\nEXISTING PROJECT FINDINGS:\n{existing}" if existing else ""
 
         prompt = f"""Determine what external/web information is needed to accomplish this task.
@@ -394,160 +322,6 @@ Return an empty list if no external information is needed."""
             output_model=InfoNeedsList,
             model="opus",
             tools=Tools.NONE,
-        )
-
-    # --- Shared helpers for gap analysis ---
-
-    async def _query_document_store(
-        self, needs: list[InfoNeed], scope: str
-    ) -> DocumentStoreQueryResult:
-        """Query document store for all info needs."""
-        self.emitter.activity_update("Querying document store")
-
-        reader = self.create_reader()
-        needs_text = "\n".join(f"- {n.need}" for n in needs)
-
-        # Query the document store
-        all_findings = await reader.query(
-            context=f"All information relevant to: {scope}. Looking for: {needs_text}"
-        )
-
-        # Have Haiku assess completeness
-        assessment_prompt = f"""Assess how well these findings satisfy the information needs.
-
-INFORMATION NEEDS:
-{needs_text}
-
-AVAILABLE FINDINGS:
-{all_findings if all_findings else "(no findings in document store)"}
-
-For each need, assess:
-- found: Is there any relevant information?
-- completeness: "complete" (fully answered), "partial" (some info), "none" (nothing)
-- content: The relevant content if found
-- missing_aspects: What's still needed (for partial matches)"""
-
-        return await query(
-            self.context,
-            assessment_prompt,
-            output_model=DocumentStoreQueryResult,
-            model="haiku",
-            tools=Tools.NONE,
-        )
-
-    async def _identify_gaps(
-        self,
-        doc_results: DocumentStoreQueryResult,
-        requirements: str,
-        scope: str,
-        info_type: str,
-    ) -> GapAnalysisResult:
-        """Identify what gaps remain after querying document store (Haiku)."""
-        self.emitter.activity_update(f"Identifying {info_type} information gaps")
-
-        matches_text = "\n".join(
-            f"- {m.info_need}: {m.completeness}"
-            + (f" (missing: {', '.join(m.missing_aspects)})" if m.missing_aspects else "")
-            for m in doc_results.matches
-        )
-
-        prompt = f"""Analyze what information gaps remain and whether more research is needed.
-
-REQUIREMENTS:
-{requirements}
-
-SCOPE: {scope}
-
-DOCUMENT STORE RESULTS:
-{matches_text}
-
-TASK: Determine if the information gathered so far is sufficient for a capable model
-to accomplish the downstream task described in the requirements/scope.
-
-For gaps:
-- List specific information still needed
-- Focus on gaps that would cause wrong decisions if not filled
-- Do not list nice-to-have information
-
-Set sufficient=true if:
-- All critical information needs are satisfied (complete or partial with minor gaps)
-- A capable model could accomplish the task without additional {info_type} research
-
-Set sufficient=false if:
-- Critical information is missing that would cause wrong decisions
-- More {info_type} research is needed before proceeding"""
-
-        return await query(
-            self.context,
-            prompt,
-            output_model=GapAnalysisResult,
-            model="haiku",
-            tools=Tools.NONE,
-        )
-
-    async def _explore_project_gap(self, gap: str, requirements: str, scope: str) -> None:
-        """Explore the project to fill a specific information gap (Haiku)."""
-        self.emitter.activity_update(f"Exploring: {gap[:INFO_NEED_SUMMARY_LEN]}...")
-
-        prompt = f"""Explore the codebase to gather information about: {gap}
-
-CONTEXT:
-- Requirements: {requirements}
-- Scope: {scope}
-
-EXPLORATION INSTRUCTIONS:
-1. Use Read, Glob, and Grep to find relevant code
-2. Be thorough but focused on this specific gap
-3. Record EXHAUSTIVE results — if you find X in specific locations, confirm those are the ONLY locations
-4. Record negative results explicitly if you find nothing
-
-RECORDING INSTRUCTIONS:
-After exploring, use record_project_information to record your findings:
-1. Include the gap topic in the context
-2. Record observations only — no recommendations
-3. The librarian will organize the findings"""
-
-        writer = self.create_writer()
-        await query(
-            self.context,
-            prompt,
-            output_model=ExplorationResult,
-            model="haiku",
-            tools=PROJECT_EXPLORATION_TOOLS | INTEGRATION_TOOLS,
-            doc_scope=writer,
-        )
-
-    async def _search_web_gap(self, gap: str, requirements: str, scope: str) -> None:
-        """Search the web to fill a specific information gap (Haiku)."""
-        self.emitter.activity_update(f"Searching: {gap[:INFO_NEED_SUMMARY_LEN]}...")
-
-        prompt = f"""Search the web to gather information about: {gap}
-
-CONTEXT:
-- Requirements: {requirements}
-- Scope: {scope}
-
-SEARCH INSTRUCTIONS:
-1. Use WebSearch or Perplexity to find current information
-2. Focus on authoritative sources (official docs, reputable blogs)
-3. Extract specific, actionable information
-4. Note any version-specific details
-
-RECORDING INSTRUCTIONS:
-After searching, use record_project_information to record your findings:
-1. Include the gap topic in the context
-2. Record facts only — no opinions
-3. Include source URLs for verification
-4. The librarian will organize the findings"""
-
-        writer = self.create_writer()
-        await query(
-            self.context,
-            prompt,
-            output_model=ExplorationResult,
-            model="haiku",
-            tools=WEB_SEARCH_TOOLS | INTEGRATION_TOOLS,
-            doc_scope=writer,
         )
 
     # --- Phase management ---

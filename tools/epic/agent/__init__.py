@@ -10,7 +10,7 @@ Public API:
     Tools - Type-safe tool access flags
 """
 
-from .agent import AgentFatalError, query
+from .agent import AgentFatalError, PermissionResultAllowModified, query
 from .config import AgentConfig
 from .context import AgentContext
 from .events import AgentEvents
@@ -25,6 +25,7 @@ __all__ = [
     "AgentEvents",
     "AgentFatalError",
     "AgentMetrics",
+    "PermissionResultAllowModified",
     "Tools",
     "query",
 ]

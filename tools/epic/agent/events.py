@@ -57,6 +57,11 @@ class AgentEvents:
         if self._receiver:
             self._receiver.stream_tool_use(tool_name, tool_input, status)
 
+    def tool_result(self, tool_name: str, tool_input: dict, tool_response: str) -> None:
+        """Forward tool result event to receiver."""
+        if self._receiver:
+            self._receiver.tool_result(tool_name, tool_input, tool_response)
+
     def tool_rejected(
         self, tool_name: str, tool_input: dict, reason: str, filter_name: str
     ) -> None:

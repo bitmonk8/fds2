@@ -15,6 +15,7 @@ Create readers/writers by passing the DocumentStore to their constructors:
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -25,8 +26,9 @@ from claude_agent_sdk import (
     create_sdk_mcp_server,
     tool,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from .agent.system_prompts import librarian_system_prompt
 from .agent.tools import Tools
 from .verification import VerificationConfig
 
@@ -37,7 +39,14 @@ if TYPE_CHECKING:
     from .agent.factory import AgentConfigFactory
 
 DOCS_DIR = ".epic/docs"
-META_MD_PATH = Path(__file__).parent / "templates" / "META.md"
+_TEMPLATES_DIR = Path(__file__).parent / "templates"
+META_MD_PATH = _TEMPLATES_DIR / "META.md"  # Legacy, kept for tests that inject meta_md
+GUIDE_READ_PATH = _TEMPLATES_DIR / "GUIDE_READ.md"
+GUIDE_WRITE_PATH = _TEMPLATES_DIR / "GUIDE_WRITE.md"
+GUIDE_MAINTAIN_PATH = _TEMPLATES_DIR / "GUIDE_MAINTAIN.md"
+
+# Librarian system prompt is assembled from modular fragments in
+# agent/system_prompts.py. Replaces the old _LIBRARIAN_PROMPT_APPEND constant.
 
 
 # ---------------------------------------------------------------------------
@@ -63,13 +72,23 @@ class QueryResult(BaseModel):
 
     extract: str
     sources: list[str]
+    document_refs: list[str] = Field(
+        default_factory=list,
+        description="Section-level references in 'FILENAME > Section' format",
+    )
 
 
 class BootstrapResult(BaseModel):
     """Output model for bootstrap() Haiku call."""
 
-    project_md_content: str
+    epic_md_content: str
     requirements_md_content: str
+
+
+class CodebaseSummaryResult(BaseModel):
+    """Output model for codebase summary generation."""
+
+    codebase_md_content: str
 
 
 class MaintenanceResult(BaseModel):
@@ -103,7 +122,15 @@ class DocumentStore:
         self._project_root = project_root
         self._config_factory = config_factory
         self._docs_dir = project_root / DOCS_DIR
-        self._meta_md = meta_md if meta_md is not None else META_MD_PATH.read_text(encoding="utf-8")
+        # Legacy: meta_md override replaces all three guides (for tests)
+        if meta_md is not None:
+            self._read_guide = meta_md
+            self._write_guide = meta_md
+            self._maintain_guide = meta_md
+        else:
+            self._read_guide = GUIDE_READ_PATH.read_text(encoding="utf-8")
+            self._write_guide = GUIDE_WRITE_PATH.read_text(encoding="utf-8")
+            self._maintain_guide = GUIDE_MAINTAIN_PATH.read_text(encoding="utf-8")
         self._verification = (
             verification if verification is not None else VerificationConfig(steps=[])
         )
@@ -126,6 +153,10 @@ class DocumentStore:
         return self._context
 
     @property
+    def project_root(self) -> Path:
+        return self._project_root
+
+    @property
     def docs_dir(self) -> Path:
         return self._docs_dir
 
@@ -136,7 +167,7 @@ class DocumentStore:
     async def bootstrap(self, requirements: str) -> None:
         """Initialize the document collection for a new epic.
 
-        Creates PROJECT.md, REQUIREMENTS.md, and CHANGELOG.md.
+        Creates EPIC.md, REQUIREMENTS.md, CHANGELOG.md, and CODEBASE.md.
         """
         from .agent.agent import query as agent_query
 
@@ -149,7 +180,7 @@ class DocumentStore:
             model="haiku",
         )
 
-        (self._docs_dir / "PROJECT.md").write_text(result.project_md_content, encoding="utf-8")
+        (self._docs_dir / "EPIC.md").write_text(result.epic_md_content, encoding="utf-8")
         (self._docs_dir / "REQUIREMENTS.md").write_text(
             result.requirements_md_content, encoding="utf-8"
         )
@@ -157,6 +188,37 @@ class DocumentStore:
             "# Changelog\n<!-- Append-only. Managed programmatically. Do not edit manually. -->\n",
             encoding="utf-8",
         )
+
+        await self.generate_codebase_summary()
+
+    async def generate_codebase_summary(self) -> None:
+        """Generate CODEBASE.md from current project directory listing.
+
+        Always creates the file. For empty/minimal projects (no source files
+        outside .epic/), writes a static minimal summary without an API call.
+        """
+        from .agent.agent import query as agent_query
+
+        self._docs_dir.mkdir(parents=True, exist_ok=True)
+
+        dir_listing, is_complete = self._get_directory_listing(self._project_root)
+        if dir_listing.strip():
+            codebase_result = await agent_query(
+                self._get_context(),
+                self._build_codebase_summary_prompt(dir_listing, is_complete),
+                output_model=CodebaseSummaryResult,
+                model="haiku",
+            )
+            (self._docs_dir / "CODEBASE.md").write_text(
+                codebase_result.codebase_md_content, encoding="utf-8"
+            )
+        else:
+            (self._docs_dir / "CODEBASE.md").write_text(
+                "<!-- scope: codebase structure overview -->\n"
+                "## Overview\n\nEmpty or minimal project.\n\n"
+                "## Scale\n\nNo source files detected.\n",
+                encoding="utf-8",
+            )
 
     # ------------------------------------------------------------------
     # Path-scoping callback
@@ -177,6 +239,13 @@ class DocumentStore:
             events.tool_rejected(tool_name, tool_input, reason, "document_scope")
             return PermissionResultDeny(message=reason)
 
+        def _emit_allow(tool_name: str, path: str) -> PermissionResultAllow:
+            events.log_message(
+                "debug",
+                f"docs_filter ALLOW {tool_name} path={path} docs_dir={docs_dir}",
+            )
+            return PermissionResultAllow()
+
         async def _filter(
             tool_name: str, tool_input: dict[str, Any], _context: Any
         ) -> PermissionResultAllow | PermissionResultDeny:
@@ -191,7 +260,7 @@ class DocumentStore:
                     return _emit_rejection(
                         tool_name, tool_input, f"Read access restricted to {DOCS_DIR}/"
                     )
-                return PermissionResultAllow()
+                return _emit_allow(tool_name, str(resolved))
 
             if tool_name in ("Edit", "Write"):
                 if not allow_write:
@@ -208,13 +277,17 @@ class DocumentStore:
                     return _emit_rejection(
                         tool_name, tool_input, f"Write access restricted to {DOCS_DIR}/"
                     )
-                return PermissionResultAllow()
+                return _emit_allow(tool_name, str(resolved))
 
             if tool_name == "Bash":
                 return _emit_rejection(
                     tool_name, tool_input, "Bash not available to document librarian."
                 )
 
+            events.log_message(
+                "debug",
+                f"docs_filter ALLOW {tool_name} (not path-scoped)",
+            )
             return PermissionResultAllow()
 
         return _filter
@@ -226,14 +299,14 @@ class DocumentStore:
     def _build_record_prompt(self, content: str, context: str, task_id: str) -> str:
         return (
             "You are a document librarian managing a project knowledge collection.\n\n"
-            f"{self._meta_md}\n\n"
+            f"{self._write_guide}\n\n"
             "## Current Documents\n\n"
             f"Location: {self._docs_dir.resolve()}\n\n"
             f"{self._document_listing()}\n\n"
             "## Your Task\n\n"
             "Record the following information into the document collection. Follow the\n"
-            "guidance in the management guide above to decide which document(s) to\n"
-            "create or update.\n\n"
+            "write guide above to decide which document(s) to update or create.\n"
+            "Only add or update content relevant to the new information.\n\n"
             "### Information to Record\n\n"
             f"{content}\n\n"
             "### Context\n\n"
@@ -248,38 +321,42 @@ class DocumentStore:
     def _build_query_prompt(self, context: str) -> str:
         return (
             "You are a document librarian managing a project knowledge collection.\n\n"
-            f"{self._meta_md}\n\n"
+            f"{self._read_guide}\n\n"
             "## Current Documents\n\n"
             f"Location: {self._docs_dir.resolve()}\n\n"
             f"{self._document_listing()}\n\n"
             "## Your Task\n\n"
             "Extract information relevant to the following context. Read the documents\n"
-            "you think are relevant (start with PROJECT.md for orientation), then return\n"
+            "you think are relevant (start with EPIC.md for orientation), then return\n"
             "a filtered extract with source annotations.\n\n"
             "### Context\n\n"
             f"{context}\n\n"
             "Format your extract with source annotations like:\n"
-            "[from DESIGN.md > Section] relevant information here.\n"
-            "[from FINDINGS.md > Constraints] other relevant information.\n\n"
+            "[from docstore://DESIGN.md > Section] relevant information here.\n"
+            "[from docstore://FINDINGS.md > Constraints] other relevant information.\n"
+            "The docstore:// prefix identifies these as project knowledge base documents.\n\n"
             "If no relevant information exists, return an empty extract.\n\n"
             "After reading and extracting, call submit_result with:\n"
             "- extract: the filtered information with source annotations\n"
             "- sources: list of document filenames you consulted\n"
+            "- document_refs: list of section-level references that contributed to\n"
+            "  the extract, in 'FILENAME > Section' format (matching the source\n"
+            "  annotations in the extract)\n"
         )
 
     def _build_bootstrap_prompt(self, requirements: str) -> str:
         return (
             "You are a document librarian initializing a new project knowledge collection.\n\n"
-            f"{self._meta_md}\n\n"
+            f"{self._maintain_guide}\n\n"
             "## Your Task\n\n"
             "Create the initial document set for a new project from the requirements below.\n\n"
             "### Requirements\n\n"
             f"{requirements}\n\n"
             "Generate:\n"
-            "1. PROJECT.md — follow the Bootstrap section of the management guide\n"
+            "1. EPIC.md — follow the Bootstrap section of the management guide\n"
             "2. REQUIREMENTS.md — organize the requirements under typed sections\n\n"
             "Call submit_result with:\n"
-            "- project_md_content: the full content of PROJECT.md\n"
+            "- epic_md_content: the full content of EPIC.md\n"
             "- requirements_md_content: the full content of REQUIREMENTS.md\n"
         )
 
@@ -287,13 +364,13 @@ class DocumentStore:
         return (
             "You are a document librarian performing a maintenance pass on the project\n"
             "knowledge collection.\n\n"
-            f"{self._meta_md}\n\n"
+            f"{self._maintain_guide}\n\n"
             "## Current Documents\n\n"
             f"Location: {self._docs_dir.resolve()}\n\n"
             f"{self._document_listing()}\n\n"
             "## Your Task\n\n"
             "Review the entire document collection and perform any needed restructuring.\n"
-            'Follow the "Heavy Restructuring" section of the management guide.\n\n'
+            'Follow the "Restructuring Operations" section of the maintenance guide.\n\n'
             "Read all documents, then make modifications as needed. If the collection is\n"
             "well-organized and no changes are needed, make no modifications.\n\n"
             "After completing your review, call submit_result with:\n"
@@ -302,9 +379,108 @@ class DocumentStore:
             "- summary: one-line description of maintenance outcome\n"
         )
 
+    def _build_codebase_summary_prompt(self, dir_listing: str, is_complete: bool) -> str:
+        completeness_label = (
+            "COMPLETE — every file is shown"
+            if is_complete
+            else "PARTIAL — depth-limited or truncated"
+        )
+        listing_comment = (
+            "<!-- listing: complete -->"
+            if is_complete
+            else "<!-- listing: partial (depth-limited) -->"
+        )
+        structure_prefix = (
+            "If the listing is COMPLETE, start the ## Structure section with: "
+            '"Complete listing (N files):" where N is the total file count.\n'
+            'If the listing is PARTIAL, start with: "Partial listing (depth-limited):"\n'
+        )
+        return (
+            "Summarize this project's codebase structure in a CODEBASE.md document.\n"
+            "The summary must be at most 100 lines.\n\n"
+            "## Directory Listing\n\n"
+            f"Listing completeness: {completeness_label}\n\n"
+            f"```\n{dir_listing}\n```\n\n"
+            "## Output Format\n\n"
+            "Create a structured Markdown document with:\n"
+            "- A one-line scope comment: <!-- scope: codebase structure overview -->\n"
+            f"- A one-line listing comment: {listing_comment}\n"
+            "- ## Overview: 2-3 sentences about what this project is\n"
+            f"- ## Structure: key directories and their purpose.\n  {structure_prefix}"
+            "- ## Languages: languages/frameworks detected from file extensions\n"
+            "- ## Scale: approximate file counts by type, total lines if estimable\n\n"
+            "Be concise. This document helps research agents understand project\n"
+            "size and layout before exploring.\n\n"
+            "Call submit_result with:\n"
+            "- codebase_md_content: the full content of CODEBASE.md\n"
+        )
+
+    @staticmethod
+    def _get_directory_listing(root: Path, max_depth: int = 3) -> tuple[str, bool]:
+        """Get a depth-limited directory listing, excluding common noise dirs.
+
+        Returns:
+            (listing_text, is_complete): is_complete is True only when neither
+            the depth limit nor the 500-line cap was hit.
+        """
+        exclude = {
+            ".git",
+            "node_modules",
+            "__pycache__",
+            ".mypy_cache",
+            ".ruff_cache",
+            ".pytest_cache",
+            "build",
+            "dist",
+            ".tox",
+            ".venv",
+            "venv",
+            ".epic",
+            ".eggs",
+            "*.egg-info",
+        }
+        lines: list[str] = []
+        truncated = False
+
+        def _walk(path: Path, prefix: str, depth: int) -> None:
+            nonlocal truncated
+            if depth > max_depth:
+                truncated = True
+                return
+            try:
+                entries = sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name))
+            except PermissionError:
+                return
+            dirs = [e for e in entries if e.is_dir() and e.name not in exclude]
+            files = [e for e in entries if e.is_file()]
+            for d in dirs:
+                lines.append(f"{prefix}{d.name}/")
+                _walk(d, prefix + "  ", depth + 1)
+            for f in files:
+                lines.append(f"{prefix}{f.name}")
+
+        _walk(root, "", 0)
+        if len(lines) > 500:
+            truncated = True
+        return "\n".join(lines[:500]), not truncated
+
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def get_codebase_summary(self) -> str:
+        """Read CODEBASE.md content.
+
+        Raises RuntimeError if CODEBASE.md is absent — silent degradation
+        causes agents to waste 30-50x more time on blind exploration.
+        """
+        codebase_path = self._docs_dir / "CODEBASE.md"
+        if not codebase_path.exists():
+            raise RuntimeError(
+                "CODEBASE.md not found — call DocumentStore.bootstrap() or "
+                "generate_codebase_summary() before running tasks"
+            )
+        return codebase_path.read_text(encoding="utf-8")
 
     def _document_listing(self) -> str:
         if not self._docs_dir.exists():
@@ -319,11 +495,53 @@ class DocumentStore:
             lines.append(f"- {doc.name}: {first_line}")
         return "\n".join(lines)
 
+    def _needs_maintenance(self) -> bool:
+        """Check if any document exceeds size thresholds.
+
+        Returns True if any document has >200 lines or any ## section has >80 lines.
+        """
+        if not self._docs_dir.exists():
+            return False
+        for doc in self._docs_dir.glob("*.md"):
+            if doc.name == "CHANGELOG.md":
+                continue
+            try:
+                lines = doc.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            if len(lines) > 200:
+                return True
+            # Check section sizes
+            section_start: int | None = None
+            for i, line in enumerate(lines):
+                if line.startswith("## "):
+                    if section_start is not None and (i - section_start) > 80:
+                        return True
+                    section_start = i
+            # Check last section
+            if section_start is not None and (len(lines) - section_start) > 80:
+                return True
+        return False
+
     def _append_changelog(self, task_id: str, description: str, files: list[str]) -> None:
         changelog = self._docs_dir / "CHANGELOG.md"
         entry = _format_changelog_entry(task_id, description, files)
         with open(changelog, "a", encoding="utf-8") as f:
             f.write(entry)
+
+
+def _extract_section(content: str, heading: str) -> str | None:
+    """Extract a ## section by heading text. Returns None if not found."""
+    lines = content.split("\n")
+    start = None
+    for i, line in enumerate(lines):
+        if line.startswith("## ") and heading.lower() in line.lower():
+            start = i
+        elif start is not None and line.startswith("## "):
+            return "\n".join(lines[start:i])
+    if start is not None:
+        return "\n".join(lines[start:])
+    return None
 
 
 def _format_changelog_entry(
@@ -366,19 +584,19 @@ class DocumentStoreReader:
     def __init__(self, store: DocumentStore) -> None:
         self._store = store
 
-    async def query(self, context: str) -> str:
+    async def query(self, context: str) -> QueryResult:
         """Extract information relevant to the given context.
 
         Haiku reads the document collection and returns a filtered extract
-        with source annotations.
+        with source annotations and section-level provenance refs.
         """
         from .agent.agent import query as agent_query
 
         docs_dir = self._store._docs_dir
         if not docs_dir.exists() or not any(docs_dir.glob("*.md")):
-            return ""
+            return QueryResult(extract="", sources=[], document_refs=[])
 
-        result = await agent_query(
+        return await agent_query(
             self._store._get_context(),
             self._store._build_query_prompt(context),
             output_model=QueryResult,
@@ -386,8 +604,9 @@ class DocumentStoreReader:
             tools=Tools.READ,
             can_use_tool=self._store._make_docs_tool_filter(allow_write=False),
             block_epic_folder=False,
+            cwd=self._store._docs_dir.resolve(),
+            system_prompt_custom=librarian_system_prompt(),
         )
-        return result.extract
 
     def list_documents(self) -> list[str]:
         """List all documents in the collection. Pure file system read."""
@@ -414,8 +633,9 @@ class DocumentStoreWriter(DocumentStoreReader):
     async def record(self, content: str, context: str) -> None:
         """Record information into the document collection.
 
-        Haiku decides which documents to create, update, or restructure.
+        Haiku adds content to the appropriate document(s) without restructuring.
         Changelog is appended automatically after mutation using self.task_id.
+        If any document exceeds size thresholds, a maintenance pass is triggered.
         """
         from .agent.agent import query as agent_query
 
@@ -427,6 +647,8 @@ class DocumentStoreWriter(DocumentStoreReader):
             tools=Tools.READ | Tools.WRITE,
             can_use_tool=self._store._make_docs_tool_filter(allow_write=True),
             block_epic_folder=False,
+            cwd=self._store._docs_dir.resolve(),
+            system_prompt_custom=librarian_system_prompt(),
         )
 
         # NOTE: Two Haiku calls (mutation + changelog description) could be merged
@@ -448,6 +670,10 @@ class DocumentStoreWriter(DocumentStoreReader):
                 self.task_id, changelog_desc.description, mutation.documents_modified
             )
 
+        # Auto-trigger maintenance if documents exceed size thresholds
+        if self._store._needs_maintenance():
+            await self.maintain()
+
     async def maintain(self) -> None:
         """Run heavy restructuring pass on the document collection.
 
@@ -464,6 +690,8 @@ class DocumentStoreWriter(DocumentStoreReader):
             tools=Tools.READ | Tools.WRITE,
             can_use_tool=self._store._make_docs_tool_filter(allow_write=True),
             block_epic_folder=False,
+            cwd=self._store._docs_dir.resolve(),
+            system_prompt_custom=librarian_system_prompt(),
         )
 
         if result.actions_taken:
@@ -481,6 +709,19 @@ DocumentScope = DocumentStoreReader | DocumentStoreWriter
 # ---------------------------------------------------------------------------
 # MCP tool server for agent-facing tools
 # ---------------------------------------------------------------------------
+
+
+def _mcp_result(payload: dict[str, Any]) -> dict[str, Any]:
+    """Wrap a payload dict in MCP content format."""
+    return {"content": [{"type": "text", "text": json.dumps(payload)}]}
+
+
+def _mcp_error(message: str) -> dict[str, Any]:
+    """Wrap an error message in MCP content format."""
+    return {
+        "content": [{"type": "text", "text": json.dumps({"error": message})}],
+        "is_error": True,
+    }
 
 
 def create_document_tool_server(scope: DocumentScope) -> Any:
@@ -510,10 +751,80 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         query_schema,
     )
     async def query_tool(args: dict[str, Any]) -> dict[str, Any]:
-        extract = await scope.query(args["context"])
-        return {"extract": extract}
+        result = await scope.query(args["context"])
+        return {"content": [{"type": "text", "text": json.dumps({"extract": result.extract})}]}
 
-    tools_list: list[Any] = [query_tool]
+    # --- Direct document access tools (available to all scopes) ---
+
+    docs_dir = scope._store._docs_dir
+
+    read_doc_schema = {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": (
+                    "Document name (e.g. 'DESIGN.md'). "
+                    "The docstore:// prefix is accepted and stripped automatically."
+                ),
+            },
+        },
+        "required": ["name"],
+    }
+
+    @tool(
+        "read_project_document",
+        "Read a full document from the project knowledge base by name.",
+        read_doc_schema,
+    )
+    async def read_doc_tool(args: dict[str, Any]) -> dict[str, Any]:
+        name = args["name"].removeprefix("docstore://")
+        if not name.endswith(".md"):
+            return _mcp_error(f"Invalid document name: {name} (must end with .md)")
+        path = docs_dir / name
+        if not path.exists():
+            return _mcp_error(f"Document not found: {name}")
+        content = path.read_text(encoding="utf-8")
+        return _mcp_result({"content": content, "name": name})
+
+    read_section_schema = {
+        "type": "object",
+        "properties": {
+            "name": {
+                "type": "string",
+                "description": (
+                    "Document name (e.g. 'DESIGN.md'). "
+                    "The docstore:// prefix is accepted and stripped automatically."
+                ),
+            },
+            "section": {
+                "type": "string",
+                "description": "The ## section heading text to extract.",
+            },
+        },
+        "required": ["name", "section"],
+    }
+
+    @tool(
+        "read_project_document_section",
+        "Read a specific ## section from a project knowledge base document.",
+        read_section_schema,
+    )
+    async def read_section_tool(args: dict[str, Any]) -> dict[str, Any]:
+        name = args["name"].removeprefix("docstore://")
+        section = args["section"]
+        if not name.endswith(".md"):
+            return _mcp_error(f"Invalid document name: {name} (must end with .md)")
+        path = docs_dir / name
+        if not path.exists():
+            return _mcp_error(f"Document not found: {name}")
+        content = path.read_text(encoding="utf-8")
+        extracted = _extract_section(content, section)
+        if extracted is None:
+            return _mcp_error(f"Section '{section}' not found in {name}")
+        return _mcp_result({"content": extracted, "name": name, "section": section})
+
+    tools_list: list[Any] = [query_tool, read_doc_tool, read_section_tool]
 
     # Add record tool only for writers
     if isinstance(scope, DocumentStoreWriter):
@@ -546,7 +857,7 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         )
         async def record_tool(args: dict[str, Any]) -> dict[str, Any]:
             await scope.record(args["content"], args["context"])
-            return {"status": "recorded"}
+            return _mcp_result({"status": "recorded"})
 
         tools_list.append(record_tool)
 

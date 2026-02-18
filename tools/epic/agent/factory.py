@@ -47,7 +47,7 @@ class AgentConfigFactory:
         metrics: AgentMetrics,
         events: AgentEvents,
         default_model: str | None = None,
-        default_permission_mode: str = "bypassPermissions",
+        default_permission_mode: str = "default",
         on_metrics_updated: Callable[[], None] | None = None,
         config_dir: Path | None = None,
     ):
@@ -120,6 +120,9 @@ class AgentConfigFactory:
         tools: Tools = Tools.NONE,
         doc_scope: DocumentScope | None = None,
         document_store: DocumentStore | None = None,
+        cwd: Path | None = None,
+        system_prompt_append: str | None = None,
+        system_prompt_custom: str | None = None,
     ) -> AgentConfig:
         """Build an AgentConfig with optional overrides applied to defaults.
 
@@ -131,6 +134,9 @@ class AgentConfigFactory:
             tools: Tool access flags (default: NONE — no tools)
             doc_scope: Document access scope from context manager
             document_store: Document store for document MCP server
+            cwd: Override working directory (defaults to project_root)
+            system_prompt_append: Text appended to the preset system prompt
+            system_prompt_custom: Full custom system prompt replacing the preset
 
         Returns:
             Configured AgentConfig ready for query()
@@ -144,5 +150,11 @@ class AgentConfigFactory:
             overrides["doc_scope"] = doc_scope
         if document_store is not None:
             overrides["document_store"] = document_store
+        if cwd is not None:
+            overrides["cwd"] = cwd
+        if system_prompt_append is not None:
+            overrides["system_prompt_append"] = system_prompt_append
+        if system_prompt_custom is not None:
+            overrides["system_prompt_custom"] = system_prompt_custom
 
         return self._default_config.with_overrides(**overrides)

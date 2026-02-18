@@ -116,7 +116,7 @@ async def query_with_rate_limit_handling(
     """
     from .agent import _stream_response_tool_capture
 
-    mutable = bool(config.tools & (Tools.WRITE | Tools.EXECUTE))
+    mutable = bool(config.tools & (Tools.WRITE | Tools.BASH))
     current_delay = _INITIAL_DELAY
     retries = 0
     parsed_reset_time: datetime | None = None

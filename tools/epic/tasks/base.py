@@ -136,9 +136,10 @@ class BaseTask(ABC):
     async def get_visible_context(self) -> str:
         """Get project context relevant to this task via DocumentStoreReader."""
         reader = self.create_reader()
-        return await reader.query(
+        result = await reader.query(
             context=f"Task: {self.task.description}\nType: {self.task.type.value}"
         )
+        return result.extract
 
     def get_requirements(self) -> str:
         """Get requirements document content from .epic/docs/REQUIREMENTS.md."""

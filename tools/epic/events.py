@@ -104,6 +104,15 @@ class ToolRejectedEvent(Event):
 
 
 @dataclass
+class ToolResultEvent(Event):
+    """Emitted when a tool call completes with its result."""
+
+    tool_name: str = ""
+    tool_input: dict = field(default_factory=dict)
+    tool_response: str = ""  # Stringified tool output
+
+
+@dataclass
 class StreamClearEvent(Event):
     """Clear the stream panel."""
 

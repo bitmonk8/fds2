@@ -992,10 +992,11 @@ class PlanTask(BaseTask):
     async def get_visible_context(self) -> str:
         """Override: PLAN tasks have global visibility via DocumentStoreReader."""
         reader = self.create_reader()
-        return await reader.query(
+        result = await reader.query(
             context=f"Planning task: {self.task.description}\n"
             f"Need full project context for planning decisions."
         )
+        return result.extract
 
     def _get_trigger_task(self) -> Task | None:
         """Get the task that triggered this PLAN task (previous sibling)."""

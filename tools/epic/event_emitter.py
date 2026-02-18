@@ -33,10 +33,11 @@ from .events import (
     TaskStartedEvent,
     TaskTreeUpdatedEvent,
     ToolRejectedEvent,
+    ToolResultEvent,
     VerifyStepCompletedEvent,
     VerifyStepStartedEvent,
 )
-from .log_formatter import format_structured_output_text, format_tool_input
+from .log_formatter import format_structured_output_text, format_tool_input, format_tool_result
 
 if TYPE_CHECKING:
     from textual.app import App
@@ -120,6 +121,15 @@ class EventEmitter(ABC):
 
     def stream_tool_use(self, tool_name: str, tool_input: dict, status: str) -> None:
         self.emit(StreamToolUseEvent(tool_name=tool_name, tool_input=tool_input, status=status))
+
+    def tool_result(self, tool_name: str, tool_input: dict, tool_response: str) -> None:
+        self.emit(
+            ToolResultEvent(
+                tool_name=tool_name,
+                tool_input=tool_input,
+                tool_response=tool_response,
+            )
+        )
 
     def tool_rejected(
         self, tool_name: str, tool_input: dict, reason: str, filter_name: str
@@ -457,6 +467,9 @@ class SelfTestEmitter(EventEmitter):
         elif isinstance(event, StreamToolUseEvent):
             detail = format_tool_input(event.tool_name, event.tool_input)
             self._write(f"[{ts}] TOOL_USE: {detail} [{event.status}]\n")
+        elif isinstance(event, ToolResultEvent):
+            formatted = format_tool_result(event.tool_name, event.tool_response)
+            self._write(f"[{ts}] TOOL_RESULT: {formatted}\n\n")
         elif isinstance(event, ToolRejectedEvent):
             detail = format_tool_input(event.tool_name, event.tool_input)
             self._write(

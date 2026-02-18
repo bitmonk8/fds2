@@ -25,6 +25,11 @@ from claude_agent_sdk import (
     ClaudeAgentOptions,
     ClaudeSDKClient,
     ClaudeSDKError,
+    HookCallback,
+    HookContext,
+    HookInput,
+    HookJSONOutput,
+    HookMatcher,
     PermissionResultAllow,
     PermissionResultDeny,
     ResultMessage,
@@ -42,6 +47,8 @@ from .config import AgentConfig
 from .context import AgentContext
 from .rate_limit import query_with_rate_limit_handling
 from .tools import (
+    DOCUMENT_READ_SECTION_TOOL,
+    DOCUMENT_READ_TOOL,
     DOCUMENT_RECORD_TOOL,
     DOCUMENT_SEARCH_TOOL,
     Tools,
@@ -50,6 +57,21 @@ from .tools import (
 )
 
 T = TypeVar("T", bound=BaseModel)
+
+
+@dataclass
+class PermissionResultAllowModified:
+    """Allow the tool call, but modify the input via updatedInput.
+
+    Used by PreToolUse hooks to transparently rewrite tool parameters
+    (e.g., injecting glob exclusion patterns into Grep calls).
+    """
+
+    updated_input: dict[str, Any]
+
+
+# Union of all filter results: allow, deny, or allow-with-modified-input
+_FilterResult = PermissionResultAllow | PermissionResultDeny | PermissionResultAllowModified
 
 
 class AgentFatalError(Exception):
@@ -79,7 +101,7 @@ class QueryMetrics:
 # Type alias for can_use_tool callbacks
 _ToolFilterCallback = Callable[
     [str, dict[str, Any], Any],
-    Awaitable[PermissionResultAllow | PermissionResultDeny],
+    Awaitable[_FilterResult],
 ]
 
 # Custom tool names for structured output capture
@@ -99,6 +121,10 @@ async def query(
     doc_scope: DocumentScope | None = None,
     can_use_tool: _ToolFilterCallback | None = None,
     block_epic_folder: bool = True,
+    exclude_builtins: frozenset[str] | None = None,
+    cwd: Path | None = None,
+    system_prompt_append: str | None = None,
+    system_prompt_custom: str | None = None,
 ) -> T:
     """Send a one-shot query and receive a validated Pydantic model instance.
 
@@ -123,6 +149,13 @@ async def query(
         block_epic_folder: When True (default), deny Read/Write/Edit on .epic/
                paths (except .epic/local/). DocumentStore passes False and provides
                its own scoped filter.
+        exclude_builtins: Built-in tool names to remove from the resolved tools list.
+               Used to exclude individual tools from a Tools flag group (e.g.,
+               frozenset({"Glob"}) removes Glob from READ).
+        cwd: Override working directory (defaults to project_root).
+        system_prompt_append: Text appended to the preset system prompt.
+        system_prompt_custom: Full custom system prompt replacing the preset.
+               Avoids gitStatus injection. When set, system_prompt_append is ignored.
 
     Returns:
         Validated Pydantic model instance
@@ -140,6 +173,9 @@ async def query(
         tools=tools,
         doc_scope=doc_scope,
         document_store=context.document_store,
+        cwd=cwd,
+        system_prompt_append=system_prompt_append,
+        system_prompt_custom=system_prompt_custom,
     )
 
     filters: list[_ToolFilterCallback] = []
@@ -171,12 +207,16 @@ async def query(
     if can_use_tool is not None:
         filters.append(can_use_tool)
 
-    if config.tools & Tools.EXECUTE:
+    if config.tools & Tools.BASH:
         filters.append(_make_command_filter(context))
 
+    overrides: dict[str, Any] = {}
     if filters:
-        effective_filter = _compose_filters(*filters)
-        config = config.with_overrides(can_use_tool=effective_filter)
+        overrides["can_use_tool"] = _compose_filters(*filters)
+    if exclude_builtins:
+        overrides["exclude_builtins"] = exclude_builtins
+    if overrides:
+        config = config.with_overrides(**overrides)
 
     raw = await _query_impl(config, prompt)
     return output_model.model_validate(raw)
@@ -220,7 +260,7 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
             config.events.log_message(
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
-        if config.tools & (Tools.EXECUTE | Tools.WRITE):
+        if config.tools & (Tools.BASH | Tools.WRITE):
             try:
                 await async_cleanup_artifacts(config.project_root)
             except BaseException as e:
@@ -250,18 +290,107 @@ def _make_command_filter(context: AgentContext) -> Any:
 
 
 def _compose_filters(*filters: _ToolFilterCallback) -> _ToolFilterCallback:
-    """Compose multiple can_use_tool filters. All must allow for the tool to proceed."""
+    """Compose multiple can_use_tool filters. All must allow for the tool to proceed.
 
-    async def _composed(
-        tool_name: str, tool_input: dict[str, Any], context: Any
-    ) -> PermissionResultAllow | PermissionResultDeny:
+    If any filter returns PermissionResultAllowModified, subsequent filters
+    see the updated input and the final result carries the accumulated changes.
+    """
+
+    async def _composed(tool_name: str, tool_input: dict[str, Any], context: Any) -> _FilterResult:
+        current_input = tool_input
+        has_modifications = False
         for f in filters:
-            result = await f(tool_name, tool_input, context)
+            result = await f(tool_name, current_input, context)
             if isinstance(result, PermissionResultDeny):
                 return result
+            if isinstance(result, PermissionResultAllowModified):
+                current_input = result.updated_input
+                has_modifications = True
+        if has_modifications:
+            return PermissionResultAllowModified(updated_input=current_input)
         return PermissionResultAllow()
 
     return _composed
+
+
+def _build_tool_filter_hooks(
+    filter_cb: _ToolFilterCallback,
+) -> dict[str, list[HookMatcher]]:
+    """Convert a can_use_tool filter callback into a PreToolUse hook.
+
+    Hooks run before the permission mode check in the SDK evaluation chain,
+    so they can intercept tools that permission_mode="default" would
+    auto-approve (e.g. Read, Glob, Grep).
+    """
+
+    async def _hook(
+        hook_input: HookInput,
+        _tool_use_id: str | None,
+        _context: HookContext,
+    ) -> HookJSONOutput:
+        tool_name: str = hook_input["tool_name"]  # type: ignore[typeddict-item]
+        tool_input: dict[str, Any] = hook_input["tool_input"]  # type: ignore[typeddict-item]
+        result = await filter_cb(tool_name, tool_input, None)
+        if isinstance(result, PermissionResultDeny):
+            deny: HookJSONOutput = {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "deny",
+                    "permissionDecisionReason": result.message,
+                },
+            }
+            return deny
+        if isinstance(result, PermissionResultAllowModified):
+            allow_modified: HookJSONOutput = {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "allow",
+                    "updatedInput": result.updated_input,
+                },
+            }
+            return allow_modified
+        allow: HookJSONOutput = {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "allow",
+            },
+        }
+        return allow
+
+    hook_cb: HookCallback = _hook
+    return {"PreToolUse": [HookMatcher(matcher=None, hooks=[hook_cb])]}
+
+
+def _build_post_tool_use_hook(
+    events: Any,
+) -> dict[str, list[HookMatcher]]:
+    """Build a PostToolUse hook that emits tool results to the event system.
+
+    Enables selftest logging of tool output for root cause analysis.
+    The hook is observation-only — it never blocks or modifies tool results.
+    """
+
+    async def _hook(
+        hook_input: HookInput,
+        _tool_use_id: str | None,
+        _context: HookContext,
+    ) -> HookJSONOutput:
+        tool_name: str = hook_input["tool_name"]  # type: ignore[typeddict-item]
+        tool_input: dict[str, Any] = hook_input["tool_input"]  # type: ignore[typeddict-item]
+        tool_response: Any = hook_input["tool_response"]  # type: ignore[typeddict-item]
+        # Stringify the response for logging
+        if isinstance(tool_response, str):
+            response_str = tool_response
+        else:
+            try:
+                response_str = json.dumps(tool_response, default=str)
+            except (TypeError, ValueError):
+                response_str = str(tool_response)
+        events.tool_result(tool_name, tool_input, response_str)
+        return {"hookSpecificOutput": {"hookEventName": "PostToolUse"}}
+
+    hook_cb: HookCallback = _hook
+    return {"PostToolUse": [HookMatcher(matcher=None, hooks=[hook_cb])]}
 
 
 async def _connect(config: AgentConfig) -> ClaudeSDKClient:
@@ -269,54 +398,146 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     config.events.log_message("DEBUG", "Creating Claude SDK client...")
 
     kwargs: dict[str, Any] = {
-        "cwd": str(config.project_root),
+        "cwd": str(config.cwd or config.project_root),
         "permission_mode": config.permission_mode,
-        # Use preset so the SDK omits --system-prompt, letting the CLI
-        # use its built-in default system prompt with tool awareness.
-        # (system_prompt=None would pass --system-prompt "" which clears it.)
-        "system_prompt": {"type": "preset", "preset": "claude_code"},
     }
+
+    # System prompt selection:
+    # 1. system_prompt_custom: full replacement — avoids gitStatus injection
+    #    that exposes .epic/ paths. Used by explorer and librarian sessions.
+    # 2. system_prompt_append: preset + appended text — keeps full preset
+    #    but adds overrides (e.g., "use relative paths").
+    # 3. Default: claude_code preset with gitStatus, CLAUDE.md, tool guidance.
+    system_prompt: dict[str, str] | str
+    if config.system_prompt_custom:
+        system_prompt = config.system_prompt_custom
+    else:
+        system_prompt = {"type": "preset", "preset": "claude_code"}
+        if config.system_prompt_append:
+            system_prompt["append"] = config.system_prompt_append
+    kwargs["system_prompt"] = system_prompt
 
     if config.model is not None:
         kwargs["model"] = config.model
 
-    # Resolve Tools flags to SDK parameters
+    # --- Claude Agent SDK: tool permission model ---
+    #
+    # The SDK has three parameters that control tool access. They interact
+    # in non-obvious ways and have caused multiple bugs (see BUG-1, BUG-2
+    # in EPIC_RESEARCH_SELFTEST_ANALYSIS.md).
+    #
+    # 1. `tools` (list[str] | None)
+    #    Controls which built-in tools EXIST for the agent.
+    #    - None or omitted: all built-in tools available (Read, Write, Bash, ...)
+    #    - []:              NO built-in tools available — this is the only way
+    #                       to fully disable built-ins
+    #    - ["Read", "Glob"]: only these built-ins available
+    #
+    # 2. `allowed_tools` (list[str] | None)
+    #    Controls which tools are PRE-APPROVED (no permission prompt needed).
+    #    Does NOT restrict which tools exist. An unlisted tool is still
+    #    available — it just requires a permission prompt before use.
+    #    Accepts both built-in names and qualified MCP tool names
+    #    (e.g. "mcp__server__tool").
+    #
+    # 3. `permission_mode`
+    #    - "default":           reads auto-approved, others prompt
+    #    - "acceptEdits":       reads + edits auto-approved, others prompt
+    #    - "bypassPermissions": ALL tools auto-approved, no prompts ever
+    #
+    # CRITICAL INTERACTION: `allowed_tools` + `bypassPermissions`
+    #   When permission_mode="bypassPermissions", ALL tools are auto-approved
+    #   regardless of allowed_tools. The allowed_tools list becomes meaningless.
+    #   To actually restrict tool access, you MUST use `tools` (parameter 1).
+    #
+    # `can_use_tool` CALLBACK — DO NOT USE FOR PATH FILTERING:
+    #   Under permission_mode="default", reads are auto-approved at the mode
+    #   level BEFORE can_use_tool is consulted. Under "bypassPermissions",
+    #   the callback is skipped entirely. Neither mode allows can_use_tool
+    #   to filter reads.
+    #
+    # PRETOOLUSE HOOKS (what we use instead):
+    #   Hooks run FIRST in the SDK permission chain — before deny rules,
+    #   allow rules, permission mode, and can_use_tool. A PreToolUse hook
+    #   can deny any tool call regardless of permission mode. Epic's
+    #   can_use_tool filters are converted to hooks in _build_tool_filter_hooks().
+    #
+    # EMPTY LIST NOTE: resolve_tools(Tools.NONE) returns [] (empty list).
+    #   MCP tool names are tracked separately (mcp_tool_names) to avoid
+    #   mutating the resolved list. When resolved_tools is [], kwargs["tools"]
+    #   is set to [] which disables all built-ins.
+    #
+    # MCP SERVERS:
+    #   Tools from registered MCP servers are always available to the agent
+    #   if the server is in `mcp_servers`. The `allowed_tools` list can
+    #   pre-approve MCP tool names, but omitting them does not block access
+    #   — they are still available (subject to permission_mode).
+    #
+    # RULE OF THUMB:
+    #   To disable built-in tools: set tools=[]
+    #   To restrict to specific built-ins: set tools=["Read", "Glob"]
+    #   To grant MCP-only access: set tools=[] + mcp_servers={...}
+    #   Path-level filtering uses PreToolUse hooks (see _build_tool_filter_hooks).
+    # ---
+
+    # Resolve Tools flags to SDK parameters.
+    # resolved_tools contains only built-in tool names (Read, Glob, etc.)
+    # MCP tool names are tracked separately to avoid conflating the two.
     resolved_tools = resolve_tools(config.tools)
+    if config.exclude_builtins:
+        resolved_tools = [t for t in resolved_tools if t not in config.exclude_builtins]
     mcp_servers = resolve_mcp_servers(config.tools) or {}
+    mcp_tool_names: list[str] = []
 
     # Add document tools based on doc_scope (DocumentStoreReader or DocumentStoreWriter)
     if config.doc_scope is not None:
         from ..document_store import create_document_tool_server
 
         mcp_servers["documents"] = create_document_tool_server(config.doc_scope)
-
-        # Add document tool names to allowed tools
-        if resolved_tools is not None:
-            resolved_tools.append(DOCUMENT_SEARCH_TOOL)
-            if isinstance(config.doc_scope, DocumentStoreWriter):
-                resolved_tools.append(DOCUMENT_RECORD_TOOL)
+        mcp_tool_names.append(DOCUMENT_SEARCH_TOOL)
+        mcp_tool_names.append(DOCUMENT_READ_TOOL)
+        mcp_tool_names.append(DOCUMENT_READ_SECTION_TOOL)
+        if isinstance(config.doc_scope, DocumentStoreWriter):
+            mcp_tool_names.append(DOCUMENT_RECORD_TOOL)
 
     # Add submit_result tool for structured output capture (S3)
     if config.output_model:
         submit_server = _create_submit_tool_server(config.output_model)
         mcp_servers[_SUBMIT_SERVER_NAME] = submit_server
+        mcp_tool_names.append(_SUBMIT_TOOL_QUALIFIED)
 
-        # Ensure submit tool is in allowed tools list
-        if resolved_tools is not None:
-            resolved_tools.append(_SUBMIT_TOOL_QUALIFIED)
-            kwargs["allowed_tools"] = resolved_tools
-        # When resolved_tools is None (ALL), all tools including MCP tools are allowed
-    elif resolved_tools is not None:
-        if len(resolved_tools) == 0:
-            kwargs["tools"] = []  # Passes --tools "" to disable all tools
-        else:
-            kwargs["allowed_tools"] = resolved_tools
+    # Set SDK tool parameters:
+    # - kwargs["tools"] controls which built-in tools EXIST ([] = none)
+    # - kwargs["allowed_tools"] pre-approves tools (no permission prompt)
+    #
+    # SDK convention: omitting "tools" (or None) means all built-ins available.
+    # We confine that convention to this call site — resolve_tools() always
+    # returns a concrete list (never None).
+    #
+    # When can_use_tool is set, we install it as a PreToolUse hook
+    # instead of as a can_use_tool callback. Hooks run BEFORE the
+    # permission mode check in the SDK evaluation chain:
+    #   hooks → deny rules → allow rules → ask rules → mode → can_use_tool
+    # Under permission_mode="default", reads are auto-approved at the mode
+    # level, so can_use_tool is never invoked for Read/Glob/Grep. Hooks
+    # are the only mechanism that can intercept reads before auto-approval.
+    is_all_tools = config.tools == Tools.ALL
+    if is_all_tools:
+        # Omit kwargs["tools"] — SDK default grants all built-ins
+        if mcp_tool_names:
+            kwargs["allowed_tools"] = mcp_tool_names
+    else:
+        kwargs["tools"] = resolved_tools  # [] disables all built-ins
+        kwargs["allowed_tools"] = resolved_tools + mcp_tool_names
 
     if mcp_servers:
         kwargs["mcp_servers"] = mcp_servers
 
+    hooks: dict[str, list[HookMatcher]] = {}
     if config.can_use_tool is not None:
-        kwargs["can_use_tool"] = config.can_use_tool
+        hooks.update(_build_tool_filter_hooks(config.can_use_tool))
+    hooks.update(_build_post_tool_use_hook(config.events))
+    kwargs["hooks"] = hooks
 
     if config.env:
         kwargs["env"] = config.env

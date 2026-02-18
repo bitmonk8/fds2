@@ -200,6 +200,19 @@ def format_structured_output_markdown(output_type: str, data: dict[str, Any]) ->
         return "\n".join(lines) + "\n"
 
 
+def format_tool_result(tool_name: str, tool_response: str) -> str:
+    """Format tool result for logging.
+
+    Truncates large results to keep logs manageable. File content and
+    grep results can be very large — limit to first 2000 chars.
+    """
+    max_len = 2000
+    if not tool_response:
+        return f"{tool_name} → (empty)"
+    truncated = _truncate(tool_response, max_len)
+    return f"{tool_name} →\n{truncated}"
+
+
 def _truncate(text: str, max_len: int) -> str:
     """Truncate text with ellipsis if over max length."""
     if len(text) <= max_len:
