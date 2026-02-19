@@ -156,6 +156,73 @@ _WEB_SEARCH_TOOLS = Tools.WEB  # Web search only
 _FilterResult = PermissionResultAllow | PermissionResultDeny | PermissionResultAllowModified
 
 
+def _build_project_scope_filter(
+    project_root: Path,
+    emitter: EventEmitter | None = None,
+) -> Any:
+    """Build a PreToolUse filter that enforces project-scoped file access.
+
+    All file-access tool paths (Read, Write, Edit, Grep, Glob) must resolve
+    to within the project root:
+
+    - Empty/absent path: resolved to project_root.
+    - Non-absolute path: resolved as project_root / path (leading slashes
+      stripped to avoid pathlib root-replacement on Windows).
+    - Absolute path within project: allowed.
+    - Absolute path outside project: denied.
+
+    Must run as the **first** filter in a composed chain so downstream
+    filters see already-resolved absolute paths.
+    """
+    root_resolved = project_root.resolve()
+    root_str = str(root_resolved)
+
+    _FILE_TOOLS = frozenset(("Read", "Write", "Edit", "Grep", "Glob"))
+
+    async def _filter(tool_name: str, tool_input: dict[str, Any], _context: Any) -> _FilterResult:
+        if tool_name not in _FILE_TOOLS:
+            return PermissionResultAllow()
+
+        # Determine which key holds the path (Read/Write/Edit use file_path;
+        # Grep/Glob use path).
+        path_key = "file_path" if "file_path" in tool_input else "path"
+        raw_path = tool_input.get(path_key, "")
+
+        if not raw_path:
+            # Empty path — resolve to project root.
+            updated = {**tool_input, path_key: root_str}
+            if emitter:
+                emitter.log_message("debug", f"scope_filter: empty path → {root_str}")
+            return PermissionResultAllowModified(updated_input=updated)
+
+        p = Path(raw_path)
+        if not p.is_absolute():
+            # Non-absolute: strip leading slashes (critical on Windows where
+            # /src/foo lacks a drive letter so is_absolute() is False, but
+            # Path("C:/project") / "/src/foo" replaces the root).
+            stripped = raw_path.lstrip("/").lstrip("\\")
+            resolved = str((root_resolved / stripped).resolve())
+            updated = {**tool_input, path_key: resolved}
+            if emitter:
+                emitter.log_message("debug", f"scope_filter: {raw_path!r} → {resolved}")
+            return PermissionResultAllowModified(updated_input=updated)
+
+        # Absolute path — check containment.
+        resolved = str(p.resolve())
+        if resolved.startswith(root_str):
+            return PermissionResultAllow()
+
+        reason = (
+            f"Path is outside the project boundary: {raw_path!r}. "
+            "File access is restricted to the project directory."
+        )
+        if emitter:
+            emitter.tool_rejected(tool_name, tool_input, reason, "project_scope")
+        return PermissionResultDeny(message=reason)
+
+    return _filter
+
+
 def _build_grep_scope_filter(
     project_root: Path,
     listing_complete: bool,
@@ -214,16 +281,12 @@ def _build_glob_scope_filter(
     """Build a PreToolUse filter that restricts Glob scope for explorers.
 
     Used when the codebase listing is incomplete and Glob remains available.
-    Two denial cases:
+    Rejects root-scoped Globs to force subdirectory targeting.
 
-    1. Root-scope: Reject when ``path`` is empty or resolves to the project
-       root.  Forces subdirectory-scoped Globs, which naturally excludes
-       ``.epic/`` (a top-level directory) from results.
-
-    2. ``.epic/`` path: Reject when ``path`` targets ``.epic/`` or any child.
+    Note: ``.epic/`` path blocking is handled by ``_epic_dir_filter`` in
+    ``query()`` and does not need to be duplicated here.
     """
     root_str = str(project_root.resolve())
-    epic_str = str((project_root / ".epic").resolve())
 
     async def _filter(tool_name: str, tool_input: dict[str, Any], _context: Any) -> _FilterResult:
         if tool_name != "Glob":
@@ -231,20 +294,12 @@ def _build_glob_scope_filter(
 
         path = tool_input.get("path", "")
 
-        # Case 1: Reject root-scoped Globs
+        # Reject root-scoped Globs — force subdirectory targeting
         if not path or str(Path(path).resolve()) == root_str:
             reason = (
                 "Glob cannot target the project root — "
                 "target individual subdirectories instead (e.g. src/, tests/)."
             )
-            if emitter:
-                emitter.tool_rejected(tool_name, tool_input, reason, "glob_scope")
-            return PermissionResultDeny(message=reason)
-
-        # Case 2: Reject .epic/ paths (startswith matches .epic and .epic/*)
-        resolved = str(Path(path).resolve())
-        if resolved.startswith(epic_str):
-            reason = "Glob cannot target .epic/ directories."
             if emitter:
                 emitter.tool_rejected(tool_name, tool_input, reason, "glob_scope")
             return PermissionResultDeny(message=reason)
@@ -567,17 +622,28 @@ RULES:
     return groups
 
 
-def _build_exploration_instructions(codebase_summary: str) -> str:
+def _build_exploration_instructions(codebase_summary: str, project_root: Path) -> str:
     """Build exploration instructions conditional on listing completeness.
 
     If CODEBASE.md contains <!-- listing: complete -->, the listing is
     exhaustive and agents should skip Glob discovery. Otherwise, the
     listing is partial and agents should use Glob to find unlisted files.
+
+    Includes the project root path so agents can construct absolute paths
+    for Read (which rejects relative paths before PreToolUse hooks run).
     """
+    root_str = str(project_root)
+    path_note = (
+        f"PROJECT ROOT: {root_str}\n"
+        "Read requires absolute paths. For a file listed as src/foo.py, "
+        f"use: {root_str}/src/foo.py\n"
+        "Grep and Glob accept relative paths (resolved against project root).\n"
+    )
     if "<!-- listing: complete -->" in codebase_summary:
         return (
             "EXPLORATION INSTRUCTIONS:\n"
-            "The codebase overview above is a COMPLETE listing of all project files.\n"
+            + path_note
+            + "The codebase overview above is a COMPLETE listing of all project files.\n"
             "1. Read the files listed in the overview that are relevant to this gap\n"
             "2. Use Grep only if you need to search for specific patterns within files\n"
             "3. Do NOT use Glob — the overview already lists every file\n"
@@ -598,7 +664,8 @@ def _build_exploration_instructions(codebase_summary: str) -> str:
         )
     return (
         "EXPLORATION INSTRUCTIONS:\n"
-        "The codebase overview above is a partial listing "
+        + path_note
+        + "The codebase overview above is a partial listing "
         "(depth-limited or truncated).\n"
         "1. Use Glob to discover files not shown in the overview\n"
         "2. Use Read and Grep to examine relevant code\n"
@@ -634,21 +701,24 @@ async def _explore_project_gap(
     codebase_summary = context.document_store.get_codebase_summary()
     codebase_section = f"\nCODEBASE OVERVIEW:\n{codebase_summary}\n" if codebase_summary else ""
 
-    exploration_instructions = _build_exploration_instructions(codebase_summary)
-
     listing_complete = "<!-- listing: complete -->" in (codebase_summary or "")
     project_root = context.document_store.project_root
 
+    exploration_instructions = _build_exploration_instructions(
+        codebase_summary, project_root
+    )
+
+    scope_filter = _build_project_scope_filter(project_root, emitter)
     grep_filter = _build_grep_scope_filter(project_root, listing_complete, emitter)
 
     # Glob scope: complete listing removes Glob entirely (tool doesn't exist);
-    # partial listing keeps Glob but rejects root-scope and .epic/ paths.
+    # partial listing keeps Glob but rejects root-scope paths.
     if listing_complete:
-        explorer_filter = grep_filter
+        explorer_filter = _compose_filters(scope_filter, grep_filter)
         exclude_glob = frozenset({"Glob"})
     else:
         glob_filter = _build_glob_scope_filter(project_root, emitter)
-        explorer_filter = _compose_filters(grep_filter, glob_filter)
+        explorer_filter = _compose_filters(scope_filter, grep_filter, glob_filter)
         exclude_glob = frozenset()
 
     prompt = f"""Explore the codebase to gather information about: {gap}
@@ -697,21 +767,24 @@ async def _explore_project_gap_group(
     codebase_summary = context.document_store.get_codebase_summary()
     codebase_section = f"\nCODEBASE OVERVIEW:\n{codebase_summary}\n" if codebase_summary else ""
 
-    exploration_instructions = _build_exploration_instructions(codebase_summary or "")
-
     listing_complete = "<!-- listing: complete -->" in (codebase_summary or "")
     project_root = context.document_store.project_root
 
+    exploration_instructions = _build_exploration_instructions(
+        codebase_summary or "", project_root
+    )
+
+    scope_filter = _build_project_scope_filter(project_root, emitter)
     grep_filter = _build_grep_scope_filter(project_root, listing_complete, emitter)
 
     # Glob scope: complete listing removes Glob entirely (tool doesn't exist);
-    # partial listing keeps Glob but rejects root-scope and .epic/ paths.
+    # partial listing keeps Glob but rejects root-scope paths.
     if listing_complete:
-        explorer_filter = grep_filter
+        explorer_filter = _compose_filters(scope_filter, grep_filter)
         exclude_glob = frozenset({"Glob"})
     else:
         glob_filter = _build_glob_scope_filter(project_root, emitter)
-        explorer_filter = _compose_filters(grep_filter, glob_filter)
+        explorer_filter = _compose_filters(scope_filter, grep_filter, glob_filter)
         exclude_glob = frozenset()
 
     gap_list = "\n".join(f"{i + 1}. {g}" for i, g in enumerate(group.gaps))
