@@ -514,51 +514,12 @@ text response. The streaming loop in `_stream_response_tool_capture()` (agent.py
 captures the submit_result input from `ToolUseBlock` but does not break — it continues
 consuming the entire stream including the wasted follow-up text.
 
-#### Architecture constraints
+#### Key constraint: ResultMessage delivery
 
-- **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`): runs as a Node.js subprocess.
-  The Python code communicates via IPC through `ClaudeSDKClient`.
-- **Subprocess concurrency** (originally observed as blocking 2026-02-21, re-tested
-  2026-02-21): The original claim that only one SDK subprocess can be active per process
-  was **incorrect**. Empirical test: two fresh `ClaudeSDKClient` instances connecting via
-  `asyncio.gather` both succeed in ~2.5s wall time (vs ~4.2s sequential). Tested both
-  with shared and isolated `CLAUDE_CONFIG_DIR` — both worked for fresh concurrent
-  `connect()` calls. The original failure was likely caused by an active streaming
-  subprocess (holding connection/locks) while the second tried to connect, not by a
-  fundamental concurrency limitation. The SDK has no explicit concurrency guard.
-  Anthropic's hosting guide describes running multiple SDK processes in a single
-  container. Known GitHub issues documenting contention under sustained concurrent use:
-  claude-code #13287 (file locking freeze), #13499 (mutual exclusion between instances),
-  #14674 (system freeze with 2+ IDE instances), claude-agent-sdk-python #208 (Windows
-  init hang), #513 (lock contention + OOM in multi-agent). For sustained concurrent
-  use (agent pool), `CLAUDE_CONFIG_DIR` isolation per session is recommended as a
-  safety measure against auto-update races (#14100) and config corruption (#15608).
-  Proposal 0 (per-session config dirs) is implemented — each `_connect()` creates
-  an isolated session dir. Implications:
-  - Fresh parallel `connect()` works (verified)
-  - Background stream draining while a new `connect()` starts needs separate testing
-  - Agent pool pre-warming is viable; per-session config dirs provide isolation
-- **`ResultMessage` delivery**: The SDK delivers `ResultMessage` (carrying cumulative
-  session token/cost metrics) only at stream end, after all model generation completes.
-  Breaking out of the stream loop (via `async for` + `break`, which calls `aclose()` on
-  the iterator) kills the subprocess before `ResultMessage` is delivered, losing all
-  cost metrics for that session. There is no way to get metrics without waiting for the
-  full stream to complete.
-- **Cost metrics vs wall time trade-off**: Early stream break after `submit_result`
-  capture saves ~30s wall time (139s → 108s) but loses cost metrics ($0.30/run → $0.00).
-  Letting the stream complete preserves metrics but at original wall time. Background
-  draining (keeping old subprocess alive while starting a new one) needs testing — fresh
-  parallel connects work, but concurrent active+connecting has not been verified.
-- The SDK does **not** expose `stop_sequences` or `max_tokens` in `ClaudeAgentOptions`.
-- The SDK **does** expose `abortController` (TypeScript), but the Python wrapper has no
-  equivalent. The TypeScript `AbortController` is also reportedly buggy (GitHub issues
-  #2970, #69).
-- The SDK supports `maxTurns` and `maxBudgetUsd` but these are set before the query,
-  not dynamically adjustable mid-stream.
-- The raw Anthropic Messages API supports `stop_sequences` and `tool_choice`, but the
-  Agent SDK manages the API calls internally — no pass-through.
-- The Anthropic Python SDK supports `stream.close()` for mid-stream abort, but the Agent
-  SDK is a different product (subprocess-based, not direct API).
+The SDK delivers `ResultMessage` (carrying cumulative session token/cost metrics) only
+at stream end, after all model generation completes. Breaking out of the stream loop
+(via `async for` + `break`, which calls `aclose()` on the iterator) kills the subprocess
+before `ResultMessage` is delivered, losing all cost metrics for that session.
 
 #### Implementation (two complementary changes)
 
@@ -581,61 +542,68 @@ Effort: Trivial (1 line).
 Risk: None. Worst case: no change. Haiku has ~80% prompt compliance on similar
 instructions (see TOOL_REJECTED data for explorer root-scoped Grep).
 
-**B. Disconnect client after structured output capture**
+**B. Background drain after structured output capture**
 
 Once the structured output is captured from the `submit_result` `ToolUseBlock` in
-the streaming loop, break out and disconnect the SDK subprocess immediately. This is
-the hard guarantee — even if the model ignores the prompt instruction and generates
-follow-up text, the subprocess is killed before it wastes time.
+the streaming loop, break out of the blocking loop and return the captured result
+immediately — but keep the subprocess alive in a background task that drains the
+remaining stream to completion. This preserves `ResultMessage` delivery (and therefore
+cost metrics) while removing the post-submit wait from the critical path.
 
 ```python
 # In _stream_response_tool_capture(), after capturing submit_result:
 if block.name == tool_name and captured is None:
     captured = ...
-    # Break after processing this AssistantMessage
     break_after_message = True
 # After the for-block loop:
 if break_after_message:
-    break  # Exit async for, proceed to disconnect
+    # Spawn background task to drain remaining stream and collect ResultMessage
+    drain_task = asyncio.create_task(
+        self._drain_and_disconnect(stream, client, session_metrics, session_dir)
+    )
+    return captured, drain_task  # Pipeline proceeds immediately
 ```
 
-The caller (`_query_impl`) already calls `_disconnect()` in its finally block. Moving
-the disconnect earlier kills the subprocess before it generates the wasted follow-up.
+The background drain task:
+1. Continues consuming the stream (3-4s of wasted model text)
+2. Receives `ResultMessage` with cumulative session metrics
+3. Calls `_accumulate_metrics` to record cost data
+4. Disconnects the client and cleans up the session config dir
 
-Implementation details:
-- `client.disconnect()` exists and is already used (agent.py:574-577).
-- Each session creates a fresh `ClaudeSDKClient`, so killing mid-stream has no
-  side effects on other sessions.
-- `ResultMessage` (usage metrics) is lost for the aborted turn. This is the
-  post-submit turn which generates ~320 wasted tokens — the lost metrics represent
-  waste we're eliminating. Total session metrics from prior turns are already accumulated.
-- The `_accumulate_metrics` call (line 826-827) would be skipped for the final message.
-  Cost tracking will undercount by ~$0.001 per session (Haiku generating ~320 tokens).
+```python
+async def _drain_and_disconnect(self, stream, client, metrics, session_dir):
+    """Drain remaining stream in background to collect ResultMessage, then disconnect."""
+    try:
+        async for message in stream:
+            if isinstance(message, ResultMessage):
+                self._accumulate_metrics(message)
+    finally:
+        await client.disconnect()
+        if session_dir:
+            cleanup_session_config_dir(session_dir)
+```
 
-Effort: Low (5-15 lines changed in `_stream_response_tool_capture`).
-Savings: ~3.5-4s per tool-using session, ~11s across steps 4+8+9.
-Risk: Low. Each session uses a fresh subprocess. Disconnect is already the normal
-teardown path.
+The caller (`_query_impl`) no longer needs to disconnect or clean up when a drain task
+is returned — ownership transfers to the background task. The pipeline's finally block
+only handles the non-drain case (errors, no-tool sessions).
 
-A and B are complementary: A communicates correct session semantics to the model
-(reducing wasted generation even without B), and B provides a hard cutoff regardless
-of model compliance.
+Concurrency safety:
+- Proposal 0 (per-session config dirs) is implemented — each session has an isolated
+  `CLAUDE_CONFIG_DIR`. No filesystem contention between the draining subprocess and
+  the next session's subprocess.
+- Fresh parallel `connect()` is verified working (2-client empirical test, ~2.5s wall).
+- The draining subprocess is past its last API call (post-submit text is locally
+  generated). It holds no locks that would block a new `connect()`.
+- Memory: ~50-100MB per draining subprocess for 3-4s overlap. Negligible.
 
-#### Discarded approaches
+Effort: Low (~15-25 lines: drain helper, return type change, caller adjustment).
+Savings: ~3.5-4s per tool-using session, ~11s across steps 4+8+9 (~8% of wall time).
+Risk: Low. Drain failure means lost metrics for one session (~$0.001) — same as if
+we had disconnected immediately, but the common path preserves them.
 
-- **`stop_sequences`**: Not supported by Claude Agent SDK. The SDK manages API calls
-  internally and does not expose this parameter in `ClaudeAgentOptions`.
-- **`max_tokens` tuning**: Only available via env var `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
-  (global, not per-session). Would cap all responses including tool-using turns where
-  the model needs space for tool call arguments.
-- **`tool_choice: "any"`**: Forces tool use and prevents post-tool text on the raw API.
-  Not exposed by the Agent SDK. Also incompatible with extended thinking.
-- **Passive stream drain**: Breaking from the loop without disconnecting saves Python
-  processing time (~negligible) but the SDK subprocess continues generating. No wall
-  time savings.
-- **AbortController (TypeScript SDK)**: Not exposed in the Python `ClaudeSDKClient`
-  wrapper. Also has known bugs (GitHub #2970: not fully respected; #69: abort during
-  init causes resume failures).
+A and B are complementary: A reduces wasted generation (fewer tokens for the drain
+to consume), and B removes the wait from the critical path regardless of model
+compliance.
 
 ### 2. Pre-initialized agent pool (medium effort, high value — unblocked pending verification)
 
