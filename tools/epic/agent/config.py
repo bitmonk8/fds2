@@ -59,7 +59,12 @@ class AgentConfig:
     # DocumentStore instance for document tool MCP server (set via factory)
     document_store: DocumentStore | None = field(default=None, repr=False)
 
-    # Environment variables to pass to Claude SDK (e.g., CLAUDE_CONFIG_DIR for session isolation)
+    # Base config directory for per-session isolation. Each _connect() creates
+    # a unique subdirectory under base/sessions/ and sets CLAUDE_CONFIG_DIR there.
+    config_dir_base: Path | None = None
+
+    # Environment variables to pass to Claude SDK (excluding CLAUDE_CONFIG_DIR,
+    # which is set per-session in _connect())
     env: dict[str, str] = field(default_factory=dict)
 
     # Built-in tool names to exclude from the resolved tools list.

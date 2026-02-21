@@ -44,6 +44,7 @@ from ..cleanup import async_cleanup_artifacts
 from ..document_store import DocumentScope, DocumentStoreWriter
 from .command_filter import filter_command
 from .config import AgentConfig
+from .config_dir import cleanup_session_config_dir, create_session_config_dir
 from .context import AgentContext
 from .rate_limit import query_with_rate_limit_handling
 from .tools import (
@@ -232,7 +233,7 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
     if not config.output_model:
         raise ValueError("Agent requires output_model. All agents use structured output.")
 
-    client = await _connect(config)
+    client, session_dir = await _connect(config)
     try:
         augmented = (
             prompt + "\n\nIMPORTANT: After your analysis, you MUST call the "
@@ -260,6 +261,8 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
             config.events.log_message(
                 "WARNING", f"Exception during agent disconnect: {type(e).__name__}: {e}"
             )
+        if session_dir is not None:
+            cleanup_session_config_dir(session_dir)
         if config.tools & (Tools.BASH | Tools.WRITE):
             try:
                 await async_cleanup_artifacts(config.project_root)
@@ -411,8 +414,14 @@ def _build_post_tool_use_hook(
     return {"PostToolUse": [HookMatcher(matcher=None, hooks=[hook_cb])]}
 
 
-async def _connect(config: AgentConfig) -> ClaudeSDKClient:
-    """Create and connect a ClaudeSDKClient from config."""
+async def _connect(config: AgentConfig) -> tuple[ClaudeSDKClient, Path | None]:
+    """Create and connect a ClaudeSDKClient from config.
+
+    Returns:
+        (client, session_dir) — session_dir is the per-session config directory
+        if config.config_dir_base is set, else None. Caller must clean up
+        session_dir after disconnect via cleanup_session_config_dir().
+    """
     config.events.log_message("DEBUG", "Creating Claude SDK client...")
 
     kwargs: dict[str, Any] = {
@@ -557,8 +566,14 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     hooks.update(_build_post_tool_use_hook(config.events))
     kwargs["hooks"] = hooks
 
-    if config.env:
-        kwargs["env"] = config.env
+    # Per-session config dir isolation: each session gets its own CLAUDE_CONFIG_DIR
+    session_dir: Path | None = None
+    env = dict(config.env) if config.env else {}
+    if config.config_dir_base is not None:
+        session_dir = create_session_config_dir(config.config_dir_base)
+        env["CLAUDE_CONFIG_DIR"] = str(session_dir)
+    if env:
+        kwargs["env"] = env
 
     options = ClaudeAgentOptions(**kwargs)
     client = ClaudeSDKClient(options=options)
@@ -568,7 +583,7 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     await client.connect()
     connect_ms = int((time.time() - connect_start) * 1000)
     config.events.log_message("DEBUG", f"Connected to Claude Code ({connect_ms}ms)")
-    return client
+    return client, session_dir
 
 
 async def _disconnect(config: AgentConfig, client: ClaudeSDKClient) -> None:

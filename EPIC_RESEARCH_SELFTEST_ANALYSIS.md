@@ -188,8 +188,8 @@ Including session 12: 12 × 2.35s = 28.2s connect overhead, 18% of effective ~15
 | Pre-initialized agent pool (proposal 2) | 11 | 23-26s |
 
 A pre-initialized pool (proposal 2) could move ~23-26s off the critical path.
-Per-session config dir isolation (proposal 0) is a prerequisite. Requires empirical
-verification. Session merges remain the simplest path to reduce connect overhead.
+Per-session config dir isolation (proposal 0) is implemented. Pool requires empirical
+verification at scale. Session merges remain the simplest path to reduce connect overhead.
 
 ### Cost-vs-time pattern
 
@@ -405,7 +405,7 @@ See `docs/LOGGING_PROPOSALS_REFERENCE.md` for the original detailed proposals an
 
 ### 0. Per-session config directory isolation (low effort, high value — unlocks proposals 1+2)
 
-**Status**: Ready to implement.
+**Status**: Implemented (2026-02-21). Verified: selftest PASS, 265 unit tests pass, ruff/mypy clean.
 
 #### Problem
 
@@ -422,76 +422,62 @@ describes it as a separate concern. Making isolation per-session instead of
 per-pool-slot is simpler — it falls out naturally from every `_connect()` call
 and eliminates the pool's need for its own isolation logic.
 
-#### Current architecture
+#### Architecture (as implemented)
 
 ```
 setup_epic_config_dir()          → creates .epic/local/claudeconfig/     [once at startup]
-AgentConfigFactory.__init__()    → stores CLAUDE_CONFIG_DIR in env dict  [factory.py:66-68]
-AgentConfig.env                  → carries env dict to all sessions      [config.py:63]
-_connect()                       → passes config.env to SDK              [agent.py:560-561]
+                                   sweeps leftover sessions/ dir
+AgentConfigFactory.__init__()    → stores config_dir as config_dir_base  [factory.py:73]
+AgentConfig.config_dir_base      → carries base path to _connect()       [config.py:64]
+_connect()                       → creates sessions/<id>/, sets env      [agent.py:569-574]
+_query_impl() finally            → cleanup_session_config_dir()          [agent.py:265]
 ```
-
-One config dir shared by all 12 sessions. The SDK subprocess inherits
-`CLAUDE_CONFIG_DIR` as an environment variable.
-
-#### Target architecture
 
 ```
 .epic/local/claudeconfig/              # base dir (shared template, created once)
 ├── .claude.json                        # MCP server config (template)
 ├── .credentials.json                   # OAuth tokens (template)
 └── sessions/                           # per-session dirs (ephemeral)
-    ├── 001/                            # session 1 — created at _connect(), cleaned at _disconnect()
+    ├── 001/                            # session 1 — created at _connect(), cleaned in finally
     │   ├── .claude.json                # copied from base
     │   └── .credentials.json           # copied from base
     ├── 002/                            # session 2
     └── ...
 ```
 
-Each `_connect()` call creates a unique subdirectory under `sessions/`, copies
-the two template files (~1KB total), and sets `CLAUDE_CONFIG_DIR` to that
-subdirectory. Each `_disconnect()` call removes the subdirectory.
+Each `_connect()` call creates a unique subdirectory under `sessions/` (monotonic
+counter), copies the two template files (~1KB total), and sets `CLAUDE_CONFIG_DIR`
+to that subdirectory. `_query_impl()`'s finally block removes the subdirectory
+after disconnect.
 
-#### Changes required (4 files, ~30 lines)
+#### Changes made (4 files, ~35 lines)
 
-**A. `config_dir.py`** — Add per-session dir helpers
+**A. `config_dir.py`** — Added per-session dir helpers + startup sweep
 
-Keep `setup_epic_config_dir()` unchanged (creates base dir, copies user config).
-Add two functions:
+- `create_session_config_dir(base, session_id=None)`: Creates `base/sessions/<id>/`,
+  copies `.claude.json` and `.credentials.json` from base. Auto-generates
+  monotonic session IDs (`001`, `002`, ...) via `itertools.count`.
+- `cleanup_session_config_dir(session_dir)`: `shutil.rmtree(session_dir, ignore_errors=True)`.
+- `setup_epic_config_dir()` now sweeps leftover `sessions/` dir at startup.
 
-- `create_session_config_dir(base: Path, session_id: str) -> Path`:
-  Creates `base/sessions/<session_id>/`, copies `.claude.json` and
-  `.credentials.json` from base. Returns the session dir path.
-- `cleanup_session_config_dir(session_dir: Path) -> None`:
-  `shutil.rmtree(session_dir, ignore_errors=True)`. Safe if dir already removed.
+**B. `config.py`** — Added `config_dir_base: Path | None = None` field
 
-**B. `config.py`** — Replace env-based config dir with explicit field
+Carries the base config dir path on `AgentConfig`. `CLAUDE_CONFIG_DIR` is no
+longer stored in `env` at factory level — it is set per-session in `_connect()`.
 
-Add `config_dir_base: Path | None = None` to `AgentConfig`. This carries the
-base config dir path. Remove the convention of storing `CLAUDE_CONFIG_DIR` in
-`env` at factory level — it is now set per-session in `_connect()`.
+**C. `factory.py`** — Stores base path, not env var
 
-**C. `factory.py`** — Store base path, not env var
+Constructor stores `config_dir` as `config_dir_base` on `_default_config` instead
+of setting `env["CLAUDE_CONFIG_DIR"]`. `configure_for_state()` preserves
+`config_dir_base`. Propagation through `create_config()` is automatic via
+`dataclasses.replace()`.
 
-Constructor receives `config_dir: Path | None` (signature unchanged). Instead of
-`env["CLAUDE_CONFIG_DIR"] = str(config_dir)`, store it as `config_dir_base` on
-`_default_config`. Propagation through `create_config()` and
-`configure_for_state()` is automatic via `dataclasses.replace()`.
+**D. `agent.py`** — Per-session dirs in connect/disconnect
 
-**D. `agent.py`** — Create/destroy per-session dirs in connect/disconnect
-
-`_connect()`:
-1. Generate session ID (monotonic counter or `uuid4().hex[:8]`).
-2. Call `create_session_config_dir(config.config_dir_base, session_id)`.
-3. Build env: `{**config.env, "CLAUDE_CONFIG_DIR": str(session_dir)}`.
-4. Pass to `ClaudeAgentOptions`.
-5. Return `(client, session_dir)` instead of just `client`.
-
-`_query_impl()` finally block:
-1. `await client.disconnect()`
-2. `cleanup_session_config_dir(session_dir)`
-
-Failed or interrupted sessions still get cleaned up via the finally block.
+`_connect()` returns `tuple[ClaudeSDKClient, Path | None]`. When
+`config.config_dir_base` is set, creates a session dir and merges
+`CLAUDE_CONFIG_DIR` into the env dict. `_query_impl()` unpacks the tuple and
+calls `cleanup_session_config_dir(session_dir)` in its finally block.
 
 #### What this unlocks
 
@@ -502,19 +488,14 @@ Failed or interrupted sessions still get cleaned up via the finally block.
 | Concurrent connects | Safe by default. No filesystem contention between sessions |
 | Debugging | Session dirs can optionally be preserved (skip cleanup) for post-mortem inspection |
 
-#### Risks
+#### Risks (observed)
 
 - **Disk I/O**: Two file copies per session (~12 per pipeline run, <1KB each). Negligible.
 - **Cleanup failure**: If `shutil.rmtree` fails (SDK subprocess didn't exit cleanly,
   file still locked), the session dir persists as orphan. Acceptable — `sessions/`
-  can be swept on next startup.
-- **Stale sessions dir**: Add a startup sweep in `setup_epic_config_dir()` that
-  removes `sessions/` if it exists from a previous run.
-
-#### Effort
-
-Low. ~30 lines across 4 files. No behavioral change to any session — each session
-sees the same config files it does today, just in its own directory.
+  is swept on next startup.
+- **Stale sessions dir**: Startup sweep in `setup_epic_config_dir()` removes
+  `sessions/` if it exists from a previous run. Implemented.
 
 ### 1. Eliminate post-submit waste (low effort, high value)
 
@@ -552,11 +533,11 @@ consuming the entire stream including the wasted follow-up text.
   init hang), #513 (lock contention + OOM in multi-agent). For sustained concurrent
   use (agent pool), `CLAUDE_CONFIG_DIR` isolation per session is recommended as a
   safety measure against auto-update races (#14100) and config corruption (#15608).
-  Proposal 0 (per-session config dirs) addresses this at the `_connect()` level.
-  Implications:
+  Proposal 0 (per-session config dirs) is implemented — each `_connect()` creates
+  an isolated session dir. Implications:
   - Fresh parallel `connect()` works (verified)
   - Background stream draining while a new `connect()` starts needs separate testing
-  - Agent pool pre-warming is viable; per-session config dirs (proposal 0) provide isolation
+  - Agent pool pre-warming is viable; per-session config dirs provide isolation
 - **`ResultMessage` delivery**: The SDK delivers `ResultMessage` (carrying cumulative
   session token/cost metrics) only at stream end, after all model generation completes.
   Breaking out of the stream loop (via `async for` + `break`, which calls `aclose()` on
@@ -658,10 +639,9 @@ of model compliance.
 
 ### 2. Pre-initialized agent pool (medium effort, high value — unblocked pending verification)
 
-**Prerequisite**: Proposal 0 (per-session config dirs). With proposal 0 implemented,
-pool slots need no special `CLAUDE_CONFIG_DIR` isolation — each `_connect()` call
-naturally creates an isolated session dir. The pool key no longer includes config dir
-concerns, and the implementation sketch below simplifies accordingly.
+**Prerequisite**: Proposal 0 (per-session config dirs) — **done**. Each `_connect()`
+call creates an isolated session dir. Pool slots need no special `CLAUDE_CONFIG_DIR`
+isolation. The pool key no longer includes config dir concerns.
 
 **Status**: Viable. The original "blocked by single-subprocess constraint" was incorrect.
 
