@@ -185,9 +185,11 @@ Including session 12: 12 × 2.35s = 28.2s connect overhead, 18% of effective ~15
 | Merge steps 5+6 (assess + gaps) | 1 | 2.4s |
 | Merge steps 2+3 (classify + needs) | 1 | 2.4s |
 | Merge steps 5+6+7 (assess + gaps + grouping) | 2 | 4.7s |
-| Pre-initialized agent pool (proposal 2) | 11 | ~23-26s |
+| Pre-initialized agent pool (proposal 2) | 11 | 23-26s |
 
-A pre-initialized pool would move ~23-26s off the critical path (see proposal 2).
+A pre-initialized pool (proposal 2) could move ~23-26s off the critical path.
+Per-session config dir isolation (proposal 0) is a prerequisite. Requires empirical
+verification. Session merges remain the simplest path to reduce connect overhead.
 
 ### Cost-vs-time pattern
 
@@ -401,6 +403,119 @@ See `docs/LOGGING_PROPOSALS_REFERENCE.md` for the original detailed proposals an
 
 ## Proposals
 
+### 0. Per-session config directory isolation (low effort, high value — unlocks proposals 1+2)
+
+**Status**: Ready to implement.
+
+#### Problem
+
+All sessions in a pipeline run share one `CLAUDE_CONFIG_DIR` at
+`.epic/local/claudeconfig/`. The SDK writes session-specific state into this
+directory (debug logs, shell-snapshots, statsig cache, lock files). Sharing it
+between concurrent sessions causes contention — documented in GitHub issues
+(claude-code #14100 auto-update race, #15608 config corruption,
+claude-agent-sdk-python #513 lock contention + OOM). Even sequentially, leftover
+state from session N can leak into session N+1.
+
+Proposal 2 (agent pool) requires `CLAUDE_CONFIG_DIR` isolation per pool slot and
+describes it as a separate concern. Making isolation per-session instead of
+per-pool-slot is simpler — it falls out naturally from every `_connect()` call
+and eliminates the pool's need for its own isolation logic.
+
+#### Current architecture
+
+```
+setup_epic_config_dir()          → creates .epic/local/claudeconfig/     [once at startup]
+AgentConfigFactory.__init__()    → stores CLAUDE_CONFIG_DIR in env dict  [factory.py:66-68]
+AgentConfig.env                  → carries env dict to all sessions      [config.py:63]
+_connect()                       → passes config.env to SDK              [agent.py:560-561]
+```
+
+One config dir shared by all 12 sessions. The SDK subprocess inherits
+`CLAUDE_CONFIG_DIR` as an environment variable.
+
+#### Target architecture
+
+```
+.epic/local/claudeconfig/              # base dir (shared template, created once)
+├── .claude.json                        # MCP server config (template)
+├── .credentials.json                   # OAuth tokens (template)
+└── sessions/                           # per-session dirs (ephemeral)
+    ├── 001/                            # session 1 — created at _connect(), cleaned at _disconnect()
+    │   ├── .claude.json                # copied from base
+    │   └── .credentials.json           # copied from base
+    ├── 002/                            # session 2
+    └── ...
+```
+
+Each `_connect()` call creates a unique subdirectory under `sessions/`, copies
+the two template files (~1KB total), and sets `CLAUDE_CONFIG_DIR` to that
+subdirectory. Each `_disconnect()` call removes the subdirectory.
+
+#### Changes required (4 files, ~30 lines)
+
+**A. `config_dir.py`** — Add per-session dir helpers
+
+Keep `setup_epic_config_dir()` unchanged (creates base dir, copies user config).
+Add two functions:
+
+- `create_session_config_dir(base: Path, session_id: str) -> Path`:
+  Creates `base/sessions/<session_id>/`, copies `.claude.json` and
+  `.credentials.json` from base. Returns the session dir path.
+- `cleanup_session_config_dir(session_dir: Path) -> None`:
+  `shutil.rmtree(session_dir, ignore_errors=True)`. Safe if dir already removed.
+
+**B. `config.py`** — Replace env-based config dir with explicit field
+
+Add `config_dir_base: Path | None = None` to `AgentConfig`. This carries the
+base config dir path. Remove the convention of storing `CLAUDE_CONFIG_DIR` in
+`env` at factory level — it is now set per-session in `_connect()`.
+
+**C. `factory.py`** — Store base path, not env var
+
+Constructor receives `config_dir: Path | None` (signature unchanged). Instead of
+`env["CLAUDE_CONFIG_DIR"] = str(config_dir)`, store it as `config_dir_base` on
+`_default_config`. Propagation through `create_config()` and
+`configure_for_state()` is automatic via `dataclasses.replace()`.
+
+**D. `agent.py`** — Create/destroy per-session dirs in connect/disconnect
+
+`_connect()`:
+1. Generate session ID (monotonic counter or `uuid4().hex[:8]`).
+2. Call `create_session_config_dir(config.config_dir_base, session_id)`.
+3. Build env: `{**config.env, "CLAUDE_CONFIG_DIR": str(session_dir)}`.
+4. Pass to `ClaudeAgentOptions`.
+5. Return `(client, session_dir)` instead of just `client`.
+
+`_query_impl()` finally block:
+1. `await client.disconnect()`
+2. `cleanup_session_config_dir(session_dir)`
+
+Failed or interrupted sessions still get cleaned up via the finally block.
+
+#### What this unlocks
+
+| Proposal | Simplification |
+|----------|---------------|
+| 1 (post-submit waste) | Killing a subprocess mid-stream has zero side effects on other sessions' config state |
+| 2 (agent pool) | Pool slots need no special config dir logic — each `_connect()` naturally isolates. Pool implementation sketch simplifies: remove `CLAUDE_CONFIG_DIR` isolation from pool, remove config dir from pool key |
+| Concurrent connects | Safe by default. No filesystem contention between sessions |
+| Debugging | Session dirs can optionally be preserved (skip cleanup) for post-mortem inspection |
+
+#### Risks
+
+- **Disk I/O**: Two file copies per session (~12 per pipeline run, <1KB each). Negligible.
+- **Cleanup failure**: If `shutil.rmtree` fails (SDK subprocess didn't exit cleanly,
+  file still locked), the session dir persists as orphan. Acceptable — `sessions/`
+  can be swept on next startup.
+- **Stale sessions dir**: Add a startup sweep in `setup_epic_config_dir()` that
+  removes `sessions/` if it exists from a previous run.
+
+#### Effort
+
+Low. ~30 lines across 4 files. No behavioral change to any session — each session
+sees the same config files it does today, just in its own directory.
+
 ### 1. Eliminate post-submit waste (low effort, high value)
 
 Every tool-using session generates 3-4s of text after the final `submit_result` call.
@@ -422,6 +537,37 @@ consuming the entire stream including the wasted follow-up text.
 
 - **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`): runs as a Node.js subprocess.
   The Python code communicates via IPC through `ClaudeSDKClient`.
+- **Subprocess concurrency** (originally observed as blocking 2026-02-21, re-tested
+  2026-02-21): The original claim that only one SDK subprocess can be active per process
+  was **incorrect**. Empirical test: two fresh `ClaudeSDKClient` instances connecting via
+  `asyncio.gather` both succeed in ~2.5s wall time (vs ~4.2s sequential). Tested both
+  with shared and isolated `CLAUDE_CONFIG_DIR` — both worked for fresh concurrent
+  `connect()` calls. The original failure was likely caused by an active streaming
+  subprocess (holding connection/locks) while the second tried to connect, not by a
+  fundamental concurrency limitation. The SDK has no explicit concurrency guard.
+  Anthropic's hosting guide describes running multiple SDK processes in a single
+  container. Known GitHub issues documenting contention under sustained concurrent use:
+  claude-code #13287 (file locking freeze), #13499 (mutual exclusion between instances),
+  #14674 (system freeze with 2+ IDE instances), claude-agent-sdk-python #208 (Windows
+  init hang), #513 (lock contention + OOM in multi-agent). For sustained concurrent
+  use (agent pool), `CLAUDE_CONFIG_DIR` isolation per session is recommended as a
+  safety measure against auto-update races (#14100) and config corruption (#15608).
+  Proposal 0 (per-session config dirs) addresses this at the `_connect()` level.
+  Implications:
+  - Fresh parallel `connect()` works (verified)
+  - Background stream draining while a new `connect()` starts needs separate testing
+  - Agent pool pre-warming is viable; per-session config dirs (proposal 0) provide isolation
+- **`ResultMessage` delivery**: The SDK delivers `ResultMessage` (carrying cumulative
+  session token/cost metrics) only at stream end, after all model generation completes.
+  Breaking out of the stream loop (via `async for` + `break`, which calls `aclose()` on
+  the iterator) kills the subprocess before `ResultMessage` is delivered, losing all
+  cost metrics for that session. There is no way to get metrics without waiting for the
+  full stream to complete.
+- **Cost metrics vs wall time trade-off**: Early stream break after `submit_result`
+  capture saves ~30s wall time (139s → 108s) but loses cost metrics ($0.30/run → $0.00).
+  Letting the stream complete preserves metrics but at original wall time. Background
+  draining (keeping old subprocess alive while starting a new one) needs testing — fresh
+  parallel connects work, but concurrent active+connecting has not been verified.
 - The SDK does **not** expose `stop_sequences` or `max_tokens` in `ClaudeAgentOptions`.
 - The SDK **does** expose `abortController` (TypeScript), but the Python wrapper has no
   equivalent. The TypeScript `AbortController` is also reportedly buggy (GitHub issues
@@ -510,9 +656,39 @@ of model compliance.
   wrapper. Also has known bugs (GitHub #2970: not fully respected; #69: abort during
   init causes resume failures).
 
-### 2. Pre-initialized agent pool (medium effort, high value)
+### 2. Pre-initialized agent pool (medium effort, high value — unblocked pending verification)
 
-#### Problem
+**Prerequisite**: Proposal 0 (per-session config dirs). With proposal 0 implemented,
+pool slots need no special `CLAUDE_CONFIG_DIR` isolation — each `_connect()` call
+naturally creates an isolated session dir. The pool key no longer includes config dir
+concerns, and the implementation sketch below simplifies accordingly.
+
+**Status**: Viable. The original "blocked by single-subprocess constraint" was incorrect.
+
+**Empirical test (2026-02-21)**: Two fresh `ClaudeSDKClient` instances connecting via
+`asyncio.gather` both succeed concurrently:
+
+| Test | Client 0 | Client 1 | Wall time |
+|------|----------|----------|-----------|
+| Sequential (same config dir) | 2.12s | 2.12s | ~4.2s |
+| Parallel (same config dir) | 2.45s | 2.47s | ~2.5s |
+| Parallel (isolated config dirs) | 2.45s | 2.38s | ~2.5s |
+
+Both shared and isolated `CLAUDE_CONFIG_DIR` worked for fresh concurrent connects. The
+original failure (2026-02-21 background drain attempt) was likely caused by an active
+streaming subprocess holding locks, not by a fundamental concurrency limitation.
+
+For sustained concurrent use (pool with background refill), per-session
+`CLAUDE_CONFIG_DIR` isolation is required — provided by proposal 0. Known risks from
+GitHub issues:
+- claude-code #14100: concurrent instances cause version downgrades (auto-update race)
+- claude-code #15608: config file corruption under concurrent writes
+- claude-agent-sdk-python #513: lock contention + OOM in multi-agent environments
+
+These may require pinning the Claude Code version and making config dirs read-only
+after initial setup.
+
+#### Original problem (still valid)
 
 SDK subprocess connect takes ~2.35s per session, totalling ~26s across 12 sessions (19%
 of wall time). The connect time is remarkably uniform (2.23–2.89s range) regardless of
@@ -525,11 +701,12 @@ history) for both context size and review integrity (a review agent must not see
 implementation reasoning). The Claude Agent SDK has no mechanism to reuse a subprocess
 while clearing conversation history.
 
-#### Approach: spawn-ahead pool
+#### Approach
 
-Pre-spawn SDK subprocesses so they are ready when a query arrives. When a query is made,
-dequeue an initialized client from the pool and start initializing a replacement. The
-pool maintains a target size so clients are ready before they're needed.
+Pre-spawn SDK subprocesses so they are ready
+when a query arrives. When a query is made, dequeue an initialized client from the pool
+and start initializing a replacement. The pool maintains a target size so clients are
+ready before they're needed.
 
 This moves the ~2.35s connect cost off the critical path for all sessions except the
 very first (and any that exhaust the pool).
@@ -548,7 +725,7 @@ Parameters that affect SDK subprocess init (pool key):
 - `permission_mode` — set at subprocess creation
 - `system_prompt` — preset vs custom, content
 - `cwd` — working directory
-- `env` — environment variables (e.g., `CLAUDE_CONFIG_DIR`)
+- `env` — environment variables (excluding `CLAUDE_CONFIG_DIR`, which is per-session via proposal 0)
 
 Parameters that are query-specific (must NOT be in pool key):
 - `output_model` — creates a dynamic `submit_result` MCP server per query.
@@ -666,11 +843,20 @@ Step 2: client = pool.acquire(opus_notool_config)   → instant (from pool)
 ```
 
 With 3 pool key variants and target_size=3, warmup spawns 9 clients in parallel.
-Wall time for warmup: ~2.5s (parallel connect). Total connect overhead moves from
-~26s sequential to ~2.5s parallel at pipeline start.
+Wall time for warmup: ~2.5s (parallel connect verified). Total connect overhead moves
+from ~26s sequential to ~2.5s parallel at pipeline start.
+
+Note: 9 concurrent connects have not been tested (only 2). Contention may increase
+with higher parallelism. Test with actual pool target_size before committing.
 
 #### Considerations
 
+- **Config dir isolation** (solved by proposal 0): Each `_connect()` call creates its
+  own session config dir. The pool needs no special isolation logic — concurrent
+  `connect()` calls each get a unique `CLAUDE_CONFIG_DIR` automatically.
+- **Auto-update race** (risk): Concurrent subprocesses may race on Claude Code version
+  updates (claude-code #14100). Mitigate by pinning version or making base config dir
+  read-only after initial setup.
 - **Memory**: Each idle Node.js subprocess uses ~50-100MB. 9 idle clients ≈ 450-900MB.
   Acceptable for a development tool, but the target_size should be configurable.
 - **Subprocess lifetime**: Need to verify idle SDK subprocesses don't timeout or get
@@ -678,15 +864,12 @@ Wall time for warmup: ~2.5s (parallel connect). Total connect overhead moves fro
 - **Error handling**: If a spawned client fails during warmup, the pool falls back to
   synchronous connect on acquire. No pipeline failure from pool issues.
 - **Cleanup**: `pool.shutdown()` in pipeline finally block to kill all idle subprocesses.
-- **Target size tuning**: Start with 2-3 per key variant. The sequential nature of the
-  pipeline means at most 1 client is consumed at a time per key, so the pool has
-  ~15-20s to refill between dequeues. A target of 2 is likely sufficient.
 
 #### Savings estimate
 
-Best case (all pool hits): ~26s → ~2.5s (warmup only). Saves ~23s (17% of wall time).
-Realistic (occasional pool miss on first use of a key): saves ~20-23s.
-Stacks with session merge proposals (fewer sessions = fewer connect calls = smaller pool).
+Parallel warmup verified at 2-client scale: ~23-26s saved (from ~26s sequential connect
+to ~2.5s parallel warmup). 17-19% of total wall time. Remaining unknowns: contention at
+9-client scale, background refill under active streaming, idle subprocess lifetime.
 
 ### 3. Opus→Sonnet for steps 2+3 (low effort, medium value)
 
