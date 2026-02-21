@@ -34,7 +34,7 @@ from epic.agent.events import AgentEvents
 from epic.agent.factory import AgentConfigFactory
 from epic.agent.metrics import AgentMetrics
 from epic.documents import ensure_epic_structure
-from epic.logging_setup import get_current_log_path, setup_logging
+from epic.logging_setup import setup_logging
 from epic.state import CURRENT_SCHEMA_VERSION, REQUIREMENTS_PATH, EpicState, load_state
 
 
@@ -206,12 +206,21 @@ def main() -> int:
 
     setup_logging(task_id, PROJECT_ROOT)
 
-    # Create LoggingEmitter early so agent events during self-test and
-    # interactive capture are written to the session log.
+    # Create LoggingEmitter + JsonlEmitter early so agent events during self-test
+    # and interactive capture are written to the session log.
     # The TUI will later wrap this in a CompositeEmitter with TUIEmitter.
+    from epic.event_emitter import CompositeEmitter
+    from epic.jsonl_emitter import JsonlEmitter
     from epic.logging_emitter import LoggingEmitter
+    from epic.logging_setup import get_current_log_path
 
-    log_emitter = LoggingEmitter()
+    logging_emitter = LoggingEmitter()
+    jsonl_path = get_current_log_path()
+    if jsonl_path is not None:
+        jsonl_emitter = JsonlEmitter(jsonl_path.with_suffix(".jsonl"))
+        log_emitter = CompositeEmitter([logging_emitter, jsonl_emitter])
+    else:
+        log_emitter = logging_emitter  # type: ignore[assignment]
     agent_events.set_receiver(log_emitter)
 
     # Clean up stale artifacts (Windows reserved files, temp files) before work begins

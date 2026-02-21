@@ -21,6 +21,8 @@ from .events import (
     ReplanStartedEvent,
     StateHydrateEvent,
     StateUpdatedEvent,
+    StepCompletedEvent,
+    StepStartedEvent,
     StreamClearEvent,
     StreamTextEvent,
     StreamToolUseEvent,
@@ -92,7 +94,7 @@ class EventEmitter(ABC):
         )
 
     def claude_started(self, prompt: str) -> None:
-        self.emit(ClaudeStartedEvent(prompt=prompt))
+        self.emit(ClaudeStartedEvent(prompt=prompt, prompt_chars=len(prompt)))
 
     def claude_completed(
         self,
@@ -132,7 +134,12 @@ class EventEmitter(ABC):
         )
 
     def tool_rejected(
-        self, tool_name: str, tool_input: dict, reason: str, filter_name: str
+        self,
+        tool_name: str,
+        tool_input: dict,
+        reason: str,
+        filter_name: str,
+        preceding_text: str = "",
     ) -> None:
         self.emit(
             ToolRejectedEvent(
@@ -140,6 +147,7 @@ class EventEmitter(ABC):
                 tool_input=tool_input,
                 reason=reason,
                 filter_name=filter_name,
+                preceding_text=preceding_text,
             )
         )
 
@@ -280,6 +288,12 @@ class EventEmitter(ABC):
             )
         )
 
+    def step_started(self, step: int, name: str, model: str) -> None:
+        self.emit(StepStartedEvent(step=step, name=name, model=model))
+
+    def step_completed(self, step: int, name: str, duration_ms: int) -> None:
+        self.emit(StepCompletedEvent(step=step, name=name, duration_ms=duration_ms))
+
 
 class NullEmitter(EventEmitter):
     """No-op emitter for CLI mode or testing."""
@@ -339,6 +353,18 @@ class TUIEmitter(EventEmitter):
         elif isinstance(event, ToolRejectedEvent):
             msg = tui_events.ToolRejected(
                 event.tool_name, event.tool_input, event.reason, event.filter_name
+            )
+        elif isinstance(event, StepStartedEvent):
+            msg = tui_events.LogMessage(
+                "INFO",
+                f"STEP_START: step={event.step} name={event.name!r} model={event.model}",
+                event.timestamp,
+            )
+        elif isinstance(event, StepCompletedEvent):
+            msg = tui_events.LogMessage(
+                "INFO",
+                f"STEP_END: step={event.step} name={event.name!r} duration={event.duration_ms}ms",
+                event.timestamp,
             )
         elif isinstance(event, StreamClearEvent):
             msg = tui_events.ClaudeStreamClear()
@@ -430,7 +456,16 @@ class SelfTestEmitter(EventEmitter):
         """Log event to file in human-readable format."""
         ts = event.timestamp
 
-        if isinstance(event, TaskStartedEvent):
+        if isinstance(event, StepStartedEvent):
+            self._write(
+                f"[{ts}] STEP_START: step={event.step} name={event.name!r} model={event.model}\n"
+            )
+        elif isinstance(event, StepCompletedEvent):
+            self._write(
+                f"[{ts}] STEP_END: step={event.step} name={event.name!r} "
+                f"duration={event.duration_ms}ms\n\n"
+            )
+        elif isinstance(event, TaskStartedEvent):
             self._write(
                 f"[{ts}] TASK_STARTED: {event.task_type} '{event.name}' "
                 f"({event.index + 1}/{event.total})\n"
@@ -453,7 +488,8 @@ class SelfTestEmitter(EventEmitter):
                 self._write(f"         Removed: {event.children_removed}\n")
             self._write("\n")
         elif isinstance(event, ClaudeStartedEvent):
-            self._write(f"[{ts}] CLAUDE_STARTED:\n{event.prompt}\n\n")
+            est_tokens = event.prompt_chars // 4
+            self._write(f"[{ts}] CLAUDE_STARTED: (~{est_tokens} est tokens)\n{event.prompt}\n\n")
         elif isinstance(event, ClaudeCompletedEvent):
             self._write(
                 f"[{ts}] CLAUDE_COMPLETED: model={event.model} "
@@ -475,8 +511,14 @@ class SelfTestEmitter(EventEmitter):
             self._write(
                 f"[{ts}] TOOL_REJECTED: {detail}\n"
                 f"         Filter: {event.filter_name}\n"
-                f"         Reason: {event.reason}\n\n"
+                f"         Reason: {event.reason}\n"
             )
+            if event.preceding_text:
+                preview = event.preceding_text[:200]
+                if len(event.preceding_text) > 200:
+                    preview += "..."
+                self._write(f"         LLM reasoning: {preview}\n")
+            self._write("\n")
         elif isinstance(event, StreamClearEvent):
             pass  # Skip stream clear events
         elif isinstance(event, SubPhaseStartedEvent):

@@ -62,6 +62,7 @@ class ClaudeStartedEvent(Event):
     """Emitted when a Claude invocation begins."""
 
     prompt: str = ""
+    prompt_chars: int = 0
 
 
 @dataclass
@@ -101,6 +102,7 @@ class ToolRejectedEvent(Event):
     tool_input: dict = field(default_factory=dict)
     reason: str = ""
     filter_name: str = ""  # epic_folder, command, document_scope
+    preceding_text: str = ""  # LLM text before the rejected tool call
 
 
 @dataclass
@@ -271,3 +273,24 @@ class TaskPhaseUpdatedEvent(Event):
     task_id: str = ""
     phases: list[dict] = field(default_factory=list)  # [{"name": str, "status": str}, ...]
     current_phase_index: int = 0
+
+
+# Research pipeline step events
+
+
+@dataclass
+class StepStartedEvent(Event):
+    """Emitted when a research pipeline step begins."""
+
+    step: int = 0
+    name: str = ""
+    model: str = ""
+
+
+@dataclass
+class StepCompletedEvent(Event):
+    """Emitted when a research pipeline step completes."""
+
+    step: int = 0
+    name: str = ""
+    duration_ms: int = 0

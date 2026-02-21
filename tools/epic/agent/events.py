@@ -16,6 +16,10 @@ class AgentEvents:
     Wraps the existing EventEmitter (which acts as a receiver).
 
     Can be constructed with no receiver for silent operation.
+
+    The _last_text attribute tracks the most recent LLM text block seen in
+    the streaming loop. PreToolUse hooks read it to populate preceding_text
+    on ToolRejectedEvent (Proposal J).
     """
 
     def __init__(self, receiver: "EventEmitter | None" = None):
@@ -25,6 +29,7 @@ class AgentEvents:
             receiver: EventEmitter instance to forward events to, or None for silent mode
         """
         self._receiver = receiver
+        self._last_text: str = ""
 
     def set_receiver(self, receiver: "EventEmitter | None") -> None:
         """Update the event receiver.
@@ -36,6 +41,10 @@ class AgentEvents:
             receiver: EventEmitter instance to forward events to, or None for silent mode
         """
         self._receiver = receiver
+
+    def set_last_text(self, text: str) -> None:
+        """Update the last LLM text block for use by rejection hooks."""
+        self._last_text = text
 
     def activity_update(self, message: str) -> None:
         """Forward activity update to receiver."""
@@ -63,11 +72,20 @@ class AgentEvents:
             self._receiver.tool_result(tool_name, tool_input, tool_response)
 
     def tool_rejected(
-        self, tool_name: str, tool_input: dict, reason: str, filter_name: str
+        self,
+        tool_name: str,
+        tool_input: dict,
+        reason: str,
+        filter_name: str,
+        preceding_text: str = "",
     ) -> None:
-        """Forward tool rejected event to receiver."""
+        """Forward tool rejected event to receiver.
+
+        Auto-populates preceding_text from _last_text if not explicitly provided.
+        """
         if self._receiver:
-            self._receiver.tool_rejected(tool_name, tool_input, reason, filter_name)
+            text = preceding_text or self._last_text
+            self._receiver.tool_rejected(tool_name, tool_input, reason, filter_name, text)
 
     def claude_started(self, prompt: str) -> None:
         """Forward claude started event to receiver."""
@@ -89,3 +107,13 @@ class AgentEvents:
             self._receiver.claude_completed(
                 model, cost_usd, duration_ms, input_tokens, output_tokens, cached_tokens, metrics
             )
+
+    def step_started(self, step: int, name: str, model: str) -> None:
+        """Forward step started event to receiver."""
+        if self._receiver:
+            self._receiver.step_started(step, name, model)
+
+    def step_completed(self, step: int, name: str, duration_ms: int) -> None:
+        """Forward step completed event to receiver."""
+        if self._receiver:
+            self._receiver.step_completed(step, name, duration_ms)

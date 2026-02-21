@@ -201,9 +201,7 @@ class TestPathKeySelection:
 class TestWriteAndEdit:
     @pytest.mark.asyncio
     async def test_write_relative(self, scope_filter: Any, project_root: Path) -> None:
-        result = await scope_filter(
-            "Write", {"file_path": "src/new.py", "content": "x"}, None
-        )
+        result = await scope_filter("Write", {"file_path": "src/new.py", "content": "x"}, None)
         assert isinstance(result, PermissionResultAllowModified)
         expected = str((project_root / "src" / "new.py").resolve())
         assert result.updated_input["file_path"] == expected
@@ -211,9 +209,7 @@ class TestWriteAndEdit:
 
     @pytest.mark.asyncio
     async def test_write_leading_slash(self, scope_filter: Any, project_root: Path) -> None:
-        result = await scope_filter(
-            "Write", {"file_path": "/src/new.py", "content": "x"}, None
-        )
+        result = await scope_filter("Write", {"file_path": "/src/new.py", "content": "x"}, None)
         if not Path("/src/new.py").is_absolute():
             assert isinstance(result, PermissionResultAllowModified)
             expected = str((project_root / "src" / "new.py").resolve())
@@ -253,9 +249,7 @@ class TestWriteAndEdit:
 
 class TestGrepLeadingSlash:
     @pytest.mark.asyncio
-    async def test_grep_leading_slash_path(
-        self, scope_filter: Any, project_root: Path
-    ) -> None:
+    async def test_grep_leading_slash_path(self, scope_filter: Any, project_root: Path) -> None:
         """/src should resolve to project_root/src on Windows."""
         result = await scope_filter(
             "Grep", {"path": "/src", "pattern": "handle_error", "glob": "*.py"}, None
@@ -284,7 +278,12 @@ class _MockEmitter:
         self.logs.append((level, message))
 
     def tool_rejected(
-        self, tool_name: str, tool_input: dict[str, Any], reason: str, filter_name: str
+        self,
+        tool_name: str,
+        tool_input: dict[str, Any],
+        reason: str,
+        filter_name: str,
+        preceding_text: str = "",
     ) -> None:
         self.rejections.append((tool_name, tool_input, reason, filter_name))
 
@@ -295,9 +294,7 @@ class TestEmitterLogging:
         return _MockEmitter()
 
     @pytest.fixture
-    def scope_filter_with_emitter(
-        self, project_root: Path, emitter: _MockEmitter
-    ) -> Any:
+    def scope_filter_with_emitter(self, project_root: Path, emitter: _MockEmitter) -> Any:
         return _build_project_scope_filter(project_root, emitter)  # type: ignore[arg-type]
 
     @pytest.mark.asyncio
@@ -449,14 +446,10 @@ class TestFilterComposition:
     """Test _compose_filters chains scope_filter with other filters."""
 
     @pytest.mark.asyncio
-    async def test_scope_then_passthrough(
-        self, scope_filter: Any, project_root: Path
-    ) -> None:
+    async def test_scope_then_passthrough(self, scope_filter: Any, project_root: Path) -> None:
         """scope_filter modifies path, passthrough allows."""
 
-        async def passthrough(
-            _name: str, _inp: dict[str, Any], _ctx: Any
-        ) -> PermissionResultAllow:
+        async def passthrough(_name: str, _inp: dict[str, Any], _ctx: Any) -> PermissionResultAllow:
             return PermissionResultAllow()
 
         composed = _compose_filters(scope_filter, passthrough)
@@ -469,9 +462,7 @@ class TestFilterComposition:
     async def test_scope_then_deny(self, scope_filter: Any) -> None:
         """scope_filter modifies path, second filter denies."""
 
-        async def deny_all(
-            _name: str, _inp: dict[str, Any], _ctx: Any
-        ) -> PermissionResultDeny:
+        async def deny_all(_name: str, _inp: dict[str, Any], _ctx: Any) -> PermissionResultDeny:
             return PermissionResultDeny(message="blocked")
 
         composed = _compose_filters(scope_filter, deny_all)
@@ -485,9 +476,7 @@ class TestFilterComposition:
         """Downstream filter sees the resolved absolute path, not the original."""
         seen_paths: list[str] = []
 
-        async def capture_path(
-            _name: str, inp: dict[str, Any], _ctx: Any
-        ) -> PermissionResultAllow:
+        async def capture_path(_name: str, inp: dict[str, Any], _ctx: Any) -> PermissionResultAllow:
             seen_paths.append(inp.get("file_path", ""))
             return PermissionResultAllow()
 
@@ -506,9 +495,7 @@ class TestFilterComposition:
         async def add_glob(
             _name: str, inp: dict[str, Any], _ctx: Any
         ) -> PermissionResultAllowModified:
-            return PermissionResultAllowModified(
-                updated_input={**inp, "glob": "!.epic/**"}
-            )
+            return PermissionResultAllowModified(updated_input={**inp, "glob": "!.epic/**"})
 
         composed = _compose_filters(scope_filter, add_glob)
         result = await composed("Grep", {"path": "src", "pattern": "x"}, None)

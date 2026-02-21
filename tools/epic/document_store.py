@@ -16,6 +16,8 @@ Create readers/writers by passing the DocumentStore to their constructors:
 from __future__ import annotations
 
 import json
+import logging
+import time as _time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -745,13 +747,18 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         "required": ["context"],
     }
 
+    _log = logging.getLogger("epic")
+
     @tool(
         "search_project_information",
         "Search the project knowledge base for information relevant to your current task.",
         query_schema,
     )
     async def query_tool(args: dict[str, Any]) -> dict[str, Any]:
+        t0 = _time.time()
         result = await scope.query(args["context"])
+        dt_ms = int((_time.time() - t0) * 1000)
+        _log.debug("MCP search_project_information: %dms", dt_ms)
         return {"content": [{"type": "text", "text": json.dumps({"extract": result.extract})}]}
 
     # --- Direct document access tools (available to all scopes) ---
@@ -778,6 +785,7 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         read_doc_schema,
     )
     async def read_doc_tool(args: dict[str, Any]) -> dict[str, Any]:
+        t0 = _time.time()
         name = args["name"].removeprefix("docstore://")
         if not name.endswith(".md"):
             return _mcp_error(f"Invalid document name: {name} (must end with .md)")
@@ -785,6 +793,8 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         if not path.exists():
             return _mcp_error(f"Document not found: {name}")
         content = path.read_text(encoding="utf-8")
+        dt_ms = int((_time.time() - t0) * 1000)
+        _log.debug("MCP read_project_document: %s %dms", name, dt_ms)
         return _mcp_result({"content": content, "name": name})
 
     read_section_schema = {
@@ -811,6 +821,7 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         read_section_schema,
     )
     async def read_section_tool(args: dict[str, Any]) -> dict[str, Any]:
+        t0 = _time.time()
         name = args["name"].removeprefix("docstore://")
         section = args["section"]
         if not name.endswith(".md"):
@@ -822,6 +833,8 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
         extracted = _extract_section(content, section)
         if extracted is None:
             return _mcp_error(f"Section '{section}' not found in {name}")
+        dt_ms = int((_time.time() - t0) * 1000)
+        _log.debug("MCP read_project_document_section: %s §%s %dms", name, section, dt_ms)
         return _mcp_result({"content": extracted, "name": name, "section": section})
 
     tools_list: list[Any] = [query_tool, read_doc_tool, read_section_tool]
@@ -856,7 +869,10 @@ def create_document_tool_server(scope: DocumentScope) -> Any:
             record_schema,
         )
         async def record_tool(args: dict[str, Any]) -> dict[str, Any]:
+            t0 = _time.time()
             await scope.record(args["content"], args["context"])
+            dt_ms = int((_time.time() - t0) * 1000)
+            _log.debug("MCP record_project_information: %dms", dt_ms)
             return _mcp_result({"status": "recorded"})
 
         tools_list.append(record_tool)

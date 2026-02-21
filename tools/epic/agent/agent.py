@@ -16,7 +16,7 @@ import json
 import time
 import traceback
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn, TypeVar
 
@@ -315,6 +315,7 @@ def _compose_filters(*filters: _ToolFilterCallback) -> _ToolFilterCallback:
 
 def _build_tool_filter_hooks(
     filter_cb: _ToolFilterCallback,
+    events: Any = None,
 ) -> dict[str, list[HookMatcher]]:
     """Convert a can_use_tool filter callback into a PreToolUse hook.
 
@@ -328,10 +329,16 @@ def _build_tool_filter_hooks(
         _tool_use_id: str | None,
         _context: HookContext,
     ) -> HookJSONOutput:
+        t0 = time.time()
         tool_name: str = hook_input["tool_name"]  # type: ignore[typeddict-item]
         tool_input: dict[str, Any] = hook_input["tool_input"]  # type: ignore[typeddict-item]
         result = await filter_cb(tool_name, tool_input, None)
+        dt_ms = int((time.time() - t0) * 1000)
         if isinstance(result, PermissionResultDeny):
+            if events and dt_ms > 0:
+                events.log_message(
+                    "DEBUG", f"PreToolUse: {tool_name} filter={dt_ms}ms decision=deny"
+                )
             deny: HookJSONOutput = {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
@@ -341,6 +348,11 @@ def _build_tool_filter_hooks(
             }
             return deny
         if isinstance(result, PermissionResultAllowModified):
+            if events and dt_ms > 0:
+                events.log_message(
+                    "DEBUG",
+                    f"PreToolUse: {tool_name} filter={dt_ms}ms decision=allow_modified",
+                )
             allow_modified: HookJSONOutput = {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
@@ -349,6 +361,8 @@ def _build_tool_filter_hooks(
                 },
             }
             return allow_modified
+        if events and dt_ms > 0:
+            events.log_message("DEBUG", f"PreToolUse: {tool_name} filter={dt_ms}ms decision=allow")
         allow: HookJSONOutput = {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
@@ -375,6 +389,7 @@ def _build_post_tool_use_hook(
         _tool_use_id: str | None,
         _context: HookContext,
     ) -> HookJSONOutput:
+        t0 = time.time()
         tool_name: str = hook_input["tool_name"]  # type: ignore[typeddict-item]
         tool_input: dict[str, Any] = hook_input["tool_input"]  # type: ignore[typeddict-item]
         tool_response: Any = hook_input["tool_response"]  # type: ignore[typeddict-item]
@@ -387,6 +402,9 @@ def _build_post_tool_use_hook(
             except (TypeError, ValueError):
                 response_str = str(tool_response)
         events.tool_result(tool_name, tool_input, response_str)
+        dt_ms = int((time.time() - t0) * 1000)
+        if dt_ms > 0:
+            events.log_message("DEBUG", f"PostToolUse: {tool_name} hook={dt_ms}ms")
         return {"hookSpecificOutput": {"hookEventName": "PostToolUse"}}
 
     hook_cb: HookCallback = _hook
@@ -535,7 +553,7 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
 
     hooks: dict[str, list[HookMatcher]] = {}
     if config.can_use_tool is not None:
-        hooks.update(_build_tool_filter_hooks(config.can_use_tool))
+        hooks.update(_build_tool_filter_hooks(config.can_use_tool, config.events))
     hooks.update(_build_post_tool_use_hook(config.events))
     kwargs["hooks"] = hooks
 
@@ -546,7 +564,10 @@ async def _connect(config: AgentConfig) -> ClaudeSDKClient:
     client = ClaudeSDKClient(options=options)
 
     config.events.log_message("DEBUG", "Connecting to Claude Code...")
+    connect_start = time.time()
     await client.connect()
+    connect_ms = int((time.time() - connect_start) * 1000)
+    config.events.log_message("DEBUG", f"Connected to Claude Code ({connect_ms}ms)")
     return client
 
 
@@ -687,6 +708,27 @@ def _record_metrics(config: AgentConfig, model: str, metrics: QueryMetrics) -> N
         config.on_metrics_updated()
 
 
+@dataclass
+class _SessionTiming:
+    """Tracks per-turn timing state during a streaming session.
+
+    Used by _stream_response_tool_capture to produce per-turn summaries (F),
+    parallel batch logs (H), post-tool text metrics (I), and preceding text
+    for rejection events (J).
+    """
+
+    turns: list[dict[str, Any]] = field(default_factory=list)
+    last_event_time: float = 0.0
+    # Parallel batch tracking (H)
+    current_batch_tools: list[str] = field(default_factory=list)
+    batch_start: float = 0.0
+    # Post-tool text tracking (I)
+    last_tool_time: float = 0.0
+    post_tool_text_len: int = 0
+    post_tool_start: float = 0.0
+    has_seen_tool: bool = False
+
+
 async def _stream_response_tool_capture(
     client: ClaudeSDKClient,
     config: AgentConfig,
@@ -697,21 +739,61 @@ async def _stream_response_tool_capture(
 
     When the model calls the tool matching tool_name, its input dict is
     captured. Only the first invocation is captured (subsequent calls ignored).
+
+    Also tracks per-turn timing (F), parallel batch info (H), post-tool text (I),
+    and preceding text for rejected tool calls (J).
     """
     full_result = ""
     captured: dict[str, Any] | None = None
     metrics = QueryMetrics()
+    timing = _SessionTiming(last_event_time=time.time())
 
     await client.query(prompt)
 
     async for message in client.receive_response():
         if isinstance(message, AssistantMessage):
+            now = time.time()
+
+            # Finalize previous batch if there was one (H)
+            if timing.current_batch_tools:
+                batch_wall_ms = int((now - timing.batch_start) * 1000)
+                if len(timing.current_batch_tools) > 1:
+                    config.events.log_message(
+                        "INFO",
+                        f"Parallel batch: {len(timing.current_batch_tools)} tools "
+                        f"[{', '.join(timing.current_batch_tools)}] wall={batch_wall_ms}ms",
+                    )
+                timing.current_batch_tools = []
+
+            # Compute think time since last event (F)
+            think_ms = int((now - timing.last_event_time) * 1000)
+
+            # Count tool blocks in this message for batch detection (H)
+            tool_blocks_in_msg: list[str] = []
+
             for block in message.content:
                 if isinstance(block, TextBlock):
                     full_result += block.text
                     config.events.stream_text(block.text)
+                    # Track text for rejection context (J)
+                    config.events.set_last_text(block.text)
+                    # Track post-tool text (I)
+                    if timing.has_seen_tool:
+                        timing.post_tool_text_len += len(block.text)
+                        if timing.post_tool_start == 0.0:
+                            timing.post_tool_start = time.time()
                 elif isinstance(block, ToolUseBlock):
                     config.events.stream_tool_use(block.name, block.input, "running")
+                    # Reset post-tool text tracking (I) — new tool seen
+                    timing.post_tool_text_len = 0
+                    timing.post_tool_start = 0.0
+                    timing.has_seen_tool = True
+                    timing.last_tool_time = time.time()
+                    # Clear preceding text after tool use processed (J)
+                    config.events.set_last_text("")
+                    # Batch tracking (H)
+                    tool_blocks_in_msg.append(block.name)
+
                     if block.name == tool_name and captured is None:
                         # Unwrap {"input": {...}} or {"parameter": {...}} envelope if present
                         raw_input = block.input
@@ -727,8 +809,36 @@ async def _stream_response_tool_capture(
                         else:
                             captured = raw_input
 
+            # Record turn timing (F)
+            if tool_blocks_in_msg:
+                timing.turns.append(
+                    {
+                        "think_ms": think_ms,
+                        "tools": tool_blocks_in_msg,
+                    }
+                )
+                # Start batch timer (H)
+                timing.current_batch_tools = tool_blocks_in_msg
+                timing.batch_start = time.time()
+
+            timing.last_event_time = time.time()
+
         elif isinstance(message, ResultMessage):
             _accumulate_metrics(message, metrics)
+
+    # Emit per-turn summary (F)
+    if timing.turns:
+        parts = []
+        for t in timing.turns:
+            tools_str = "+".join(t["tools"])
+            parts.append(f"{tools_str}(think={t['think_ms']}ms)")
+        config.events.log_message("INFO", f"Turn timing: {', '.join(parts)}")
+
+    # Emit post-tool text metric (I)
+    if timing.post_tool_text_len > 0 and timing.post_tool_start > 0:
+        post_ms = int((time.time() - timing.post_tool_start) * 1000)
+        est_tokens = timing.post_tool_text_len // 4
+        config.events.log_message("INFO", f"Post-tool text: ~{est_tokens} tokens in {post_ms}ms")
 
     return full_result, captured, metrics
 

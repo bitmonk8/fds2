@@ -15,6 +15,7 @@ Workflow per query:
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from enum import IntFlag, auto
 from pathlib import Path
@@ -332,29 +333,52 @@ async def research_query(
     scope: ResearchScope,
 ) -> ResearchResult:
     """Answer an information need. Checks DocumentStore first, explores to fill gaps."""
-    # Step 1: Check existing knowledge
-    doc_results = await _query_document_store(context, emitter, question)
+    pipeline_start = time.time()
+    step = 0
+    step_timings: list[tuple[str, int]] = []
 
-    # Step 2: Identify gaps
+    def _step_start(name: str, model: str = "haiku") -> float:
+        nonlocal step
+        step += 1
+        emitter.step_started(step, name, model)
+        return time.time()
+
+    def _step_end(name: str, t0: float) -> None:
+        dt = int((time.time() - t0) * 1000)
+        emitter.step_completed(step, name, dt)
+        step_timings.append((name, dt))
+
+    # Step: Check existing knowledge
+    t0 = _step_start("docstore_query")
+    doc_results = await _query_document_store(context, emitter, question)
+    _step_end("docstore_query", t0)
+
+    # Step: Identify gaps
     scope_label = (
         "project"
         if scope == ResearchScope.PROJECT
         else ("web" if scope == ResearchScope.WEB else "project+web")
     )
+    t0 = _step_start("gap_analysis")
     gap_analysis = await _identify_gaps(context, emitter, doc_results, question, scope_label)
+    _step_end("gap_analysis", t0)
 
     gaps_filled = 0
     exploration_findings: list[Finding] = []
 
     if not gap_analysis.sufficient:
-        # Step 3: Fill gaps
+        # Fill gaps
         if ResearchScope.PROJECT in scope and gap_analysis.gaps:
             # Group gaps by source affinity before dispatch
             codebase_summary = context.document_store.get_codebase_summary() or ""
+            t0 = _step_start("gap_grouping")
             groups = await _group_gaps(
                 context, emitter, gap_analysis.gaps, codebase_summary, question
             )
+            _step_end("gap_grouping", t0)
+
             for i, group in enumerate(groups):
+                t0 = _step_start(f"exploration_{i}")
                 result = await _explore_project_gap_group(context, emitter, group, question)
                 emitter.log_message(
                     "INFO",
@@ -371,6 +395,7 @@ async def research_query(
                     await writer.record(combined, f"Research findings for: {question}")
 
                 gaps_filled += len(group.gaps)
+                _step_end(f"exploration_{i}", t0)
 
                 # Filter remaining groups against updated store
                 remaining = groups[i + 1 :]
@@ -380,7 +405,8 @@ async def research_query(
                     )
 
         if ResearchScope.WEB in scope:
-            for gap in gap_analysis.gaps:
+            for j, gap in enumerate(gap_analysis.gaps):
+                t0 = _step_start(f"web_search_{j}")
                 result = await _search_web_gap(context, emitter, gap, question)
                 emitter.log_message(
                     "INFO",
@@ -396,8 +422,9 @@ async def research_query(
                     await writer.record(combined, f"Web research for: {question}")
 
                 gaps_filled += 1
+                _step_end(f"web_search_{j}", t0)
 
-    # Step 4: Synthesize answer from accumulated knowledge (no-tools call).
+    # Synthesize answer from accumulated knowledge (no-tools call).
     # Pre-existing knowledge from docstore query + explorer findings cover
     # everything the old reader.query() re-read, without a redundant agent session.
     pre_existing = "\n\n".join(m.content for m in doc_results.matches if m.content)
@@ -427,6 +454,7 @@ Instructions:
 - Use only information from the sources above
 - If the information is insufficient, state what is missing"""
 
+    t0 = _step_start("synthesis")
     emitter.activity_update("Synthesizing final answer")
     synthesis = await agent_query(
         context,
@@ -435,6 +463,12 @@ Instructions:
         model="haiku",
         tools=Tools.NONE,
     )
+    _step_end("synthesis", t0)
+
+    # Pipeline summary (Proposal C)
+    total_ms = int((time.time() - pipeline_start) * 1000)
+    breakdown = " | ".join(f"{name}={ms}ms" for name, ms in step_timings)
+    emitter.log_message("INFO", f"Pipeline: total={total_ms}ms [{breakdown}]")
 
     return ResearchResult(
         answer=synthesis.answer,
@@ -704,9 +738,7 @@ async def _explore_project_gap(
     listing_complete = "<!-- listing: complete -->" in (codebase_summary or "")
     project_root = context.document_store.project_root
 
-    exploration_instructions = _build_exploration_instructions(
-        codebase_summary, project_root
-    )
+    exploration_instructions = _build_exploration_instructions(codebase_summary, project_root)
 
     scope_filter = _build_project_scope_filter(project_root, emitter)
     grep_filter = _build_grep_scope_filter(project_root, listing_complete, emitter)
@@ -770,9 +802,7 @@ async def _explore_project_gap_group(
     listing_complete = "<!-- listing: complete -->" in (codebase_summary or "")
     project_root = context.document_store.project_root
 
-    exploration_instructions = _build_exploration_instructions(
-        codebase_summary or "", project_root
-    )
+    exploration_instructions = _build_exploration_instructions(codebase_summary or "", project_root)
 
     scope_filter = _build_project_scope_filter(project_root, emitter)
     grep_filter = _build_grep_scope_filter(project_root, listing_complete, emitter)

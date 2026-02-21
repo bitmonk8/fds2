@@ -421,7 +421,7 @@ async def create_test_environment(
 
     from .agent import AgentConfigFactory, AgentContext, AgentEvents, AgentMetrics
     from .document_store import DocumentStore
-    from .event_emitter import SelfTestEmitter
+    from .event_emitter import CompositeEmitter, SelfTestEmitter
     from .git_utils import async_run_command
     from .state import (
         EpicState,
@@ -498,7 +498,14 @@ async def create_test_environment(
         branch="test-branch",
     )
 
-    emitter = SelfTestEmitter(str(log_path))
+    selftest_emitter = SelfTestEmitter(str(log_path))
+
+    # Add JSONL sidecar alongside the selftest log
+    jsonl_path = log_path.with_suffix(".jsonl")
+    from .jsonl_emitter import JsonlEmitter
+
+    jsonl_emitter = JsonlEmitter(jsonl_path)
+    emitter = CompositeEmitter([selftest_emitter, jsonl_emitter])
 
     # Connect emitter to receive agent events (tool calls, rejections, etc.)
     config_factory.events.set_receiver(emitter)
@@ -1877,7 +1884,7 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
 
     from .agent import AgentConfigFactory, AgentContext, AgentEvents, AgentMetrics
     from .document_store import DocumentStore
-    from .event_emitter import SelfTestEmitter
+    from .event_emitter import CompositeEmitter, SelfTestEmitter
     from .git_utils import async_run_command
     from .orchestrator import Orchestrator
     from .state import EpicState, TaskStatus
@@ -1958,8 +1965,12 @@ async def test_orchestration_simple(context: AgentContext) -> bool:
         requirements_path = temp_dir / ".epic" / "docs" / "REQUIREMENTS.md"
         requirements_text = requirements_path.read_text(encoding="utf-8")
 
-        # Create orchestrator with SelfTestEmitter
-        emitter = SelfTestEmitter(str(log_path))
+        # Create orchestrator with SelfTestEmitter + JSONL sidecar
+        from .jsonl_emitter import JsonlEmitter
+
+        selftest_emitter = SelfTestEmitter(str(log_path))
+        jsonl_emitter = JsonlEmitter(log_path.with_suffix(".jsonl"))
+        emitter = CompositeEmitter([selftest_emitter, jsonl_emitter])
         orchestrator = Orchestrator(
             project_root=temp_dir,
             user_input_fn=lambda _: "",  # No user input needed

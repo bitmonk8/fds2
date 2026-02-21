@@ -14,7 +14,7 @@ from textual.app import App, ComposeResult
 
 if TYPE_CHECKING:
     from ..agent import AgentContext
-    from ..logging_emitter import LoggingEmitter
+    from ..event_emitter import EventEmitter
     from ..state import EpicState
 from textual.binding import Binding
 from textual.containers import Horizontal
@@ -103,7 +103,7 @@ class EpicApp(App):
         task_id: str,
         state: EpicState,
         context: AgentContext,
-        log_emitter: LoggingEmitter,
+        log_emitter: EventEmitter,
         problem_description: str | None = None,
         is_resume: bool = False,
         requirements_doc_path: str | None = None,

@@ -16,6 +16,8 @@ from .events import (
     ReplanCompletedEvent,
     ReplanStartedEvent,
     StateHydrateEvent,
+    StepCompletedEvent,
+    StepStartedEvent,
     StreamTextEvent,
     StreamToolUseEvent,
     StructuredOutputEvent,
@@ -79,8 +81,10 @@ class LoggingEmitter(EventEmitter):
                 )
 
         elif isinstance(event, ClaudeStartedEvent):
+            est_tokens = event.prompt_chars // 4
             _write_to_log(
-                f"\n#### `{ts}` Claude invocation starting\n\n```\n{event.prompt}\n```\n\n"
+                f"\n#### `{ts}` Claude invocation starting (~{est_tokens} est tokens)"
+                f"\n\n```\n{event.prompt}\n```\n\n"
             )
 
         elif isinstance(event, ClaudeCompletedEvent):
@@ -171,6 +175,17 @@ class LoggingEmitter(EventEmitter):
             formatted = format_structured_output_markdown(event.output_type, event.data)
             _write_to_log(f"\n#### {event.output_type.title()} Output\n\n{formatted}\n")
 
+        elif isinstance(event, StepStartedEvent):
+            _write_to_log(
+                f"\n**STEP_START**: step={event.step} name={event.name!r} model={event.model}\n"
+            )
+
+        elif isinstance(event, StepCompletedEvent):
+            _write_to_log(
+                f"**STEP_END**: step={event.step} name={event.name!r} "
+                f"duration={event.duration_ms}ms\n\n"
+            )
+
         elif isinstance(event, StreamToolUseEvent):
             # Only log on "running" status to avoid duplicate entries (running + completed)
             if event.status == "running":
@@ -182,8 +197,14 @@ class LoggingEmitter(EventEmitter):
             _write_to_log(
                 f"\n**{ts} TOOL REJECTED**: {detail}\n"
                 f"- **Filter**: {event.filter_name}\n"
-                f"- **Reason**: {event.reason}\n\n"
+                f"- **Reason**: {event.reason}\n"
             )
+            if event.preceding_text:
+                preview = event.preceding_text[:200]
+                if len(event.preceding_text) > 200:
+                    preview += "..."
+                _write_to_log(f"- **LLM reasoning**: {preview}\n")
+            _write_to_log("\n")
 
         elif isinstance(event, StreamTextEvent):
             # Accumulate streamed text - written inline without timestamp
