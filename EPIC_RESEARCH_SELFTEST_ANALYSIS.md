@@ -14,7 +14,7 @@ A git repo with two files:
 1. `.epic/docs/REQUIREMENTS.md` — 3 lines: "Refactor the handle_error function to support error codes."
 2. `src/error_handler.py` — 13 lines: `AppError` exception class + `handle_error(error)` that logs via `logging`
 
-## Current Baseline (5 runs, 2026-02-19)
+## Pre-Proposal 1 Baseline (5 runs, 2026-02-19)
 
 All runs **PASS**, category=2. Logging improvements A–J now active (JSONL sidecar,
 per-turn timing, step boundary events, connected events, etc.).
@@ -153,6 +153,104 @@ Document naming remains non-deterministic across runs.
 | 3 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260219_133517.log` | `.jsonl` |
 | 4 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260219_133749.log` | `.jsonl` |
 | 5 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260219_134033.log` | `.jsonl` |
+
+---
+
+## Post-Proposal 1 (5 runs, 2026-02-21)
+
+Added "This tool call ends the session. Do not write anything after calling it."
+to the `submit_result` prompt (`agent.py:242`).
+
+All runs **PASS**, category=2.
+
+### Run Summary
+
+| | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Avg | Median | StdDev |
+|---|-------|-------|-------|-------|-------|-----|--------|--------|
+| Wall time (s) | 137 | 127 | 131 | 128 | 134 | 131 | 131 | 4 |
+| Tool calls | 33 | 34 | 38 | 35 | 39 | 36 | 35 | 3 |
+| Sessions | 12 | 12 | 12 | 12 | 12 | 12 | 12 | 0 |
+| Cost ($) | 0.30 | 0.30 | 0.31 | 0.29 | 0.30 | 0.30 | 0.30 | 0.01 |
+| Findings len | 1569 | 1758 | 1346 | 1648 | 2159 | 1696 | 1648 | 291 |
+
+**Wall time: 139s → 131s median (−5.7%), cost unchanged.**
+
+### Per-Step Timings (seconds)
+
+| # | Step | Model | R1 | R2 | R3 | R4 | R5 | Avg | Med |
+|---|------|-------|-----|-----|-----|-----|-----|-----|-----|
+| 1 | CODEBASE.md generation | Haiku | 4 | 4 | 3 | 3 | 4 | 3.4 | 4 |
+| 2 | Classify research needs | Opus | 8 | 8 | 8 | 5 | 8 | 7.5 | 8 |
+| 3 | Determine project info needs | Opus | 6 | 7 | 8 | 7 | 9 | 7.4 | 7 |
+| 4 | Doc store query (Read) | Haiku | 15 | 14 | 17 | 14 | 16 | 15.5 | 15 |
+| 5 | Assess findings sufficiency | Haiku | 7 | 5 | 5 | 6 | 6 | 6.0 | 6 |
+| 6 | Identify gaps | Haiku | 10 | 7 | 7 | 6 | 6 | 7.1 | 7 |
+| 7 | Gap grouping (source tags) | Haiku | 5 | 5 | 4 | 8 | 2 | 4.9 | 5 |
+| 8 | Explorer (sole explorer) | Haiku | 23 | 24 | 25 | 22 | 26 | 24.0 | 24 |
+| 9 | Write librarian (batch) | Haiku | 25 | 20 | 21 | 22 | 23 | 22.0 | 22 |
+| 10 | Changelog | Haiku | 2 | 2 | 2 | 3 | 2 | 2.2 | 2 |
+| 11 | Final synthesis (no-tools) | Haiku | 5 | 5 | 4 | 6 | 5 | 5.1 | 5 |
+| 12 | Selftest validation | Haiku | 11 | 8 | 10 | 11 | 14 | 10.9 | 11 |
+
+**Steps with largest improvement**: step 4 (−2.7s, −15%), step 11 (−1.4s, −21%),
+step 3 (−1.1s, −13%), step 7 (−1.1s, −19%).
+
+**Step 8 regressed**: +3.2s (+15%). Post-submit text was not the bottleneck in
+explorer — the pre-submit composition think time is the dominant cost. The model
+may now spend more time in composition since it "knows" submit_result is terminal.
+
+### Per-Step Costs
+
+| # | Step | R1 | R2 | R3 | R4 | R5 | Avg |
+|---|------|------|------|------|------|------|------|
+| 1 | CODEBASE.md generation | $0.010 | $0.017 | $0.010 | $0.008 | $0.010 | $0.011 |
+| 2 | Classify research needs | $0.054 | $0.052 | $0.045 | $0.049 | $0.054 | $0.051 |
+| 3 | Determine project info needs | $0.041 | $0.050 | $0.059 | $0.042 | $0.051 | $0.049 |
+| 4 | Doc store query (Read) | $0.033 | $0.028 | $0.034 | $0.025 | $0.038 | $0.032 |
+| 5 | Assess findings sufficiency | $0.020 | $0.021 | $0.013 | $0.013 | $0.022 | $0.018 |
+| 6 | Identify gaps | $0.022 | $0.019 | $0.012 | $0.012 | $0.013 | $0.016 |
+| 7 | Gap grouping (source tags) | $0.019 | $0.012 | $0.019 | $0.011 | $0.010 | $0.014 |
+| 8 | Explorer | $0.029 | $0.030 | $0.031 | $0.061 | $0.031 | $0.036 |
+| 9 | Write librarian (batch) | $0.031 | $0.031 | $0.031 | $0.031 | $0.031 | $0.031 |
+| 10 | Changelog | $0.009 | $0.009 | $0.009 | $0.009 | $0.007 | $0.008 |
+| 11 | Final synthesis (no-tools) | $0.014 | $0.013 | $0.013 | $0.012 | $0.014 | $0.013 |
+| 12 | Selftest validation | $0.020 | $0.017 | $0.030 | $0.020 | $0.025 | $0.022 |
+
+Run 4 step 8 is a cost outlier ($0.061 vs $0.029-0.031). Cause unknown.
+
+### Per-Step Connect Times
+
+Main session JSONL sidecars (`.epic/local/logs/*.jsonl`) are 0 bytes. This is not a
+regression — main session JSONLs were always empty during selftests because agent events
+flow through the test's isolated `AgentEvents` instance, not the main session's. The
+actual JSONL data is in `%TEMP%\epic_selftest_logs\task_research_cat2_*.jsonl` (populated
+correctly, ~138KB each).
+
+### Anomalies
+
+1. **Explorer step regressed** (+3.2s avg, +15%). The prompt change ("do not write
+   anything after calling submit_result") may cause the model to frontload more
+   reasoning before the tool call. Explorer's pre-submit think time was already the
+   dominant component (7.4s baseline avg). Needs per-turn timing from working JSONL
+   logs to confirm.
+
+2. **Run 5 gap grouping minimal output**: 2s duration with 122 output tokens (vs
+   398-478 in other runs). The model produced a terse response. No impact on
+   downstream quality (PASS).
+
+3. **Main session JSONL sidecars empty**: Expected behavior during selftests (events
+   flow through test's isolated `AgentEvents`, not main session's). Data is in temp
+   dir JSONL files.
+
+### Session Logs
+
+| Run | Log file | JSONL sidecar |
+|-----|----------|---------------|
+| 1 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260221_215510.log` | empty |
+| 2 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260221_215745.log` | empty |
+| 3 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260221_220007.log` | empty |
+| 4 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260221_220235.log` | empty |
+| 5 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260221_220501.log` | empty |
 
 ---
 
@@ -356,8 +454,10 @@ save ~11s per run.
 2. **Pre-submit composition time** (steps 8, 9): ~7s composing structured output.
    Not reducible without faster inference or smaller output models.
 
-3. **Post-submit final think** (all steps): ~3.5-4s wasted generation per session.
-   Directly measured at ~11s across these three steps.
+3. **Post-submit final think** (all steps): ~3.5-4s wasted generation per session
+   (baseline). Directly measured at ~11s across these three steps. Proposal 1
+   (prompt instruction) reduced this — overall wall time dropped 5.7% — but
+   per-step post-submit data is unavailable (JSONL sidecars empty in post-proposal-1 runs).
 
 4. **TOOL_REJECTED cycles** (step 8): 80% of runs have a root-scoped Grep rejection.
    Prompt instructs against this but Haiku doesn't reliably follow.
@@ -499,111 +599,39 @@ calls `cleanup_session_config_dir(session_dir)` in its finally block.
 
 ### 1. Eliminate post-submit waste (low effort, high value)
 
-Every tool-using session generates 3-4s of text after the final `submit_result` call.
-This text is never captured by the output model — pure waste. Measured at ~11s across
-steps 4, 8, 9 alone (~8% of wall time). Affects all sessions with tools, not just these
-three.
+**Status**: Implemented (2026-02-21). **Result**: 139s → 131s median (−5.7%), cost
+unchanged at $0.30.
 
-This is orthogonal to all other proposals and stacks with session merges.
+Every tool-using session generates text after the final `submit_result` call. This
+text is never captured — pure waste. Measured at ~11s across steps 4, 8, 9 in the
+baseline (~8% of wall time).
 
 #### Root cause
 
 After the model calls `submit_result`, the SDK executes the MCP tool handler (a no-op
 returning `{}`), sends the tool result back to Claude, and Claude generates a follow-up
-text response. The streaming loop in `_stream_response_tool_capture()` (agent.py:753-828)
-captures the submit_result input from `ToolUseBlock` but does not break — it continues
-consuming the entire stream including the wasted follow-up text.
+text response. The streaming loop continues consuming this wasted text.
 
-#### Key constraint: ResultMessage delivery
+#### Implementation: prompt instruction
 
-The SDK delivers `ResultMessage` (carrying cumulative session token/cost metrics) only
-at stream end, after all model generation completes. Breaking out of the stream loop
-(via `async for` + `break`, which calls `aclose()` on the iterator) kills the subprocess
-before `ResultMessage` is delivered, losing all cost metrics for that session.
+Added "This tool call ends the session. Do not write anything after calling it." to the
+`submit_result` prompt augmentation (`agent.py:242`). One line. The model reduces or
+eliminates post-submit generation.
 
-#### Implementation (two complementary changes)
+#### Why background draining is infeasible
 
-**A. Prompt: inform model that submit_result ends the session**
+Breaking out of the stream loop early (to return the captured result while draining the
+remainder in the background) would save the remaining ~1-2s per session. However, the
+SDK's `receive_response()` returns an `AsyncGenerator` backed by an anyio
+`MemoryObjectReceiveStream` inside a structured concurrency task group. There is no way
+to consume this stream outside its owning cancel scope:
 
-The model should know that calling `submit_result` (the structured output tool) is
-the final action in the session. This is correct behavior semantics — the session
-exists to produce structured output, and nothing meaningful happens after that call.
+- `asyncio.create_task()` escapes anyio's task group — triggers `CancelledError`
+- A separate thread cannot consume anyio streams (not thread-safe, loop-bound)
+- `run_coroutine_threadsafe()` runs on the same loop but outside the task group scope
 
-```python
-augmented = (
-    prompt + "\n\nIMPORTANT: After your analysis, you MUST call the "
-    f"`{_SUBMIT_TOOL_QUALIFIED}` tool with your result. "
-    "Include ALL required fields. Do NOT skip the tool call. "
-    "This tool call ends the session. Do not write anything after calling it."
-)
-```
-
-Effort: Trivial (1 line).
-Risk: None. Worst case: no change. Haiku has ~80% prompt compliance on similar
-instructions (see TOOL_REJECTED data for explorer root-scoped Grep).
-
-**B. Background drain after structured output capture**
-
-Once the structured output is captured from the `submit_result` `ToolUseBlock` in
-the streaming loop, break out of the blocking loop and return the captured result
-immediately — but keep the subprocess alive in a background task that drains the
-remaining stream to completion. This preserves `ResultMessage` delivery (and therefore
-cost metrics) while removing the post-submit wait from the critical path.
-
-```python
-# In _stream_response_tool_capture(), after capturing submit_result:
-if block.name == tool_name and captured is None:
-    captured = ...
-    break_after_message = True
-# After the for-block loop:
-if break_after_message:
-    # Spawn background task to drain remaining stream and collect ResultMessage
-    drain_task = asyncio.create_task(
-        self._drain_and_disconnect(stream, client, session_metrics, session_dir)
-    )
-    return captured, drain_task  # Pipeline proceeds immediately
-```
-
-The background drain task:
-1. Continues consuming the stream (3-4s of wasted model text)
-2. Receives `ResultMessage` with cumulative session metrics
-3. Calls `_accumulate_metrics` to record cost data
-4. Disconnects the client and cleans up the session config dir
-
-```python
-async def _drain_and_disconnect(self, stream, client, metrics, session_dir):
-    """Drain remaining stream in background to collect ResultMessage, then disconnect."""
-    try:
-        async for message in stream:
-            if isinstance(message, ResultMessage):
-                self._accumulate_metrics(message)
-    finally:
-        await client.disconnect()
-        if session_dir:
-            cleanup_session_config_dir(session_dir)
-```
-
-The caller (`_query_impl`) no longer needs to disconnect or clean up when a drain task
-is returned — ownership transfers to the background task. The pipeline's finally block
-only handles the non-drain case (errors, no-tool sessions).
-
-Concurrency safety:
-- Proposal 0 (per-session config dirs) is implemented — each session has an isolated
-  `CLAUDE_CONFIG_DIR`. No filesystem contention between the draining subprocess and
-  the next session's subprocess.
-- Fresh parallel `connect()` is verified working (2-client empirical test, ~2.5s wall).
-- The draining subprocess is past its last API call (post-submit text is locally
-  generated). It holds no locks that would block a new `connect()`.
-- Memory: ~50-100MB per draining subprocess for 3-4s overlap. Negligible.
-
-Effort: Low (~15-25 lines: drain helper, return type change, caller adjustment).
-Savings: ~3.5-4s per tool-using session, ~11s across steps 4+8+9 (~8% of wall time).
-Risk: Low. Drain failure means lost metrics for one session (~$0.001) — same as if
-we had disconnected immediately, but the common path preserves them.
-
-A and B are complementary: A reduces wasted generation (fewer tokens for the drain
-to consume), and B removes the wait from the critical path regardless of model
-compliance.
+The SDK would need to expose a detach/drain API or deliver `ResultMessage` metrics
+earlier. Neither exists today. The prompt instruction captures most of the benefit.
 
 ### 2. Pre-initialized agent pool (medium effort, high value — unblocked pending verification)
 

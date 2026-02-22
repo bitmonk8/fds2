@@ -238,7 +238,8 @@ async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
         augmented = (
             prompt + "\n\nIMPORTANT: After your analysis, you MUST call the "
             f"`{_SUBMIT_TOOL_QUALIFIED}` tool with your result. "
-            "Include ALL required fields. Do NOT skip the tool call."
+            "Include ALL required fields. Do NOT skip the tool call. "
+            "This tool call ends the session. Do not write anything after calling it."
         )
         result_text, captured, _ = await _execute_with_metrics_tool_capture(
             client, config, augmented, _SUBMIT_TOOL_QUALIFIED
