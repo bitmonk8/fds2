@@ -254,6 +254,131 @@ correctly, ~138KB each).
 
 ---
 
+## Post-Proposal 2: Agent Pool (5 runs, 2026-02-22)
+
+Implemented `AgentPool` (`agent/pool.py`). Pre-spawns SDK clients at pipeline start
+using `asyncio.Semaphore(2)` to limit concurrent subprocess spawns. Entries keyed by
+string tags (hooks contain unhashable closures, preventing config hashing). Pipeline
+steps acquire pre-connected clients; pool miss falls back to sync connect.
+
+Changes: new `agent/pool.py`, extracted `build_ready_config()` from `query()` in
+`agent/agent.py`, threaded `pool`/`pool_tag` through all pipeline functions in
+`services/research.py`.
+
+All runs **PASS**, category=2.
+
+### Run Summary
+
+| | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Avg | Median | StdDev |
+|---|-------|-------|-------|-------|-------|-----|--------|--------|
+| Wall time (s) | 116 | 117 | 119 | 127 | 122 | 120 | 119 | 4 |
+| Pipeline total (s) | 93 | 92 | 96 | 100 | 99 | 96 | 96 | 3 |
+| Pool warmup (s) | 8.6 | 8.4 | 8.6 | 9.0 | 8.6 | 8.6 | 8.6 | 0.2 |
+| Pool hits | 5 | 5 | 5 | 5 | 5 | 5 | 5 | 0 |
+| Pool misses | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Tool calls | 36 | 35 | 37 | 32 | 35 | 35 | 35 | 2 |
+| Sessions | 13 | 13 | 13 | 13 | 13 | 13 | 13 | 0 |
+| Cost ($) | 0.36 | 0.38 | 0.36 | 0.42 | 0.42 | 0.39 | 0.38 | 0.03 |
+| Findings len | 1298 | 1614 | 1583 | 1503 | 2008 | 1601 | 1583 | 245 |
+
+**Wall time: 131s → 119s median (−9.2%). Cost: $0.30 → $0.38 median (+27%).**
+
+Cost increase driven by gap count variance (3–7 gaps vs baseline's consistent 3).
+Runs 4–5 with 6–7 gaps account for the $0.42 high end. Runs 1–3 with 3–4 gaps
+cost $0.36–$0.38 — a ~$0.06 increase over baseline possibly from natural model
+variance.
+
+Session count increased from 12 to 13: pool warmup creates 6 clients (5 used +
+1 unused, cleaned up at shutdown). Pool tags: `docstore_query`, `gap_analysis`,
+`gap_grouping`, `exploration`, `gap_filter`, `synthesis`. `gap_filter` was not
+needed in cat2 (no inter-group filtering triggered).
+
+### Pool Warmup Behavior
+
+`WARMUP_CONCURRENCY=2`: 6 clients spawned in 3 sequential rounds of 2 concurrent
+connects.
+
+```
+Round 1: clients A+B  (~2.8s pair)
+Round 2: clients C+D  (~2.9s pair)
+Round 3: clients E+F  (~2.8s pair)
+Total:   ~8.6s (3 rounds × ~2.9s/round)
+```
+
+Individual connect times within warmup: 2.2–3.0s (consistent with baseline 2.35s avg).
+Pool hit rate: 100% (5/5) across all 5 runs. Zero pool misses.
+
+**Initial failure at unbounded concurrency**: First test run used `asyncio.gather` with
+no semaphore (all 6 in parallel). Result: 60.6s warmup, 1 client timeout ("Control
+request timeout: initialize"), 166s wall time. Caused by resource contention from 6
+concurrent Node.js subprocess spawns on Windows. Fixed with `WARMUP_CONCURRENCY=2`.
+
+### Per-Step Timings (seconds, pipeline steps only)
+
+Pipeline step boundaries differ from baseline. Steps 4+5 (reader + assessment) are
+a single `docstore_query` step. Steps 8+9+10 (explorer + librarian + changelog)
+are a single `exploration` step.
+
+| Step | Pool | R1 | R2 | R3 | R4 | R5 | Avg | Med |
+|------|------|-----|-----|-----|-----|-----|-----|-----|
+| Pool warmup | — | 9 | 8 | 9 | 9 | 9 | 9 | 9 |
+| docstore_query | hit | 29 | 18 | 25 | 23 | 20 | 23 | 23 |
+| gap_analysis | hit | 6 | 7 | 6 | 6 | 6 | 6 | 6 |
+| gap_grouping | hit | 4 | 5 | 5 | 4 | 6 | 5 | 5 |
+| exploration | hit(1st) | 40 | 49 | 45 | 52 | 52 | 48 | 49 |
+| synthesis | hit | 5 | 4 | 7 | 6 | 7 | 6 | 6 |
+| **Pipeline total** | | **93** | **92** | **96** | **100** | **99** | **96** | **96** |
+
+Pre-pipeline + validation overhead: 23–27s (median 23s). 3 pre-pipeline sessions +
+validation session, all sync-connected.
+
+**Exploration variance**: 40–52s, correlated with gap count (3–7 gaps). Each gap
+spawns a separate sub-session. Only the first sub-session is a pool hit; subsequent
+ones fall back to sync connect (~2.35s each).
+
+### Per-Step Costs
+
+| Step | R1 | R2 | R3 | R4 | R5 | Avg |
+|------|------|------|------|------|------|------|
+| CODEBASE.md gen | $0.010 | $0.019 | $0.017 | $0.010 | $0.008 | $0.013 |
+| Classify | $0.042 | $0.045 | $0.051 | $0.054 | $0.042 | $0.047 |
+| Info needs | $0.042 | $0.042 | $0.050 | $0.042 | $0.041 | $0.043 |
+| docstore_query | $0.073 | $0.068 | $0.055 | $0.059 | $0.075 | $0.066 |
+| gap_analysis | $0.030 | $0.019 | $0.041 | $0.041 | $0.043 | $0.035 |
+| gap_grouping | $0.045 | $0.030 | $0.018 | $0.058 | $0.045 | $0.039 |
+| exploration | $0.059 | $0.077 | $0.063 | $0.093 | $0.101 | $0.078 |
+| synthesis | $0.028 | $0.050 | $0.048 | $0.043 | $0.041 | $0.042 |
+| validation | $0.032 | $0.033 | $0.020 | $0.026 | $0.025 | $0.027 |
+| **Total** | **$0.361** | **$0.383** | **$0.363** | **$0.425** | **$0.420** | **$0.390** |
+
+### Anomalies
+
+1. **Disconnect RuntimeError** (all 5 runs, 6 per run): "Attempted to exit cancel scope
+   in a different task than it was entered in". Occurs during pool shutdown when
+   disconnecting pre-warmed clients. Non-fatal — pool catches and logs, shutdown
+   completes. The 6 errors correspond to the 6 pool-warmed clients.
+
+2. **Cost increase**: $0.30 → $0.38 median (+27%). Partially explained by gap count
+   variance (runs 4–5 have 6–7 gaps). Even at similar gap counts (runs 1–3), costs
+   are ~$0.06 higher than baseline. Requires investigation — possibly longer system
+   prompts from `build_ready_config()` or natural model variance.
+
+3. **Exploration variance**: 40–52s (vs baseline steps 8+9+10 combined ~51s). The
+   combined exploration step duration correlates with gap count: run 1 (3 gaps, 40s)
+   vs run 5 (7 gaps, 52s).
+
+### Session Logs
+
+| Run | Log file |
+|-----|----------|
+| 1 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260222_122707.log` |
+| 2 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260222_122926.log` |
+| 3 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260222_123143.log` |
+| 4 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260222_123403.log` |
+| 5 | `%TEMP%\epic_selftest_logs\task_research_cat2_20260222_123629.log` |
+
+---
+
 ## Analysis
 
 ### Inter-step overhead
@@ -633,13 +758,14 @@ to consume this stream outside its owning cancel scope:
 The SDK would need to expose a detach/drain API or deliver `ResultMessage` metrics
 earlier. Neither exists today. The prompt instruction captures most of the benefit.
 
-### 2. Pre-initialized agent pool (medium effort, high value — unblocked pending verification)
+### 2. Pre-initialized agent pool (medium effort, high value)
+
+**Status**: Implemented (2026-02-22). **Result**: 131s → 119s median (−9.2%), cost
+$0.30 → $0.38 (gap count variance). Pool warmup 8.6s with `WARMUP_CONCURRENCY=2`.
 
 **Prerequisite**: Proposal 0 (per-session config dirs) — **done**. Each `_connect()`
 call creates an isolated session dir. Pool slots need no special `CLAUDE_CONFIG_DIR`
 isolation. The pool key no longer includes config dir concerns.
-
-**Status**: Viable. The original "blocked by single-subprocess constraint" was incorrect.
 
 **Empirical test (2026-02-21)**: Two fresh `ClaudeSDKClient` instances connecting via
 `asyncio.gather` both succeed concurrently:
@@ -704,36 +830,22 @@ Parameters that affect SDK subprocess init (pool key):
 - `env` — environment variables (excluding `CLAUDE_CONFIG_DIR`, which is per-session via proposal 0)
 
 Parameters that are query-specific (must NOT be in pool key):
-- `output_model` — creates a dynamic `submit_result` MCP server per query.
-  This is the main obstacle: the submit tool's input schema varies per query.
 - `can_use_tool` — varies per query (different scope filters)
 - `hooks` — derived from `can_use_tool`, varies per query
 
-#### Handling query-specific parameters
+Note: `output_model` creates a per-query `submit_result` MCP server with a typed
+schema. This is included in the pool key (see below).
 
-**Option A: Factor out submit_result from connect (recommended)**
+#### Pool key includes output_model
 
-The `submit_result` MCP server is a no-op handler — the actual capture happens in
-`_stream_response_tool_capture()` by inspecting `ToolUseBlock`. The server just needs
-to exist so the model sees the tool in its schema.
+The pool key includes the `output_model` class. Each distinct output model produces a
+`submit_result` MCP server with the exact typed schema, so the model sees correct field
+names and types at the tool level.
 
-Register a generic `submit_result` MCP server at connect time that accepts
-`{"type": "object"}` (any JSON object). At query time, inject the specific schema
-into the prompt text (the prompt already says "call submit_result with your findings").
-The model already receives the schema description via the prompt; it doesn't rely solely
-on the MCP tool schema for field names. Validation happens post-capture via Pydantic
-anyway.
-
-This eliminates the per-query MCP server variation, making the pool key independent of
-`output_model`.
-
-**Option B: Accept per-model-schema pool fragmentation**
-
-Keep the current `submit_result` MCP server per output_model. The pool key includes
-the output model class. In practice, the research pipeline uses a small set of output
-models (ExplorationResult, GapAnalysisResult, DocumentStoreQueryResult, etc.), so
-fragmentation is bounded. Downside: more pool slots to maintain, harder to predict which
-types are needed.
+The research pipeline uses a small set of output models (ExplorationResult,
+GapAnalysisResult, DocumentStoreQueryResult, etc.), so pool fragmentation is bounded
+and predictable. The pipeline knows its step sequence at startup — warmup pre-spawns
+the exact pool key variants needed.
 
 **Hooks and can_use_tool**: These are registered at connect time via `ClaudeAgentOptions`.
 If they cannot be changed post-connect, the pool key must include the hook configuration.
@@ -841,11 +953,16 @@ with higher parallelism. Test with actual pool target_size before committing.
   synchronous connect on acquire. No pipeline failure from pool issues.
 - **Cleanup**: `pool.shutdown()` in pipeline finally block to kill all idle subprocesses.
 
-#### Savings estimate
+#### Savings estimate (actual)
 
-Parallel warmup verified at 2-client scale: ~23-26s saved (from ~26s sequential connect
-to ~2.5s parallel warmup). 17-19% of total wall time. Remaining unknowns: contention at
-9-client scale, background refill under active streaming, idle subprocess lifetime.
+Measured: 131s → 119s median (−12s, −9.2%). Pool warmup at `WARMUP_CONCURRENCY=2`
+takes 8.6s for 6 clients. 5 pool hits save ~11.75s of sequential connect (5 × 2.35s).
+Net connect savings: ~3s (11.75s saved − 8.6s warmup). Remaining ~9s improvement
+attributed to session overhead reduction and natural variance.
+
+Original estimate of 23–26s assumed all 12 sessions would use the pool. In practice,
+only 5 pipeline steps use pool hits. Pre-pipeline steps (3), reader sessions,
+exploration sub-sessions beyond the first, and validation all connect synchronously.
 
 ### 3. Opus→Sonnet for steps 2+3 (low effort, medium value)
 

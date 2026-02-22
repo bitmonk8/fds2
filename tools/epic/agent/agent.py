@@ -46,6 +46,7 @@ from .command_filter import filter_command
 from .config import AgentConfig
 from .config_dir import cleanup_session_config_dir, create_session_config_dir
 from .context import AgentContext
+from .pool import AgentPool
 from .rate_limit import query_with_rate_limit_handling
 from .tools import (
     DOCUMENT_READ_SECTION_TOOL,
@@ -111,11 +112,10 @@ _SUBMIT_TOOL_NAME = "submit_result"
 _SUBMIT_TOOL_QUALIFIED = f"mcp__{_SUBMIT_SERVER_NAME}__{_SUBMIT_TOOL_NAME}"
 
 
-async def query(
+def build_ready_config(
     context: AgentContext,
-    prompt: str,
     *,
-    output_model: type[T],
+    output_model: type[BaseModel],
     model: str,
     permission_mode: str | None = None,
     tools: Tools = Tools.NONE,
@@ -126,46 +126,13 @@ async def query(
     cwd: Path | None = None,
     system_prompt_append: str | None = None,
     system_prompt_custom: str | None = None,
-) -> T:
-    """Send a one-shot query and receive a validated Pydantic model instance.
+) -> AgentConfig:
+    """Build a fully-configured AgentConfig ready for _connect().
 
-    Uses tool capture: the primary model receives a submit_result tool
-    whose input schema matches the output model. The model calls this
-    tool directly, providing structured data without a separate extraction
-    step (S3). The raw response is validated against the Pydantic model
-    before returning.
-
-    Args:
-        context: Agent context with config_factory and document_store
-        prompt: The message to send to Claude
-        output_model: Pydantic model class for structured output (required).
-        model: Model to use. Accepts shorthand ("sonnet", "opus", "haiku")
-               or full model ID.
-        permission_mode: Override permission mode
-        tools: Tool access flags (default: NONE — no tools).
-               MCP servers are auto-configured based on flags (e.g., WEB adds Perplexity).
-        doc_scope: Document access scope from context manager. DocumentStoreReader
-               adds search tool only. DocumentStoreWriter adds both search and record.
-        can_use_tool: Custom tool filter callback. Composed with other filters.
-        block_epic_folder: When True (default), deny Read/Write/Edit on .epic/
-               paths (except .epic/local/). DocumentStore passes False and provides
-               its own scoped filter.
-        exclude_builtins: Built-in tool names to remove from the resolved tools list.
-               Used to exclude individual tools from a Tools flag group (e.g.,
-               frozenset({"Glob"}) removes Glob from READ).
-        cwd: Override working directory (defaults to project_root).
-        system_prompt_append: Text appended to the preset system prompt.
-        system_prompt_custom: Full custom system prompt replacing the preset.
-               Avoids gitStatus injection. When set, system_prompt_append is ignored.
-
-    Returns:
-        Validated Pydantic model instance
-
-    Raises:
-        ValueError: If no output_model configured
-        ValidationError: If response doesn't match the model schema
-        RuntimeError: If tool capture and fallback both fail
-        AgentFatalError: On fatal errors
+    Same config-building logic as query() — creates the config via the
+    factory, composes tool filters into can_use_tool, and applies overrides.
+    Used by query() and by pool warmup (which needs configs before prompts
+    are available).
     """
     config = context.config_factory.create_config(
         output_model=output_model,
@@ -219,21 +186,112 @@ async def query(
     if overrides:
         config = config.with_overrides(**overrides)
 
-    raw = await _query_impl(config, prompt)
+    return config
+
+
+async def query(
+    context: AgentContext,
+    prompt: str,
+    *,
+    output_model: type[T],
+    model: str,
+    permission_mode: str | None = None,
+    tools: Tools = Tools.NONE,
+    doc_scope: DocumentScope | None = None,
+    can_use_tool: _ToolFilterCallback | None = None,
+    block_epic_folder: bool = True,
+    exclude_builtins: frozenset[str] | None = None,
+    cwd: Path | None = None,
+    system_prompt_append: str | None = None,
+    system_prompt_custom: str | None = None,
+    pool: AgentPool | None = None,
+    pool_tag: str | None = None,
+) -> T:
+    """Send a one-shot query and receive a validated Pydantic model instance.
+
+    Uses tool capture: the primary model receives a submit_result tool
+    whose input schema matches the output model. The model calls this
+    tool directly, providing structured data without a separate extraction
+    step (S3). The raw response is validated against the Pydantic model
+    before returning.
+
+    Args:
+        context: Agent context with config_factory and document_store
+        prompt: The message to send to Claude
+        output_model: Pydantic model class for structured output (required).
+        model: Model to use. Accepts shorthand ("sonnet", "opus", "haiku")
+               or full model ID.
+        permission_mode: Override permission mode
+        tools: Tool access flags (default: NONE — no tools).
+               MCP servers are auto-configured based on flags (e.g., WEB adds Perplexity).
+        doc_scope: Document access scope from context manager. DocumentStoreReader
+               adds search tool only. DocumentStoreWriter adds both search and record.
+        can_use_tool: Custom tool filter callback. Composed with other filters.
+        block_epic_folder: When True (default), deny Read/Write/Edit on .epic/
+               paths (except .epic/local/). DocumentStore passes False and provides
+               its own scoped filter.
+        exclude_builtins: Built-in tool names to remove from the resolved tools list.
+               Used to exclude individual tools from a Tools flag group (e.g.,
+               frozenset({"Glob"}) removes Glob from READ).
+        cwd: Override working directory (defaults to project_root).
+        system_prompt_append: Text appended to the preset system prompt.
+        system_prompt_custom: Full custom system prompt replacing the preset.
+               Avoids gitStatus injection. When set, system_prompt_append is ignored.
+        pool: Optional AgentPool for pre-spawned connections.
+        pool_tag: Tag to acquire from pool. Required when pool is set.
+
+    Returns:
+        Validated Pydantic model instance
+
+    Raises:
+        ValueError: If no output_model configured
+        ValidationError: If response doesn't match the model schema
+        RuntimeError: If tool capture and fallback both fail
+        AgentFatalError: On fatal errors
+    """
+    config = build_ready_config(
+        context,
+        output_model=output_model,
+        model=model,
+        permission_mode=permission_mode,
+        tools=tools,
+        doc_scope=doc_scope,
+        can_use_tool=can_use_tool,
+        block_epic_folder=block_epic_folder,
+        exclude_builtins=exclude_builtins,
+        cwd=cwd,
+        system_prompt_append=system_prompt_append,
+        system_prompt_custom=system_prompt_custom,
+    )
+
+    raw = await _query_impl(config, prompt, pool=pool, pool_tag=pool_tag)
     return output_model.model_validate(raw)
 
 
-async def _query_impl(config: AgentConfig, prompt: str) -> dict[str, Any]:
+async def _query_impl(
+    config: AgentConfig,
+    prompt: str,
+    *,
+    pool: AgentPool | None = None,
+    pool_tag: str | None = None,
+) -> dict[str, Any]:
     """Execute a query using tool capture: primary model calls submit_result directly.
 
     The primary model receives a custom submit_result tool whose input schema
     matches the required output format. The model calls this tool as part of
     its response, eliminating a separate extraction step.
+
+    When pool and pool_tag are provided, acquires a pre-spawned client from
+    the pool instead of calling _connect(). Falls back to sync connect on
+    pool miss.
     """
     if not config.output_model:
         raise ValueError("Agent requires output_model. All agents use structured output.")
 
-    client, session_dir = await _connect(config)
+    if pool is not None and pool_tag is not None:
+        client, session_dir = await pool.acquire(pool_tag, fallback_config=config)
+    else:
+        client, session_dir = await _connect(config)
     try:
         augmented = (
             prompt + "\n\nIMPORTANT: After your analysis, you MUST call the "
