@@ -117,7 +117,9 @@ class VerifyTask(BaseTask):
         project_results = await self._run_project_verification()
 
         # Step 2: Verify task-specific criteria via agent
-        criteria_results = await self._verify_criteria(requirements, visible_context)
+        criteria_results = await self._verify_criteria(
+            requirements, visible_context, project_results
+        )
 
         # Combine results
         all_checks = project_results["checks"] + criteria_results["checks"]
@@ -282,7 +284,10 @@ class VerifyTask(BaseTask):
         return {"checks": checks, "passed": passed, "failed": failed}
 
     async def _verify_criteria(
-        self, requirements: str, visible_context: str
+        self,
+        requirements: str,
+        visible_context: str,
+        project_results: dict[str, list[str]],
     ) -> dict[str, list[str]]:
         """Verify task-specific criteria using agent.
 
@@ -299,6 +304,13 @@ class VerifyTask(BaseTask):
             else "(verify conditions from task description)"
         )
 
+        # Format project test results for the agent
+        project_test_lines: list[str] = []
+        for label in ("passed", "failed"):
+            for entry in project_results.get(label, []):
+                project_test_lines.append(f"  {entry}")
+        project_test_output = "\n".join(project_test_lines) if project_test_lines else "(none)"
+
         # Get branch cleanliness report (mechanical work done by epic)
         branch_report = await self._get_branch_cleanliness_report()
 
@@ -314,15 +326,20 @@ REQUIREMENTS DOCUMENT:
 {requirements}
 {docs_section}
 
+ORCHESTRATOR TEST RESULTS (already executed — do not re-run):
+{project_test_output}
+
 INSTRUCTIONS:
 1. For each verification criterion, check whether it is satisfied
 2. Use available tools to verify:
    - Read files to check their contents
    - Grep to search for patterns
    - Bash to run commands and check outputs
-3. Be specific and provide evidence for each check
-4. A check passes ONLY if you can cite concrete evidence
-5. "I believe" or "should work" is NOT evidence - only concrete verification counts
+3. The orchestrator has already run project tests (see above). Cite those results
+   as evidence — do not re-run build, lint, or test commands.
+4. Be specific and provide evidence for each check
+5. A check passes ONLY if you can cite concrete evidence
+6. "I believe" or "should work" is NOT evidence - only concrete verification counts
 
 For each criterion, determine:
 - What specific evidence proves it is satisfied or not

@@ -31,8 +31,7 @@ from .tools import Tools
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from claude_agent_sdk import ClaudeSDKClient
-
+    from .agent import ManagedClient
     from .config import AgentConfig
 
 # Hardcoded constants — deliberately longer than connection-error retries
@@ -100,7 +99,7 @@ async def _has_local_changes(project_root: Path) -> bool:
 
 
 async def query_with_rate_limit_handling(
-    client: ClaudeSDKClient,
+    client: ManagedClient,
     config: AgentConfig,
     prompt: str,
     tool_name: str,

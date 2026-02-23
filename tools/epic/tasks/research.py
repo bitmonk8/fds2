@@ -77,7 +77,7 @@ class ResearchTask(BaseTask):
 
             # Step 1: Classify research needs (Opus)
             self._start_phase(0)
-            classification = await self._classify(requirements, scope)
+            classification = await self._classify(scope)
             self._complete_phase(0, success=True)
 
             self.emitter.log_message(
@@ -127,18 +127,15 @@ class ResearchTask(BaseTask):
 
     # --- Step 1: Classification ---
 
-    async def _classify(self, requirements: str, scope: str) -> ClassificationResult:
+    async def _classify(self, scope: str) -> ClassificationResult:
         """Classify research needs into one of four categories (Opus)."""
         self.emitter.activity_update("Classifying research needs")
 
         prompt = f"""Classify this research task into one of four categories based on what
 information sources are needed to answer the RESEARCH SCOPE below.
 
-RESEARCH SCOPE (classify based on this):
+RESEARCH SCOPE:
 {scope}
-
-BACKGROUND CONTEXT (for reference only — do not classify based on this):
-{requirements}
 
 CATEGORIES:
 1. NO RESEARCH NEEDED — A sufficiently advanced model can accomplish this task using

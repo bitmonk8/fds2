@@ -27,14 +27,14 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from claude_agent_sdk import ClaudeSDKClient
-
 if TYPE_CHECKING:
+    from .agent import ManagedClient
     from .config import AgentConfig
     from .events import AgentEvents
 
-# Type alias for pool entries
-_PoolEntry = tuple[ClaudeSDKClient, Path | None]
+# Type alias for pool entries — ManagedClient wraps ClaudeSDKClient
+# so connect/disconnect always run in the same async task.
+_PoolEntry = tuple["ManagedClient", Path | None]
 
 
 class AgentPool:
@@ -138,7 +138,7 @@ class AgentPool:
         if not all_entries:
             return
 
-        async def _cleanup(client: ClaudeSDKClient, session_dir: Path | None) -> None:
+        for client, session_dir in all_entries:
             try:
                 await client.disconnect()
             except BaseException as e:
@@ -147,9 +147,4 @@ class AgentPool:
                 )
             if session_dir is not None:
                 cleanup_session_config_dir(session_dir)
-
-        await asyncio.gather(
-            *[_cleanup(c, sd) for c, sd in all_entries],
-            return_exceptions=True,
-        )
         self._events.log_message("DEBUG", f"Pool shutdown: cleaned up {len(all_entries)} clients")

@@ -12,6 +12,7 @@ Single entry point:
 """
 
 import asyncio
+import contextlib
 import json
 import time
 import traceback
@@ -134,6 +135,28 @@ def build_ready_config(
     Used by query() and by pool warmup (which needs configs before prompts
     are available).
     """
+    # Auto-apply codebase summary scoping to READ queries.
+    # When the codebase listing is complete, agents don't need Glob (the summary
+    # lists every file) and root-scoped Greps are denied (agents must target
+    # specific files or subdirectories).  The codebase summary is injected via
+    # system_prompt_append so agents know the project structure.
+    # Callers using system_prompt_custom (e.g. research explorers) already handle
+    # their own summary injection and are unaffected.
+    _listing_complete = False
+    if tools & Tools.READ:
+        _cs = context.document_store.get_codebase_summary()
+        if _cs:
+            _listing_complete = "<!-- listing: complete -->" in _cs
+            # Inject codebase summary when no custom system prompt overrides it
+            if not system_prompt_custom:
+                _cs_section = f"\nCODEBASE OVERVIEW:\n{_cs}\n"
+                if system_prompt_append:
+                    system_prompt_append = system_prompt_append + _cs_section
+                else:
+                    system_prompt_append = _cs_section
+            if _listing_complete:
+                exclude_builtins = (exclude_builtins or frozenset()) | frozenset({"Glob"})
+
     config = context.config_factory.create_config(
         output_model=output_model,
         model=model,
@@ -178,6 +201,30 @@ def build_ready_config(
     if config.tools & Tools.BASH:
         filters.append(_make_command_filter(context))
 
+    # Deny root-scoped Greps when the codebase listing is complete.
+    # Agents should target specific files/subdirectories, not scan the whole project.
+    if _listing_complete:
+        root_str = str(config.project_root.resolve())
+
+        async def _grep_root_backstop(
+            tool_name: str, tool_input: dict[str, Any], _context: Any
+        ) -> PermissionResultAllow | PermissionResultDeny:
+            if tool_name != "Grep":
+                return PermissionResultAllow()
+            path = tool_input.get("path", "")
+            is_root_scoped = not path or str(Path(path).resolve()) == root_str
+            if is_root_scoped:
+                reason = (
+                    "The codebase listing is complete — "
+                    "Grep must target a specific file or subdirectory, "
+                    "not the project root."
+                )
+                config.events.tool_rejected(tool_name, tool_input, reason, "grep_scope")
+                return PermissionResultDeny(message=reason)
+            return PermissionResultAllow()
+
+        filters.append(_grep_root_backstop)
+
     overrides: dict[str, Any] = {}
     if filters:
         overrides["can_use_tool"] = _compose_filters(*filters)
@@ -204,7 +251,6 @@ async def query(
     cwd: Path | None = None,
     system_prompt_append: str | None = None,
     system_prompt_custom: str | None = None,
-    pool: AgentPool | None = None,
     pool_tag: str | None = None,
 ) -> T:
     """Send a one-shot query and receive a validated Pydantic model instance.
@@ -237,8 +283,8 @@ async def query(
         system_prompt_append: Text appended to the preset system prompt.
         system_prompt_custom: Full custom system prompt replacing the preset.
                Avoids gitStatus injection. When set, system_prompt_append is ignored.
-        pool: Optional AgentPool for pre-spawned connections.
-        pool_tag: Tag to acquire from pool. Required when pool is set.
+        pool_tag: Tag to acquire pre-warmed client from context.pool.
+               Only needed for research pipeline steps with pre-warmed pools.
 
     Returns:
         Validated Pydantic model instance
@@ -264,7 +310,7 @@ async def query(
         system_prompt_custom=system_prompt_custom,
     )
 
-    raw = await _query_impl(config, prompt, pool=pool, pool_tag=pool_tag)
+    raw = await _query_impl(config, prompt, pool=context.pool, pool_tag=pool_tag)
     return output_model.model_validate(raw)
 
 
@@ -272,7 +318,7 @@ async def _query_impl(
     config: AgentConfig,
     prompt: str,
     *,
-    pool: AgentPool | None = None,
+    pool: AgentPool,
     pool_tag: str | None = None,
 ) -> dict[str, Any]:
     """Execute a query using tool capture: primary model calls submit_result directly.
@@ -281,14 +327,14 @@ async def _query_impl(
     matches the required output format. The model calls this tool as part of
     its response, eliminating a separate extraction step.
 
-    When pool and pool_tag are provided, acquires a pre-spawned client from
-    the pool instead of calling _connect(). Falls back to sync connect on
-    pool miss.
+    When pool_tag is set, acquires a pre-spawned client from the pool.
+    Falls back to _connect() on pool miss. When pool_tag is None, connects
+    directly (bypasses pool).
     """
     if not config.output_model:
         raise ValueError("Agent requires output_model. All agents use structured output.")
 
-    if pool is not None and pool_tag is not None:
+    if pool_tag is not None:
         client, session_dir = await pool.acquire(pool_tag, fallback_config=config)
     else:
         client, session_dir = await _connect(config)
@@ -473,7 +519,60 @@ def _build_post_tool_use_hook(
     return {"PostToolUse": [HookMatcher(matcher=None, hooks=[hook_cb])]}
 
 
-async def _connect(config: AgentConfig) -> tuple[ClaudeSDKClient, Path | None]:
+class ManagedClient:
+    """Wraps ClaudeSDKClient so connect/disconnect run in one owner task.
+
+    The SDK's anyio cancel scopes bind to the task that calls connect().
+    If disconnect() runs in a different task, anyio raises RuntimeError.
+    This wrapper spawns a dedicated owner task that holds the cancel scope
+    open for the client's entire lifetime. Other tasks interact with the
+    client normally (query, streaming) — only connect/disconnect are
+    task-sensitive.
+
+    C++ analogy: shared_ptr where the destructor is guaranteed to run on
+    the thread that called the constructor.
+    """
+
+    def __init__(self, client: ClaudeSDKClient) -> None:
+        self._client = client
+        self._stop = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self._ready = asyncio.Event()
+        self._error: BaseException | None = None
+
+    async def connect(self) -> None:
+        """Spawn owner task that calls real connect(). Returns when ready."""
+        self._task = asyncio.create_task(self._owner())
+        await self._ready.wait()
+        if self._error:
+            raise self._error
+
+    async def _owner(self) -> None:
+        """Single task that owns the entire cancel scope lifetime."""
+        try:
+            await self._client.connect()
+            self._ready.set()
+            await self._stop.wait()
+        except BaseException as e:
+            self._error = e
+            self._ready.set()
+        finally:
+            # Best-effort disconnect; timeout avoids hang (SDK issue #378)
+            with contextlib.suppress(asyncio.TimeoutError, BaseException):
+                await asyncio.wait_for(self._client.disconnect(), timeout=10.0)
+
+    async def disconnect(self) -> None:
+        """Signal owner task to exit, wait for it to finish."""
+        self._stop.set()
+        if self._task:
+            await self._task
+
+    def __getattr__(self, name: str) -> Any:
+        """Proxy all other attributes to the underlying SDK client."""
+        return getattr(self._client, name)
+
+
+async def _connect(config: AgentConfig) -> tuple[ManagedClient, Path | None]:
     """Create and connect a ClaudeSDKClient from config.
 
     Returns:
@@ -635,7 +734,8 @@ async def _connect(config: AgentConfig) -> tuple[ClaudeSDKClient, Path | None]:
         kwargs["env"] = env
 
     options = ClaudeAgentOptions(**kwargs)
-    client = ClaudeSDKClient(options=options)
+    raw = ClaudeSDKClient(options=options)
+    client = ManagedClient(raw)
 
     config.events.log_message("DEBUG", "Connecting to Claude Code...")
     connect_start = time.time()
@@ -645,8 +745,8 @@ async def _connect(config: AgentConfig) -> tuple[ClaudeSDKClient, Path | None]:
     return client, session_dir
 
 
-async def _disconnect(config: AgentConfig, client: ClaudeSDKClient) -> None:
-    """Disconnect a ClaudeSDKClient."""
+async def _disconnect(config: AgentConfig, client: ManagedClient) -> None:
+    """Disconnect a ManagedClient (signals owner task to exit)."""
     config.events.log_message("DEBUG", "Disconnecting from Claude Code...")
     await client.disconnect()
 
@@ -676,7 +776,7 @@ def _create_submit_tool_server(model_cls: type[BaseModel]) -> Any:
 
 
 async def _execute_with_metrics_tool_capture(
-    client: ClaudeSDKClient,
+    client: ManagedClient,
     config: AgentConfig,
     prompt: str,
     tool_name: str,
@@ -804,7 +904,7 @@ class _SessionTiming:
 
 
 async def _stream_response_tool_capture(
-    client: ClaudeSDKClient,
+    client: ManagedClient,
     config: AgentConfig,
     prompt: str,
     tool_name: str,

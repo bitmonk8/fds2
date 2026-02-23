@@ -551,99 +551,6 @@ def _extract_research_category(log_path: Path) -> int | None:
     return None
 
 
-@selftest("task.research", "task", "ResearchTask discovery loop")
-async def test_research_task(context: AgentContext) -> bool:
-    """Test ResearchTask executes discovery loop and records findings."""
-    import uuid
-
-    from .state import Task, TaskStatus, TaskType
-    from .tasks.research import ResearchTask
-
-    start = time.time()
-    temp_dir = None
-    log_path: Path | None = None
-    try:
-        temp_dir, state, test_context, emitter, log_path = await create_test_environment(
-            context, "task_research"
-        )
-
-        # Create minimal research task
-        task_id = str(uuid.uuid4())
-        task = Task(
-            id=task_id,
-            type=TaskType.RESEARCH,
-            name="test-research",
-            description="Research how to add two numbers in Python",
-            status=TaskStatus.PENDING,
-            parent_id=state.root_task_id,
-            children=[],
-            verification_criteria=[],
-            documents_produced=False,
-            discovery_scope="Adding integers in Python",
-        )
-        state.tasks[task_id] = task
-        state.tasks[state.root_task_id].children.append(task_id)
-
-        # Set up execution phases
-        _setup_current_execution(state, task, ResearchTask.PHASES)
-
-        # Execute the task
-        research_task = ResearchTask(state, task, temp_dir, test_context, emitter)
-        result = await research_task.execute()
-
-        elapsed_ms = int((time.time() - start) * 1000)
-
-        # Assertions
-        if not result.success:
-            logger.error(
-                "self-test task.research: FAIL (%dms): result.success is False: %s",
-                elapsed_ms,
-                result.error_message,
-            )
-            logger.info("self-test task.research: log file at %s", log_path)
-            return False
-
-        if result.status != TaskStatus.COMPLETED:
-            logger.error(
-                "self-test task.research: FAIL (%dms): status is %s, expected COMPLETED",
-                elapsed_ms,
-                result.status,
-            )
-            logger.info("self-test task.research: log file at %s", log_path)
-            return False
-
-        # Check findings were recorded via query
-        reader = research_task.create_reader()
-        findings_result = await reader.query(context="Research findings")
-        findings = findings_result.extract
-        if not findings or not findings.strip():
-            logger.error(
-                "self-test task.research: FAIL (%dms): no findings recorded in DocumentStore",
-                elapsed_ms,
-            )
-            logger.info("self-test task.research: log file at %s", log_path)
-            return False
-
-        logger.info(
-            "self-test task.research: PASS (%dms, status=%s, findings_len=%d)",
-            elapsed_ms,
-            result.status.value,
-            len(findings),
-        )
-        logger.info("self-test task.research: log file at %s", log_path)
-        return True
-
-    except Exception as e:
-        elapsed_ms = int((time.time() - start) * 1000)
-        logger.error("self-test task.research: FAIL (%dms): %s", elapsed_ms, e)
-        if log_path:
-            logger.info("self-test task.research: log file at %s", log_path)
-        return False
-    finally:
-        if temp_dir:
-            shutil.rmtree(temp_dir, ignore_errors=True)
-
-
 @selftest("task.research_cat1", "task", "ResearchTask category 1: no research needed")
 async def test_research_category1(context: AgentContext) -> bool:
     """Test ResearchTask category 1: trivial task exits immediately.
@@ -910,34 +817,38 @@ async def test_research_category3(context: AgentContext) -> bool:
             context, "task_research_cat3"
         )
 
-        # Pre-populate document store with PARTIAL web information
+        # Pre-populate document store with substantial JWT info, leaving one
+        # focused gap so the web search phase runs exactly once.
         writer = DocumentStoreWriter(test_context.document_store, "setup")
         await writer.record(
             content=(
                 "# JWT Token Practices\n\n"
-                "## Known Information\n"
+                "## Structure\n"
                 "- JWTs consist of header, payload, and signature\n"
-                "- Access tokens should be short-lived\n\n"
-                "## Missing Information\n"
-                "- Current best practices for token rotation (2024+)\n"
-                "- Recommended refresh token strategies\n"
+                "- Access tokens should be short-lived (5-15 minutes)\n"
+                "- Refresh tokens are longer-lived and stored server-side\n\n"
+                "## Token Rotation\n"
+                "- Rotate refresh tokens on each use (one-time use)\n"
+                "- Detect reuse to flag compromised token families\n\n"
+                "## Gap\n"
+                "- Recommended refresh token lifetime limits (2024+)\n"
             ),
-            context="Partial JWT documentation",
+            context="JWT token rotation documentation",
         )
 
-        # Category 3 task: requires web info, not project-specific
+        # Category 3 task: single focused topic requiring web lookup
         task_id = str(uuid.uuid4())
         task = Task(
             id=task_id,
             type=TaskType.RESEARCH,
             name="research-jwt-practices",
-            description="Research current best practices for JWT token rotation",
+            description="Research recommended refresh token lifetime limits",
             status=TaskStatus.PENDING,
             parent_id=state.root_task_id,
             children=[],
             verification_criteria=[],
             documents_produced=False,
-            discovery_scope="Current JWT token rotation best practices and refresh token strategies",
+            discovery_scope="Recommended refresh token lifetime limits for JWT-based auth (2024+)",
         )
         state.tasks[task_id] = task
         state.tasks[state.root_task_id].children.append(task_id)

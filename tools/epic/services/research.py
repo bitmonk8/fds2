@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from claude_agent_sdk import PermissionResultAllow, PermissionResultDeny
 from pydantic import BaseModel, Field
 
-from ..agent import AgentPool, PermissionResultAllowModified, Tools, build_ready_config
+from ..agent import PermissionResultAllowModified, Tools, build_ready_config
 from ..agent import query as agent_query
 from ..agent.agent import _compose_filters
 from ..agent.system_prompts import explorer_system_prompt
@@ -433,11 +433,10 @@ async def research_query(
     scope: ResearchScope,
 ) -> ResearchResult:
     """Answer an information need. Checks DocumentStore first, explores to fill gaps."""
-    pool = AgentPool(context.config_factory.events)
     try:
-        return await _research_query_impl(context, emitter, question, writer, scope, pool)
+        return await _research_query_impl(context, emitter, question, writer, scope)
     finally:
-        await pool.shutdown()
+        await context.pool.shutdown()
 
 
 async def _research_query_impl(
@@ -446,7 +445,6 @@ async def _research_query_impl(
     question: str,
     writer: DocumentStoreWriter,
     scope: ResearchScope,
-    pool: AgentPool,
 ) -> ResearchResult:
     """Inner implementation of research_query with pool integration."""
     pipeline_start = time.time()
@@ -455,7 +453,7 @@ async def _research_query_impl(
 
     # Warmup: spawn all known pipeline clients in parallel
     warmup_configs = _build_warmup_configs(context, emitter, scope)
-    await pool.warmup(warmup_configs)
+    await context.pool.warmup(warmup_configs)
 
     def _step_start(name: str, model: str = "haiku") -> float:
         nonlocal step
@@ -470,7 +468,7 @@ async def _research_query_impl(
 
     # Step: Check existing knowledge
     t0 = _step_start("docstore_query")
-    doc_results = await _query_document_store(context, emitter, question, pool)
+    doc_results = await _query_document_store(context, emitter, question)
     _step_end("docstore_query", t0)
 
     # Step: Identify gaps
@@ -480,7 +478,7 @@ async def _research_query_impl(
         else ("web" if scope == ResearchScope.WEB else "project+web")
     )
     t0 = _step_start("gap_analysis")
-    gap_analysis = await _identify_gaps(context, emitter, doc_results, question, scope_label, pool)
+    gap_analysis = await _identify_gaps(context, emitter, doc_results, question, scope_label)
     _step_end("gap_analysis", t0)
 
     gaps_filled = 0
@@ -493,13 +491,13 @@ async def _research_query_impl(
             codebase_summary = context.document_store.get_codebase_summary() or ""
             t0 = _step_start("gap_grouping")
             groups = await _group_gaps(
-                context, emitter, gap_analysis.gaps, codebase_summary, question, pool
+                context, emitter, gap_analysis.gaps, codebase_summary, question
             )
             _step_end("gap_grouping", t0)
 
             for i, group in enumerate(groups):
                 t0 = _step_start(f"exploration_{i}")
-                result = await _explore_project_gap_group(context, emitter, group, question, pool)
+                result = await _explore_project_gap_group(context, emitter, group, question)
                 emitter.log_message(
                     "INFO",
                     f"Explored group '{group.label}' ({len(group.gaps)} gaps): "
@@ -521,13 +519,13 @@ async def _research_query_impl(
                 remaining = groups[i + 1 :]
                 if remaining:
                     groups[i + 1 :] = await _filter_remaining_groups(
-                        context, emitter, remaining, question, pool
+                        context, emitter, remaining, question
                     )
 
         if ResearchScope.WEB in scope:
             for j, gap in enumerate(gap_analysis.gaps):
                 t0 = _step_start(f"web_search_{j}")
-                result = await _search_web_gap(context, emitter, gap, question, pool)
+                result = await _search_web_gap(context, emitter, gap, question)
                 emitter.log_message(
                     "INFO",
                     f"Searched gap: {len(result.findings)} findings — {result.summary}",
@@ -582,7 +580,6 @@ Instructions:
         output_model=_SynthesisResult,
         model="haiku",
         tools=Tools.NONE,
-        pool=pool,
         pool_tag=_TAG_SYNTHESIS,
     )
     _step_end("synthesis", t0)
@@ -605,7 +602,6 @@ async def _query_document_store(
     context: AgentContext,
     emitter: EventEmitter,
     question: str,
-    pool: AgentPool | None = None,
 ) -> DocumentStoreQueryResult:
     """Query document store for existing knowledge relevant to the question."""
     emitter.activity_update("Querying document store")
@@ -636,7 +632,6 @@ Return a single match entry for the question."""
         output_model=DocumentStoreQueryResult,
         model="haiku",
         tools=Tools.NONE,
-        pool=pool,
         pool_tag=_TAG_DOCSTORE_QUERY,
     )
 
@@ -647,7 +642,6 @@ async def _identify_gaps(
     doc_results: DocumentStoreQueryResult,
     question: str,
     scope_label: str,
-    pool: AgentPool | None = None,
 ) -> GapAnalysisResult:
     """Identify what gaps remain after querying document store (Haiku)."""
     emitter.activity_update(f"Identifying {scope_label} information gaps")
@@ -688,7 +682,6 @@ Set sufficient=false if:
         output_model=GapAnalysisResult,
         model="haiku",
         tools=Tools.NONE,
-        pool=pool,
         pool_tag=_TAG_GAP_ANALYSIS,
     )
 
@@ -699,7 +692,6 @@ async def _group_gaps(
     gaps: list[str],
     codebase_summary: str,
     question: str,
-    pool: AgentPool | None = None,
 ) -> list[GapGroup]:
     """Group gaps by source affinity via per-gap source tagging (Haiku).
 
@@ -753,7 +745,6 @@ RULES:
         output_model=SourceTagList,
         model="haiku",
         tools=Tools.NONE,
-        pool=pool,
         pool_tag=_TAG_GAP_GROUPING,
     )
 
@@ -917,7 +908,6 @@ async def _explore_project_gap_group(
     emitter: EventEmitter,
     group: GapGroup,
     question: str,
-    pool: AgentPool | None = None,
 ) -> ExplorationResult:
     """Explore the project to fill a group of related gaps in one session (Haiku).
 
@@ -982,7 +972,6 @@ Return your findings in the structured output:
         can_use_tool=explorer_filter,
         exclude_builtins=exclude_glob,
         system_prompt_custom=explorer_system_prompt(),
-        pool=pool,
         pool_tag=_TAG_EXPLORATION,
     )
 
@@ -992,7 +981,6 @@ async def _filter_remaining_groups(
     emitter: EventEmitter,
     remaining: list[GapGroup],
     question: str,
-    pool: AgentPool | None = None,
 ) -> list[GapGroup]:
     """Filter remaining gap groups against findings recorded so far (Haiku).
 
@@ -1042,7 +1030,6 @@ RULES:
         output_model=GapFilterResult,
         model="haiku",
         tools=Tools.NONE,
-        pool=pool,
         pool_tag=_TAG_GAP_FILTER,
     )
 
@@ -1085,7 +1072,6 @@ async def _search_web_gap(
     emitter: EventEmitter,
     gap: str,
     question: str,
-    pool: AgentPool | None = None,
 ) -> ExplorationResult:
     """Search the web to fill a specific information gap (Haiku)."""
     emitter.activity_update(f"Searching: {gap[:INFO_NEED_SUMMARY_LEN]}...")
@@ -1116,6 +1102,5 @@ Return your findings in the structured output:
         model="haiku",
         tools=_WEB_SEARCH_TOOLS,
         doc_scope=reader,
-        pool=pool,
         pool_tag=_TAG_WEB_SEARCH,
     )
